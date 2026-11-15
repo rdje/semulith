@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-AC-0100 (leaf ARTIFACT-CLEANUP.42) — the recurring cleanup, and this session's own scratch removed
+
+The daily cleanup ran through the supported acts: three orphan cache directories and six captured cache files went, nothing else. The cache population it leaves alone grew with the day's rebuilds, measured and explained, and two pieces of this session's own scratch, a throwaway crate's build and thirty small fixture repositories, were removed by hand. The next cleanup is due a day from now.
+
 ## SEMULITH-XTASK-0098 (leaf XTASK.19 slice b) — the Rust toolchain is pinned to 1.95.0, locally and in every workflow
 
 Hosted CI no longer installs whatever Rust released that day: the toolchain file and all three workflows name 1.95.0, the exact build every local check already used, and a new check, `TOOLCHAIN-PIN`, refuses a commit that floats again or lets a workflow name another release. Moving to a newer Rust is now a unit of its own. The push that turns hosted CI green is next.
