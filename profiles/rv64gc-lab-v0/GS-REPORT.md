@@ -4,7 +4,7 @@
      the `GATE-REPORT` doctrine fails the commit if this file and its inputs
      disagree. Edit the INPUTS (the dossier and its gate.sexp). -->
 
-**Verdict: `incomplete`.** Open axes (3 of 10): `G-REGRESSION`, `G-PORTABILITY`, `G-RELEASE`.
+**Verdict: `incomplete`.** Open axes (1 of 10): `G-RELEASE`.
 
 ## The processor gate, per axis (`SCP-05` — never rolled up)
 
@@ -16,10 +16,10 @@
 | `G-TRACE` | graph integrity, actual artifacts, matched inputs, current evidence, justified comparison rules | 1 of 1 required kinds evidenced | **green** |
 | `G-OBLIGATIONS` | every included requirement meets its predeclared verification policy | 48 requirements: 46 `implemented`, 2 `not-applicable`; 0 not resolved; policy document (`EVIDENCE_POLICY.md`): present | **green** |
 | `G-INTERACTIONS` | the declared fault/alias/boundary/event/progress/restart matrix exercised | 28 cells declared, 28 with a resolving disposition (a guest, a mechanism or a degenerate argument) | **green** |
-| `G-REGRESSION` | full applicable directed, external, generated, workload, validator-mutation suites pass | 3 of 5 required kinds evidenced — open: `external`, `workload` | **incomplete** |
-| `G-PORTABILITY` | native x86-64 and AArch64 fixtures agree; the pinned Miri/cross-endian plan passes | 0 of 3 required kinds evidenced — open: `x86-64`, `aarch64`, `miri` | **incomplete** |
+| `G-REGRESSION` | full applicable directed, external, generated, workload, validator-mutation suites pass | 5 of 5 required kinds evidenced | **green** |
+| `G-PORTABILITY` | native x86-64 and AArch64 fixtures agree; the pinned Miri/cross-endian plan passes | 3 of 3 required kinds evidenced | **green** |
 | `G-REPLAY` | reports and relevant successes/failures reproduce from recorded inputs and event choices | 4 of 4 required kinds evidenced | **green** |
-| `G-RELEASE` | reproducible report, explicit capability limits, named release decision, versioned artifact | a declared release decision does not stand; this report is generated from tracked inputs and gated for sync (GATE-REPORT); other axes open | **incomplete** |
+| `G-RELEASE` | reproducible report, explicit capability limits, named release decision, versioned artifact | a declared release decision does not stand; this report is generated from tracked inputs and gated for sync (GATE-REPORT); every other axis green | **incomplete** |
 
 Fidelity is reported per axis. No sentence here says the profile is supported: a banner
 is not a claim with a denominator.
@@ -28,9 +28,7 @@ is not a claim with a denominator.
 
 | Axis | Owner | Open item |
 | --- | --- | --- |
-| `G-REGRESSION` | `P4-SYSTEM.20` | Slice c narrowed the state table's medeleg to 0xb3ff, which regenerates the engine's state and definition mirrors, so the ACT4 and workload records cover another crates/semulith-core/src. Slice g runs both again on the version-1 engine. |
-| `G-PORTABILITY` | `P4-SYSTEM.20` | The portability record and the hosted run cover the engine slice c moved. Slice g measures all four legs again, and the native x86-64 leg needs a hosted run on the new engine: an exceptional push, which is the director's, or the 300-commit cadence. |
-| `G-RELEASE` | `P4-SYSTEM.20` | Version 1 has no release decision yet: slice h records it, after slice g re-measures the recorded rows and the hosted run. |
+| `G-RELEASE` | `P4-SYSTEM.20` | Version 1 has no release decision yet: slice h records it. |
 
 ## The evidence the unit declares (`gate.sexp`), verified against the tree
 
@@ -79,15 +77,15 @@ is not a claim with a denominator.
 | `G-TRACE` | `experiment` | experiment `rv64gc-walk-implicit-v2` | yes |
 | `G-TRACE` | `experiment` | experiment `rv64gc-partial-progress-v2` | yes |
 | `G-REGRESSION` | `directed` | `crates/semulith-verify/src/run_rv64gc/tests.rs` `every_guest_matches_its_expectations` | yes |
-| `G-REGRESSION` | `external` | `profiles/rv64gc-lab-v0/act4.sexp` | **no** — the record covers another `crates/semulith-core/src`: it was measured before this one |
+| `G-REGRESSION` | `external` | `profiles/rv64gc-lab-v0/act4.sexp` | yes |
 | `G-REGRESSION` | `generated` | `crates/semulith-core/src/fp/tests.rs` `every_spec_side_fixture_holds` | yes |
 | `G-REGRESSION` | `generated` | `crates/semulith-verify/src/m_vectors/tests.rs` `every_generated_vector_holds_through_the_engine` | yes |
-| `G-REGRESSION` | `workload` | `profiles/rv64gc-lab-v0/workload.sexp` | **no** — the record covers another `crates/semulith-core/src`: it was measured before this one |
+| `G-REGRESSION` | `workload` | `profiles/rv64gc-lab-v0/workload.sexp` | yes |
 | `G-REGRESSION` | `validator-mutation` | `crates/semulith-verify/src/mutate_rv64gc/tests.rs` `every_designated_mutant_is_detected_by_the_corpus` | yes |
-| `G-PORTABILITY` | `x86-64` | `profiles/rv64gc-lab-v0/portability.sexp` | **no** — the record covers another `crates/semulith-core/src`: it was measured before this one |
-| `G-PORTABILITY` | `x86-64` | `profiles/rv64gc-lab-v0/hosted-matrix.sexp` | **no** — the record covers another `crates/semulith-core/src`: it was measured before this one |
-| `G-PORTABILITY` | `aarch64` | `profiles/rv64gc-lab-v0/portability.sexp` | **no** — the record covers another `crates/semulith-core/src`: it was measured before this one |
-| `G-PORTABILITY` | `miri` | `profiles/rv64gc-lab-v0/portability.sexp` | **no** — the record covers another `crates/semulith-core/src`: it was measured before this one |
+| `G-PORTABILITY` | `x86-64` | `profiles/rv64gc-lab-v0/portability.sexp` | yes |
+| `G-PORTABILITY` | `x86-64` | `profiles/rv64gc-lab-v0/hosted-matrix.sexp` | yes |
+| `G-PORTABILITY` | `aarch64` | `profiles/rv64gc-lab-v0/portability.sexp` | yes |
+| `G-PORTABILITY` | `miri` | `profiles/rv64gc-lab-v0/portability.sexp` | yes |
 | `G-REPLAY` | `determinism` | `crates/semulith-verify/src/run_rv64gc/tests.rs` `every_guest_re_executes_identically_from_cold_reset` | yes |
 | `G-REPLAY` | `snapshot` | `crates/semulith-verify/src/snapshot_rv64gc/tests.rs` `every_gc_guest_resumes_through_json_with_identical_steps_state_memory_and_fetches` | yes |
 | `G-REPLAY` | `replay-bundle` | `crates/semulith-verify/src/replay_rv64gc/tests.rs` `every_gc_guest_bundle_roundtrips_and_replays_all_recorded_receipts` | yes |
@@ -104,7 +102,7 @@ claims a test exercises is the reviewer's to judge — that much this report can
 - profile `rv64gc-lab-v0`, version `1`, `development` (`identity.sexp`)
 - the dossier's content digest (every tracked SOURCE file under
   `profiles/rv64gc-lab-v0/` — the generated reports excluded, as derived):
-  `sha256 9787811a5fd8189ae765142e01595c6fbc04aad5b5246d4114148dd7ede43302`
+  `sha256 64895eabb6d626b03dba2512d59cb043ab98a99f48ee3fb1d985f79c53ecc3cf`
 - regenerate: `scripts/gate_report.py rv64gc-lab-v0 --gate GS`
 
 ## The release decision
@@ -125,5 +123,5 @@ The unit declares:
 - Past the reference, and uncredited: `wfi`'s stall and the fetches it withholds, and faults injected at a chosen suboperation. A reader who holds that those must be witnessed reads `REQ-GC-PRIV-INSNS` and `REQ-GC-PARTIAL-PROGRESS` as `partial`.
 - The ABI statement holds for what the pinned compiler builds. The retained assembly guests and the arch-test suites are tagged soft-float on purpose, because they make no calls across the ABI.
 - The next pinned window's list stands open (`decision_csr-write-three-producers.md`): the expectations author's legalization of `medeleg`, `mtvec` and `stvec`, which no retained expectation reaches and which fails safe; the state table's `medeleg` narrowing to `0xb3ff`; the override's `misaligned_amo AccessFault`; a probe holding the author to the engine; and the author's vocabulary, which narrows the named limits on `hstatus` and `pmpcfg0`.
-- The native x86-64 leg is one hosted run, 42418631491, on a commit whose engine, definitions and guests match this dossier's; between pushes, Rosetta translation on an arm64 host carries it.
+- The native x86-64 leg is one hosted run, 43659032609, on a commit whose engine, definitions and guests match this dossier's; between pushes, Rosetta translation on an arm64 host carries it.
 - Not a conformance or compatibility claim: nothing here is certified by RISC-V International, and nothing is claimed about any physical implementation.

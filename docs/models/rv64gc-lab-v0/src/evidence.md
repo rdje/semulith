@@ -24,18 +24,27 @@ The two manifests are byte-identical, and equal the digest this host recorded. M
 
 The next pinned window follows the release as its own version, because nothing on its list changes a claim any credit makes.
 
+Version 1's window moved the engine (`P4-SYSTEM.20` slice c), so every recorded run measured before it stopped being evidence. Slice g measured them all again on the version-1 engine, and each gave the same result: the ACT4 suites 318 of 318 with every signature agreeing, the workloads 4 of 4, and every local portability leg green with the same digest manifest. The hosted run is 43659032609 on commit `becb13cc`, the push the director allowed on 2026-11-14 to turn hosted CI green again:
+
+| Host | Architecture | `cargo test --all` | Digest manifest |
+| --- | --- | --- | --- |
+| `ubuntu-latest` | x86_64, native | 542 passed, 0 failed | `0aaf081f…` over 210 guests |
+| `macos-latest` | arm64, native | 542 passed, 0 failed | `0aaf081f…` over 210 guests |
+
+The digest is the one version 0's run gave, so the engine's observable behaviour over the 210 guests did not move. Miri passed 179 tests natively and 179 on big-endian powerpc64. The runners built with `rustc 1.95.0 (59807616e 2026-04-14)`, the same build as this host, because the toolchain is pinned (`decision_the-toolchain-is-pinned.md`). With the rows re-pinned to the new engine, the report holds one axis open, `G-RELEASE`: version 1's release decision.
+
 ## The hosted run as a record
 
 The gate asks for native x86-64 and AArch64 fixtures that agree. This host is arm64 and reaches x86-64 only through Rosetta's translation, so the native x86-64 leg runs on the hosting service. The service keeps a run's logs for a limited time, so `scripts/hosted_matrix.py` freezes what a run showed into `hosted-matrix.sexp` (`decision_hosted-run-is-a-record.md`):
 
 ```sh
-python3 -B scripts/hosted_matrix.py --fetch 42418631491 --out target/hosted-matrix/42418631491
-python3 -B scripts/hosted_matrix.py --verify target/hosted-matrix/42418631491 --profile rv64gc-lab-v0
-python3 -B scripts/hosted_matrix.py --record target/hosted-matrix/42418631491 --profile rv64gc-lab-v0
+python3 -B scripts/hosted_matrix.py --fetch 43659032609 --out target/hosted-matrix/43659032609
+python3 -B scripts/hosted_matrix.py --verify target/hosted-matrix/43659032609 --profile rv64gc-lab-v0
+python3 -B scripts/hosted_matrix.py --record target/hosted-matrix/43659032609 --profile rv64gc-lab-v0
 ```
 
 ```text
-hosted_matrix: passed — run 42418631491 on 12347bc57bab: macos-latest (arm64) and ubuntu-latest (x86_64) agree on 0aaf081f941a over 210 guests, 519 tests each; miri 178, cross-endian 178
+hosted_matrix: passed — run 43659032609 on becb13cc8ea0: macos-latest (arm64) and ubuntu-latest (x86_64) agree on 0aaf081f941a over 210 guests, 542 tests each; miri 179, cross-endian 179
 ```
 
 The tool reads the run's own files and types nothing. It refuses to record when:

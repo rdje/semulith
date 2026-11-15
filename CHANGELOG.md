@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0419 (leaf P4-SYSTEM.20 slice g2) — both units' recorded runs held to the version-1 engine; only the release decision stays open
+
+The external suites, the workloads, the local portability legs and the hosted run were measured again on the version-1 engine for both units, and every one gave the result it gave before. Their evidence rows now name the new engine, so the system gate holds a single open axis: version 1's release decision, the next slice. The unit books say what the new runs showed.
+
 ## SEMULITH-P4-0418 (leaf P4-SYSTEM.20 slice g1) — the ACT4 record's re-run line runs what it holds, and the report reads an empty composition
 
 Following the external-suite record's own re-run instruction would have measured one suite of seven for the larger unit; the record now writes the full command. The gate report tool crashed on the scalar unit's empty extension list, which its schema allows, and now reads it as none. Both fixes come with controls that fail on the old behaviour, and every tracked report is unchanged.

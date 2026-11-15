@@ -64,12 +64,12 @@ re-derivable by the command named beside it.
 - **Portability.** The workspace compiles for `wasm32-unknown-unknown` on every commit
   (`PORT-WEB`), and the browser bench runs the same engine headlessly (53 arms: 49 clean
   guests, 3 trace-level mutants, the census arm). The native matrix
-  (`profiles/rv64i-lab-v0/portability.sexp`, re-measured 2026-11-10 at `P4-SYSTEM.19`):
+  (`profiles/rv64i-lab-v0/portability.sexp`, re-measured 2026-11-15 at `P4-SYSTEM.20` slice g, on the version-1 engine):
   aarch64 green (the test suite plus the digest manifest over the 49 guests, `3fbc498e…`),
   x86-64 green under Rosetta 2 translation with the same manifest, and Miri green for the
-  host and for big-endian powerpc64. The native x86-64 leg is hosted run 42418631491
-  (`hosted-matrix.sexp`): `ubuntu-latest` and `macos-latest` each pass the suite and give
-  the same manifest. Re-derive with
+  host and for big-endian powerpc64. The native x86-64 leg is hosted run 43659032609
+  (`hosted-matrix.sexp`, on commit `becb13cc`): `ubuntu-latest` and `macos-latest` each pass
+  the 542 tests and give the same manifest, the digest version 0's run gave. Re-derive with
   `bash scripts/check_portability.sh --profile rv64i-lab-v0 --record`.
 - **Recorded runs are held to what they cover.** The unit's `gate.sexp` names each recorded
   run with the digests of what it was measured over, and the CPU-LAB report reads a row as
@@ -77,7 +77,8 @@ re-derivable by the command named beside it.
   (`scripts/gate_report.py --covers-at 379a9dd2 crates/semulith-core/src definitions
   profiles/rv64i-lab-v0/act4`) made the report say so on 2026-11-10:
   `**no** — the record covers another crates/semulith-core/src: it was measured before this one`.
-  The campaign was run again the same day, 51 pass and 17,017 signature slots agreeing.
+  The campaign was run again the same day, 51 pass and 17,017 signature slots agreeing, and
+  again on 2026-11-15 on the version-1 engine (`P4-SYSTEM.20` slice g), with the same result.
 - **Performance.** A baseline is recorded as data on one named host
   (`profiles/rv64i-lab-v0/baseline.sexp`), with its noise — and **no thresholds** (RUST-04:
   the noise table exists so a future threshold can be set from it; none is set). One host's
