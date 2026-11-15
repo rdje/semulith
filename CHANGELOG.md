@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0425 (leaf P4-SYSTEM.22, open question) — extending the ACT4 clone is the director's call
+
+Running the four missing arch-test suites means extending the project's sparse clone under `target/refs/`, itself a git repository; the question is recorded on `.22`, and its brief measures read-only until it is ruled.
+
 ## SEMULITH-XTASK-0100 (leaf XTASK.13 slice m) — the policy review's blocked finding names the method's reason
 
 A blocked policy measurement now carries the finite method's own reason, so PROFILE-CONSISTENCY's failure names the input whose pin refuses in one command; the probe gains a seam that restores the old line, and the driver runs it.

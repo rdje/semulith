@@ -464,7 +464,7 @@ This gate authorises the planned next engineering stage: board implementation.
   Status: `pending` (opened `2026-11-15` by `.21`'s brief, `SEMULITH-P4-0422`; `decision_the-applicable-arch-test-suites.md`)
   Goal: the external campaign runs every suite of its pinned arch-test commit that applies to the composition. That means Zcd (4 files), Zicsr (6), Zicntr (2) and Zifencei (1), which the profile decodes and the campaign never ran, and those of the 179 privileged files (`ExceptionsSv` and its variants, `Sv`, `SvSm`, `Svade`, `Svbare`, `SvbareSm`) that apply. Every other suite is excluded with its reason. Then the campaign is recorded again, and version 2 gets its release decision.
   Acceptance: the CPU-SYSTEM report holds the record to the declared suites (`.21` b) and reads `passed` under version 2's decision, or names what stands open.
-  Order: after `.21` a and b. Each slice measures the DUT pieces its suites need first: `act4/rvtest_config.h` leaves the Zicsr and Zicntr machinery undeclared on purpose, and the Misalign suites showed that a suite can need the framework's trap handler.
+  Order: after `.21` a and b; the run slices wait on the open question about extending the ACT4 clone. Each slice measures the DUT pieces its suites need first: `act4/rvtest_config.h` leaves the Zicsr and Zicntr machinery undeclared on purpose, and the Misalign suites showed that a suite can need the framework's trap handler.
 
 ## Current Frontier
 
@@ -1321,6 +1321,7 @@ Closed .13 designs: [Record](archive/P4-SYSTEM-12.md#designs).
   **`a50-c1`** closed at SEMULITH-P4-0376: the CLI reads both `--name VALUE` and `--name=VALUE`.
   **`a50-c2`** closed at SEMULITH-P4-0377: `scripts/capture_guarded.py`.
   What the next pinned window carries is listed in `decision_csr-write-three-producers.md`.
+- (2026-11-15, `.22`) **Extending the ACT4 clone, the director's call.** Running Zcd, Zicsr, Zicntr and Zifencei needs their paths in the sparse clone `target/refs/riscv-arch-test`. `scripts/fetch_act4.sh` adds them with `git sparse-checkout add` at the unchanged pin, as `.15` slices b and c did. That clone is a git repository of its own, and the session rules treat every repository but this one as read-only. My reading: the clone is this project's on-volume dependency store, created and changed only by the project's own script, so extending it is not a write to another project's repository. Until the director rules, `.22`'s brief measures without writing to the clone: read-only `git ls-tree`, and single sources fetched over HTTPS into `target/`.
 - ~~Where a credited case's measured record lives in the dossier (a43b-c3).~~ Closed `2026-11-04` by the director: no copies until the next pinned window, which retires them all and takes `gate_report.py` out of the experiments' inputs (`decision_dossier-copies-retire-at-the-next-window.md`).
 
 ## Blockers
