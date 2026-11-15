@@ -50,6 +50,16 @@ out identical to the tracked file, byte for byte. That is what "reproducible fro
 inputs" means here. The gate itself is not passed: the report is now the scoreboard the next
 eight leaves work against, and each of them closes the axes it owns.
 
+## An open item opens its axis — P4.21
+
+Most axes are judged by the kinds of evidence the generator requires, and a kind can be present
+while the axis still lacks something. On 2026-11-15, the day version 1 was accepted, a census of
+the pinned arch-test commit found 13 test files for instructions the profile decodes that the
+campaign had never run, while the regression axis read `5 of 5 required kinds evidenced`, green.
+Appending an owned `open` item to the manifest by hand did not change that. Now it does: an axis
+the manifest declares open, with an owner, reads `incomplete` whatever its kinds read, and the
+report says who owns it (`decision_the-applicable-arch-test-suites.md`).
+
 ## Verification policy — P4.14
 
 The following policy is declared after the existing implementation and before

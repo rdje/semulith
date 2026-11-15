@@ -55,7 +55,9 @@ version 0 on 2026-11-10 within the limits the report lists. Version 0 stays veri
 commit `194437d6`. Version 1's window (`.20`) retired the 42 case credits its first slice
 lapsed, and slice f re-issued them on 2026-11-14 against the cases captured again; slice g
 measured the recorded rows again, and slice h accepted version 1 on 2026-11-15
-(`decision_release-rv64gc-lab-v0-version-1.md`).
+(`decision_release-rv64gc-lab-v0-version-1.md`). A census the same day found the Zcd, Zicsr,
+Zicntr and Zifencei arch-test suites, 13 files for instructions the profile decodes, never run,
+and version 2's window reopened the gate (`decision_the-applicable-arch-test-suites.md`).
 
 The GC CLI now supports snapshots, replay bundles and finite divergence reduction;
 the architecture contract gives commands, bounds and refusal cases. The netboard's

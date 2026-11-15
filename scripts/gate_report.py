@@ -1013,6 +1013,19 @@ def build_cpusystem(profile: str, d: Path | None = None, tracked: set[str] | Non
     unlisted = credited - {_one(ev, "experiment") for ev in _forms(manifest, "evidence") if _one(ev, "axis") == "G-TRACE"}
     if unlisted:
         axes["G-TRACE"] = (axes["G-TRACE"][0] + " — credited, not listed: " + ", ".join(f"`{c}`" for c in sorted(unlisted)), False)
+    # An author's own open item is evidence that its axis is open (P4-SYSTEM.21 slice a, decision_the-applicable-arch-test-suites.md).
+    # The measure can find every kind it counts while the manifest states what the axis still lacks: version 1's G-REGRESSION
+    # read green beside 13 applicable arch-test files never run. So an axis carrying an owned open item reads open, never green.
+    opens: dict[str, list[tuple[str, str]]] = {}
+    for f in _forms(manifest, "open"):
+        axis = _one(f, "axis")
+        if axis not in GS_AXES:
+            raise SystemExit(f"gate_report: {rel('gate.sexp')}: open item on unknown axis `{axis}`")
+        opens.setdefault(axis, []).append((_one(f, "owner"), _one(f, "statement")))
+    declared_open = lambda axis: " — declared open by " + ", ".join(f"`{owner}`" for owner, _ in opens[axis])  # noqa: E731
+    for axis in opens:
+        if axis in axes and axis != "G-RELEASE":
+            axes[axis] = (axes[axis][0] + declared_open(axis), False)
     # The release decision (P4-SYSTEM.18 slice c): a tracked record is not enough. It is held to this unit, this version and
     # this dossier, and `accepted` to the report: the other nine axes, the native x86-64 leg and the declared limits.
     open_axes = [a for a in GS_AXES if a in axes and not axes[a][1]]
@@ -1039,15 +1052,10 @@ def build_cpusystem(profile: str, d: Path | None = None, tracked: set[str] | Non
     axes["G-RELEASE"] = ((f"the release decision reads `{outcome}`" if decided else
                           "a declared release decision does not stand" if decisions else "no release decision recorded")
                          + "; this report is generated from tracked inputs and gated for sync (GATE-REPORT); "
-                         + ("every other axis green" if others_green else "other axes open"),
-                         decided and others_green)
+                         + ("every other axis green" if others_green else "other axes open")
+                         + (declared_open("G-RELEASE") if "G-RELEASE" in opens else ""),
+                         decided and others_green and "G-RELEASE" not in opens)
 
-    opens: dict[str, list[tuple[str, str]]] = {}
-    for f in _forms(manifest, "open"):
-        axis = _one(f, "axis")
-        if axis not in GS_AXES:
-            raise SystemExit(f"gate_report: {rel('gate.sexp')}: open item on unknown axis `{axis}`")
-        opens.setdefault(axis, []).append((_one(f, "owner"), _one(f, "statement")))
     verdict, incomplete = _gs_verdict(axes)
     unowned = [a for a in incomplete if a not in opens]
 
@@ -1580,9 +1588,10 @@ def _selftest() -> int:
 
         def undecided(s):
             """The manifest as it stands before any release decision: no decision row, no declared limit, and one owned open
-            item on G-RELEASE. Every control starts here, so none depends on whether the real unit is released."""
+            item, on G-RELEASE. Every control starts here, so none depends on whether the real unit is released, nor on what
+            its manifest holds open: an owned open item opens its axis (P4-SYSTEM.21 slice a)."""
             spans = [(a, b) for f, a, b in S.forms_with_spans(s) if isinstance(f, list) and f and (
-                str(f[0]) == "limit" or (str(f[0]) in ("evidence", "open") and _one(f, "axis") == "G-RELEASE"))]
+                str(f[0]) in ("limit", "open") or (str(f[0]) == "evidence" and _one(f, "axis") == "G-RELEASE"))]
             for a, b in reversed(spans):
                 s = s[:a] + s[b:]
             return s.rstrip("\n") + '\n(open (axis G-RELEASE) (owner "P4-SYSTEM.18")\n  (statement "No release decision is recorded for this unit."))\n'
@@ -1760,11 +1769,20 @@ def _selftest() -> int:
                 return s
             return edit
 
+        def without_open_release(s):
+            """The base's owned open G-RELEASE item gone, as the act that records a decision removes it from the manifest:
+            an owned open item opens its axis (P4-SYSTEM.21 slice a), so a decision control must not carry one."""
+            spans = [(a, b) for f, a, b in S.forms_with_spans(s) if isinstance(f, list) and f and str(f[0]) == "open"
+                     and _one(f, "axis") == "G-RELEASE"]
+            for a, b in reversed(spans):
+                s = s[:a] + s[b:]
+            return s
+
         def decided(name, record, before=None, limit=True, extra=None):
             path = (tmp / f"gs-{name}" / "decision.md").relative_to(ROOT).as_posix()
             rows = (f'(evidence (axis G-RELEASE) (kind decision) (record "{path}") (statement "s"))'
                     + ('\n(limit (statement "one hart, and no board"))' if limit else ""))
-            return evidenced(name, {"gate.sexp": lambda s: ev(rows)((before or (lambda x: x))(s))},
+            return evidenced(name, {"gate.sexp": lambda s: ev(rows)(without_open_release((before or (lambda x: x))(s)))},
                              {"decision.md": record, **(extra or {})})
 
         def stale_hosted(s):
@@ -1823,6 +1841,15 @@ def _selftest() -> int:
         arm("GREEN an experimental decision stands over an open axis, and the verdict stays incomplete",
             lambda: has(decided("experimental", release(outcome="experimental"), before=no_directed, limit=False),
                         stands, "the release decision reads `experimental`", "**Verdict: `incomplete`.**"))
+        # An author's own open item opens its axis (P4-SYSTEM.21 slice a, decision_the-applicable-arch-test-suites.md): the kinds
+        # can all be evidenced while the manifest states what the axis still lacks, and then `accepted` does not stand either.
+        open_regression = ev('(open (axis G-REGRESSION) (owner "X.1")\n  (statement "a suite that applies has not run"))')
+        arm("RED an owned open item opens its axis, though every kind it counts is evidenced, and `accepted` does not stand over it",
+            lambda: ((lambda r: (assert_eq(kinds(r, "G-REGRESSION"), 5), assert_eq(verdict_of(r, "G-REGRESSION"), "incomplete"),
+                                 has(r, "5 of 5 required kinds evidenced — declared open by `X.1`", "**Verdict: `incomplete`.**")))(
+                         evidenced("open-item", {"gate.sexp": open_regression}, None)),
+                     has(decided("open-item-accepted", release(), before=open_regression),
+                         "**no** — the decision reads `accepted` while `G-REGRESSION` is open")))
         unslotted = lambda s: re.sub(r"\s*\(status partial\)|\s*\(slot \(id [a-z]+\) \(requires \"[^\"]+\"\)\)",  # noqa: E731
                                      "", s)
         slotted = lambda s: unslotted(s).replace('(extensions "riscv/zicsr")',  # noqa: E731
@@ -1954,7 +1981,7 @@ def _selftest() -> int:
         shutil.rmtree(tmp, ignore_errors=True)
     for m in missed:
         print(f"gate_report --self-test MISS: {m}", file=sys.stderr)
-    want = 52
+    want = 53
     if ran != want:
         print(f"gate_report --self-test HARNESS: {ran} arm(s) ran, {want} declared", file=sys.stderr)
     print(f"gate_report --self-test: {passed} pass / {len(missed) + (ran != want)} fail")

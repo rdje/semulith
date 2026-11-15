@@ -40,6 +40,8 @@ So 13 files test instructions the profile decodes, and the campaign never ran th
 4. **`.22`, version 2:** run Zcd, Zicsr, Zicntr and Zifencei. Each slice measures the DUT pieces it needs, since the Misalign suites show a suite can need the framework's trap handler. Measure each of the 179 privileged files against the profile, and run it or exclude it with a reason. Then record the campaign again and make version 2's release decision.
 5. **Version 0's acceptance at `194437d6` had the same gap,** and its record gets this note.
 
+**Carried (2026-11-15, `.21` slice a, `SEMULITH-P4-0423`):** an owned `open` item opens its axis in the CPU-SYSTEM report (a self-test arm, RED before the rule and against a mutant without it). The manifest opens G-REGRESSION and G-RELEASE, owned by `.22`, at identity version 2, and the report reads `incomplete`, 2 of 10 open.
+
 ## What this does not settle
 
 - Whether the 13 run green. Nothing has run them yet. `profiles/rv64gc-lab-v0/act4/rvtest_config.h` leaves the Zicsr and Zicntr machinery undeclared on purpose, so the DUT pieces may have to grow.

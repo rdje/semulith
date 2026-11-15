@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0423 (leaf P4-SYSTEM.21 slice a) — an owned open item opens its axis, and the report reads version 2's window
+
+The CPU-SYSTEM report no longer reads an axis green beside the manifest's own open item on it. The manifest opens G-REGRESSION, for the 13 unrun arch-test files, and G-RELEASE, for version 2's decision, both owned by `.22`; the report reads `incomplete`, 2 of 10 open, and version 1 stays accepted at `88a438c7`, qualified.
+
 ## SEMULITH-P4-0422 (leaf P4-SYSTEM.21 brief) — thirteen arch-test files the profile decodes are not run, and the report cannot see it
 
 The pinned arch-test commit holds Zcd, Zicsr, Zicntr and Zifencei suites, 13 files the profile decodes, which the campaign never ran; the report judges G-REGRESSION by kinds, and an owned open item does not open its axis. Version 1's acceptance does not stand on these facts: the next slice reopens the gate for version 2, and `.22` runs the suites.

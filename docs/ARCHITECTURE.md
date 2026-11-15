@@ -403,7 +403,8 @@ successful exit. Scalar demo JSON remains available. Unknown GC control names
 also refuse2. Replay bundles can record these same named controls, as described
 below. Finite divergence reduction completed P4.16 (see the reduction section
 above). The complete validator mutation campaign
-completed at P4.15, and CPU-SYSTEM reads `passed` for version 1 since 2026-11-15.
+completed at P4.15. CPU-SYSTEM read `passed` for version 1 at `88a438c7`, and version 2's
+window reopened it the same day.
 
 ### Recording a declared control model
 

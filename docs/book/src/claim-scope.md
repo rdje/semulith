@@ -7,18 +7,27 @@ gained by overstating it.
 
 ## Claimed today
 
-**One accepted processor profile: `rv64gc-lab-v0` version 1, accepted on 2026-11-15.** Gate
-`CPU-SYSTEM` reads `passed` over its dossier, and the release decision
-(`decision_release-rv64gc-lab-v0-version-1.md`) pins that dossier's digest. The generated report,
-`profiles/rv64gc-lab-v0/GS-REPORT.md` (the unit's own book shows it), verifies the decision at
-every commit, so the claim cannot outlive the bytes it was made about: one changed dossier file
-and the gate reads `incomplete` again.
+**One processor profile was accepted, and a same-day finding qualifies it: `rv64gc-lab-v0`
+version 1, accepted on 2026-11-15 at commit `88a438c7`.** There, gate `CPU-SYSTEM` read `passed`
+over its dossier, and the release decision (`decision_release-rv64gc-lab-v0-version-1.md`) pinned
+that dossier's digest. The generated report, `profiles/rv64gc-lab-v0/GS-REPORT.md` (the unit's own
+book shows it), verifies a decision at every commit, so a claim cannot outlive the bytes it was
+made about.
 
-**Version 0 was accepted first, on 2026-11-10, and stays verifiable at commit `194437d6`.** Check
-out that commit and read its `GS-REPORT.md`: it reads `passed` under
-`decision_release-rv64gc-lab-v0.md`. The live report reads only version 1's decision.
+**What qualifies it.** An hour after the decision, a census of the pinned arch-test commit found
+13 test files for instructions this profile decodes, the Zcd, Zicsr, Zicntr and Zifencei suites,
+which the campaign had never run, and up to 179 privileged test files that may apply
+(`decision_the-applicable-arch-test-suites.md`). The gate asks for every *applicable* regression
+suite, but the report counted kinds of evidence, so it read green. The report now reads an axis
+open whenever the manifest declares an owned open item. The live tree is version 2's window: the
+report reads `incomplete`, with `G-REGRESSION` and `G-RELEASE` open and owned by `P4-SYSTEM.22`.
+To read version 1's claim, check out `88a438c7`. It holds only within the gap named here.
 
-**Version 1 is the window version 0's decision left open** (`P4-SYSTEM.20`). It moved the version
+**Version 0 was accepted first, on 2026-11-10, and stays verifiable at commit `194437d6`,** with the
+same gap. Check out that commit and read its `GS-REPORT.md`: it reads `passed` under
+`decision_release-rv64gc-lab-v0.md`.
+
+**Version 1 carried the window version 0's decision left open** (`P4-SYSTEM.20`). It moved the version
 label out of `profile.sexp`, which every matched case pins, into `identity.sexp`, which none does.
 It made the expectations author legalize `medeleg`, `mtvec` and `stvec` as the state table does,
 and a probe now holds the author to the engine. It narrowed `medeleg` to `0xb3ff`, and the
@@ -44,7 +53,7 @@ What the ten axes measured for version 1, in one line each:
 | trace | 42 matched cases, each captured under contract version 4 with a baseline, a byte-identical repeat and a control seen to diverge |
 | obligations | 48 requirements: 46 implemented by current credits, 2 not applicable |
 | interactions | 28 of 28 fault, alias, boundary, event, progress and restart cells resolved |
-| regression | 210 directed guests; the arch-test suites I, M, Zaamo, Zalrsc, Zca, F and D; generated vectors; 30 of 30 mutants caught; 4 compiled C workloads |
+| regression | 210 directed guests; the arch-test suites I, M, Zaamo, Zalrsc, Zca, F and D (not Zcd, Zicsr, Zicntr or Zifencei, and no privileged suite); generated vectors; 30 of 30 mutants caught; 4 compiled C workloads |
 | portability | the tests pass and the 210 guests' digests match, natively on arm64 and x86-64; Miri passes for the host and for big-endian powerpc64 |
 | replay | determinism, replay bundles, snapshots and divergence reduction |
 | release | the named decision, the declared limits, the digest-pinned dossier |
@@ -66,6 +75,7 @@ The rest of the project's claims are smaller and named as such:
 | --- | --- |
 | A conformance result | Nothing here is certified by RISC-V International, and "supports RV64GC" appears nowhere. `CPU-SYSTEM` is this project's own gate, run on its own evidence. |
 | Anything past the declared limits | The report lists them: one hart; no board, boot, multicore or weak-memory exploration; one reference; `wfi`'s stall and injected suboperation faults uncredited; the ABI as the pinned compiler builds it; device regions held by a fixture, with none declared; and no interrupt source. |
+| Every applicable arch-test suite | 13 files at the pinned arch-test commit test instructions the profile decodes and have never run, and which privileged suites apply is unmeasured. `P4-SYSTEM.22` runs them for version 2. |
 | Reference *independence* | Every case is matched against one pinned sail-riscv build whose ancestry is unexamined. The arch-test suites and workloads carry Sail-derived expectations, with spike as the control pair: one semantics answering twice, never a second opinion (`EVD-04`). |
 | A board, a boot or Linux | The board on file composes `rv64i-lab-v0`, the experimental unit, so this acceptance does not reach it until `P5-BOARD.13` re-bases it on version 1. Linux is P6. |
 | Acceptance of any other unit | `rv64i-lab-v0` and `dsp56300-lab-v0` stay experimental. |

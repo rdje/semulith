@@ -11,7 +11,7 @@ Requirements, frozen records and acceptance have their own authorities.
 
 ## Where the release stands
 
-Version 1 is accepted since 2026-11-15 (`decision_release-rv64gc-lab-v0-version-1.md`). All 48 requirements are settled, all ten axes read green, and the decision pins the dossier's digest, which the report re-checks at every commit. The capability limits the report lists are part of the claim: one hart, one reference, device regions held by a fixture, and no interrupt source among them.
+Version 1 was accepted on 2026-11-15 at commit `88a438c7` (`decision_release-rv64gc-lab-v0-version-1.md`): all 48 requirements settled, all ten axes green, and the decision pinned to the dossier's digest. A census the same day qualifies it. The pinned arch-test commit holds the Zcd, Zicsr, Zicntr and Zifencei suites, 13 files for instructions this profile decodes, and the campaign never ran them (`decision_the-applicable-arch-test-suites.md`). The report above is version 2's window: `G-REGRESSION` is declared open and `G-RELEASE` waits on version 2's decision, both owned by `P4-SYSTEM.22`. The capability limits the report lists stay part of the claim: one hart, one reference, device regions held by a fixture, and no interrupt source among them.
 
 Version 0 was accepted on 2026-11-10 (`decision_release-rv64gc-lab-v0.md`) and stays verifiable at commit `194437d6`. The hosted run it needed was 42418631491, on commit `12347bc5`, the push the director allowed on 2026-11-07 as an exception:
 
@@ -101,6 +101,7 @@ The report verifies the decision at every commit. A decision does not stand, and
 | reads `accepted` on the translated x86-64 leg alone, or on a hosted record whose inputs moved | the decision reads `accepted` with no verified record of a native x86-64 host |
 | reads `accepted` with no `limit` declared | the decision reads `accepted` with no capability limit declared |
 | names another unit or version | the decision is of `rv64i-lab-v0` version `1`, not `rv64gc-lab-v0` version `1` |
+| reads `accepted` while the manifest declares an owned open item on an axis | the decision reads `accepted` while `G-REGRESSION` is open |
 
 So `accepted` can never exceed the report, and a release is of exact bytes. Once the dossier moves, the decision stops standing until a new one is recorded.
 
@@ -117,12 +118,29 @@ Version 1's decision was checked on the real tree when it was recorded (`P4-SYST
 report reads `passed`. One comment line appended to `gate.sexp` moves the dossier's digest, and the report reads `incomplete`,
 "the decision is of another dossier". The restored bytes give the same report, byte for byte.
 
+### An owned open item opens its axis
+
+Most axes are judged by the kinds of evidence they require, and a kind can be present while the axis still lacks something.
+Version 1's `G-REGRESSION` read `5 of 5 required kinds evidenced` beside 13 applicable arch-test files that had never run. Since
+`P4-SYSTEM.21` slice a, an `open` item the manifest declares, with its owner, opens its axis whatever the kinds read:
+
+```lisp
+(open (axis G-REGRESSION) (owner "P4-SYSTEM.22")
+  (statement "The pinned arch-test commit's Zcd, Zicsr, Zicntr and Zifencei suites … have not run …"))
+```
+
+```text
+| `G-REGRESSION` | … | 5 of 5 required kinds evidenced — declared open by `P4-SYSTEM.22` | **incomplete** |
+```
+
+An `accepted` decision does not stand over it. Before the rule, the same item appended to the manifest left the axis green.
+
 ### The version is in `identity.sexp`, a file no case pins
 
 The version a decision names is the unit's release identity, one form beside its dossier (`schema/identity.sexp`):
 
 ```lisp
-(identity (unit "rv64gc-lab-v0") (version "1") (status development))
+(identity (unit "rv64gc-lab-v0") (version "2") (status development))
 ```
 
 It used to be two fields of `profile.sexp`, which every matched case pins, so a new version number lapsed every case credit
@@ -130,7 +148,7 @@ even when no behaviour moved (`decision_the-next-window-is-version-1.md`). Since
 report reads it, refuses one that names another unit, and prints it under "The versioned artifact":
 
 ```text
-- profile `rv64gc-lab-v0`, version `1`, `development` (`identity.sexp`)
+- profile `rv64gc-lab-v0`, version `2`, `development` (`identity.sexp`)
 ```
 
 `status` is `development` for a unit on the release route and `experimental` for a model that makes no release claim; whether a

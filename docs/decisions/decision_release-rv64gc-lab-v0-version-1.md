@@ -2,7 +2,7 @@
 
 - **Type:** `decision`
 - **Date:** `2026-11-15`
-- **Status:** `active`
+- **Status:** `superseded` 2026-11-15 for the live dossier by version 2's window (`P4-SYSTEM.21` slice a, `SEMULITH-P4-0423`). It stays the record of version 1, accepted at commit `88a438c7`, and is qualified by [`decision_the-applicable-arch-test-suites.md`](decision_the-applicable-arch-test-suites.md).
 - **Owner / source:** `P4-SYSTEM.20` slice h, `SEMULITH-P4-0421`, the last slice of the window [`decision_the-next-window-is-version-1.md`](decision_the-next-window-is-version-1.md) ordered. Recorded by the workflow under [`decision_a-release-decision-is-held-to-the-report.md`](decision_a-release-decision-is-held-to-the-report.md) item 4, as version 0's was: `ROADMAP.md` says gate `CPU-SYSTEM` "does not require a new user permission ceremony", and `docs/EVIDENCE_AND_GATES.md` §7 lets a "delegated release procedure" record the decision after machine-generated results. The call is the engineer's under [`decision_findings-are-the-engineers-to-call.md`](decision_findings-are-the-engineers-to-call.md).
 answers: Is rv64gc-lab-v0 version 1 accepted, on what evidence, within which limits, what changed since version 0, and what does the acceptance authorize?
 

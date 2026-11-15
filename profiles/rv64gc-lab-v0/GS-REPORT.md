@@ -4,7 +4,7 @@
      the `GATE-REPORT` doctrine fails the commit if this file and its inputs
      disagree. Edit the INPUTS (the dossier and its gate.sexp). -->
 
-**Verdict: `passed`.**
+**Verdict: `incomplete`.** Open axes (2 of 10): `G-REGRESSION`, `G-RELEASE`.
 
 ## The processor gate, per axis (`SCP-05` — never rolled up)
 
@@ -16,17 +16,20 @@
 | `G-TRACE` | graph integrity, actual artifacts, matched inputs, current evidence, justified comparison rules | 1 of 1 required kinds evidenced | **green** |
 | `G-OBLIGATIONS` | every included requirement meets its predeclared verification policy | 48 requirements: 46 `implemented`, 2 `not-applicable`; 0 not resolved; policy document (`EVIDENCE_POLICY.md`): present | **green** |
 | `G-INTERACTIONS` | the declared fault/alias/boundary/event/progress/restart matrix exercised | 28 cells declared, 28 with a resolving disposition (a guest, a mechanism or a degenerate argument) | **green** |
-| `G-REGRESSION` | full applicable directed, external, generated, workload, validator-mutation suites pass | 5 of 5 required kinds evidenced | **green** |
+| `G-REGRESSION` | full applicable directed, external, generated, workload, validator-mutation suites pass | 5 of 5 required kinds evidenced — declared open by `P4-SYSTEM.22` | **incomplete** |
 | `G-PORTABILITY` | native x86-64 and AArch64 fixtures agree; the pinned Miri/cross-endian plan passes | 3 of 3 required kinds evidenced | **green** |
 | `G-REPLAY` | reports and relevant successes/failures reproduce from recorded inputs and event choices | 4 of 4 required kinds evidenced | **green** |
-| `G-RELEASE` | reproducible report, explicit capability limits, named release decision, versioned artifact | the release decision reads `accepted`; this report is generated from tracked inputs and gated for sync (GATE-REPORT); every other axis green | **green** |
+| `G-RELEASE` | reproducible report, explicit capability limits, named release decision, versioned artifact | a declared release decision does not stand; this report is generated from tracked inputs and gated for sync (GATE-REPORT); other axes open — declared open by `P4-SYSTEM.22` | **incomplete** |
 
 Fidelity is reported per axis. No sentence here says the profile is supported: a banner
 is not a claim with a denominator.
 
 ## What stands open, and who owns it
 
-Nothing.
+| Axis | Owner | Open item |
+| --- | --- | --- |
+| `G-REGRESSION` | `P4-SYSTEM.22` | The pinned arch-test commit's Zcd, Zicsr, Zicntr and Zifencei suites, 13 files testing instructions the profile decodes, have not run, and which of its 179 privileged files apply has not been measured (decision_the-applicable-arch-test-suites.md). |
+| `G-RELEASE` | `P4-SYSTEM.22` | Version 2 has no release decision yet. |
 
 ## The evidence the unit declares (`gate.sexp`), verified against the tree
 
@@ -88,7 +91,7 @@ Nothing.
 | `G-REPLAY` | `snapshot` | `crates/semulith-verify/src/snapshot_rv64gc/tests.rs` `every_gc_guest_resumes_through_json_with_identical_steps_state_memory_and_fetches` | yes |
 | `G-REPLAY` | `replay-bundle` | `crates/semulith-verify/src/replay_rv64gc/tests.rs` `every_gc_guest_bundle_roundtrips_and_replays_all_recorded_receipts` | yes |
 | `G-REPLAY` | `reduction` | `crates/semulith-verify/src/reduce_rv64gc/tests.rs` `both_controls_reduce_and_replay_the_exact_original_paired_difference` | yes |
-| `G-RELEASE` | `decision` | `docs/decisions/decision_release-rv64gc-lab-v0-version-1.md` | yes |
+| `G-RELEASE` | `decision` | `docs/decisions/decision_release-rv64gc-lab-v0-version-1.md` | **no** — the decision is of `rv64gc-lab-v0` version `1`, not `rv64gc-lab-v0` version `2` |
 
 A test function is verified to exist in a tracked file; this report does not execute tests.
 Test results must come from an applicable recorded run. A record is verified to be tracked
@@ -97,22 +100,21 @@ claims a test exercises is the reviewer's to judge — that much this report can
 
 ## The versioned artifact
 
-- profile `rv64gc-lab-v0`, version `1`, `development` (`identity.sexp`)
+- profile `rv64gc-lab-v0`, version `2`, `development` (`identity.sexp`)
 - the dossier's content digest (every tracked SOURCE file under
   `profiles/rv64gc-lab-v0/` — the generated reports excluded, as derived):
-  `sha256 cd9329b830a91891927778195167255a7978767f3cd636e9c855251ba6b8d101`
+  `sha256 4031015307e0c4fb6a20bd366b02acb8a917eb46950916871f4a68d5b324cf96`
 - regenerate: `scripts/gate_report.py rv64gc-lab-v0 --gate GS`
 
 ## The release decision
 
-`accepted`, recorded in `docs/decisions/decision_release-rv64gc-lab-v0-version-1.md` for version `1` and the dossier digest above.
-This report verifies the decision against the tree and never exceeds it: the decision stops
-standing when the dossier moves, and `accepted` stands only while every other axis is green,
-a native x86-64 host is on record and the capability limits below are declared.
+A decision is declared and does not stand. The table above says why.
 
 ## Capability limits (explicit)
 
-Every axis is green over the inputs it measured; finite testing is not proof.
+Every open item above is a limit of what this profile is evidence for today. Until each
+closes, a claim about this processor holds only on the axes that read green, and only
+for the inputs those axes measured.
 
 The unit declares:
 
