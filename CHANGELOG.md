@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0418 (leaf P4-SYSTEM.20 slice g1) — the ACT4 record's re-run line runs what it holds, and the report reads an empty composition
+
+Following the external-suite record's own re-run instruction would have measured one suite of seven for the larger unit; the record now writes the full command. The gate report tool crashed on the scalar unit's empty extension list, which its schema allows, and now reads it as none. Both fixes come with controls that fail on the old behaviour, and every tracked report is unchanged.
+
 ## SEMULITH-P4-0417 (leaf P4-SYSTEM.20, slice g brief) — the recorded runs re-measured on a clone: nothing moved but the engine's digest
 
 Every lapsed record of both units was measured again on a throwaway copy: the external suites, the workloads, the local portability legs and the hosted run of the director's push all give the same results as before, and with the new engine's digest in their rows only the release decision stays open. Two tools need fixing first: the suite campaign's own re-run line leaves out the suites, and the report tool crashes on a gate a unit does not carry.

@@ -922,7 +922,9 @@ def build_cpusystem(profile: str, d: Path | None = None, tracked: set[str] | Non
 
     # G-SCOPE — the composition is complete: no unfilled slot, no partial status.
     compose = _forms(d / "encoding.sexp", "compose")[0]
-    exts = [str(c[1]) for c in S.children(compose, "extensions")]
+    # Every value of every `extensions` form: a composition with none writes `(extensions)` with no value, which the schema
+    # allows (schema/encoding.sexp, `empty yes`), so a form may hold nothing (P4-SYSTEM.20 g1).
+    exts = [str(value) for c in S.children(compose, "extensions") for value in c[1:]]
     slots = [str(_one(s, "id")) for s in S.children(compose, "slot")]
     status = _one(compose, "status") or "complete"
     axes["G-SCOPE"] = (f"the encoding composes `{_one(compose, 'base')}` + {len(exts)} extensions; "
@@ -1829,6 +1831,13 @@ def _selftest() -> int:
             lambda: (assert_eq(verdict_of(gs("scope0", {"encoding.sexp": unslotted}), "G-SCOPE"), "green"),
                      (lambda r: (assert_eq(verdict_of(r, "G-SCOPE"), "incomplete"),
                                  has(r, "unfilled slots: `z`")))(gs("scope1", {"encoding.sexp": slotted}))))
+        def no_extensions(s):
+            """The composition with no extension, written as rv64i-lab-v0 writes it: `(extensions)` with no value, which
+            schema/encoding.sexp allows (`empty yes`). P4-SYSTEM.20 g1: the builder indexed the value and crashed."""
+            parts = re.split(r'\(extensions "[^"]*"\)', s)
+            return parts[0] + "(extensions)" + "".join(parts[1:])
+        arm("GREEN a composition with no extension reads `+ 0 extensions` on G-SCOPE, never a crash",
+            lambda: has(gs("noext", {"encoding.sexp": no_extensions}), "+ 0 extensions"))
         arm("RED an undispositioned cell opens G-INTERACTIONS",
             lambda: (lambda r: (assert_eq(verdict_of(r, "G-INTERACTIONS"), "incomplete"),
                                 has(r, "undispositioned: fault × alias")))(
@@ -1945,7 +1954,7 @@ def _selftest() -> int:
         shutil.rmtree(tmp, ignore_errors=True)
     for m in missed:
         print(f"gate_report --self-test MISS: {m}", file=sys.stderr)
-    want = 51
+    want = 52
     if ran != want:
         print(f"gate_report --self-test HARNESS: {ran} arm(s) ran, {want} declared", file=sys.stderr)
     print(f"gate_report --self-test: {passed} pass / {len(missed) + (ran != want)} fail")

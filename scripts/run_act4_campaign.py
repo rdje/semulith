@@ -66,7 +66,8 @@ SUITES = {"I": 51, "M": 13, "Zaamo": 18, "Zalrsc": 4, "Zca": 32, "F": 84, "D": 1
 # TEST_FLEN is the width a test file was written for (its data layout and signature stride are baked in):
 # 64 for the D suite, 32 for every other suite here (P4-SYSTEM.15 slice c).
 TEST_FLEN = {"D": 64}
-SELECTED = ["I"]
+DEFAULT_SUITES = ("I",)
+SELECTED = list(DEFAULT_SUITES)
 
 
 def suite_dir(suite: str) -> Path:
@@ -303,6 +304,14 @@ def experiment(clang: str, lld: list[str], nm: str, name: str) -> dict:
             "control": "agree" if comparisons["control"] is None else "mismatch"}
 
 
+def rerun_command(profile: str, selected: list[str]) -> str:
+    """The command that re-records this campaign as the record holds it. It names `--suites` whenever the selection is
+    not the default, so following a record's own re-run line runs every suite the record covers: without it, the run
+    is suite I alone, and rv64gc-lab-v0's 318-test record came back with 51 rows (P4-SYSTEM.20 g brief)."""
+    suites = "" if tuple(selected) == DEFAULT_SUITES else f" --suites {','.join(selected)}"
+    return f"scripts/run_act4_campaign.py --profile {profile}{suites} --record"
+
+
 def self_test() -> int:
     """RED/GREEN controls for the extractor and the comparator — a campaign that has
     only ever said AGREE is not known to disagree (the `NO CONTROL` doctrine)."""
@@ -344,6 +353,15 @@ def self_test() -> int:
     arm("RED   a store-less trace refuses", True, "no store crossings",
         _refused(lambda: stores("", _SAIL_STORE, "sail")))
 
+    # The record's re-run line runs what the record holds (P4-SYSTEM.20 g1).
+    every = list(SUITES)
+    line = rerun_command("rv64gc-lab-v0", every)
+    arm("RED   a record of every suite names them all in its re-run line", f"--suites {','.join(every)}" in line,
+        "--record", line)
+    line = rerun_command("rv64i-lab-v0", list(DEFAULT_SUITES))
+    arm("GREEN the default suite's re-run line needs no --suites", "--suites" not in line,
+        "--profile rv64i-lab-v0 --record", line)
+
     print(f"run_act4_campaign --self-test: {npass} pass / {nfail} fail")
     return 0 if nfail == 0 else 1
 
@@ -381,7 +399,7 @@ def write_record(results: list[dict], clang: str, lld: list[str]) -> Path:
          " The inputs are untracked by design: this is a RECORDED experiment — the commit"
          " gate checks shape and internal consistency (RECORD-SCHEMA rule 13), never"
          " re-execution. Re-run: scripts/fetch_act4.sh && python3"
-         " scripts/run_act4_campaign.py --profile {PROFILE} --record.")
+         " {rerun_command(PROFILE, SELECTED)}.")
 (act4-campaign
   (profile "{PROFILE}")
   (suite (origin "https://github.com/riscv/riscv-arch-test") (branch "act4")
