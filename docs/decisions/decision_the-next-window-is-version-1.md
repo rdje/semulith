@@ -2,7 +2,7 @@
 
 - **Type:** `decision`
 - **Date:** `2026-11-10`
-- **Status:** `active`
+- **Status:** `closed` 2026-11-15 at slice h, `SEMULITH-P4-0421`: carried out by slices a to h (`SEMULITH-P4-0403` to `0421`); version 1 is accepted by [`decision_release-rv64gc-lab-v0-version-1.md`](decision_release-rv64gc-lab-v0-version-1.md)
 - **Owner / source:** `P4-SYSTEM.20`'s design brief, `SEMULITH-P4-0401`; the engineer's call under [`decision_findings-are-the-engineers-to-call.md`](decision_findings-are-the-engineers-to-call.md).
 answers: What does the next pinned window lapse, item by item, what must it carry, and what does version 1's release need that version 0's did not?
 

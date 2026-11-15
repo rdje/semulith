@@ -89,10 +89,12 @@ materials/category-needs.sexp and docs/models/rv64gc-lab-v0/. The book distingui
 acquired facts, implementation and evidence acceptance. Historical matched results
 remain finite observations. `.14` turned the experiments into records, and each
 requirement's status is derived from its credited case. The generated report owns the
-verdict, and `docs/decisions/decision_release-rv64gc-lab-v0.md` owns acceptance.
+verdict. Acceptance is the named release decision's: version 0's is
+`docs/decisions/decision_release-rv64gc-lab-v0.md`, verifiable at commit `194437d6`, and
+version 1's is `docs/decisions/decision_release-rv64gc-lab-v0-version-1.md`.
 
 Contract membership and realization are derived in [GS-REPORT.md](GS-REPORT.md).
-The latest, v3, is frozen; supersessions preserve earlier frozen text and pins.
+The latest, v4, is frozen; supersessions preserve earlier frozen text and pins.
 The [C chapter](docs/book/src/plan/p4/c.md) records its binding and finite matched
 comparison. The full [verification policy](EVIDENCE_POLICY.md) is prospective after
 implementation: earlier successful runs are not automatically requalified.
@@ -138,7 +140,7 @@ demo, and the complete mutation campaign (.15) detects all 30 designated mutants
 
 The effective contract and executable registry are complete at the .13 checkpoint;
 [GS-REPORT.md](GS-REPORT.md) derives their current denominator and realization.
-Frozen v0–v3 text, membership and pins remain unchanged. Shared catalog/schema/
+Frozen v0–v4 text, membership and pins remain unchanged. Shared catalog/schema/
 freeze owners judge the same records. V2 supersedes the earlier FP condition,
 definition stages, blanket no-breakpoint wording and v1 STIP comparator assumption.
 STCE-clear software pending and direct S-mode programming/refusal witnesses are

@@ -149,20 +149,17 @@
   (covers (path "definitions") (sha256 "bb41ed1e87971950a5a83991981edfd88c7108dba39007f5f330bbbe4892c16a"))
   (statement "P4-SYSTEM.17 slice a, re-measured at P4-SYSTEM.18 slice a and on the version-1 engine at P4-SYSTEM.20 slice g: the pinned nightly's Miri over semulith-core, natively and on big-endian powerpc64 (the cross-endian leg); the record is frozen from the run's own logs and digests by scripts/check_portability.sh --profile rv64gc-lab-v0 --record, re-derivable on any host (the legs report that host)."))
 ;; G-RELEASE: the named release decision, held to this unit, this version and this dossier's digest, and `accepted`
-;; to the report (decision_a-release-decision-is-held-to-the-report.md; P4-SYSTEM.18 slice c2b). The limits below are
-;; what version 0 is NOT evidence for; the report lists them.
-(evidence (axis G-RELEASE) (kind decision) (record "docs/decisions/decision_release-rv64gc-lab-v0.md")
-  (statement "The release decision for version 0: accepted, as finite evidence within the declared limits, pinned to the dossier's digest and verified by this report at every commit."))
+;; to the report (decision_a-release-decision-is-held-to-the-report.md; P4-SYSTEM.18 slice c2b). Version 0's decision
+;; (decision_release-rv64gc-lab-v0.md) stands at commit 194437d6; this row names version 1's (P4-SYSTEM.20 slice h).
+;; The limits below are what version 1 is NOT evidence for; the report lists them.
+(evidence (axis G-RELEASE) (kind decision) (record "docs/decisions/decision_release-rv64gc-lab-v0-version-1.md")
+  (statement "The release decision for version 1: accepted, as finite evidence within the declared limits, pinned to the dossier's digest and verified by this report at every commit."))
 (limit (statement "Finite evidence on named inputs: the model agrees with the pinned reference on the declared observations of the programs the evidence names, and no more (`EVD-01`). Each credit's own limits stand."))
 (limit (statement "One hart. No board, no boot, no multicore and no weak-memory exploration: the profile declares one hart, and multicore is `MC-MULTICORE`'s."))
 (limit (statement "One reference. The cases are matched against `sail-riscv` 0.14, whose lineage is unexamined, and the arch-test suites and workloads carry Sail-derived expectations with spike as the control pair: agreement, not independent confirmation (`EVD-04`)."))
 (limit (statement "Past the reference, and uncredited: `wfi`'s stall and the fetches it withholds, and faults injected at a chosen suboperation. A reader who holds that those must be witnessed reads `REQ-GC-PRIV-INSNS` and `REQ-GC-PARTIAL-PROGRESS` as `partial`."))
 (limit (statement "The ABI statement holds for what the pinned compiler builds. The retained assembly guests and the arch-test suites are tagged soft-float on purpose, because they make no calls across the ABI."))
-(limit (statement "The next pinned window's list stands open (`decision_csr-write-three-producers.md`): the expectations author's legalization of `medeleg`, `mtvec` and `stvec`, which no retained expectation reaches and which fails safe; the state table's `medeleg` narrowing to `0xb3ff`; the override's `misaligned_amo AccessFault`; a probe holding the author to the engine; and the author's vocabulary, which narrows the named limits on `hstatus` and `pmpcfg0`."))
+(limit (statement "Device regions are a contract held by fixtures. Contract version 4 admits declared device regions, and its checks realize them over a fixture's FIFO-shaped register and a census of every read the 210 guests make; the laboratory declares no region, and no board composes this processor yet (`P5-BOARD.13`)."))
+(limit (statement "No interrupt source: MSIP, MTIP and MEIP read zero (`OB-GC-ENV-INTERRUPT-SOURCES-V2`), and every retained reference configuration turns the machine interrupts off, so `mie`'s machine bits are compared with no reference (`decision_csr-write-three-producers.md`). A board with a timer or an interrupt controller needs a later version that names its sources, once `P6-LINUX` selects its firmware."))
 (limit (statement "The native x86-64 leg is one hosted run, 43659032609, on a commit whose engine, definitions and guests match this dossier's; between pushes, Rosetta translation on an arm64 host carries it."))
 (limit (statement "Not a conformance or compatibility claim: nothing here is certified by RISC-V International, and nothing is claimed about any physical implementation."))
-
-;; What version 1's window holds open, each owned (P4-SYSTEM.20 slice a). Version 0 was accepted at commit 194437d6, where
-;; its 46 credits and its decision verify; the release decision above is version 0's, so it does not stand for version 1.
-(open (axis G-RELEASE) (owner "P4-SYSTEM.20")
-  (statement "Version 1 has no release decision yet: slice h records it."))

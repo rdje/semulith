@@ -141,7 +141,7 @@ The registry realizes `CHK-GC-C-POS` / `-NEG` over all 28 new C guests and
 fixtures. Across the full registry, [GS-REPORT.md](GS-REPORT.md) derives the
 effective realization census from the canonical catalog and registered checks.
 All 116 effective checks are realized; G-CONTRACT is green with frozen v4.
-Frozen v0 to v3 text and pins are unchanged. The GS report names CPU-SYSTEM's open axes.
+Frozen v0 to v4 text and pins are unchanged. The GS report owns the CPU-SYSTEM verdict.
 
 ## Supersessions (v1 corrects v0 without rewriting it)
 
@@ -326,6 +326,6 @@ Two new Execution entries explicitly reuse 62176 direct boundaries/194688 reques
 that is overlapping coverage with the reservation pair, not new unique cells.
 Pair+loop and mustfail+fault companions add 96 boundaries/192 parcels. The atomics
 chapter gives the worked alias history, 35 actual guard/route controls and finite
-author/reference limits. Registry 116 realizes all 114 effective checks under 57
-obligations; v2 has 14 byte-pinned frozen members, and the latest, v3, has 4. Full five-leg CI
+author/reference limits. Registry 118 realizes all 116 effective checks under 58
+obligations; v2 has 14 byte-pinned frozen members, v3 has 4, and the latest, v4, has 3. Full five-leg CI
 passed at .13 signoff. GS-REPORT owns the current measure and the CPU-SYSTEM verdict.

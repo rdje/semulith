@@ -11,9 +11,9 @@ Requirements, frozen records and acceptance have their own authorities.
 
 ## Where the release stands
 
-Version 0 is accepted since 2026-11-10 (`decision_release-rv64gc-lab-v0.md`). All 48 requirements are settled, all ten axes read green, and the decision pins the dossier's digest, which the report re-checks at every commit. The capability limits the report lists are part of the claim: one hart, one reference, and the next pinned window's open list among them.
+Version 1 is accepted since 2026-11-15 (`decision_release-rv64gc-lab-v0-version-1.md`). All 48 requirements are settled, all ten axes read green, and the decision pins the dossier's digest, which the report re-checks at every commit. The capability limits the report lists are part of the claim: one hart, one reference, device regions held by a fixture, and no interrupt source among them.
 
-The hosted run it needed is recorded. Run 42418631491 ran on commit `12347bc5`, the push the director allowed on 2026-11-07 as an exception:
+Version 0 was accepted on 2026-11-10 (`decision_release-rv64gc-lab-v0.md`) and stays verifiable at commit `194437d6`. The hosted run it needed was 42418631491, on commit `12347bc5`, the push the director allowed on 2026-11-07 as an exception:
 
 | Host | Architecture | `cargo test --all` | Digest manifest |
 | --- | --- | --- | --- |
@@ -22,7 +22,7 @@ The hosted run it needed is recorded. Run 42418631491 ran on commit `12347bc5`, 
 
 The two manifests are byte-identical, and equal the digest this host recorded. Miri passed 178 tests natively and 178 on big-endian powerpc64. The runners built with rustc 1.99.1 and this host with 1.95.0, and the digest is the same.
 
-The next pinned window follows the release as its own version, because nothing on its list changes a claim any credit makes.
+The next pinned window followed the release as its own version, version 1, because nothing on its list changed a claim any credit makes.
 
 Version 1's window moved the engine (`P4-SYSTEM.20` slice c), so every recorded run measured before it stopped being evidence. Slice g measured them all again on the version-1 engine, and each gave the same result: the ACT4 suites 318 of 318 with every signature agreeing, the workloads 4 of 4, and every local portability leg green with the same digest manifest. The hosted run is 43659032609 on commit `becb13cc`, the push the director allowed on 2026-11-14 to turn hosted CI green again:
 
@@ -31,7 +31,7 @@ Version 1's window moved the engine (`P4-SYSTEM.20` slice c), so every recorded 
 | `ubuntu-latest` | x86_64, native | 542 passed, 0 failed | `0aaf081f…` over 210 guests |
 | `macos-latest` | arm64, native | 542 passed, 0 failed | `0aaf081f…` over 210 guests |
 
-The digest is the one version 0's run gave, so the engine's observable behaviour over the 210 guests did not move. Miri passed 179 tests natively and 179 on big-endian powerpc64. The runners built with `rustc 1.95.0 (59807616e 2026-04-14)`, the same build as this host, because the toolchain is pinned (`decision_the-toolchain-is-pinned.md`). With the rows re-pinned to the new engine, the report holds one axis open, `G-RELEASE`: version 1's release decision.
+The digest is the one version 0's run gave, so the engine's observable behaviour over the 210 guests did not move. Miri passed 179 tests natively and 179 on big-endian powerpc64. The runners built with `rustc 1.95.0 (59807616e 2026-04-14)`, the same build as this host, because the toolchain is pinned (`decision_the-toolchain-is-pinned.md`). With the rows re-pinned to the new engine, the report held one axis open, `G-RELEASE`, until version 1's release decision closed it (`P4-SYSTEM.20` slice h).
 
 ## The hosted run as a record
 
@@ -80,14 +80,14 @@ So the report above lists the native leg beside the translated one. The axis its
 `G-RELEASE` asks for a named release decision. A decision is a record in `docs/decisions/` that states one form (`decision_a-release-decision-is-held-to-the-report.md`):
 
 ```lisp
-(release (unit "rv64gc-lab-v0") (version "0") (outcome "accepted")
+(release (unit "rv64gc-lab-v0") (version "1") (outcome "accepted")
   (dossier-sha256 "…"))
 ```
 
 `gate.sexp` names the record and declares the capability limits, which the report lists:
 
 ```lisp
-(evidence (axis G-RELEASE) (kind decision) (record "docs/decisions/decision_release-rv64gc-lab-v0.md")
+(evidence (axis G-RELEASE) (kind decision) (record "docs/decisions/decision_release-rv64gc-lab-v0-version-1.md")
   (statement "…"))
 (limit (statement "One hart. No board, no boot and no multicore."))
 ```
@@ -104,7 +104,7 @@ The report verifies the decision at every commit. A decision does not stand, and
 
 So `accepted` can never exceed the report, and a release is of exact bytes. Once the dossier moves, the decision stops standing until a new one is recorded.
 
-Before the decision was recorded, it was rehearsed on a clone of the tree, with the real dossier:
+Before version 0's decision was recorded, it was rehearsed on a clone of the tree, with the real dossier:
 
 ```text
 before        : **Verdict: `incomplete`.** Open axes (1 of 10): `G-RELEASE`.
@@ -112,6 +112,10 @@ unpinned      : **Verdict: `incomplete`.** Open axes (1 of 10): `G-RELEASE`. | t
 pinned        : **Verdict: `passed`.**
 dossier moved : **Verdict: `incomplete`.** Open axes (1 of 10): `G-RELEASE`. | the decision is of another dossier
 ```
+
+Version 1's decision was checked on the real tree when it was recorded (`P4-SYSTEM.20` slice h). With the record in place the
+report reads `passed`. One comment line appended to `gate.sexp` moves the dossier's digest, and the report reads `incomplete`,
+"the decision is of another dossier". The restored bytes give the same report, byte for byte.
 
 ### The version is in `identity.sexp`, a file no case pins
 
@@ -131,7 +135,7 @@ report reads it, refuses one that names another unit, and prints it under "The v
 
 `status` is `development` for a unit on the release route and `experimental` for a model that makes no release claim; whether a
 version is accepted is never written there, only in its decision. The dossier digest still covers the file, so moving the
-version stops the previous decision standing, as the live report shows for version 0:
+version stops the previous decision standing. Through version 1's window the live report showed that for version 0:
 
 ```text
 | `G-RELEASE` | `decision` | `docs/decisions/decision_release-rv64gc-lab-v0.md` | **no** — the decision is of `rv64gc-lab-v0` version `0`, not `rv64gc-lab-v0` version `1` |

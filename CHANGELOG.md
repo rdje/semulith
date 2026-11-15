@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0421 (leaf P4-SYSTEM.20 slice h) — rv64gc-lab-v0 version 1 is accepted, and CPU-SYSTEM reads passed again
+
+Version 1's release decision pins the dossier's digest, and the report verifies it: 10 of 10 axes. The limits now name device regions held by a fixture and the missing interrupt sources; version 0's decision stays the record of version 0 at 194437d6, and the board's re-base onto the accepted processor is unblocked.
+
 ## SEMULITH-P4-0420 (leaf P4-SYSTEM.21 opened) — an ACT4 record is held to its own counts, not to the suites its unit requires
 
 The slice g brief showed that a well-formed external-suite record covering one suite of seven passes every check while the gate's statement claims all seven. The re-run instruction no longer leads there, but nothing yet holds a record to the suites its unit requires; the leaf owns that, after the release decision.

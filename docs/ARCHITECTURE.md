@@ -308,7 +308,7 @@ All current RV64GC guests round-trip and replay through this format. Controls
 alter PC, privilege, GPR changes, length, fetch/error/final receipts and identities;
 mid-execution and empty continuations also replay. CLI checks exercise atomics,
 wait/timer, translation and floating-point guests. This supplies the bundle kind
-of `G-REPLAY`; the remaining CPU-SYSTEM acceptance work stays open.
+of `G-REPLAY`.
 Digest strings are escaped as JSON data, including rejected foreign identities;
 escaping does not weaken restoration's identity and memory checks.
 
@@ -356,8 +356,8 @@ CLI replay reader applies the common 145 MiB replay guard before parsing the roo
 format, then the 16 MiB bound for reduction records. Child states must be canonical
 cold checkpoints, with zeros after the declared image; arbitrary continuations
 use ordinary bundles. These limits bound work without defining a process RAM cap.
-This evidence completes the four laboratory `G-REPLAY` kinds; CPU-SYSTEM remains
-incomplete on its other axes. The full mutation campaign remains `.15` work.
+This evidence completes the four laboratory `G-REPLAY` kinds; the other axes rest
+on their own evidence, which the generated CPU-SYSTEM report lists.
 
 ### RV64GC detector controls
 
@@ -403,7 +403,7 @@ successful exit. Scalar demo JSON remains available. Unknown GC control names
 also refuse2. Replay bundles can record these same named controls, as described
 below. Finite divergence reduction completed P4.16 (see the reduction section
 above). The complete validator mutation campaign
-completed at P4.15, and CPU-SYSTEM reads `passed` since 2026-11-10.
+completed at P4.15, and CPU-SYSTEM reads `passed` for version 1 since 2026-11-15.
 
 ### Recording a declared control model
 

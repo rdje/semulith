@@ -7,22 +7,25 @@ gained by overstating it.
 
 ## Claimed today
 
-**One accepted processor profile: `rv64gc-lab-v0` version 0, accepted on 2026-11-10 and
-verified at commit `194437d6`.** There, gate `CPU-SYSTEM` reads `passed` over its dossier, and the release decision
-(`decision_release-rv64gc-lab-v0.md`) pins that dossier's digest. The generated report,
+**One accepted processor profile: `rv64gc-lab-v0` version 1, accepted on 2026-11-15.** Gate
+`CPU-SYSTEM` reads `passed` over its dossier, and the release decision
+(`decision_release-rv64gc-lab-v0-version-1.md`) pins that dossier's digest. The generated report,
 `profiles/rv64gc-lab-v0/GS-REPORT.md` (the unit's own book shows it), verifies the decision at
 every commit, so the claim cannot outlive the bytes it was made about: one changed dossier file
 and the gate reads `incomplete` again.
 
-**The live tree is version 1's window, and it says so.** `P4-SYSTEM.20` moved the version label
-out of `profile.sexp`, which every matched case pins, into `identity.sexp`, which none does, and
-retired the 42 case credits that move lapsed; slice f captured every case again under a new id,
-each trace byte-identical, and re-issued all 42 (2026-11-14). The window's slices c and e moved the
-engine, so the regression and portability records no longer cover it. The live report therefore
-reads `incomplete`, with `G-REGRESSION`, `G-PORTABILITY` and `G-RELEASE` open and each owned by that leaf, and it says of the decision above: "the decision is
-of `rv64gc-lab-v0` version `0`, not `rv64gc-lab-v0` version `1`". To check version 0's claim, check
-out `194437d6` and read its `GS-REPORT.md`. Version 1 is accepted only by its own decision, after
-its cases are captured and credited again and those records are measured again.
+**Version 0 was accepted first, on 2026-11-10, and stays verifiable at commit `194437d6`.** Check
+out that commit and read its `GS-REPORT.md`: it reads `passed` under
+`decision_release-rv64gc-lab-v0.md`. The live report reads only version 1's decision.
+
+**Version 1 is the window version 0's decision left open** (`P4-SYSTEM.20`). It moved the version
+label out of `profile.sexp`, which every matched case pins, into `identity.sexp`, which none does.
+It made the expectations author legalize `medeleg`, `mtvec` and `stvec` as the state table does,
+and a probe now holds the author to the engine. It narrowed `medeleg` to `0xb3ff`, and the
+override selects the misaligned AMO's access fault for every case. Each slice that lapsed a credit
+retired it, and slice f captured all 42 cases again and re-issued their credits. Slices c and e
+moved the engine, so slice g measured every regression and portability record again: each gave
+the same result, and hosted run 43659032609 carries the native x86-64 leg.
 
 **Version 1's environment contract admits devices.** Slice e froze contract version 4. The
 boundary gained an atomic read kind, so a declared device region can refuse LR and the AMOs, as
@@ -31,14 +34,14 @@ CPU guarantee says the hart reads at most once per explicit read instruction. Th
 declares no device region yet, so this is the precondition of a board, not a board
 ([the contract chapter](plan/p4/contract-v2.md#version-4-device-regions-and-the-atomic-read)).
 
-What the ten axes measured at `194437d6`, in one line each:
+What the ten axes measured for version 1, in one line each:
 
 | Axis | What stands behind it |
 | --- | --- |
 | scope | RV64I with M, A, F, D, C, Zicsr, Zicntr, Zifencei, Sstc and Svade: 200 spellings, all exercised |
 | state | every hidden-state candidate answered; 4 of 4 state requirements implemented |
-| contract | 114 of 114 environment-contract checks realized; contract version 3 frozen |
-| trace | 42 matched cases, each with a baseline, a byte-identical repeat and a control seen to diverge |
+| contract | 116 of 116 environment-contract checks realized; contract version 4 frozen |
+| trace | 42 matched cases, each captured under contract version 4 with a baseline, a byte-identical repeat and a control seen to diverge |
 | obligations | 48 requirements: 46 implemented by current credits, 2 not applicable |
 | interactions | 28 of 28 fault, alias, boundary, event, progress and restart cells resolved |
 | regression | 210 directed guests; the arch-test suites I, M, Zaamo, Zalrsc, Zca, F and D; generated vectors; 30 of 30 mutants caught; 4 compiled C workloads |
@@ -62,9 +65,9 @@ The rest of the project's claims are smaller and named as such:
 | Not claimed | Why it matters |
 | --- | --- |
 | A conformance result | Nothing here is certified by RISC-V International, and "supports RV64GC" appears nowhere. `CPU-SYSTEM` is this project's own gate, run on its own evidence. |
-| Anything past the declared limits | The report lists them: one hart; no board, boot, multicore or weak-memory exploration; one reference; `wfi`'s stall and injected suboperation faults uncredited; the ABI as the pinned compiler builds it; and the next pinned window's open list. |
+| Anything past the declared limits | The report lists them: one hart; no board, boot, multicore or weak-memory exploration; one reference; `wfi`'s stall and injected suboperation faults uncredited; the ABI as the pinned compiler builds it; device regions held by a fixture, with none declared; and no interrupt source. |
 | Reference *independence* | Every case is matched against one pinned sail-riscv build whose ancestry is unexamined. The arch-test suites and workloads carry Sail-derived expectations, with spike as the control pair: one semantics answering twice, never a second opinion (`EVD-04`). |
-| A board, a boot or Linux | The board on file composes `rv64i-lab-v0`, the experimental unit, so this acceptance does not reach it. Linux is P6. |
+| A board, a boot or Linux | The board on file composes `rv64i-lab-v0`, the experimental unit, so this acceptance does not reach it until `P5-BOARD.13` re-bases it on version 1. Linux is P6. |
 | Acceptance of any other unit | `rv64i-lab-v0` and `dsp56300-lab-v0` stay experimental. |
 | Published evidence beyond this repository | The decision is a local commit until the director approves a push. |
 | The name | *Semulith* is proposed. No crate, repository, domain, or trademark has been reserved or cleared. |

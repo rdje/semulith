@@ -2,7 +2,7 @@
 
 - **Type:** `decision`
 - **Date:** `2026-11-10`
-- **Status:** `active`
+- **Status:** `superseded` 2026-11-15 for the live dossier by [`decision_release-rv64gc-lab-v0-version-1.md`](decision_release-rv64gc-lab-v0-version-1.md) (`P4-SYSTEM.20` slice h, `SEMULITH-P4-0421`). It stays the record of version 0, accepted and verifiable at commit `194437d6`.
 - **Owner / source:** `P4-SYSTEM.18` slice c2b, `SEMULITH-P4-0399`. Recorded by the workflow under [`decision_a-release-decision-is-held-to-the-report.md`](decision_a-release-decision-is-held-to-the-report.md) item 4: `ROADMAP.md` says gate `CPU-SYSTEM` "does not require a new user permission ceremony", and `docs/EVIDENCE_AND_GATES.md` §7 lets a "delegated release procedure" record the decision after machine-generated results. The director's rulings of 2026-11-06 and 2026-11-07 ([`decision_findings-are-the-engineers-to-call.md`](decision_findings-are-the-engineers-to-call.md)) leave the call here.
 answers: Is rv64gc-lab-v0 version 0 accepted, on what evidence, within which limits, and what does the acceptance authorize?
 
@@ -57,3 +57,4 @@ The dossier's OQ-1 closed before this record (`P4-SYSTEM.18` c2a): the 30 retain
 
 - Read the verdict from `profiles/rv64gc-lab-v0/GS-REPORT.md`, never from this page alone.
 - After any dossier change this decision no longer stands, and `G-RELEASE` reads `incomplete`. The next pinned window is version 1, and it gets its own decision.
+- Since 2026-11-15 the live dossier is version 1, accepted by its own decision. Version 0's report still reads `passed` at `194437d6`.

@@ -11,8 +11,8 @@ Registered units:
   processor laboratory and its materials-to-model method.
 - **`rv64gc-lab-v0`** (kind: processor) — `docs/models/rv64gc-lab-v0/`. The
   Linux-oriented profile, registered with its pinned materials and prospective
-  evidence policy. Version 0 is accepted since 2026-11-10: CPU-SYSTEM reads `passed`
-  and the release decision pins the dossier. Registration itself establishes neither,
+  evidence policy. Version 1 is accepted since 2026-11-15, after version 0 on 2026-11-10:
+  CPU-SYSTEM reads `passed` and the release decision pins the dossier. Registration itself establishes neither,
   and no Linux boot result exists. Read its introduction, policy and generated gate
   separately.
 - **`dsp56300-lab-v0`** (kind: processor) — `docs/models/dsp56300-lab-v0/`. The
