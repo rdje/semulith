@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-XTASK-0099 (leaf XTASK.19 closed) — hosted CI green again, on the pinned Rust
+
+After the director's one push, all three hosted workflows passed on the pushed commit: the Rust checks, the doctrine gate, and the portability matrix with both native hosts agreeing and Miri. The runners built with exactly the Rust release this host uses. The leaf is closed; later pushes wait for the regular cadence.
+
 ## SEMULITH-AC-0100 (leaf ARTIFACT-CLEANUP.42) — the recurring cleanup, and this session's own scratch removed
 
 The daily cleanup ran through the supported acts: three orphan cache directories and six captured cache files went, nothing else. The cache population it leaves alone grew with the day's rebuilds, measured and explained, and two pieces of this session's own scratch, a throwaway crate's build and thirty small fixture repositories, were removed by hand. The next cleanup is due a day from now.
