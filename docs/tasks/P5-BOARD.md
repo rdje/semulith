@@ -482,10 +482,11 @@ incompatible CPU/environment assumption remains**.
   ROUTING EVIDENCE: the contract change is routed to `P4-SYSTEM.20`, because the assumption that forbids devices is the processor's own, in `profiles/rv64gc-lab-v0/contract-obligations.sexp`, and editing it moves that dossier, which only a new processor version may do. Measured: the effective contract's ten assumptions, read by `effective_contract.contract_measure`; two contradict a device board, by their statements quoted in the decision record. Outside the processor family the finding does not reproduce: the netboard's devices and the scalar contract compose today (BOARD-VERDICT green). The routing would be wrong if a board could declare its MMIO regions without the processor's contract naming them, which `BOARD-VERDICT`'s discharge rule forbids: every environment assumption needs a named guarantee.
 
 - ID: `P5-BOARD.14` — **the platform generator crashes on a relative board directory**
-  Status: `pending` (found `2026-11-15` by `P4-SYSTEM.20` slice g2, `SEMULITH-P4-0419`)
+  Status: `done` (`2026-11-15`, `SEMULITH-P5-0021`; found `2026-11-15` by `P4-SYSTEM.20` slice g2, `SEMULITH-P4-0419`)
   Defect: `python3 -B scripts/gen_platform.py --board-dir profiles/netboard-lab-v0` ends in a traceback, `ValueError: 'profiles/rv64i-lab-v0' is not in the subpath of '<repository root>'`, raised in `gate_report.dossier_digest` from `relative_to(ROOT)` on the processor directory the generator derives from a relative `--board-dir`; with an absolute path it generates. `gen_board.py` takes the same argument relative. **Reproduce:** the command above with `--out-dir` under `target/` (target/p4-system-20/g2/gen-platform-relative.log). **Impact:** a re-pin done by hand with the natural command fails loudly but by traceback; PLATFORM-GEN passes absolute paths and is unaffected.
   Plan: resolve `--board-dir` (and `--out-dir`) against the working directory before use, so the generator takes what `gen_board.py` takes; a control that runs it with a relative directory into a scratch output.
   Acceptance: the relative and absolute invocations write byte-identical manifests; PLATFORM-GEN unchanged.
+  Result (`SEMULITH-P5-0021`, evidence target/p5-board-14): `main` resolves `--board-dir` and `--out-dir` against the working directory before `run`. The relative invocation that ended in the traceback now writes the manifest, byte-identical to the absolute one's and to the tracked one (`cmp`). The manifest names its generator's digest, so `platform.sexp` was regenerated for the generator's new bytes (line 7 only); PLATFORM-GEN, BOARD-GEN, MATERIALS-BILL and UNIT-BOOKS ok. Maintenance between feature units.
 
 ## Current Frontier
 
@@ -493,7 +494,6 @@ incompatible CPU/environment assumption remains**.
 | --- | --- | --- | --- |
 | 1 | `P5-BOARD.13` | `blocked` | the netboard re-bases onto `rv64gc-lab-v0` once a version of it admits device regions: version 0's contract forbids MMIO (`P4-SYSTEM.20` carries the supersession) |
 | 2 | `P5-BOARD.5` | `pending` — gated | firmware probes: gated on the CPU's acceptance trajectory (the tree's Blockers) — the probes run against device models on the model route, and the composition can never outrank its processor; the contract-design leaves (`.1`–`.4`, `.6`) are all done, so the tree's remaining work waits on `P4-SYSTEM` |
-| 3 | `P5-BOARD.14` | `pending` | the platform generator crashes on a relative `--board-dir`; small, between feature units |
 
 ## Decisions
 
@@ -913,6 +913,15 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.14` (`2026-11-15`, `SEMULITH-P5-0021`):
+
+- [x] **REPRODUCE / ISSUE** — `python3 -B scripts/gen_platform.py --board-dir profiles/netboard-lab-v0 --out-dir target/p5-board-14/rel` at `9135aeec`: rc=1, `ValueError: 'profiles/rv64i-lab-v0' is not in the subpath of '/Volumes/SSD/Documents/github/semulith'` (`grep -c ValueError target/p5-board-14/before-relative.log` = 2).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `main` passed `args.board_dir` through unresolved (`git show 9135aeec:scripts/gen_platform.py | grep -c 'board_dirs = \[args.board_dir\]'` = 1); `check_pin` digests the processor directory derived from it with `gate_report.dossier_digest`, which calls `relative_to(ROOT)` and refuses a relative path.
+- [x] **FIX** — `scripts/gen_platform.py` `main`: `board_dirs = [args.board_dir.resolve()]`, `out_dir = args.out_dir.resolve()`.
+- [x] **ADDRESSED (verified)** — the relative invocation rc=0 (`after-relative.log`); `cmp target/p5-board-14/rel/platform.sexp target/p5-board-14/abs/platform.sexp` identical, and equal to the regenerated tracked manifest.
+- [x] **NO REGRESSION** — `python3 -B scripts/gen_platform.py --check` rc=0 after the regeneration; `bash scripts/check_platform_gen.sh` `PLATFORM-GEN: ok`; BOARD-GEN, MATERIALS-BILL, UNIT-BOOKS ok; `git grep -l e9c95a58a05d0b27` finds no other pin of the old generator digest.
+- [x] **LOCKSTEP** — the tree (leaf, frontier, changelog), docs/TASK_TREE.md (11/14), LIVE_STATUS.md, CHANGELOG, MEMORY.
+
 `P5-BOARD.6` (`2026-10-02`, `SEMULITH-P5-0019`):
 
 - [x] **REPRODUCE / ISSUE** — the board's composition was ACCEPTED (`.4`) but nothing a
@@ -1266,6 +1275,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-11-15`: `.14` done (`SEMULITH-P5-0021`) — the platform generator takes a relative board directory, as the board generator does.
 - `2026-09-13`: Created from `ROADMAP.md` §P5 by `SEMULITH-TREES.3`.
 - `2026-10-01`: Design discussion recorded (boards that touch the world;
   `SEMULITH-P5-0001`). `.8` done (`SEMULITH-P5-0002`): the documentation research — the

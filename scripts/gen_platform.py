@@ -452,8 +452,11 @@ def main(argv: list[str]) -> int:
                     help="manifest destination (default: the board dir itself)")
     args = ap.parse_args(argv[1:])
 
+    # Both directories are taken against the working directory, as gen_board.py takes them: the pin check derives the
+    # processor's directory from the board's and digests it relative to the repository root (P5-BOARD.14).
+    out_dir = args.out_dir.resolve() if args.out_dir is not None else None
     if args.board_dir is not None:
-        board_dirs = [args.board_dir]
+        board_dirs = [args.board_dir.resolve()]
     else:
         board_dirs = sorted(p.parent for p in (REPO / "profiles").glob("*/board.sexp"))
         if not board_dirs:
@@ -461,7 +464,7 @@ def main(argv: list[str]) -> int:
                   "nothing to generate", file=sys.stderr)
             return 2
     try:
-        return run(board_dirs, args.out_dir, args.check)
+        return run(board_dirs, out_dir, args.check)
     except (GenError, B.GenError, S.SexpError) as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return 2

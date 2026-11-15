@@ -4,7 +4,7 @@
 ;;   profiles/netboard-lab-v0/board.sexp (sha256 78d9d858c56fa904753c53fc11b4fd3e8288cd897a00288ecae89e14bab23d86)
 ;;   profiles/rv64i-lab-v0/profile.sexp (sha256 c53605cf40e60455bb38005e24b8b6b7cce3f0c66b3f6e57b382ab456e9617da)
 ;;   profiles/netboard-lab-v0/contract-obligations.sexp (sha256 a4fbbc23a7b53cbc8ed0f802e136bebc1c569e45dd73aabd1e202612d35ca514)
-;; Generator: scripts/gen_platform.py (sha256 e9c95a58a05d0b27474b5dc40dd6497007aeb9c5172007dbb75da9cd976ee191)
+;; Generator: scripts/gen_platform.py (sha256 428105e0f5d2c0c7f2fc6bd6ab5eaa3bf663ae0a883780dc8433927402cd62aa)
 
 (platform
   (id "netboard-lab-v0") (version "0") (export-version "0") (status experimental)
