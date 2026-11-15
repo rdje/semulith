@@ -611,7 +611,10 @@ def measure_policy(root: Path, *, method: dict, case_id: str = CASE_ID) -> dict:
     if receipt.get("qualification") is True and missing:
         findings.append("receipt claims qualification the policy legs refuse: " + ", ".join(missing))
     if not method_ok and not stale:
-        findings.append(f"finite method not satisfied ({method.get('disposition')}); legs measured but blocked")
+        # The method's own reason rides in the finding (XTASK.13 m): a refused method names the input whose pin refuses, so the
+        # gate's failure says which file to read, not only that something blocked.
+        why = f"{method.get('disposition')}: {method['reason']}" if method.get("reason") else str(method.get("disposition"))
+        findings.append(f"finite method not satisfied ({why}); legs measured but blocked")
     if stale:
         disposition = "invalidated"
     elif not method_ok:

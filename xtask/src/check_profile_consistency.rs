@@ -8926,6 +8926,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             "silent-any-cell",
             "silent-any-order",
             "lock-stale",
+            "method-reason",
             "first-property",
             "credit-any",
             "state-vacuous",

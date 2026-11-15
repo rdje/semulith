@@ -37,6 +37,9 @@ SEAMS = {
     "silent-any-order": ('if cells.get(pid) == "form:" + f and any(mnemonic(steps[m]) == f for m in steps if m < n)})', 'if cells.get(pid) == "form:" + f and any(mnemonic(steps[m]) == f for m in steps)})'),
     "boundary-tag": ('BOUNDARY_MARKERS = ("Table", "(boundary")\n', 'BOUNDARY_MARKERS = ("Table",)\n'),
     "lock-stale": ('    stale = method.get("disposition") == "stale"\n', '    stale = False\n'),
+    # XTASK.13 m: the blocked finding carries the method's reason.
+    "method-reason": ("""        why = f"{method.get('disposition')}: {method['reason']}" if method.get("reason") else str(method.get("disposition"))\n""",
+                      """        why = str(method.get("disposition"))\n"""),
     "first-property": ('    witness_step, witness_register = witnesses[named[0]]\n',
                        '    witness_step, witness_register = next(iter(witnesses.values()))\n'),
     "credit-any": ('    credited_now = any(c["disposition"] == "current" for c in naming)\n',
@@ -82,6 +85,7 @@ MUTATION_TESTS = {
     "any-control": "test_control_diverging_elsewhere_is_pending",
     "coverage-optional": "test_partial_form_coverage_is_pending",
     "lock-stale": "test_stale_method_is_invalidated_not_blocked",
+    "method-reason": "test_unsatisfied_method_is_blocked",
     "first-property": "test_control_leg_reads_the_property_the_control_run_names",
     "credit-any": "test_lapsed_credit_is_a_finding_and_credits_nothing",
     "trace-optional": "test_a_requirement_with_no_statement_trace_stays_pending",
@@ -494,11 +498,15 @@ class PolicyTests(unittest.TestCase):
 
     def test_unsatisfied_method_is_blocked(self):
         fixture(self.root, declare_boundaries=True)
+        # XTASK.13 m: the finding names the method's reason, so one command names the input that blocks it.
+        reason = "capture input pin refuses: profiles/px/retained/sail-identity.sexp: digest differs"
         for disposition in ("refused", "unavailable", "unsupported"):
-            t = self.measure(method=dict(METHOD, disposition=disposition, capture_binding=None))
+            t = self.measure(method=dict(METHOD, disposition=disposition, capture_binding=None, reason=reason))
             self.assertEqual((t["disposition"], self.M.summary(t)[0], t["invalidated_by"]), ("blocked", 1, None), disposition)
             self.assertIn("matched-reference-comparison", t["missing"]); self.assertIn("currentness", t["missing"])
             self.assertIn("legs measured but blocked", t["findings"][0])
+            self.assertIn(f"finite method not satisfied ({disposition}: {reason})", t["findings"][0])
+            self.assertIn(reason, self.M.summary(t)[1])
 
     def test_stale_method_is_invalidated_not_blocked(self):
         fixture(self.root, declare_boundaries=True)

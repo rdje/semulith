@@ -253,7 +253,10 @@ currentness leg fails until a fresh capture: a policy change is a capture, not a
 
 A receipt whose `qualification` is true while any leg is pending is a finding and fails
 `PROFILE-CONSISTENCY` ("No typed success word substitutes for executed evidence"). A refused,
-unavailable or unsupported finite method leaves the legs measured but `blocked`. A high- or
+unavailable or unsupported finite method leaves the legs measured but `blocked`, and the finding
+carries the method's reason, so it names the input that blocks it, for example
+`finite method not satisfied (refused: capture input pin refuses: profiles/rv64gc-lab-v0/retained/sail-identity.sexp)`
+(`XTASK.13` slice m). A high- or
 critical-risk requirement stays pending until its case declares a second method and an
 adversarial case that meet the five conditions below. An obligation without a declared feature disposition stays
 pending; the disposition is never inferred from the mnemonics. A control that diverges

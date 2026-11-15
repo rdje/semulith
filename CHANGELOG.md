@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-XTASK-0100 (leaf XTASK.13 slice m) — the policy review's blocked finding names the method's reason
+
+A blocked policy measurement now carries the finite method's own reason, so PROFILE-CONSISTENCY's failure names the input whose pin refuses in one command; the probe gains a seam that restores the old line, and the driver runs it.
+
 ## SEMULITH-P4-0424 (leaf P4-SYSTEM.21 slice b) — an ACT4 row states the suites it requires, and the report holds the record to them
 
 A gate manifest's external row now lists the campaign suites its unit requires and each exclusion with its reason, and a recorded campaign missing a required suite is no evidence. rv64gc's row requires eleven suites, so it reads that the record holds no Zcd until version 2 runs the four; rv64i's requires I, and the netboard's pin follows its dossier.
