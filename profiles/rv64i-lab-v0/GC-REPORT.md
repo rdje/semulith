@@ -44,7 +44,7 @@ for what this artifact IS. This report reads the decision, never exceeds it.
 - profile `rv64i-lab-v0`, version `0`, `development` (`identity.sexp`)
 - the dossier's content digest (every tracked SOURCE file under
   `profiles/rv64i-lab-v0/` — the generated reports excluded, as derived):
-  `sha256 457dc0a22684d63b25dcd76001da6470eff102336ade93bcf89fdca6ce50d4d8`
+  `sha256 b7803c7b9fea6aab3088bc44257c92f63b0f16a7dd0e1ed298e81e26369d9852`
 - regenerate: `scripts/gate_report.py rv64i-lab-v0 --gate GC`
 
 ## Capability limits (explicit)

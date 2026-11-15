@@ -838,6 +838,11 @@ def _verify_evidence(ev: list, tracked: set[str], experiments: set[str], where: 
             path = _one(row, "path")
             if _covered_digest(path, tracked) != _one(row, "sha256"):
                 return label, f"the record covers another `{path}`: it was measured before this one"
+        campaign = _campaign_suites(record)
+        if campaign is not None:
+            why = _suites_why(ev, *campaign)
+            if why is not None:
+                return label, why
         text = (ROOT / record).read_text(encoding="utf-8")
         m = re.search(r'\(verdicts "([0-9]+) pass / ([0-9]+) fail"\)', text)
         v = re.search(r'\(verdict "([a-z]+)"\)', text)
@@ -847,6 +852,42 @@ def _verify_evidence(ev: list, tracked: set[str], experiments: set[str], where: 
             return label, None if v.group(1) == "passed" else f"the recorded verdict is {v.group(1)}"
         return label, "the record carries no recorded verdict"
     return label, None
+
+
+def _campaign_suites(record: str) -> tuple[set[str], set[str]] | None:
+    """(the sparse paths an ACT4 campaign record lists, the suites its test rows ran), or None when the record is not one.
+    A row's suite is its file's prefix, `Zaamo-amoadd.d-00.S` → `Zaamo`, as `scripts/run_act4_campaign.py` names them."""
+    path = ROOT / record
+    if not path.is_file():
+        return None
+    forms = [f for f in S.read_file(path) if isinstance(f, list) and f and str(f[0]) == "act4-campaign"]
+    if len(forms) != 1:
+        return None
+    paths = {str(c[1]) for s in S.children(forms[0], "suite") for c in S.children(s, "sparse_paths")}
+    ran = {str(_one(row, "file")).split("-", 1)[0] for row in S.children(forms[0], "test")}
+    return paths, ran
+
+
+def _suite_held(path: str, paths: set[str], ran: set[str]) -> bool:
+    """Whether a campaign record holds a suite: its sparse path listed, and at least one test row of that suite run."""
+    return path in paths and path.rsplit("/", 1)[-1] in ran
+
+
+def _suites_why(ev: list, paths: set[str], ran: set[str]) -> str | None:
+    """Why an ACT4 campaign row does not hold every suite it requires, else None (P4-SYSTEM.21 slice b,
+    decision_the-applicable-arch-test-suites.md). The record's own counts are RECORD-SCHEMA's (rule 13); which suites the unit
+    requires is the row's to state, each exclusion with its reason, and a record short of one is not evidence for the row."""
+    required = [str(c[1]) for c in S.children(ev, "requires")]
+    excluded = [str(_one(c, "path")) for c in S.children(ev, "excludes")]
+    if not required:
+        return "the row states no suite it requires, so nothing says the record holds them all"
+    both = sorted(set(required) & set(excluded))
+    if both:
+        return f"`{both[0]}` is both required and excluded"
+    for path in required:
+        if not _suite_held(path, paths, ran):
+            return f"the record holds no `{path}`: a suite the row requires has not run"
+    return None
 
 
 RELEASE_OUTCOMES = ("accepted", "experimental")
@@ -1603,6 +1644,19 @@ def _selftest() -> int:
             return re.sub(r'\(covers \(path "([^"]+)"\) \(sha256 "[0-9a-f]{64}"\)\)',
                           lambda m: f'(covers (path "{m.group(1)}") (sha256 "{_covered_digest(m.group(1), live)}"))', s)
 
+        def held_requires(s):
+            """Every suite a row requires and its campaign record has not run, dropped. The controls judge how the report reads a
+            row, not whether the real unit's campaign has run every suite it requires: version 2's window requires four it has
+            not run yet (P4-SYSTEM.21 slice b), and the controls that add a requirement still do so after this."""
+            spans = [(a, b, _one(f, "record")) for f, a, b in S.forms_with_spans(s)
+                     if isinstance(f, list) and f and str(f[0]) == "evidence" and _one(f, "record")]
+            for a, b, record in reversed(spans):
+                held = _campaign_suites(record)
+                if held is not None:
+                    s = s[:a] + re.sub(r'\s*\(requires "([^"]+)"\)',
+                                       lambda r: r.group(0) if _suite_held(r.group(1), *held) else "", s[a:b]) + s[b:]
+            return s
+
         def gs(name, edits=None, extra_files=None):
             g = tmp / f"gs-{name}"
             g.mkdir()
@@ -1610,7 +1664,7 @@ def _selftest() -> int:
                 text = (C.text(real / doc) if doc == "contract-obligations.sexp"
                         else (real / doc).read_text(encoding="utf-8"))
                 if doc == "gate.sexp":
-                    text = current_covers(undecided(text))
+                    text = held_requires(current_covers(undecided(text)))
                 for target, fn in (edits or {}).items():
                     if target == doc:
                         text = fn(text)
@@ -1850,6 +1904,13 @@ def _selftest() -> int:
                          evidenced("open-item", {"gate.sexp": open_regression}, None)),
                      has(decided("open-item-accepted", release(), before=open_regression),
                          "**no** — the decision reads `accepted` while `G-REGRESSION` is open")))
+        # An ACT4 row is held to the suites it requires (P4-SYSTEM.21 slice b, decision_the-applicable-arch-test-suites.md).
+        act4_record = '(record "profiles/rv64gc-lab-v0/act4.sexp")'
+        arm("RED an ACT4 row is held to the suites it requires: one its record has not run, or none stated, is not evidence",
+            lambda: ((lambda r: (assert_eq(kinds(r, "G-REGRESSION"), 4), has(r, "**no** — the record holds no `tests/rv64i/Zfoo`")))(
+                         gs("requires-unrun", {"gate.sexp": lambda s: s.replace(act4_record, act4_record + ' (requires "tests/rv64i/Zfoo")', 1)})),
+                     has(gs("requires-none", {"gate.sexp": lambda s: re.sub(r'\s*\(requires "[^"]+"\)', "", s)}),
+                         "**no** — the row states no suite it requires")))
         unslotted = lambda s: re.sub(r"\s*\(status partial\)|\s*\(slot \(id [a-z]+\) \(requires \"[^\"]+\"\)\)",  # noqa: E731
                                      "", s)
         slotted = lambda s: unslotted(s).replace('(extensions "riscv/zicsr")',  # noqa: E731
@@ -1906,7 +1967,7 @@ def _selftest() -> int:
         def gc_rows(rel, drop=()):
             rows = {
                 "external": f'(evidence (axis G-REGRESSION) (kind external) (record "{rel}/act4.sexp")'
-                            f'{covers(*engine, "profiles/rv64i-lab-v0/act4")} (statement "s"))',
+                            f'{covers(*engine, "profiles/rv64i-lab-v0/act4")} (requires "tests/rv64i/I") (statement "s"))',
                 "aarch64": f'(evidence (axis G-PORTABILITY) (kind aarch64) (record "{rel}/portability.sexp")'
                            f'{covers(*engine, guests_src)} (statement "s"))',
                 "x86-64": f'(evidence (axis G-PORTABILITY) (kind x86-64) (record "{rel}/portability.sexp")'
@@ -1966,6 +2027,11 @@ def _selftest() -> int:
             lambda: has(gc_row(gc("no-covers", rows=lambda rel: gc_rows(rel, drop=("miri",)) + [
                 f'(evidence (axis G-PORTABILITY) (kind miri) (record "{rel}/portability.sexp") (statement "s"))']),
                 "G-PORTABILITY"), "`miri`:", "the record states nothing it covers", "**incomplete**"))
+        arm("RED CPU-LAB: an ACT4 row requiring a suite its record has not run is not evidence",
+            lambda: has(gc_row(gc("requires-unrun", rows=lambda rel: [row.replace('(requires "tests/rv64i/I")',
+                                                                                 '(requires "tests/rv64i/I") (requires "tests/rv64i/Zfoo")')
+                                                                     for row in gc_rows(rel)]), "G-REGRESSION"),
+                        "not evidence: `external`", "**incomplete**"))
         arm("RED CPU-LAB: a required kind with no row reads open by name",
             lambda: has(gc_row(gc("no-x86", rows=lambda rel: gc_rows(rel, drop=("x86-64",))), "G-PORTABILITY"),
                         "`x86-64`: no row", "**incomplete**"))
@@ -1981,7 +2047,7 @@ def _selftest() -> int:
         shutil.rmtree(tmp, ignore_errors=True)
     for m in missed:
         print(f"gate_report --self-test MISS: {m}", file=sys.stderr)
-    want = 53
+    want = 55
     if ran != want:
         print(f"gate_report --self-test HARNESS: {ran} arm(s) ran, {want} declared", file=sys.stderr)
     print(f"gate_report --self-test: {passed} pass / {len(missed) + (ran != want)} fail")

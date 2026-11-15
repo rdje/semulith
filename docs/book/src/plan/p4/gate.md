@@ -60,6 +60,12 @@ Appending an owned `open` item to the manifest by hand did not change that. Now 
 the manifest declares open, with an owner, reads `incomplete` whatever its kinds read, and the
 report says who owns it (`decision_the-applicable-arch-test-suites.md`).
 
+The second half came next. An external campaign row now states the suites it requires, by their
+paths in the pinned campaign, and each suite it excludes with a reason, and the report holds the
+recorded campaign to them: a required suite with no sparse path or no test row run, and the row
+is no evidence. For the Linux-capable profile the row requires eleven suites, and the record
+holds seven, so it reads `the record holds no tests/rv64i/Zcd` until the missing suites run.
+
 ## Verification policy — P4.14
 
 The following policy is declared after the existing implementation and before

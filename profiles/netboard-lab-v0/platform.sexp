@@ -1,7 +1,7 @@
 ;; GENERATED — do not edit (OWN-03). Regenerate with `python3 scripts/gen_platform.py`; drift between this document and its
 ;; canonical inputs is refused by the PLATFORM-GEN doctrine (scripts/check_platform_gen.sh).
 ;; Canonical inputs:
-;;   profiles/netboard-lab-v0/board.sexp (sha256 78d9d858c56fa904753c53fc11b4fd3e8288cd897a00288ecae89e14bab23d86)
+;;   profiles/netboard-lab-v0/board.sexp (sha256 c6464a52908986f6c31f66f4d01a185f70d9e7629d5b19b768030b8e20cb2019)
 ;;   profiles/rv64i-lab-v0/profile.sexp (sha256 c53605cf40e60455bb38005e24b8b6b7cce3f0c66b3f6e57b382ab456e9617da)
 ;;   profiles/netboard-lab-v0/contract-obligations.sexp (sha256 a4fbbc23a7b53cbc8ed0f802e136bebc1c569e45dd73aabd1e202612d35ca514)
 ;; Generator: scripts/gen_platform.py (sha256 428105e0f5d2c0c7f2fc6bd6ab5eaa3bf663ae0a883780dc8433927402cd62aa)
@@ -9,7 +9,7 @@
 (platform
   (id "netboard-lab-v0") (version "0") (export-version "0") (status experimental)
   (processor (unit "rv64i-lab-v0") (version "0")
-    (dossier-sha256 "457dc0a22684d63b25dcd76001da6470eff102336ade93bcf89fdca6ce50d4d8") (contract "rv64i-lab-env-v0") (contract-version "0")
+    (dossier-sha256 "b7803c7b9fea6aab3088bc44257c92f63b0f16a7dd0e1ed298e81e26369d9852") (contract "rv64i-lab-env-v0") (contract-version "0")
     (architecture "RISC-V") (isa "rv64i") (xlen 64) (ilen 32) (ialign 32) (harts 1)
     (privilege-modes "M") (extensions) (endianness little)
     (spec (chapter-version "2.1") (revision "v20260120")))

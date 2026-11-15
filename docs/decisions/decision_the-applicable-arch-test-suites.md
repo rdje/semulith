@@ -42,6 +42,8 @@ So 13 files test instructions the profile decodes, and the campaign never ran th
 
 **Carried (2026-11-15, `.21` slice a, `SEMULITH-P4-0423`):** an owned `open` item opens its axis in the CPU-SYSTEM report (a self-test arm, RED before the rule and against a mutant without it). The manifest opens G-REGRESSION and G-RELEASE, owned by `.22`, at identity version 2, and the report reads `incomplete`, 2 of 10 open.
 
+**Carried (2026-11-15, `.21` slice b, `SEMULITH-P4-0424`):** the external row states `requires` and `excludes` (`schema/gate.sexp`), and the report holds an ACT4 record to every `requires` (two self-test arms, RED before the rule and against a mutant without it). rv64gc's row requires eleven suites and excludes the four Misalign suites, and reads `**no** — the record holds no tests/rv64i/Zcd`. rv64i's requires I and excludes Misalign, and still verifies.
+
 ## What this does not settle
 
 - Whether the 13 run green. Nothing has run them yet. `profiles/rv64gc-lab-v0/act4/rvtest_config.h` leaves the Zicsr and Zicntr machinery undeclared on purpose, so the DUT pieces may have to grow.

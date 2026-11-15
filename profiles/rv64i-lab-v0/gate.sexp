@@ -15,6 +15,8 @@
   (covers (path "crates/semulith-core/src") (sha256 "350fe8bd3aaac5a64bccae737f5cc91a699c9329e2c3129c128db16d3da583ec"))
   (covers (path "definitions") (sha256 "bb41ed1e87971950a5a83991981edfd88c7108dba39007f5f330bbbe4892c16a"))
   (covers (path "profiles/rv64i-lab-v0/act4") (sha256 "12e92ada9952ef2a80eea2165acf361c0859753c50ec5113abfed63bdccde4b6"))
+  (requires "tests/rv64i/I")
+  (excludes (path "tests/rv64i/Misalign") (why "generated for MISALIGNED_LDST true, and this profile traps a misaligned data access (D-MISALIGN-DATA)"))
   (statement "The pinned riscv-arch-test RV64I suite, 51 test files built with the laboratory's DUT pieces and run on this unit's model, every signature equal to the Sail-derived one, re-measured on the version-1 engine at P4-SYSTEM.20 slice g: one semantics answering twice, never a second independent semantics (EVD-04)."))
 (evidence (axis G-PORTABILITY) (kind aarch64) (record "profiles/rv64i-lab-v0/portability.sexp")
   (covers (path "crates/semulith-core/src") (sha256 "350fe8bd3aaac5a64bccae737f5cc91a699c9329e2c3129c128db16d3da583ec"))

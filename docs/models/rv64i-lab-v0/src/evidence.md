@@ -79,6 +79,9 @@ re-derivable by the command named beside it.
   `**no** — the record covers another crates/semulith-core/src: it was measured before this one`.
   The campaign was run again the same day, 51 pass and 17,017 signature slots agreeing, and
   again on 2026-11-15 on the version-1 engine (`P4-SYSTEM.20` slice g), with the same result.
+  Since `P4-SYSTEM.21` slice b the row also states the suites it requires, `tests/rv64i/I`, and
+  excludes `tests/rv64i/Misalign` with its reason (generated for `MISALIGNED_LDST` true; this
+  profile traps a misaligned data access, `D-MISALIGN-DATA`); the report holds the record to it.
 - **Performance.** A baseline is recorded as data on one named host
   (`profiles/rv64i-lab-v0/baseline.sexp`), with its noise — and **no thresholds** (RUST-04:
   the noise table exists so a future threshold can be set from it; none is set). One host's

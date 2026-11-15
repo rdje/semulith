@@ -3,7 +3,7 @@
      pinned dossier is refused by the MATERIALS-BILL doctrine
      (`scripts/check_materials_bill.sh`). -->
 <!-- Canonical inputs (sha256):
-     `profiles/netboard-lab-v0/board.sexp`  `78d9d858c56fa904753c53fc11b4fd3e8288cd897a00288ecae89e14bab23d86`
+     `profiles/netboard-lab-v0/board.sexp`  `c6464a52908986f6c31f66f4d01a185f70d9e7629d5b19b768030b8e20cb2019`
      `profiles/netboard-lab-v0/DOSSIER.md`  `c756dc44c4045edefce45cfd465a05ed13bd261183bb7512c4df5e3a6dc03019`
      Generator: `scripts/gen_model_book.py` (sha256 `100cb1b47e94428bce6af762e34fa1546e4b3f16690a4195d80d774929f852ed`) -->
 

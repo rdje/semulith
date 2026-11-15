@@ -28,7 +28,17 @@
   (field (name record) (type string) (optional yes) (pattern "^[A-Za-z0-9_./-]+\\Z"))
   (field (name experiment) (type string) (optional yes) (min-length 1))
   (field (name covers) (type form) (head covers) (repeat yes))
+  (field (name requires) (type string) (repeat yes) (unique yes) (pattern "^[A-Za-z0-9_./-]+\\Z"))
+  (field (name excludes) (type form) (head excludes) (repeat yes))
   (field (name statement) (type string) (min-length 1)))
+
+;; What an external campaign row requires (P4-SYSTEM.21 slice b, decision_the-applicable-arch-test-suites.md): each suite of the
+;; pinned campaign that applies to the unit, by its path in the campaign's tree, and each one that applies by name and does not
+;; run, with the reason. scripts/gate_report.py holds the record to every `requires`: its sparse path listed and a test row of
+;; that suite run. A row that names an ACT4 record and requires nothing is not evidence.
+(construct (name excludes)
+  (field (name path) (type string) (pattern "^[A-Za-z0-9_./-]+\\Z"))
+  (field (name why) (type string) (min-length 1)))
 
 ;; What a recorded row was measured over, each path's digest as scripts/gate_report.py --covers prints it. A row carrying a recorded
 ;; verdict states these, and it stops being evidence when one moves (decision_recorded-evidence-states-what-it-covers.md).

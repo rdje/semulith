@@ -178,6 +178,31 @@ python3 -B scripts/gate_report.py --covers crates/semulith-core/src definitions
 
 If the engine moves, the row's table entry reads `**no** — the record covers another`, followed by the path, and its axis reads `incomplete` until the run is repeated. Portability was re-measured over the 210 guests on 2026-11-07, locally, with x86-64 under Rosetta, and the hosted run of the same day covers the same 210.
 
+### An ACT4 row states the suites it requires
+
+The external row names a recorded ACT4 campaign, and the record's own counts are checked by RECORD-SCHEMA (its rows add up to
+its totals). Which suites the unit requires is the row's to state, since `P4-SYSTEM.21` slice b: each suite of the pinned
+campaign that applies to the profile, and each one that applies by name and does not run, with the reason:
+
+```lisp
+(evidence (axis G-REGRESSION) (kind external) (record "profiles/rv64gc-lab-v0/act4.sexp")
+  (covers …)
+  (requires "tests/rv64i/I") (requires "tests/rv64i/M") … (requires "tests/rv64i/Zcd") (requires "tests/rv64i/Zicsr")
+  (requires "tests/rv64i/Zicntr") (requires "tests/rv64i/Zifencei")
+  (excludes (path "tests/rv64i/Misalign") (why "generated for MISALIGNED_LDST true, and this profile traps a misaligned data access"))
+  (statement "…"))
+```
+
+The report holds the record to every `requires`: its sparse path listed and at least one test row of that suite run. The record
+of 2026-11-15 holds the seven suites it ran, so today the row reads:
+
+```text
+| `G-REGRESSION` | `external` | `profiles/rv64gc-lab-v0/act4.sexp` | **no** — the record holds no `tests/rv64i/Zcd`: a suite the row requires has not run |
+```
+
+A row that names an ACT4 record and requires nothing is not evidence either. `P4-SYSTEM.22` runs the four suites, and the 179
+privileged test files whose applicability is still to be measured stay the open item's.
+
 ## Experiment identities
 
 `PROFILE-CONSISTENCY` checks the existing `references.sexp` experiment grammar:
