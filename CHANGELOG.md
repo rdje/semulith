@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0420 (leaf P4-SYSTEM.21 opened) — an ACT4 record is held to its own counts, not to the suites its unit requires
+
+The slice g brief showed that a well-formed external-suite record covering one suite of seven passes every check while the gate's statement claims all seven. The re-run instruction no longer leads there, but nothing yet holds a record to the suites its unit requires; the leaf owns that, after the release decision.
+
 ## SEMULITH-P5-0021 (leaf P5-BOARD.14) — the platform generator takes a relative board directory
 
 Run by hand with a relative board directory, the platform generator crashed with a traceback while checking the processor pin. It now resolves its directories first, as the board generator does; the relative and absolute runs write the same manifest, and the tracked one was regenerated because it names its generator's digest.
