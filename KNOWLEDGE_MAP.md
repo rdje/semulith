@@ -114,6 +114,7 @@
 - [`decision_decisions-index-in-parts.md`](docs/decisions/decision_decisions-index-in-parts.md)
 - [`decision_declared-alternative-configuration.md`](docs/decisions/decision_declared-alternative-configuration.md)
 - [`decision_delivery-provenance-is-frozen.md`](docs/decisions/decision_delivery-provenance-is-frozen.md)
+- [`decision_dependency-clones-are-project-data.md`](docs/decisions/decision_dependency-clones-are-project-data.md)
 - [`decision_derived-members-of-bounded-families.md`](docs/decisions/decision_derived-members-of-bounded-families.md)
 - [`decision_device-applicability-by-declared-vehicle.md`](docs/decisions/decision_device-applicability-by-declared-vehicle.md)
 - [`decision_device-regions-need-an-atomic-read-kind.md`](docs/decisions/decision_device-regions-need-an-atomic-read-kind.md)

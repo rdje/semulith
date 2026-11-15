@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0426 (leaf P4-SYSTEM.22, decision) — a dependency clone the project's own script creates is project data
+
+The ACT4 sparse clone under `target/refs` is a cache this project created, so its own fetch script may extend it, only at the pin, never pushing, never committing; `.22`'s fetch slice makes the no-push bound mechanical.
+
 ## SEMULITH-P4-0425 (leaf P4-SYSTEM.22, open question) — extending the ACT4 clone is the director's call
 
 Running the four missing arch-test suites means extending the project's sparse clone under `target/refs/`, itself a git repository; the question is recorded on `.22`, and its brief measures read-only until it is ruled.
