@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0417 (leaf P4-SYSTEM.20, slice g brief) — the recorded runs re-measured on a clone: nothing moved but the engine's digest
+
+Every lapsed record of both units was measured again on a throwaway copy: the external suites, the workloads, the local portability legs and the hosted run of the director's push all give the same results as before, and with the new engine's digest in their rows only the release decision stays open. Two tools need fixing first: the suite campaign's own re-run line leaves out the suites, and the report tool crashes on a gate a unit does not carry.
+
 ## SEMULITH-XTASK-0099 (leaf XTASK.19 closed) — hosted CI green again, on the pinned Rust
 
 After the director's one push, all three hosted workflows passed on the pushed commit: the Rust checks, the doctrine gate, and the portability matrix with both native hosts agreeing and Miri. The runners built with exactly the Rust release this host uses. The leaf is closed; later pushes wait for the regular cadence.
