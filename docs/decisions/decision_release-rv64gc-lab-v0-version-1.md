@@ -68,6 +68,7 @@ Version 1 ships and relies on nothing that version 0 did not. The census behind 
 - **Interrupt sources.** A board with a timer or an interrupt controller needs a later version that supersedes `OB-GC-ENV-INTERRUPT-SOURCES-V2` and names MTIP and MEIP sources. That waits for `P6-LINUX` to select its firmware ([`decision_device-regions-need-an-atomic-read-kind.md`](decision_device-regions-need-an-atomic-read-kind.md) item 5).
 - **The board.** `netboard-lab-v0` still composes `rv64i-lab-v0`, whose release is experimental, so this acceptance does not reach it yet. `P5-BOARD.13` owns the re-base.
 - **What an ACT4 record must cover.** The commit gate checks an ACT4 record's own counts, not the suites its unit requires (`P4-SYSTEM.21`). This acceptance does not rest on that gap: the tracked record holds 318 rows over the seven suites its row names, measured at slice g2.
+- **Found after this record (2026-11-15, `P4-SYSTEM.21` brief):** the pinned arch-test commit holds Zcd, Zicsr, Zicntr and Zifencei suites, 13 files testing instructions the profile decodes, which the campaign never ran, and the report judged G-REGRESSION by kinds, so it could not see them ([`decision_the-applicable-arch-test-suites.md`](decision_the-applicable-arch-test-suites.md)). This acceptance rested on a measure weaker than §7's "full applicable" suites. `.21` reopens the gate for version 2, and `.22` runs the suites.
 - **Publication.** This is a local commit. Publishing it is a push, and a push below the cadence is the director's to approve.
 
 ## How to apply

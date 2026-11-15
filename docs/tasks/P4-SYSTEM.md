@@ -452,16 +452,24 @@ This gate authorises the planned next engineering stage: board implementation.
   Slice h (`2026-11-15`, `SEMULITH-P4-0421`): version 1 is accepted (`decision_release-rv64gc-lab-v0-version-1.md`), and `CPU-SYSTEM` reads `passed`, 10 of 10 axes; the acceptance is met, version 0's decision having stopped standing at slice a.
 
 - ID: `P4-SYSTEM.21` — **an ACT4 record is held to its own counts, not to the suites its unit requires**
-  Status: `pending` (found `2026-11-15` by `P4-SYSTEM.20`'s slice g brief, `SEMULITH-P4-0417`)
+  Status: `active` (brief `2026-11-15`, `SEMULITH-P4-0422`; found `2026-11-15` by `P4-SYSTEM.20`'s slice g brief, `SEMULITH-P4-0417`)
   Defect: RECORD-SCHEMA's rule 13 checks an ACT4 record's internal consistency (`xtask/src/check_requirements.rs`: one `act4-campaign` form, no duplicate file, the verdict vocabulary, `run.tests` equal to the rows, the slots and verdicts summed), and nothing checks which suites it covers. The brief re-recorded rv64gc-lab-v0 by the record's own re-run line, which then omitted `--suites`, and got a well-formed record of 51 rows where the unit's row in `gate.sexp` states 318 tests over seven suites; every check would have passed it. g1 made the re-run line name the suites, so following it no longer shrinks the record, but a record made with fewer suites by any other route still passes. **Impact:** a G-REGRESSION external row can read green over less than its statement claims.
   Plan: measure first: where the unit's required suites are declared today (the row's statement is prose; `profiles/<unit>/act4/` holds the DUT pieces), then hold the record's suites (its `sparse_paths`) to one declaration the check reads, with a RED control on a record of fewer suites.
   Order: after `P4-SYSTEM.20` h; a latent gap, since the tracked records cover their suites (318 and 51 rows at g2).
+  Brief (`2026-11-15`, `SEMULITH-P4-0422`; `decision_the-applicable-arch-test-suites.md`): measuring where the required suites are declared found more than this leaf's gap. The pinned commit holds suites the profile decodes and never runs: Zcd 4 files, Zicsr 6, Zicntr 2, Zifencei 1 (read-only `git ls-tree` of `e2216915`, applicability from `encoding.sexp` and `definitions/riscv/*.sexp`), and 179 privileged files that apply by name. The report judges G-REGRESSION by kinds, and an owned `open` item does not open its axis, so version 1's acceptance rested on a measure weaker than §7's "full applicable". **Slices:** a, an owned `open` item opens its axis (a RED control), and the manifest declares G-REGRESSION and G-RELEASE open, owned by `.22`, at identity version 2; b, this leaf's own goal: the external row declares the suites the unit requires and each exclusion with its reason, and the report holds the record's `sparse_paths` to it, with a RED control on a record of fewer suites.
+
+- ID: `P4-SYSTEM.22` — **version 2: every applicable arch-test suite run, and its own release decision**
+  Status: `pending` (opened `2026-11-15` by `.21`'s brief, `SEMULITH-P4-0422`; `decision_the-applicable-arch-test-suites.md`)
+  Goal: the external campaign runs every suite of its pinned arch-test commit that applies to the composition. That means Zcd (4 files), Zicsr (6), Zicntr (2) and Zifencei (1), which the profile decodes and the campaign never ran, and those of the 179 privileged files (`ExceptionsSv` and its variants, `Sv`, `SvSm`, `Svade`, `Svbare`, `SvbareSm`) that apply. Every other suite is excluded with its reason. Then the campaign is recorded again, and version 2 gets its release decision.
+  Acceptance: the CPU-SYSTEM report holds the record to the declared suites (`.21` b) and reads `passed` under version 2's decision, or names what stands open.
+  Order: after `.21` a and b. Each slice measures the DUT pieces its suites need first: `act4/rvtest_config.h` leaves the Zicsr and Zicntr machinery undeclared on purpose, and the Misalign suites showed that a suite can need the framework's trap handler.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P4-SYSTEM.21` | `pending` | an ACT4 record is not held to the suites its unit requires; `.20` closed 2026-11-15 with version 1 accepted (`SEMULITH-P4-0421`) |
+| 1 | `P4-SYSTEM.21` | `active` | brief done (`SEMULITH-P4-0422`): the profile decodes 13 arch-test files at its pin that the campaign never runs, and the report cannot see it; slice a next: an owned `open` item opens its axis, and the manifest opens G-REGRESSION and G-RELEASE for version 2 |
+| 2 | `P4-SYSTEM.22` | `pending` | version 2: every applicable arch-test suite run, and its own release decision; after `.21` a and b |
 
 ## Decisions
 
@@ -558,6 +566,10 @@ Existing byte/property/collection APIs do not qualify experiments. Source0192–
 ### .14 a45-1 / SEMULITH-P4-0350: eight requirements that no credit could ever close, rebound to the effective contract — and a rule so none strands again (completed)
 
 [Record](archive/P4-SYSTEM-31.md#a45-1).
+
+### .21 brief / SEMULITH-P4-0422: thirteen arch-test files the profile decodes are not run, and the report cannot see it (completed)
+
+A brief, counted as neither feature nor tooling (evidence target/p4-system-21/brief). Reading ahead for this leaf's plan, I first asked where the unit's required suites are declared. The pinned commit's tree, listed read-only from the local partial clone with no blob fetched, answered a larger question (`unrun-suites.txt`). Zcd (4 files), Zicsr (6), Zicntr (2) and Zifencei (1) test `c.fld`/`c.fldsp`/`c.fsd`/`c.fsdsp`, the six `csrr*`, `rdcycle`/`rdtime`/`rdinstret` and `fence.i`, all decoded by the composition, and none has ever run. 179 privileged files apply by name; 196 do not; the 20 Misalign files are excluded for the reason the row records. **Root cause:** §7 asks G-REGRESSION for the "full applicable" suites, and `build_cpusystem` judges the axis by kinds; nothing compares a record's suites with what applies, which is prose only (census: `git grep -l 'sparse_paths' -- scripts xtask/src crates | wc -l` = 3, the writer `run_act4_campaign.py`, a frozen schema copy and a test fixture, none of which compares the suites a record holds with anything). **Probe:** an owned `open` item appended to the real manifest left `G-REGRESSION … 5 of 5 required kinds evidenced | green` (`probe-open-on-green.md`; restored, the tree clean). **The call** (`decision_the-applicable-arch-test-suites.md`): version 1's acceptance does not stand on these facts, and the gate reopens by its own mechanism: `.21` a makes an owned `open` item open its axis and opens G-REGRESSION and G-RELEASE for version 2, `.21` b holds the record to declared suites, and `.22` runs the suites and decides version 2. Ledger-only.
 
 ### .20 h / SEMULITH-P4-0421: rv64gc-lab-v0 version 1 is accepted, and `CPU-SYSTEM` reads `passed` again (completed)
 

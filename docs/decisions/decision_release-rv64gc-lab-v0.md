@@ -51,6 +51,7 @@ The dossier's OQ-1 closed before this record (`P4-SYSTEM.18` c2a): the 30 retain
 - **`profile.sexp` still says `(status "development")`, and a comment in it says `CPU-SYSTEM` remains incomplete.** 88 retained evidence files name that file, so editing it lapses credits. Both join the next pinned window's list. This record, not that field, says what version 0 is.
 - **The board composes the scalar unit.** `netboard-lab-v0` names `rv64i-lab-v0`, whose release is experimental, so this acceptance does not reach it. `P5-BOARD.13` owns composing a board on this processor.
 - **The scalar unit's records.** `P4-SYSTEM.19` owns them.
+- **Found after this record (2026-11-15, `P4-SYSTEM.21` brief):** the pinned arch-test commit holds Zcd, Zicsr, Zicntr and Zifencei suites, 13 files testing instructions the profile decodes, which the campaign never ran, and the report judged G-REGRESSION by kinds, so it could not see them ([`decision_the-applicable-arch-test-suites.md`](decision_the-applicable-arch-test-suites.md)). This acceptance rested on a measure weaker than §7's "full applicable" suites. `.21` reopens the gate for version 2, and `.22` runs the suites.
 - **Publication.** This is a local commit. Publishing it is a push, and a push below the cadence is the director's to approve.
 
 ## How to apply
