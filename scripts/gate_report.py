@@ -856,7 +856,8 @@ def _verify_evidence(ev: list, tracked: set[str], experiments: set[str], where: 
 
 def _campaign_suites(record: str) -> tuple[set[str], set[str]] | None:
     """(the sparse paths an ACT4 campaign record lists, the suites its test rows ran), or None when the record is not one.
-    A row's suite is its file's prefix, `Zaamo-amoadd.d-00.S` → `Zaamo`, as `scripts/run_act4_campaign.py` names them."""
+    A row's suite is its file's stem up to the first `-` or `_`, `Zaamo-amoadd.d-00.S` → `Zaamo`, `Svbare_Svbare_Smode-00.S`
+    → `Svbare`, as `scripts/run_act4_campaign.py` names them (P4-SYSTEM.22 slice f1)."""
     path = ROOT / record
     if not path.is_file():
         return None
@@ -864,7 +865,7 @@ def _campaign_suites(record: str) -> tuple[set[str], set[str]] | None:
     if len(forms) != 1:
         return None
     paths = {str(c[1]) for s in S.children(forms[0], "suite") for c in S.children(s, "sparse_paths")}
-    ran = {str(_one(row, "file")).split("-", 1)[0] for row in S.children(forms[0], "test")}
+    ran = {re.match(r"[^-_]*", str(_one(row, "file"))).group(0) for row in S.children(forms[0], "test")}
     return paths, ran
 
 
@@ -1911,6 +1912,18 @@ def _selftest() -> int:
                          gs("requires-unrun", {"gate.sexp": lambda s: s.replace(act4_record, act4_record + ' (requires "tests/rv64i/Zfoo")', 1)})),
                      has(gs("requires-none", {"gate.sexp": lambda s: re.sub(r'\s*\(requires "[^"]+"\)', "", s)}),
                          "**no** — the row states no suite it requires")))
+        # A privileged row ends its suite's name at the first `_` (P4-SYSTEM.22 slice f1).
+        def act4_held(name, files):
+            rec = tmp / f"act4-{name}.sexp"
+            rec.write_text('(act4-campaign (profile "p") (suite (sparse_paths "tests/env") (sparse_paths "tests/priv/Svbare")'
+                           ' (sparse_paths "tests/rv64i/I")) ' + " ".join(f'(test (file "{f}"))' for f in files) + ")\n",
+                           encoding="utf-8")
+            return _campaign_suites(rec.relative_to(ROOT).as_posix())
+        arm("RED a privileged ACT4 row names its suite before the first `_`, an unprivileged one before the first `-`",
+            lambda: ((lambda both, unpriv: (assert_eq(both[1], {"Svbare", "I"}),
+                                            assert_eq(_suite_held("tests/priv/Svbare", *both), True),
+                                            assert_eq(_suite_held("tests/priv/Svbare", *unpriv), False)))(
+                act4_held("both", ["Svbare_Svbare_Smode-00.S", "I-add-00.S"]), act4_held("unpriv", ["I-add-00.S"]))))
         unslotted = lambda s: re.sub(r"\s*\(status partial\)|\s*\(slot \(id [a-z]+\) \(requires \"[^\"]+\"\)\)",  # noqa: E731
                                      "", s)
         slotted = lambda s: unslotted(s).replace('(extensions "riscv/zicsr")',  # noqa: E731
@@ -2047,7 +2060,7 @@ def _selftest() -> int:
         shutil.rmtree(tmp, ignore_errors=True)
     for m in missed:
         print(f"gate_report --self-test MISS: {m}", file=sys.stderr)
-    want = 55
+    want = 56
     if ran != want:
         print(f"gate_report --self-test HARNESS: {ran} arm(s) ran, {want} declared", file=sys.stderr)
     print(f"gate_report --self-test: {passed} pass / {len(missed) + (ran != want)} fail")

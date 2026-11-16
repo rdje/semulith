@@ -213,6 +213,28 @@ CLINT makes `mip.MTIP` read set where this unit declares no such device (`P4-SYS
 Running them means declaring S and U to the framework, and every test then starts in U-mode, so the
 version-2 record runs every suite again under that one configuration.
 
+The campaign runner finds a privileged file where the pin keeps it (`P4-SYSTEM.22` slice f1). An
+unprivileged file is `tests/rv64i/<Suite>/<Suite>-<mnemonic>-<nn>.S`; a privileged one is
+`tests/priv/<Suite>/<Suite>_<what>-<nn>.S`, so a file's suite is its name up to the first `-` or `_`.
+The privileged headers write their architecture string as `rv${XLEN}i_…`, which the runner resolves
+from the unit's XLEN, refusing any other placeholder. `--all` runs, and `--record` requires, exactly
+the files of each chosen suite that the probe above judges to apply, never every file in the
+directory. `--list` prints that selection and runs nothing:
+
+```console
+$ scripts/run_act4_campaign.py --profile rv64gc-lab-v0 --suites Svbare,SvbareSm --list
+Svbare_Svbare_Smode-00
+Svbare_Svbare_Umode-00
+SvbareSm_Svbare_mstatus_mprv-00
+$ scripts/run_act4_campaign.py --profile rv64i-lab-v0 --suites Sv --list
+run_act4_campaign: no file of the suites Sv applies to rv64i-lab-v0
+```
+
+For the eleven unprivileged suites the selection is the same files, in the same order, as before. The
+CPU-SYSTEM report reads a privileged record row's suite by the same rule. The privileged configuration
+itself waits for `P4-SYSTEM.23`: the framework's own boot writes `senvcfg`, a register this unit's
+CSR set does not have yet.
+
 ## Experiment identities
 
 `PROFILE-CONSISTENCY` checks the existing `references.sexp` experiment grammar:

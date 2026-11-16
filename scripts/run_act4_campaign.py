@@ -32,6 +32,13 @@ usage: run_act4_campaign.py [I-add-00 ...]   (default: I-add-00 — the slice-(b
        run_act4_campaign.py --suites I,M,Zaamo,Zalrsc,Zca,F,D,Zcd,Zifencei …  (P4-SYSTEM.15 slices b, c and
                                               P4-SYSTEM.22 slice c: the suites of the same pin to run;
                                               default I; --record needs each complete)
+       run_act4_campaign.py --list           (P4-SYSTEM.22 slice f1: print the files --all would run for the
+                                              selected suites, one per line, and run nothing)
+
+`--all` runs, and `--record` requires, every file of each selected suite that applies to the unit, as
+`probe_act4_applicability.py` judges it from the file's own test-config header against the unit's tracked facts
+(P4-SYSTEM.22 slice f1). An unprivileged suite applies whole to rv64gc; a privileged one also holds files for
+translation schemes the unit does not have.
 """
 
 from __future__ import annotations
@@ -45,6 +52,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import dossier_sexp as D
 import prepare_div_inputs as P
+import probe_act4_applicability as Applicability
 import riscv_toolchain as T
 
 ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"],
@@ -64,8 +72,14 @@ SAIL = ROOT / "target/refs/sail-riscv-Mac-arm64/bin/sail_riscv_sim"
 SPIKE = ROOT / "target/refs/spike-build/spike"
 OUT = ROOT / "target/refs/guests/act4"
 # The suites of the pinned commit this campaign may run, with their file counts at the pin (the census
-# fetch_act4.sh verifies). Each test file is `<Suite>-<mnemonic>-<nn>.S` under tests/rv64i/<Suite>/.
-SUITES = {"I": 51, "M": 13, "Zaamo": 18, "Zalrsc": 4, "Zca": 32, "F": 84, "D": 116, "Zcd": 4, "Zifencei": 1, "Zicsr": 6, "Zicntr": 2}
+# fetch_act4.sh verifies). An unprivileged suite's files are `<Suite>-<mnemonic>-<nn>.S` under tests/rv64i/<Suite>/;
+# a privileged suite's are `<Suite>_<what>-<nn>.S` under tests/priv/<Suite>/ (P4-SYSTEM.22 slice f1). No suite's
+# name holds a `-` or a `_`, so a file's stem up to the first of either names its suite.
+SUITES = {"I": 51, "M": 13, "Zaamo": 18, "Zalrsc": 4, "Zca": 32, "F": 84, "D": 116, "Zcd": 4, "Zifencei": 1, "Zicsr": 6, "Zicntr": 2,
+          "ExceptionsSv": 4, "ExceptionsSvSm": 8, "ExceptionsSvZaamo": 4, "ExceptionsSvZaamoSm": 6, "ExceptionsSvZalrsc": 4,
+          "ExceptionsSvZalrscSm": 6, "Sv": 109, "SvSm": 27, "Svade": 8, "Svbare": 2, "SvbareSm": 1}
+PRIVILEGED = frozenset({"ExceptionsSv", "ExceptionsSvSm", "ExceptionsSvZaamo", "ExceptionsSvZaamoSm", "ExceptionsSvZalrsc",
+                        "ExceptionsSvZalrscSm", "Sv", "SvSm", "Svade", "Svbare", "SvbareSm"})
 # TEST_FLEN is the width a test file was written for (its data layout and signature stride are baked in):
 # 64 for the D suite (P4-SYSTEM.15 slice c) and for Zcd, whose compressed loads and stores move doubles
 # (P4-SYSTEM.22 slice c), 32 for every other suite here.
@@ -88,16 +102,56 @@ SUITE_REFERENCE = {
 SELECTED = list(DEFAULT_SUITES)
 
 
+def suite_path(suite: str) -> str:
+    """The suite's directory at the pin, relative to the clone: what a record lists as one of its `sparse_paths`."""
+    return f"{'tests/priv' if suite in PRIVILEGED else 'tests/rv64i'}/{suite}"
+
+
 def suite_dir(suite: str) -> Path:
-    return ACT4 / "tests/rv64i" / suite
+    return ACT4 / suite_path(suite)
+
+
+_SUITE_NAME = re.compile(r"[^-_]+")
 
 
 def suite_of(name: str) -> str:
-    """`Zaamo-amoadd.d-00` → `Zaamo`: the file stem's prefix names its suite."""
-    suite = name.split("-", 1)[0]
+    """`Zaamo-amoadd.d-00` → `Zaamo`, `Sv_sv39_VA_all_ones_Smode-00` → `Sv`: the stem up to its first `-` or `_` names its
+    suite."""
+    m = _SUITE_NAME.match(name)
+    suite = m.group(0) if m else ""
     if suite not in SUITES:
         raise Refusal(f"{name}: no suite named {suite!r} in this campaign ({', '.join(SUITES)})")
     return suite
+
+
+def resolve_march(march: str, xlen: int, name: str) -> str:
+    """A header's MARCH with `${XLEN}` resolved to the unit's XLEN: the privileged headers write `rv${XLEN}i_…`. Any other
+    `${…}` refuses, so no placeholder reaches the compiler."""
+    resolved = march.replace("${XLEN}", str(xlen))
+    if "${" in resolved:
+        raise Refusal(f"{name}: an unresolved placeholder in MARCH {march!r}")
+    return resolved
+
+
+def unit_facts(profile: str) -> Applicability.Facts:
+    try:
+        return Applicability.unit_facts(ROOT, profile)
+    except Applicability.Refusal as error:
+        raise Refusal(f"{profile}: {error}") from error
+
+
+def applicable(profile: str, suites: list[str]) -> list[str]:
+    """The stems `--all` runs and `--record` requires, suite by suite in the order given, each suite's sorted: every file
+    that applies to the unit, as the applicability probe judges it from the file's test-config header."""
+    try:
+        verdicts = Applicability.survey(ACT4, unit_facts(profile))
+    except Applicability.Refusal as error:
+        raise Refusal(str(error)) from error
+    by_suite: dict[str, list[str]] = {}
+    for v in verdicts:
+        if v.applies:
+            by_suite.setdefault(v.suite, []).append(Path(v.file).stem)
+    return [stem for s in suites for stem in sorted(by_suite.get(s, []))]
 
 failures: list[str] = []
 
@@ -148,6 +202,7 @@ def build(clang: str, lld: list[str], name: str) -> Path:
             break
     if march is None:
         raise Refusal(f"{name}: no MARCH key in the test-config header")
+    march = resolve_march(march, unit_facts(PROFILE).xlen, name)
     proc = subprocess.run(
         [clang, "--target=riscv64-unknown-elf", f"-march={march}", "-mabi=lp64",
          "-mno-relax", f"-I{ACT4}/tests/env", f"-I{DUT}",
@@ -422,6 +477,26 @@ def self_test() -> int:
     finally:
         del SUITE_REFERENCE[("rv64gc-lab-v0", "I")]
 
+    # The privileged layout (P4-SYSTEM.22 slice f1): a privileged file ends its suite's name at the first `_` and lives under
+    # tests/priv/, its MARCH names `${XLEN}`, and a suite outside the campaign still refuses by name.
+    named = {n: _answer(lambda n=n: suite_of(n)) for n in ("Sv_sv39_VA_all_ones_Smode-00",
+                                                           "ExceptionsSvZaamoSm_sv39_medeleg_Zaamo_Smode-00",
+                                                           "Zaamo-amoadd.d-00", "D-fcvt.l.d-00")}
+    arm("RED   a privileged file's suite is its stem up to the first `_`, an unprivileged one's up to the first `-`",
+        named == {"Sv_sv39_VA_all_ones_Smode-00": "Sv", "ExceptionsSvZaamoSm_sv39_medeleg_Zaamo_Smode-00": "ExceptionsSvZaamoSm",
+                  "Zaamo-amoadd.d-00": "Zaamo", "D-fcvt.l.d-00": "D"}, "", str(named))
+    arm("RED   a privileged suite's path is under tests/priv/, an unprivileged one's under tests/rv64i/",
+        (suite_path("Svbare"), suite_path("ExceptionsSv"), suite_path("I")) == ("tests/priv/Svbare", "tests/priv/ExceptionsSv",
+                                                                                 "tests/rv64i/I"), "", suite_path("Svbare"))
+    arm("GREEN every privileged suite is one this campaign may run", PRIVILEGED <= SUITES.keys(), "",
+        str(sorted(PRIVILEGED - SUITES.keys())))
+    march = _answer(lambda: resolve_march("rv${XLEN}i_zicsr_zifencei", 64, "t"))
+    arm("RED   `${XLEN}` in MARCH resolves to the unit's XLEN", march == "rv64i_zicsr_zifencei", "", march)
+    arm("RED   any other placeholder in MARCH refuses", True, "unresolved placeholder",
+        _refused(lambda: resolve_march("rv${FLEN}i", 64, "t")))
+    arm("RED   a file of a suite outside the campaign refuses by its suite's name", True, "no suite named 'Misalign'",
+        _refused(lambda: suite_of("Misalign-lh-00")))
+
     print(f"run_act4_campaign --self-test: {npass} pass / {nfail} fail")
     return 0 if nfail == 0 else 1
 
@@ -432,6 +507,14 @@ def _refused(fn) -> str:
     except Refusal as exc:
         return str(exc)
     return ""
+
+
+def _answer(fn) -> str:
+    """fn's value, or its refusal named as one: an arm whose subject refuses misses by name instead of ending the self-test."""
+    try:
+        return fn()
+    except Refusal as exc:
+        return f"REFUSED: {exc}"
 
 
 def write_record(results: list[dict], clang: str, lld: list[str]) -> Path:
@@ -464,7 +547,7 @@ def write_record(results: list[dict], clang: str, lld: list[str]) -> Path:
   (profile "{PROFILE}")
   (suite (origin "https://github.com/riscv/riscv-arch-test") (branch "act4")
          (pin "{ACT4_PIN}")
-         (sparse_paths "tests/env"){"".join(f' (sparse_paths "tests/rv64i/{s}")' for s in SELECTED)}
+         (sparse_paths "tests/env"){"".join(f' (sparse_paths "{suite_path(s)}")' for s in SELECTED)}
          (sparse_paths "config"))
   (toolchain (compiler "{compiler}") (linker "{linker}"))
   (run (date "{datetime.date.today().isoformat()}") (tests {len(results)})
@@ -504,12 +587,25 @@ def main(argv: list[str]) -> int:
     if "--record" in names:
         names.remove("--record")
         record = True
-    if names == ["--all"] or (record and not names):
-        names = [stem for s in SELECTED for stem in sorted(p.stem for p in suite_dir(s).glob(f"{s}-*.S"))]
-    if record and len(names) != sum(SUITES[s] for s in SELECTED):
-        print("run_act4_campaign: --record requires every selected suite complete (--all) — a partial "
-              "record would masquerade as the campaign", file=sys.stderr)
-        return 2
+    if names in (["--all"], ["--list"]) or record:
+        try:
+            require()
+            every = applicable(PROFILE, SELECTED)
+        except Refusal as exc:
+            print(f"run_act4_campaign: REFUSED — {exc}", file=sys.stderr)
+            return 2
+        if not every:
+            print(f"run_act4_campaign: no file of the suites {','.join(SELECTED)} applies to {PROFILE}", file=sys.stderr)
+            return 2
+        if names == ["--list"]:
+            print("\n".join(every))
+            return 0
+        if names == ["--all"] or (record and not names):
+            names = every
+        if record and names != every:
+            print("run_act4_campaign: --record requires every applicable file of each selected suite (--all) — a "
+                  "partial record would masquerade as the campaign", file=sys.stderr)
+            return 2
     if not names:
         names = ["I-add-00"]
     print(f"the ACT4 external campaign for {PROFILE} "

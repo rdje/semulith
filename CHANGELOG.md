@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0434 (leaf P4-SYSTEM.22 slice f1) — the runner and the report read privileged files, and the runner runs only the files that apply
+
+A file's suite is its stem up to the first `-` or `_`; privileged suites live under `tests/priv/`, `${XLEN}` in MARCH resolves to the unit's XLEN, and `--all`/`--record` take each suite's applicable files from the slice-b judge (`--list` prints them): the 11 unprivileged suites list their old globs, the privileged ones the judge's 55, all of which build; `gate_report.py` reads a privileged row's suite by the same rule.
+
 ## SEMULITH-P4-0433 (leaf P4-SYSTEM.22 f brief) — the privileged boot passes three-way and hides a trap, and the CSR set is below its pinned minimum
 
 A candidate privileged config passes three files three-way, but the engine traps the boot's `senvcfg` write where Sail does not, and the framework absorbs that outside the signature. Measuring each access found five required registers and `menvcfg.FIOM` missing from `D-CSR-SET`; new leaf `.23` owns the fix (`decision_the-csr-set-meets-its-pinned-minimum.md`), a fall-through artifact in the 2026-11-14 record is corrected, f splits into f1 to f4, and the closed `.22` records moved to archive part 42.
