@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-AC-0101 (leaf ARTIFACT-CLEANUP.44) — the recurring cleanup
+
+At 24 h, on a clean tree with `handoff: OK`: the orphan act removed 68 incremental directories (1,244,604,284 B), the guarded core the 6 approved files (15,781,929 B), residue 0; 43 unrecorded kept; scratch repositories the 4 known keepers; `.45` opened.
+
 ## SEMULITH-P4-0428 (leaf P4-SYSTEM.22 slice a) — the ACT4 clone holds exactly its declared suites, each counted, and nothing can push from it
 
 `fetch_act4.sh` declares 26 suites with their counts at the pin (adding Zcd, Zicsr, Zicntr, Zifencei, MisalignD, MisalignF and the 11 privileged directories, and the two Misalign directories the clone held undeclared), refuses any other sparse path, and guards push with an unresolvable push URL and `pushInsteadOf` on every network prefix, proved offline on each run; `--self-test` 14 arms, three mutants caught.
