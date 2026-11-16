@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0430 (leaf P4-SYSTEM.22 slice c) — Zcd and Zifencei run three-way and agree, with no macro of their own
+
+The runner's `SUITES` gains Zcd (at `TEST_FLEN` 64) and Zifencei; all 5 files pass on sail, spike and semulith with every signature agreeing, under the unchanged M-mode config; the closed `.21` and `.20` h records moved to archive part 41.
+
 ## SEMULITH-P4-0429 (leaf P4-SYSTEM.22 slice b) — by header, 386 of the 530 arch-test files apply to rv64gc, 55 of them privileged
 
 `scripts/probe_act4_applicability.py` judges each test file's own test-config header against the unit's tracked facts (profile, satp's MODE set, the reference override), refusing any name, param or line it cannot judge; rv64gc 386 of 530, rv64i 51, both rows' declarations confirmed; `--self-test` 22 arms, three mutants caught; toolbox rows for it and `fetch_act4.sh`.

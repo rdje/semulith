@@ -29,8 +29,9 @@ usage: run_act4_campaign.py [I-add-00 ...]   (default: I-add-00 — the slice-(b
        run_act4_campaign.py --profile UNIT … (P4-SYSTEM.15 slice a: the same pinned suite run
                                               against another unit's model, its own DUT pieces
                                               under profiles/UNIT/act4/, its own act4.sexp)
-       run_act4_campaign.py --suites I,M,Zaamo,Zalrsc,Zca,F,D …  (P4-SYSTEM.15 slices b, c: the suites of the
-                                              same pin to run; default I; --record needs each complete)
+       run_act4_campaign.py --suites I,M,Zaamo,Zalrsc,Zca,F,D,Zcd,Zifencei …  (P4-SYSTEM.15 slices b, c and
+                                              P4-SYSTEM.22 slice c: the suites of the same pin to run;
+                                              default I; --record needs each complete)
 """
 
 from __future__ import annotations
@@ -62,10 +63,11 @@ SPIKE = ROOT / "target/refs/spike-build/spike"
 OUT = ROOT / "target/refs/guests/act4"
 # The suites of the pinned commit this campaign may run, with their file counts at the pin (the census
 # fetch_act4.sh verifies). Each test file is `<Suite>-<mnemonic>-<nn>.S` under tests/rv64i/<Suite>/.
-SUITES = {"I": 51, "M": 13, "Zaamo": 18, "Zalrsc": 4, "Zca": 32, "F": 84, "D": 116}
+SUITES = {"I": 51, "M": 13, "Zaamo": 18, "Zalrsc": 4, "Zca": 32, "F": 84, "D": 116, "Zcd": 4, "Zifencei": 1}
 # TEST_FLEN is the width a test file was written for (its data layout and signature stride are baked in):
-# 64 for the D suite, 32 for every other suite here (P4-SYSTEM.15 slice c).
-TEST_FLEN = {"D": 64}
+# 64 for the D suite (P4-SYSTEM.15 slice c) and for Zcd, whose compressed loads and stores move doubles
+# (P4-SYSTEM.22 slice c), 32 for every other suite here.
+TEST_FLEN = {"D": 64, "Zcd": 64}
 DEFAULT_SUITES = ("I",)
 SELECTED = list(DEFAULT_SUITES)
 
