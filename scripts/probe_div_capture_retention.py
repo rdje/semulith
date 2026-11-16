@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""Copied capture-retention controls; synthetic processes, no Sail or qualification."""
+"""Copied capture-retention controls; synthetic processes, no Sail or qualification.
+
+The runtime each control runs in is built from a frozen copy, not from the live tree (XTASK.13 slice n): the data the method
+review authenticates and the case's prepared inputs are `runtime/` under
+`scripts/fixtures/profile-consistency/div-capture-retention/`, frozen from 40518d3b, and the first receipt the shape test reads
+is `first-receipt.json` beside it. Each frozen file carries `.frozen` after its name, which the copy drops: RECORD-SCHEMA
+finds catalogues by basename anywhere in the tree, and would judge a frozen `schema/requirements.sexp` as a record (slice i
+met the same). The code is the tool under test and its modules, copied live; `code.txt` lists the review's modules. A damaged or moved live file therefore fails the real
+judgement by name, PROFILE-CONSISTENCY's policy review, instead of making these controls refuse."""
 from __future__ import annotations
 
 import argparse
@@ -19,6 +27,7 @@ import retain_div_capture as T
 ROOT = Path(__file__).resolve().parent.parent
 MUTATION = None
 TOOL = "scripts/retain_div_capture.py"
+FIXTURE = ROOT / "scripts/fixtures/profile-consistency/div-capture-retention"
 COMMIT = "4af5a68bbec9f1bf0922ec3787f829e029c15f29"  # a 40-hex object id; recorded by the receipt, never verified
 # Each seam replaces one load-bearing predicate in the copied tool; at least one control must then fail.
 SEAMS = {
@@ -149,8 +158,14 @@ RETAINED = STAGED + 12 + 2
 class RetentionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        review = A.Review.review()
-        cls.paths = {row["path"] for row in review["files"]} | {row[2] for row in A.prepared_inputs(A.P.CASE_ID)} | {TOOL}
+        # Data from the frozen copy, code from the live tree: the controls judge the tool, not today's dossier.
+        frozen = [p.relative_to(FIXTURE / "runtime").as_posix() for p in (FIXTURE / "runtime").rglob("*") if p.is_file()]
+        if any(not name.endswith(".frozen") for name in frozen):
+            raise RuntimeError(f"a frozen runtime file without its .frozen suffix under {FIXTURE}")
+        cls.data = sorted(name[:-len(".frozen")] for name in frozen)
+        cls.code = sorted(set((FIXTURE / "code.txt").read_text().split()) | {TOOL})
+        if not cls.data or not cls.code:
+            raise RuntimeError(f"the frozen runtime copy is empty: {FIXTURE}")
 
     def setUp(self):
         base = ROOT / "target/div-retention-controls"
@@ -158,10 +173,12 @@ class RetentionTests(unittest.TestCase):
         temporary = TemporaryDirectory(dir=base)
         self.addCleanup(temporary.cleanup)
         self.runtime = Path(temporary.name) / "runtime"
-        for relative in sorted(self.paths):
+        copies = [(FIXTURE / "runtime" / (relative + ".frozen"), relative) for relative in self.data]
+        copies += [(ROOT / relative, relative) for relative in self.code]
+        for source, relative in copies:
             path = self.runtime / relative
             path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ROOT / relative, path)
+            shutil.copy2(source, path)
         if MUTATION:
             path = self.runtime / TOOL
             source = path.read_text()
@@ -194,8 +211,8 @@ class RetentionTests(unittest.TestCase):
         self.assertEqual({run["exit"] for run in receipt["runs"]}, {0})
         self.assertEqual(len({run["pid"] for run in receipt["runs"]}), 3)
         self.assertEqual([len(run["outputs"]) for run in receipt["runs"]], [4, 4, 4])
-        # The first receipt's shape, read from the retained record itself, not from this tool's output.
-        first = json.loads((ROOT / "evidence/rv64gc-signed-div-truncation-v2/verification.json").read_bytes())
+        # The first receipt's shape, read from the retained record's frozen copy, not from this tool's output.
+        first = json.loads((FIXTURE / "first-receipt.json").read_bytes())
         self.assertEqual(list(receipt["runs"][0]["outputs"][0]), list(first["runs"][0]["outputs"][0]))
         self.assertEqual(list(receipt["measured_experiment"]), list(first["measured_experiment"]))
         self.assertEqual(sorted(receipt), sorted(first))

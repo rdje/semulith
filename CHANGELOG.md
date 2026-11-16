@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-XTASK-0101 (leaf XTASK.13 slice n) — the capture-retention probe builds its runtime from a frozen copy
+
+`probe_div_capture_retention.py` read 50 live files into its controls' runtimes; that data is now a frozen copy (515,872 B from 40518d3b, each file named `.frozen` so no tree-wide scanner judges it) beside the live tool, live reads 50 → 25, the rest traced to `probe_div_command.py`'s helper, the next slice.
+
 ## SEMULITH-P4-0432 (leaf P4-SYSTEM.22 slice e) — Zicntr runs three-way and agrees, under its own reference configuration
 
 Neither reference implemented Zicntr as invoked (Sail trap loop at the first `cycle` read, spike faulting); the Zicntr suite now carries its own reference configuration, the counters case's Sail overlay (its pinned config, byte for byte) and spike `rv64gc_zicntr`, and both files pass three-way; every other suite unchanged; a workload-runner regression caught and fixed before commit.
