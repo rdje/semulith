@@ -63,7 +63,7 @@ SPIKE = ROOT / "target/refs/spike-build/spike"
 OUT = ROOT / "target/refs/guests/act4"
 # The suites of the pinned commit this campaign may run, with their file counts at the pin (the census
 # fetch_act4.sh verifies). Each test file is `<Suite>-<mnemonic>-<nn>.S` under tests/rv64i/<Suite>/.
-SUITES = {"I": 51, "M": 13, "Zaamo": 18, "Zalrsc": 4, "Zca": 32, "F": 84, "D": 116, "Zcd": 4, "Zifencei": 1}
+SUITES = {"I": 51, "M": 13, "Zaamo": 18, "Zalrsc": 4, "Zca": 32, "F": 84, "D": 116, "Zcd": 4, "Zifencei": 1, "Zicsr": 6}
 # TEST_FLEN is the width a test file was written for (its data layout and signature stride are baked in):
 # 64 for the D suite (P4-SYSTEM.15 slice c) and for Zcd, whose compressed loads and stores move doubles
 # (P4-SYSTEM.22 slice c), 32 for every other suite here.

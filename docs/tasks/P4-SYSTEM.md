@@ -469,12 +469,13 @@ This gate authorises the planned next engineering stage: board implementation.
   Slice a (`2026-11-16`, `SEMULITH-P4-0428`): the clone holds exactly the 26 declared suites plus `tests/env` and `config`, each counted at the unchanged pin (351 `tests/rv64i` files, 179 `tests/priv`). Nothing can push from it: the push URL and every network prefix's `pushInsteadOf` name a transport git has no helper for, and each run proves the refusal offline.
   Slice b (`2026-11-16`, `SEMULITH-P4-0429`): `scripts/probe_act4_applicability.py` judges each of the 530 test files at the pin by its test-config header against the unit's tracked facts. For rv64gc, 386 apply: the 331 non-Misalign `tests/rv64i` files and 55 privileged ones in 11 suites, which its row does not yet require. For rv64i, the 51 I files apply. Both rows' existing `requires` and `excludes` agree with it.
   Slice c (`2026-11-16`, `SEMULITH-P4-0430`): Zcd and Zifencei join the runner's `SUITES`, Zcd at `TEST_FLEN` 64. All 5 files pass three-way on rv64gc under the unchanged M-mode config: verdicts pass, and semulith's signature agrees with the Sail-derived one, as spike's does. Neither suite needs a macro. The closed `.21` and `.20` h records moved verbatim to archive part 41.
+  Slice d (`2026-11-16`, `SEMULITH-P4-0431`): Zicsr joins `SUITES`. All 6 files pass three-way under the unchanged M-mode config, exercising `fflags`, the test CSR the framework picks under `F_SUPPORTED`; no macro.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P4-SYSTEM.22` | `active` | version 2. Brief done 2026-11-16 (`SEMULITH-P4-0427`): 57 of the 179 privileged files can apply by name, and the privileged config boots every test in U-mode. Slice a done (`SEMULITH-P4-0428`): the clone holds the 26 declared suites, counted, and cannot push. Slice b done (`SEMULITH-P4-0429`): by header, 386 of 530 files apply to rv64gc, 55 of them privileged. Slice c done (`SEMULITH-P4-0430`): Zcd and Zifencei pass three-way. Next is slice d, Zicsr. Then Zicntr, the privileged config, the record, and version 2's release decision |
+| 1 | `P4-SYSTEM.22` | `active` | version 2. Brief done 2026-11-16 (`SEMULITH-P4-0427`): 57 of the 179 privileged files can apply by name, and the privileged config boots every test in U-mode. Slice a done (`SEMULITH-P4-0428`): the clone holds the 26 declared suites, counted, and cannot push. Slice b done (`SEMULITH-P4-0429`): by header, 386 of 530 files apply to rv64gc, 55 of them privileged. Slices c and d done (`SEMULITH-P4-0430`, `0431`): Zcd, Zifencei and Zicsr pass three-way. Next is slice e, Zicntr. Then the privileged config, the record, and version 2's release decision |
 
 ## Decisions
 
@@ -571,6 +572,10 @@ Existing byte/property/collection APIs do not qualify experiments. Source0192–
 ### .14 a45-1 / SEMULITH-P4-0350: eight requirements that no credit could ever close, rebound to the effective contract — and a rule so none strands again (completed)
 
 [Record](archive/P4-SYSTEM-31.md#a45-1).
+
+### .22 d / SEMULITH-P4-0431: Zicsr runs three-way and agrees, on fflags (completed)
+
+Feature 4 of the next five, after XTASK-0100 (evidence target/p4-system-22/d). **Before.** `no suite named 'Zicsr' in this campaign` (`before-file.out`). **The change.** `SUITES` gains Zicsr (6). **The run** (`run.out`): all 6 files, one per `csrr*` form, pass on sail, spike and semulith, and every signature agrees: 42 checks, 0 failures. The slots are 225 each for `csrrw`, `csrrs` and `csrrc` and 129 each for the immediate forms. **Which CSR.** Each test defines `RVTEST_USES_TEST_CSR`, and the framework picks the CSR from the DUT's declarations, `fflags` first under `F_SUPPORTED`, which this config declares. The built `Zicsr-csrrw-00.elf` disassembles to 223 `fsflags` and 111 `frflags`, the disassembler's aliases for CSR operations on `fflags`; its other CSR accesses are the framework's setup (`csr-census.txt`). So the suite checks the six forms' read and write semantics, rd=x0 and rs1=x0 included, on a 5-bit WARL field, against `OB-GC-CSR-ACCESS`. It does not check the privilege rules, which need the privileged config. No macro was needed; the brief's reading of `utils.h` held.
 
 ### .22 c / SEMULITH-P4-0430: Zcd and Zifencei run three-way and agree, with no macro of their own (completed)
 
@@ -1362,6 +1367,9 @@ Rows a44-2b–a43a-2f: [retained verbatim](archive/P4-SYSTEM-24.md#acceptance-ro
 Rows a43a-3–a43b-2c: [retained verbatim](archive/P4-SYSTEM-25.md#acceptance-rows-a43a-3-to-a43b-2c).
 Rows a43b-2d–a43b-2e: [retained verbatim](archive/P4-SYSTEM-26.md#acceptance-rows-a43b-2d-to-a43b-2e).
 Rows a45-1–a45-1: [retained verbatim](archive/P4-SYSTEM-31.md#acceptance-rows-a45-1-to-a45-1).
+- [x] `.22` d **ROOT CAUSE** — `run_act4_campaign.py --profile rv64gc-lab-v0 Zicsr-csrrw-00` rc=2 at `1a626390`: `no suite named 'Zicsr' in this campaign (I, M, Zaamo, Zalrsc, Zca, F, D, Zcd, Zifencei)` (`target/p4-system-22/d/before-file.out`).
+- [x] `.22` d **ADDRESSED** — `run_act4_campaign.py --profile rv64gc-lab-v0 --suites Zicsr --all` rc=0 → `run_act4_campaign: ok — every verdict is pass and every signature agrees`, `grep -c PASS run.out` = 42, `grep -c FAIL` = 0; `llvm-objdump -d` of `Zicsr-csrrw-00.elf` → `223 fsflags`, `111 frflags` (`csr-census.txt`).
+- [x] `.22` d **NO REGRESSION** — `run_act4_campaign --self-test: 9 pass / 0 fail`; `gate_report.py rv64gc-lab-v0 --gate GS` rc=0, `cmp` identical to HEAD's report; the focused set before the chain.
 - [x] `.22` c **ROOT CAUSE** — the runner's suite table lacked both: `grep -n '^SUITES = ' scripts/run_act4_campaign.py` at `5b32b2e3` → `{"I": 51, "M": 13, "Zaamo": 18, "Zalrsc": 4, "Zca": 32, "F": 84, "D": 116}`, and `run_act4_campaign.py --profile rv64gc-lab-v0 Zifencei-fence.i-00` rc=2 `no suite named 'Zifencei' in this campaign` (`target/p4-system-22/c/before-file.out`).
 - [x] `.22` c **ADDRESSED** — `run_act4_campaign.py --profile rv64gc-lab-v0 --suites Zifencei,Zcd --all` rc=0 → `run_act4_campaign: ok — every verdict is pass and every signature agrees`, `grep -c PASS run-undeclared.out` = 35, `grep -c FAIL` = 0.
 - [x] `.22` c **NO REGRESSION** — `run_act4_campaign --self-test: 9 pass / 0 fail`; `I-add-00` and `D-fadd.d-00` → `run_act4_campaign: ok` (`smoke-existing.out`); `gate_report.py rv64gc-lab-v0 --gate GS` rc=0 with `cmp` identical to HEAD's report; `CREDIT-RECORDS: rv64gc-lab-v0: 46 credit(s), 46 current, 0 lapsed`; the move's five spans digest-checked (`move.log`); the focused set before the chain.
