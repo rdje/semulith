@@ -84,3 +84,5 @@ profile override. Delivery, a scheduled delivery and five suppressions all agree
   device in the case's limitations.
 - Check a recorded reference limit against the binary's public configuration before planning around it: a limit measured under one
   configuration is that configuration's.
+
+**Carried (2026-11-16, `P4-SYSTEM.22` slice e, `SEMULITH-P4-0432`):** the ACT4 campaign follows the same rule per suite. A suite whose tests need what the references leave off carries its own reference configuration (`SUITE_REFERENCE` in `scripts/run_act4_campaign.py`), applied through `prepare_div_inputs.apply_overlay`. The Zicntr suite runs Sail under this decision's Zicntr overlay, whose result equals `rv64gc-counters-v3`'s pinned `reference-config.json` byte for byte, and spike with `zicntr` in its ISA string. Every other suite runs the profile override unchanged, because the CLINT's `mip.MTIP` difference makes the overlay no profile-wide change. Measured: under the plain override, Sail traps on `csrrc x14, cycle, x0` (a trap loop at `MEPC=0x80000040`) and spike faults, so the counters suite cannot run at all.

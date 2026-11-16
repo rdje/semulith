@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0432 (leaf P4-SYSTEM.22 slice e) — Zicntr runs three-way and agrees, under its own reference configuration
+
+Neither reference implemented Zicntr as invoked (Sail trap loop at the first `cycle` read, spike faulting); the Zicntr suite now carries its own reference configuration, the counters case's Sail overlay (its pinned config, byte for byte) and spike `rv64gc_zicntr`, and both files pass three-way; every other suite unchanged; a workload-runner regression caught and fixed before commit.
+
 ## SEMULITH-P4-0431 (leaf P4-SYSTEM.22 slice d) — Zicsr runs three-way and agrees, on fflags
 
 The runner's `SUITES` gains Zicsr; all 6 files pass on sail, spike and semulith with every signature agreeing, on `fflags`, the test CSR the framework picks under `F_SUPPORTED` (223 `fsflags`, 111 `frflags` in one ELF).

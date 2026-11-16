@@ -205,6 +205,11 @@ requires and the parameters it assumes, and judges it against this unit's tracke
 privileged test files, 55 apply: 51 test Sv39 and 4 name no translation scheme. 122 test Sv32, Sv48 or
 Sv57, which this profile does not have, and 2 more are big-endian tests the suite marks not to run.
 The 55 stay the open item's until they run.
+
+The Zicntr suite needs a reference that implements the counters, so it runs under its own reference
+configuration, the one the counters case uses: Sail with Zicntr on and a CLINT as its source of time,
+and spike with `zicntr` in its ISA string. Every other suite runs the profile override unchanged: that
+CLINT makes `mip.MTIP` read set where this unit declares no such device (`P4-SYSTEM.22` slice e).
 Running them means declaring S and U to the framework, and every test then starts in U-mode, so the
 version-2 record runs every suite again under that one configuration.
 

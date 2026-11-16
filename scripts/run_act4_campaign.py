@@ -36,6 +36,7 @@ usage: run_act4_campaign.py [I-add-00 ...]   (default: I-add-00 — the slice-(b
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import sys
@@ -43,6 +44,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import dossier_sexp as D
+import prepare_div_inputs as P
 import riscv_toolchain as T
 
 ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"],
@@ -63,12 +65,26 @@ SPIKE = ROOT / "target/refs/spike-build/spike"
 OUT = ROOT / "target/refs/guests/act4"
 # The suites of the pinned commit this campaign may run, with their file counts at the pin (the census
 # fetch_act4.sh verifies). Each test file is `<Suite>-<mnemonic>-<nn>.S` under tests/rv64i/<Suite>/.
-SUITES = {"I": 51, "M": 13, "Zaamo": 18, "Zalrsc": 4, "Zca": 32, "F": 84, "D": 116, "Zcd": 4, "Zifencei": 1, "Zicsr": 6}
+SUITES = {"I": 51, "M": 13, "Zaamo": 18, "Zalrsc": 4, "Zca": 32, "F": 84, "D": 116, "Zcd": 4, "Zifencei": 1, "Zicsr": 6, "Zicntr": 2}
 # TEST_FLEN is the width a test file was written for (its data layout and signature stride are baked in):
 # 64 for the D suite (P4-SYSTEM.15 slice c) and for Zcd, whose compressed loads and stores move doubles
 # (P4-SYSTEM.22 slice c), 32 for every other suite here.
 TEST_FLEN = {"D": 64, "Zcd": 64}
 DEFAULT_SUITES = ("I",)
+# A suite whose tests need what the unit's references leave off as invoked for every other suite carries its own reference
+# configuration, as a case does (decision_reference-config-per-case.md; P4-SYSTEM.22 slice e). rv64gc composes Zicntr
+# (D-ZICNTR): spike implements its counters only with `zicntr` in the ISA string, and the profile override gives Sail no
+# CLINT, its one source of time, so it leaves Zicntr off. The Zicntr suite therefore runs spike with `zicntr` and Sail under
+# the overlay the counters case uses, applied through the same function: the result is that case's pinned
+# reference-config.json, byte for byte. It is not profile-wide: Sail's CLINT resets mtimecmp to 0, so mip.MTIP reads set
+# where the laboratory declares no such device (the decision's measurement).
+SUITE_REFERENCE = {
+    ("rv64gc-lab-v0", "Zicntr"): {
+        "spike_isa": "rv64gc_zicntr",
+        "sail_overlay": {"extensions": ["Zicntr"], "clint_base": 0x2000000, "clint_size": 0xC000,
+                         "instructions_per_tick": 1},
+    },
+}
 SELECTED = list(DEFAULT_SUITES)
 
 
@@ -206,7 +222,31 @@ def verdict(st: list[tuple[int, int]], tohost: int) -> tuple[int, str]:
                   "nor failed observably (a hang, a wrong tohost, or a truncated run)")
 
 
-def run_model(model: str, elf: Path, budget: int | None) -> list[tuple[int, int]]:
+def sail_config(profile: str, suite: str) -> Path:
+    """The Sail configuration a suite runs under: the unit's profile override, under the suite's overlay if it carries one
+    (SUITE_REFERENCE), materialized untracked beside the guests."""
+    base = D.materialize_sail_override(ROOT, profile)
+    overlay = SUITE_REFERENCE.get((profile, suite), {}).get("sail_overlay")
+    if overlay is None:
+        return base
+    try:
+        config = P.apply_overlay(json.loads(base.read_text()), overlay)
+    except P.CurationRefused as error:
+        raise Refusal(f"{profile} {suite}: the suite's Sail overlay is refused: {error}") from error
+    out = OUT / f"sail-{profile}-{suite}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(config, indent=2) + "\n")
+    return out
+
+
+def spike_isa(profile: str, suite: str) -> str:
+    """The ISA string spike runs a suite with: the suite's own when it carries one (SUITE_REFERENCE), else the unit's."""
+    return SUITE_REFERENCE.get((profile, suite), {}).get("spike_isa", PROFILES[profile]["spike_isa"])
+
+
+def run_model(model: str, elf: Path, budget: int | None, suite: str | None = None) -> list[tuple[int, int]]:
+    """Run one ELF on one model. `suite` names the ACT4 suite, so a suite's own reference configuration applies
+    (SUITE_REFERENCE); callers outside the campaign, such as the workload campaign, pass none and get the unit's."""
     trace = OUT / f"{elf.stem}.{model}.trace"
     if model == "semulith":
         assert budget is not None
@@ -220,14 +260,14 @@ def run_model(model: str, elf: Path, budget: int | None) -> list[tuple[int, int]
     if model == "sail":
         subprocess.run(
             [str(SAIL), "--config-override",
-             str(D.materialize_sail_override(ROOT, PROFILE)),
+             str(sail_config(PROFILE, suite) if suite else D.materialize_sail_override(ROOT, PROFILE)),
              "--inst-limit", str(budget or 10_000_000),
              "--trace-instr", "--trace-mem", "--trace-output", str(trace), str(elf)],
             capture_output=True, text=True, check=False)
         return stores(trace.read_text(), _SAIL_STORE, model)
     if model == "spike":
         subprocess.run(
-            [str(SPIKE), f"--isa={PROFILES[PROFILE]['spike_isa']}",
+            [str(SPIKE), f"--isa={spike_isa(PROFILE, suite) if suite else PROFILES[PROFILE]['spike_isa']}",
              f"--priv={PROFILES[PROFILE]['spike_priv']}", "-l", "--log-commits",
              f"--log={trace}",
              f"--instructions={(budget or 10_000_000) + 5}", str(elf)],
@@ -266,15 +306,16 @@ def experiment(clang: str, lld: list[str], nm: str, name: str) -> dict:
     # store loop stopped only by the budget — a fixed budget would spin it into a
     # giant trace). The margin covers the halt loop and any scheduling asymmetry.
     sail_trace = OUT / f"{elf.stem}.sail.trace"
-    sail_st = run_model("sail", elf, None)
-    spike_st = run_model("spike", elf, None)
+    suite = suite_of(name)
+    sail_st = run_model("sail", elf, None, suite)
+    spike_st = run_model("spike", elf, None, suite)
     sail_steps = sum(1 for line in sail_trace.read_text().splitlines()
                      if re.match(r"^\[\d+\]\s+\[\w+\]:", line.strip()))
     if sail_steps == 0:
         raise Refusal(f"{name}: sail executed no instruction — an unparseable trace "
                       f"is never an empty match")
     budget = 4 * sail_steps + 10_000
-    semulith_st = run_model("semulith", elf, budget)
+    semulith_st = run_model("semulith", elf, budget, suite)
     say(True, f"{name}: budgets", f"sail executed {sail_steps} steps; semulith ran "
         f"with a budget of {budget}")
 
@@ -363,6 +404,23 @@ def self_test() -> int:
     line = rerun_command("rv64i-lab-v0", list(DEFAULT_SUITES))
     arm("GREEN the default suite's re-run line needs no --suites", "--suites" not in line,
         "--profile rv64i-lab-v0 --record", line)
+
+    # A suite's own reference configuration (P4-SYSTEM.22 slice e): Zicntr's Sail overlay enables Zicntr with a CLINT, every
+    # other suite runs the profile override unchanged, and an overlay that changes nothing is refused, never run silently.
+    counters = json.loads(sail_config("rv64gc-lab-v0", "Zicntr").read_text())
+    arm("GREEN the Zicntr suite's Sail configuration implements Zicntr, with a CLINT",
+        counters["extensions"]["Zicntr"] == {"supported": True} and counters["platform"]["clint"]["supported"] is True,
+        "", json.dumps(counters["platform"]["clint"]))
+    plain = sail_config("rv64gc-lab-v0", "I")
+    arm("GREEN every other suite runs the profile override itself",
+        plain == D.materialize_sail_override(ROOT, "rv64gc-lab-v0") and spike_isa("rv64gc-lab-v0", "I") == "rv64gc",
+        "", str(plain))
+    SUITE_REFERENCE[("rv64gc-lab-v0", "I")] = {"sail_overlay": {"extensions": []}}
+    try:
+        arm("RED   an overlay that changes nothing is refused", True, "changes nothing",
+            _refused(lambda: sail_config("rv64gc-lab-v0", "I")))
+    finally:
+        del SUITE_REFERENCE[("rv64gc-lab-v0", "I")]
 
     print(f"run_act4_campaign --self-test: {npass} pass / {nfail} fail")
     return 0 if nfail == 0 else 1
