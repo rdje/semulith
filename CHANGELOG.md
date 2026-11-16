@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0436 (leaf P4-SYSTEM.23 slice a) — the report holds the CSR set open, and growing it lapses 42 of the 46 credits
+
+The manifest opens G-OBLIGATIONS, owned by `.23`, so CPU-SYSTEM reads 3 of 10 axes open; `.22`'s stale G-REGRESSION statement says what the record lacks. Measured: OB-CSR-SET is pinned in frozen contract v0 (the set needs a contract v5), every credited case pins `state.sexp`, and a dry run changing it lapses 42 of 46 credits, so `.23` is a re-capture window like version 1's.
+
 ## SEMULITH-P4-0435 (leaf P4-SYSTEM.22 slice f2) — the runner compares every trap, absorbed ones included, with Sail's
 
 Each ACT4 experiment compares semulith's stores to the framework's `rvtest_trap_count` with Sail's, so a trap the M handler absorbs outside the signature still has to agree; under the f brief's candidate config `I-add-00` now fails by name (35 stores against 34, the `senvcfg` trap), and under the tracked config one file of each of the 11 suites agrees; the closed `.22` c to e records moved to archive part 43.

@@ -4,7 +4,7 @@
      the `GATE-REPORT` doctrine fails the commit if this file and its inputs
      disagree. Edit the INPUTS (the dossier and its gate.sexp). -->
 
-**Verdict: `incomplete`.** Open axes (2 of 10): `G-REGRESSION`, `G-RELEASE`.
+**Verdict: `incomplete`.** Open axes (3 of 10): `G-OBLIGATIONS`, `G-REGRESSION`, `G-RELEASE`.
 
 ## The processor gate, per axis (`SCP-05` — never rolled up)
 
@@ -14,7 +14,7 @@
 | `G-STATE` | state, aliases, arithmetic, effects, reset and pending state: reviewed requirements and evidence | the hidden-state census: 12 of 12 candidates answered; 4 of 4 `state` requirements implemented | **green** |
 | `G-CONTRACT` | enumerable CPU/environment assumptions and guarantees; validated mappings | 116 of 116 checks of the effective contract realized by the unit's registry; latest version `rv64gc-lab-env-v4` frozen | **green** |
 | `G-TRACE` | graph integrity, actual artifacts, matched inputs, current evidence, justified comparison rules | 1 of 1 required kinds evidenced | **green** |
-| `G-OBLIGATIONS` | every included requirement meets its predeclared verification policy | 48 requirements: 46 `implemented`, 2 `not-applicable`; 0 not resolved; policy document (`EVIDENCE_POLICY.md`): present | **green** |
+| `G-OBLIGATIONS` | every included requirement meets its predeclared verification policy | 48 requirements: 46 `implemented`, 2 `not-applicable`; 0 not resolved; policy document (`EVIDENCE_POLICY.md`): present — declared open by `P4-SYSTEM.23` | **incomplete** |
 | `G-INTERACTIONS` | the declared fault/alias/boundary/event/progress/restart matrix exercised | 28 cells declared, 28 with a resolving disposition (a guest, a mechanism or a degenerate argument) | **green** |
 | `G-REGRESSION` | full applicable directed, external, generated, workload, validator-mutation suites pass | 4 of 5 required kinds evidenced — open: `external` — declared open by `P4-SYSTEM.22` | **incomplete** |
 | `G-PORTABILITY` | native x86-64 and AArch64 fixtures agree; the pinned Miri/cross-endian plan passes | 3 of 3 required kinds evidenced | **green** |
@@ -28,7 +28,8 @@ is not a claim with a denominator.
 
 | Axis | Owner | Open item |
 | --- | --- | --- |
-| `G-REGRESSION` | `P4-SYSTEM.22` | The pinned arch-test commit's Zcd, Zicsr, Zicntr and Zifencei suites, 13 files testing instructions the profile decodes, have not run, and which of its 179 privileged files apply has not been measured (decision_the-applicable-arch-test-suites.md). |
+| `G-OBLIGATIONS` | `P4-SYSTEM.23` | REQ-D-CSR-SET's committed set of 33 omits mvendorid, marchid, mimpid, mconfigptr and senvcfg, which the pinned privileged chapters require, and holds menvcfg.FIOM at zero where they require it writable (decision_the-csr-set-meets-its-pinned-minimum.md). |
+| `G-REGRESSION` | `P4-SYSTEM.22` | The campaign record holds neither the Zcd, Zicsr, Zicntr and Zifencei suites, 13 files that now pass three-way but are not recorded, nor the 55 privileged files that apply to the profile by their headers, which need the privileged DUT configuration (decision_the-applicable-arch-test-suites.md). |
 | `G-RELEASE` | `P4-SYSTEM.22` | Version 2 has no release decision yet. |
 
 ## The evidence the unit declares (`gate.sexp`), verified against the tree
@@ -103,7 +104,7 @@ claims a test exercises is the reviewer's to judge — that much this report can
 - profile `rv64gc-lab-v0`, version `2`, `development` (`identity.sexp`)
 - the dossier's content digest (every tracked SOURCE file under
   `profiles/rv64gc-lab-v0/` — the generated reports excluded, as derived):
-  `sha256 e81ae37defa5970d7bdf39262cb8aea33832ff85245a0595081df250949515c7`
+  `sha256 ea3810eb3d7909a5d608ae4b4ac27223473aa529148f85501667a6237a5f7acd`
 - regenerate: `scripts/gate_report.py rv64gc-lab-v0 --gate GS`
 
 ## The release decision

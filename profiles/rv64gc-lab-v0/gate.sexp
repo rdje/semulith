@@ -184,6 +184,10 @@
 ;; was accepted at commit 88a438c7 on a G-REGRESSION measure that counted kinds, and the pinned arch-test commit holds suites
 ;; the profile decodes and the campaign never ran. The decision above is version 1's, so it does not stand for version 2.
 (open (axis G-REGRESSION) (owner "P4-SYSTEM.22")
-  (statement "The pinned arch-test commit's Zcd, Zicsr, Zicntr and Zifencei suites, 13 files testing instructions the profile decodes, have not run, and which of its 179 privileged files apply has not been measured (decision_the-applicable-arch-test-suites.md)."))
+  (statement "The campaign record holds neither the Zcd, Zicsr, Zicntr and Zifencei suites, 13 files that now pass three-way but are not recorded, nor the 55 privileged files that apply to the profile by their headers, which need the privileged DUT configuration (decision_the-applicable-arch-test-suites.md)."))
 (open (axis G-RELEASE) (owner "P4-SYSTEM.22")
   (statement "Version 2 has no release decision yet."))
+;; P4-SYSTEM.23 (decision_the-csr-set-meets-its-pinned-minimum.md): the profile's CSR set is below its pinned architecture's
+;; minimum, so the requirement it is credited against states less than the architecture requires.
+(open (axis G-OBLIGATIONS) (owner "P4-SYSTEM.23")
+  (statement "REQ-D-CSR-SET's committed set of 33 omits mvendorid, marchid, mimpid, mconfigptr and senvcfg, which the pinned privileged chapters require, and holds menvcfg.FIOM at zero where they require it writable (decision_the-csr-set-meets-its-pinned-minimum.md)."))
