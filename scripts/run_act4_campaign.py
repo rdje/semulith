@@ -16,7 +16,9 @@ SIGNATURE-mode ELF on all three models, and extract from each store trace:
     word); a console pair stores the byte low and 0x01010000 high;
   - the comparison — semulith's signature against the Sail-derived one, word by word
     (first mismatch is the minimized discrepancy, `EVD-02`, named by sigupd ordinal),
-    and spike's against sail's (the control pair: the genuine differential).
+    and spike's against sail's (the control pair: the genuine differential);
+  - the TRAPS — semulith's stores to the framework's trap counter against Sail's, so a trap the framework absorbs
+    outside the signature still has to agree (P4-SYSTEM.22 slice f2).
 
 ⛔ NOT A COMMIT GATE. It needs the untracked sparse clone (`scripts/fetch_act4.sh`) and
 the reference binaries (`scripts/fetch_references.sh`) — the same standing as
@@ -227,7 +229,7 @@ def symbols(nm: str, elf: Path) -> dict[str, int]:
     for line in out.splitlines():
         parts = line.split()
         if len(parts) >= 3 and parts[2] in ("begin_signature", "end_signature",
-                                            "tohost", "rvtest_entry_point"):
+                                            "tohost", "rvtest_entry_point", TRAP_COUNTER):
             syms[parts[2]] = int(parts[0], 16)
     missing = {"begin_signature", "end_signature", "tohost",
                "rvtest_entry_point"} - syms.keys()
@@ -246,6 +248,31 @@ def symbols(nm: str, elf: Path) -> dict[str, int]:
 _SEMULITH_STORE = re.compile(r"^mem\[\d+,0x([0-9a-f]+)\] <- 0x([0-9a-f]+)$")
 _SAIL_STORE = re.compile(r"^mem\[W,0x([0-9A-Fa-f]+)\] <- 0x([0-9A-Fa-f]+)$")
 _SPIKE_STORE = re.compile(r"^core\s+\d+:.*\smem 0x([0-9a-f]+) 0x([0-9a-f]+)$")
+
+
+# The framework's global trap counter (tests/env/rvtest_setup.h at the pin): a doubleword in .data, outside the signature
+# region, that every mode's trap handler increments, including for a trap it absorbs without writing the signature (an
+# illegal instruction from M-mode with a0 zero). The boot clears it before the test begins. Optional in `symbols`, which the
+# workload campaign shares; an ACT4 experiment requires it (P4-SYSTEM.22 slice f2).
+TRAP_COUNTER = "rvtest_trap_count"
+
+
+def counter_stores(st: list[tuple[int, int]], counter: int) -> list[tuple[int, int]]:
+    """The stores into the trap counter's doubleword, in order."""
+    return [(a, v) for a, v in st if counter <= a < counter + 8]
+
+
+def counter_mismatch(a: list[tuple[int, int]], b: list[tuple[int, int]], names: tuple[str, str]) -> str | None:
+    """None when two models stored the same sequence to the trap counter, so took the same traps, absorbed ones included;
+    otherwise the first difference (decision_the-csr-set-meets-its-pinned-minimum.md: the signature cannot see an absorbed
+    trap, and the counter can)."""
+    if a == b:
+        return None
+    i = next((k for k in range(min(len(a), len(b))) if a[k] != b[k]), min(len(a), len(b)))
+    first = (f"{names[0]} stored {a[i][1]:#x}" if i < len(a) else f"{names[0]} stored nothing more") + ", " + (
+        f"{names[1]} stored {b[i][1]:#x}" if i < len(b) else f"{names[1]} stored nothing more")
+    return (f"TRAP COUNT MISMATCH: {names[0]} stored to {TRAP_COUNTER} {len(a)} time(s), {names[1]} {len(b)}; "
+            f"at store #{i} {first} — a trap the framework absorbs outside the signature differs")
 
 
 def stores(text: str, pattern: re.Pattern[str], who: str) -> list[tuple[int, int]]:
@@ -352,6 +379,8 @@ def experiment(clang: str, lld: list[str], nm: str, name: str) -> dict:
     elf = build(clang, lld, name)
     syms = symbols(nm, elf)
     lo, hi, tohost = syms["begin_signature"], syms["end_signature"], syms["tohost"]
+    if TRAP_COUNTER not in syms:
+        raise Refusal(f"{elf.name}: the ELF exports no {TRAP_COUNTER} — the traps the framework absorbs are unobservable")
     say(True, f"{name}: built",
         f"entry {syms['rvtest_entry_point']:#x}, signature [{lo:#x}, {hi:#x}) "
         f"({(hi - lo) // 8} slots incl. canaries/offsets), tohost {tohost:#x}")
@@ -394,6 +423,13 @@ def experiment(clang: str, lld: list[str], nm: str, name: str) -> dict:
         comparisons[key] = mismatch
         say(mismatch is None, f"{name}: {label}",
             f"{len(sigs[left])} slots agree" if mismatch is None else mismatch)
+    # Every trap, absorbed ones included: semulith's stores to the trap counter against Sail's (P4-SYSTEM.22 slice f2).
+    # Spike is not compared here: it implements the performance monitor registers the profile leaves out, so its boot
+    # takes fewer traps than the profile's Sail configuration does, by design.
+    counts = {model: counter_stores(st, syms[TRAP_COUNTER]) for model, st in (("sail", sail_st), ("semulith", semulith_st))}
+    mismatch = counter_mismatch(counts["semulith"], counts["sail"], ("semulith", "sail"))
+    say(mismatch is None, f"{name}: semulith vs sail — every trap, absorbed ones included",
+        f"{len(counts['sail'])} trap-counter stores agree" if mismatch is None else mismatch)
     return {"file": f"{name}.S", "signature_slots": len(sigs["sail"]),
             "verdict_semulith": "pass" if verdicts["semulith"] == 1 else "fail",
             "verdict_sail": "pass" if verdicts["sail"] == 1 else "fail",
@@ -497,6 +533,18 @@ def self_test() -> int:
     arm("RED   a file of a suite outside the campaign refuses by its suite's name", True, "no suite named 'Misalign'",
         _refused(lambda: suite_of("Misalign-lh-00")))
 
+    # Every trap, absorbed ones included (P4-SYSTEM.22 slice f2): the counter's stores are compared, a store beside it is not
+    # one, and one more absorbed trap is caught with both counts named.
+    ctr = 0x3000
+    trace = [(ctr, 1), (0x2FF8, 7), (ctr, 2), (ctr + 8, 9), (ctr, 0)]
+    arm("RED   only stores into the trap counter's doubleword are its stores", counter_stores(trace, ctr) ==
+        [(ctr, 1), (ctr, 2), (ctr, 0)], "", str(counter_stores(trace, ctr)))
+    same = counter_stores(trace, ctr)
+    arm("GREEN the same trap-counter stores agree", counter_mismatch(same, same, ("a", "b")) is None, "", "")
+    extra = [(ctr, 1), (ctr, 2), (ctr, 3), (ctr, 0)]
+    arm("RED   one more absorbed trap is caught, with both counts", (m := counter_mismatch(extra, same, ("a", "b"))) is not None,
+        "a stored to rvtest_trap_count 4 time(s), b 3", m or "")
+
     print(f"run_act4_campaign --self-test: {npass} pass / {nfail} fail")
     return 0 if nfail == 0 else 1
 
@@ -553,7 +601,7 @@ def write_record(results: list[dict], clang: str, lld: list[str]) -> Path:
   (run (date "{datetime.date.today().isoformat()}") (tests {len(results)})
        (signature_slots {sum(r["signature_slots"] for r in results)})
        (verdicts "{passed} pass / {len(results) - passed} fail"))
-  (evidence_note "External tests with Sail-derived expectations — ACT derives its expected results from a configured Sail model, so agreement with sail-riscv is one semantics answering twice (EVD-04; the shared ancestry is the recorded independence row in references.sexp). spike vs sail is the control pair: the genuine differential. A slot is one RVTEST_SIGUPD result word, read from the store trace's writes into [begin_signature, end_signature).")
+  (evidence_note "External tests with Sail-derived expectations — ACT derives its expected results from a configured Sail model, so agreement with sail-riscv is one semantics answering twice (EVD-04; the shared ancestry is the recorded independence row in references.sexp). spike vs sail is the control pair: the genuine differential. A slot is one RVTEST_SIGUPD result word, read from the store trace's writes into [begin_signature, end_signature). Each row also had semulith's stores to rvtest_trap_count, which every trap handler increments, equal Sail's, so no trap the framework absorbs outside the signature differs; spike is not compared there, since it implements the performance monitor registers the profile leaves out.")
 {chr(10).join(rows)})
 """
     out = ROOT / f"profiles/{PROFILE}/act4.sexp"
@@ -625,7 +673,7 @@ def main(argv: list[str]) -> int:
               f"{', '.join(failures)}", file=sys.stderr)
         return 1
     print("run_act4_campaign: ok — every verdict is pass and every signature agrees "
-          "(semulith vs the Sail-derived expectations; spike vs sail, the control)")
+          "(semulith vs the Sail-derived expectations; spike vs sail, the control), and semulith took Sail's traps")
     if record:
         out = write_record(results, clang, lld)
         print(f"run_act4_campaign: recorded {out.relative_to(ROOT)} "

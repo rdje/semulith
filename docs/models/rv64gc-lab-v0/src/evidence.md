@@ -235,6 +235,23 @@ CPU-SYSTEM report reads a privileged record row's suite by the same rule. The pr
 itself waits for `P4-SYSTEM.23`: the framework's own boot writes `senvcfg`, a register this unit's
 CSR set does not have yet.
 
+A three-way pass compares signatures, and the framework can take a trap without touching the
+signature. Its M-mode handler absorbs an illegal instruction from M-mode with `a0` zero: it counts the
+trap in `rvtest_trap_count`, a doubleword outside the signature region, and steps past the
+instruction. The default boot relies on that for the performance monitor registers. So the runner
+also compares semulith's stores to that counter with Sail's, store by store (`P4-SYSTEM.22` slice f2).
+Under the privileged configuration this unit is not ready for yet, the check names the trap the
+signatures hid:
+
+```text
+FAIL  I-add-00: semulith vs sail — every trap, absorbed ones included  TRAP COUNT MISMATCH: semulith
+      stored to rvtest_trap_count 35 time(s), sail 34; at store #31 semulith stored 0x20, sail stored
+      0x0 — a trap the framework absorbs outside the signature differs
+```
+
+Spike is not compared on the counter. It implements the performance monitor registers this profile
+leaves out, so its boot takes fewer traps by design.
+
 ## Experiment identities
 
 `PROFILE-CONSISTENCY` checks the existing `references.sexp` experiment grammar:
