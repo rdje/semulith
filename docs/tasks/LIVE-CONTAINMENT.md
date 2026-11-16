@@ -116,10 +116,12 @@ answer once ceilings fire.
   Commit: pending
 
 - ID: `LIVE-CONTAINMENT.5` — **the toolbox family at its aggregate ceiling: rows state the question and the invocation, and no count**
-  Status: `pending` (found `2026-11-10` by `P4-SYSTEM.18` slice b, `SEMULITH-P4-0396`)
+  Status: `done` (`2026-11-16`, `SEMULITH-LC-0058`; found `2026-11-10` by `P4-SYSTEM.18` slice b, `SEMULITH-P4-0396`)
   Goal: `docs/toolbox/` held 81,897 B of its 81,920 B aggregate ceiling, so one new tool row refused the routes check (`OVER CEILING docs/toolbox/: 82350 aggregate bytes > 81920`). The bound assumed 250 B a row over 76 rows; the family held 204 rows averaging 401 B, and three of its seven files stand within 200 B of the 16,384 B per-part ceiling. Much of the growth is derived detail: self-test counts and port history. Two counts were already wrong (`15 cold controls` where 16 run, `the 27-check focused set` where 29 run). Strip counts and history from every row, since a tool's self-test prints its own counts and the task trees keep the history; then re-derive the family's bounds from the measured rows, with the decision recorded.
   Acceptance: no row states a count a tool prints; the routes check passes with room for the next ten rows; the re-derivation is in `doctrine/readme_routes.tsv` and a decision record.
   Until then: slice b made room in `execution.md` by removing two counts and two history clauses, which leaves 39 B. `ARTIFACT-CLEANUP.43` (2026-11-13, `SEMULITH-AC-0099`) removed the stale counts from three rows of `artifacts.md`: 81,628 B, 292 B left.
+  Result (`2026-11-16`, `SEMULITH-LC-0058`, evidence target/live-containment/lc0058; taken before `P4-SYSTEM.22` slice b, which adds a tool): every row now states its question and its invocation, with no count a tool prints and no port history. Bounds and interfaces stay: exit codes, byte budgets, modes, the owning leaf. Each family file was edited by exact replacements, each asserted to occur once (`strip.py`, `r-*.py`), 113 in all. A scan for a number or number word before a self-test noun (`tests`, `controls`, `omissions`, `outcomes`, `seams`, `arms`, `refusals`, `cases`, `steps`, `guests`, `files`, `pages`, `choices`) finds 73 before and 1 after, and that one is "404 page", an HTTP status (`residual-census*.txt`). Stale history went with the counts: "Strict selection .17 pending", done since 2026-10-20, and three D78 to D80 status notes. The family went from 81,628 to 79,605 B. **The bounds, re-derived** from the stripped rows (207 rows, mean 353 B, p90 504 B; `rows-after.txt`). Per-part stays 16 KiB and files 8 / 16. The aggregate ceiling goes from 80 to 128 KiB, eight full parts, and the health target from 40 to 96 KiB. The old target had fired on every run, so it warned of nothing (`decision_toolbox-bounds-from-measured-rows.md`, the routes row's derivation). **The control:** in a temporary worktree with this change, ten extra rows of exactly p90 length pass the routes check (84,645 B, rc=0). The same ten rows under HEAD's bounds refuse with `OVER CEILING docs/toolbox/: 84645 aggregate bytes > 81920`. The worktree was removed and pruned.
+  promotion: declined (the decision record carries the rule and its derivation).
 
 - ID: `LIVE-CONTAINMENT.6` — **the decisions index at its part ceiling: an index that lists every record needs more than one part**
   Status: `done` (`2026-11-14`, `SEMULITH-LC-0057`; found `2026-11-14` by `P4-SYSTEM.20` slice f's brief, `SEMULITH-P4-0413`; taken before `XTASK.19` slice b, whose decision record needs the room)
@@ -136,7 +138,6 @@ answer once ceilings fire.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `LIVE-CONTAINMENT.4` | `active` | D79 packets captured; causal analysis/adoption scheduled alongside CPU delivery; D80 closed (LC0055) |
-| 2 | `LIVE-CONTAINMENT.5` | `pending` | the toolbox family is at its aggregate ceiling, so the next tool row refuses; before the next new tool |
 
 ### .4o / SEMULITH-LC-0054 — the tree's closed rows move to an archive part (complete)
 
@@ -1165,6 +1166,15 @@ Leaf `LIVE-CONTAINMENT.6` (`SEMULITH-LC-0057`, evidence target/live-containment/
 - [x] **NO REGRESSION** — `python3 scripts/probe_handoff_census.py` 26 tests / 0 failures; the orientation qualifier's mutation target occurs once (`grep -cF 'grep -Eq -- "$pattern" "$index"' scripts/check_memory_architecture.sh` = 1); the chain's focused set and the gate.
 - [x] **LOCKSTEP** — the tree (leaf, children, frontier, changelog), docs/TASK_TREE.md, the decision record and index parts, `doctrine/readme_routes.tsv`, the book's `working/task-trees.md`, CHANGELOG (sharded first), MEMORY.
 
+Leaf `LIVE-CONTAINMENT.5` (`SEMULITH-LC-0058`, evidence target/live-containment/lc0058):
+
+- [x] **REPRODUCE / ISSUE** — `wc -c docs/toolbox/*.md` = 81628 total at `3c72036c` against the 81,920 B aggregate, `guest-evidence.md` 16383 of 16,384 B (`before.txt`); the leaf's founding refusal was `OVER CEILING docs/toolbox/: 82350 aggregate bytes > 81920`.
+- [x] **ROOT CAUSE (WHY + WHERE)** — rows carried derived detail and the bounds assumed 250 B a row: the count scan gives `hits before: 73` (`residual-census-before.txt`), and the measured row is `mean 353; median 329; p90 504` over `rows 207` (`rows-after.txt`), against the routes row's `A row is ~250 B` derivation (`grep -c 'A row is ~250 B' doctrine/readme_routes.tsv` = 1).
+- [x] **FIX** — 113 exact replacements across the seven family files (`strip.py`, `r-*.py`); the routes row re-derived (health 96 KiB, ceiling 128 KiB, per-part and files unchanged) with its derivation note; `decision_toolbox-bounds-from-measured-rows.md` and its index row; the Knowledge Map regenerated.
+- [x] **ADDRESSED (verified)** — `wc -c docs/toolbox/*.md` = 79605 total; the scan gives `hits: 1`, "404 page" (`residual-census.txt`); `bash scripts/check_readme_routes.sh` rc=0 with no toolbox health line (`routes-after.out`); ten p90 rows in a worktree: rc=0 under the new bounds (`ten-rows-after.out`), rc=1 `OVER CEILING docs/toolbox/: 84645 aggregate bytes > 81920` under HEAD's (`ten-rows-head-bounds.out`).
+- [x] **NO REGRESSION** — the book's included anchors sit below the tables and are unchanged (`grep -n 'ANCHOR' docs/toolbox/artifacts.md docs/toolbox/governance.md` lines 29, 44, 62, 102, below every row); `KNOWLEDGE-MAP` rc=0 after regeneration; the focused set and the gate in the chain.
+- [x] **LOCKSTEP** — the tree (leaf, frontier, changelog), docs/TASK_TREE.md, the decision record and its index row, `doctrine/readme_routes.tsv`, KNOWLEDGE_MAP, CHANGELOG, MEMORY.
+
 ## Verification Log
 
 Closed rows: [retained verbatim](archive/LIVE-CONTAINMENT-rows.md#verification-log).
@@ -1175,6 +1185,7 @@ Closed rows: [retained verbatim](archive/LIVE-CONTAINMENT-rows.md#commit-log).
 
 ## Changelog
 
+- `2026-11-16`: `.5` done (`SEMULITH-LC-0058`) — every toolbox row states its question and invocation with no printed count or port history; the family's bounds re-derived from the measured rows (aggregate 128 KiB, health 96 KiB).
 - `2026-11-14`: `.6` done (`SEMULITH-LC-0057`) — the decisions index continues in parts under `docs/decisions/index/`, named by `INDEX.md`; MEMORY-ARCH lists every record exactly once across them.
 - `2026-10-06`: `.3` done (`SEMULITH-LC-0003`) — TOOLBOX and DOCTRINE_ENFORCEMENT partitioned
   into family files behind bounded indexes; REGISTRY-MIRROR judges the doctrine families' union.

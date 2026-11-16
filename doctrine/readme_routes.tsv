@@ -171,7 +171,13 @@ TOOLBOX.md	both	normative	the tools-first doctrine + the bounded index of tool f
 #   20,480 B: its 76 rows moved verbatim into four family tables (4 files / ~19.6 KB; largest
 #   definition.md ~7.5 KB). A row is ~250 B: health 8 files / 40 KiB, ceiling 16 / 80 KiB,
 #   per-part 16 KiB (~35 more tools in the largest family before it must split again).
-docs/toolbox/	both	partitioned	one table per tool family; TOOLBOX.md is the bounded index	8	40960	16	81920	16384
+# Re-derivation, LIVE-CONTAINMENT.5 (SEMULITH-LC-0058, 2026-11-16), when 81,897 of 81,920 B refused a row:
+#   counts and port history stripped from every row first (81,628 -> 79,605 B). Measured after: 207 rows,
+#   mean 353 B, p90 504 B; 7 files, largest 16,148 B. The row is the surface's contract (one per diagnostic),
+#   76 -> 207 rows in six weeks. Per-part stays 16 KiB (a full family splits, as div-evidence and
+#   guest-evidence did); files stay 8 / 16. Aggregate ceiling 80 -> 128 KiB, eight full parts, about 360
+#   rows; health 40 -> 96 KiB, six full parts. decision_toolbox-bounds-from-measured-rows.md.
+docs/toolbox/	both	partitioned	one table per tool family; TOOLBOX.md is the bounded index	8	98304	16	131072	16384
 COMMIT.md	reader_navigation	normative	the commit workflow	0	0	0	12288	0
 CLAUDE.md	reader_navigation	normative	agent bootstrap pointer	0	0	0	8192	0
 AGENTS.md	reader_navigation	normative	agent bootstrap pointer	0	0	0	4096	0

@@ -213,6 +213,7 @@
 - [`decision_the-toolchain-is-pinned.md`](docs/decisions/decision_the-toolchain-is-pinned.md)
 - [`decision_the-two-with-a-switch-credited-implemented.md`](docs/decisions/decision_the-two-with-a-switch-credited-implemented.md)
 - [`decision_the-window-that-carries-fetch-faults.md`](docs/decisions/decision_the-window-that-carries-fetch-faults.md)
+- [`decision_toolbox-bounds-from-measured-rows.md`](docs/decisions/decision_toolbox-bounds-from-measured-rows.md)
 - [`decision_universal-registry-checks-stay-bash.md`](docs/decisions/decision_universal-registry-checks-stay-bash.md)
 - [`decision_work-unit-prefix-semulith.md`](docs/decisions/decision_work-unit-prefix-semulith.md)
 - [`decision_xtask-closes-with-shell-remainder.md`](docs/decisions/decision_xtask-closes-with-shell-remainder.md)
