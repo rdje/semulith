@@ -17,7 +17,8 @@ made about.
 **What qualifies it.** An hour after the decision, a census of the pinned arch-test commit found
 13 test files for instructions this profile decodes, the Zcd, Zicsr, Zicntr and Zifencei suites,
 which the campaign had never run, and up to 179 privileged test files that may apply
-(`decision_the-applicable-arch-test-suites.md`). The gate asks for every *applicable* regression
+(`decision_the-applicable-arch-test-suites.md`). Of those 179, 57 can apply by name; the others
+test the Sv32, Sv48 or Sv57 translation schemes, which this profile does not have. The gate asks for every *applicable* regression
 suite, but the report counted kinds of evidence, so it read green. The report now reads an axis
 open whenever the manifest declares an owned open item. The live tree is version 2's window: the
 report reads `incomplete`, with `G-REGRESSION` and `G-RELEASE` open and owned by `P4-SYSTEM.22`.

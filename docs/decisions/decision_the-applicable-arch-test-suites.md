@@ -44,6 +44,8 @@ So 13 files test instructions the profile decodes, and the campaign never ran th
 
 **Carried (2026-11-15, `.21` slice b, `SEMULITH-P4-0424`):** the external row states `requires` and `excludes` (`schema/gate.sexp`), and the report holds an ACT4 record to every `requires` (two self-test arms, RED before the rule and against a mutant without it). rv64gc's row requires eleven suites and excludes the four Misalign suites, and reads `**no** — the record holds no tests/rv64i/Zcd`. rv64i's requires I and excludes Misalign, and still verifies.
 
+**Carried (2026-11-16, `.22`'s brief, `SEMULITH-P4-0427`):** each privileged file names its translation scheme. 50 of the 179 are Sv32, which SXLEN=64 does not define, and 72 are Sv48 or Sv57, which the profile does not select. So 57 can apply by name: 53 Sv39 files and 4 that name no scheme. Each file's test-config header (`REQUIRED_EXTENSIONS` and params) decides the rest. The privileged suites need S and U declared, and the framework then boots every test in U-mode, so the version-2 record re-runs every suite under one config.
+
 ## What this does not settle
 
 - Whether the 13 run green. Nothing has run them yet. `profiles/rv64gc-lab-v0/act4/rvtest_config.h` leaves the Zicsr and Zicntr machinery undeclared on purpose, so the DUT pieces may have to grow.

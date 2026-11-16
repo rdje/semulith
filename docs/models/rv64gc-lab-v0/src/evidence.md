@@ -200,8 +200,11 @@ of 2026-11-15 holds the seven suites it ran, so today the row reads:
 | `G-REGRESSION` | `external` | `profiles/rv64gc-lab-v0/act4.sexp` | **no** — the record holds no `tests/rv64i/Zcd`: a suite the row requires has not run |
 ```
 
-A row that names an ACT4 record and requires nothing is not evidence either. `P4-SYSTEM.22` runs the four suites, and the 179
-privileged test files whose applicability is still to be measured stay the open item's.
+A row that names an ACT4 record and requires nothing is not evidence either. `P4-SYSTEM.22` runs the four suites. Of the 179 privileged test files, 57 can apply by name: 53 test
+Sv39 and 4 name no translation scheme. The other 122 test Sv32, Sv48 or Sv57, which this profile does
+not have. Each file's test-config header settles the 57, and until then they stay the open item's.
+Running them means declaring S and U to the framework, and every test then starts in U-mode, so the
+version-2 record runs every suite again under that one configuration.
 
 ## Experiment identities
 

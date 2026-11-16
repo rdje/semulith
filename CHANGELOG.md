@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0427 (leaf P4-SYSTEM.22 brief) — 57 of the 179 privileged files can apply, and the privileged config boots every test in U-mode
+
+Read-only, before the fetch: 122 of the 179 privileged arch-test files test Sv32, Sv48 or Sv57, which the profile does not have; each file's header is its contract; declaring S and U moves every test to U-mode, so the version-2 record re-runs every suite under one config; slices a to h planned.
+
 ## SEMULITH-P4-0426 (leaf P4-SYSTEM.22, decision) — a dependency clone the project's own script creates is project data
 
 The ACT4 sparse clone under `target/refs` is a cache this project created, so its own fetch script may extend it, only at the pin, never pushing, never committing; `.22`'s fetch slice makes the no-push bound mechanical.
