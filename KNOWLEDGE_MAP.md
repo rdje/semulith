@@ -206,6 +206,7 @@
 - [`decision_ten-legs-satisfied-credit-separate.md`](docs/decisions/decision_ten-legs-satisfied-credit-separate.md)
 - [`decision_the-applicable-arch-test-suites.md`](docs/decisions/decision_the-applicable-arch-test-suites.md)
 - [`decision_the-author-derives-what-the-profile-leaves-out.md`](docs/decisions/decision_the-author-derives-what-the-profile-leaves-out.md)
+- [`decision_the-csr-set-meets-its-pinned-minimum.md`](docs/decisions/decision_the-csr-set-meets-its-pinned-minimum.md)
 - [`decision_the-four-with-no-switch-credited-implemented.md`](docs/decisions/decision_the-four-with-no-switch-credited-implemented.md)
 - [`decision_the-four-with-nothing-to-run-credited-implemented.md`](docs/decisions/decision_the-four-with-nothing-to-run-credited-implemented.md)
 - [`decision_the-next-window-is-version-1.md`](docs/decisions/decision_the-next-window-is-version-1.md)

@@ -35,3 +35,7 @@ Slice b2 extends `scripts/probe_csr_author_engine.py`, or adds its sibling, with
 
 - Whether a case witnesses one of these traps. `REQ-D-NO-H` and `REQ-D-NO-PMP` can; that is slice f's, with the re-capture.
 - Reserved encodings of instructions the profile does have (a reserved field inside a known form): those keep their existing handling.
+
+## Correction (2026-11-16, `P4-SYSTEM.22` f brief, `SEMULITH-P4-0433`)
+
+The table's reference row is wrong for four CSRs. The pinned reference under the profile override does not trap on `mcountinhibit`, `tselect`, `senvcfg` or `mconfigptr`: it implements them. The "illegal-instruction, `mtval` 0" was the guest falling off its image. `measure_excluded.py` ends with one `addi` and no loop and runs 11 steps, so an access that does not trap runs on into zero words, and the zero word traps with `mtval` 0. `target/p4-system-22/f-brief/measure_csr_access_fallthrough.py` rebuilds that shape and reproduces the four rows. Its self-looping sibling `measure_csr_access.py` shows no trap on any of them (`csr-access-summary.txt`). So "the engine and the reference agree that each is a trap" holds for the other eight CSRs, whose `mtval` was the instruction word. The four "`mtval` differences" were not the reference's policy, and no case needs to select them. The rule this record sets, that the author derives illegal-instruction for a CSR outside the state table, is unaffected. What the profile's CSR set should hold is [`decision_the-csr-set-meets-its-pinned-minimum.md`](decision_the-csr-set-meets-its-pinned-minimum.md)'s.
