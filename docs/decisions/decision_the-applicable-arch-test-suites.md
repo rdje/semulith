@@ -46,6 +46,8 @@ So 13 files test instructions the profile decodes, and the campaign never ran th
 
 **Carried (2026-11-16, `.22`'s brief, `SEMULITH-P4-0427`):** each privileged file names its translation scheme. 50 of the 179 are Sv32, which SXLEN=64 does not define, and 72 are Sv48 or Sv57, which the profile does not select. So 57 can apply by name: 53 Sv39 files and 4 that name no scheme. Each file's test-config header (`REQUIRED_EXTENSIONS` and params) decides the rest. The privileged suites need S and U declared, and the framework then boots every test in U-mode, so the version-2 record re-runs every suite under one config.
 
+**Carried (2026-11-16, `.22` slice b, `SEMULITH-P4-0429`):** `scripts/probe_act4_applicability.py` judges every test file at the pin by its own test-config header against the unit's tracked facts. Of 530 files, 386 apply to rv64gc: the 331 `tests/rv64i` files outside Misalign, and 55 privileged files in 11 suites. Two of the 57 privileged files that apply by name are marked `NORUN` by the suite: they are big-endian `mstatus.SBE` tests. For rv64i, the 51 I files apply. Both units' recorded `requires` and `excludes` agree with the probe. The privileged suites are what rv64gc's row does not yet require.
+
 ## What this does not settle
 
 - Whether the 13 run green. Nothing has run them yet. `profiles/rv64gc-lab-v0/act4/rvtest_config.h` leaves the Zicsr and Zicntr machinery undeclared on purpose, so the DUT pieces may have to grow.

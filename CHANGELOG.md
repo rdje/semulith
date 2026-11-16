@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0429 (leaf P4-SYSTEM.22 slice b) — by header, 386 of the 530 arch-test files apply to rv64gc, 55 of them privileged
+
+`scripts/probe_act4_applicability.py` judges each test file's own test-config header against the unit's tracked facts (profile, satp's MODE set, the reference override), refusing any name, param or line it cannot judge; rv64gc 386 of 530, rv64i 51, both rows' declarations confirmed; `--self-test` 22 arms, three mutants caught; toolbox rows for it and `fetch_act4.sh`.
+
 ## SEMULITH-LC-0058 (leaf LIVE-CONTAINMENT.5) — toolbox rows state the question and the invocation, and no count
 
 Every row of `docs/toolbox/` lost the counts its tool prints and its port history (81,628 → 79,605 B); the family's bounds were re-derived from the measured rows (aggregate ceiling 80 → 128 KiB, health 40 → 96 KiB, per-part 16 KiB kept), with ten extra p90 rows passing under the new bounds and refused under the old.
