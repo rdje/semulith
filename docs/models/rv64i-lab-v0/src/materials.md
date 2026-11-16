@@ -161,10 +161,14 @@ independence examination *before* its agreement counts.
 
 The RISC-V architectural test corpus — a set of tests somebody else chose, located, and
 **acquired as a sparse partial** (`2026-09-30`, `P2-SCALAR.5` strand 2): a blobless clone
-pinned at commit `e2216915…` holding only `tests/env/`, `tests/rv64i/I/` and `config/`
-(45 MB of the ~672 MB tree — the RV64I campaign needs nothing else), standing untracked at
-`target/refs/riscv-arch-test/` beside the reference binaries. The docs and test-plan half
-remains the catalogued material `RISCV-ARCH-TEST-ACT4`.
+pinned at commit `e2216915…`, standing untracked at `target/refs/riscv-arch-test/` beside the
+reference binaries. It first held only `tests/env/`, `tests/rv64i/I/` and `config/`, 45 MB of
+the ~672 MB tree; this unit's campaign still needs nothing else. The clone is shared with
+`rv64gc-lab-v0`, so `scripts/fetch_act4.sh` now gives it 26 suites (`P4-SYSTEM.22` slice a,
+`2026-11-16`): those the campaigns run, the four Misalign suites the external rows exclude,
+and the privileged suites `rv64gc-lab-v0` measures. It counts each suite at the pin and makes
+sure nothing can push from the clone. The docs and test-plan half remains the catalogued
+material `RISCV-ARCH-TEST-ACT4`.
 
 **Does not supply:** an independent expected-result producer in this project's
 recorded campaign. `scripts/run_act4_campaign.py` runs Sail and compares both Spike

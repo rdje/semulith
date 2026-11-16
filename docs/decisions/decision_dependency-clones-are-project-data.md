@@ -36,6 +36,8 @@ The same holds for any future dependency clone created by a project script under
 - **A tarball of the pinned commit, with no git at all.** It would sidestep the question. But the commit SHA is the campaign's identity: git verifies the content against it, and a tarball would need a new hash ledger to be as trustworthy. That costs more on every later use and buys nothing the four bounds do not.
 - **A fresh clone per run.** It writes to a new repository each time, the same act, and costs a network fetch every time.
 
+**Carried (2026-11-16, `P4-SYSTEM.22` slice a, `SEMULITH-P4-0428`):** bound 3 is mechanical. `scripts/fetch_act4.sh` sets the clone's push URL to `no-push://fetch-act4-disables-push`, a transport git has no helper for. A push URL covers only `git push origin`: measured, a push naming a URL still tried to connect. So the script also sets the `pushInsteadOf` of every network prefix (`https://`, `http://`, `ssh://`, `git://`, `git@`) to `no-push://`. Each run proves, offline, a dry-run push refused for that reason, to origin and to a URL under every prefix. Bound 1 is checked too: the clone's sparse paths must be exactly the ones the script declares, each suite counted at the pin. That brought in the two Misalign directories, added by hand on 2026-10-26, which the script had never declared. The controls are the script's `--self-test`, 14 arms, and three mutants that each miss by name.
+
 ## How to apply
 
 - Extend the ACT4 clone only through `scripts/fetch_act4.sh`. `P4-SYSTEM.22`'s fetch slice adds the four suites to its sparse paths and census and disables push on the clone, with a control.
