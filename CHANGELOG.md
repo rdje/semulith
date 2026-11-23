@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0005 (leaf GEN-UNTRACK.3 slice b brief) — on a fresh clone 42 credits lapse; an `unavailable` credit will credit only with its sources checked
+
+Measured on a scratch clone with the captures untracked: 42 of 46 credits lapse, 42 statuses drift, the policy and method reviews exit 2, the model book and the GS report drift. Regenerating the offline cases' inputs and declarations leaves each credit missing only its results. Design: `case_outcome.py --regenerate`, a third credit disposition `unavailable`, which credits a requirement only when its declarations were checked here; sub-slices b1 to b3.
+
 ## SEMULITH-GU-0004 (leaf GEN-UNTRACK.3 slice a) — each captured case keeps a tracked outcome record, and a recorded case is never captured again
 
 `schema/case-outcome.sexp` and `scripts/case_outcome.py`: 44 records hold each run's verdict, the re-derived effect and walk outcomes, and every one of 951 files' size, digest and measured replay (300 offline, 615 reference-binary, 36 unavailable); `--check` re-derives them at every commit through PROFILE-CONSISTENCY, and absence reads `unavailable`. The four capture tools refuse a recorded case; the input census declares the 23rd slot, so the family cap now holds 47 cases until slice e.

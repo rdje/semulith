@@ -37,3 +37,13 @@ answers: When the evidence captures stop being tracked, where do their bytes liv
   PROFILE-CONSISTENCY (`GEN-UNTRACK.3` a, `SEMULITH-GU-0004`).
 - A reader of evidence handles absence explicitly: `unavailable`, with the outcome and the replay it needs.
 - Until any coordinated rewrite of published history, the last commit that tracked these files can restore a lost local copy. Nothing reads them from there.
+
+## Addendum (2026-11-23, `GEN-UNTRACK.3` b brief, `SEMULITH-GU-0005`): what an `unavailable` credit may still credit
+
+Measured on a scratch clone with the captures untracked: 42 of 46 credits read `lapsed`, every derived requirement status drifts, and the policy and method reviews stop. Regenerating the 42 offline cases' prepared inputs and declarations (about 1 s a case) leaves each credit missing only its measured record and receipt, and its declarations pass every source check.
+
+- **One regeneration step.** `python3 -B scripts/case_outcome.py --regenerate` rebuilds every absent file whose recorded replay is `offline`, checks each against its record, and writes only ignored storage.
+- **A third disposition.** A case credit is `unavailable` when its measured record and receipt are absent, its outcome record lists both with the credit's exact digests and sizes, and every other check holds on the files present. A present file that differs still lapses it.
+- **What it credits.** An `unavailable` credit whose declarations are present and current had its sources checked on this host, so it credits a requirement's derived status, and every summary counts it apart from `current`. One whose declarations are absent credits nothing and is a finding that names the regeneration step. So a moved source lapses a credit on every host, and nothing passes silently.
+
+This keeps point 6's scope. On a fresh clone the verdicts are the capturing host's, held by a tracked record whose digests the credit pins; the sources and declarations are checked here. The director's open question on the crediting act's authority (`decision_credit-is-a-catalogue-record.md`) is unchanged by it.
