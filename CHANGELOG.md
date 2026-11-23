@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0001 (leaf GEN-UNTRACK.1) — generated artifacts leave Git: the rule adopted, 1,055 tracked outputs declared and owned
+
+The director's rule of 2026-11-18 adopted in `CLAUDE.md`, `COMMIT.md`, a decision and a book page; census 1,188 generated of 3,312 tracked files; 34 ignore rules declare 1,055 of them, each rule a row of the shrink-only `doctrine/generated_repair_ledger.tsv` owned by `.3` to `.8`.
+
 ## SEMULITH-AC-0102 (leaf ARTIFACT-CLEANUP.45) — the recurring cleanup
 
 At 7 d 13 h, on a clean tree with `handoff: OK`: the orphan act removed 5 incremental directories (387,729,055 B), the guarded core the 6 approved files (15,781,925 B), residue 0; 13 unrecorded kept; scratch repositories the 4 known keepers; `.46` opened.

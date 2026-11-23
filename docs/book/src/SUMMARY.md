@@ -64,6 +64,7 @@
 - [The doctrine gates](working/doctrines.md)
 - [The API reference](working/api-reference.md)
 - [Provenance and frozen records](working/provenance.md)
+- [Generated artifacts stay out of Git](working/generated-artifacts.md)
 
 # Annexes
 

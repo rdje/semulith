@@ -40,3 +40,52 @@ __pycache__/
 # integration-rust.md, "Keep preparation and build products local"). Repo-local by design, so
 # Policy 13 holds: every byte lives on the repository's own volume.
 /.app-data
+
+# Generated artifacts are never tracked (the director's rule of 2026-11-18;
+# docs/decisions/decision_generated-artifacts-are-never-tracked.md). Every destination below is
+# generated. A path here that is still tracked is owned repair debt, one row per pattern in
+# doctrine/generated_repair_ledger.tsv with its count and owning GEN-UNTRACK leaf; the ledger only
+# shrinks. Never `git add -f` a path these rules ignore.
+# Evidence: every file in a case directory except its case.sexp (GEN-UNTRACK.3)
+/evidence/*/*
+!/evidence/*/case.sexp
+# Reference captures (GEN-UNTRACK.3)
+/profiles/*/reference/*.effect.*
+/profiles/*/reference/*.walk.*
+# Generated book, report and index pages (GEN-UNTRACK.4)
+/docs/book/src/index.md
+/docs/models/*/src/materials/*.md
+/profiles/*/G?-REPORT.md
+/docs/BREADTH-REPORT.md
+/KNOWLEDGE_MAP.md
+/docs/changelog/SHARDS.sha256
+# Generated Rust modules and tables (GEN-UNTRACK.5)
+/crates/semulith-core/src/definition.rs
+/crates/semulith-core/src/definition_rv64gc.rs
+/crates/semulith-core/src/state.rs
+/crates/semulith-core/src/state_rv64gc.rs
+/crates/semulith-core/src/fp/tests/vectors.rs
+/crates/semulith-core/src/fp/tests/fixtures.txt
+/crates/semulith-verify/src/guests.rs
+/crates/semulith-verify/src/guests_rv64gc.rs
+/crates/semulith-verify/src/m_vectors/vectors.txt
+# Board and platform outputs (GEN-UNTRACK.6)
+/profiles/netboard-lab-v0/composition.sexp
+/profiles/netboard-lab-v0/requirements.sexp
+/profiles/netboard-lab-v0/contract-obligations.sexp
+/profiles/netboard-lab-v0/sources.sexp
+/profiles/netboard-lab-v0/encoding.sexp
+/profiles/netboard-lab-v0/hardware.sexp
+/profiles/netboard-lab-v0/map.md
+/profiles/netboard-lab-v0/platform.sexp
+# Outputs of acquired inputs: ISA fragments, retained specification excerpts (GEN-UNTRACK.7)
+/definitions/riscv/*.sexp
+!/definitions/riscv/*.sem.sexp
+/profiles/*/retained/*.html
+# Run receipts and records (GEN-UNTRACK.8)
+/profiles/*/act4.sexp
+/profiles/*/workload.sexp
+/profiles/*/hosted-matrix.sexp
+/profiles/*/portability.sexp
+/profiles/*/selections/*.selection.sexp
+/profiles/*/selections/*.o

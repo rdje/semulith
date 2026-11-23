@@ -1,0 +1,40 @@
+# doctrine/generated_repair_ledger.tsv — generated paths still tracked: owned repair debt, not an exemption.
+# DATA ONLY. One row per ignore pattern in .gitignore that still matches tracked paths: the pattern exactly as
+# .gitignore writes it, how many tracked paths it decides, and the GEN-UNTRACK leaf that removes them
+# (decision_generated-artifacts-are-never-tracked.md). The ledger only shrinks: no new row, no count that
+# rises, no row that matches nothing. A leaf that repairs a class lowers or removes its row in the same commit.
+#pattern	tracked	owner
+/evidence/*/*	924	GEN-UNTRACK.3
+/profiles/*/reference/*.effect.*	24	GEN-UNTRACK.3
+/profiles/*/reference/*.walk.*	3	GEN-UNTRACK.3
+/docs/book/src/index.md	1	GEN-UNTRACK.4
+/docs/models/*/src/materials/*.md	25	GEN-UNTRACK.4
+/profiles/*/G?-REPORT.md	4	GEN-UNTRACK.4
+/docs/BREADTH-REPORT.md	1	GEN-UNTRACK.4
+/KNOWLEDGE_MAP.md	1	GEN-UNTRACK.4
+/docs/changelog/SHARDS.sha256	1	GEN-UNTRACK.4
+/crates/semulith-core/src/definition.rs	1	GEN-UNTRACK.5
+/crates/semulith-core/src/definition_rv64gc.rs	1	GEN-UNTRACK.5
+/crates/semulith-core/src/state.rs	1	GEN-UNTRACK.5
+/crates/semulith-core/src/state_rv64gc.rs	1	GEN-UNTRACK.5
+/crates/semulith-core/src/fp/tests/vectors.rs	1	GEN-UNTRACK.5
+/crates/semulith-core/src/fp/tests/fixtures.txt	1	GEN-UNTRACK.5
+/crates/semulith-verify/src/guests.rs	1	GEN-UNTRACK.5
+/crates/semulith-verify/src/guests_rv64gc.rs	1	GEN-UNTRACK.5
+/crates/semulith-verify/src/m_vectors/vectors.txt	1	GEN-UNTRACK.5
+/profiles/netboard-lab-v0/composition.sexp	1	GEN-UNTRACK.6
+/profiles/netboard-lab-v0/requirements.sexp	1	GEN-UNTRACK.6
+/profiles/netboard-lab-v0/contract-obligations.sexp	1	GEN-UNTRACK.6
+/profiles/netboard-lab-v0/sources.sexp	1	GEN-UNTRACK.6
+/profiles/netboard-lab-v0/encoding.sexp	1	GEN-UNTRACK.6
+/profiles/netboard-lab-v0/hardware.sexp	1	GEN-UNTRACK.6
+/profiles/netboard-lab-v0/map.md	1	GEN-UNTRACK.6
+/profiles/netboard-lab-v0/platform.sexp	1	GEN-UNTRACK.6
+/definitions/riscv/*.sexp	10	GEN-UNTRACK.7
+/profiles/*/retained/*.html	30	GEN-UNTRACK.7
+/profiles/*/act4.sexp	2	GEN-UNTRACK.8
+/profiles/*/workload.sexp	1	GEN-UNTRACK.8
+/profiles/*/hosted-matrix.sexp	2	GEN-UNTRACK.8
+/profiles/*/portability.sexp	2	GEN-UNTRACK.8
+/profiles/*/selections/*.selection.sexp	4	GEN-UNTRACK.8
+/profiles/*/selections/*.o	3	GEN-UNTRACK.8

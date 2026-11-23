@@ -33,6 +33,12 @@ human is working. Follow it exactly.
   same. These are git-level and harness-agnostic.
 - **Keep the roadmap, the code, and the docs (README + mdBook) aligned** — locked
   together, no drift, for past, present, and future changes.
+- **Generated artifacts are never tracked** (the director's rule of 2026-11-18,
+  `docs/decisions/decision_generated-artifacts-are-never-tracked.md`). Keep sources, generators,
+  recipes, dependency declarations, hand-authored inputs and canonical docs; regenerate outputs
+  into ignored storage on this volume. Declare each generated destination in `.gitignore` and never
+  `git add -f` one. What is still tracked is owned repair debt in
+  `doctrine/generated_repair_ledger.tsv` (tree `GEN-UNTRACK`), and that ledger only shrinks.
 - **No background job at a handoff point.** Before you end a session (`/exit`, a pause, a
   handover), run `bash scripts/check_no_background_jobs.sh` and make it print `handoff: OK`:
   a job that outlives its session rewrites tracked files under the next one, with its log
