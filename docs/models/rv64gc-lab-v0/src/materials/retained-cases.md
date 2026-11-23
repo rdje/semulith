@@ -48,7 +48,7 @@
      `evidence/rv64gc-partial-progress-v2/case.sexp`  `66c12c82cbdd9050519a02ea31cb286a8127301da921d2123fabd4a274050170`
      `evidence/rv64gc-priv-forms-v2/case.sexp`  `0ea8d462836cf185e8857770a38e4ff734a1ab7a89233c066a6f59e432b41a2b`
      `profiles/rv64gc-lab-v0/credits.sexp`  `456392712d1b799c69bb2da906addfe4e956b724b031974a934799100ba7ed0f`
-     Generator: `scripts/gen_model_book.py` (sha256 `100cb1b47e94428bce6af762e34fa1546e4b3f16690a4195d80d774929f852ed`) -->
+     Generator: `scripts/gen_model_book.py` (sha256 `f7998f86bfb9d7102e3ca9407282799edaf18297d69530e3f58e71bfd4d1eafe`) -->
 
 | Case | Requirement | Program | Steps | Witnesses | Configuration | State |
 | --- | --- | --- | --- | --- | --- | --- |

@@ -232,9 +232,27 @@ unavailable | CaptureUnavailable: capture input unavailable: evidence/rv64gc-fen
 The second line is a clone that has not run the regeneration step. Before b2 it read only
 `CaptureUnavailable`.
 
-What is not done yet: the gate report and the model book (slice b3) and nine probes (slice c) still
-need the captured bytes. Two CLI tests still read a captured guest (slice d), and the bytes are still
-tracked (slice e).
+The gate report and the model book read such a credit the same way (`GEN-UNTRACK.3` b3). A credit
+whose capture is absent here counts as G-TRACE evidence in the GS report only when its sources were
+checked here, and its row says so. The model book's retained-cases page reads it as credited and
+unavailable here, and it takes a case with an outcome record as captured, bytes or not. On the scratch
+clone, before b3 the GS report opened G-TRACE with 42 rows of "no current credit names the case", and
+the cases page read all 44 cases `declared`. After b3:
+
+```text
+GS:    **Verdict: `incomplete`.** Open axes (3 of 10): `G-OBLIGATIONS`, `G-REGRESSION`, `G-RELEASE`.
+       | `G-TRACE` | `experiment` | experiment `rv64gc-m-forms-v8` (unavailable here: its outcome record vouches) | yes |
+cases: | `rv64gc-m-forms-v8` | `REQ-GC-M` | `m-forms.s` | 33 | 25 | the override | credited, `CR-GC-M-6` (unavailable here) |
+       | `rv64gc-m-forms-v3` | `REQ-GC-M` | `m-forms.s` | 33 | 25 | the override | history: `rv64gc-m-forms-v8` holds the credit |
+```
+
+That verdict is the one this host reads. On this host every byte of both outputs is unchanged. The
+two outputs now differ between a host with the bytes and one without, so `GEN-UNTRACK.4` stops
+tracking the generated pages before slice e. The GS report's digest of the profile's tracked sources
+also moves, once, when slice e stops tracking the 27 reference captures.
+
+What is not done yet: nine probes (slice c) still need the captured bytes. Two CLI tests still read
+a captured guest (slice d), and the bytes are still tracked (slice e).
 
 ## What changes for a reader
 

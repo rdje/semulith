@@ -808,8 +808,10 @@ def _covered_digest_at(commit: str, path: str) -> str | None:
     return digest.hexdigest()
 
 
-def _verify_evidence(ev: list, tracked: set[str], experiments: set[str], where: str) -> tuple[str, str | None]:
-    """(what the evidence names, None if verified — else why it is not)."""
+def _verify_evidence(ev: list, tracked: set[str], experiments: set[str], where: str,
+                     absent_here: frozenset[str] = frozenset()) -> tuple[str, str | None]:
+    """(what the evidence names, None if verified — else why it is not). An experiment in `absent_here` is a credited case
+    whose capture is absent on this host and vouched for by its outcome record, its sources checked here (GEN-UNTRACK.3 b3)."""
     test, record, exp = S.children(ev, "test"), _one(ev, "record"), _one(ev, "experiment")
     if len(test) + (record is not None) + (exp is not None) != 1:
         raise SystemExit(f"gate_report: {where}: an evidence form names exactly one of test / record / "
@@ -824,7 +826,7 @@ def _verify_evidence(ev: list, tracked: set[str], experiments: set[str], where: 
             return label, "no such test function in the file"
         return label, None
     if exp is not None:
-        label = f"experiment `{exp}`"
+        label = f"experiment `{exp}`" + (" (unavailable here: its outcome record vouches)" if exp in absent_here else "")
         return label, None if exp in experiments else "no current credit names the case, and references.sexp holds no such record"
     label = f"`{record}`"
     if record not in tracked:
@@ -1022,10 +1024,15 @@ def build_cpusystem(profile: str, d: Path | None = None, tracked: set[str] | Non
     # A credited case's record is read from evidence/, its one owner, never from a dossier copy (P4-SYSTEM.14 a43e-5,
     # decision_dossier-copies-retire-at-the-next-window.md). A credit is current only while its pins still describe the
     # tree, so a lapse or a moved record is no evidence here. A dossier's own records stay evidence for a unit that keeps them.
+    # GEN-UNTRACK.3 b3: a credit whose capture is absent here, vouched for by its outcome record, credits its case only when its
+    # sources were checked here (decision_captured-evidence-stays-local.md, addendum); its row says it is unavailable here.
     try:
-        credited = {c["case_id"] for c in CR.current_credits(ROOT, d) if c["disposition"] == "current" and c["case_id"] is not None}
+        cases = [c for c in CR.current_credits(ROOT, d) if c["case_id"] is not None]
     except CR.CreditRefused as error:
         raise SystemExit(f"gate_report: {rel('credits.sexp')}: {error}")
+    current = {c["case_id"] for c in cases if c["disposition"] == "current"}
+    absent_here = frozenset({c["case_id"] for c in cases if c["disposition"] == "unavailable" and c.get("sources_checked")} - current)
+    credited = current | absent_here
     experiments = {e["id"] for e in refs.get("experiment", [])} | credited
     found: dict[tuple[str, str], list[tuple[str, str | None]]] = {}
     checked: list[tuple[list, str, str | None]] = []
@@ -1034,7 +1041,7 @@ def build_cpusystem(profile: str, d: Path | None = None, tracked: set[str] | Non
         if kind not in GS_KINDS.get(axis, ()):
             raise SystemExit(f"gate_report: {rel('gate.sexp')}: evidence kind `{kind}` is not one "
                              f"{axis} requires ({', '.join(GS_KINDS.get(axis, ()))})")
-        label, why = _verify_evidence(ev, tracked, experiments, rel("gate.sexp"))
+        label, why = _verify_evidence(ev, tracked, experiments, rel("gate.sexp"), absent_here)
         found.setdefault((axis, kind), []).append((label, why))
         checked.append((ev, label, why))
     na = {}
@@ -1750,6 +1757,15 @@ def _selftest() -> int:
         arm("RED a lapsed credit's case is not evidence, and the other cases still are",
             lambda: (lambda r: (has(r, "experiment `fx-a` | **no** — no current credit names the case"), has(r, "experiment `fx-b` | yes")))(
                 credited(state("lapsed", "fx-a") + state("current", "fx-b"), "lapsed", "fx-a", "fx-b")))
+        # GEN-UNTRACK.3 b3: a credit whose capture is absent here counts only with its sources checked, and its row says so.
+        absent = lambda checked, *cases: [dict(case_id=c, disposition="unavailable", sources_checked=checked) for c in cases]  # noqa: E731
+        arm("GREEN an unavailable credit whose sources were checked here is G-TRACE evidence, unavailable here by name",
+            lambda: (lambda r: (has(r, trace + " | experiment `fx-a` (unavailable here: its outcome record vouches) | yes"),
+                                has(r, trace + " | experiment `fx-b` | yes"), has(row(r, "G-TRACE"), "**green**")))(
+                credited(absent(True, "fx-a") + state("current", "fx-b"), "absent-checked", "fx-a", "fx-b")))
+        arm("RED an unavailable credit whose sources were not checked here is no evidence",
+            lambda: (lambda r: (has(r, "experiment `fx-a` | **no** — no current credit names the case"), has(row(r, "G-TRACE"), "**incomplete**")))(
+                credited(absent(False, "fx-a"), "absent-unchecked", "fx-a")))
         arm("RED a credited case with no G-TRACE row keeps the axis open, by name",
             lambda: (lambda r: (has(row(r, "G-TRACE"), "credited, not listed: `fx-b`", "**incomplete**")))(
                 credited(state("current", "fx-a", "fx-b"), "unlisted", "fx-a")))
@@ -2060,7 +2076,7 @@ def _selftest() -> int:
         shutil.rmtree(tmp, ignore_errors=True)
     for m in missed:
         print(f"gate_report --self-test MISS: {m}", file=sys.stderr)
-    want = 56
+    want = 58
     if ran != want:
         print(f"gate_report --self-test HARNESS: {ran} arm(s) ran, {want} declared", file=sys.stderr)
     print(f"gate_report --self-test: {passed} pass / {len(missed) + (ran != want)} fail")

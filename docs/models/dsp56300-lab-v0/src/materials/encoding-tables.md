@@ -5,7 +5,7 @@
 <!-- Canonical inputs (sha256):
      `profiles/dsp56300-lab-v0/references.sexp`  `3f844efe5200c8456596e083fa568bdf00b044e60bf9c7a3072b3b7c6aede372`
      `profiles/dsp56300-lab-v0/profile.sexp`  `5b2be88712fe7908d40cf6e9f102cb0073266adfc6e4f7be8bfaa26abea1ce9c`
-     Generator: `scripts/gen_model_book.py` (sha256 `100cb1b47e94428bce6af762e34fa1546e4b3f16690a4195d80d774929f852ed`) -->
+     Generator: `scripts/gen_model_book.py` (sha256 `f7998f86bfb9d7102e3ca9407282799edaf18297d69530e3f58e71bfd4d1eafe`) -->
 
 This unit declares its vehicle as `(route sibling-crate)`: the encoding space has no `encoding_source` record because it lives in the sibling crate's hand-written decoder — every mask is cited per form to the pinned family manual and cross-checked against the pinned assembler (`crates/semulith-dsp56300`).
 

@@ -97,7 +97,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   promotion: declined (the decision record and the doctrine row carry it).
 
 - ID: `GEN-UNTRACK.3` — **evidence and reference captures leave tracking (brief first)**
-  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 to e follow, `.4` before e)
+  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c to e follow, `.4` before e)
   Goal: the 924 produced files under `evidence/` (prepared inputs, declarations, observations,
   results) and the 27 reference captures under `profiles/rv64gc-lab-v0/reference/` move to ignored
   on-volume storage. Credits and gate verdicts re-rest on tracked concise outcomes (digests,
@@ -271,6 +271,33 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   green under `-O`; it now says the effect is absent.
   promotion: declined (the decision addendum carries the rule).
 
+  Slice b3 (`SEMULITH-GU-0008`, evidence `target/gen-untrack/gu0008`). Measured on a scratch clone of `f43e39a3` with e
+  simulated and `--regenerate` run (`make_clone.sh`): of the five gate reports and the breadth report only the GS report
+  moves, and only G-TRACE: 42 experiment rows read `no current credit names the case` and the verdict opens G-TRACE
+  (`rv64gc-lab-v0-GS.out`, 93 diff lines). The model book's generated `materials/retained-cases.md` reads all 44 cases
+  `declared` (`modelbook-clone.txt`: MATERIALS-BILL drift), since a case with no `verification.json` is taken as never
+  captured. The four other generated fragments and the other units hold. Design: `gate_report.py` counts a case whose
+  credit is `current`, or `unavailable` with its sources checked, as G-TRACE evidence, and labels the second
+  `(unavailable here)`; `gen_model_book.emit_cases` reads such a credit as `credited, … (unavailable here)` and a case
+  with an outcome record as captured. On a host with the bytes, every byte of both outputs is unchanged. Self-test arms
+  in each. The two legacy cases' manifests pin `gate_report.py`: no credit names those cases, so which check would
+  notice an edit is measured before landing, not assumed (b1's note).
+
+  Result (`2026-11-23`, `SEMULITH-GU-0008`): `gate_report.py` counts a current credit's case, or an `unavailable` one's
+  with `sources_checked`, as G-TRACE evidence, and labels the second `(unavailable here: its outcome record vouches)`;
+  `gen_model_book.emit_cases` reads such a credit as `credited, … (unavailable here)` and a case with an outcome record
+  as captured. On the clone (`GS-after.out`, `modelbook-after.txt`): the GS verdict reads this host's, `incomplete` with
+  3 open axes and G-TRACE green, its 42 rows labelled; the cases page reads 42 `credited, … (unavailable here)` and the
+  legacy rows as here. On this host GATE-REPORT holds (`gate-real.txt`), and MATERIALS-BILL holds once the 25 fragments
+  are regenerated: each changes only its generator digest line, since every fragment pins `gen_model_book.py`. Two
+  self-test arms (58 declared) and three in-place seams, each RED (`gate-seams.txt`); two model book tests. The legacy
+  pin: the two manifests' pin on `gate_report.py` moved, and `case_outcome.py --check`, `credit_records.py`,
+  `requirement_status.py` and the dossier, status and outcome probes stay green (no credit names those cases, and the
+  dossier mirror re-pins its manifest); the chain's full gate is the rest of that measurement. Found on the way: the
+  GS report's digest of the profile's tracked sources reads otherwise on the clone, since e untracks the 27 reference
+  captures under the profile; it moves once, at e, which re-derives it.
+  promotion: declined (the b brief addendum carries the rule).
+
   Slices: **a**, the outcome records, the negation and the never-rerun guard; **b**, the credit path and
   the reports read absence as `unavailable`, with RED controls on a scratch copy without the bytes;
   **c**, the nine probes build their own inputs and name a skip on absence; **d**, the CLI tests build
@@ -330,7 +357,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.3` | `active` | slice b3 next: the gate report and the model book read an absent capture (b2 done) |
+| 1 | `GEN-UNTRACK.3` | `active` | slice c next: the nine probes build their own inputs and name a skip on absence (b done) |
 | 2 | `GEN-UNTRACK.4` | `pending` | then the generated book and report pages |
 
 ## Decisions
@@ -346,6 +373,27 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.3 slice b3)
+
+- [x] **REPRODUCE / ISSUE** — on a scratch clone of `f43e39a3` with e simulated and `--regenerate` run, `gate_report.py
+  rv64gc-lab-v0 --gate GS --stdout` against the tracked report → 93 diff lines, G-TRACE open, 42 rows `no current credit
+  names the case`; `gen_model_book.py --check --unit rv64gc-lab-v0` → rc=1, `retained-cases.md` drift, 44 rows
+  `declared` (`rv64gc-lab-v0-GS.out`, `modelbook-clone.txt`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `grep -n 'disposition"\] == "current" and c\["case_id"\]' scripts/gate_report.py` (at
+  HEAD) → G-TRACE took only current credits; `grep -n 'verification.json").is_file()' scripts/gen_model_book.py` → a case
+  with no receipt read as never captured.
+- [x] **FIX** — `gate_report.py` (`absent_here`, the label, two arms, 58 declared); `gen_model_book.py` (`crediting`, the
+  outcome record); `test_gen_model_book.py` (two tests); the 25 fragments regenerated.
+- [x] **ADDRESSED (verified)** — the clone: `grep -c "(unavailable here: its outcome record vouches) | yes"` → 42, the
+  verdict line reads `Open axes (3 of 10)`; the cases page `Counter({'credited (unavailable here)': 42})`, 84 changed
+  lines; `gate_report --self-test: 58 pass / 0 fail`, each seam rc=1 `57 pass / 1 fail` (`gate-seams.txt`).
+- [x] **NO REGRESSION** — this host: `GATE-REPORT: ok (5 generated report(s) in sync with their inputs)`, `MATERIALS-BILL:
+  ok (6 unit(s) …)` after the regeneration, `git diff` of the 25 fragments = their generator line only; `CASE-OUTCOME: 44
+  record(s): 951 file(s) current`, `CREDIT-RECORDS: … 46 current`, `REQUIREMENT-STATUS: ok`,
+  `DOSSIER-QUALIFICATION-PROBE: 6 tests / 0 failures / 0 errors`, `REQUIREMENT-STATUS-PROBE: 27 tests / 0 failures / 0
+  errors`; the focused set and the full gate in the chain.
+- [x] **LOCKSTEP** — the book page section, the unit book's state legend, `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.3 slice b2)
 

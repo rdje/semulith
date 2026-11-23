@@ -69,6 +69,18 @@ class RetainedCases(unittest.TestCase):
     def test_a_case_with_no_receipt_reads_declared(self):
         self.assertIn("| declared |", self.rows()["rv64gc-fx-two-v1"])
 
+    def test_an_unavailable_credit_credits_only_with_its_sources_checked(self):
+        """GEN-UNTRACK.3 b3: a capture absent here, vouched for by its outcome record."""
+        self.current.return_value = [dict(self.ONE, disposition="unavailable", sources_checked=True)]
+        self.assertIn("credited, `CR-FX-1` (unavailable here)", self.rows()["rv64gc-fx-one-v2"])
+        self.current.return_value = [dict(self.ONE, disposition="unavailable", sources_checked=False)]
+        self.assertIn("captured, credited by nothing", self.rows()["rv64gc-fx-one-v2"])
+
+    def test_a_case_with_an_outcome_record_and_no_receipt_reads_captured(self):
+        """GEN-UNTRACK.3 b3: the record marks a case captured on a host without its bytes."""
+        with patch.object(G.Outcome, "recorded", side_effect=lambda root, case: case == "rv64gc-fx-two-v1"):
+            self.assertIn("captured, credited by nothing", self.rows()["rv64gc-fx-two-v1"])
+
     def test_a_superseded_case_names_the_one_holding_the_credit(self):
         self.assertIn("history: `rv64gc-fx-one-v2` holds the credit", self.rows()["rv64gc-fx-one-v1"])
 

@@ -41,6 +41,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import case_outcome as Outcome                     # noqa: E402
 import credit_records as CR                        # noqa: E402
 import dossier_sexp as D                           # noqa: E402
 import matched_gpr_case as K                       # noqa: E402
@@ -516,16 +517,20 @@ def emit_cases(profile_dir: Path) -> str | None:
         cases = sorted((d for d in cases if d["profile_id"] == profile), key=lambda d: (d["requirement_id"], d["id"]))
         if not cases:
             return None
-        current = [c for c in CR.current_credits(REPO, profile_dir) if c["disposition"] == "current"]
+        credits = CR.current_credits(REPO, profile_dir)
     except (K.CaseError, CR.CreditRefused) as error:
         raise GenError(f"the retained cases cannot be read: {error}") from error
-    credit = {c["case_id"]: c["id"] for c in current}
-    credited_case = {c["requirement_id"]: c["case_id"] for c in current}
+    # GEN-UNTRACK.3 b3: a credit whose capture is absent here, vouched for by its outcome record, still credits its case when
+    # its sources were checked here, and says it is unavailable here; an outcome record marks a case captured, bytes or not.
+    crediting = [c for c in credits if c["disposition"] == "current"
+                 or (c["disposition"] == "unavailable" and c.get("sources_checked"))]
+    credit = {c["case_id"]: c for c in crediting}
+    credited_case = {c["requirement_id"]: c["case_id"] for c in crediting}
 
     def state(d: dict) -> str:
         if d["id"] in credit:
-            return f"credited, `{credit[d['id']]}`"
-        if not (evidence / d["id"] / "verification.json").is_file():
+            return f"credited, `{credit[d['id']]['id']}`" + (" (unavailable here)" if credit[d["id"]]["disposition"] == "unavailable" else "")
+        if not ((evidence / d["id"] / "verification.json").is_file() or Outcome.recorded(REPO, d["id"])):
             return "declared"
         later = credited_case.get(d["requirement_id"])
         return f"history: `{later}` holds the credit" if later else "captured, credited by nothing"
