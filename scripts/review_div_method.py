@@ -404,6 +404,8 @@ def review_method(*, case_id=RETAINED_CASE_ID, max_read_bytes=TOTAL_BYTES) -> Me
         return finish(finding.disposition, finding.reason, finding.missing)
     except _Stopped as error:
         return finish(error.disposition, error.reason)
+    except A.CaptureUnavailable as error:  # its own words name the repository path that is absent (GEN-UNTRACK.3 b2)
+        return finish("unavailable", f"{type(error).__name__}: {error}")
     except OSError as error:
         return finish("unavailable", type(error).__name__)
     except (Adequacy.AdequacyError, A.AuthorityError, A.Review.ReviewError,

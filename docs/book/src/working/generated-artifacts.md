@@ -190,9 +190,51 @@ after:   REQUIREMENT-STATUS: ok (rv64gc-lab-v0: 48 requirements derived 46 imple
 
 On a host that holds the bytes, nothing changes: every credit still reads `current`.
 
-What is not done yet: the policy and method reviews (slice b2), the gate report and the model book
-(slice b3) and nine probes (slice c) still need the captured bytes. Two CLI tests still read a
-captured guest (slice d), and the bytes are still tracked (slice e).
+The policy review reads such a case the same way (`GEN-UNTRACK.3` b2). PROFILE-CONSISTENCY runs
+`python3 -B scripts/review_div_policy.py --every-retained` at every commit. Take a case whose receipt
+and measured record are both absent and both listed by its outcome record, and whose finite method
+stopped at that absent measured record. The review measures every leg the present files decide: the
+sources, the boundary rows, the feature disposition, the form coverage, the statement trace, and the
+declared parts of the other legs. Each leg that needs the capture reads `unavailable` and quotes the
+record. A leg that fails on the files present stays `pending`, so an absent capture never hides a
+failure. The same holds for a retained configuration effect or page-table comparison: it reads
+`unavailable` only when its record says it held, and a recorded failure stays `pending`. These are
+the measurements on the scratch clone after the regeneration step:
+
+```text
+rv64gc-m-forms-v8: DIV-POLICY: unavailable — 6 of 11 legs satisfied; unavailable here
+  matched-reference-comparison, repeated-execution, discriminating-control, record-linkage, currentness;
+  its capture is absent here and evidence/rv64gc-m-forms-v8/outcome.sexp (written 2026-11-23) reads
+  baseline AGREE, repeat AGREE, control DIVERGE; a replay needs profiles/rv64gc-lab-v0/references.sexp;
+  credit CR-GC-M-6 unavailable here
+```
+
+All 42 reviewed cases read `unavailable` there, with no finding, and the run exits 0. On this host
+all 42 still read `satisfied`. Some states still refuse the review (exit 2), each with its cause
+named:
+
+| State | What the review says |
+| --- | --- |
+| a file the record rebuilds offline is absent | `… 1 file(s) its outcome record rebuilds offline are absent here, first evidence/rv64gc-fence-v2/planned-experiment.sexp: python3 -B scripts/case_outcome.py --regenerate rebuilds them` |
+| the receipt or measured record is absent and no outcome record lists it | `… are absent here, and no outcome record vouches for them` |
+| one of the two is present and the other absent | `… a partial capture: …` |
+| the record lists another measured record than the method's reviewed one | `… another digest or size than the finite method's reviewed capture` |
+
+The finite method review itself (`scripts/review_div_method.py`) stays a review of bytes and never
+reads the outcome record, so its reviewed set of modules does not grow. It names the absent file and
+exits 2:
+
+```text
+unavailable | evidence/rv64gc-m-forms-v8/measured-experiment.sexp: file cannot be read: No such file or directory
+unavailable | CaptureUnavailable: capture input unavailable: evidence/rv64gc-fence-v2/guest.elf: file cannot be read: …
+```
+
+The second line is a clone that has not run the regeneration step. Before b2 it read only
+`CaptureUnavailable`.
+
+What is not done yet: the gate report and the model book (slice b3) and nine probes (slice c) still
+need the captured bytes. Two CLI tests still read a captured guest (slice d), and the bytes are still
+tracked (slice e).
 
 ## What changes for a reader
 

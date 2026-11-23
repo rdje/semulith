@@ -89,9 +89,16 @@ SEAMS = {
     "native-envelope": ("matched_gpr_adequacy.py", '''    _need(type(payload) is bytes and 0 < len(payload) <= F.DOCUMENT_BYTES,
           "native record must be immutable bytes within 1..65536")
 ''', ""),
+    # GEN-UNTRACK.3 b2: an absent file is named by its repository path; the policy review reads the measured record's.
+    "unavailable-path": ("review_div_method.py", '''            raise _Stopped(disposition, record["path"] + ": " + pin.reason)
+''', '''            raise _Stopped(disposition, pin.reason)
+'''),
+    "capture-unavailable-reason": ("review_div_method.py",
+                                   "    except A.CaptureUnavailable as error:  # its own words name the repository path that is absent (GEN-UNTRACK.3 b2)\n",
+                                   "    except ZeroDivisionError as error:\n"),
 }
 
-# Each omission runs its discriminating test. Both ordinary suites run all 21
+# Each omission runs its discriminating test. Both ordinary suites run all 24
 # tests; repeating unrelated cold-runtime cases under every broken fixture adds
 # no evidence about the omitted predicate.
 MUTATION_TESTS = {
@@ -110,6 +117,8 @@ MUTATION_TESTS = {
     "runtime-root": "test_runtime_root_cannot_fall_back_to_valid_parent_data",
     "stale-route": "test_history_the_producer_refuses_is_stale_naming_its_moved_declaration",
     "native-envelope": "test_native_envelope_precedes_parsing",
+    "unavailable-path": "test_an_absent_capture_is_named_where_the_policy_review_reads_it",
+    "capture-unavailable-reason": "test_an_absent_prepared_input_is_named_by_its_path",
 }
 
 
@@ -517,6 +526,21 @@ class MethodTests(unittest.TestCase):
         self.assertEqual(self.inspect()["disposition"], "unavailable")
         path.write_bytes(original + b"\n")
         self.assertEqual(self.inspect()["disposition"], "stale")
+
+    def test_an_absent_capture_is_named_where_the_policy_review_reads_it(self):
+        """GEN-UNTRACK.3 b2: the policy review reads a vouched absent capture as `unavailable` only when the method stops
+        there, with a reason that starts at the measured record's repository path."""
+        (self.runtime / self.prefix / "measured-experiment.sexp").unlink()
+        r = self.inspect()
+        self.assertEqual(r["disposition"], "unavailable")
+        self.assertTrue(r["reason"].startswith(f"{self.prefix}/measured-experiment.sexp: "), r["reason"])
+
+    def test_an_absent_prepared_input_is_named_by_its_path(self):
+        """A clone that has not run the regeneration step: the method names the prepared input it lacks, not a bare type."""
+        (self.runtime / self.prefix / "guest.elf").unlink()
+        r = self.inspect()
+        self.assertEqual(r["disposition"], "unavailable")
+        self.assertTrue(r["reason"].startswith(f"CaptureUnavailable: capture input unavailable: {self.prefix}/guest.elf: "), r["reason"])
 
     def test_self_consistent_unreviewed_capture_is_not_the_curated_origin(self):
         r = self.inspect("forged")

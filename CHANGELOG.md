@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0007 (leaf GEN-UNTRACK.3 slice b2) — the policy review reads a vouched absent capture as `unavailable`, and never hides a failure behind it
+
+`review_div_policy.py` reads a case whose receipt and measured record are absent, listed by its outcome record and where the finite method stopped, as `unavailable`: each leg that needs the capture quotes the record, the others are measured on the files present, a failing present part stays `pending`, and an absent offline file refuses naming `--regenerate`. On a scratch clone with the captures untracked, PROFILE-CONSISTENCY's `--every-retained` run reads 42 `unavailable`, 0 findings, rc=0; this host reads as before. The method review names a missing prepared input's path. Found on the way: two policy seams read RED through an assert, not their test (`XTASK.20` owns the 12 other probes).
+
 ## SEMULITH-GU-0006 (leaf GEN-UNTRACK.3 slice b1) — one step rebuilds what tracked sources can, and an absent capture reads `unavailable`, never `lapsed`
 
 `case_outcome.py --regenerate` rebuilds each absent offline file through its own tool and writes it only when it equals its record. A case credit whose results are absent and vouched for by its outcome record reads `unavailable`, and credits a requirement only when its declarations were checked here; otherwise it is a finding naming the step. A simulated fresh clone: 42 drift before the step, none after; this host is unchanged.

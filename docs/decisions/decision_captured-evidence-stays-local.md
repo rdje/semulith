@@ -47,3 +47,11 @@ Measured on a scratch clone with the captures untracked: 42 of 46 credits read `
 - **What it credits.** An `unavailable` credit whose declarations are present and current had its sources checked on this host, so it credits a requirement's derived status, and every summary counts it apart from `current`. One whose declarations are absent credits nothing and is a finding that names the regeneration step. So a moved source lapses a credit on every host, and nothing passes silently.
 
 This keeps point 6's scope. On a fresh clone the verdicts are the capturing host's, held by a tracked record whose digests the credit pins; the sources and declarations are checked here. The director's open question on the crediting act's authority (`decision_credit-is-a-catalogue-record.md`) is unchanged by it.
+
+## Addendum (2026-11-23, `GEN-UNTRACK.3` b2, `SEMULITH-GU-0007`): the policy review reads the outcome record, the method review does not
+
+Measured on a scratch clone with the captures untracked and the step run: the finite method review reads `unavailable` at the absent measured record, and the policy review refused at the absent receipt, so PROFILE-CONSISTENCY failed.
+
+- **The policy review vouches.** It is the composition the gate runs. A case whose receipt and measured record are both absent, both listed by its outcome record (the measured record with the method row's digest and size), and whose finite method stopped `unavailable` at that measured record, reads `unavailable`, exit 0. Each leg that needs the capture quotes the record; the legs the present files decide are measured as before.
+- **A failure is never hidden.** A leg whose present part fails stays `pending`. A retained effect or page-table comparison that is absent reads `unavailable` only when its record says it held; a recorded failure, or an effect first differing at no declared property's step, stays `pending`.
+- **The method review stays a review of bytes.** It never reads the outcome record, because its reviewed module census would then have to admit the outcome reader and the capture tools that reader imports. It names the absent file and keeps exit 2. The b brief's "exit 0" for it is replaced by the policy review's.

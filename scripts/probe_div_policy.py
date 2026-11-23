@@ -19,7 +19,7 @@ ROOT = next(p for p in HERE.parents if (p / "scripts" / "sexp.py").is_file())
 MUTATION = None
 # Each seam replaces one load-bearing predicate in a copied module; its test must then fail.
 SEAMS = {
-    "credit-pending": ('    missing = [leg.id for leg in legs if leg.disposition != "satisfied"]\n', '    missing = []\n'),
+    "credit-pending": ('    missing = [leg.id for leg in legs if leg.disposition == "pending"]\n', '    missing = []\n'),
     "trust-receipt": ('    if receipt.get("qualification") is True and missing:\n', '    if False:\n'),
     "infer-feature": ('    feature = [FEATURE_DISPOSITIONS.get(ob) for ob in obligation_ids]\n',
                       '    feature = [FEATURE_DISPOSITIONS.get(ob, "none applies (inferred)") for ob in obligation_ids]\n'),
@@ -51,10 +51,10 @@ SEAMS = {
     "recorded-common": ('    c3 = bool(joined) and len(found) == len(joined) and bool(common) and shared == common\n',
                         '    c3 = True\n'),
     "shared-pair": ('    c4 = bool(found) and "shared" not in ancestry and bool(derived)\n', '    c4 = True\n'),
-    "adversarial-executed": ('    c5 = bool(props) and set(props) <= set(witnesses) and baseline == "AGREE"\n', '    c5 = True\n'),
+    "adversarial-executed": ('    c5 = bool(props) and set(props) <= set(witnesses) and baseline in ("AGREE", ABSENT)\n', '    c5 = True\n'),
     # a43b-3g: the category row of the matched comparison, one seam per judgement.
     "category-row": ('    row, row_measured = _category_row(root, case_dir, profile_dir, case_id, requirement["source_semantics"], expectation_path,\n'
-                     '                                      producers, declared_steps, requirement["id"], named[0])\n', '    row, row_measured = True, ""\n'),
+                     '                                      producers, declared_steps, requirement["id"], named[0], outcome)\n', '    row, row_measured = True, ""\n'),
     "source-specific-absent": ("""        if declared is None:\n            return False, f"; category {category}: {unreadable or f'no disposition declared for {requirement_id}'}"\n""", """        if declared is None:\n            return True, ""\n"""),
     "implementation-disposition": ("""        if declared is not None:\n            held, measured = _disposition_row(declared,""", """        if False:\n            held, measured = _disposition_row(declared,"""),
     "source-specific-kind": ('    if row["kind"] != "case":\n', '    if False:\n'),
@@ -65,8 +65,11 @@ SEAMS = {
     "walk-compare": ('        return Walk.compare(reference.decode("utf-8"), engine.decode("utf-8"))\n', '        return True, ""\n'),
     "selection-recorded": ('        selection = bool(str(semantics.get("detail") or "").strip())\n', '        selection = True\n'),
     "unknown-category": ('    return False, f"; category {category}: no row measured for it here"\n', '    return True, ""\n'),
-    "effect-case": ('("its case", _one(record, "case_id") == case_id)', '("its case", True)'),
-    "effect-guest": ('("the guest", _one(record, "guest_sha256") == _digest(_bounded_bytes(case_dir / "guest.elf")))', '("the guest", True)'),
+    # The effect's and the walk's pins share their first two lines: each effect seam carries the effect's own next line (GEN-UNTRACK.3 b2).
+    "effect-case": ('("its case", _one(record, "case_id") == case_id),\n            ("the guest", _one(record, "guest_sha256") == _digest(_bounded_bytes(case_dir / "guest.elf"))),\n            ("the case\'s configuration", _one(record, "case_config_sha256") == case_config)',
+                    '("its case", True),\n            ("the guest", _one(record, "guest_sha256") == _digest(_bounded_bytes(case_dir / "guest.elf"))),\n            ("the case\'s configuration", _one(record, "case_config_sha256") == case_config)'),
+    "effect-guest": ('("the guest", _one(record, "guest_sha256") == _digest(_bounded_bytes(case_dir / "guest.elf"))),\n            ("the case\'s configuration", _one(record, "case_config_sha256") == case_config)',
+                     '("the guest", True),\n            ("the case\'s configuration", _one(record, "case_config_sha256") == case_config)'),
     "effect-config": ('("the case\'s configuration", _one(record, "case_config_sha256") == case_config)', '("the case\'s configuration", True)'),
     "effect-binary": ('("the reference producer\'s binary", reference is not None and f"sha256:{_one(record, \'binary_sha256\')}" == str(_one(reference, "version")))',
                       '("the reference producer\'s binary", True)'),
@@ -77,6 +80,22 @@ SEAMS = {
     "effect-diverges": ('    if result.verdict != "DIVERGE" or difference is None:\n',
                         '    if difference is None:\n        return True, "observed effect"\n    if False:\n'),
     "effect-at-witness": ('    if difference.step_n not in declared_steps:\n', '    if False:\n'),
+    # GEN-UNTRACK.3 b2: a capture absent here reads `unavailable` only when its outcome record vouches for it, one seam per condition.
+    "absent-regenerate": ('    if rebuilt:\n', '    if False:\n'),
+    "absent-partial": ('    _require(not present, f"{case_id}: a partial capture: ', '    _require(True, f"{case_id}: a partial capture: '),
+    "absent-unvouched": ('    _require(record is not None, f"{case_id}: {paths[0]} and {paths[1]} are absent here',
+                         '    if record is None:\n        return None\n    _require(True, f"{case_id}: {paths[0]} and {paths[1]} are absent here'),
+    "absent-listed": ('    unlisted = [path for path in paths if path not in listed]\n', '    unlisted = []\n'),
+    "absent-pin": ('    _require(measured_pin is None or (measured["sha256"], measured["byte_size"]) == tuple(measured_pin),\n',
+                   '    _require(True,\n'),
+    "absent-at-capture": ('                  and str(method.get("reason") or "").startswith(f"evidence/{case_id}/measured-experiment.sexp: "))\n',
+                          '                  )\n'),
+    "absent-conjoin": ('    if any(part is not ABSENT and not part for part in parts):\n', '    if False:\n'),
+    "absent-credit": ('            if disposition != "unavailable":\n', '            if False:\n'),
+    "absent-effect-verdict": ('    if said["verdict"] != "DIVERGE" or said["first_step"] is None:\n', '    if False:\n'),
+    "absent-effect-step": ('    if said["first_step"] not in declared_steps:\n', '    if False:\n'),
+    "absent-walk-held": ('        return (ABSENT if said["held"] == "yes" else False), (', '        return ABSENT, ('),
+    "absent-risk": ('    if baseline is ABSENT:  # GEN-UNTRACK.3 b2', '    if False:  # GEN-UNTRACK.3 b2'),
 }
 MUTATION_TESTS = {
     "credit-pending": "test_undeclared_boundary_rows_keep_the_case_pending",
@@ -122,6 +141,18 @@ MUTATION_TESTS = {
     "effect-trace": "test_a_retained_effect_whose_trace_moved_is_pending",
     "effect-diverges": "test_a_retained_effect_that_agrees_is_pending",
     "effect-at-witness": "test_a_retained_effect_differing_at_no_declared_step_is_pending",
+    "absent-regenerate": "test_an_absent_offline_file_refuses_naming_the_regeneration_step",
+    "absent-partial": "test_a_partial_capture_refuses",
+    "absent-unvouched": "test_an_absent_capture_no_outcome_record_vouches_for_refuses",
+    "absent-listed": "test_an_absent_receipt_the_record_lists_as_no_result_refuses",
+    "absent-pin": "test_an_outcome_record_naming_another_measured_record_refuses",
+    "absent-at-capture": "test_a_method_stopped_short_of_the_absent_capture_is_blocked",
+    "absent-conjoin": "test_a_part_failing_on_the_files_present_stays_pending_beside_an_absent_capture",
+    "absent-credit": "test_an_unavailable_credit_over_a_pending_measurement_is_a_finding",
+    "absent-effect-verdict": "test_an_absent_effect_its_record_reads_without_effect_is_pending",
+    "absent-effect-step": "test_an_absent_effect_differing_at_no_declared_step_is_pending",
+    "absent-walk-held": "test_an_absent_walk_comparison_its_record_reads_not_held_is_pending",
+    "absent-risk": "test_an_absent_capture_leaves_the_adversarial_execution_unavailable",
 }
 XLEN_CASE_ID = "rv64gc-xlen-forms-v5"  # the XLEN case's reviewed capture: xlen-v1 (a43a-2f), xlen-v2 (a43b-2e), xlen-v3 (a43e-5), xlen-v4 (a49-3), xlen-v5 (P4-SYSTEM.20 f2)
 
@@ -173,7 +204,10 @@ def load_module(workdir: Path):
     src = (HERE / "review_div_policy.py").read_text()
     if MUTATION:
         old, new = SEAMS[MUTATION]
-        assert src.count(old) == 1, MUTATION
+        # An error, never an assertion: an AssertionError in setUp is scored as a failure, so a seam that matched twice or
+        # not at all read as RED in normal mode, and `-O` strips an assert (GEN-UNTRACK.3 b2 found it).
+        if src.count(old) != 1:
+            raise RuntimeError(f"seam {MUTATION} matches {src.count(old)} time(s), not once")
         src = src.replace(old, new, 1)
     target = workdir / "scripts"; target.mkdir(exist_ok=True)
     for name in ("records_sexp.py", "sexp.py", "record_catalog.py", "check_sexp_schema.py", "credit_records.py", "statement_trace.py"):
@@ -302,6 +336,73 @@ def credit(root: Path, *, case_id="cx", requirement="REQ-X", obligation="OB-GC-M
         f'  (measured {pin(f"evidence/{case_id}/measured-experiment.sexp")}) (receipt {pin(f"evidence/{case_id}/verification.json")})\n'
         f'  (policy {pin("profiles/fx-v0/EVIDENCE_POLICY.md")}) (retained_sources "SRC") (authority director) (date "2026-10-23")\n'
         f'  (decision "decision_fixture.md") (legs 10) (limitations "fixture"))\n')
+
+
+ABSENT_CASE = "cx-v1"  # an outcome record's case id carries its version (schema/case-outcome.sexp)
+ABSENT_METHOD = dict(METHOD, disposition="unavailable", capture_binding=None, record_disposition=None,
+                     reason=f"evidence/{ABSENT_CASE}/measured-experiment.sexp: file cannot be read: No such file or directory")
+OUTCOME_CLASSES = dict(prepared=("guest.elf", "reference-config.json", "baseline.expected.sexp", "control.expected.sexp"),
+                       declared=("planned-experiment.sexp", "dependencies.sexp", "authorities.sexp"),
+                       observed=tuple(f"{kind}.{suffix}" for kind in ("baseline", "repeat", "control")
+                                      for suffix in ("trace", "stdout", "stderr", "receipt.sexp")),
+                       result=("verification.json", "measured-experiment.sexp"))
+
+
+def as_versioned(root: Path, case_id: str = ABSENT_CASE) -> Path:
+    """Move the fixture case `cx` to a versioned id, its retained effect or walk record and every reference to it with it."""
+    case = root / "evidence" / case_id
+    (root / "evidence" / "cx").rename(case)
+    reference = root / "profiles" / "fx-v0" / "reference"
+    for path in sorted(reference.glob("cx.*")) if reference.is_dir() else ():
+        path.rename(path.with_name(case_id + path.name[len("cx"):]))
+    touched = [*case.iterdir(), *(reference.glob(f"{case_id}.*") if reference.is_dir() else ()),
+               root / "profiles" / "fx-v0" / "credits.sexp"]
+    for path in touched:
+        if path.is_file() and path.suffix in (".sexp", ".json"):
+            path.write_text(path.read_text().replace('"cx"', f'"{case_id}"').replace("evidence/cx/", f"evidence/{case_id}/"))
+    return case
+
+
+def record_outcome(root: Path, case_id: str = ABSENT_CASE, *, effect=None, walk=None, relabel=None):
+    """The case's outcome record, written from the bytes present as `case_outcome.py --write` would: a present prepared or
+    declared file `offline`, an absent one `unavailable`; observations and results `reference-binary`. `effect` is the
+    re-derived (verdict, first step, detail), `walk` the comparison's (held, detail); `relabel` moves a file to another class."""
+    shutil.copy(ROOT / "schema" / "case-outcome.sexp", root / "schema" / "case-outcome.sexp")
+    digest = lambda data: hashlib.sha256(data).hexdigest()
+    files, classes = [], dict(OUTCOME_CLASSES)
+    reference = root / "profiles" / "fx-v0" / "reference"
+    for cls in ("effect", "walk"):
+        found = tuple(sorted(p.relative_to(root).as_posix() for p in reference.glob(f"{case_id}.{cls}.*"))) if reference.is_dir() else ()
+        if found:
+            classes[cls] = found
+    for cls, names in classes.items():
+        for name in names:
+            rel = name if "/" in name else f"evidence/{case_id}/{name}"
+            data = (root / rel).read_bytes() if (root / rel).is_file() else None
+            offline = cls in ("prepared", "declared")
+            replay = ("offline" if data is not None else "unavailable") if offline else "reference-binary"
+            files.append(((relabel or {}).get(name, cls), rel, len(data) if data is not None else 1,
+                          digest(data) if data is not None else "0" * 64, replay))
+    needs = ' (needs "profiles/fx-v0/references.sexp")'
+    text = (f'(outcome (case_id "{case_id}") (profile_id "fx-v0") (written "2026-11-23") (declaration_commit "{"a" * 40}")\n'
+            '  (capture (disposition "pending") (complete yes) (comparison "satisfied") (qualification no))\n'
+            '  (run (kind baseline) (exit 0) (verdict "AGREE"))\n  (run (kind repeat) (exit 0) (verdict "AGREE"))\n'
+            '  (run (kind control) (exit 0) (verdict "DIVERGE"))\n'
+            + (f'  (config_effect (verdict "{effect[0]}") (first_step {effect[1]}) (detail "{effect[2]}"))\n' if effect else "")
+            + (f'  (walk_comparison (held {walk[0]}) (detail "{walk[1]}"))\n' if walk else "")
+            + "".join(f'  (class (name {cls}) (command "c"){"" if cls in ("prepared", "declared") else needs})\n' for cls in classes)
+            + "".join(f'  (file (class {cls}) (path "{rel}") (byte_size {size}) (sha256 "{sha}") (replay {replay}))\n'
+                      for cls, rel, size, sha, replay in files).rstrip("\n") + ")\n")
+    (root / "evidence" / case_id / "outcome.sexp").write_text(text)
+
+
+def untrack(root: Path, case_id: str = ABSENT_CASE, *, keep=()):
+    """What slice e leaves on a fresh clone: every captured file the record lists (observations, results, effects, walks)
+    is absent; `keep` names those left in place."""
+    record = (root / "evidence" / case_id / "outcome.sexp").read_text()
+    for rel in re.findall(r'\(class (?:observed|result|effect|walk)\) \(path "([^"]+)"\)', record):
+        if rel.rsplit("/", 1)[-1] not in keep and (root / rel).is_file():
+            (root / rel).unlink()
 
 
 class PolicyTests(unittest.TestCase):
@@ -822,6 +923,135 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual((code, table["disposition"], table["credited"]), (0, "pending", False)); self.assertIn("DIV-POLICY: pending", err.getvalue())
         with redirect_stdout(out), redirect_stderr(err):
             self.assertEqual(self.M.main(["--root", str(self.root), "--case", "absent", "--method-json", str(method)]), 2)
+
+    # ---- GEN-UNTRACK.3 b2: a capture absent here, as slice e leaves a fresh clone ----
+
+    def absent(self, *, build=None, credited=True, method=ABSENT_METHOD, pin=None, keep=(), **record):
+        """Build the case (`build`, by default every leg satisfied), version it, credit it, write its outcome record from its
+        bytes and remove its captured files; return the table measured with the method stopped at the absent capture."""
+        (build or (lambda: fixture(self.root, declare_boundaries=True)))()
+        as_versioned(self.root)
+        if credited:
+            credit(self.root, case_id=ABSENT_CASE)
+        record_outcome(self.root, **record)
+        if pin == "own":  # the pin the method row would carry: the measured record's own digest and size
+            data = (self.root / "evidence" / ABSENT_CASE / "measured-experiment.sexp").read_bytes()
+            pin = (hashlib.sha256(data).hexdigest(), len(data))
+        untrack(self.root, keep=keep)
+        return self.M.measure_policy(self.root, method=dict(method), case_id=ABSENT_CASE, measured_pin=pin)
+
+    CAPTURE_LEGS = ["matched-reference-comparison", "repeated-execution", "discriminating-control", "record-linkage", "currentness"]
+
+    def test_an_absent_capture_its_outcome_record_vouches_for_reads_unavailable(self):
+        t = self.absent()
+        self.assertEqual((t["disposition"], t["missing"], t["unavailable"], t["findings"]), ("unavailable", [], self.CAPTURE_LEGS, []))
+        self.assertEqual((t["credited"], t["credit_ids"], t["unavailable_credit_ids"]), (False, [f"CR-{ABSENT_CASE}"], [f"CR-{ABSENT_CASE}"]))
+        self.assertEqual(t["outcome"]["runs"], dict(baseline="AGREE", repeat="AGREE", control="DIVERGE"))
+        self.assertIn("repeat absent here; its outcome record reads AGREE", self.legs_text(t, "repeated-execution"))
+        self.assertIn("method binding absent here, at the measured record", self.legs_text(t, "currentness"))
+        code, line = self.M.summary(t)
+        self.assertEqual(code, 0)
+        self.assertTrue(line.startswith("DIV-POLICY: unavailable — 6 of 11 legs satisfied; unavailable here matched-reference-comparison"), line)
+        self.assertIn(f"evidence/{ABSENT_CASE}/outcome.sexp (written 2026-11-23) reads baseline AGREE, repeat AGREE, control DIVERGE; "
+                      f"a replay needs profiles/fx-v0/references.sexp; credit CR-{ABSENT_CASE} unavailable here", line)
+
+    def test_an_absent_offline_file_refuses_naming_the_regeneration_step(self):
+        fixture(self.root, declare_boundaries=True); as_versioned(self.root); record_outcome(self.root); untrack(self.root)
+        (self.root / "evidence" / ABSENT_CASE / "baseline.expected.sexp").unlink()
+        with self.assertRaises(self.M.Refused) as refused:
+            self.M.measure_policy(self.root, method=dict(ABSENT_METHOD), case_id=ABSENT_CASE)
+        self.assertIn(f"first evidence/{ABSENT_CASE}/baseline.expected.sexp: python3 -B scripts/case_outcome.py --regenerate", str(refused.exception))
+
+    def test_a_partial_capture_refuses(self):
+        with self.assertRaises(self.M.Refused) as refused:
+            self.absent(keep=("verification.json",))
+        self.assertIn("a partial capture", str(refused.exception))
+
+    def test_an_absent_capture_no_outcome_record_vouches_for_refuses(self):
+        fixture(self.root, declare_boundaries=True); as_versioned(self.root)
+        for name in ("verification.json", "measured-experiment.sexp"):
+            (self.root / "evidence" / ABSENT_CASE / name).unlink()
+        with self.assertRaises(self.M.Refused) as refused:
+            self.M.measure_policy(self.root, method=dict(ABSENT_METHOD), case_id=ABSENT_CASE)
+        self.assertIn("no outcome record vouches for them", str(refused.exception))
+
+    def test_an_absent_receipt_the_record_lists_as_no_result_refuses(self):
+        with self.assertRaises(self.M.Refused) as refused:
+            self.absent(relabel={"verification.json": "observed"})
+        self.assertIn(f"evidence/{ABSENT_CASE}/verification.json absent here, and its outcome record does not list it", str(refused.exception))
+
+    def test_an_outcome_record_naming_another_measured_record_refuses(self):
+        with self.assertRaises(self.M.Refused) as refused:
+            self.absent(pin=("0" * 64, 1))
+        self.assertIn("another digest or size than the finite method's reviewed capture", str(refused.exception))
+
+    def test_the_method_rows_own_pin_is_accepted(self):
+        t = self.absent(pin="own")
+        self.assertEqual((t["disposition"], t["findings"]), ("unavailable", []))
+
+    def test_a_method_stopped_short_of_the_absent_capture_is_blocked(self):
+        stopped = dict(ABSENT_METHOD, reason=f"evidence/{ABSENT_CASE}/planned-experiment.sexp: pinned bytes differ")
+        t = self.absent(method=stopped)
+        self.assertEqual(t["disposition"], "blocked")
+        self.assertTrue(any(f.startswith("finite method not satisfied (unavailable: ") for f in t["findings"]), t["findings"])
+        self.assertEqual(self.M.summary(t)[0], 1)
+
+    def test_a_part_failing_on_the_files_present_stays_pending_beside_an_absent_capture(self):
+        t = self.absent(build=lambda: fixture(self.root, declare_boundaries=True, stale_policy=True), credited=False)
+        self.assertEqual((t["disposition"], t["missing"]), ("pending", ["currentness"]))
+        self.assertIn("changed since the pin", self.legs_text(t, "currentness"))
+
+    def test_an_unavailable_credit_over_a_pending_measurement_is_a_finding(self):
+        t = self.absent(build=lambda: fixture(self.root, insns=("div",)))
+        self.assertEqual((t["disposition"], t["missing"]), ("pending", ["boundary-fixtures"]))
+        self.assertEqual(t["findings"], [f"credit CR-{ABSENT_CASE} is unavailable here while its measurement is pending"])
+
+    def absent_effect(self, effect, differ_at=0):
+        def build():
+            case = fixture(self.root, declare_boundaries=True, category="implementation-defined", detail="the selection",
+                           versions=(f"sha256:{BINARY}", "author-v"))
+            retain_effect(self.root, case, differ_at=differ_at)
+        t = self.absent(build=build, effect=effect)
+        return self.legs_text(t, "matched-reference-comparison"), t
+
+    def test_an_absent_effect_its_record_vouches_for_reads_unavailable(self):
+        text, t = self.absent_effect(("DIVERGE", 0, "step 0 (nop): Sail {}, expectations {'x7': 1}"))
+        self.assertEqual((t["disposition"], t["missing"]), ("unavailable", []), text)
+        self.assertFalse((self.root / "profiles" / "fx-v0" / "reference" / f"{ABSENT_CASE}.effect.sexp").exists())
+        self.assertIn("selection recorded; the retained effect under the profile override is absent here; its outcome record reads "
+                      "step 0 (nop)", text)
+
+    def test_an_absent_effect_its_record_reads_without_effect_is_pending(self):
+        text, t = self.absent_effect(("AGREE", 0, "no difference"))
+        self.assertEqual((t["disposition"], t["missing"]), ("pending", ["matched-reference-comparison"]), text)
+        self.assertIn("its outcome record reads AGREE: no observed effect", text)
+
+    def test_an_absent_effect_differing_at_no_declared_step_is_pending(self):
+        text, t = self.absent_effect(("DIVERGE", 7, "step 7"))
+        self.assertEqual((t["disposition"], t["missing"]), ("pending", ["matched-reference-comparison"]), text)
+        self.assertIn("first difference at step 7, no declared property's", text)
+
+    def absent_walk(self, held):
+        t = self.absent(build=lambda: self.source_specific(walks=True, walk_files=(self.WALK, self.OURS)),
+                        walk=(held, "1 distinct PTEs read on both"))
+        return self.legs_text(t, "matched-reference-comparison"), t
+
+    def test_an_absent_walk_comparison_its_record_reads_held_is_unavailable(self):
+        text, t = self.absent_walk("yes")
+        self.assertEqual((t["disposition"], t["missing"]), ("unavailable", []), text)
+        self.assertIn("disposition DS-X declared, its control p0; the retained page-table comparison is absent here; its outcome "
+                      "record reads it held", text)
+
+    def test_an_absent_walk_comparison_its_record_reads_not_held_is_pending(self):
+        text, t = self.absent_walk("no")
+        self.assertEqual((t["disposition"], t["missing"]), ("pending", ["matched-reference-comparison"]), text)
+        self.assertIn("its outcome record reads it not held", text)
+
+    def test_an_absent_capture_leaves_the_adversarial_execution_unavailable(self):
+        t = self.absent(build=self.second)
+        leg = next(leg for leg in t["legs"] if leg["id"] == "risk-method")
+        self.assertEqual((leg["disposition"], t["disposition"], t["unavailable"][-1]), ("unavailable", "unavailable", "risk-method"), leg)
+        self.assertIn("adversarial ['p0'] declared, and whether it executed on an agreeing baseline is the capture's, absent here", leg["measured"])
 
     def test_output_is_deterministic_and_bounded(self):
         fixture(self.root, declare_boundaries=True)

@@ -8821,7 +8821,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         if optimized {
             argv.insert(0, "-O".to_owned());
         }
-        tally.score(&format!("GREEN retained DIV method {mode}"), prober.probe(repo, argv.clone()), 0, "DIV-METHOD: 22 tests / 0 failures / 0 errors; retained finite method, no Sail or policy credit");
+        tally.score(&format!("GREEN retained DIV method {mode}"), prober.probe(repo, argv.clone()), 0, "DIV-METHOD: 24 tests / 0 failures / 0 errors; retained finite method, no Sail or policy credit");
         for (mutation, losses) in [
             ("declaration-binding", "4"),
             ("capture-origin", "1"),
@@ -8838,6 +8838,9 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             ("runtime-root", "1"),
             ("native-envelope", "1"),
             ("stale-route", "1"),
+            // GEN-UNTRACK.3 b2: an absent file is named by its repository path.
+            ("unavailable-path", "1"),
+            ("capture-unavailable-reason", "1"),
         ] {
             let mut mutated = argv.clone();
             mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);
@@ -8949,7 +8952,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         if optimized {
             argv.insert(1, "-O".to_owned());
         }
-        tally.score(&format!("GREEN policy legs measured {mode}"), prober.probe(repo, argv.clone()), 0, "DIV-POLICY-PROBE: 70 tests / 0 failures / 0 errors; measurement only, no qualification credit");
+        tally.score(&format!("GREEN policy legs measured {mode}"), prober.probe(repo, argv.clone()), 0, "DIV-POLICY-PROBE: 86 tests / 0 failures / 0 errors; measurement only, no qualification credit");
         for mutation in [
             "credit-pending",
             "trust-receipt",
@@ -8994,6 +8997,19 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             "effect-trace",
             "effect-diverges",
             "effect-at-witness",
+            // GEN-UNTRACK.3 b2: a capture absent here reads `unavailable` only where its outcome record vouches for it.
+            "absent-regenerate",
+            "absent-partial",
+            "absent-unvouched",
+            "absent-listed",
+            "absent-pin",
+            "absent-at-capture",
+            "absent-conjoin",
+            "absent-credit",
+            "absent-effect-verdict",
+            "absent-effect-step",
+            "absent-walk-held",
+            "absent-risk",
         ] {
             let mut mutated = argv.clone();
             mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);

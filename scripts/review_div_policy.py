@@ -55,6 +55,15 @@ moved input is named, and nothing is refused unless the receipt still claims qua
 (P4-SYSTEM.14 a42as, the director's ruling of 2026-10-22). An invalidated case grants
 nothing and locks nothing: the next capture supersedes it.
 Exit 2: refused/unavailable/unsupported (bounds, unreadable inputs, another case).
+
+A capture whose bytes are absent here (GEN-UNTRACK.3 b2, decision_captured-evidence-stays-local.md): when the case's
+receipt and measured record are both absent, its outcome record (`evidence/<case>/outcome.sexp`) lists both, the measured
+record with the method row's digest and size, and the finite method stops `unavailable` at that measured record, the case
+is measured from the files present. A leg that needs the capture reads `unavailable` and quotes the outcome record; a leg
+the present files decide is measured as above; a leg whose present part fails stays `pending`. The case reads
+`unavailable`, exit 0, and an `unavailable` credit agrees with it. A retained effect or walk record that is absent and
+listed reads the same way. An absent file the outcome record calls `offline` refuses the review and names
+`python3 -B scripts/case_outcome.py --regenerate`; an absent capture no record lists refuses it.
 `--every-retained` measures every case the finite method review holds a reviewed capture for, one line
 each, and exits with the worst code (P4-SYSTEM.14 a43a-2f; PROFILE-CONSISTENCY's real run).
 """
@@ -72,6 +81,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+import case_outcome as Outcome  # noqa: E402
 import credit_records as CR  # noqa: E402
 import records_sexp as R  # noqa: E402
 import sexp as S  # noqa: E402
@@ -192,8 +202,23 @@ class Refused(Exception):
 @dataclass(frozen=True)
 class Leg:
     id: str
-    disposition: str  # satisfied | pending
+    disposition: str  # satisfied | pending | unavailable
     measured: str
+
+
+class _Absent:
+    """A leg's verdict when it needs captured bytes that are absent here and the case's outcome record lists (GEN-UNTRACK.3 b2).
+
+    One instance, ABSENT. It is truthy, so a conjunction whose other parts hold yields it, and `_leg` reads it as
+    `unavailable`; a part that fails still makes the conjunction false (`_conjoin`)."""
+
+    def __repr__(self) -> str:
+        return "ABSENT"
+
+
+ABSENT = _Absent()
+RESULTS = ("verification.json", "measured-experiment.sexp")  # the receipt and the measured record a case credit pins
+REGENERATE = "python3 -B scripts/case_outcome.py --regenerate"
 
 
 def _require(condition, reason: str) -> None:
@@ -201,12 +226,24 @@ def _require(condition, reason: str) -> None:
         raise Refused(reason)
 
 
+def _shown(path: Path) -> str:
+    """A path as a message names it: repository-relative when it lies inside the repository this module runs in."""
+    try:
+        return Path(path).resolve().relative_to(HERE.parent).as_posix()
+    except (ValueError, OSError):
+        return str(path)
+
+
+def _present(path: Path) -> bool:
+    return path.exists() or path.is_symlink()
+
+
 def _bounded_bytes(path: Path, limit: int = DOCUMENT_BYTES) -> bytes:
     try:
         size = path.stat().st_size
     except OSError as error:
-        raise Refused(f"unavailable: {path}: {type(error).__name__}") from error
-    _require(0 < size <= limit, f"{path} is {size} bytes, outside 1..{limit}")
+        raise Refused(f"unavailable: {_shown(path)}: {type(error).__name__}") from error
+    _require(0 < size <= limit, f"{_shown(path)} is {size} bytes, outside 1..{limit}")
     return path.read_bytes()
 
 
@@ -214,12 +251,12 @@ def _forms(path: Path) -> list:
     try:
         return S.parse(_bounded_bytes(path).decode("utf-8"), str(path))
     except (S.SexpError, UnicodeError) as error:
-        raise Refused(f"unreadable {path}: {error}") from error
+        raise Refused(f"unreadable {_shown(path)}: {error}") from error
 
 
 def _one_form(path: Path, head: str):
     found = [f for f in _forms(path) if isinstance(f, list) and f and str(f[0]) == head]
-    _require(len(found) == 1, f"exactly one ({head} …) expected in {path}")
+    _require(len(found) == 1, f"exactly one ({head} …) expected in {_shown(path)}")
     return found[0]
 
 
@@ -236,8 +273,92 @@ def _digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _leg(legs: list[Leg], leg_id: str, ok: bool, measured: str) -> None:
-    legs.append(Leg(leg_id, "satisfied" if ok else "pending", measured))
+def _leg(legs: list[Leg], leg_id: str, ok, measured: str) -> None:
+    """`ok` true, false, or ABSENT: the leg needs a capture that is absent here and its outcome record lists."""
+    legs.append(Leg(leg_id, "unavailable" if ok is ABSENT else "satisfied" if ok else "pending", measured))
+
+
+def _conjoin(*parts):
+    """Three-valued AND over measured parts: false when any part fails, ABSENT when every other part holds and one is
+    absent here, true otherwise. A failure measured on the files present is never hidden behind an absent capture."""
+    if any(part is not ABSENT and not part for part in parts):
+        return False
+    return ABSENT if any(part is ABSENT for part in parts) else True
+
+
+def _outcome(root: Path, case_id: str) -> dict | None:
+    """The case's outcome record (schema/case-outcome.sexp), or None when it holds none.
+
+    An absent file the record calls `offline` refuses the review and names the one step that rebuilds it: without it the
+    declarations the legs read are not here, and nothing about them may pass or lapse silently."""
+    try:
+        record = Outcome.read(root, case_id)
+    except Outcome.OutcomeRefused as refused:
+        raise Refused(f"{case_id}: its outcome record refuses: {refused}") from refused
+    if record is None:
+        return None
+    _require(record["case_id"] == case_id, f"{case_id}: its outcome record names {record['case_id']}")
+    rebuilt = [entry["path"] for entry in record["files"] if entry["replay"] == "offline" and not _present(root / entry["path"])]
+    if rebuilt:
+        raise Refused(f"{case_id}: {len(rebuilt)} file(s) its outcome record rebuilds offline are absent here, first "
+                      f"{rebuilt[0]}: {REGENERATE} rebuilds them")
+    return record
+
+
+def _absent_capture(root: Path, case_id: str, record: dict | None, measured_pin: tuple[str, int] | None) -> dict | None:
+    """What stands for the capture's results when they are absent here; None when both are present.
+
+    Both the receipt and the measured record absent, and both listed by the case's outcome record as results, the measured
+    record with the finite method row's digest and size when one is given: the record's words, which the legs quote and
+    never measure. One present without the other, or an absence no record lists, refuses."""
+    paths = [f"evidence/{case_id}/{name}" for name in RESULTS]
+    present = [path for path in paths if _present(root / path)]
+    if len(present) == len(paths):
+        return None
+    _require(not present, f"{case_id}: a partial capture: {present[0] if present else ''} is present and its companion absent here")
+    _require(record is not None, f"{case_id}: {paths[0]} and {paths[1]} are absent here, and no outcome record vouches for them")
+    listed = {entry["path"]: entry for entry in record["files"] if entry["cls"] == "result"}
+    unlisted = [path for path in paths if path not in listed]
+    _require(not unlisted, f"{case_id}: {', '.join(unlisted)} absent here, and its outcome record does not list it")
+    measured = listed[paths[1]]
+    _require(measured_pin is None or (measured["sha256"], measured["byte_size"]) == tuple(measured_pin),
+             f"{case_id}: its outcome record lists {paths[1]} with another digest or size than the finite method's reviewed capture")
+    return dict(path=f"evidence/{case_id}/{Outcome.RECORD}", written=record["written"], absent=paths,
+                runs={run["kind"]: run["verdict"] for run in record["runs"]},
+                needs=sorted({entry["needs"] for entry in record["classes"] if entry["needs"]}))
+
+
+def _absent_reference(root: Path, case_id: str, outcome: dict | None, record_path: Path, declared_steps: set):
+    """A retained effect (`effect`) or page-table comparison (`walk`) absent here and listed by the outcome record, as
+    (held, measured); None when it is present or unlisted, so the caller reads the bytes, or names their absence, as before.
+
+    What the record says is quoted, never measured: a recorded success reads ABSENT. A recorded failure, and an effect
+    first differing at no declared property's step, stay pending, since no capture could rescue them."""
+    rel = record_path.relative_to(root).as_posix()
+    cls = "effect" if rel.endswith(".effect.sexp") else "walk"
+    if outcome is None or _present(record_path) or not any(e["path"] == rel and e["cls"] == cls for e in outcome["files"]):
+        return None
+    if cls == "walk":
+        said = outcome["walk_comparison"]
+        if said is None:
+            return False, "the retained page-table comparison is absent here, and its outcome record holds no comparison"
+        return (ABSENT if said["held"] == "yes" else False), (
+            f"the retained page-table comparison is absent here; its outcome record reads it "
+            f"{'held' if said['held'] == 'yes' else 'not held'}: {said['detail']}")
+    import measure_config_effect as Effect
+    try:
+        _, named = Effect.alternative_config(root, case_id)
+    except Effect.REFUSALS as refused:
+        return False, f"the retained effect is absent here, and the case's declared alternative refuses: {refused}"
+    said = outcome["config_effect"]
+    if said is None:
+        return False, "the retained effect is absent here, and its outcome record holds no re-derived effect"
+    if said["verdict"] != "DIVERGE" or said["first_step"] is None:
+        return False, f"the retained effect is absent here; its outcome record reads {said['verdict']}: no observed effect"
+    if said["first_step"] not in declared_steps:
+        return False, (f"the retained effect is absent here; its outcome record reads its first difference at step "
+                       f"{said['first_step']}, no declared property's")
+    return ABSENT, f"the retained effect under {named} is absent here; its outcome record reads {said['detail']}"
 
 
 def _declared_forms(case_dir: Path):
@@ -299,7 +420,7 @@ def _risk_method(risk, second, adversarial, producers, pairs, witnesses, baselin
     c2 = len(ids) >= 2 and all(i in producers for i in ids) and len(versions) == len(ids)
     c3 = bool(joined) and len(found) == len(joined) and bool(common) and shared == common
     c4 = bool(found) and "shared" not in ancestry and bool(derived)
-    c5 = bool(props) and set(props) <= set(witnesses) and baseline == "AGREE"
+    c5 = bool(props) and set(props) <= set(witnesses) and baseline in ("AGREE", ABSENT)
     failed = [text for ok, text in (
         (c1, "(1) a second method of a named kind and an adversarial case are not both declared"),
         (c2, f"(2) producers {ids} are not two or more producers of the record with distinct versions"),
@@ -311,13 +432,17 @@ def _risk_method(risk, second, adversarial, producers, pairs, witnesses, baselin
     ) if not ok]
     if failed:
         return False, f"risk {risk}: second method not satisfied — " + "; ".join(failed)
+    if baseline is ABSENT:  # GEN-UNTRACK.3 b2: (1) to (4) and the declared part of (5) hold; the execution is the capture's
+        return ABSENT, (f"risk {risk}: second method {kind} by {ids} on common inputs {common}; independently derived: "
+                        f"{derived}; ancestry {ancestry}: no independence credit; adversarial {props} declared, and whether "
+                        f"it executed on an agreeing baseline is the capture's, absent here")
     return True, (f"risk {risk}: second method {kind} by {ids} on common inputs {common}; independently derived: "
                   f"{derived}; ancestry {ancestry}: no independence credit; adversarial {props} "
                   f"({str(_one(adversarial, 'failure_mode') or '')}) executed, baseline {baseline}")
 
 
 def _config_effect(root: Path, case_dir: Path, profile_dir: Path, case_id: str, expectation_path: Path, producers: dict,
-                   declared_steps: set) -> tuple[bool, str]:
+                   declared_steps: set, outcome: dict | None = None) -> tuple[bool, str]:
     """The `implementation-defined` row's behavior-changing control, as (satisfied, measured) (decision_reference-config-per-case.md).
 
     `<case>.effect.sexp` names what ran, beside its raw trace (`measure_config_effect.py`); it carries no verdict and
@@ -325,6 +450,9 @@ def _config_effect(root: Path, case_dir: Path, profile_dir: Path, case_id: str, 
     retained trace and the case's baseline expectation: it must fall at a declared property's step. No process runs.
     """
     record_path = profile_dir / "reference" / f"{case_id}.effect.sexp"
+    absent = _absent_reference(root, case_id, outcome, record_path, declared_steps)
+    if absent is not None:
+        return absent
     if not record_path.is_file():
         return False, "no retained configuration effect"
     import measure_config_effect as Effect
@@ -359,10 +487,14 @@ def _config_effect(root: Path, case_dir: Path, profile_dir: Path, case_id: str, 
     return True, f"observed effect under {named}: {result.detail}"
 
 
-def _walk_record(case_dir: Path, profile_dir: Path, case_id: str, producers: dict) -> tuple[bool, str]:
+def _walk_record(case_dir: Path, profile_dir: Path, case_id: str, producers: dict, root: Path | None = None,
+                 outcome: dict | None = None) -> tuple[bool, str]:
     """A retained comparison of the case's page-table reads, re-derived from its two raw traces; no process runs."""
     import measure_walk_trace as Walk
     record_path = profile_dir / "reference" / f"{case_id}.walk.sexp"
+    absent = None if root is None else _absent_reference(root, case_id, outcome, record_path, set())
+    if absent is not None:
+        return absent
     if not record_path.is_file():
         return False, "no retained page-table comparison"
     record = _one_form(record_path, "walk_trace")
@@ -393,7 +525,8 @@ def _declared_disposition(root: Path, profile_dir: Path, requirement_id: str) ->
         return None, f"its dispositions refuse: {refused}"
 
 
-def _disposition_row(row: dict, case_dir: Path, profile_dir: Path, case_id: str, control_property: str, producers: dict) -> tuple[bool, str]:
+def _disposition_row(row: dict, case_dir: Path, profile_dir: Path, case_id: str, control_property: str, producers: dict,
+                     root: Path | None = None, outcome: dict | None = None) -> tuple[bool, str]:
     """A declared disposition (the policy's "alternative disposition", or its `source-specific` row): it names this case's own control (decision_the-seventeen-called.md)."""
     if row["kind"] != "case":
         return False, f"{row['id']} closes through a record, not a case"
@@ -402,13 +535,16 @@ def _disposition_row(row: dict, case_dir: Path, profile_dir: Path, case_id: str,
     measured = f"disposition {row['id']} declared, its control {control_property}"
     if not row["walk_record"]:
         return True, measured
-    held, walks = _walk_record(case_dir, profile_dir, case_id, producers)
+    held, walks = _walk_record(case_dir, profile_dir, case_id, producers, root, outcome)
     return held, f"{measured}; {walks}"
 
 
 def _category_row(root: Path, case_dir: Path, profile_dir: Path, case_id: str, semantics: dict, expectation_path: Path,
-                  producers: dict, declared_steps: set, requirement_id: str, control_property: str) -> tuple[bool, str]:
-    """The policy's source-semantic row beyond the matched comparison, as (satisfied, measured text to append)."""
+                  producers: dict, declared_steps: set, requirement_id: str, control_property: str,
+                  outcome: dict | None = None) -> tuple[bool, str]:
+    """The policy's source-semantic row beyond the matched comparison, as (satisfied, measured text to append).
+
+    Satisfied may be ABSENT: the row reads a retained effect or walk record that is absent here and listed (GEN-UNTRACK.3 b2)."""
     category = semantics["category"]
     if category == "defined":
         return True, ""
@@ -420,31 +556,41 @@ def _category_row(root: Path, case_dir: Path, profile_dir: Path, case_id: str, s
         if unreadable is not None:
             return False, f"; category {category}: {unreadable}"
         if declared is not None:
-            held, measured = _disposition_row(declared, case_dir, profile_dir, case_id, control_property, producers)
+            held, measured = _disposition_row(declared, case_dir, profile_dir, case_id, control_property, producers, root, outcome)
             return selection and held, f"; category {category}: selection {'recorded' if selection else 'unrecorded'}; {measured}"
-        effect, measured = _config_effect(root, case_dir, profile_dir, case_id, expectation_path, producers, declared_steps)
+        effect, measured = _config_effect(root, case_dir, profile_dir, case_id, expectation_path, producers, declared_steps, outcome)
         return selection and effect, f"; category {category}: selection {'recorded' if selection else 'unrecorded'}; {measured}"
     if category == "source-specific":
         declared, unreadable = _declared_disposition(root, profile_dir, requirement_id)
         if declared is None:
             return False, f"; category {category}: {unreadable or f'no disposition declared for {requirement_id}'}"
-        held, measured = _disposition_row(declared, case_dir, profile_dir, case_id, control_property, producers)
+        held, measured = _disposition_row(declared, case_dir, profile_dir, case_id, control_property, producers, root, outcome)
         return held, f"; category {category}: {measured}"
     return False, f"; category {category}: no row measured for it here"
 
 
-def measure_policy(root: Path, *, method: dict, case_id: str = CASE_ID) -> dict:
-    """The leg table for one retained case, given the finite method review's plain result."""
+def measure_policy(root: Path, *, method: dict, case_id: str = CASE_ID, measured_pin: tuple[str, int] | None = None) -> dict:
+    """The leg table for one retained case, given the finite method review's plain result.
+
+    `measured_pin` is the finite method row's (digest, size) of the measured record; given, an outcome record that stands
+    for an absent capture must list the measured record with exactly it."""
     root = Path(root)
     _require(isinstance(method, dict) and isinstance(method.get("disposition"), str), "method result is not a plain record")
     case_dir = root / "evidence" / case_id
+    outcome = _outcome(root, case_id)
+    absent = _absent_capture(root, case_id, outcome, measured_pin)
     planned = _one_form(case_dir / "planned-experiment.sexp", "experiment")
     _require(_one(planned, "id") == case_id, "planned experiment id differs from the case")
-    try:
-        receipt = json.loads(_bounded_bytes(case_dir / "verification.json").decode("utf-8"))
-    except (ValueError, UnicodeError) as error:
-        raise Refused(f"unreadable receipt: {error}") from error
-    _require(isinstance(receipt, dict) and receipt.get("case_id") == case_id, "receipt is not this case's object")
+    if absent is None:
+        try:
+            receipt = json.loads(_bounded_bytes(case_dir / "verification.json").decode("utf-8"))
+        except (ValueError, UnicodeError) as error:
+            raise Refused(f"unreadable receipt: {error}") from error
+        _require(isinstance(receipt, dict) and receipt.get("case_id") == case_id, "receipt is not this case's object")
+    else:
+        # The receipt's identity and qualification, as the outcome record keeps them (GEN-UNTRACK.3 b2). Its comparison and
+        # limitations are not kept: every leg that reads them reads `unavailable` below.
+        receipt = dict(case_id=case_id, profile_id=outcome["profile_id"], qualification=outcome["capture"]["qualification"] == "yes")
     profile = receipt.get("profile_id")
     _require(isinstance(profile, str) and profile, "receipt names no profile")
     _require(isinstance(receipt.get("qualification"), bool), "receipt lacks boolean qualification")
@@ -529,41 +675,53 @@ def measure_policy(root: Path, *, method: dict, case_id: str = CASE_ID) -> dict:
 
     method_ok = (method.get("disposition") == "satisfied" and method.get("capture_binding") == "matched"
                  and method.get("record_disposition") == "valid")
+    # GEN-UNTRACK.3 b2: the finite method stopped `unavailable` at the measured record its row pins, the one capture file it
+    # reads first, which is absent here and listed. A method stopped anywhere else is a finding, absent capture or not.
+    at_capture = (absent is not None and method.get("disposition") == "unavailable"
+                  and str(method.get("reason") or "").startswith(f"evidence/{case_id}/measured-experiment.sexp: "))
+    method_held = ABSENT if at_capture else method_ok
+    said = (lambda kind: f"{kind} absent here; its outcome record reads {absent['runs'].get(kind)}") if absent is not None else None
     rule = str(_one(verification[0], "comparison_rule") or "")
     kinds = _strings(first, "observation_kinds")
-    baseline, _ = verdict("baseline")
+    baseline, _ = verdict("baseline") if absent is None else (ABSENT, None)
     row, row_measured = _category_row(root, case_dir, profile_dir, case_id, requirement["source_semantics"], expectation_path,
-                                      producers, declared_steps, requirement["id"], named[0])
-    _leg(legs, "matched-reference-comparison", method_ok and baseline == "AGREE" and bool(rule) and bool(kinds) and row,
-         f"method {method.get('disposition')}; baseline {baseline}; rule {rule or '(none)'}; vocabulary {kinds or '(unnamed)'}{row_measured}")
+                                      producers, declared_steps, requirement["id"], named[0], outcome)
+    _leg(legs, "matched-reference-comparison",
+         _conjoin(method_held, ABSENT if baseline is ABSENT else baseline == "AGREE", bool(rule), bool(kinds), row),
+         f"method {method.get('disposition')}; {said('baseline') if absent is not None else 'baseline ' + str(baseline)}; "
+         f"rule {rule or '(none)'}; vocabulary {kinds or '(unnamed)'}{row_measured}")
     repeat, _ = verdict("repeat")
-    _leg(legs, "repeated-execution", repeat == "AGREE", f"repeat {repeat}")
+    _leg(legs, "repeated-execution", repeat == "AGREE" if absent is None else ABSENT,
+         f"repeat {repeat}" if absent is None else said("repeat"))
     control, diff = verdict("control")
     diff = diff if isinstance(diff, dict) else {}
     observed = {str(pair[0]) for pair in diff.get("observed", []) if isinstance(pair, (list, tuple)) and pair}
     at_witness = diff.get("step_n") == witness_step and observed == {witness_register}
-    _leg(legs, "discriminating-control", control == "DIVERGE" and at_witness,
-         f"control {control} at step {diff.get('step_n')} registers {sorted(observed)}; witness step {witness_step} {witness_register}")
+    _leg(legs, "discriminating-control", (control == "DIVERGE" and at_witness) if absent is None else ABSENT,
+         f"control {control} at step {diff.get('step_n')} registers {sorted(observed)}; witness step {witness_step} {witness_register}"
+         if absent is None else
+         f"{said('control')}, and the step and registers it diverged at are the absent receipt's; witness step {witness_step} {witness_register}")
     # record-linkage
     unknown = [ob for ob in obligation_ids if ob not in obligations]
     unnamed = [ob for ob in obligation_ids if ob in obligations and ob not in requirement["obligation_ids"]]
     runner = any(role == "collector" for role in roles.values())
     limitations = receipt.get("limitations")
-    linked = (bool(obligation_ids) and not unknown and not unnamed and runner and expected is not None
-              and isinstance(limitations, list) and bool(limitations))
+    linked = _conjoin(bool(obligation_ids) and not unknown and not unnamed and runner and expected is not None,
+                      (isinstance(limitations, list) and bool(limitations)) if absent is None else ABSENT)
     _leg(legs, "record-linkage", linked,
          f"obligations {obligation_ids} ({'effective and named' if not unknown and not unnamed else 'unknown ' + str(unknown) + ' unnamed ' + str(unnamed)}); "
          f"tracked runner {'named' if runner else 'missing'}; expectation producer {'named' if expected is not None else 'missing'}; "
-         f"{len(limitations) if isinstance(limitations, list) else 0} limitation(s)")
+         + (f"{len(limitations) if isinstance(limitations, list) else 0} limitation(s)" if absent is None
+            else "the receipt's limitations are absent here"))
     # currentness
     manifest = _one_form(case_dir / "dependencies.sexp", "dependencies")
     policy_rel = f"profiles/{profile}/EVIDENCE_POLICY.md"
     pins = {str(_one(i, "path")): str(_one(i, "sha256")) for i in S.children(manifest, "input")}
     policy_pin = pins.get(policy_rel)
     policy_now = _digest(_bounded_bytes(root / policy_rel)) if (root / policy_rel).is_file() else None
-    _leg(legs, "currentness", policy_pin is not None and policy_pin == policy_now and method_ok,
+    _leg(legs, "currentness", _conjoin(policy_pin is not None and policy_pin == policy_now, method_held),
          f"policy {'pinned' if policy_pin else 'unpinned'} and {'current' if policy_pin and policy_pin == policy_now else 'changed since the pin'}; "
-         f"method binding {method.get('capture_binding')}")
+         f"method binding {'absent here, at the measured record' if at_capture else method.get('capture_binding')}")
     # risk-method (a43b-2a, D2): the case's declared second method and adversarial case, judged against the record
     second, adversarial = _declared_forms(case_dir)
     _leg(legs, "risk-method", *_risk_method(risk, second, adversarial, producers, S.children(graph, "producer_pair"),
@@ -605,22 +763,23 @@ def measure_policy(root: Path, *, method: dict, case_id: str = CASE_ID) -> dict:
     _leg(legs, "statement-trace", traced, trace_measured)
 
     assert [leg.id for leg in legs] == list(LEG_ORDER)
-    missing = [leg.id for leg in legs if leg.disposition != "satisfied"]
+    missing = [leg.id for leg in legs if leg.disposition == "pending"]
+    unavailable = [leg.id for leg in legs if leg.disposition == "unavailable"]
     stale = method.get("disposition") == "stale"
     findings = []
     if receipt.get("qualification") is True and missing:
         findings.append("receipt claims qualification the policy legs refuse: " + ", ".join(missing))
-    if not method_ok and not stale:
+    if not method_ok and not stale and not at_capture:
         # The method's own reason rides in the finding (XTASK.13 m): a refused method names the input whose pin refuses, so the
         # gate's failure says which file to read, not only that something blocked.
         why = f"{method.get('disposition')}: {method['reason']}" if method.get("reason") else str(method.get("disposition"))
         findings.append(f"finite method not satisfied ({why}); legs measured but blocked")
     if stale:
         disposition = "invalidated"
-    elif not method_ok:
+    elif not method_ok and not at_capture:
         disposition = "blocked"
     else:
-        disposition = "satisfied" if not missing else "pending"
+        disposition = "pending" if missing else "unavailable" if unavailable else "satisfied"
     # a42ay: the credit is a record in the profile's credits.sexp (scripts/credit_records.py), never a
     # flag of this measurement or of the receipt. A current record naming this case and requirement
     # reports `credited`; one over a measurement that is not `satisfied` is a finding.
@@ -631,8 +790,11 @@ def measure_policy(root: Path, *, method: dict, case_id: str = CASE_ID) -> dict:
     naming = [c for c in credits if c["case_id"] == case_id and c["requirement_id"] == req_id]
     credited_now = any(c["disposition"] == "current" for c in naming)
     for c in naming:
-        if c["disposition"] == "lapsed":  # an `unavailable` one is read by GEN-UNTRACK.3 b2, never as lapsed
+        if c["disposition"] == "lapsed":
             findings.append(f"credit {c['id']} names this case but lapsed: {c['reasons'][0]}")
+        elif c["disposition"] == "unavailable":  # GEN-UNTRACK.3 b2: its capture is absent here, so the measurement must be too
+            if disposition != "unavailable":
+                findings.append(f"credit {c['id']} is unavailable here while its measurement is {disposition}")
         elif disposition != "satisfied":
             findings.append(f"credit {c['id']} names this case while its measurement is {disposition}")
     return dict(format_version=FORMAT, case_id=case_id, profile_id=profile, requirement_id=req_id,
@@ -640,14 +802,16 @@ def measure_policy(root: Path, *, method: dict, case_id: str = CASE_ID) -> dict:
                 method={k: method.get(k) for k in ("disposition", "reason", "capture_binding", "record_disposition",
                                                     "charged_read_bytes", "record_sha256", "planned_sha256")},
                 invalidated_by=(str(method.get("reason") or "finite method stale") if stale else None),
-                legs=[asdict(leg) for leg in legs], missing=missing, findings=findings,
+                legs=[asdict(leg) for leg in legs], missing=missing, unavailable=unavailable, outcome=absent, findings=findings,
                 coverage=dict(required=required, exercised=exercised, predeclared=predeclared),
                 boundary=dict(present=boundary_steps, predeclared=sorted(declared_steps & set(boundary_steps))),
                 disposition=disposition, credited=credited_now, credit_ids=[c["id"] for c in naming],
+                unavailable_credit_ids=[c["id"] for c in naming if c["disposition"] == "unavailable"],
                 limitations=["measurement of declared bytes only; grants no qualification, obligation or CPU credit",
                              "a crediting disposition is a separately owned record (credits.sexp) that cites a satisfied measurement; `credited` reports that record, never this measurement",
                              "an invalidated measurement is superseded by the next capture, never repaired by relabelling",
-                             "boundary rows and forms are read from the expectation file, not inferred from the chapter"])
+                             "boundary rows and forms are read from the expectation file, not inferred from the chapter",
+                             "a leg that needs a capture absent here reads `unavailable`: its outcome record is quoted, never measured"])
 
 
 def review_policy(root: Path, *, case_id: str = CASE_ID) -> dict:
@@ -655,7 +819,9 @@ def review_policy(root: Path, *, case_id: str = CASE_ID) -> dict:
     import review_div_method as Method
     _require(Path(root).resolve() == Method.ROOT.resolve(), "the finite method review is bound to the repository root")
     _require(case_id in Method.RETAINED_CAPTURES, f"unsupported: no reviewed capture for {case_id}")
-    return measure_policy(root, method=asdict(Method.review_method(case_id=case_id)), case_id=case_id)
+    retained = Method.RETAINED_CAPTURES[case_id]
+    return measure_policy(root, method=asdict(Method.review_method(case_id=case_id)), case_id=case_id,
+                          measured_pin=(retained.measured_sha256, retained.measured_bytes))
 
 
 def review_every(root: Path) -> list[dict]:
@@ -666,11 +832,18 @@ def review_every(root: Path) -> list[dict]:
 
 def summary(table: dict) -> tuple[int, str]:
     satisfied = sum(1 for leg in table["legs"] if leg["disposition"] == "satisfied")
+    outcome = table.get("outcome")
     line = (f"DIV-POLICY: {table['disposition']} — {satisfied} of {len(table['legs'])} legs satisfied"
             + (f"; missing {', '.join(table['missing'])}" if table["missing"] else "")
+            + (f"; unavailable here {', '.join(table['unavailable'])}" if table.get("unavailable") else "")
+            + (f"; its capture is absent here and {outcome['path']} (written {outcome['written']}) reads "
+               + ", ".join(f"{kind} {verdict}" for kind, verdict in outcome["runs"].items())
+               + f"; a replay needs {', '.join(outcome['needs']) or 'nothing recorded'}" if outcome else "")
             + (f"; invalidated by {table['invalidated_by']}" if table.get("invalidated_by") else "")
             + (f"; FINDING {'; '.join(table['findings'])}" if table["findings"] else "")
-            + (f"; credited by {', '.join(table['credit_ids'])}" if table.get("credited") else "; no qualification credit"))
+            + (f"; credited by {', '.join(table['credit_ids'])}" if table.get("credited")
+               else f"; credit {', '.join(table['unavailable_credit_ids'])} unavailable here" if table.get("unavailable_credit_ids")
+               else "; no qualification credit"))
     return (1 if table["findings"] else 0), line
 
 

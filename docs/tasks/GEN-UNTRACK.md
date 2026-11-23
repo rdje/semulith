@@ -97,7 +97,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   promotion: declined (the decision record and the doctrine row carry it).
 
 - ID: `GEN-UNTRACK.3` — **evidence and reference captures leave tracking (brief first)**
-  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 to e follow, `.4` before e)
+  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 to e follow, `.4` before e)
   Goal: the 924 produced files under `evidence/` (prepared inputs, declarations, observations,
   results) and the 27 reference captures under `profiles/rv64gc-lab-v0/reference/` move to ignored
   on-volume storage. Credits and gate verdicts re-rest on tracked concise outcomes (digests,
@@ -241,6 +241,36 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   `docs/changelog/shard-0427.md` (140 = 108 kept + 32 moved, order and bytes exact; SHARD-FREEZE ok).
   promotion: declined (the decision addendum carries the rule).
 
+  Slice b2 (`SEMULITH-GU-0007`, evidence `target/gen-untrack/gu0007`). Measured on a scratch clone of `5ee57ab6` with e
+  simulated (`make_clone.sh`, `before.txt`, `after.txt`): before `--regenerate`, `review_div_method.py` reads `unavailable`
+  with the bare reason `CaptureUnavailable` and `review_div_policy.py` refuses at the planned experiment, naming an
+  absolute path (rc=2); after it, the method reads `unavailable` at `evidence/<case>/measured-experiment.sexp` (rc=2) and
+  the policy refuses at `verification.json` (rc=2), which PROFILE-CONSISTENCY's `--every-retained` run turns into a failed
+  gate. Design: the policy review, the composition the gate runs, reads the case's outcome record. A case whose receipt and
+  measured record are both absent, both listed by its record (the measured record with the method row's digest and
+  size), and whose method stops `unavailable` at that measured record, is measured from the files present: a leg that
+  needs the capture reads `unavailable` and quotes the record, a leg the present files decide is measured as before, and
+  a leg whose present part fails stays `pending`. The case then reads `unavailable`, exit 0, and an `unavailable` credit
+  agrees with it. The effect and walk captures read the same way. An absent file the record calls `offline` refuses the
+  review and names `--regenerate`. The method review stays a byte review: its reviewed module census
+  (`review_div_capture.import_census`, pinned by 44 manifests) would have to admit the outcome reader and the tools it
+  imports, so it names the absent file and keeps rc=2, and the brief's "exit 0" for it is replaced by the policy review's.
+
+  Result (`2026-11-23`, `SEMULITH-GU-0007`): `review_div_policy.py` gains a third leg disposition, `unavailable` (one
+  `ABSENT` value and a three-valued `_conjoin`), `_outcome` (the refusal that names `--regenerate`), `_absent_capture`
+  and `_absent_reference`; `review_policy` passes the method row's measured pin; messages name repository paths.
+  `review_div_method.py` names a `CaptureUnavailable`'s path. On the clone (`clone-every.txt`): 42 cases `unavailable`,
+  0 findings, rc=0; the method, `unavailable` at the measured record, rc=2 (`clone-method.txt`); one planned experiment
+  removed, the policy refuses naming the step, and the step restores it byte-equal (`refuse-regenerate.txt`). On this
+  host the 42 summaries are identical to HEAD's (`real-every.txt`). Controls: 16 policy arms and 12 seams, 2 method arms
+  and 2 seams, each seam RED in both modes. Found on the way: the policy probe checked a seam's applicability with an
+  assert that ran in `setUp`, where unittest scores it as a failure. `effect-case` and `effect-guest` matched twice
+  (the effect's and the walk's pins) and read RED through that assert, not through their tests (`head-effect-case.txt`).
+  The check is now an error and both seams name the effect's next line; the 12 other probes that use the assert are
+  `XTASK.20`. The b2 effect refusal first repeated the effect's refusal line, which turned `effect-declared-refused`
+  green under `-O`; it now says the effect is absent.
+  promotion: declined (the decision addendum carries the rule).
+
   Slices: **a**, the outcome records, the negation and the never-rerun guard; **b**, the credit path and
   the reports read absence as `unavailable`, with RED controls on a scratch copy without the bytes;
   **c**, the nine probes build their own inputs and name a skip on absence; **d**, the CLI tests build
@@ -300,7 +330,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.3` | `active` | slice b2 next: the policy and method reviews read an absent capture as `unavailable` (b1 done) |
+| 1 | `GEN-UNTRACK.3` | `active` | slice b3 next: the gate report and the model book read an absent capture (b2 done) |
 | 2 | `GEN-UNTRACK.4` | `pending` | then the generated book and report pages |
 
 ## Decisions
@@ -316,6 +346,26 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.3 slice b2)
+
+- [x] **REPRODUCE / ISSUE** — on a scratch clone of `5ee57ab6` with e simulated and `--regenerate` run,
+  `python3 -B scripts/review_div_policy.py --case rv64gc-m-forms-v8` → `refused — unavailable: …/verification.json:
+  FileNotFoundError`, rc=2, and the method → `unavailable`, rc=2 (`after.txt`): PROFILE-CONSISTENCY would fail there.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `grep -n 'receipt = json.loads' scripts/review_div_policy.py` → the receipt was
+  read unconditionally, and a leg had two dispositions; `grep -n 'type(error).__name__)' scripts/review_div_method.py`
+  → a `CaptureUnavailable` lost its path.
+- [x] **FIX** — `ABSENT`, `_conjoin`, `_outcome`, `_absent_capture`, `_absent_reference` and the measured pin in
+  `review_div_policy.py`; the named path in `review_div_method.py`; arms and seams in both probes and the gate's lists.
+- [x] **ADDRESSED (verified)** — the clone, `clone-every.txt`: `grep -c "DIV-POLICY: unavailable"` → 42, `grep -c
+  FINDING` → 0, rc=0; `DIV-POLICY-PROBE: 86 tests / 0 failures / 0 errors` in both modes (`arms-policy-green.txt`);
+  `seams: 110 run, 0 not red` (`arms-policy-seams.txt`); `DIV-METHOD: 24 tests / 0 failures / 0 errors` in both modes,
+  `method seams: 34 run, 0 not at their tuple` (`arms-method-seams.txt`).
+- [x] **NO REGRESSION** — this host, `review_div_policy.py --every-retained` rc=0, its 42 lines identical to HEAD's
+  (`diff` empty, `real-every.txt`); `cargo fmt --all -- --check` rc=0; DERIVED-COUNTS ok (1793 arms); the focused set
+  and the full gate in the chain.
+- [x] **LOCKSTEP** — the book page section, the toolbox row, the decision addendum, `XTASK.20`, `docs/TASK_TREE.md`,
+  MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.3 slice b1)
 

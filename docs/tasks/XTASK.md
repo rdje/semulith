@@ -43,7 +43,7 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 - ID: `XTASK`
   Status: `active`
   Goal: cargo xtask as the front door, incrementally.
-  Children: `XTASK.1` … `XTASK.7`, `XTASK.8`, `XTASK.9`, `XTASK.10`, `XTASK.11`, `XTASK.12`, `XTASK.13`, `XTASK.14`, `XTASK.15`, `XTASK.16`, `XTASK.17`, `XTASK.18`
+  Children: `XTASK.1` … `XTASK.7`, `XTASK.8`, `XTASK.9`, `XTASK.10`, `XTASK.11`, `XTASK.12`, `XTASK.13`, `XTASK.14`, `XTASK.15`, `XTASK.16`, `XTASK.17`, `XTASK.18`, `XTASK.19`, `XTASK.20`
 
 - ID: `XTASK.1` — **the front door, delegation only**
   Status: `done` (`2026-10-23`, `SEMULITH-XTASK-0001`; owned on clean 79644a8; evidence target/xtask/xt0001;
@@ -442,12 +442,36 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   Slice b (`SEMULITH-XTASK-0098`, evidence target/xtask/xt0098): `rust-toolchain.toml` names `channel = "1.95.0"`, and the three workflows set `RUSTUP_TOOLCHAIN=1.95.0` and run `rustup toolchain install 1.95.0`. 1.95.0, not the newest release, because it is the exact build (`59807616e`) behind every local gate, the version-0 release and the recorded portability rows: pinning it changes nothing this host measures, and moving to 1.100.0 is a later unit of its own, which slices a and a2 already prepared. The new doctrine `TOOLCHAIN-PIN` (`xtask/src/check_toolchain_pin.rs`, shim `scripts/check_toolchain_pin.sh`, registered after `ARTIFACT-COHORT`) refuses a channel or a partial version in the toolchain file, and a workflow step that selects a channel, another release, or a variable not assigned from the Miri leg's printer; its self-test judges ten frozen fixtures. Born in Rust behind a shim, like the 42 ported drivers. The local toolchain stays the same build: `rustup show active-toolchain` names `1.95.0-aarch64-apple-darwin`, `rustc 1.95.0 (59807616e 2026-04-14)`. Its targets match what local checks need (`wasm32-unknown-unknown`); the Rosetta leg's `x86_64-apple-darwin` is not installed in it, and since that leg runs only by hand, the target is added when a unit next records it (`.20` g), as the leg's hint says. Recorded in `decision_the-toolchain-is-pinned.md`.
   Closed (`SEMULITH-XTASK-0099`, evidence target/xtask/xt0099): the director's one push, `SEMULITH-PUSH-0008` (`aa93d858..becb13cc`, `make ci` green before the record and again at the boundary), and the three hosted workflows on `becb13cc` all `success`: `rust` 43659032658 (fmt, clippy, tests; `1.95.0-x86_64-unknown-linux-gnu installed - rustc 1.95.0 (59807616e 2026-04-14)`, the same build as this host), `doctrines` 43659032615, `portability` 43659032609 (`miri`, the four native host legs and `agree`). The native x86-64 leg on the version-1 engine, the purpose of `SEMULITH-PUSH-0007`, is recorded by `P4-SYSTEM.20` g from that run. Every later push waits for the 300-commit cadence.
 
+- ID: `XTASK.20` — **a seam that does not apply exactly once is an error, never a RED**
+  Status: `pending` (opened `2026-11-23` by `GEN-UNTRACK.3` b2, `SEMULITH-GU-0007`)
+  Defect: a probe checks that a seam's target text occurs once with `assert src.count(old) == 1`. Where that runs inside a
+  unittest test or its `setUp`, an `AssertionError` is scored as a failure, so a seam whose target matches twice or not at
+  all reads `1 tests / 1 failures`, which is exactly the RED the gate expects; under `-O` the assert is stripped and
+  `replace(old, new, 1)` mutates the first match. Found in `probe_div_policy.py`: `effect-case` and `effect-guest` matched
+  both `_config_effect` and `_walk_record` since their walk lines were added. Normal mode scored them RED through the
+  assert, and `-O` hit the effect's lines only because that function comes first. b2 made the check a `RuntimeError` there
+  (an error in both modes) and gave each seam the effect's next line; all 55 seams then went RED in both modes.
+  Reproduce: at `5ee57ab6`, `python3 -B scripts/probe_div_policy.py --mutation effect-case` prints `AssertionError:
+  effect-case` and `1 tests / 1 failures / 0 errors` (its target occurs 2 times; `target/gen-untrack/gu0007/head-effect-case.txt`).
+  Impact: a guard whose seam stopped applying would still read RED.
+  Census (`2026-11-23`): 12 more probes use an assert for it (`probe_c_author`, `probe_c_guest_image`, `probe_gc_author`,
+  `probe_gc_cache_author`, `probe_gc_counter_author`, `probe_gc_fetch`, `probe_gc_integer_author`, `probe_gc_owned_extent`,
+  `probe_gc_parcel_guest`, `probe_gc_privilege_author`, `probe_gc_provenance`, `probe_statement_trace`). Ten run it in
+  `main()`, where a failed assert crashes the run and the gate's exact-line match catches it. In two it runs inside a test
+  or helper (`probe_statement_trace.load_module`, `probe_gc_counter_author.terminal_control`), and in
+  `probe_gc_owned_extent` it runs in `run()`, not yet read. `probe_statement_trace`'s 7 seams are singular today. The other
+  11 keep their seams in other structures, not yet counted.
+  Plan: each of the 12 raises an error when a target is not singular; a census proves every seam target singular in its
+  module; and `probe_div_policy.py` gains a seam for the walk record's own `its case` pin, which no seam covers today.
+  Order: the next XTASK turn after `XTASK.13` o, or sooner if a seam is found non-singular. Maintenance, not a feature unit.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `XTASK.13` | `active` | ruling 5's rule for the eleven fragile doctrines, one slice each, between feature units: slices a (DEF-GEN), b1 (GUEST-GEN's census and surgical arms), b2 (its mirror and parcel-count arms) b3 (its parcel author probe), b4 (the author probes' owned corpus, and the real-run step) and b5 (their other corpus reads), b6 (the rest of its self-test: GUEST-GEN whole), c (BOOK-INDEX), d (BOARD-GEN), e (PLATFORM-GEN), f (MATERIALS-BILL), g (EXERCISE-COVERAGE), h (CONTRACT-FREEZE), i (RECORD-SCHEMA) and j (UNIT-BOOKS) done; PROFILE-CONSISTENCY's probes: k (`probe_experiment_graph.py`) and l (`probe_retained_sail_identity.py`) done 2026-11-14; m done 2026-11-15 (`SEMULITH-XTASK-0100`: the policy review's blocked finding names the method's reason); n done 2026-11-16 (`SEMULITH-XTASK-0101`: `probe_div_capture_retention.py` builds its runtime from a frozen copy); next, `probe_div_command.py`, whose helper still reaches the live tree for n, then the probes case by case, after five feature units |
 | 2 | `XTASK.17` | `pending` | the ledger probe runs by hand; at the push boundary it would run every time |
+| 3 | `XTASK.20` | `pending` | a seam whose target is not singular reads RED in normal mode; 12 probes check it with an assert |
 
 ## Decisions
 
