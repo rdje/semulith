@@ -89,6 +89,7 @@ judged too.
 | `TASK-HISTORY` | [governance](docs/doctrines/governance.md) |
 | `ARTIFACT-COHORT` | [governance](docs/doctrines/governance.md) |
 | `TOOLCHAIN-PIN` | [governance](docs/doctrines/governance.md) |
+| `GENERATED-UNTRACKED` | [governance](docs/doctrines/governance.md) |
 
 Each ships a `--self-test` whose RED arms assert the **reason** as well as the verdict, each
 was fired RED before being registered, and each **refuses** (exit 2) rather than passing if its

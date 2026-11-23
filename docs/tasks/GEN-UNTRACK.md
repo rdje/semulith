@@ -72,12 +72,29 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   promotion: declined (the decision record carries it).
 
 - ID: `GEN-UNTRACK.2` — **`GENERATED-UNTRACKED`: the staged-file check, in pre-commit and CI**
-  Status: `pending`
+  Status: `done` (`2026-11-23` UTC, `SEMULITH-GU-0002`; evidence `target/gen-untrack/gu0002`)
   Goal: a project doctrine (Rust driver behind a shim, like `TOOLCHAIN-PIN`) refuses an index entry
   that the repository's own ignore rules ignore, forced additions included, unless a ledger row
   covers it within that row's count; refuses a ledger that grows (a new row, a count that rises), a
   stale row (matching nothing tracked) and a row no ignore rule declares. It reads only the
   repository's `.gitignore` files, so it judges the same on every host. RED arms for each.
+
+  Result (`2026-11-23`, `SEMULITH-GU-0002`): `xtask/src/check_generated_untracked.rs` behind
+  `scripts/check_generated_untracked.sh`, registered as the 44th project doctrine, so it runs in the
+  pre-commit hook and in CI through `make gate`. It judges the index: `git ls-files -ci
+  --exclude-per-directory=.gitignore` and `git check-ignore --no-index -v`, with global excludes off
+  and without optional locks, since a commit holds the index lock. It names a forced addition: under
+  an owned rule through the index's additions over HEAD, under no row by its own path. It refuses a
+  stale count with the number to write, a stale row, an undeclared row, a malformed row, and ledger
+  growth, staged or anywhere along the ledger's first-parent history (CI fetches full history). It
+  also refuses an ignore file changed but not staged. Fourteen self-test arms run against fresh
+  fixture repositories, with the hook's repository variables dropped. On the real repository: green,
+  1,055 owned by 34 rows, 1.8 s with the self-test. On a copy of the real index (`GIT_INDEX_FILE`,
+  the real index's digest unchanged): RED, naming the forced capture and the forced `target/` file,
+  and RED on a repair that forgot its row. The first version named only a count for an unledgered
+  rule, against the rule's "by name"; fixed before landing. `REPOSITORY_VARIABLES` in
+  `commit_unit.rs` is now `pub(crate)` and shared, not copied.
+  promotion: declined (the decision record and the doctrine row carry it).
 
 - ID: `GEN-UNTRACK.3` — **evidence and reference captures leave tracking (brief first)**
   Status: `pending`
@@ -140,8 +157,8 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.2` | `pending` | the check, so no new generated path lands |
-| 2 | `GEN-UNTRACK.3` | `pending` | then the evidence, which blocks the next feature slice |
+| 1 | `GEN-UNTRACK.3` | `pending` | the evidence, which blocks the next feature slice (brief first) |
+| 2 | `GEN-UNTRACK.4` | `pending` | then the generated book and report pages |
 
 ## Decisions
 
@@ -156,6 +173,27 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.2)
+
+- [x] **REPRODUCE / ISSUE** — at `63cdd94f`, `grep -c check_generated_untracked scripts/check_doctrines.project.sh` → 0:
+  nothing refused a forced addition; `git add -f` of a capture into a copy of the index gave 925 ignored entries for
+  `/evidence/*/*` and no doctrine reads them.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `git grep -n -E "exclude-standard|check-ignore|ls-files -o"` over scripts, xtask
+  and the hooks (`.1`) finds no reader of the ignore rules: the declarations of `.1` bind nothing until a doctrine
+  judges the index against them.
+- [x] **FIX** — `xtask/src/check_generated_untracked.rs`, its shim, the doctrine slot row, the governance row, the
+  index row, the book's registry row and section; `REPOSITORY_VARIABLES` shared.
+- [x] **ADDRESSED (verified)** — `bash scripts/check_generated_untracked.sh` rc=0 → `GENERATED-UNTRACKED: ok (1055
+  generated path(s) still tracked, each owned by one of 34 ledger row(s); …)`; on an index copy `forced rc=1` naming
+  `evidence/rv64gc-svade-v2/extra.trace` (ABOVE LEDGER) and `target/gu0002-probe/out.bin` (UNLEDGERED), and
+  `stale rc=1` (`STALE COUNT … lower the row to 923`); the real index's sha256 prefix unchanged (`red-forced.out`,
+  `red-stale.out`).
+- [x] **NO REGRESSION** — `GENERATED-UNTRACKED --self-test: 14 pass / 0 fail`; `cargo clippy -p xtask --all-targets --
+  -D warnings` clean; `cargo test -p xtask` → `test result: ok. 34 passed`, the shim test among them;
+  `DERIVED-COUNTS: ok`, `REGISTRY-MIRROR: ok (3 document(s) mirror the registry)`; the focused set before the chain.
+- [x] **LOCKSTEP** — `DOCTRINE_ENFORCEMENT.md`, `docs/doctrines/governance.md`, the book (registry row, section),
+  `COMMIT.md`, `LIVE_STATUS.md` (44 doctrines, 1791 arms), `docs/TASK_TREE.md` (44 of 44), MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.1)
 
@@ -182,4 +220,5 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Changelog
 
 - `2026-11-23`: tree created on the director's rule of 2026-11-18; census 1,188 generated of 3,312
-  tracked files. `.1` done (`SEMULITH-GU-0001`): the rule adopted, 1,055 paths declared and owned.
+  tracked files. `.1` done (`SEMULITH-GU-0001`): the rule adopted, 1,055 paths declared and owned. `.2` done
+  (`SEMULITH-GU-0002`): `GENERATED-UNTRACKED` registered; a forced addition is refused by name.

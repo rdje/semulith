@@ -182,6 +182,7 @@ These ship with the discipline spine and are project-neutral:
 | `TASK-HISTORY` | finite P4/qualification captures; original 46 controls, 43 ordinary publishing tests and 32 qualification reader/publishing tests normal/O. Atomic source-authenticated qualification publication; both views freeze against HEAD;50 arms on commit/CI |
 | `ARTIFACT-COHORT` | plans, journals, provenance |
 | `TOOLCHAIN-PIN` | one exact Rust release in `rust-toolchain.toml`, and the same release in every workflow step that installs or selects Rust |
+| `GENERATED-UNTRACKED` | no generated artifact is tracked; a declared path still tracked is owned by a row of the repair ledger, which only shrinks |
 | `PORT-WEB` | the crate skeleton builds for the browser target — the workspace compiles for `wasm32-unknown-unknown`, so a host-only API cannot slip into the engine unnoticed |
 | `API-DOCS` | the API reference is rustdoc, and its intra-doc links and HTML are sound — a broken or private link or an unclosed tag in any doc comment is refused, naming file, line and lint; the undocumented public items per crate may only fall |
 | `STATE-GEN` | the generated state module is still what the state descriptor generates — drift is refused, and the generator refuses shapes it cannot emit rather than silently guessing |

@@ -59,6 +59,7 @@ PROJECT_DOCTRINES=(
   "TASK-HISTORY|finite P4 and qualification captures authenticate originals without Git or extraction; publishing guards preserve bytes/modes in both views and authenticate the qualification source at first publication; failed reads refuse|scripts/check_task_history.sh"
   "ARTIFACT-COHORT|bounded planning/history/journal/provenance checks protect inputs, source identity, retained populations and exclusive output; ordered attempt records preserve unresolved progress; normal/O owned-fixture guard omissions discriminate; no project cleanup|scripts/check_artifact_cleanup.sh"
   "TOOLCHAIN-PIN|the compiler is chosen, not floated — rust-toolchain.toml names one exact Rust release and every workflow step that installs or selects Rust names the same one, so a Rust release can no longer turn hosted CI red with no code change|scripts/check_toolchain_pin.sh"
+  "GENERATED-UNTRACKED|no generated artifact is tracked — the index holds no path the repository's own ignore rules ignore, a forced addition included, unless a row of the repair ledger owns it within its count, and that ledger only shrinks across its history|scripts/check_generated_untracked.sh"
 )
 
 # XTASK.8 (2026-10-26): the checks run through a bounded pool and are REPORTED in registry order, so the

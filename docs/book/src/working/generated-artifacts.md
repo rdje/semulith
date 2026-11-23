@@ -47,8 +47,39 @@ decides, and the leaf that removes them:
 
 The ledger only shrinks. A new row is refused, and so is a count that rises or a row that matches
 nothing. Until its class is repaired, a tracked output stays in sync with its generator, because
-its drift gate requires it. No new generated path lands meanwhile. `GEN-UNTRACK.2` adds the
-doctrine that holds all this at every commit and in CI, and refuses a forced addition by name.
+its drift gate requires it. No new generated path lands meanwhile.
+
+## The check
+
+`GENERATED-UNTRACKED` holds all of this at every commit, through the pre-commit hook, and in CI,
+through `make gate`. It judges the index, which is what a commit records. It asks git which index
+entries the repository's own ignore files ignore, and which rule decided each. Then every such entry
+must fall under a ledger row whose count is exactly what git decides by that rule. It never reads a
+host's global excludes or `.git/info/exclude`, so it judges the same on every machine.
+
+```sh
+bash scripts/check_generated_untracked.sh
+```
+
+```text
+GENERATED-UNTRACKED: ok (1055 generated path(s) still tracked, each owned by one of 34 ledger row(s); the ledger never grew across 1 version(s))
+```
+
+A forced addition is refused by name. This is the check on a copy of the real index, with one
+capture forced into an evidence case and one file forced from `target/`:
+
+```text
+GENERATED-UNTRACKED: a generated path is tracked, or the repair ledger does not tell the truth.
+  ABOVE LEDGER: `/evidence/*/*` decides 925 tracked path(s) and the ledger owns 924; a generated path was added: evidence/rv64gc-svade-v2/extra.trace
+  UNLEDGERED: target/gu0002-probe/out.bin is generated (.gitignore:2 `/target`) and tracked, and no ledger row owns it
+```
+
+A repair that untracks a file but forgets to lower its row is refused too, with the number to
+write (`STALE COUNT: … lower the row to 923`). So is a row that no longer matches anything, and a
+row no rule of `.gitignore` writes. A ledger version that adds a row or raises a count over its
+predecessor is also refused, whether staged or anywhere in the ledger's committed history. The
+check's limit: it sees only declared destinations. A generated class nobody has declared stays
+invisible until its leaf declares it (`GEN-UNTRACK.8` to `.10`).
 
 ## What changes for a reader
 

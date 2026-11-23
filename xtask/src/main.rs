@@ -96,6 +96,9 @@
 //! - `cargo xtask check-toolchain-pin [--self-test]` is the `TOOLCHAIN-PIN` doctrine (`XTASK.19` slice b,
 //!   `check_toolchain_pin.rs`): `rust-toolchain.toml` names one exact release and every workflow names the same;
 //!   born here, with `scripts/check_toolchain_pin.sh` as the shim the doctrine slot registers.
+//! - `cargo xtask check-generated-untracked [--self-test]` is the `GENERATED-UNTRACKED` doctrine (`GEN-UNTRACK.2`,
+//!   `check_generated_untracked.rs`): no generated artifact is tracked; what still is, is owned in a ledger that only
+//!   shrinks; born here, with `scripts/check_generated_untracked.sh` as the shim the doctrine slot registers.
 //! - `cargo xtask check-source-format [--self-test]` is the `SOURCE-FORMAT` doctrine (`XTASK.6` slice `6ag`,
 //!   `check_source_format.rs`): every source of truth under the four families judged an S-expression the harness's own
 //!   reader parses; `scripts/check_source_format.sh` is its shim.
@@ -179,6 +182,7 @@ mod check_fixture_fingerprints;
 mod check_fp_vectors;
 mod check_frontier_sync;
 mod check_gate_report;
+mod check_generated_untracked;
 mod check_guest_gen;
 mod check_interaction_matrix;
 mod check_m_vectors;
@@ -321,12 +325,17 @@ const NATIVE: &[&str] = &[
     "check-readme-routes",
     "check-seam-integrity",
     "check-toolchain-pin",
+    "check-generated-untracked",
 ];
 
 /// The scripts ported to a native subcommand, each kept as a shim that runs only that subcommand. Read by
 /// the shim test only: dispatch needs the native names alone.
 #[cfg(test)]
 const PORTED: &[(&str, &str)] = &[
+    (
+        "check-generated-untracked",
+        "scripts/check_generated_untracked.sh",
+    ),
     ("check-toolchain-pin", "scripts/check_toolchain_pin.sh"),
     ("check-seam-integrity", "scripts/check_seam_integrity.sh"),
     ("check-readme-routes", "scripts/check_readme_routes.sh"),
@@ -443,6 +452,7 @@ fn main() -> ExitCode {
             "check-derived-counts" => check_derived_counts::run(&root, &args[1..]),
             "check-artifact-cleanup" => check_artifact_cleanup::run(&root, &args[1..]),
             "check-toolchain-pin" => check_toolchain_pin::run(&root, &args[1..]),
+            "check-generated-untracked" => check_generated_untracked::run(&root, &args[1..]),
             "check-source-format" => check_source_format::run(&root, &args[1..]),
             "check-semantics-corpus" => check_semantics_corpus::run(&root, &args[1..]),
             "check-upstream-index" => check_upstream_index::run(&root, &args[1..]),

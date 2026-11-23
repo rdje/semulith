@@ -30,7 +30,7 @@ const MESSAGE: &str = "git_message_brief.txt";
 
 /// The variables that tell git which repository, index and work tree to use. Inside a hook they name the
 /// committing repository, and a git started for another directory would follow them there.
-const REPOSITORY_VARIABLES: &[&str] = &[
+pub(crate) const REPOSITORY_VARIABLES: &[&str] = &[
     "GIT_DIR",
     "GIT_WORK_TREE",
     "GIT_INDEX_FILE",

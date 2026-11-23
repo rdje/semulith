@@ -54,7 +54,8 @@ apply to code changes.
   `docs/decisions/decision_generated-artifacts-are-never-tracked.md`). That covers build products,
   caches, generated code and pages, test and benchmark outputs, captures, traces, receipts,
   reports, logs, snapshots and derived indexes, whatever their size or past tracking. Each
-  destination is declared in `.gitignore`; never `git add -f` one. A path still tracked is owned
+  destination is declared in `.gitignore`; never `git add -f` one (`GENERATED-UNTRACKED` refuses it
+  by name, at commit and in CI). A path still tracked is owned
   repair debt in `doctrine/generated_repair_ledger.tsv` (tree `GEN-UNTRACK`). Until its class is
   repaired it stays in sync with its generator, as its drift gate requires, and the ledger only
   shrinks: no new generated path lands. Review the staged diff (`git diff --cached --stat`)
