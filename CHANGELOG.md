@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0003 (leaf GEN-UNTRACK.3 brief) — captured evidence stays local; the record holds a concise outcome per case
+
+Read-only census: 951 capture files, read at every commit by PROFILE-CONSISTENCY (three tools, nine probes), GATE-REPORT and MATERIALS-BILL, and by two CLI tests; the 42 case credits pin results that only a pinned macOS Sail binary produced and that do not regenerate byte for byte. Design: bytes stay in place, ignored; a tracked `outcome.sexp` per case; absent reads `unavailable`; slices a to e, `.4` before e.
+
 ## SEMULITH-GU-0002 (leaf GEN-UNTRACK.2) — `GENERATED-UNTRACKED`: a forced addition of a generated path is refused by name, at commit and in CI
 
 The 44th project doctrine judges the index against the repository's own ignore rules: every tracked generated path falls under a repair-ledger row whose count is exactly what git decides, and the ledger never grows across its history; fourteen self-test arms; fired RED on a copy of the real index.

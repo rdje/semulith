@@ -83,11 +83,16 @@ invisible until its leaf declares it (`GEN-UNTRACK.8` to `.10`).
 
 ## What changes for a reader
 
-- **Evidence.** A credit or gate verdict that rested on retained bytes will rest on a tracked
-  concise outcome: digests, verdicts and the exact command that regenerates the bytes. The bytes
-  themselves live in ignored storage on the repository's volume. Some captures come from a live
-  Sail run or a hosted CI run that tracked inputs cannot replay. Their replay is stated as
-  unavailable, never re-tracked.
+- **Evidence.** The capture bytes stay where they are, ignored, because the credits pin those exact
+  paths and their readers refuse links and other volumes. Each case gains a tracked outcome record
+  (`evidence/<case>/outcome.sexp`): each run's verdict, each file's digest, the command that
+  regenerates it, and whether replay is possible. A host without the bytes, such as a fresh clone or
+  hosted CI, reads a credit as "unavailable here", never as current and never as lapsed. Observations
+  and results came from live runs of a pinned macOS Sail simulator and are not byte-reproducible.
+  So version 1's 42 case credits were verified on the host that captured them, and a fresh clone
+  verifies their outcome records and declarations, not their captures
+  (`decision_captured-evidence-stays-local.md`). Captures that CI can replay are the long-term
+  remedy, planned as a tree of its own.
 - **The books.** Generated pages are built by `make book` before mdBook runs, so the published
   book reads the same.
 - **The crates.** Generated modules are produced at build time from tracked inputs

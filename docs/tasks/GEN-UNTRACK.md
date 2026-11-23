@@ -97,7 +97,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   promotion: declined (the decision record and the doctrine row carry it).
 
 - ID: `GEN-UNTRACK.3` — **evidence and reference captures leave tracking (brief first)**
-  Status: `pending`
+  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slices a to e follow, `.4` before e)
   Goal: the 924 produced files under `evidence/` (prepared inputs, declarations, observations,
   results) and the 27 reference captures under `profiles/rv64gc-lab-v0/reference/` move to ignored
   on-volume storage. Credits and gate verdicts re-rest on tracked concise outcomes (digests,
@@ -106,6 +106,65 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   fixes `evidence/README.md`, which says "1013 present" where 969 are tracked (defect found by the
   census). Precedes `P4-SYSTEM.23` b, whose 42 re-captures would otherwise add exactly what the
   rule forbids.
+
+  Brief (`2026-11-23`, `SEMULITH-GU-0003`; read-only census at `c0dc1d5f`, evidence
+  `target/gen-untrack/gu0003`). Measured:
+  - **Who reads the bytes.** At every commit: PROFILE-CONSISTENCY, through `requirement_status.py`,
+    `review_div_policy.py` and `review_div_method.py`, and nine probes that read real evidence
+    (`probe_config_effect`, `probe_walk_trace`, `probe_div_capture_inputs`, `probe_div_method`,
+    `probe_div_command`, `probe_div_policy`, `probe_dossier_qualification`, `probe_matched_gpr_case`,
+    and `probe_requirement_status`'s real-tree arm). Also GATE-REPORT and MATERIALS-BILL, both through
+    `credit_records.py`, and DOSSIER-SCHEMA, which validates the 13 reference `.sexp`. `cargo test
+    --all` runs the two CLI tests that execute `evidence/rv64gc-svade-v2/guest.elf`.
+    `probe_div_capture_retention` reads only its frozen copy and is unaffected.
+  - **What the credits pin.** The 42 case credits pin `evidence/<case>/measured-experiment.sexp` and
+    `verification.json` by sha256 and size, at those exact paths (`credit_records.py:120-127`), and
+    refuse a symlink (`:98-102`). The 4 selection credits pin `.8`'s class. The snapshot reader
+    refuses a directory that crosses the repository's volume (`experiment_artifacts.py:118`). So the
+    bytes cannot move or be linked; ignored, in place, is the only storage the readers accept.
+  - **What regenerates.** Prepared inputs regenerate offline in pure Python (`prepare_div_inputs.py`),
+    except the two legacy cases (`rv64gc-signed-div-truncation-v2`, `rv64gc-m-forms-v3`), whose
+    `reference-config.json` predates today's render. Declarations regenerate offline while their 67
+    pinned sources are unchanged; the legacy cases are refused. Observations and results need the
+    Sail 0.14 macOS-arm64 simulator (fetched over the network, sha256-pinned in
+    `retained/sail-identity.sexp`). They are not byte-reproducible: `verification.json` carries
+    operator-supplied fields. The effect captures need Sail too; a walk `.lab` is our engine's output.
+  - **What a fresh clone does today**, and hosted CI is one: PROFILE-CONSISTENCY exits 1 at
+    `requirement_status` (42 credits name unknown cases), and its self-test refuses. GATE-REPORT and
+    MATERIALS-BILL drift, since every credit reads lapsed. The two CLI tests fail.
+
+  Design (`decision_captured-evidence-stays-local.md`):
+  1. The 951 files stay where they are, ignored (declared by `.1`), and leave the index by `git rm
+     --cached`. The working copies are the store. `git clean -x` or `-X` would delete the only copy of
+     captures that cannot be replayed, so it is never run here.
+  2. Each case gains a tracked concise outcome, `evidence/<case>/outcome.sexp`: the verdict of each
+     run, the digest and size of each produced file and of its reference captures, the command that
+     regenerates each class, and whether replay is possible here (prepared and declared:
+     offline; observed and results: needs the pinned Sail binary; legacy prepared inputs: not
+     reproducible). It is written once from the local bytes and reviewed, and `.gitignore` negates it as
+     it does `case.sexp`. It is what a reader without the bytes shows, and the mark that a case was
+     captured.
+  3. A reader without the bytes reports `unavailable`, never `current` and never `lapsed`. A credit
+     whose bytes are absent stays catalogued and reads "unavailable here", with the outcome record's
+     verdict and the replay it needs. A check that cannot replay names a skip and says why; it never
+     passes silently.
+  4. A probe's self-test builds the inputs it needs at test time, from tracked sources, in scratch.
+     Its real-tree arm runs where the bytes are present and names a skip where they are not. No
+     evidence bytes are copied into fixtures: a frozen copy is a generated snapshot.
+  5. A case with an outcome record is captured, so `retain_div_capture.py` and `capture_guarded.py`
+     refuse it whether or not its bytes are present. "Never rerun a capture" survives a fresh clone.
+  6. The claim scope says what holds: version 1's 42 case credits were verified on the host that
+     captured them, and a fresh clone verifies their outcome records and declarations, not their
+     captures. The structural remedy, captures that CI can replay, is recorded for its own tree.
+
+  Slices: **a**, the outcome records, the negation and the never-rerun guard; **b**, the credit path and
+  the reports read absence as `unavailable`, with RED controls on a scratch copy without the bytes;
+  **c**, the nine probes build their own inputs and name a skip on absence; **d**, the CLI tests build
+  their guest at test time. Then `.4`, whose generated reports must stop being tracked before this
+  leaf ends, since a host without the bytes derives other report bytes. Last, **e**: `git rm --cached`
+  of the 951 paths, the three ledger rows removed, `evidence/README.md` rewritten (fixing its "1013
+  present"), the claim scope, and a fresh scratch clone that runs the gate green with every evidence leg
+  `unavailable`.
 
 - ID: `GEN-UNTRACK.4` — **the generated book and report pages leave tracking**
   Status: `pending`
@@ -157,7 +216,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.3` | `pending` | the evidence, which blocks the next feature slice (brief first) |
+| 1 | `GEN-UNTRACK.3` | `active` | slice a next: the outcome records, the negation and the never-rerun guard (brief done) |
 | 2 | `GEN-UNTRACK.4` | `pending` | then the generated book and report pages |
 
 ## Decisions
@@ -221,4 +280,5 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 - `2026-11-23`: tree created on the director's rule of 2026-11-18; census 1,188 generated of 3,312
   tracked files. `.1` done (`SEMULITH-GU-0001`): the rule adopted, 1,055 paths declared and owned. `.2` done
-  (`SEMULITH-GU-0002`): `GENERATED-UNTRACKED` registered; a forced addition is refused by name.
+  (`SEMULITH-GU-0002`): `GENERATED-UNTRACKED` registered; a forced addition is refused by name. `.3`
+  brief done (`SEMULITH-GU-0003`): the captures stay local, each case gains a tracked outcome record.

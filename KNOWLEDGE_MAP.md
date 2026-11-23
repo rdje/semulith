@@ -99,6 +99,7 @@
 - [`decision_caller-names-the-case.md`](docs/decisions/decision_caller-names-the-case.md)
 - [`decision_canonical-definition-input.md`](docs/decisions/decision_canonical-definition-input.md)
 - [`decision_capture-guard-measured-at-load.md`](docs/decisions/decision_capture-guard-measured-at-load.md)
+- [`decision_captured-evidence-stays-local.md`](docs/decisions/decision_captured-evidence-stays-local.md)
 - [`decision_case-declarations-as-data.md`](docs/decisions/decision_case-declarations-as-data.md)
 - [`decision_changelog-family-aggregate-rederivation.md`](docs/decisions/decision_changelog-family-aggregate-rederivation.md)
 - [`decision_changelog-family-count-rederivation.md`](docs/decisions/decision_changelog-family-count-rederivation.md)
