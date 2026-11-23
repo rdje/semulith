@@ -631,7 +631,7 @@ def measure_policy(root: Path, *, method: dict, case_id: str = CASE_ID) -> dict:
     naming = [c for c in credits if c["case_id"] == case_id and c["requirement_id"] == req_id]
     credited_now = any(c["disposition"] == "current" for c in naming)
     for c in naming:
-        if c["disposition"] != "current":
+        if c["disposition"] == "lapsed":  # an `unavailable` one is read by GEN-UNTRACK.3 b2, never as lapsed
             findings.append(f"credit {c['id']} names this case but lapsed: {c['reasons'][0]}")
         elif disposition != "satisfied":
             findings.append(f"credit {c['id']} names this case while its measurement is {disposition}")

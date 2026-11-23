@@ -97,7 +97,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   promotion: declined (the decision record and the doctrine row carry it).
 
 - ID: `GEN-UNTRACK.3` — **evidence and reference captures leave tracking (brief first)**
-  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 to e follow, `.4` before e)
+  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 to e follow, `.4` before e)
   Goal: the 924 produced files under `evidence/` (prepared inputs, declarations, observations,
   results) and the 27 reference captures under `profiles/rv64gc-lab-v0/reference/` move to ignored
   on-volume storage. Credits and gate verdicts re-rest on tracked concise outcomes (digests,
@@ -219,6 +219,28 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   Sub-slices: **b1** the regeneration step, the third disposition and the status rule, with RED controls on a scratch
   copy without the bytes; **b2** the policy and method reviews; **b3** the gate report and the model book.
 
+  Slice b1 (`SEMULITH-GU-0006`, evidence `target/gen-untrack/gu0006`): `case_outcome.regenerate` (in process: the
+  prepared inputs through `prepare_div_inputs.curate`, the declarations through `capture_div.declaration_files`; each
+  checked against its record before an exclusive write; a stand-in deriver for the controls, the real one checked
+  against the present bytes on the real tree); `credit_records.authenticate` returns `unavailable` and `sources_checked`;
+  `requirement_status.py` credits by the brief's rule and counts each disposition; controls in `probe_case_outcome.py`
+  and `probe_requirement_status.py`, each with a RED seam; the module lists those probes copy gain `case_outcome.py`.
+
+  Result (`2026-11-23`, `SEMULITH-GU-0006`): on a scratch clone of `eb744149` with e simulated and b1's four scripts
+  laid over it (`fresh-clone.txt`): before `--regenerate`, `46 credit(s), 4 current, 42 unavailable here, 0 lapsed`, 42
+  drift and 42 findings each naming the step; `--regenerate` writes 300 files in 44 cases (42 x 7 and the legacy cases'
+  three offline inputs), each equal to its record, in 25 s; after it, `REQUIREMENT-STATUS: ok … 4 of 46 credit record(s)
+  current, 42 unavailable here; 0 drift, 0 finding(s)`. On this host nothing moves: 46 current, no drift. Found on the
+  way: two consumers indexed `reasons[0]` of any credit not `current` (`requirement_status.py`, `review_div_policy.py`),
+  which an `unavailable` one would have crashed; both now say `lapsed` only of a lapsed one. `probe_gate_runtime_root.py`
+  copies the report's modules into a runtime and proves each resolves there: 6 of 6 failed (`ModuleNotFoundError`) until
+  it copied `case_outcome.py` too. The status probe's `credit-pending` seam named the line b1 rewrote and is retargeted.
+  The `regenerate-offline` seam did not discriminate until a control kept a legacy-shaped `unavailable` input absent.
+  `gate_report.py` is pinned by two case manifests, so b3 must not edit it without re-declaring those cases.
+  `CHANGELOG.md` reached 65,733 of its 65,536 B: `shard_history.py --max-bytes 49152` moved its 32 oldest entries to
+  `docs/changelog/shard-0427.md` (140 = 108 kept + 32 moved, order and bytes exact; SHARD-FREEZE ok).
+  promotion: declined (the decision addendum carries the rule).
+
   Slices: **a**, the outcome records, the negation and the never-rerun guard; **b**, the credit path and
   the reports read absence as `unavailable`, with RED controls on a scratch copy without the bytes;
   **c**, the nine probes build their own inputs and name a skip on absence; **d**, the CLI tests build
@@ -278,7 +300,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.3` | `active` | slice b1 next: `--regenerate`, the `unavailable` credit and the status rule (b brief done) |
+| 1 | `GEN-UNTRACK.3` | `active` | slice b2 next: the policy and method reviews read an absent capture as `unavailable` (b1 done) |
 | 2 | `GEN-UNTRACK.4` | `pending` | then the generated book and report pages |
 
 ## Decisions
@@ -294,6 +316,27 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.3 slice b1)
+
+- [x] **REPRODUCE / ISSUE** — on a scratch clone of `808755e0` with e simulated, `python3 -B scripts/credit_records.py
+  --profile rv64gc-lab-v0` → `4 current, 42 lapsed` and `requirement_status.py` → `42 drift, 42 finding(s)`
+  (`target/gen-untrack/gu0005`): an absent capture read as a lapsed one, and nothing rebuilt what tracked sources can.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `grep -n "receipt missing" scripts/credit_records.py` → the only verdict an absent
+  file had was a lapse reason; `grep -n 'disposition"\] == "current"' scripts/requirement_status.py` → `credited()`
+  knew two states; no tool rebuilt prepared inputs or declarations against a record.
+- [x] **FIX** — `case_outcome.regenerate` and `--regenerate`; `credit_records` `unavailable` with `sources_checked`;
+  `requirement_status` `crediting()`; the `lapsed` findings guarded; controls and seams in two probes; the runtime probe.
+- [x] **ADDRESSED (verified)** — the scratch clone, `fresh-clone.txt`: before `42 unavailable here … 42 drift`, the step
+  `regenerated 300 file(s) in 44 of 44`, after `REQUIREMENT-STATUS: ok … 42 unavailable here; 0 drift, 0 finding(s)`;
+  `CASE-OUTCOME-CONTROLS: 27 tests / 0 failures / 0 errors`, `REQUIREMENT-STATUS-PROBE: 27 tests / 0 failures / 0 errors`,
+  every seam RED, normal equal to optimized (`arms-case-outcome.txt`, `arms-status.txt`).
+- [x] **NO REGRESSION** — this host: `CREDIT-RECORDS: … 46 current, 0 unavailable here, 0 lapsed`, `REQUIREMENT-STATUS:
+  ok`; `DIV-POLICY-PROBE: 70 tests / 0 failures / 0 errors`, `DOSSIER-QUALIFICATION-PROBE: 6 tests / 0 failures`,
+  `SELECTIONS-PROBE: 46 tests / 0 failures`, `GATE-RUNTIME-ROOT: 6 tests / 0 failures / 0 errors` and its seams at 5 and 4;
+  clippy clean; the full gate in the chain.
+- [x] **LOCKSTEP** — the book page section, the book index, the model book's credit line, two toolbox rows, the decision
+  addendum (b brief), `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.3 slice a)
 
@@ -368,3 +411,4 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   brief done (`SEMULITH-GU-0003`): the captures stay local, each case gains a tracked outcome record. `.3` slice a done
   (`SEMULITH-GU-0004`): 44 outcome records, checked at every commit; a recorded case is never captured again. `.3` b brief
   (`SEMULITH-GU-0005`): measured on a simulated fresh clone; an `unavailable` credit with checked sources keeps crediting.
+  `.3` b1 done (`SEMULITH-GU-0006`): `--regenerate`, the `unavailable` credit; a simulated fresh clone derives no drift.

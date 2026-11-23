@@ -20,7 +20,11 @@ Rules, in this order per requirement:
                   credit record in the profile's credits.sexp (scripts/credit_records.py: every
                   pin — measured record, receipt, policy document, the case's dependency
                   manifest — still describes the tree, the receipt is a complete capture and
-                  carries no verdict of its own). A receipt whose `qualification` is true is a
+                  carries no verdict of its own), or by an UNAVAILABLE one whose sources were checked here:
+                  its captured bytes are absent, its case's outcome record vouches for them, and its
+                  declarations are present and current (GEN-UNTRACK.3 b1). An unavailable credit whose
+                  declarations are absent credits nothing and is a finding that names the regeneration
+                  step. A receipt whose `qualification` is true is a
                   finding, never a credit: no typed success word substitutes for the record.
   partial         not implemented, but a credited case or an implementation_refs entry exists
                   (incomplete implementation or verification). An unresolved source question
@@ -82,9 +86,14 @@ def _strings(form, name: str) -> list[str]:
     return [str(c[1]) for c in S.children(form, name) if len(c) == 2]
 
 
+def crediting(credit: dict) -> bool:
+    """Whether a credit record credits: `current`, or `unavailable` with its sources checked here (GEN-UNTRACK.3 b1)."""
+    return credit["disposition"] == "current" or (credit["disposition"] == "unavailable" and credit.get("sources_checked") is True)
+
+
 def credited(case_id: str, requirement_id: str, obligation_id: str, credits: list[dict]) -> bool:
-    """A binding is credited only by a CURRENT credit record naming its case, requirement and obligation."""
-    return any(c["disposition"] == "current" and c["case_id"] == case_id and c["requirement_id"] == requirement_id
+    """A binding is credited only by a crediting record naming its case, requirement and obligation."""
+    return any(crediting(c) and c["case_id"] == case_id and c["requirement_id"] == requirement_id
                and obligation_id in c["obligation_ids"] for c in credits)
 
 
@@ -177,12 +186,15 @@ def derive_profile(root: Path, profile_dir: Path, cases: list[dict]) -> dict:
         credits = CR.current_credits(root, profile_dir)
     except CR.CreditRefused as error:
         raise Refused(f"{profile}: {error}") from error
-    case_ids = {c["id"] for c in cases}
+    # A case whose declarations are absent here is still known by its outcome record (GEN-UNTRACK.3 b1).
+    case_ids = {c["id"] for c in cases} | {path.parent.name for path in (root / "evidence").glob("*/outcome.sexp")}
     for credit in credits:
         if credit["case_id"] is not None and credit["case_id"] not in case_ids:
             findings.append(f"credit {credit['id']} names unknown case {credit['case_id']}")
-        elif credit["disposition"] != "current":
+        elif credit["disposition"] == "lapsed":
             findings.append(f"credit {credit['id']} lapsed: {credit['reasons'][0]}")
+        elif not crediting(credit):
+            findings.append(f"credit {credit['id']} is unavailable here and credits nothing: {credit['unavailable'][-1]}")
         if credit["requirement_id"] not in by_id:
             findings.append(f"credit {credit['id']} names unknown requirement {credit['requirement_id']}")
         elif credit.get("selection") is not None and credit["disposition"] == "current":
@@ -253,6 +265,7 @@ def derive_profile(root: Path, profile_dir: Path, cases: list[dict]) -> dict:
                 findings=findings, cases=len(profile_cases),
                 credited_cases=len(credited_cases), credits=len(credits),
                 current_credits=sum(1 for c in credits if c["disposition"] == "current"),
+                unavailable_credits=sum(1 for c in credits if c["disposition"] == "unavailable"),
                 declared_cases=sum(1 for c in profile_cases if c["disposition"] == "declared"))
 
 
@@ -291,7 +304,8 @@ def report(tables: list[dict]) -> tuple[int, str, list[str]]:
         summary = ", ".join(f"{n} {s}" for s, n in t["derived"].items() if n)
         parts.append(f"{t['profile']}: {t['requirements']} requirements derived {summary}; "
                      f"{t['cases']} case(s), {t['credited_cases']} credited, {t.get('declared_cases', 0)} declared, "
-                     f"{t.get('current_credits', 0)} of {t.get('credits', 0)} credit record(s) current; "
+                     f"{t.get('current_credits', 0)} of {t.get('credits', 0)} credit record(s) current"
+                     + (f", {t['unavailable_credits']} unavailable here" if t.get("unavailable_credits") else "") + "; "
                      f"{len(t['drift'])} drift, {len(t['findings'])} finding(s)")
     verdict = "drift or finding" if bad else "ok"
     return (1 if bad else 0), f"REQUIREMENT-STATUS: {verdict} ({'; '.join(parts)})", details

@@ -8534,26 +8534,30 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         if optimized {
             argv.insert(1, "-O".to_owned());
         }
-        tally.score(&format!("GREEN case outcome {mode}"), prober.probe(repo, argv.clone()), 0, "CASE-OUTCOME-CONTROLS: 21 tests / 0 failures / 0 errors; stand-in cases built from tracked sources, no capture credit");
-        for (mutation, failures) in [
-            ("write-once", "1"),
-            ("exclusive", "1"),
-            ("write-unowned", "1"),
-            ("complete", "1"),
-            ("partial-reference", "1"),
-            ("symlink", "1"),
-            ("absent-unavailable", "2"),
-            ("digest", "1"),
-            ("unrecorded-capture", "1"),
-            ("unlisted", "1"),
-            ("structure", "2"),
-            ("receipt-rederive", "1"),
-            ("effect-rederive", "1"),
-            ("walk-rederive", "1"),
+        tally.score(&format!("GREEN case outcome {mode}"), prober.probe(repo, argv.clone()), 0, "CASE-OUTCOME-CONTROLS: 27 tests / 0 failures / 0 errors; stand-in cases built from tracked sources, no capture credit");
+        for (mutation, failures, errors) in [
+            ("write-once", "1", "0"),
+            ("exclusive", "1", "0"),
+            ("write-unowned", "1", "0"),
+            ("complete", "1", "0"),
+            ("partial-reference", "1", "0"),
+            ("symlink", "1", "0"),
+            ("absent-unavailable", "3", "0"),
+            ("digest", "1", "0"),
+            ("unrecorded-capture", "1", "0"),
+            ("unlisted", "1", "0"),
+            ("structure", "2", "0"),
+            ("receipt-rederive", "1", "0"),
+            ("effect-rederive", "1", "0"),
+            ("walk-rederive", "1", "0"),
+            // GEN-UNTRACK.3 b1: the regeneration step.
+            ("regenerate-digest", "1", "0"),
+            ("regenerate-offline", "1", "0"),
+            ("regenerate-present", "0", "2"),
         ] {
             let mut mutated = argv.clone();
             mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);
-            tally.score(&format!("RED case outcome {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("CASE-OUTCOME-CONTROLS: 21 tests / {failures} failures / 0 errors; stand-in cases built from tracked sources, no capture credit"));
+            tally.score(&format!("RED case outcome {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("CASE-OUTCOME-CONTROLS: 27 tests / {failures} failures / {errors} errors; stand-in cases built from tracked sources, no capture credit"));
         }
     }
     // P4-SYSTEM.14 a51-11: a selection's record and a credit with no case, on a frozen fixture tree.
@@ -8848,7 +8852,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         if optimized {
             argv.insert(1, "-O".to_owned());
         }
-        tally.score(&format!("GREEN requirement status derivation {mode}"), prober.probe(repo, argv.clone()), 0, "REQUIREMENT-STATUS-PROBE: 23 tests / 0 failures / 0 errors; derivation only, no qualification credit");
+        tally.score(&format!("GREEN requirement status derivation {mode}"), prober.probe(repo, argv.clone()), 0, "REQUIREMENT-STATUS-PROBE: 27 tests / 0 failures / 0 errors; derivation only, no qualification credit");
         for mutation in [
             "credit-pending",
             "ignore-drift",
@@ -8858,6 +8862,12 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             "unknown-case-credit",
             "qualification-word",
             "declared-any-profile",
+            // GEN-UNTRACK.3 b1: what an unavailable credit may credit, and what vouches for one.
+            "unavailable-credits",
+            "unchecked-credits",
+            "unavailable-finding",
+            "vouched-digest",
+            "record-complete",
         ] {
             let mut mutated = argv.clone();
             mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);

@@ -19,8 +19,14 @@ ROOT = next(p for p in HERE.parents if (p / "scripts" / "sexp.py").is_file())
 MUTATION = None
 # Each seam replaces one load-bearing predicate in a copied module; its test must then fail.
 SEAMS = {
-    "credit-pending": ('    return any(c["disposition"] == "current" and c["case_id"] == case_id and c["requirement_id"] == requirement_id\n',
+    "credit-pending": ('    return any(crediting(c) and c["case_id"] == case_id and c["requirement_id"] == requirement_id\n',
                        '    return any(c["case_id"] == case_id and c["requirement_id"] == requirement_id\n'),
+    # GEN-UNTRACK.3 b1: what an unavailable credit may still credit.
+    "unavailable-credits": ('    return credit["disposition"] == "current" or (credit["disposition"] == "unavailable" and credit.get("sources_checked") is True)\n',
+                            '    return credit["disposition"] == "current"\n'),
+    "unchecked-credits": ('(credit["disposition"] == "unavailable" and credit.get("sources_checked") is True)',
+                          '(credit["disposition"] == "unavailable")'),
+    "unavailable-finding": ('        elif not crediting(credit):\n', '        elif False:\n'),
     "qualification-word": ('        if case.get("qualification_word") is True:\n', '        if False:\n'),
     "ignore-drift": ('    drift = [row for row in rows if row["recorded"] != row["derived"]]\n',
                      '    drift = []\n'),
@@ -31,7 +37,18 @@ SEAMS = {
     "unknown-case-credit": ('        if credit["case_id"] is not None and credit["case_id"] not in case_ids:\n', '        if False:\n'),
     "declared-any-profile": ('profile=_declared_profile(case), evaluation="declared"', 'profile=None, evaluation="declared"'),
 }
+# Seams in the copied credit_records.py, which this probe's graphs authenticate through (GEN-UNTRACK.3 b1).
+CREDIT_SEAMS = {
+    "vouched-digest": ('    return entry is not None and (pin is None or (entry["sha256"], entry["byte_size"]) == (pin["sha256"], pin["byte_size"]))\n',
+                       '    return entry is not None\n'),
+    "record-complete": ('        if outcome["capture"]["complete"] != "yes":\n', '        if False:\n'),
+}
 MUTATION_TESTS = {
+    "unavailable-credits": "test_an_unavailable_credit_with_its_sources_checked_credits",
+    "unchecked-credits": "test_an_unavailable_credit_without_its_declarations_credits_nothing_and_says_so",
+    "unavailable-finding": "test_an_unavailable_credit_without_its_declarations_credits_nothing_and_says_so",
+    "vouched-digest": "test_an_absent_receipt_its_record_does_not_vouch_for_lapses",
+    "record-complete": "test_an_incomplete_capture_in_its_record_lapses",
     "credit-pending": "test_lapsed_credit_credits_nothing",
     "qualification-word": "test_receipt_claiming_qualification_is_a_finding",
     "ignore-drift": "test_recorded_status_drift_is_reported",
@@ -46,17 +63,24 @@ MUTATION_TESTS = {
 def load_module(workdir: Path):
     """Import the module under test from a copy, with the chosen seam applied."""
     src = (HERE / "requirement_status.py").read_text()
-    if MUTATION:
+    if MUTATION in SEAMS:
         old, new = SEAMS[MUTATION]
         if src.count(old) != 1:  # An assert would pass silently under -O, and the arm would read a mutation that never applied.
             raise SystemExit(f"REQUIREMENT-STATUS-PROBE: mutation {MUTATION} no longer applies")
         src = src.replace(old, new, 1)
     target = workdir / "scripts"; target.mkdir(exist_ok=True)
-    for name in ("records_sexp.py", "sexp.py", "record_catalog.py", "check_sexp_schema.py", "credit_records.py"):
+    for name in ("records_sexp.py", "sexp.py", "record_catalog.py", "check_sexp_schema.py", "credit_records.py", "case_outcome.py"):
         source = (HERE / name) if (HERE / name).exists() else (ROOT / "scripts" / name)
         shutil.copy(source, target / name)
+    if MUTATION in CREDIT_SEAMS:
+        old, new = CREDIT_SEAMS[MUTATION]
+        credits = (target / "credit_records.py").read_text()
+        if credits.count(old) != 1:
+            raise SystemExit(f"REQUIREMENT-STATUS-PROBE: mutation {MUTATION} no longer applies")
+        (target / "credit_records.py").write_text(credits.replace(old, new, 1))
     (workdir / "schema").mkdir(exist_ok=True)
-    shutil.copy(ROOT / "schema" / "credits.sexp", workdir / "schema" / "credits.sexp")
+    for name in ("credits.sexp", "case-outcome.sexp"):
+        shutil.copy(ROOT / "schema" / name, workdir / "schema" / name)
     (target / "requirement_status.py").write_text(src)
     spec = importlib.util.spec_from_file_location("requirement_status_under_test", target / "requirement_status.py")
     module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
@@ -123,6 +147,28 @@ def case(root, cid, bindings, *, credited=False, evaluation="pending", profile="
         credit(root, cid, bindings, profile=profile)
 
 
+def outcome(root, cid, *, complete="yes"):
+    """The case's outcome record, through the live renderer: every file it lists by its real digest where present (GEN-UNTRACK.3 b1)."""
+    import case_outcome as O
+    base = f"evidence/{cid}/"
+    paths = dict(prepared=tuple(base + n for n in ("guest.elf", "reference-config.json", "baseline.expected.sexp", "control.expected.sexp")),
+                 declared=tuple(base + n for n in O.DECLARED), observed=tuple(base + n for n in O.OBSERVED),
+                 result=tuple(base + n for n in O.RESULT))
+    files = {path: (_sha(root / path), (root / path).stat().st_size) if (root / path).is_file() else ("0" * 64, 1)
+             for group in paths.values() for path in group}
+    derived = dict(declaration_commit="4af5a68bbec9f1bf0922ec3787f829e029c15f29",
+                   capture=dict(disposition="pending", complete=complete, comparison="satisfied", qualification="no"),
+                   runs=[dict(kind=k, exit=0, verdict=v) for k, v in zip(O.RUN_KINDS, ("AGREE", "AGREE", "DIVERGE"))],
+                   classes=list(paths), files=files, config_effect=None, walk_comparison=None)
+    replay = {path: "offline" if cls in ("prepared", "declared") else "reference-binary" for cls, group in paths.items() for path in group}
+    (root / base / "outcome.sexp").write_text(O.render(O.Inventory(cid, "fx-v0", paths), "2026-11-23", derived, replay))
+
+
+def drop(root, cid, *names):
+    for name in names:
+        (root / "evidence" / cid / name).unlink()
+
+
 def graph(root, requirements, obligations=("OB-A", "OB-B"), *, policy=True, profile="fx-v0"):
     p = root / "profiles" / profile; p.mkdir(parents=True)
     (p / "requirements.sexp").write_text("".join(requirements))
@@ -178,6 +224,45 @@ class StatusTests(unittest.TestCase):
         t = self.run_root()[0]
         self.assertEqual((t["rows"][0]["derived"], t["credited_cases"], t["credits"], t["current_credits"]), ("planned", 0, 1, 0))
         self.assertTrue(any("lapsed" in f and "measured pin" in f for f in t["findings"]), t["findings"])
+
+    def test_an_unavailable_credit_with_its_sources_checked_credits(self):
+        """Its results absent and vouched for by the case's outcome record, its declarations present and current."""
+        graph(self.root, [req("R1", ["OB-A"], status="implemented")])
+        case(self.root, "cx-v1", [("R1", ["OB-A"])], evaluation="satisfied", credited=True)
+        outcome(self.root, "cx-v1")
+        drop(self.root, "cx-v1", "measured-experiment.sexp", "verification.json")
+        t = self.run_root()[0]
+        self.assertEqual((t["rows"][0]["derived"], t["current_credits"], t["unavailable_credits"], t["findings"], t["drift"]),
+                         ("implemented", 0, 1, [], []))
+        self.assertIn("1 unavailable here", self.M.report([t])[1])
+
+    def test_an_unavailable_credit_without_its_declarations_credits_nothing_and_says_so(self):
+        graph(self.root, [req("R1", ["OB-A"])])
+        case(self.root, "cx-v1", [("R1", ["OB-A"])], evaluation="satisfied", credited=True)
+        outcome(self.root, "cx-v1")
+        drop(self.root, "cx-v1", "measured-experiment.sexp", "verification.json", "planned-experiment.sexp", "dependencies.sexp")
+        t = self.run_root()[0]
+        self.assertEqual((t["rows"][0]["derived"], t["unavailable_credits"]), ("planned", 1))
+        self.assertTrue(any("unavailable here and credits nothing" in f and "--regenerate" in f for f in t["findings"]), t["findings"])
+
+    def test_an_absent_receipt_its_record_does_not_vouch_for_lapses(self):
+        graph(self.root, [req("R1", ["OB-A"])])
+        case(self.root, "cx-v1", [("R1", ["OB-A"])], evaluation="satisfied", credited=True)
+        (self.root / "evidence/cx-v1/verification.json").write_text('{"another": "receipt"}\n')
+        outcome(self.root, "cx-v1")
+        drop(self.root, "cx-v1", "measured-experiment.sexp", "verification.json")
+        t = self.run_root()[0]
+        self.assertEqual((t["rows"][0]["derived"], t["unavailable_credits"]), ("planned", 0))
+        self.assertTrue(any("lapsed" in f and "receipt pin" in f for f in t["findings"]), t["findings"])
+
+    def test_an_incomplete_capture_in_its_record_lapses(self):
+        graph(self.root, [req("R1", ["OB-A"])])
+        case(self.root, "cx-v1", [("R1", ["OB-A"])], evaluation="satisfied", credited=True)
+        outcome(self.root, "cx-v1", complete="no")
+        drop(self.root, "cx-v1", "measured-experiment.sexp", "verification.json")
+        t = self.run_root()[0]
+        self.assertEqual(t["rows"][0]["derived"], "planned")
+        self.assertTrue(any("not a complete canonical capture" in f for f in t["findings"]), t["findings"])
 
     def test_receipt_claiming_qualification_is_a_finding(self):
         """A receipt's own `qualification` true is a typed success word: a finding, never a credit (a42ay)."""
@@ -336,7 +421,7 @@ class StatusTests(unittest.TestCase):
 def main():
     global MUTATION
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mutation", choices=sorted(SEAMS))
+    parser.add_argument("--mutation", choices=sorted({*SEAMS, *CREDIT_SEAMS}))
     MUTATION = parser.parse_args().mutation
     if MUTATION:
         suite = unittest.defaultTestLoader.loadTestsFromName(MUTATION_TESTS[MUTATION], StatusTests)

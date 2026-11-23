@@ -53,7 +53,7 @@ each case re-captured once, its traces byte-identical, and credited again, with 
 
 ```text
 $ python3 -B scripts/credit_records.py --profile rv64gc-lab-v0
-CREDIT-RECORDS: rv64gc-lab-v0: 46 credit(s), 46 current, 0 lapsed; records read and authenticated, nothing granted
+CREDIT-RECORDS: rv64gc-lab-v0: 46 credit(s), 46 current, 0 unavailable here, 0 lapsed; records read and authenticated, nothing granted
 ```
 
 No recorded status drifts. The records:

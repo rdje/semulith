@@ -6,7 +6,8 @@ record linking the requirement, the effective obligation, the owner, the tracked
 evidence record. This module reads those records and says, for each, whether it is `current` — every
 pin it carries (the measured record, the receipt, the policy document, every input of the case's
 dependency manifest) still describes the tree and the receipt is a complete, uncredited capture — or
-`lapsed`, naming the first reason. It grants nothing: `scripts/requirement_status.py` credits a case
+`lapsed`, naming the first reason, or, where the captured bytes are absent and the case's outcome record vouches for them,
+`unavailable` (GEN-UNTRACK.3 b1, decision_captured-evidence-stays-local.md). It grants nothing: `scripts/requirement_status.py` credits a case
 only through a current record here, and `scripts/review_div_policy.py` reports `credited` from it.
 
 P4-SYSTEM.14 a42ay. Read-only; no Git; no process.
@@ -20,6 +21,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import case_outcome as Outcome  # noqa: E402
 import check_sexp_schema as K  # noqa: E402  (pinned by the finite cases; read, never changed)
 import record_catalog as C  # noqa: E402
 import sexp as S  # noqa: E402
@@ -102,16 +104,37 @@ def _digest_file(path: Path) -> tuple[str, int]:
     return hashlib.sha256(path.read_bytes()).hexdigest(), size
 
 
+def _vouched(outcome: dict | None, path: str, pin: dict | None = None) -> bool:
+    """Whether the case's outcome record lists the path, with the pin's exact digest and size when a pin is given."""
+    entry = next((e for e in (outcome or {}).get("files", []) if e["path"] == path), None)
+    return entry is not None and (pin is None or (entry["sha256"], entry["byte_size"]) == (pin["sha256"], pin["byte_size"]))
+
+
 def authenticate(root: Path, credit: dict) -> dict:
     """`current` when every pin still describes the tree and the receipt is a complete, uncredited
-    capture whose declaration binds the credited requirement; otherwise `lapsed`, every reason named."""
+    capture whose declaration binds the credited requirement; otherwise `lapsed`, every reason named.
+
+    A case credit is `unavailable` instead when every reason it would have is a captured file that is absent here and
+    that its case's outcome record lists, the measured record and the receipt with the credit's own digests and sizes,
+    and the record says the capture was complete and granted no qualification (GEN-UNTRACK.3 b1). A present file that
+    differs still lapses it. `sources_checked` says whether its declarations were present, so that its sources, the
+    manifest's inputs, were checked here; `unavailable` holds what the record says and what a replay needs."""
     root = Path(root)
     reasons: list[str] = []
+    absent: list[str] = []
     selection = credit.get("selection")
+    outcome = None
+    if selection is None:
+        try:
+            outcome = Outcome.read(root, credit["case_id"])
+        except Outcome.OutcomeRefused as refused:
+            reasons.append(f"outcome record refuses: {refused}")
     for name in (PINS if selection is None else SELECTION_PINS):
         pin = credit[name]
         target = root / pin["path"]
         if not target.is_file():
+            if name in ("measured", "receipt") and not target.is_symlink() and _vouched(outcome, pin["path"], pin):
+                absent.append(pin["path"]); continue
             reasons.append(f"{name} pin {pin['path']}: missing"); continue
         digest, size = _digest_file(target)
         if (digest, size) != (pin["sha256"], pin["byte_size"]):
@@ -141,6 +164,16 @@ def authenticate(root: Path, credit: dict) -> dict:
                 reasons.append("receipt carries a qualification verdict of its own (a typed success word)")
             if receipt.get("profile_id") not in credit["profile_ids"]:
                 reasons.append("receipt's profile is not one the credit names")
+    elif receipt_path.relative_to(root).as_posix() in absent:
+        # The receipt's words, as its outcome record keeps them.
+        if outcome["case_id"] != credit["case_id"]:
+            reasons.append("outcome record names another case")
+        if outcome["capture"]["complete"] != "yes":
+            reasons.append("outcome record: not a complete canonical capture")
+        if outcome["capture"]["qualification"] != "no":
+            reasons.append("outcome record: the capture carries a qualification verdict of its own")
+        if outcome["profile_id"] not in credit["profile_ids"]:
+            reasons.append("outcome record's profile is not one the credit names")
     else:
         reasons.append("receipt missing")
     if planned_path.is_file():
@@ -158,6 +191,8 @@ def authenticate(root: Path, credit: dict) -> dict:
                 reasons.append(f"declaration binds {sorted(bound)}, not the credited requirement alone")
             if not set(credit["obligation_ids"]) <= obligations:
                 reasons.append("declaration does not bind every credited obligation")
+    elif _vouched(outcome, planned_path.relative_to(root).as_posix()):
+        absent.append(planned_path.relative_to(root).as_posix())
     else:
         reasons.append("planned experiment missing")
     if manifest_path.is_file():
@@ -172,11 +207,25 @@ def authenticate(root: Path, credit: dict) -> dict:
                 reasons.append(f"manifest input {path}: missing"); break
             if _digest_file(target)[0] != sha:
                 reasons.append(f"manifest input {path}: SHA256 differs"); break
+    elif _vouched(outcome, manifest_path.relative_to(root).as_posix()):
+        absent.append(manifest_path.relative_to(root).as_posix())
     else:
         reasons.append("dependency manifest missing")
+    declarations = {path.relative_to(root).as_posix() for path in (planned_path, manifest_path)}
+    unavailable = []
+    if absent and not reasons:
+        runs = ", ".join(f"{run['kind']} {run['verdict']}" for run in outcome["runs"])
+        needs = sorted({entry["needs"] for entry in outcome["classes"] if entry["needs"]})
+        unavailable = [f"absent here: {', '.join(absent)}",
+                       f"its outcome record (written {outcome['written']}) reads {runs}; a replay of the capture needs "
+                       + (", ".join(needs) or "nothing recorded")]
+        if declarations & set(absent):
+            unavailable.append("its declarations are absent, so its sources were not checked here: "
+                               "python3 -B scripts/case_outcome.py --regenerate rebuilds them")
     return dict(id=credit["id"], case_id=credit["case_id"], requirement_id=credit["requirement_id"],
-                obligation_ids=list(credit["obligation_ids"]), disposition="lapsed" if reasons else "current",
-                reasons=reasons)
+                obligation_ids=list(credit["obligation_ids"]),
+                disposition="lapsed" if reasons else ("unavailable" if absent else "current"),
+                reasons=reasons, unavailable=unavailable, sources_checked=not (declarations & set(absent)))
 
 
 def _authenticate_selection(root: Path, credit: dict, reasons: list[str]) -> dict:
@@ -189,7 +238,8 @@ def _authenticate_selection(root: Path, credit: dict, reasons: list[str]) -> dic
         reasons.append("measured pin does not name the selection's record")
     reasons.extend(SEL.review(root, profile_dir, credit["selection"], credit["requirement_id"], credit["obligation_ids"]))
     return dict(id=credit["id"], case_id=None, selection=credit["selection"], requirement_id=credit["requirement_id"],
-                obligation_ids=list(credit["obligation_ids"]), disposition="lapsed" if reasons else "current", reasons=reasons)
+                obligation_ids=list(credit["obligation_ids"]), disposition="lapsed" if reasons else "current", reasons=reasons,
+                unavailable=[], sources_checked=True)
 
 
 def current_credits(root: Path, profile_dir: Path) -> list[dict]:
@@ -242,12 +292,12 @@ def main(argv: list[str] | None = None) -> int:
         table = current_credits(args.root, args.root / "profiles" / args.profile)
     except CreditRefused as error:
         print(f"CREDIT-RECORDS: refused — {error}", file=sys.stderr); return 2
-    current = sum(1 for c in table if c["disposition"] == "current")
+    count = {state: sum(1 for c in table if c["disposition"] == state) for state in ("current", "unavailable", "lapsed")}
     if args.json:
         json.dump(table, sys.stdout, indent=1); print()
-    print(f"CREDIT-RECORDS: {args.profile}: {len(table)} credit(s), {current} current, {len(table) - current} lapsed; "
-          "records read and authenticated, nothing granted")
-    return 0 if current == len(table) else 1
+    print(f"CREDIT-RECORDS: {args.profile}: {len(table)} credit(s), {count['current']} current, "
+          f"{count['unavailable']} unavailable here, {count['lapsed']} lapsed; records read and authenticated, nothing granted")
+    return 1 if count["lapsed"] else 0
 
 
 if __name__ == "__main__":
