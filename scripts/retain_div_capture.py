@@ -4,8 +4,10 @@
 The first canonical capture (P4-SYSTEM.14 a42am) was invoked by a scratch script and its two
 result files were written by hand. This tool is that procedure, tracked:
 
-  preflight   no process: the case is reviewed and its prepared inputs are pinned; every one of
-              its twelve observation names and two result names is absent; the three native
+  preflight   no process: the case is reviewed and its prepared inputs are pinned; it holds no
+              outcome record (scripts/case_outcome.py), the mark of a captured case whether or not
+              its bytes are present; every one of its twelve observation names and two result names
+              is absent; the three native
               declarations on disk equal their regeneration from the current tree; the selected
               reference binary's bytes carry the retained identity's digest (public anchored
               reader, 8 MiB member bound); the declaration commit the operator names is a 40-hex
@@ -39,6 +41,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import capture_div as A  # noqa: E402
+import case_outcome as Outcome  # noqa: E402
 import experiment_artifacts as Artifacts  # noqa: E402
 import matched_gpr_collector as Collector  # noqa: E402
 import matched_gpr_execution as E  # noqa: E402
@@ -81,6 +84,8 @@ def preflight(root: Path, case_id: str, declaration_commit: str) -> dict:
     pinned = A.prepared_inputs(case.case_id)
     directory = root / A.prefix(case.case_id)
     _require(directory.is_dir(), "case directory is missing: " + A.prefix(case.case_id))
+    _require(not Outcome.recorded(root, case.case_id),
+             "the case holds an outcome record: it was captured, and a capture is never rerun")
     present = [name for name in (*observation_names(), *RESULT_NAMES) if (directory / name).exists()]
     _require(not present, "outputs already exist; a capture is never rerun: " + ", ".join(present))
     declaration = A.prepare_capture(case.case_id)

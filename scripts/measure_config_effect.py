@@ -10,7 +10,8 @@ under the profile override when it declares none, and retains the raw trace besi
   profiles/<profile>/reference/<case-id>.effect.sexp    what ran: the binary, the guest and both configurations, by digest (schema/config-effect.sexp)
 
 The record carries no verdict. The policy review re-derives the first difference offline from the retained trace and the case's own
-baseline expectation, on every read. Existing names refuse reuse, so this measures exactly once, like a capture. It needs the untracked
+baseline expectation, on every read. Existing names refuse reuse, and so does the case's outcome record (scripts/case_outcome.py), so
+this measures exactly once, like a capture, even where the retained bytes are absent. It needs the untracked
 reference binary; it grants no credit. A run that does not differ retains nothing: that configuration has no observed effect here.
 
   python3 -B scripts/measure_config_effect.py --case rv64gc-csr-set-v4
@@ -31,6 +32,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+import case_outcome as Outcome  # noqa: E402
 import dossier_sexp as D  # noqa: E402
 import prepare_div_inputs as Prep  # noqa: E402
 import records_sexp as R  # noqa: E402
@@ -83,6 +85,8 @@ def measure(root: Path, case_id: str, binary: Path) -> tuple[int, str]:
     record_path, trace_path = effect_paths(root, case_id)
     if record_path.exists() or trace_path.exists():
         return 2, f"REFUSED: {case_id}'s configuration effect is already retained; existing names refuse reuse"
+    if Outcome.recorded(root, case_id):
+        return 2, f"REFUSED: {case_id} holds an outcome record: it was captured, and a capture is never rerun"
     guest, case_config = case_dir / "guest.elf", case_dir / "reference-config.json"
     expected = D.load_expectations(case_dir / "baseline.expected.sexp")
     try:

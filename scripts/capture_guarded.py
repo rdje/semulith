@@ -10,7 +10,8 @@ under `target/` until P4-SYSTEM.14 a50-c2 (docs/decisions/decision_capture-guard
 - before each case the 1-minute load is below LOAD_LIMIT and SPAWNS children spawn and reap the collector's way, for at
   most HOLD_SECONDS, after which it stops with nothing spent;
 - the tree is judged again after any hold, and the case's preflight must be ready;
-- a case already holding verification.json is skipped and never run again;
+- a case holding an outcome record (scripts/case_outcome.py) or verification.json is skipped and never run again: the
+  record marks it captured even where its bytes are absent;
 - the first non-zero capture stops the run, and nothing is retried.
 
 `--check` runs every guard but the host's and captures nothing.
@@ -31,6 +32,7 @@ import sys
 import time
 from typing import Callable, Sequence
 
+import case_outcome as Outcome
 import sexp as S
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -158,6 +160,9 @@ def run(root: Path, cases: Sequence[str], commit: str, out: Path, log: Log, *, c
         log(f"refused: {refused}")
         return 3
     for case in cases:
+        if Outcome.recorded(root, case):
+            log(f"{case}: already captured, its outcome record says; never run again")
+            continue
         if (root / "evidence" / case / "verification.json").exists():
             log(f"{case}: already captured; never run again")
             continue

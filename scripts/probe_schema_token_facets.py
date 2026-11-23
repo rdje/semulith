@@ -23,8 +23,8 @@ ROOT = Path(__file__).resolve().parent.parent
 FROZEN = ROOT / 'scripts/fixtures/record-schema'
 FROZEN_FACETS = 38  # one per token language at the freeze; a later language joins TOKENS and the real inventory only
 # What the real tree states. A new or lost facet moves these two and nothing else.
-LIVE_SCHEMAS = 33  # schema/identity.sexp (P4-SYSTEM.20 slice a); schema/alternative.sexp (P4-SYSTEM.14 a50-1); schema/credits.sexp (a42ay); schema/workload.sexp (P4-SYSTEM.15 slice f); schema/matched-case.sexp (P4-SYSTEM.14 a44-2a); schema/overlay.sexp (a43b-3c, no anchored pattern); schema/config-effect.sexp (a43b-3f); schema/dispositions.sexp (a51-7)
-LIVE_FACETS = 159  # +2: an external row's required suites and an exclusion's path (P4-SYSTEM.21 slice b); +2: an identity's unit and version (P4-SYSTEM.20 slice a); +2: a recorded row's covers (P4-SYSTEM.18 slice a); +10: a selection's record and its credit (a51-11); +21: matched-case.sexp's facets (a44-2a); +5: its control id and second-method forms (a43b-2b); +6: config-effect.sexp's case id and five digests (a43b-3f); +8: dispositions.sexp's two and config-effect.sexp's walk_trace's six (a51-7)
+LIVE_SCHEMAS = 34  # schema/case-outcome.sexp (GEN-UNTRACK.3 slice a); schema/identity.sexp (P4-SYSTEM.20 slice a); schema/alternative.sexp (P4-SYSTEM.14 a50-1); schema/credits.sexp (a42ay); schema/workload.sexp (P4-SYSTEM.15 slice f); schema/matched-case.sexp (P4-SYSTEM.14 a44-2a); schema/overlay.sexp (a43b-3c, no anchored pattern); schema/config-effect.sexp (a43b-3f); schema/dispositions.sexp (a51-7)
+LIVE_FACETS = 170  # +11: case-outcome.sexp's case, profile, date, commit, two dispositions, two verdicts, a needed pin, a path and a digest (GEN-UNTRACK.3 slice a); +2: an external row's required suites and an exclusion's path (P4-SYSTEM.21 slice b); +2: an identity's unit and version (P4-SYSTEM.20 slice a); +2: a recorded row's covers (P4-SYSTEM.18 slice a); +10: a selection's record and its credit (a51-11); +21: matched-case.sexp's facets (a44-2a); +5: its control id and second-method forms (a43b-2b); +6: config-effect.sexp's case id and five digests (a43b-3f); +8: dispositions.sexp's two and config-effect.sexp's walk_trace's six (a51-7)
 BOUNDARY_BREAKERS = (lambda v: v + '\n', lambda v: '\n' + v, lambda v: v + '\r\n', lambda v: v + '\n\n', lambda v: v + '\x00', lambda v: v + '\t')
 # Named valid tokens, independent of anchor implementation. A new token language
 # needs a reviewed example here; silently skipping an unknown pattern is forbidden.
@@ -34,6 +34,7 @@ TOKENS = {
     r'^[A-Z][A-Za-z]*-[a-z0-9.]+-[0-9]+\.S': 'Zaamo-amoadd.d-00.S',  # act4.sexp: <Suite>-<mnemonic>-<nn>.S since P4-SYSTEM.15 slice b
     r'^wl-[a-z]+\.c': 'wl-integer.c',  # workload.sexp: a tracked workload source, P4-SYSTEM.15 slice f
     r'^[0-9a-f]{64}': 'a' * 64,
+    r'^[0-9a-f]{40}': '4af5a68bbec9f1bf0922ec3787f829e029c15f29',  # case-outcome.sexp: a capture's declaration commit (GEN-UNTRACK.3 a)
     r'^0x[0-9a-f]{1,4}(_[0-9a-f]{4})*': '0x8000_0000',
     r'^OB-[A-Z0-9-]+': 'OB-EXAMPLE',
     r'^D-[A-Z0-9-]+': 'D-EXAMPLE',

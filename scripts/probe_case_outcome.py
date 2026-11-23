@@ -1,0 +1,325 @@
+#!/usr/bin/env python3
+"""Controls for the case outcome record (`case_outcome.py`, GEN-UNTRACK.3 slice a), and its real-tree check.
+
+Each control builds a stand-in case in scratch from tracked sources alone: no evidence byte is copied
+(decision_captured-evidence-stays-local.md, point 4). The stand-in's baseline expectation is the tracked canonical one
+beside its guest source, its configuration-effect trace is synthesized from that expectation with one value changed,
+and its page-table traces are the walk controls' synthetic pair; every other produced file is stand-in bytes, with a
+receipt in the shape `retain_div_capture.py` writes. Replay is a stand-in too, since the measured one runs this
+checkout's tools on this checkout only.
+
+`--mutation <seam>` replaces one load-bearing predicate of the tool for the synthetic controls; at least one must then
+fail. The real-tree test runs the live, unmutated tool over every case of this checkout, so it judges the same on a
+host that holds the captured bytes and on one that does not: there, every recorded file reads `unavailable`, never a
+finding. It prints the real tree's summary line before the tally.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import types
+import unittest
+
+import capture_div as A
+import case_outcome as Live
+import dossier_sexp as D
+import probe_walk_trace as WalkControls
+import retain_div_capture as T
+
+ROOT = Path(__file__).resolve().parent.parent
+TOOL = ROOT / "scripts/case_outcome.py"
+CASE = "rv64gc-stand-in-v1"
+PROFILE = "rv64gc-lab-v0"
+EXPECTATION = ROOT / "profiles/rv64gc-lab-v0/guests/alu-imm-forms.expected.sexp"  # tracked; prepared inputs copy it
+EFFECT_STEP = 1  # the synthesized effect trace differs from the expectation here
+COMMIT = "4af5a68bbec9f1bf0922ec3787f829e029c15f29"
+M = Live
+MUTATIONS = {
+    "write-once": ('    _require(not recorded(root, case_id), f"{case_id}: already holds an outcome record; it is written once")\n', ""),
+    "exclusive": ('with target.open("x", encoding="utf-8") as stream:', 'with target.open("w", encoding="utf-8") as stream:'),
+    "write-unowned": ("    _require(not unowned, ", "    _require(True, "),
+    "complete": ('            _require(all(present), f"{item.case_id}: its {name} files', '            _require(True, f"{item.case_id}: its {name} files'),
+    "partial-reference": ("_require(all(present) or not any(present), ", "_require(True, "),
+    "symlink": ('    _require(not target.is_symlink(), f"{path}: a symlink', '    _require(True, f"{path}: a symlink'),
+    "absent-unavailable": ("        if not _present(root, path):\n            report.unavailable += 1\n            continue\n", ""),
+    "digest": ('        if (digest, size) != (entry["sha256"], entry["byte_size"]):\n', "        if False:\n"),
+    "unrecorded-capture": ("        if captured:\n", "        if False:\n"),
+    "unlisted": ('                        for path in _beside(root, item) if path not in listed]\n', "                        for path in ()]\n"),
+    "structure": ("    report.findings += _structure(record, item)\n", ""),
+    "receipt-rederive": ("                if derived[name] != record[name]:\n", "                if False:\n"),
+    "effect-rederive": ('            if derive_effect(root, item) != record["config_effect"]:\n', "            if False:\n"),
+    "walk-rederive": ('            if derive_walk(root, item) != record["walk_comparison"]:\n', "            if False:\n"),
+}
+
+
+def stand_in_replay(calls=None, during=None):
+    """Prepared and declared files offline, the rest needing the reference binary; records each call, may act during it."""
+    def replay(root, item, classes):
+        if calls is not None:
+            calls.append(item.case_id)
+        if during is not None:
+            during()
+        needs = dict(observed="reference-binary", result="reference-binary", effect="reference-binary", walk="reference-binary")
+        return {path: needs.get(name, "offline") for name in classes for path in item.paths[name]}
+    return replay
+
+
+def effect_trace(*, change_step=EFFECT_STEP) -> str:
+    """A Sail-format trace of the tracked expectation, one value at `change_step` changed: a configuration with an effect."""
+    expected = D.load_expectations(EXPECTATION)
+    lines = []
+    for step in expected["step"]:
+        lines.append(f"[{step['n']}] [M]: 0x{0x80000000 + 4 * step['n']:016x} (0x00000013) {step['insn']}")
+        for register, value in step["writes"].items():
+            number = int(value, 16) ^ (1 if step["n"] == change_step else 0)
+            lines.append(f"{register} <- 0x{number:016x}")
+    return "\n".join(lines) + "\n"
+
+
+def receipt(case: str, *, legacy: bool = False, verdicts=("AGREE", "AGREE", "DIVERGE")) -> dict:
+    """A receipt in the shape retain_div_capture.receipt writes; `legacy` is the first capture's hand-written shape."""
+    return dict(format_version=Live.RECEIPT_FORMAT, case_id=case, profile_id=PROFILE, source_declaration_commit=COMMIT,
+                disposition="pending", complete_canonical_capture=True, qualification=False,
+                comparison=dict(disposition="satisfied", runs=[dict(run_kind=kind, comparison=dict(verdict=verdict))
+                                                               for kind, verdict in zip(Live.RUN_KINDS, verdicts)]),
+                runs=[dict(kind="recorded" if legacy else kind, process="recorded", pid=100 + index, exit=0)
+                      for index, kind in enumerate(Live.RUN_KINDS)])
+
+
+class OutcomeTests(unittest.TestCase):
+    def setUp(self):
+        scratch = ROOT / "target" / "tmp"
+        scratch.mkdir(parents=True, exist_ok=True)
+        self.td = tempfile.TemporaryDirectory(dir=scratch)
+        self.root = Path(self.td.name).resolve()
+        (self.root / "schema").mkdir()
+        shutil.copy(ROOT / Live.SCHEMA, self.root / Live.SCHEMA)
+        self.case = self.root / "evidence" / CASE
+        self.reference = self.root / "profiles" / PROFILE / "reference"
+        self.reference.mkdir(parents=True)
+
+    def tearDown(self):
+        self.td.cleanup()
+
+    def build(self, *, effect=False, walk=False, captured=True, legacy=False):
+        """A stand-in case: its declaration, the four prepared inputs, the three declarations and, when captured, the rest."""
+        self.case.mkdir(parents=True)
+        prepared = ("guest.elf", "reference-config.json", "baseline.expected.sexp", "control.expected.sexp")
+        (self.case / "case.sexp").write_text(f'(case (id "{CASE}") (profile_id "{PROFILE}")'
+                                             + "".join(f' (prepared (name "{name}"))' for name in prepared) + ")\n")
+        (self.case / "guest.elf").write_bytes(b"\x7fELF stand-in guest")
+        (self.case / "reference-config.json").write_text("{}\n")
+        shutil.copy(EXPECTATION, self.case / "baseline.expected.sexp")
+        (self.case / "control.expected.sexp").write_text(";; stand-in control expectation\n")
+        for name in Live.DECLARED:
+            (self.case / name).write_text(f";; stand-in {name}\n")
+        if not captured:
+            return
+        for name in Live.OBSERVED:
+            (self.case / name).write_text(f"stand-in {name}\n")
+        (self.case / "measured-experiment.sexp").write_text(";; stand-in measured record\n")
+        (self.case / "verification.json").write_text(json.dumps(receipt(CASE, legacy=legacy), indent=2) + "\n")
+        if effect:
+            (self.reference / f"{CASE}.effect.sexp").write_text(";; stand-in effect record\n")
+            (self.reference / f"{CASE}.effect.trace").write_text(effect_trace())
+        if walk:
+            (self.reference / f"{CASE}.walk.sexp").write_text(";; stand-in walk record\n")
+            (self.reference / f"{CASE}.walk.trace").write_text(WalkControls.TWO)
+            (self.reference / f"{CASE}.walk.lab").write_text(WalkControls.OURS)
+
+    def write(self, **kwargs):
+        kwargs.setdefault("replay", stand_in_replay())
+        return M.write(self.root, CASE, "2026-11-23", **kwargs)
+
+    def check(self):
+        return M.check_case(self.root, CASE)
+
+    def record(self) -> Path:
+        return self.case / Live.RECORD
+
+    def edit_record(self, before: str, after: str):
+        text = self.record().read_text()
+        self.assertEqual(text.count(before), 1, before)
+        self.record().write_text(text.replace(before, after))
+
+    def produced(self):
+        """Every produced file and reference capture of the stand-in: what a clone without the bytes lacks."""
+        return [path for path in sorted(self.case.iterdir()) if path.name not in ("case.sexp", Live.RECORD)] + sorted(self.reference.iterdir())
+
+    def test_a_complete_capture_writes_a_record_that_checks_current(self):
+        self.build()
+        text = self.write()
+        self.assertIn('(run (kind control) (exit 0) (verdict "DIVERGE"))', text)
+        self.assertIn(f'(declaration_commit "{COMMIT}")', text)
+        report = self.check()
+        self.assertEqual((report.state, report.findings, report.current, report.unavailable), ("recorded", [], 21, 0))
+
+    def test_effect_and_walk_captures_are_recorded_with_their_outcomes(self):
+        self.build(effect=True, walk=True)
+        text = self.write()
+        self.assertIn(f'(config_effect (verdict "DIVERGE") (first_step {EFFECT_STEP})', text)
+        self.assertIn("(walk_comparison (held yes)", text)
+        self.assertIn(f'(path "profiles/{PROFILE}/reference/{CASE}.walk.lab")', text)
+        report = self.check()
+        self.assertEqual((report.findings, report.current), ([], 26))
+
+    def test_the_first_captures_receipt_shape_reads(self):
+        self.build(legacy=True)
+        self.assertIn('(run (kind baseline) (exit 0) (verdict "AGREE"))', self.write())
+        self.assertEqual(self.check().findings, [])
+
+    def test_a_second_write_refuses_before_measuring_anything(self):
+        self.build()
+        first = self.write()
+        calls = []
+        with self.assertRaises(M.OutcomeRefused):
+            self.write(replay=stand_in_replay(calls))
+        self.assertEqual(calls, [], "a recorded case is refused before its replay is measured")
+        self.assertEqual(self.record().read_text(), first)
+
+    def test_a_record_appearing_during_the_write_is_kept(self):
+        self.build()
+        def appear():
+            self.record().write_text(";; another writer's record\n")
+        with self.assertRaises(M.OutcomeRefused):
+            self.write(replay=stand_in_replay(during=appear))
+        self.assertEqual(self.record().read_text(), ";; another writer's record\n")
+
+    def test_an_incomplete_capture_is_refused(self):
+        self.build()
+        (self.case / "repeat.trace").unlink()
+        with self.assertRaisesRegex(M.OutcomeRefused, "observed files are not all present: the capture is incomplete"):
+            self.write()
+        self.assertFalse(self.record().exists())
+
+    def test_a_partial_reference_capture_is_refused(self):
+        self.build(effect=True)
+        (self.reference / f"{CASE}.effect.sexp").unlink()
+        with self.assertRaisesRegex(M.OutcomeRefused, "its effect capture is partial"):
+            self.write()
+        self.assertFalse(self.record().exists())
+
+    def test_a_file_no_class_owns_refuses_the_write(self):
+        self.build()
+        (self.case / "notes.txt").write_text("unowned\n")
+        with self.assertRaises(M.OutcomeRefused):
+            self.write()
+        self.assertFalse(self.record().exists())
+
+    def test_absent_bytes_read_unavailable_never_a_finding(self):
+        self.build(effect=True, walk=True)
+        self.write()
+        for path in self.produced():
+            path.unlink()
+        report = self.check()
+        self.assertEqual((report.state, report.findings, report.current, report.unavailable), ("recorded", [], 0, 26))
+
+    def test_a_differing_byte_is_a_finding(self):
+        self.build()
+        self.write()
+        with (self.case / "baseline.stdout").open("a") as stream:
+            stream.write("x")
+        self.assertIn("baseline.stdout: SHA256 or size differs", " ".join(self.check().findings))
+
+    def test_a_symlink_is_a_finding(self):
+        self.build()
+        self.write()
+        target = self.case / "baseline.stderr"
+        copy = self.root / "elsewhere.stderr"
+        shutil.copy(target, copy)
+        target.unlink()
+        target.symlink_to(copy)
+        self.assertIn("a symlink", " ".join(self.check().findings))
+
+    def test_a_capture_without_a_record_is_a_finding(self):
+        self.build()
+        report = self.check()
+        self.assertEqual(report.state, "empty")
+        self.assertIn("captured with no outcome record", " ".join(report.findings))
+
+    def test_a_declared_case_without_a_capture_is_no_finding(self):
+        self.build(captured=False)
+        report = self.check()
+        self.assertEqual((report.state, report.findings), ("declared", []))
+
+    def test_a_file_beside_a_record_that_it_does_not_list_is_a_finding(self):
+        self.build()
+        self.write()
+        (self.reference / f"{CASE}.effect.trace").write_text(effect_trace())
+        self.assertIn("the record does not list it", " ".join(self.check().findings))
+
+    def test_a_record_missing_a_file_line_is_a_finding(self):
+        self.build(effect=True)  # 23 files: one line fewer still meets the schema's 21
+        text = self.write()
+        line = next(line for line in text.splitlines() if f"{CASE}.effect.sexp" in line)
+        self.record().write_text(text.replace(line + "\n", ""))
+        self.assertIn(f"missing profiles/{PROFILE}/reference/{CASE}.effect.sexp", " ".join(self.check().findings))
+
+    def test_a_replay_its_inputs_do_not_allow_is_a_finding(self):
+        self.build()
+        self.write()
+        text = self.record().read_text()
+        line = next(line for line in text.splitlines() if "control.trace" in line)
+        self.record().write_text(text.replace(line, line.replace("(replay reference-binary)", "(replay offline)")))
+        self.assertIn("control.trace replays offline", " ".join(self.check().findings))
+
+    def test_a_changed_verdict_does_not_re_derive_while_its_receipt_is_present(self):
+        self.build()
+        self.write()
+        self.edit_record('(kind control) (exit 0) (verdict "DIVERGE")', '(kind control) (exit 0) (verdict "AGREE")')
+        self.assertIn("runs field does not re-derive", " ".join(self.check().findings))
+        (self.case / "verification.json").unlink()
+        self.assertEqual(self.check().findings, [], "without its receipt the verdict is unavailable, not a finding")
+
+    def test_a_changed_effect_outcome_does_not_re_derive(self):
+        self.build(effect=True)
+        self.write()
+        self.edit_record(f"(first_step {EFFECT_STEP})", f"(first_step {EFFECT_STEP + 1})")
+        self.assertIn("config_effect does not re-derive", " ".join(self.check().findings))
+
+    def test_a_changed_walk_outcome_does_not_re_derive(self):
+        self.build(walk=True)
+        self.write()
+        self.edit_record("(walk_comparison (held yes)", "(walk_comparison (held no)")
+        self.assertIn("walk_comparison does not re-derive", " ".join(self.check().findings))
+
+    def test_its_names_are_the_capture_tools_names(self):
+        self.assertEqual(Live.OBSERVED, T.observation_names())
+        self.assertEqual(Live.RESULT, T.RESULT_NAMES)
+        declaration = types.SimpleNamespace(planned_experiment=b"", dependencies=b"", authority_record=b"")
+        self.assertEqual(Live.DECLARED, tuple(name for name, _ in A.declaration_files(declaration)))
+
+    def test_the_real_tree(self):
+        """The live tool over this checkout: every record re-derives where its bytes are present; absence is no finding."""
+        reports, summary = Live.check(ROOT)
+        print(summary.replace("CASE-OUTCOME:", "CASE-OUTCOME real tree:"), file=sys.stderr)
+        self.assertEqual([finding for report in reports for finding in report.findings], [])
+
+
+def main():
+    global M
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--mutation", choices=sorted(MUTATIONS))
+    args = parser.parse_args()
+    if args.mutation:
+        source = TOOL.read_text()
+        before, after = MUTATIONS[args.mutation]
+        if source.count(before) != 1:
+            raise RuntimeError("mutation no longer selects exactly one guard: " + args.mutation)
+        module = types.ModuleType("mutated_case_outcome")
+        module.__file__ = str(TOOL)
+        sys.modules[module.__name__] = module
+        exec(compile(source.replace(before, after), str(TOOL), "exec"), module.__dict__)
+        M = module
+    result = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromTestCase(OutcomeTests))
+    print(f"CASE-OUTCOME-CONTROLS: {result.testsRun} tests / {len(result.failures)} failures / {len(result.errors)} errors; "
+          "stand-in cases built from tracked sources, no capture credit")
+    return 0 if result.wasSuccessful() else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

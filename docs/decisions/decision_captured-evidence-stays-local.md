@@ -30,6 +30,10 @@ answers: When the evidence captures stop being tracked, where do their bytes liv
 
 ## How to apply
 
-- A new capture writes its bytes under `evidence/<case>/` (ignored) and its outcome record (tracked) in the same unit.
+- A new capture writes its bytes under `evidence/<case>/` (ignored) and its outcome record (tracked) in the same unit. The record is
+  written last, once every capture of the case is on disk (its runs, its configuration effect, its page-table comparison): the
+  capture tools refuse a case that holds one, so a record closes its case. `python3 -B scripts/case_outcome.py --write --case <id>`
+  writes it once from the local bytes, measuring each file's replay; `--check` re-derives every record at every commit, through
+  PROFILE-CONSISTENCY (`GEN-UNTRACK.3` a, `SEMULITH-GU-0004`).
 - A reader of evidence handles absence explicitly: `unavailable`, with the outcome and the replay it needs.
 - Until any coordinated rewrite of published history, the last commit that tracked these files can restore a lost local copy. Nothing reads them from there.

@@ -14,7 +14,8 @@ The record carries no verdict: `compare` re-derives the result from the two trac
 same PTEs with the same values, each read is 8 bytes, each walk reads at most 3, and nothing writes a PTE that was read, from the
 first walk on. The order and the number of reads may differ, because TLB replacement is not architectural: measured on the corpus,
 23 of 30 translating guests read in the same order, and in the other 7 the reference walks again for a page the engine still holds.
-Existing names refuse reuse, so this measures exactly once, like a capture.
+Existing names refuse reuse, and so does the case's outcome record (scripts/case_outcome.py), so this measures exactly once, like a
+capture, even where the retained bytes are absent.
 
   python3 -B scripts/measure_walk_trace.py --case rv64gc-walk-implicit-v2
 
@@ -32,6 +33,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import case_outcome as Outcome  # noqa: E402
 import dossier_sexp as D  # noqa: E402
 import prepare_div_inputs as Prep  # noqa: E402
 import records_sexp as R  # noqa: E402
@@ -110,6 +112,8 @@ def measure(root: Path, case_id: str, binary: Path, engine=None) -> tuple[int, s
     paths = walk_paths(root, case_id)
     if any(path.exists() for path in paths):
         return 2, f"REFUSED: {case_id}'s walk trace is already retained; existing names refuse reuse"
+    if Outcome.recorded(root, case_id):
+        return 2, f"REFUSED: {case_id} holds an outcome record: it was captured, and a capture is never rerun"
     guest, config = case_dir / "guest.elf", case_dir / "reference-config.json"
     expected = D.load_expectations(case_dir / "baseline.expected.sexp")
     instructions = expected["instructions"]

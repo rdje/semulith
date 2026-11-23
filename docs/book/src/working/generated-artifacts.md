@@ -81,12 +81,91 @@ predecessor is also refused, whether staged or anywhere in the ledger's committe
 check's limit: it sees only declared destinations. A generated class nobody has declared stays
 invisible until its leaf declares it (`GEN-UNTRACK.8` to `.10`).
 
+## The outcome records
+
+Each captured case now holds a tracked concise outcome, `evidence/<case>/outcome.sexp`
+(`schema/case-outcome.sexp`). It is what the repository keeps once the capture's bytes stop being
+tracked. All 44 cases have one, written on 2026-11-23 (`GEN-UNTRACK.3` slice a). A record holds:
+
+- the receipt's own words: the capture's disposition, that it was complete, the comparison's
+  disposition, and the qualification it did not grant;
+- each run's process exit and verdict;
+- where the case has one, the configuration effect re-derived from its trace (verdict and first
+  differing step) and the page-table comparison (whether it held, and why);
+- for each class of file, the command that produced it and what a replay needs;
+- for each file, its path, size, digest, and its replay.
+
+This is an excerpt of `evidence/rv64gc-sv39-v2/outcome.sexp`, with the digests shortened here:
+
+```text
+(outcome (case_id "rv64gc-sv39-v2") (profile_id "rv64gc-lab-v0") (written "2026-11-23") (declaration_commit "8a50b9c566be47bd697e1969fa53ebf76d2d981b")
+  (capture (disposition "pending") (complete yes) (comparison "satisfied") (qualification no))
+  (run (kind baseline) (exit 0) (verdict "AGREE"))
+  (run (kind repeat) (exit 0) (verdict "AGREE"))
+  (run (kind control) (exit 0) (verdict "DIVERGE"))
+  (config_effect (verdict "DIVERGE") (first_step 17) (detail "step 17 (csrrs x5, satp, x0): Sail {'x5': 10376293541462147075}, expectations {'x5': 0}"))
+  (class (name prepared) (command "python3 -B scripts/prepare_div_inputs.py --case rv64gc-sv39-v2 --write"))
+  (class (name observed) (command "python3 -B scripts/capture_guarded.py --case rv64gc-sv39-v2 --declaration-commit 8a50b9c5…") (needs "profiles/rv64gc-lab-v0/references.sexp"))
+  (file (class prepared) (path "evidence/rv64gc-sv39-v2/guest.elf") (byte_size 4848) (sha256 "ee1ee892…") (replay offline))
+  (file (class observed) (path "evidence/rv64gc-sv39-v2/baseline.trace") (byte_size 11144) (sha256 "cc0651f7…") (replay reference-binary))
+  …)
+```
+
+A file's replay was measured when its record was written, not assumed:
+
+| Replay | Meaning | Files |
+| --- | --- | --- |
+| `offline` | its class's command reproduced it byte for byte from tracked sources | 42 cases' 7 prepared inputs and declarations, and 3 prepared inputs in each legacy case |
+| `reference-binary` | its class's command needs the pinned Sail binary, so it was not run | 42 cases' observations and results, and every effect and walk capture |
+| `unavailable` | its command does not reproduce it, or refuses | the two legacy cases' (`rv64gc-signed-div-truncation-v2`, `rv64gc-m-forms-v3`) `reference-config.json`, declarations, observations and results |
+
+The check re-derives every record at every commit (PROFILE-CONSISTENCY runs it through
+`scripts/probe_case_outcome.py`). Where a file's bytes are present, its size and digest must match,
+and the record's verdicts must re-derive from the receipt and the traces. Where they are absent, the
+file reads `unavailable`. That is never a finding:
+
+```sh
+python3 -B scripts/case_outcome.py --check
+```
+
+```text
+CASE-OUTCOME: 44 record(s): 951 file(s) current, 0 unavailable; 0 declared case(s) not captured; 0 finding(s)
+```
+
+The same records, checked in a copy that holds only the case declarations and the records, as a
+fresh clone will once slice e untracks the bytes:
+
+```text
+CASE-OUTCOME: 44 record(s): 0 file(s) current, 951 unavailable; 0 declared case(s) not captured; 0 finding(s)
+```
+
+A capture with no record is a finding. So are a file the record does not list, a byte that differs,
+a symlink, and a verdict that no longer re-derives.
+
+A record also marks its case as captured. `retain_div_capture.py`, `capture_guarded.py`,
+`measure_config_effect.py` and `measure_walk_trace.py` refuse a case that holds one, whether or not
+its bytes are present. So "never rerun a capture" still holds on a fresh clone:
+
+```text
+$ python3 -B scripts/retain_div_capture.py --case rv64gc-sv39-v2 --declaration-commit 8a50b9c5… --preflight-only
+{"disposition": "refused", "case_id": "rv64gc-sv39-v2", "reason": "the case holds an outcome record: it was captured, and a capture is never rerun"}
+```
+
+A record therefore closes its case, so it is written last. Once the case's run, configuration
+effect and page-table comparison are on disk, `python3 -B scripts/case_outcome.py --write --case
+<id>` writes the record once, in the same unit. The 23rd file per case means the evidence family's
+cap of 1101 files now holds 47 cases, not 50. Slice e re-derives that cap.
+
+What is not done yet: the credits, the gate reports and nine probes still read the captured bytes
+(slices b and c), two CLI tests still read a captured guest (slice d), and the bytes are still
+tracked (slice e).
+
 ## What changes for a reader
 
 - **Evidence.** The capture bytes stay where they are, ignored, because the credits pin those exact
-  paths and their readers refuse links and other volumes. Each case gains a tracked outcome record
-  (`evidence/<case>/outcome.sexp`): each run's verdict, each file's digest, the command that
-  regenerates it, and whether replay is possible. A host without the bytes, such as a fresh clone or
+  paths and their readers refuse links and other volumes. Each case has a tracked outcome record
+  (`evidence/<case>/outcome.sexp`, above): each run's verdict, each file's digest, the command that
+  produced it, and whether replay is possible. A host without the bytes, such as a fresh clone or
   hosted CI, reads a credit as "unavailable here", never as current and never as lapsed. Observations
   and results came from live runs of a pinned macOS Sail simulator and are not byte-reproducible.
   So version 1's 42 case credits were verified on the host that captured them, and a fresh clone

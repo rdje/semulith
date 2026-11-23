@@ -27,6 +27,7 @@ MUTATIONS = {
     "per-walk": ("    if max(walks) > LEVELS:\n", "    if False:\n"),
     "written": ("    if written:\n", "    if False:\n"),
     "reuse": ("    if any(path.exists() for path in paths):\n", "    if False:\n"),
+    "recorded": ("    if Outcome.recorded(root, case_id):\n", "    if False:\n"),  # GEN-UNTRACK.3 a: the never-rerun guard
     "reference-failed": ("        if process.returncode != 0 or not trace.is_file():\n", "        if not trace.is_file():\n"),
     "engine-failed": ("    if done.returncode != 0:\n", "    if False:\n"),
     "trace-bound": ("    if len(reference) > TRACE_BYTES or len(lab) > TRACE_BYTES:\n", "    if False:\n"),
@@ -139,6 +140,14 @@ class MeasureTests(unittest.TestCase):
         code, detail = M.measure(self.root, CASE, self.reference(), self.engine())
         self.assertEqual(code, 2)
         self.assertIn("refuse reuse", detail)
+
+    def test_an_outcome_record_refuses_with_its_bytes_absent(self):
+        """A recorded case was captured: on a clone without its retained bytes, it is still never measured again."""
+        (self.root / "evidence" / CASE / "outcome.sexp").write_text("(outcome)\n")
+        code, detail = M.measure(self.root, CASE, self.reference(), self.engine())
+        self.assertEqual(code, 2, detail)
+        self.assertIn("outcome record", detail)
+        self.assertEqual(self.retained(), [False, False, False])
 
     def test_a_failed_reference_retains_nothing(self):
         code, detail = M.measure(self.root, CASE, self.reference(exit_code=1, stderr="note\nconfig rejected\n"), self.engine())

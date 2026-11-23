@@ -97,7 +97,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   promotion: declined (the decision record and the doctrine row carry it).
 
 - ID: `GEN-UNTRACK.3` — **evidence and reference captures leave tracking (brief first)**
-  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slices a to e follow, `.4` before e)
+  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b to e follow, `.4` before e)
   Goal: the 924 produced files under `evidence/` (prepared inputs, declarations, observations,
   results) and the 27 reference captures under `profiles/rv64gc-lab-v0/reference/` move to ignored
   on-volume storage. Credits and gate verdicts re-rest on tracked concise outcomes (digests,
@@ -156,6 +156,38 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   6. The claim scope says what holds: version 1's 42 case credits were verified on the host that
      captured them, and a fresh clone verifies their outcome records and declarations, not their
      captures. The structural remedy, captures that CI can replay, is recorded for its own tree.
+
+  Slice a (`SEMULITH-GU-0004`, evidence `target/gen-untrack/gu0004`). Measured at `92885fbd` (`replay.txt`): 42
+  cases regenerate their four prepared inputs and three declarations byte for byte offline; the two legacy cases differ
+  only in `reference-config.json` and their declarations are refused, so replay is recorded per file, not per class.
+  Deliverables: `schema/case-outcome.sexp`; `scripts/case_outcome.py`, whose `--write` derives a record once from the
+  local bytes (each file's replay measured, not assumed) and creates it exclusively, and whose `--check` re-derives each
+  record where its bytes are present, reads absence as `unavailable`, and refuses a capture with no record, an unlisted
+  output and a differing byte; the 44 records; `!/evidence/*/outcome.sexp`; the never-rerun guard in
+  `retain_div_capture.py` (its preflight refuses a recorded case), `capture_guarded.py` (skips one),
+  `measure_config_effect.py` and `measure_walk_trace.py` (refuse a capture the record names); `probe_case_outcome.py` in
+  PROFILE-CONSISTENCY, whose real-tree arm runs `--check` at every commit; a control and a RED arm per guard.
+
+
+  Result (`2026-11-23`, `SEMULITH-GU-0004`): the 44 records are written (`write.txt`): 951 files, 300 `offline`, 615
+  `reference-binary`, 36 `unavailable` (the two legacy cases' configuration, declarations, observations and results).
+  `--check` reads 951 current, 0 findings; `--check --replay` re-measures every replay identically; a copy holding only the
+  declarations and records reads 951 `unavailable`, 0 findings (`fresh-clone-check.txt`). The record carries the
+  re-derived configuration effect (12 cases) and page-table comparison (1), since neither can be re-derived once the
+  bytes are gone. The never-rerun guard keys on the record's existence, as the decision words it, so a record is written
+  last, after every capture of its case; the decision says so now. Found on the way: the first capture's hand-written
+  receipt names each run `recorded`, where later receipts name the kind, so kinds and verdicts are read from the
+  comparison and exits by position (`retain_div_capture.receipt` pairs them so); the first probe run found `--check`
+  blind to a reference capture added after a record (it compared against every path a class could own, not the
+  record's list), fixed before landing; two seams did not discriminate until their controls asserted the refusal's
+  reason. A 23rd slot per case stopped `probe_div_capture_inputs.py`'s census (76 errors, "undeclared retained case
+  member"); the census declares it, and the family cap of 1101 files now holds 47 cases, not 50 (a 48th needs 1105). No
+  unit before slice e adds a case; e re-derives the family (`decision_evidence-family-two-cases.md` addendum). The
+  README's "1013 present", the census's defect, is now exactly true (1 + 44 x 23); e still rewrites the README. The
+  pre-chain gate (`profile-consistency.log`) refused once: `probe_div_method.py` counts the retained case's directory into
+  its runtime population (106, now 107: "retained method runtime population changed", all 32 DIV-METHOD arms). The record
+  is read by no step of the method, so the runtime leaves it out; 22 tests green and 15 seams at their tuples, both modes.
+  promotion: declined (the decision record carries the rule; the record schema and tool row carry the rest).
 
   Slices: **a**, the outcome records, the negation and the never-rerun guard; **b**, the credit path and
   the reports read absence as `unavailable`, with RED controls on a scratch copy without the bytes;
@@ -216,7 +248,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.3` | `active` | slice a next: the outcome records, the negation and the never-rerun guard (brief done) |
+| 1 | `GEN-UNTRACK.3` | `active` | slice b next: the credit path and the reports read absence as `unavailable` (slice a done) |
 | 2 | `GEN-UNTRACK.4` | `pending` | then the generated book and report pages |
 
 ## Decisions
@@ -232,6 +264,28 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.3 slice a)
+
+- [x] **REPRODUCE / ISSUE** — at `92885fbd`, `python3 -B scripts/case_outcome.py --check` (the new tool, before any record)
+  → `44 finding(s)`, each `captured with no outcome record`: no tracked trace of any capture would survive untracking,
+  and `retain_div_capture.py --preflight-only` on a case without its outputs would capture it again.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `retain_div_capture.py` preflight refused only on present outputs
+  (`grep -n "outputs already exist" scripts/retain_div_capture.py`), `capture_guarded.py` skipped only on a present
+  `verification.json`, and the measure tools only on existing names: "captured" was the bytes' presence, which slice e
+  removes; no tracked record held a capture's verdicts or digests.
+- [x] **FIX** — `schema/case-outcome.sexp`, `scripts/case_outcome.py`, 44 records, `!/evidence/*/outcome.sexp`, the guard
+  in the four capture tools, the input probe's census slot, `probe_case_outcome.py` and four probes' controls.
+- [x] **ADDRESSED (verified)** — `--check` → `44 record(s): 951 file(s) current, 0 unavailable; … 0 finding(s)`; the
+  fresh-clone copy → `0 file(s) current, 951 unavailable; … 0 finding(s)`; preflight on `rv64gc-sv39-v2` → `refused`,
+  `the case holds an outcome record` (rc=1); `CASE-OUTCOME-CONTROLS: 21 tests / 0 failures / 0 errors`, each of 14 seams
+  RED in both modes (`arms-case-outcome.txt`).
+- [x] **NO REGRESSION** — every existing seam of the four guard probes keeps its pinned tuple, normal and `-O`
+  (`arms-existing.txt`, `arms-retention.txt`); `DIV-CAPTURE-INPUTS: 80 tests / 0 failures / 0 errors`, its layout seam
+  `80 / 6`; `DIV-METHOD: 22 tests / 0 failures / 0 errors`, 15 seams at their tuples; `TOKEN-FACETS: ok (170 … 34 schema(s))`; README-ROUTES rc=0; DERIVED-COUNTS re-derived 1793 arms; the focused
+  set and the full gate in the chain.
+- [x] **LOCKSTEP** — book page section, book index, toolbox row, both decisions, `evidence/README.md`, the registry row, the
+  model book, `LIVE_STATUS.md` (1793 arms), `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.2)
 
@@ -281,4 +335,5 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 - `2026-11-23`: tree created on the director's rule of 2026-11-18; census 1,188 generated of 3,312
   tracked files. `.1` done (`SEMULITH-GU-0001`): the rule adopted, 1,055 paths declared and owned. `.2` done
   (`SEMULITH-GU-0002`): `GENERATED-UNTRACKED` registered; a forced addition is refused by name. `.3`
-  brief done (`SEMULITH-GU-0003`): the captures stay local, each case gains a tracked outcome record.
+  brief done (`SEMULITH-GU-0003`): the captures stay local, each case gains a tracked outcome record. `.3` slice a done
+  (`SEMULITH-GU-0004`): 44 outcome records, checked at every commit; a recorded case is never captured again.

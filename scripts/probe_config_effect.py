@@ -41,6 +41,7 @@ RETAINED = ((CASE, STEP, REGISTER, OBSERVED, EXPECTED),
             ("rv64gc-no-pmp-v2", 22, "x7", [], 66))
 MUTATIONS = {
     "reuse": ("if record_path.exists() or trace_path.exists():", "if False:"),
+    "recorded": ("    if Outcome.recorded(root, case_id):\n", "    if False:\n"),  # GEN-UNTRACK.3 a: the never-rerun guard
     "record-reuse": ("if record_path.exists() or trace_path.exists():", "if trace_path.exists():"),
     "own-config": ("if sha(alternative) == sha(case_config.read_bytes()):", "if False:"),
     "process-failed": ('if process.returncode != 0 or not trace.is_file():', "if not trace.is_file():"),
@@ -180,6 +181,16 @@ class EffectTests(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), b"retained")
                 self.assertFalse(self.ran.exists(), "nothing ran")
                 path.unlink()
+
+    def test_an_outcome_record_refuses_with_its_bytes_absent(self):
+        """A recorded case was captured: on a clone without its retained bytes, it is still never measured again."""
+        (self.case / "outcome.sexp").write_text("(outcome)\n")
+        self.differ()
+        code, detail = M.measure(self.root, CASE, self.binary())
+        self.assertEqual(code, 2, detail)
+        self.assertIn("outcome record", detail)
+        self.assertFalse(self.ran.exists(), "nothing ran")
+        self.assertEqual(self.retained(), [False, False])
 
     def test_a_case_without_its_own_configuration_refuses(self):
         (self.case / "reference-config.json").write_bytes(M.profile_config(self.root))

@@ -16,6 +16,7 @@ import unittest
 sys.dont_write_bytecode = True
 
 import capture_div as A
+import case_outcome as Outcome
 import probe_div_command as Command  # the synthetic reference and the manifest reading (a42as)
 import review_div_method as M
 
@@ -280,9 +281,12 @@ class MethodTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.case, cls.prefix = M.RETAINED_CASE_ID, A.prefix(M.RETAINED_CASE_ID)
+        # The case's outcome record (GEN-UNTRACK.3 a) is written after its capture and read by no step of the method,
+        # so it is no member of the method's runtime.
+        case_files = {p.relative_to(ROOT).as_posix() for p in (ROOT / cls.prefix).iterdir() if p.name != Outcome.RECORD}
         cls.paths = ({row["path"] for row in A.Review.review(cls.case)["files"]}
                      | {row[2] for row in A.prepared_inputs(cls.case)}
-                     | {p.relative_to(ROOT).as_posix() for p in (ROOT / cls.prefix).iterdir()}
+                     | case_files
                      | {"scripts/matched_gpr_adequacy.py", "scripts/review_div_method.py"})
         # 104 at a44-2a (+1: the case's declaration, evidence/<case>/case.sexp); 106 since a44-2b (+2: the
         # declaration's schema and scripts/matched_gpr_case.py, both review children now).
@@ -298,8 +302,7 @@ class MethodTests(unittest.TestCase):
         cls.template_directory = TemporaryDirectory(dir=base)
         cls.template = Path(cls.template_directory.name) / "runtime"
         # The capture's outputs: the case directory less its prepared inputs and its declaration (inputs both).
-        outputs = ({p.relative_to(ROOT).as_posix() for p in (ROOT / cls.prefix).iterdir()}
-                   - {row[2] for row in A.prepared_inputs(cls.case)} - {A.Case.case_path(cls.case)})
+        outputs = case_files - {row[2] for row in A.prepared_inputs(cls.case)} - {A.Case.case_path(cls.case)}
         for name in sorted(cls.paths - outputs):
             target = cls.template / name
             target.parent.mkdir(parents=True, exist_ok=True)

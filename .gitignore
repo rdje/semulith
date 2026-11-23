@@ -46,9 +46,11 @@ __pycache__/
 # generated. A path here that is still tracked is owned repair debt, one row per pattern in
 # doctrine/generated_repair_ledger.tsv with its count and owning GEN-UNTRACK leaf; the ledger only
 # shrinks. Never `git add -f` a path these rules ignore.
-# Evidence: every file in a case directory except its case.sexp (GEN-UNTRACK.3)
+# Evidence: every file in a case directory except its case.sexp and its outcome.sexp, the concise outcome that
+# stays tracked in place of the bytes (GEN-UNTRACK.3, decision_captured-evidence-stays-local.md)
 /evidence/*/*
 !/evidence/*/case.sexp
+!/evidence/*/outcome.sexp
 # Reference captures (GEN-UNTRACK.3)
 /profiles/*/reference/*.effect.*
 /profiles/*/reference/*.walk.*

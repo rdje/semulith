@@ -28,6 +28,7 @@ MUTATIONS = {
     "empty-manifest": ("        if not named:\n", "        if False:\n"),
     "own-gate": ("        if gate(root):\n", "        if False:\n"),
     "already": ('if (root / "evidence" / case / "verification.json").exists():', "if False:"),
+    "recorded": ("        if Outcome.recorded(root, case):\n", "        if False:\n"),  # GEN-UNTRACK.3 a
     "unfit-host": ("if not check_only and not host(log):", "if False:"),
     "judged-again": ("            require_fit_tree(root, cases, commit)\n            ready(root, case, commit)", "            ready(root, case, commit)"),
     "preflight": ("            ready(root, case, commit)\n", ""),
@@ -153,6 +154,12 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(self.run_guard(), 0)
         self.assertEqual(self.ran, ["c2"])
         self.assertEqual(self.lines[0], "c1: already captured; never run again")
+
+    def test_a_recorded_case_is_skipped_with_its_bytes_absent(self):
+        (self.root / "evidence/c1/outcome.sexp").write_text("(outcome)\n")
+        self.assertEqual(self.run_guard(), 0)
+        self.assertEqual(self.ran, ["c2"])
+        self.assertEqual(self.lines[0], "c1: already captured, its outcome record says; never run again")
 
     def test_the_first_nonzero_capture_stops_the_run(self):
         def fails(root, case, commit, out):

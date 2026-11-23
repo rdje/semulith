@@ -8443,9 +8443,10 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         if optimized {
             argv.insert(1, "-O".to_owned());
         }
-        tally.score(&format!("GREEN config effect {mode}"), prober.probe(repo, argv.clone()), 0, "CONFIG-EFFECT: 13 tests / 0 failures / 0 errors; synthetic configuration-effect controls, no capture credit");
+        tally.score(&format!("GREEN config effect {mode}"), prober.probe(repo, argv.clone()), 0, "CONFIG-EFFECT: 14 tests / 0 failures / 0 errors; synthetic configuration-effect controls, no capture credit");
         for (mutation, failures, errors) in [
             ("reuse", "0", "2"),
+            ("recorded", "1", "0"), // GEN-UNTRACK.3 a: an outcome record refuses, its bytes absent
             ("record-reuse", "1", "1"),
             ("own-config", "1", "0"),
             ("process-failed", "0", "1"),
@@ -8461,7 +8462,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         ] {
             let mut mutated = argv.clone();
             mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);
-            tally.score(&format!("RED config effect {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("CONFIG-EFFECT: 13 tests / {failures} failures / {errors} errors; synthetic configuration-effect controls, no capture credit"));
+            tally.score(&format!("RED config effect {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("CONFIG-EFFECT: 14 tests / {failures} failures / {errors} errors; synthetic configuration-effect controls, no capture credit"));
         }
     }
     // P4-SYSTEM.14 a50-c2: the procedure around a capture (scripts/capture_guarded.py), on stand-ins.
@@ -8473,7 +8474,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         if optimized {
             argv.insert(1, "-O".to_owned());
         }
-        tally.score(&format!("GREEN capture guard {mode}"), prober.probe(repo, argv.clone()), 0, "CAPTURE-GUARD: 22 tests / 0 failures / 0 errors; stand-in host and capture, no capture credit");
+        tally.score(&format!("GREEN capture guard {mode}"), prober.probe(repo, argv.clone()), 0, "CAPTURE-GUARD: 23 tests / 0 failures / 0 errors; stand-in host and capture, no capture credit");
         for (mutation, failures, errors) in [
             ("object-id", "1", "0"),
             ("ancestor", "1", "0"),
@@ -8483,6 +8484,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             ("empty-manifest", "1", "0"),
             ("own-gate", "1", "0"),
             ("already", "1", "0"),
+            ("recorded", "1", "0"), // GEN-UNTRACK.3 a
             ("unfit-host", "2", "0"),
             ("judged-again", "1", "0"),
             ("preflight", "1", "0"),
@@ -8495,7 +8497,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         ] {
             let mut mutated = argv.clone();
             mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);
-            tally.score(&format!("RED capture guard {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("CAPTURE-GUARD: 22 tests / {failures} failures / {errors} errors; stand-in host and capture, no capture credit"));
+            tally.score(&format!("RED capture guard {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("CAPTURE-GUARD: 23 tests / {failures} failures / {errors} errors; stand-in host and capture, no capture credit"));
         }
     }
     // P4-SYSTEM.14 a51-7: a case's page-table reads, on both producers (scripts/measure_walk_trace.py), on stand-ins.
@@ -8504,7 +8506,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         if optimized {
             argv.insert(1, "-O".to_owned());
         }
-        tally.score(&format!("GREEN walk trace {mode}"), prober.probe(repo, argv.clone()), 0, "WALK-TRACE: 15 tests / 0 failures / 0 errors; synthetic traces and stand-in binaries, no capture credit");
+        tally.score(&format!("GREEN walk trace {mode}"), prober.probe(repo, argv.clone()), 0, "WALK-TRACE: 16 tests / 0 failures / 0 errors; synthetic traces and stand-in binaries, no capture credit");
         for (mutation, failures, errors) in [
             ("no-walk", "1", "0"),
             ("different-ptes", "3", "0"),
@@ -8512,6 +8514,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             ("per-walk", "1", "0"),
             ("written", "1", "0"),
             ("reuse", "0", "1"),
+            ("recorded", "1", "0"), // GEN-UNTRACK.3 a
             ("reference-failed", "1", "0"),
             ("engine-failed", "1", "0"),
             ("trace-bound", "1", "0"),
@@ -8519,7 +8522,38 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         ] {
             let mut mutated = argv.clone();
             mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);
-            tally.score(&format!("RED walk trace {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("WALK-TRACE: 15 tests / {failures} failures / {errors} errors; synthetic traces and stand-in binaries, no capture credit"));
+            tally.score(&format!("RED walk trace {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("WALK-TRACE: 16 tests / {failures} failures / {errors} errors; synthetic traces and stand-in binaries, no capture credit"));
+        }
+    }
+    // GEN-UNTRACK.3 a: a captured case's concise outcome (scripts/case_outcome.py), on stand-in cases built from tracked
+    // sources. Its real-tree test runs the live tool over every case of the checkout, so every record is checked at every
+    // commit: re-derived where its bytes are present, `unavailable` where they are not.
+    for (mode, optimized) in [("normal", false), ("optimized", true)] {
+        let mut argv: Vec<String> =
+            vec!["-B".to_owned(), "scripts/probe_case_outcome.py".to_owned()];
+        if optimized {
+            argv.insert(1, "-O".to_owned());
+        }
+        tally.score(&format!("GREEN case outcome {mode}"), prober.probe(repo, argv.clone()), 0, "CASE-OUTCOME-CONTROLS: 21 tests / 0 failures / 0 errors; stand-in cases built from tracked sources, no capture credit");
+        for (mutation, failures) in [
+            ("write-once", "1"),
+            ("exclusive", "1"),
+            ("write-unowned", "1"),
+            ("complete", "1"),
+            ("partial-reference", "1"),
+            ("symlink", "1"),
+            ("absent-unavailable", "2"),
+            ("digest", "1"),
+            ("unrecorded-capture", "1"),
+            ("unlisted", "1"),
+            ("structure", "2"),
+            ("receipt-rederive", "1"),
+            ("effect-rederive", "1"),
+            ("walk-rederive", "1"),
+        ] {
+            let mut mutated = argv.clone();
+            mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);
+            tally.score(&format!("RED case outcome {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("CASE-OUTCOME-CONTROLS: 21 tests / {failures} failures / 0 errors; stand-in cases built from tracked sources, no capture credit"));
         }
     }
     // P4-SYSTEM.14 a51-11: a selection's record and a credit with no case, on a frozen fixture tree.
@@ -8762,8 +8796,9 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         if optimized {
             argv.insert(0, "-O".to_owned());
         }
-        tally.score(&format!("GREEN capture retention {mode}"), prober.probe(repo, argv.clone()), 0, "DIV-CAPTURE-RETENTION: 11 tests / 0 failures / 0 errors; synthetic processes, no Sail or qualification");
+        tally.score(&format!("GREEN capture retention {mode}"), prober.probe(repo, argv.clone()), 0, "DIV-CAPTURE-RETENTION: 12 tests / 0 failures / 0 errors; synthetic processes, no Sail or qualification");
         for (mutation, losses) in [
+            ("outcome-record", "1"), // GEN-UNTRACK.3 a: the record marks the case captured
             ("outputs-absent", "1"),
             ("declaration-regeneration", "1"),
             ("binary-identity", "1"),
@@ -8774,7 +8809,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         ] {
             let mut mutated = argv.clone();
             mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);
-            tally.score(&format!("RED omitted capture retention {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("DIV-CAPTURE-RETENTION: 11 tests / {losses} failures / 0 errors; synthetic processes, no Sail or qualification"));
+            tally.score(&format!("RED omitted capture retention {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("DIV-CAPTURE-RETENTION: 12 tests / {losses} failures / 0 errors; synthetic processes, no Sail or qualification"));
         }
     }
     for (mode, optimized) in [("normal", false), ("optimized", true)] {

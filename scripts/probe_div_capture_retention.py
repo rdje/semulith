@@ -31,6 +31,8 @@ FIXTURE = ROOT / "scripts/fixtures/profile-consistency/div-capture-retention"
 COMMIT = "4af5a68bbec9f1bf0922ec3787f829e029c15f29"  # a 40-hex object id; recorded by the receipt, never verified
 # Each seam replaces one load-bearing predicate in the copied tool; at least one control must then fail.
 SEAMS = {
+    # GEN-UNTRACK.3 a: an outcome record marks the case captured, whether or not its bytes are present.
+    "outcome-record": ("    _require(not Outcome.recorded(root, case.case_id),\n", "    _require(True,\n"),
     "outputs-absent": ('    _require(not present, "outputs already exist; a capture is never rerun: " + ", ".join(present))\n',
                        '    _require(True, "outputs already exist")\n'),
     "declaration-regeneration": ('        _require(snapshot.pin.disposition == "matched" and snapshot.data == payload,\n',
@@ -99,6 +101,11 @@ elif mode == "rerun":
     with patch.object(subprocess, "Popen", deny):
         result = refusal(lambda: T.retain(runtime, case, commit))
     result["first"] = [first_code, first["disposition"], first.get("reason")]
+    result["files"] = files()
+elif mode == "recorded":
+    (directory / "outcome.sexp").write_text("(outcome)\n")
+    with patch.object(subprocess, "Popen", deny):
+        result = refusal(lambda: T.retain(runtime, case, commit))
     result["files"] = files()
 elif mode == "changed-declaration":
     path = directory / "planned-experiment.sexp"; path.write_bytes(path.read_bytes() + b"\n")
@@ -240,6 +247,13 @@ class RetentionTests(unittest.TestCase):
         self.assertTrue(result["refused"], result)
         self.assertIn("outputs already exist; a capture is never rerun", result["reason"])
         self.assertEqual(len(result["files"]), RETAINED)
+
+    def test_an_outcome_record_refuses_before_any_process(self):
+        """A recorded case was captured: with none of its outputs present, as on a fresh clone, it is never captured again."""
+        result = self.child("recorded")
+        self.assertTrue(result["refused"], result)
+        self.assertIn("the case holds an outcome record: it was captured, and a capture is never rerun", result["reason"])
+        self.assertEqual(len(result["files"]), STAGED + 1)
 
     def test_a_changed_declaration_refuses_before_any_process(self):
         result = self.child("changed-declaration")

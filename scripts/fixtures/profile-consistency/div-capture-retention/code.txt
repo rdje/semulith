@@ -1,4 +1,5 @@
 scripts/capture_div.py
+scripts/case_outcome.py
 scripts/change_impact.py
 scripts/check_sexp_schema.py
 scripts/compare_traces.py

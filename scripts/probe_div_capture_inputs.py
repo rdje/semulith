@@ -18,6 +18,7 @@ import unittest
 from unittest.mock import patch
 
 import capture_div as Command
+import case_outcome as Outcome
 import check_sexp_schema as K
 import dossier_sexp as D
 import experiment_artifacts as A
@@ -35,7 +36,8 @@ ROOT = Path(__file__).resolve().parent.parent
 GUESTS = "profiles/rv64gc-lab-v0/guests"
 OVERRIDE = "profiles/rv64gc-lab-v0/reference/sail-rv64gc-lab-v0.override.sexp"
 INPUT_BYTES = 65536
-FAMILY_FILES = 1101  # fifty cases of 22 slots each and the index: the tenth re-derivation, the window's peak (P4-SYSTEM.14 a49-1)
+FAMILY_FILES = 1101  # fifty cases of 22 slots each and the index: the tenth re-derivation, the window's peak (P4-SYSTEM.14 a49-1);
+# 47 cases since each gained its outcome record, a 23rd slot (GEN-UNTRACK.3 a), until GEN-UNTRACK.3 e re-derives the family
 FAMILY_BYTES = 660 * 1024 * 1024  # fifty cases at most 691,408,896 B with the index
 # The three cases the per-case controls read for their own reference configuration (P4-SYSTEM.14 a49-1).
 CSR_SET, ZICNTR, SSTC = "rv64gc-csr-set-v4", "rv64gc-zicntr-v4", "rv64gc-sstc-v3"
@@ -568,6 +570,8 @@ def retention_limits():
         for name in ("case.sexp", "planned-experiment.sexp", "dependencies.sexp", "authorities.sexp",
                      "measured-experiment.sexp", "verification.json"):
             limits[case_id + "/" + name] = INPUT_BYTES
+        # GEN-UNTRACK.3 a: the case's concise outcome, which stays tracked once its capture's bytes do not.
+        limits[case_id + "/" + Outcome.RECORD] = Outcome.RECORD_BYTES
     return limits
 
 
@@ -848,14 +852,14 @@ class FamilyTests(unittest.TestCase):
                          (4 * 1024 * 1024, INPUT_BYTES, INPUT_BYTES))
         limits = retention_limits()
         # The envelope is the ceiling, set once for every batch (a46-2): the declared cases must fit it, and each case is still exactly its slots.
-        self.assertEqual(len(limits), 1 + 22 * len(CASES))
+        self.assertEqual(len(limits), 1 + 23 * len(CASES))
         self.assertLessEqual(len(limits), FAMILY_FILES)
-        self.assertEqual(sum(limits.values()), 4096 + 13828096 * len(CASES))
+        self.assertEqual(sum(limits.values()), 4096 + (13828096 + Outcome.RECORD_BYTES) * len(CASES))
         self.assertLess(sum(limits.values()), FAMILY_BYTES)
         self.assertLessEqual(max(Collector.TRACE_BYTES, Collector.STREAM_BYTES,
                                  F.DOCUMENT_BYTES, INPUT_BYTES), 4 * 1024 * 1024)
         members, total = check_retention_layout(ROOT)
-        self.assertEqual(len(members), 1 + 44 * 22)  # the 42 successors captured at P4-SYSTEM.20 f2 and the two the tools name
+        self.assertEqual(len(members), 1 + 44 * 23)  # the 42 successors captured at P4-SYSTEM.20 f2 and the two the tools name, each with its outcome record
         self.assertEqual(set(P.reviewed_case_ids()), set(CASES))
 
     def test_every_retired_case_reads_back_from_history(self):
