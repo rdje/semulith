@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Controls for the configuration-effect tool (`measure_config_effect.py`, P4-SYSTEM.14 a43b-3f).
 
-A stand-in binary writes a chosen trace, so no reference process runs here: the case's own baseline trace against its baseline
-expectation agrees, and against its control expectation differs at the control's step. The last tests judge the retained record.
+A stand-in binary writes a chosen trace, so no reference process runs here. The trace is rendered from the case's prepared
+baseline expectation, never read from a capture (GEN-UNTRACK.3 c1), so these controls run wherever the prepared inputs are, a
+fresh clone included once `case_outcome.py --regenerate` has run: against its baseline expectation it agrees, and against its
+control expectation it differs at the control's step. The last test judges each retained effect whose bytes are present, and
+skips one whose bytes are absent here and vouched for by its case's outcome record, naming the files. A skip is never a pass:
+the summary line counts the skips, and an absent effect no record vouches for fails.
 """
 
 from __future__ import annotations
@@ -18,12 +22,14 @@ import tempfile
 import types
 import unittest
 
+import case_outcome as Outcome
 import check_sexp_schema as K
 import measure_config_effect as M
 
 ROOT = Path(__file__).resolve().parent.parent
 CASE = "rv64gc-csr-set-v4"
 CASE_DIR = ROOT / "evidence" / CASE
+REGENERATE = "python3 -B scripts/case_outcome.py --regenerate"
 STEP, REGISTER, OBSERVED, EXPECTED = 34, "x20", [], 34
 # Every retained effect and the first difference it must show: case, step, register, observed, expected. Version 1's window
 # (P4-SYSTEM.20) measured all twelve again under the successors' names at f2, each trace byte-identical to its predecessor's.
@@ -59,6 +65,42 @@ def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def prepared(name: str) -> Path:
+    """One of the case's prepared inputs. They regenerate offline, so an absent one is an error naming the step, never a skip."""
+    path = CASE_DIR / name
+    if not path.is_file():
+        raise FileNotFoundError(f"{path.relative_to(ROOT)} is absent: `{REGENERATE}` rebuilds the prepared inputs")
+    return path
+
+
+def rendered_trace(expectations: Path) -> bytes:
+    """A trace the comparison reads as exactly these expectations: one instruction row per step, then the step's declared writes.
+
+    It is spelled as the reference spells a trace (`run_rv64gc_sail.parse_trace`), and its privilege, address and word fields are
+    placeholders the comparison never reads. A step declared as a delivery, a fetch fault or a wait has no instruction row in a
+    real trace, and this stand-in renders no delivery event, so an expectation declaring one is refused, not rendered wrong.
+    """
+    lines = []
+    for step in M.D.load_expectations(expectations)["step"]:
+        if (step["insn"].startswith("<") or M.Sail.LEGACY_FETCH.fullmatch(step["insn"])
+                or M.Sail.DECLARED_INTERRUPT.match(step["derivation"])):
+            raise ValueError(f"{expectations.name}: step {step['n']} declares a delivery or a wait, which this stand-in cannot render")
+        lines.append(f"[{step['n']}] [M]: 0x{0:016X} (0x{0:08X}) {step['insn']}")
+        lines.extend(f"{register} <- 0x{int(value, 16):016X}" for register, value in step["writes"].items())
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def recorded_effects() -> dict[str, dict[str, str]]:
+    """Every effect file an outcome record lists, by case: its repository path and its recorded replay."""
+    effects: dict[str, dict[str, str]] = {}
+    for case in Outcome.case_ids(ROOT):
+        record = Outcome.read(ROOT, case) or {"files": []}
+        for entry in record["files"]:
+            if entry["cls"] == "effect":
+                effects.setdefault(case, {})[entry["path"]] = entry["replay"]
+    return effects
+
+
 class EffectTests(unittest.TestCase):
     def setUp(self):
         scratch = ROOT / "target" / "tmp"
@@ -68,7 +110,9 @@ class EffectTests(unittest.TestCase):
         case = self.root / "evidence" / CASE
         case.mkdir(parents=True)
         for name in ("guest.elf", "reference-config.json", "baseline.expected.sexp"):
-            shutil.copy(CASE_DIR / name, case / name)
+            shutil.copy(prepared(name), case / name)
+        self.trace = self.root / "baseline.rendered.trace"
+        self.trace.write_bytes(rendered_trace(prepared("baseline.expected.sexp")))
         (self.root / "schema").mkdir()
         shutil.copy(ROOT / "schema" / "override.sexp", self.root / "schema" / "override.sexp")
         shutil.copy(ROOT / "schema" / "alternative.sexp", self.root / "schema" / "alternative.sexp")
@@ -82,11 +126,14 @@ class EffectTests(unittest.TestCase):
     def tearDown(self):
         self.td.cleanup()
 
-    def binary(self, *, trace=CASE_DIR / "baseline.trace", exit_code=0, oversized=False) -> Path:
-        """A stand-in reference: it records its configuration, then writes the chosen trace."""
+    def binary(self, *, writes_trace=True, exit_code=0, oversized=False) -> Path:
+        """A stand-in reference: it records its configuration, then writes the rendered trace, or none.
+
+        Oversized, it repeats the trace just past the collector's bound: enough to be refused, and no more bytes than that.
+        """
         path = self.root / "stand-in"
-        write = "" if trace is None else (
-            f"open(out, 'wb').write(open({str(trace)!r}, 'rb').read()" + (" * (64 * 1024)" if oversized else "") + ")")
+        repeat = M.TRACE_BYTES // self.trace.stat().st_size + 1 if oversized else 1
+        write = f"open(out, 'wb').write(open({str(self.trace)!r}, 'rb').read() * {repeat})" if writes_trace else ""
         path.write_text(f"#!{sys.executable}\nimport sys\nargs = sys.argv[1:]\nout = args[args.index('--trace-output') + 1]\n"
                         f"open({str(self.ran)!r}, 'w').write(' '.join(args))\n"
                         f"open({str(self.seen)!r}, 'wb').write(open(args[args.index('--config-override') + 1], 'rb').read())\n"
@@ -96,7 +143,7 @@ class EffectTests(unittest.TestCase):
 
     def differ(self):
         """The control's expectation in the baseline's place: the stand-in's trace then differs at the control's step."""
-        shutil.copy(CASE_DIR / "control.expected.sexp", self.case / "baseline.expected.sexp")
+        shutil.copy(prepared("control.expected.sexp"), self.case / "baseline.expected.sexp")
 
     def retained(self):
         return [path.exists() for path in M.effect_paths(self.root, CASE)]
@@ -108,7 +155,7 @@ class EffectTests(unittest.TestCase):
         self.assertEqual(code, 0, detail)
         self.assertIn("step 130", detail)
         record, trace = M.effect_paths(self.root, CASE)
-        self.assertEqual(trace.read_bytes(), (CASE_DIR / "baseline.trace").read_bytes())
+        self.assertEqual(trace.read_bytes(), self.trace.read_bytes())
         constructs, operators = K.load_schema(ROOT / "schema" / "config-effect.sexp")
         self.assertEqual(K.validate_text(record.read_text(), constructs, operators, "config-effect"), [])
         text = record.read_text()
@@ -209,7 +256,7 @@ class EffectTests(unittest.TestCase):
 
     def test_a_missing_trace_retains_nothing(self):
         self.differ()
-        code, detail = M.measure(self.root, CASE, self.binary(trace=None))
+        code, detail = M.measure(self.root, CASE, self.binary(writes_trace=False))
         self.assertEqual(code, 2, detail)
         self.assertEqual(self.retained(), [False, False])
 
@@ -221,12 +268,18 @@ class EffectTests(unittest.TestCase):
         self.assertEqual(self.retained(), [False, False])
 
     def test_each_retained_effect_pins_its_case_and_differs_where_recorded(self):
-        held = sorted(path.name.removesuffix(".effect.sexp") for path in (ROOT / "profiles/rv64gc-lab-v0/reference").glob("*.effect.sexp"))
-        self.assertEqual(held, sorted(row[0] for row in RETAINED), "a retained effect this table does not judge")
+        recorded = recorded_effects()
+        present = {path.name.removesuffix(".effect.sexp") for path in (ROOT / "profiles/rv64gc-lab-v0/reference").glob("*.effect.sexp")}
+        self.assertEqual(sorted(present | set(recorded)), sorted(row[0] for row in RETAINED), "a retained effect this table does not judge")
         for case, step, register, observed, value in RETAINED:
             with self.subTest(case=case):
                 case_dir = ROOT / "evidence" / case
                 record, trace = M.effect_paths(ROOT, case)
+                absent = [str(path.relative_to(ROOT)) for path in (record, trace) if not path.exists()]
+                unvouched = [path for path in absent if path not in recorded.get(case, {})]
+                self.assertEqual(unvouched, [], "an absent effect no outcome record lists")
+                if absent:
+                    self.skipTest("; ".join(f"{path} absent here (recorded replay: {recorded[case][path]})" for path in absent))
                 forms = M.S.parse(record.read_text(), record.name)
                 fields = {child[0]: child[1] for form in forms for child in form[1:]}
                 data = trace.read_bytes()
@@ -259,8 +312,9 @@ def main():
         exec(compile(source.replace(before, after), str(path), "exec"), module.__dict__)
         M = module
     result = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromTestCase(EffectTests))
+    skipped = f"; {len(result.skipped)} skipped (absent here)" if result.skipped else ""
     print(f"CONFIG-EFFECT: {result.testsRun} tests / {len(result.failures)} failures / {len(result.errors)} errors; "
-          "synthetic configuration-effect controls, no capture credit")
+          f"synthetic configuration-effect controls, no capture credit{skipped}")
     return 0 if result.wasSuccessful() else 1
 
 

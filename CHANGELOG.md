@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0010 (leaf GEN-UNTRACK.3 slice c1) — the configuration-effect probe renders its stand-in trace from the prepared expectation, and names each absent effect it skips
+
+`probe_config_effect.py`'s stand-in reference writes a trace rendered from the case's prepared baseline expectation, never a captured trace; its retained-effects arm skips an effect whose bytes are absent here and vouched for by an outcome record, naming each file, fails one no record lists, and counts the skips in its summary line. On a scratch clone with the captures untracked it reads 14 tests, 0 failures, 12 skipped (absent here), where it read 7 failures and 1 error; on this host its GREEN line and 12 RED tuples are unchanged. Found on the way: the oversized-trace arm wrote a 906 MB file each run; it now stops just past the 4 MiB bound (peak 939 MB to 37 MB).
+
 ## SEMULITH-GU-0009 (leaf GEN-UNTRACK.3 slice c brief) — on a fresh clone eight of the nine evidence probes fail, for four reasons; each arm will build its inputs or name its skip
 
 Measured on a scratch clone with the captures untracked and regenerated: a stand-in that replays a captured trace, real-tree predictions of `satisfied`, the two legacy cases' unreproducible files used as subjects, and runtimes that copy and count a case's files. Design: build from tracked sources, skip by name where captured or legacy bytes are absent (this host's summary lines unchanged), predict `unavailable` from presence, and move a probe off a legacy case it uses only as a subject; six sub-slices.

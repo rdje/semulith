@@ -97,7 +97,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   promotion: declined (the decision record and the doctrine row carry it).
 
 - ID: `GEN-UNTRACK.3` — **evidence and reference captures leave tracking (brief first)**
-  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 to e follow, `.4` before e)
+  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 done, `SEMULITH-GU-0010`; c2 to e follow, `.4` before e)
   Goal: the 924 produced files under `evidence/` (prepared inputs, declarations, observations,
   results) and the 27 reference captures under `profiles/rv64gc-lab-v0/reference/` move to ignored
   on-volume storage. Credits and gate verdicts re-rest on tracked concise outcomes (digests,
@@ -334,6 +334,29 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   `probe_div_capture_inputs`; **c5** `probe_div_command`; **c6** `probe_div_method`. Each lands with its probe green on
   this host at its pinned line, and green or naming its skips on a scratch clone.
 
+  Slice c1 (`SEMULITH-GU-0010`, evidence `target/gen-untrack/gu0010`): `probe_config_effect.py`'s stand-in reference writes a
+  trace rendered from the case's prepared baseline expectation (`rendered_trace`: one row per step, then its declared writes;
+  the address and word fields are placeholders the comparison never reads; a declared delivery or wait is refused), never the
+  captured `baseline.trace`. The retained-effects arm judges every effect an outcome record lists or the tree holds. One whose
+  bytes are absent here and listed by its record is skipped, naming each file and its recorded replay; an absent one that no
+  record lists fails. An absent prepared input is an error naming `--regenerate`. The summary line adds `; N skipped (absent
+  here)` only when N > 0.
+
+  Result (`2026-11-24`, `SEMULITH-GU-0010`): before the change, the rendered trace and the capture compare equally against
+  both expectations (AGREE; DIVERGE at step 130, `csrrs x28, mscratch, x0`). On this host the GREEN line and the 12 RED
+  tuples hold byte for byte in both modes (`seams-real.txt`). On a scratch clone of `2ffb09a3` with e simulated and
+  `--regenerate` run (`make_clone.sh`): `14 tests / 0 failures / 0 errors; … no capture credit; 12 skipped (absent here)`,
+  rc=0, both modes (`clone-probe.txt`), where the c brief read 7 failures and 1 error. RED controls on the clone
+  (`controls.txt`): with no record listing an effect, the table check fails; with one absent trace that no record lists, that
+  case fails and the 11 others skip; a declared wait refuses to render; an absent `guest.elf` errors all 14 tests, each
+  naming the step (`absent-prepared.txt`). Scored as the gate scores (the output contains the pin,
+  `seams-clone-contains.txt`), 24 of the 26 tuples hold on the clone. `declared-ignored` reads 3 failures where it pins 10,
+  because its 7 real arms skip: a pin that counts real arms holds only where the bytes are. Slice e settles such pins for the
+  fresh-clone gate. Found on the way: the oversized-trace arm repeated the capture 65,536 times, a 906 MB file and a 939 MB
+  peak per run (`cost-before.txt`), at 26 runs per gate. It now repeats the trace just past the 4 MiB bound: peak 37 MB
+  (`cost-after.txt`).
+  promotion: declined (the probe's docstring carries the rule).
+
   Slices: **a**, the outcome records, the negation and the never-rerun guard; **b**, the credit path and
   the reports read absence as `unavailable`, with RED controls on a scratch copy without the bytes;
   **c**, the nine probes build their own inputs and name a skip on absence; **d**, the CLI tests build
@@ -341,7 +364,9 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   leaf ends, since a host without the bytes derives other report bytes. Last, **e**: `git rm --cached`
   of the 951 paths, the three ledger rows removed, `evidence/README.md` rewritten (fixing its "1013
   present"), the claim scope, and a fresh scratch clone that runs the gate green with every evidence leg
-  `unavailable`.
+  `unavailable`. That gate needs its self-test pins to hold without the bytes: a RED pin that counts real-tree arms
+  reads otherwise there (c1 measured `CONFIG-EFFECT`'s `declared-ignored`, 10 here and 3 on a clone), and c2 to c6 add
+  their own.
 
 - ID: `GEN-UNTRACK.4` — **the generated book and report pages leave tracking**
   Status: `pending`
@@ -393,7 +418,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.3` | `active` | slice c1 next: `probe_config_effect` renders its stand-in trace (c brief done) |
+| 1 | `GEN-UNTRACK.3` | `active` | slice c2 next: the real-tree predictions read `unavailable` from presence (c1 done) |
 | 2 | `GEN-UNTRACK.4` | `pending` | then the generated book and report pages |
 
 ## Decisions
@@ -409,6 +434,28 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.3 slice c1)
+
+- [x] **REPRODUCE / ISSUE** — the c brief's scratch clone of `e1740a46` (e simulated, `--regenerate` run):
+  `CONFIG-EFFECT: 14 tests / 7 failures / 1 errors`, rc=1, six synthetic arms on `the reference process failed: rc=1` and the
+  retained arm on `Lists differ: [] != [...]` (`target/gen-untrack/gu0009/probe-probe_config_effect.txt`); `git diff --stat
+  e1740a46 2ffb09a3 -- scripts/probe_config_effect.py` is empty, so the probe at HEAD is the one measured.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `git show 2ffb09a3:scripts/probe_config_effect.py | grep -n 'baseline.trace'` → the
+  stand-in's default trace is the captured `CASE_DIR / "baseline.trace"`, and the retained arm's table check globs present
+  `*.effect.sexp` only; both read captures a fresh clone does not hold.
+- [x] **FIX** — `scripts/probe_config_effect.py`: `rendered_trace`, `prepared`, `recorded_effects`, the skip with its
+  reasons, the summary suffix, and the oversized arm bounded at `TRACE_BYTES // len + 1` repetitions.
+- [x] **ADDRESSED (verified)** — the clone of `2ffb09a3`: `CONFIG-EFFECT: 14 tests / 0 failures / 0 errors; … no capture
+  credit; 12 skipped (absent here)`, rc=0, normal and `-O` (`clone-probe.txt`); controls (`controls.txt`): no record → `(0,
+  1, 0, … a retained effect this table does not judge)`, one unvouched trace → `(11, 1, 0, … an absent effect no outcome
+  record lists)`, a declared wait refused; an absent `guest.elf` → `14 errors`, `grep -c` of the step's name → 14.
+- [x] **NO REGRESSION** — this host: `CONFIG-EFFECT: 14 tests / 0 failures / 0 errors`, rc=0, and `seams: bad=0` over the
+  GREEN line and the 12 RED tuples, both modes, byte-exact against
+  `xtask/src/check_profile_consistency.rs` (`seams-real.txt`); the rendered trace's `Comparison` equals the capture's against
+  both expectations; peak 939261952 → 37404672 B (`cost-before.txt`, `cost-after.txt`); the focused set and the full gate in
+  the chain.
+- [x] **LOCKSTEP** — the book page section, `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.3 slice b3)
 
@@ -546,3 +593,8 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   (`SEMULITH-GU-0004`): 44 outcome records, checked at every commit; a recorded case is never captured again. `.3` b brief
   (`SEMULITH-GU-0005`): measured on a simulated fresh clone; an `unavailable` credit with checked sources keeps crediting.
   `.3` b1 done (`SEMULITH-GU-0006`): `--regenerate`, the `unavailable` credit; a simulated fresh clone derives no drift.
+  `.3` b2 and b3 done (`SEMULITH-GU-0007`, `-0008`): the policy review, the GS report and the model book read a vouched
+  absent capture as `unavailable`.
+- `2026-11-24`: `.3` c brief (`SEMULITH-GU-0009`): eight of nine evidence probes fail on a simulated fresh clone, for four
+  reasons. `.3` c1 done (`SEMULITH-GU-0010`): `probe_config_effect` renders its stand-in trace from the prepared
+  expectation and names each absent effect it skips.

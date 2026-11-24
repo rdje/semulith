@@ -251,8 +251,37 @@ two outputs now differ between a host with the bytes and one without, so `GEN-UN
 tracking the generated pages before slice e. The GS report's digest of the profile's tracked sources
 also moves, once, when slice e stops tracking the 27 reference captures.
 
-What is not done yet: nine probes (slice c) still need the captured bytes. Two CLI tests still read
-a captured guest (slice d), and the bytes are still tracked (slice e).
+The probes come next (`GEN-UNTRACK.3` c). A probe builds what it can from tracked sources and the
+regenerated inputs. An arm whose subject is a capture runs where the capture is present; where it is
+absent here and vouched for by its case's outcome record, the arm is skipped and names each absent
+file. An absent capture that no record vouches for fails. The summary line counts the skips, so this
+host's line is unchanged and a fresh clone's says how much it could not check. A skip is never a
+pass.
+
+The configuration-effect probe is the first (c1). Its stand-in reference used to replay the case's
+captured trace. It now renders that trace from the case's prepared expectation: one row per step,
+then the step's declared writes. Against the case's two expectations the rendered trace compares
+exactly as the capture did, agreeing with the baseline and differing from the control at step 130.
+On the scratch clone:
+
+```text
+before: CONFIG-EFFECT: 14 tests / 7 failures / 1 errors; synthetic configuration-effect controls, no capture credit
+after:  CONFIG-EFFECT: 14 tests / 0 failures / 0 errors; synthetic configuration-effect controls, no capture credit; 12 skipped (absent here)
+skip:   profiles/rv64gc-lab-v0/reference/rv64gc-csr-set-v4.effect.sexp absent here (recorded replay: reference-binary); …
+```
+
+A clone that has not run the regeneration step gets an error, not a skip, because the prepared inputs
+regenerate offline:
+
+```text
+FileNotFoundError: evidence/rv64gc-csr-set-v4/guest.elf is absent: `python3 -B scripts/case_outcome.py --regenerate` rebuilds the prepared inputs
+```
+
+One of the gate's pins for this probe counts arms that read real captures (`declared-ignored`: 10
+failures here, 3 on the clone). Slice e makes such pins hold on a host without the bytes.
+
+What is not done yet: seven probes (slices c2 to c6) still need the captured bytes. Two CLI tests
+still read a captured guest (slice d), and the bytes are still tracked (slice e).
 
 ## What changes for a reader
 
