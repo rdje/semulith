@@ -7,7 +7,6 @@
 /evidence/*/*	924	GEN-UNTRACK.3
 /profiles/*/reference/*.effect.*	24	GEN-UNTRACK.3
 /profiles/*/reference/*.walk.*	3	GEN-UNTRACK.3
-/KNOWLEDGE_MAP.md	1	GEN-UNTRACK.4
 /docs/changelog/SHARDS.sha256	1	GEN-UNTRACK.4
 /crates/semulith-core/src/definition.rs	1	GEN-UNTRACK.5
 /crates/semulith-core/src/definition_rv64gc.rs	1	GEN-UNTRACK.5

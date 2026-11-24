@@ -435,8 +435,11 @@ Git which files are tracked. With the reports untracked, it would have printed "
 no unit gate report" for both RISC-V units, which is false. It now also reads the reports the
 generation step declares. All five regenerate byte-identical to their last tracked versions.
 
-What is not done yet: the knowledge map and the shard manifest (`GEN-UNTRACK.4` d and e), and the
-capture bytes (`GEN-UNTRACK.3` slice e, after them).
+The knowledge map is no longer tracked either (d). The pre-commit hook still regenerates it before
+the checks run, so the map on a working host stays current, but it no longer stages it.
+
+What is not done yet: the changelog's shard manifest (`GEN-UNTRACK.4` e), and the capture bytes
+(`GEN-UNTRACK.3` slice e, after it).
 
 ## What changes for a reader
 

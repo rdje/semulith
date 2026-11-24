@@ -13,13 +13,12 @@ ROOT="$(git rev-parse --show-toplevel)" || exit 2
 mkdir -p "$ROOT/target/tmp" || exit 2
 export TMPDIR="$ROOT/target/tmp"
 
-# KNOWLEDGE_MAP.md is DERIVED. Regenerate + stage it here so map-drift is
-# structurally impossible before the enforcer verifies it. (Optional subsystem:
-# skipped cleanly if the knowledge-map generator is absent.)
+# KNOWLEDGE_MAP.md is DERIVED and never tracked (GEN-UNTRACK.4 d). Regenerate it here, for
+# local readers and so the enforcer judges a current map; never stage it. (Optional
+# subsystem: skipped cleanly if the knowledge-map generator is absent.)
 if [ -x "$ROOT/knowledge-map/scripts/gen_knowledge_map.sh" ]; then
   MAP="$("$ROOT/knowledge-map/scripts/gen_knowledge_map.sh" --print-map-path)"
   "$ROOT/knowledge-map/scripts/gen_knowledge_map.sh" > "$MAP"
-  git add "$MAP" 2>/dev/null || true
 fi
 
 # The single general doctrine enforcer (registry + driver) — runs every
