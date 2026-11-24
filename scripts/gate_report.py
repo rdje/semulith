@@ -47,6 +47,7 @@ import credit_records as CR                              # noqa: E402
 import record_catalog as C                                # noqa: E402
 import dossier_sexp as D                                # noqa: E402
 import sexp as S                                        # noqa: E402
+import regenerate_pages as Pages                         # noqa: E402
 from effective_contract import _ENTRY, contract_measure  # noqa: E402
 
 
@@ -1254,7 +1255,8 @@ def _units() -> list[dict]:
 
 
 def _breadth_unit_evidence(uid: str, tracked: set[str]) -> str:
-    """Attribute only tracked reports directly owned by this unit.
+    """Attribute only reports directly owned by this unit, from the paths given: the tracked files and the reports the
+    generation step declares, since the reports are generated and never tracked (GEN-UNTRACK.4 c).
 
     DSP56300's experiment is the specifically named subset in axis 1; it is
     never a fallback for another processor, a device or a board.
@@ -1273,6 +1275,7 @@ def _breadth_unit_evidence(uid: str, tracked: set[str]) -> str:
 def build_breadth() -> str:
     units = _units()
     tracked = _tracked()
+    declared_reports = {Pages.report_path(profile, gate) for profile, gate in Pages.REPORTS if profile is not None}
     dsp = ROOT / "profiles/dsp56300-lab-v0"
     dsp_prof = D.load_profile(dsp / "profile.sexp")
     dsp_refs_text = (dsp / "references.sexp").read_text()
@@ -1418,7 +1421,7 @@ def build_breadth() -> str:
     A("| --- | --- | --- |")
     for u in units:
         architecture = archs.get(u["id"]) or u["kind"]
-        evidence = _breadth_unit_evidence(u["id"], tracked)
+        evidence = _breadth_unit_evidence(u["id"], tracked | declared_reports)
         A(f"| `{u['id']}` | {architecture} | {evidence} |")
     A("")
     A("Every other family the work has surveyed is **unclaimed**, explicitly:")

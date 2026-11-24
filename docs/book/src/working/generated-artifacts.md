@@ -429,8 +429,14 @@ make generated
 On a scratch clone with the slice applied, those two steps restored all 26 pages, Git saw no change,
 and all seven books built. 1,029 generated paths are still tracked, down from 1,055.
 
-What is not done yet: the gate reports, the knowledge map and the shard manifest (`GEN-UNTRACK.4` c to
-e), and the capture bytes (`GEN-UNTRACK.3` slice e, after it).
+The five gate reports are no longer tracked either (c). Untracking them showed one more silent fault.
+The cross-architecture report credits each unit with its gate reports, and it found them by asking
+Git which files are tracked. With the reports untracked, it would have printed "registered dossier;
+no unit gate report" for both RISC-V units, which is false. It now also reads the reports the
+generation step declares. All five regenerate byte-identical to their last tracked versions.
+
+What is not done yet: the knowledge map and the shard manifest (`GEN-UNTRACK.4` d and e), and the
+capture bytes (`GEN-UNTRACK.3` slice e, after them).
 
 ## What changes for a reader
 
