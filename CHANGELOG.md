@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0015 (leaf GEN-UNTRACK.3 slice c5) — the command probe builds the legacy configuration in scratch, checked against its pin, so its controls run on a fresh clone
+
+`probe_div_command.py` copies the tools' default case, a legacy case whose `reference-config.json` no step rebuilds. Where that file is absent, the copy builds it from tracked sources (today's render without the key P4-SYSTEM.20 slice d added) and uses it only when it equals the case's pin; any other absence refuses by name. The transform moves to `prepare_div_inputs.py`, its one owner. The two arms whose subject is that case's own retained declarations and receipt skip by name. On a scratch clone with the captures untracked: 20 tests, 0 failures, 2 skipped, every RED tuple at its count, where it read 20 errors; on this host both probes' lines and seams are unchanged.
+
 ## SEMULITH-GU-0014 (leaf GEN-UNTRACK.3 slice c4) — the capture-inputs probe skips the two legacy classes by name and judges every other case on a fresh clone
 
 `probe_div_capture_inputs.py`: a case class whose prepared input is absent here and recorded as not rebuildable offline (the two legacy cases' `reference-config.json`) skips every arm by name; an absent offline input, or one no record lists, refuses naming the step. The arms that copy every case copy the inputs present; the family-refusal arm moves to two regenerable cases, gains a control and names each refusal's own exception and reason; the census asserts every declared slot present or vouched absent. On a scratch clone with the captures untracked: 80 tests, 0 failures, 30 skipped, where it read 1 failure and 39 errors; on this host its line and seam are unchanged. Found on the way: the missing-case variant always refused through `FileNotFoundError`, which the old assertion accepted along with any other refusal.

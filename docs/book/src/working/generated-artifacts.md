@@ -330,8 +330,17 @@ the regeneration step. Arms that only used the legacy file as a sample now copy 
 use a case that can be rebuilt. On the scratch clone the probe reads `80 tests / 0 failures / 0
 errors; … 30 skipped (absent here)`, where it read 1 failure and 39 errors.
 
-What is not done yet: two probes (c5 and c6), two CLI tests that read a captured guest (slice d), and
-the bytes are still tracked (slice e).
+The capture-command probe copies the tools' default case, which is one of the two legacy cases (c5).
+All 20 of its tests errored on the clone, because the copy needs that case's configuration file. The
+probe now builds that one file in its scratch copy from tracked sources: today's rendering of the
+configuration, minus the one key a later slice added. It uses the file only if the result matches the
+case's recorded digest exactly (7,609 bytes). Any other missing input still stops the probe and names
+what is missing. On the scratch clone it reads `20 tests / 0 failures / 0 errors; … 2 skipped (absent
+here)`. The two skips are the arms that judge the legacy case's own retained records. Every one of its
+mutation controls still fails as it must, so the command's checks run on a host with no capture.
+
+What is not done yet: one probe (c6), two CLI tests that read a captured guest (slice d), and the bytes
+are still tracked (slice e).
 
 ## What changes for a reader
 

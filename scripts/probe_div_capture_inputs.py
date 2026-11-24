@@ -656,16 +656,7 @@ def check_retention_layout(root):
 PREPARED_BEFORE_SLICE_D = frozenset({P.CASE_ID, P.M_FORMS_CASE_ID})
 
 
-def before_slice_d(config: dict) -> dict:
-    """P4-SYSTEM.20 slice d added the misaligned AMO to the profile override. A case prepared before it retains today's
-    materialization without that one key, byte for byte; the successors slice f1 declared are prepared with it."""
-    out = deepcopy(config)
-    out["memory"]["misaligned"]["exceptions"].pop("amo")
-    return out
-
-
-def before_slice_d_bytes(payload: bytes) -> bytes:
-    return (json.dumps(before_slice_d(json.loads(payload)), indent=2) + "\n").encode("utf-8")
+before_slice_d, before_slice_d_bytes = Prep.before_slice_d, Prep.before_slice_d_bytes  # one owner since GEN-UNTRACK.3 c5
 
 
 class CaseInputTests(unittest.TestCase):

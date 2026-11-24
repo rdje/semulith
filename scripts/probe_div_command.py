@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Copied DIV command controls; synthetic processes, no Sail or qualification."""
+"""Copied DIV command controls; synthetic processes, no Sail or qualification.
+
+The copy is of the tools' default case, one of the two legacy cases. Its configuration is absent on a fresh clone and the
+regeneration step cannot rebuild it, so the copy builds it from tracked sources, checked against the case's pin
+(GEN-UNTRACK.3 c5). The two arms whose subject is that case's own retained declarations and capture skip by name where those
+are absent here and its outcome record lists them."""
 from __future__ import annotations
 
 import argparse
@@ -13,7 +18,9 @@ from tempfile import TemporaryDirectory
 import unittest
 
 import capture_div as A
+import case_outcome as Outcome
 import derive_rv64gc_expectations as Author
+import prepare_div_inputs as Prep
 
 ROOT = Path(__file__).resolve().parent.parent
 MUTATION = None
@@ -171,6 +178,44 @@ NEUTRAL_PROSE = frozenset((
 ))
 
 
+REGENERATE = "python3 -B scripts/case_outcome.py --regenerate"
+
+
+def recorded_replays(case_id: str) -> dict:
+    """Each file the case's outcome record lists, and its recorded replay."""
+    return {entry["path"]: entry["replay"] for entry in (Outcome.read(ROOT, case_id) or {"files": []})["files"]}
+
+
+def built_input(relative: str) -> bytes:
+    """The default case's configuration, absent here, built from tracked sources: today's render without the key P4-SYSTEM.20
+    slice d added (`prepare_div_inputs.before_slice_d`), and only when it equals the case's pin. Any other absence refuses: one
+    the regeneration step rebuilds names it, and anything else is not this copy's to build."""
+    row = next((row for row in A.prepared_inputs(A.P.CASE_ID) if row[2] == relative), None)
+    replay = recorded_replays(A.P.CASE_ID).get(relative)
+    if replay is None:
+        raise FileNotFoundError(f"{relative} is absent here and no outcome record lists it")
+    if replay == "offline":
+        raise FileNotFoundError(f"{relative} is absent here: `{REGENERATE}` rebuilds it")
+    if row is None or not relative.endswith("/reference-config.json"):
+        raise FileNotFoundError(f"{relative} is absent here (recorded replay: {replay}), and this copy builds only the configuration")
+    curated = {item.name: item.payload for item in Prep.curate(ROOT, A.P.reviewed_case(A.P.CASE_ID))}
+    data = Prep.before_slice_d_bytes(curated["reference-config.json"])
+    if (len(data), hashlib.sha256(data).hexdigest()) != (row[3], row[4]):
+        raise ValueError(f"{relative}: the configuration built from tracked sources differs from the case's pin")
+    return data
+
+
+def skip_if_absent(test: unittest.TestCase, *names: str) -> None:
+    """Skip an arm whose subject is the default case's own retained files where they are absent here and its outcome record
+    lists them; an absent file no record lists fails."""
+    absent = [A.PREFIX + "/" + name for name in names if not (ROOT / A.PREFIX / name).is_file()]
+    if absent:
+        replays = recorded_replays(A.P.CASE_ID)
+        unlisted = [path for path in absent if path not in replays]
+        test.assertEqual(unlisted, [], "absent here and no outcome record lists it")
+        test.skipTest("; ".join(f"{path} absent here (recorded replay: {replays[path]})" for path in absent))
+
+
 def declare_control(runtime: Path, case_id: str = A.P.CASE_ID, control=HISTORICAL_CONTROL) -> None:
     """Write a control id and statement (by default the historical ones) into a runtime copy's declaration."""
     relative = A.P.Case.case_path(case_id)
@@ -269,7 +314,10 @@ class CommandTests(unittest.TestCase):
         for relative in sorted(self.paths):
             path = self.runtime / relative
             path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ROOT / relative, path)
+            if (ROOT / relative).is_file():
+                shutil.copy2(ROOT / relative, path)
+            else:
+                path.write_bytes(built_input(relative))
         declare_control(self.runtime)
         if MUTATION:
             path = self.runtime / "scripts/capture_div.py"
@@ -316,6 +364,8 @@ class CommandTests(unittest.TestCase):
         declaration is silently borrowed (a42as)."""
         from unittest.mock import patch
 
+        skip_if_absent(self, "planned-experiment.sexp", "dependencies.sexp", "authorities.sexp")
+
         with patch.object(subprocess, "Popen", side_effect=AssertionError("unexpected declaration process")):
             with self.assertRaisesRegex(A.AuthorityError, "declares no control id/statement"):
                 A.prepare_capture()
@@ -358,6 +408,8 @@ class CommandTests(unittest.TestCase):
 
     def test_actual_canonical_capture_is_intact_and_history_is_not_prepared(self):
         from unittest.mock import patch
+
+        skip_if_absent(self, "verification.json")
 
         with patch.object(subprocess, "Popen", side_effect=AssertionError("unexpected retained-check process")):
             path = A.PREFIX + "/verification.json"
@@ -528,7 +580,8 @@ def main():
     MUTATION = parser.parse_args().mutation
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(CommandTests)
     result = unittest.TextTestRunner(stream=sys.stderr, verbosity=1).run(suite)
-    print(f"DIV-COMMAND: {result.testsRun} tests / {len(result.failures)} failures / {len(result.errors)} errors; synthetic processes, no Sail or qualification")
+    skipped = f"; {len(result.skipped)} skipped (absent here)" if result.skipped else ""
+    print(f"DIV-COMMAND: {result.testsRun} tests / {len(result.failures)} failures / {len(result.errors)} errors; synthetic processes, no Sail or qualification{skipped}")
     return 0 if result.wasSuccessful() else 1
 
 

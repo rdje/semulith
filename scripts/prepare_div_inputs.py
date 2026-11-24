@@ -243,6 +243,21 @@ def control_note(case: P.ReviewedPropertyCase) -> str:
     )
 
 
+def before_slice_d(config: dict) -> dict:
+    """P4-SYSTEM.20 slice d added the misaligned AMO to the profile override. A case prepared before it, one of the two the tools
+    name, retains today's materialization without that one key, byte for byte; the successors slice f1 declared carry it.
+
+    The regeneration step does not apply it: those cases' outcome records call their configuration unavailable to replay. A probe
+    that needs the configuration as an input builds it with this in scratch, checked against the case's pin (GEN-UNTRACK.3 c5)."""
+    out = deepcopy(config)
+    out["memory"]["misaligned"]["exceptions"].pop("amo")
+    return out
+
+
+def before_slice_d_bytes(payload: bytes) -> bytes:
+    return (json.dumps(before_slice_d(json.loads(payload)), indent=2) + "\n").encode("utf-8")
+
+
 def curate(root: Path, case: P.ReviewedPropertyCase) -> tuple[PreparedInput, ...]:
     """Derive the four prepared inputs from canonical sources and check them through public owners."""
     source = read_bounded(root / GUESTS / case.program)
