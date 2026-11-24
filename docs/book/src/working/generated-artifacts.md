@@ -462,7 +462,25 @@ HISTORY-PREDECESSOR: changed — staged partition: MODIFIED ROW docs/changelog/s
 The measurement behind it: with the list removed from the index, the old check would have refused
 every later commit with 61 findings, one per shard. The new one accepts.
 
-What is not done yet: the shard manifest's driver and removal (`GEN-UNTRACK.4` e2 and e3), and the capture bytes
+The shard check itself now derives both lists too (e2). A small command prints either one:
+
+```text
+python3 scripts/shard_manifest.py --revision HEAD    # from the last commit's shard blobs
+python3 scripts/shard_manifest.py --tree .           # from the shards on disk
+```
+
+If it cannot read what it was asked for, it refuses rather than print an empty list, because an empty
+list of committed shards would let any edit through. The check's own tests guard that too: one
+derives the list of the last published commit and compares it with the copy recorded in that commit.
+With the tracked list deleted from disk, the previous check refused with 124 findings. The new one
+reads `SHARD-FREEZE: ok (430 shard row(s) frozen, …)`, and an edited committed shard is still refused:
+
+```text
+SHARD-FREEZE: the sharded history is thawed, incomplete, or rewritten.
+  MODIFIED ROW docs/changelog/shard-0427.md: the manifest row changed after being committed — …
+```
+
+What is not done yet: removing the shard manifest from tracking (`GEN-UNTRACK.4` e3), and the capture bytes
 (`GEN-UNTRACK.3` slice e, after it).
 
 ## What changes for a reader

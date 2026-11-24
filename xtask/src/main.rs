@@ -86,7 +86,8 @@
 //!   its controls; `scripts/check_task_history.sh` is its shim.
 //! - `cargo xtask check-changelog-shards [--self-test]` is the `SHARD-FREEZE` doctrine's driver (`XTASK.6` slice
 //!   `6ad`, `check_changelog_shards.rs`): the sharded history judged frozen by `scripts/check_history_partition.py`
-//!   and `history_predecessor.py`, run as the driver ran them; `scripts/check_changelog_shards.sh` is its shim.
+//!   against manifests `scripts/shard_manifest.py` derives, and by `history_predecessor.py`, run as the driver ran
+//!   them; `scripts/check_changelog_shards.sh` is its shim.
 //! - `cargo xtask check-derived-counts [--self-test|--list]` is the `DERIVED-COUNTS` doctrine (`XTASK.6` slice `6ae`,
 //!   `check_derived_counts.rs`): every live document's repository counts re-derived, the arm total among them,
 //!   natively; `scripts/check_derived_counts.sh` is its shim.

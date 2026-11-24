@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0028 (leaf GEN-UNTRACK.4 slice e2) — SHARD-FREEZE derives both manifests, and nothing reads the tracked one
+
+`scripts/shard_manifest.py` prints the derived manifest of a revision or of the shards on disk and refuses a failed read. The driver hands HEAD's and the disk's to the unchanged partition checker; with the tracked file moved aside, the old call refused with 124 findings and this one reads `ok (430 …)`, while an edited committed shard still refuses as `MODIFIED ROW`. Arms: 14 become 11 (five retired by name, two added: a published revision's derivation equals the manifest recorded in it, and an unreadable revision refuses); each new arm fired RED by mutation. The arm total re-derives to 1791.
+
 ## SEMULITH-GU-0027 (leaf GEN-UNTRACK.4 slice e1) — the shard manifest is derived from the shards, and the history guard stops reading it
 
 One derivation, `history_archive.live_manifest`, builds the manifest from shard bytes taken from a working tree, the index or a revision; the sharder writes through it, and here it equals the tracked file byte for byte. `history_predecessor.py`, a reader the brief's census missed, read the staged manifest; it now derives each snapshot's own, so a staged edit to a committed shard refuses as `MODIFIED ROW` against HEAD's blob. With the manifest out of the index, the old guard refused every commit (61 findings); this one accepts. Probe: 38 tests, one retired and one added; omissions lose 16/1/2/2/1.

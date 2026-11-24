@@ -1,20 +1,21 @@
 //! The `SHARD-FREEZE` doctrine's driver, ported from `scripts/check_changelog_shards.sh` (`XTASK.6` slice `6ad`), which
 //! is now a shim of `cargo xtask check-changelog-shards`.
 //!
-//! The sharded history (`docs/changelog/shard-*.md`, its manifest `SHARDS.sha256`, the two live heads `CHANGELOG.md` and
-//! `DEV_NOTES.md`, the archive descriptor) is frozen: committed rows never change or vanish, every shard is manifested
-//! and every manifested shard exists, no entry lives twice, the archive's identity and retrieval hold, the predecessor
-//! chain is complete. `scripts/check_history_partition.py` judges the partition against the committed manifest and
-//! archive descriptor taken through `git show`, `scripts/history_predecessor.py` the chain; both run as the driver ran
-//! them and are not ported. The controls write the script's synthetic shards, heads and manifests and run its archive
-//! and predecessor probe mutations. Each self-test arm is one `tally.arm(` call, the idiom the `DERIVED-COUNTS` arm
-//! total counts.
+//! The sharded history (`docs/changelog/shard-*.md`, the two live heads `CHANGELOG.md` and `DEV_NOTES.md`, the archive
+//! descriptor) is frozen: a committed shard's bytes never change and it never vanishes, no entry lives twice, the archive's
+//! identity and retrieval hold, the predecessor chain is complete. The shard manifest is derived, never read
+//! (`GEN-UNTRACK.4` e2): `scripts/shard_manifest.py` derives HEAD's from its immutable shard blobs and the working tree's
+//! from the shards on disk, and `scripts/check_history_partition.py` judges the partition against the two and the archive
+//! descriptor taken through `git show`; `scripts/history_predecessor.py` judges the chain. All three run as the driver ran
+//! them and are not ported. The controls write synthetic shards and heads (a committed state is a `before/` copy), derive
+//! their manifests the same way, and run the archive and predecessor probe mutations. Each self-test arm is one
+//! `tally.arm(` call, the idiom the `DERIVED-COUNTS` arm total counts.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
-use crate::harness::{combined, locale_sorted, scratch, Hasher};
+use crate::harness::{combined, scratch};
 
 /// `check_shards <root> <shard dir> <manifest> <previous manifest or ""> <heads…>`, the committed archive descriptor's
 /// path (or "") first, as `check_history_partition.py` takes them.
@@ -46,6 +47,31 @@ fn captured(text: &str) -> &str {
     text.trim_end_matches('\n')
 }
 
+/// The published revision whose shard manifest, derived from its tree, must equal the copy recorded in it: the control
+/// that an empty or wrong committed derivation, which would make the append-only judgement vacuous, cannot pass.
+const RECORDED_REVISION: &str = "becb13cc8ea0e7ec01e4e697b0a6c8844e487e53";
+
+/// `scripts/shard_manifest.py <source…>` written to `file`: the derived manifest's path, or the front door's exit code and
+/// combined output when it refuses.
+fn derive_manifest(repo: &Path, source: &[&str], file: &Path) -> Result<String, (i32, String)> {
+    let output = Command::new("python3")
+        .arg("-B")
+        .arg(repo.join("scripts/shard_manifest.py"))
+        .args(source)
+        .current_dir(repo)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| (-1, format!("cannot run scripts/shard_manifest.py: {e}")))?;
+    if !output.status.success() {
+        let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+        text.push_str(&String::from_utf8_lossy(&output.stderr));
+        return Err((output.status.code().unwrap_or(-1), text));
+    }
+    fs::write(file, &output.stdout)
+        .map(|()| file.display().to_string())
+        .map_err(|e| (-1, format!("cannot write {}: {e}", file.display())))
+}
+
 fn write(path: &Path, text: &str) {
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
@@ -53,12 +79,14 @@ fn write(path: &Path, text: &str) {
     let _ = fs::write(path, text);
 }
 
-/// Which control an arm runs: the partition judge over the scratch tree, an archive probe mutation, or a predecessor
-/// probe run (plain, optimized, or a mutation plain or optimized) — the script's `PREDECESSOR_CONTROL`,
-/// `PREDECESSOR_OPTIMIZED` and `ARCHIVE_CONTROL` variables.
+/// Which control an arm runs: the partition judge over the scratch tree's derived manifests, a revision's derived
+/// manifest against the copy recorded in it, an archive probe mutation, or a predecessor probe run (plain, optimized,
+/// or a mutation plain or optimized) — the script's `PREDECESSOR_CONTROL`, `PREDECESSOR_OPTIMIZED` and
+/// `ARCHIVE_CONTROL` variables.
 #[derive(Clone)]
 enum Control {
     Shards,
+    Revision(String),
     Archive(String),
     Predecessor {
         mutation: Option<String>,
@@ -108,9 +136,24 @@ impl Tally<'_> {
                     .current_dir(self.repo),
             ),
             Control::Shards => {
-                let prev = self.root.join("prev.sha256");
-                let prev = if prev.is_file() {
-                    prev.display().to_string()
+                let current = match derive_manifest(
+                    self.repo,
+                    &["--tree", &self.root.display().to_string()],
+                    &self.root.join("current.sha256"),
+                ) {
+                    Ok(path) => path,
+                    Err(refused) => return refused,
+                };
+                let before = self.root.join("before");
+                let prev = if before.is_dir() {
+                    match derive_manifest(
+                        self.repo,
+                        &["--tree", &before.display().to_string()],
+                        &self.root.join("prev.sha256"),
+                    ) {
+                        Ok(path) => path,
+                        Err(refused) => return refused,
+                    }
                 } else {
                     String::new()
                 };
@@ -120,13 +163,44 @@ impl Tally<'_> {
                     &[
                         &self.root.display().to_string(),
                         "docs/changelog",
-                        "docs/changelog/SHARDS.sha256",
+                        &current,
                         &prev,
                         "CHANGELOG.md",
                         "DEV_NOTES.md",
                     ],
                     true,
                 )
+            }
+            Control::Revision(revision) => {
+                let derived = match derive_manifest(
+                    self.repo,
+                    &["--revision", revision],
+                    &self.root.join("revision.sha256"),
+                ) {
+                    Ok(path) => fs::read(path).unwrap_or_default(),
+                    Err(refused) => return refused,
+                };
+                let recorded = Command::new("git")
+                    .args(["show", &format!("{revision}:docs/changelog/SHARDS.sha256")])
+                    .current_dir(self.repo)
+                    .stdin(Stdio::null())
+                    .stderr(Stdio::null())
+                    .output()
+                    .ok()
+                    .filter(|o| o.status.success())
+                    .map(|o| o.stdout);
+                let rows = derived.iter().filter(|b| **b == b'\n').count();
+                match recorded {
+                    Some(recorded) if recorded == derived => (
+                        0,
+                        format!("DERIVED {revision}: {rows} row(s), equal to the manifest recorded in it"),
+                    ),
+                    Some(_) => (
+                        1,
+                        format!("DIFFERS {revision}: the derived manifest ({rows} row(s)) is not the one recorded in it"),
+                    ),
+                    None => (2, format!("UNRECORDED {revision}: Git cannot show its recorded manifest")),
+                }
             }
         }
     }
@@ -149,71 +223,38 @@ impl Tally<'_> {
     }
 }
 
-/// `sha256sum "$SDIR"/*.md | sed "s|$t/||"`: one manifest row per shard, in the glob's order.
-fn shard_rows(t: &Path, hasher: Option<&Hasher>) -> Vec<String> {
-    let dir = t.join("docs/changelog");
-    let names: Vec<String> = fs::read_dir(&dir)
-        .map(|entries| {
-            entries
-                .flatten()
-                .map(|e| e.file_name().to_string_lossy().into_owned())
-                .filter(|n| n.ends_with(".md"))
-                .collect()
-        })
-        .unwrap_or_default();
-    locale_sorted(names)
-        .into_iter()
-        .map(|n| {
-            let digest = hasher.map(|h| h.digest(&dir.join(&n))).unwrap_or_default();
-            format!("{digest}  docs/changelog/{n}")
-        })
-        .collect()
-}
-
-/// The RED/GREEN controls over the script's synthetic shards, heads and manifests, then its archive and predecessor
-/// probe runs.
+/// The RED/GREEN controls over synthetic shards and heads, their manifests derived as the real run derives them, then a
+/// published revision's derivation, then the archive and predecessor probe runs.
 fn self_test(repo: &Path, verbose: bool) -> bool {
     let Ok(t) = scratch(repo, "target/doctrine-selftest", "shardfreeze") else {
         eprintln!("SHARD-FREEZE self-test: cannot create a scratch directory under target/doctrine-selftest");
         return false;
     };
-    let _ = fs::create_dir_all(t.join("docs/changelog"));
-    let hasher = Hasher::find();
     let sdir = t.join("docs/changelog");
-    let man = sdir.join("SHARDS.sha256");
     let head = t.join("CHANGELOG.md");
     let head2 = t.join("DEV_NOTES.md");
-    let prev_path = t.join("prev.sha256");
-    let fake64 = "a".repeat(64);
-    let digest = |name: &str| {
-        hasher
-            .as_ref()
-            .map(|h| h.digest(&sdir.join(name)))
-            .unwrap_or_default()
-    };
-    let shard1 = || {
+    // A fresh scratch tree: two shards and both heads, nothing committed.
+    let reset = || {
+        let _ = fs::remove_dir_all(t.join("docs"));
+        let _ = fs::remove_dir_all(t.join("before"));
         write(
             &sdir.join("2026-09-a.md"),
             "# shard\n\n## entry-old\nbody\n",
-        )
-    };
-    let shard2 = || {
+        );
         write(
             &sdir.join("shard-0001.md"),
             "# shard\n\n## entry-older\nbody\n",
-        )
-    };
-    let headf = || {
+        );
         write(&head, "# CHANGELOG.md\n\n## entry-new\nbody\n");
         write(&head2, "# DEV_NOTES.md\n\n## entry-live\nbody\n");
     };
-    let manifest = |extra: &[&str]| {
-        let _ = fs::remove_file(&prev_path);
-        let mut rows = shard_rows(&t, hasher.as_ref());
-        rows.extend(extra.iter().map(|e| (*e).to_owned()));
-        let mut text = rows.join("\n");
-        text.push('\n');
-        write(&man, &text);
+    // The committed state: the scratch shards as they are now, copied under `before/`.
+    let commit = || {
+        let committed = t.join("before/docs/changelog");
+        let _ = fs::create_dir_all(&committed);
+        for entry in fs::read_dir(&sdir).into_iter().flatten().flatten() {
+            let _ = fs::copy(entry.path(), committed.join(entry.file_name()));
+        }
     };
     let mut tally = Tally {
         repo,
@@ -224,131 +265,87 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         verbose,
         misses: Vec::new(),
     };
-    let _ = fs::remove_file(&prev_path);
-    shard1();
-    shard2();
-    headf();
-    manifest(&[]);
+    reset();
     tally.arm(
-        "GREEN frozen shards and a true manifest",
+        "GREEN frozen shards, nothing committed yet",
         0,
         "__CHECKED__ 2",
     );
-    shard1();
-    shard2();
-    headf();
-    manifest(&[]);
+    reset();
+    commit();
     let mut edited = fs::read(sdir.join("shard-0001.md")).unwrap_or_default();
     edited.push(b'x');
     let _ = fs::write(sdir.join("shard-0001.md"), edited);
-    tally.arm("RED   a shard edited after the event", 1, "THAWED");
-    shard1();
-    shard2();
-    headf();
-    manifest(&[]);
-    // `prev`: the first shard's true row, then the second's digest with its first character replaced by `0`.
-    let second = digest("shard-0001.md");
-    let _ = fs::write(
-        &prev_path,
-        format!(
-            "{}  docs/changelog/2026-09-a.md\n0{}  docs/changelog/shard-0001.md",
-            digest("2026-09-a.md"),
-            second.get(1..).unwrap_or("")
-        ),
-    );
-    tally.arm("RED   a committed row's content changed", 1, "MODIFIED ROW");
-    shard1();
-    shard2();
-    headf();
+    tally.arm("RED   a committed shard edited", 1, "MODIFIED ROW");
+    reset();
     write(
         &sdir.join("shard-0002.md"),
         "# shard\n\n## entry-oldest\nbody\n",
     );
-    manifest(&[]); // 3 rows
-    let _ = fs::copy(&man, &prev_path); // the committed manifest
+    commit();
     let _ = fs::remove_file(sdir.join("shard-0002.md"));
-    let mut text = shard_rows(&t, hasher.as_ref()).join("\n");
-    text.push('\n');
-    write(&man, &text); // 2 rows, prev untouched
-    tally.arm("RED   a committed row removed", 1, "REMOVED ROW");
-    shard1();
-    shard2();
-    headf();
-    manifest(&[]);
-    let _ = fs::remove_file(sdir.join("shard-0001.md"));
-    tally.arm("RED   a manifested shard deleted", 1, "MISSING");
-    shard1();
-    shard2();
-    headf();
-    manifest(&[]);
-    let _ = fs::remove_file(&man);
-    tally.arm("RED   shards nothing manifests", 1, "UNMANIFESTED");
-    shard1();
-    shard2();
-    headf();
-    manifest(&[&format!("{fake64}  docs/changelog/ghost.md")]);
-    tally.arm("RED   a row for a file that does not exist", 1, "MISSING");
-    shard1();
-    shard2();
-    headf();
-    manifest(&[&format!("{fake64}  docs/other.md")]);
-    write(&t.join("docs/other.md"), "x\n");
-    tally.arm("RED   a row escaping the shard directory", 1, "NOT A SHARD");
-    shard1();
-    shard2();
-    headf();
-    manifest(&["not-a-hash row"]);
-    tally.arm("RED   a malformed manifest line", 1, "MALFORMED");
-    shard1();
-    shard2();
-    headf();
-    manifest(&[&format!(
-        "{}  docs/changelog/2026-09-a.md",
-        digest("2026-09-a.md")
-    )]);
-    tally.arm("RED   the same shard manifested twice", 1, "DUPLICATE ROW");
-    shard1();
-    shard2();
-    headf();
+    tally.arm("RED   a committed shard removed", 1, "REMOVED ROW");
+    reset();
+    write(
+        &t.join("docs/other.md"),
+        "# not a shard\n\n## entry-elsewhere\nx\n",
+    );
+    write(
+        &sdir.join("nested/shard-0009.md"),
+        "# not a shard\n\n## entry-nested\nx\n",
+    );
+    tally.arm(
+        "GREEN a page outside the shard directory is not a shard",
+        0,
+        "__CHECKED__ 2",
+    );
+    reset();
+    write(
+        &sdir.join("shard 0002.md"),
+        "# shard\n\n## entry-spaced\nx\n",
+    );
+    tally.arm(
+        "RED   a shard path no manifest row can carry",
+        2,
+        "cannot be a manifest row",
+    );
+    reset();
     write(&head, "# CHANGELOG.md\n\n## entry-old\nalso here\n");
-    manifest(&[]);
     tally.arm(
         "RED   an entry duplicated across head and shard",
         1,
         "DUPLICATED ENTRY",
     );
-    shard1();
-    shard2();
-    headf();
-    manifest(&[]);
+    reset();
     tally.arm(
         "GREEN two live heads share one frozen partition",
         0,
         "__CHECKED__ 2",
     );
-    shard1();
-    shard2();
-    headf();
+    reset();
     write(
         &sdir.join("shard-0002.md"),
         "# DEV_NOTES shard — probe\n\n## entry-live\nstolen from the live head\n",
     );
-    manifest(&[]);
     tally.arm(
         "RED   a shard carrying either live head's entry",
         1,
         "DUPLICATED ENTRY",
     );
-    let _ = fs::remove_file(sdir.join("shard-0002.md"));
-    shard1();
-    shard2();
-    headf();
-    manifest(&[]);
-    let _ = fs::copy(&man, &prev_path);
+    reset();
+    commit();
+    tally.arm("GREEN committed shards unchanged", 0, "__CHECKED__ 2");
+    tally.control = Control::Revision(RECORDED_REVISION.to_owned());
     tally.arm(
-        "GREEN committed rows unchanged under an append-only manifest",
+        "GREEN a published revision derives the manifest recorded in it",
         0,
-        "__CHECKED__ 2",
+        "equal to the manifest recorded in it",
+    );
+    tally.control = Control::Revision("0".repeat(40));
+    tally.arm(
+        "RED   a revision Git cannot read refuses",
+        2,
+        "Git read failed",
     );
     tally.control = Control::Archive("green".to_owned());
     tally.arm(
@@ -568,28 +565,49 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
         .map_or(0, |d| d.as_nanos());
     let pid = std::process::id();
     let prev_file = dir.join(format!("previous.{pid}-{stamp}"));
+    let current_file = dir.join(format!("current.{pid}-{stamp}"));
     let archives_file = dir.join(format!("archives.{pid}-{stamp}"));
     let archives = committed(root, "docs/history/archives.json", &archives_file)
         .map(|p| p.display().to_string())
         .unwrap_or_default();
-    let prev = committed(root, "docs/changelog/SHARDS.sha256", &prev_file)
-        .map(|p| p.display().to_string())
-        .unwrap_or_default();
+    // Both manifests derived (`GEN-UNTRACK.4` e2): HEAD's from its immutable shard blobs, the working tree's from disk.
+    let derived = derive_manifest(root, &["--revision", "HEAD"], &prev_file).and_then(|prev| {
+        derive_manifest(
+            root,
+            &["--tree", &root.display().to_string()],
+            &current_file,
+        )
+        .map(|current| (prev, current))
+    });
+    let (prev, current) = match derived {
+        Ok(pair) => pair,
+        Err((_, why)) => {
+            for file in [&prev_file, &current_file, &archives_file] {
+                let _ = fs::remove_file(file);
+            }
+            eprintln!("SHARD-FREEZE: REFUSED — the shard manifest could not be derived, so the freeze cannot be judged.");
+            for line in captured(&why).lines() {
+                eprintln!("  {line}");
+            }
+            return ExitCode::from(2);
+        }
+    };
     let (rc, out) = check_shards(
         root,
         &archives,
         &[
             &root.display().to_string(),
             "docs/changelog",
-            "docs/changelog/SHARDS.sha256",
+            &current,
             &prev,
             "CHANGELOG.md",
             "DEV_NOTES.md",
         ],
         false,
     );
-    let _ = fs::remove_file(&prev_file);
-    let _ = fs::remove_file(&archives_file);
+    for file in [&prev_file, &current_file, &archives_file] {
+        let _ = fs::remove_file(file);
+    }
     let out = captured(&out);
     let count = out
         .lines()
