@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0020 (leaf GEN-UNTRACK.4 slice a2) — GATE-REPORT judges the reports the generation step declares, so an absent one refuses instead of passing as `ok (0 …)`
+
+`xtask/src/check_gate_report.rs` reads the declared reports from `scripts/regenerate_pages.py --reports` (profile, gate, path) instead of the `G?-REPORT.md` files present: a declared report absent here refuses, naming `make generated`, and a present report nothing declares refuses, since a fresh clone would never have it. The self-test generates each declared report from its generator and gains two presence controls. On this host the check reads `ok (5 …)` as before; with one report deleted it now refuses `ABSENT`, where it would have read `ok (4 …)`.
+
 ## SEMULITH-GU-0019 (leaf GEN-UNTRACK.4 slice a1) — `make generated` writes every generated page, and the books refuse a missing page instead of rendering it empty
 
 `scripts/regenerate_pages.py` (`make generated`, which `make book` now runs first) runs each generated page's own generator in the order the pages read one another: the book index, the six units' materials pages, the four profile gate reports, then the cross-architecture report that reads one of them, then the knowledge map. On this host it rewrites every tracked page byte for byte. The seven `book.toml` set `create-missing = false`. On a scratch clone with the pages deleted, the main book now refuses to build, and the step restores all 32 pages identical to HEAD. Found on the way: the index generator refused to write its own absent index, so a fresh clone could never generate it; fixed.

@@ -388,8 +388,26 @@ pages, identical to the tracked ones. On the way, the index generator turned out
 its own index when the file was absent, so a fresh clone could never have produced it. It now accepts
 its own chapter being absent.
 
-What is not done yet: the remaining checks (a2, a3), then untracking those pages (`GEN-UNTRACK.4` b to
-e), and the capture bytes are still tracked (`GEN-UNTRACK.3` slice e, after it).
+The gate-report check now judges the reports the generation step declares, not the ones it happens to
+find (a2). The step lists them:
+
+```text
+$ python3 -B scripts/regenerate_pages.py --reports
+rv64i-lab-v0   G0       profiles/rv64i-lab-v0/G0-REPORT.md
+…
+-              BREADTH  docs/BREADTH-REPORT.md
+```
+
+A declared report that is missing refuses the check, and names `make generated`. A report that no
+generator writes refuses too, because a fresh clone would never have it. With one report deleted, the
+check used to read `ok (4 …)`; now it reads:
+
+```text
+GATE-REPORT: ABSENT profiles/rv64gc-lab-v0/GS-REPORT.md: a declared report not written here — `make generated` writes it
+```
+
+What is not done yet: the remaining checks (a3), then untracking those pages (`GEN-UNTRACK.4` b to e),
+and the capture bytes are still tracked (`GEN-UNTRACK.3` slice e, after it).
 
 ## What changes for a reader
 

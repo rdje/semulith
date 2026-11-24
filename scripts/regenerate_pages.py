@@ -15,6 +15,8 @@ On a host that already holds every page, a run rewrites each byte for byte. A fr
 
   python3 -B scripts/regenerate_pages.py              write every page (`make generated`)
   python3 -B scripts/regenerate_pages.py --list       print each page's path and the command that writes it
+  python3 -B scripts/regenerate_pages.py --reports    print each declared gate report: profile (`-` for a repo-level
+                                                      report), gate and path, tab-separated; GATE-REPORT judges these
 
 Exit: 0 every page written; 1 a generator failed, its output shown; 2 the unit registry cannot be read.
 """
@@ -66,8 +68,14 @@ def steps() -> list[tuple[str, list[str], str | None]]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--list", action="store_true", help="print each page and the command that writes it")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--list", action="store_true", help="print each page and the command that writes it")
+    mode.add_argument("--reports", action="store_true", help="print each declared gate report: profile, gate, path")
     args = parser.parse_args(argv)
+    if args.reports:  # the one declaration of which gate reports exist (GEN-UNTRACK.4 a2)
+        for profile, gate in REPORTS:
+            print(f"{profile or '-'}\t{gate}\t{report_path(profile, gate)}")
+        return 0
     try:
         plan = steps()
     except (OSError, S.SexpError, ValueError, subprocess.CalledProcessError) as error:

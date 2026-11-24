@@ -8,6 +8,11 @@
 //! runtime-root probe run as before; nothing of them is ported. The controls run against the REAL reports (a synthetic
 //! profile would be a different function): determinism, the `**Verdict:` marker edit, the tamper's visibility. The two
 //! bash arms are two `tally.arm(` calls inside the same two-mode loop, the idiom the `DERIVED-COUNTS` arm total counts.
+//!
+//! Which reports exist is declared once, by the generation step (`scripts/regenerate_pages.py --reports`, `GEN-UNTRACK.4`
+//! a2), never read off the reports present: on a host without them that read none present as none due, `ok (0 …)`. A
+//! declared report absent here refuses and names `make generated`; a report present that nothing declares refuses too,
+//! since a fresh clone would never have it.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -17,9 +22,94 @@ use crate::harness::{on_path, scratch};
 
 const GENERATOR: &str = "scripts/gate_report.py";
 const PROBE: &str = "scripts/probe_gate_runtime_root.py";
+const PAGES: &str = "scripts/regenerate_pages.py";
 
-/// `repo_reports`: gate and path of each repo-level (cross-architecture) report, as the script printed them.
-const REPO_REPORTS: &[(&str, &str)] = &[("BREADTH", "docs/BREADTH-REPORT.md")];
+/// One declared gate report: its profile (`None` for a repo-level report), its gate and its repository path.
+struct Declared {
+    profile: Option<String>,
+    gate: String,
+    path: String,
+}
+
+/// `python3 -B scripts/regenerate_pages.py --reports`: the reports the generation step writes, in its order.
+fn declared_reports(repo: &Path) -> Result<Vec<Declared>, String> {
+    let output = Command::new("python3")
+        .args(["-B", PAGES, "--reports"])
+        .current_dir(repo)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
+    }
+    parse_declared(&String::from_utf8_lossy(&output.stdout))
+}
+
+/// `profile<TAB>gate<TAB>path` per line, `-` for a repo-level report's profile; an empty declaration is refused.
+fn parse_declared(text: &str) -> Result<Vec<Declared>, String> {
+    let mut declared = Vec::new();
+    for line in text.lines() {
+        let fields: Vec<&str> = line.split('\t').collect();
+        let [profile, gate, path] = fields.as_slice() else {
+            return Err(format!("not a declared report row: {line:?}"));
+        };
+        declared.push(Declared {
+            profile: (*profile != "-").then(|| (*profile).to_owned()),
+            gate: (*gate).to_owned(),
+            path: (*path).to_owned(),
+        });
+    }
+    if declared.is_empty() {
+        return Err("the generation step declares no report".to_owned());
+    }
+    Ok(declared)
+}
+
+/// The reports present: each profile's `G?-REPORT.md` and each `docs/*-REPORT.md`, as repository paths.
+fn present_reports(repo: &Path) -> Vec<String> {
+    let mut present: Vec<String> = profiles(repo)
+        .iter()
+        .flat_map(|profile| gate_reports(profile).into_iter().map(|(_, path)| path))
+        .chain(
+            fs::read_dir(repo.join("docs"))
+                .map(|entries| entries.flatten().map(|e| e.path()).collect::<Vec<_>>())
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|p| {
+                    p.is_file()
+                        && p.file_name()
+                            .and_then(|n| n.to_str())
+                            .is_some_and(|n| n.ends_with("-REPORT.md"))
+                }),
+        )
+        .filter_map(|path| {
+            path.strip_prefix(repo)
+                .ok()
+                .map(|p| p.to_string_lossy().into_owned())
+        })
+        .collect();
+    present.sort();
+    present
+}
+
+/// The judgement on presence: each declared report absent here, and each present report nothing declares.
+fn presence(
+    declared: &[Declared],
+    present: &[String],
+    exists: impl Fn(&str) -> bool,
+) -> (Vec<String>, Vec<String>) {
+    let absent = declared
+        .iter()
+        .filter(|d| !exists(&d.path))
+        .map(|d| d.path.clone())
+        .collect();
+    let undeclared = present
+        .iter()
+        .filter(|p| !declared.iter().any(|d| &d.path == *p))
+        .cloned()
+        .collect();
+    (absent, undeclared)
+}
 
 /// The shell's `$(…)`: every trailing newline removed.
 fn captured(text: &str) -> &str {
@@ -221,39 +311,49 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
             "GATE-RUNTIME-ROOT: 6 tests / 4 failures / 0 errors; local authority, no capture credit",
         );
     }
-    // A profile with no report is skipped by the real run too, so it is not a control.
-    for profile in profiles(repo) {
-        let prof = profile
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or_default()
-            .to_owned();
-        for (gate, _) in gate_reports(&profile) {
-            let shown = format!("{prof}/{gate}");
-            let generated = String::from_utf8_lossy(&report(repo, Some(&prof), &gate)).into_owned();
-            let generated = captured(&generated);
-            if generated.is_empty() {
-                tally.control(false, &format!("{shown} generated nothing"));
-                continue;
+    // Each declared report, generated twice: the three controls. Generation needs no report on disk, so a host without
+    // the reports still proves the check discriminates (GEN-UNTRACK.4 a2).
+    match declared_reports(repo) {
+        Err(why) => tally.control(
+            false,
+            &format!("the generation step lists no declared report: {why}"),
+        ),
+        Ok(declared) => {
+            for d in &declared {
+                let generated =
+                    String::from_utf8_lossy(&report(repo, d.profile.as_deref(), &d.gate))
+                        .into_owned();
+                let generated = captured(&generated);
+                if generated.is_empty() {
+                    tally.control(false, &format!("{} generated nothing", d.path));
+                    continue;
+                }
+                let again = String::from_utf8_lossy(&report(repo, d.profile.as_deref(), &d.gate))
+                    .into_owned();
+                tally.report_controls(generated, captured(&again), &d.path);
             }
-            let again = String::from_utf8_lossy(&report(repo, Some(&prof), &gate)).into_owned();
-            tally.report_controls(generated, captured(&again), &shown);
         }
     }
-    // The repo-level reports (cross-architecture gates): the same three controls.
-    for (rgate, rpath) in REPO_REPORTS {
-        if !repo.join(rpath).is_file() {
-            continue;
-        }
-        let generated = String::from_utf8_lossy(&report(repo, None, rgate)).into_owned();
-        let generated = captured(&generated);
-        if generated.is_empty() {
-            tally.control(false, &format!("{rpath} generated nothing"));
-            continue;
-        }
-        let again = String::from_utf8_lossy(&report(repo, None, rgate)).into_owned();
-        tally.report_controls(generated, captured(&again), rpath);
-    }
+    // The presence judgement on fixed inputs: an absent declared report and an undeclared present one are each named.
+    let fixture = [Declared {
+        profile: Some("p".to_owned()),
+        gate: "GS".to_owned(),
+        path: "profiles/p/GS-REPORT.md".to_owned(),
+    }];
+    let (absent, undeclared) = presence(&fixture, &[], |_| false);
+    tally.control(
+        absent == ["profiles/p/GS-REPORT.md"] && undeclared.is_empty(),
+        "an absent declared report is not named absent",
+    );
+    let stray = [
+        "profiles/p/GS-REPORT.md".to_owned(),
+        "profiles/p/GX-REPORT.md".to_owned(),
+    ];
+    let (absent, undeclared) = presence(&fixture, &stray, |_| true);
+    tally.control(
+        absent.is_empty() && undeclared == ["profiles/p/GX-REPORT.md"],
+        "a present report nothing declares is not named undeclared",
+    );
     if tally.pass == 0 {
         if verbose {
             eprintln!("GATE-REPORT self-test: no profile carried a report to test");
@@ -324,49 +424,36 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
         eprintln!("GATE-REPORT: REFUSED — the check does not discriminate (self-test failed).");
         return ExitCode::from(2);
     }
-    let mut stale = 0u32;
-    let mut checked = 0u32;
-    for profile in profiles(root) {
-        let prof = profile
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or_default()
-            .to_owned();
-        for (gate, path) in gate_reports(&profile) {
-            checked += 1;
-            // `diff -q <(report_for "$prof" "$gate") "$report"`: the generator's raw stream against the file's bytes.
-            let generated = report(root, Some(&prof), &gate);
-            if fs::read(&path).ok().as_deref() != Some(generated.as_slice()) {
-                let shown = format!(
-                    "profiles/{prof}/{}",
-                    path.file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or_default()
-                );
-                explain_stale(
-                    root,
-                    &generated,
-                    &shown,
-                    &format!("scripts/gate_report.py {prof} --gate {gate}"),
-                );
-                stale += 1;
-            }
+    let declared = match declared_reports(root) {
+        Ok(declared) => declared,
+        Err(why) => {
+            eprintln!("GATE-REPORT: REFUSED — the generation step lists no declared report: {why}");
+            return ExitCode::from(2);
         }
+    };
+    let (absent, undeclared) = presence(&declared, &present_reports(root), |p| {
+        root.join(p).is_file()
+    });
+    for path in &absent {
+        eprintln!("GATE-REPORT: ABSENT {path}: a declared report not written here — `make generated` writes it");
     }
-    // The repo-level reports (cross-architecture gates), same rule.
-    for (rgate, rpath) in REPO_REPORTS {
-        if !root.join(rpath).is_file() {
-            continue;
-        }
+    for path in &undeclared {
+        eprintln!(
+            "GATE-REPORT: UNDECLARED {path}: no generator in `make generated` writes it, so a fresh clone would lack it"
+        );
+    }
+    let mut stale = (absent.len() + undeclared.len()) as u32;
+    let mut checked = 0u32;
+    for d in declared.iter().filter(|d| !absent.contains(&d.path)) {
         checked += 1;
-        let generated = report(root, None, rgate);
-        if fs::read(root.join(rpath)).ok().as_deref() != Some(generated.as_slice()) {
-            explain_stale(
-                root,
-                &generated,
-                rpath,
-                &format!("scripts/gate_report.py --gate {rgate}"),
-            );
+        // `diff -q <(report_for "$prof" "$gate") "$report"`: the generator's raw stream against the file's bytes.
+        let generated = report(root, d.profile.as_deref(), &d.gate);
+        if fs::read(root.join(&d.path)).ok().as_deref() != Some(generated.as_slice()) {
+            let regenerate = match &d.profile {
+                Some(profile) => format!("scripts/gate_report.py {profile} --gate {}", d.gate),
+                None => format!("scripts/gate_report.py --gate {}", d.gate),
+            };
+            explain_stale(root, &generated, &d.path, &regenerate);
             stale += 1;
         }
     }
