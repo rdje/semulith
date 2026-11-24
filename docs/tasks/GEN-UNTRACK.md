@@ -97,7 +97,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   promotion: declined (the decision record and the doctrine row carry it).
 
 - ID: `GEN-UNTRACK.3` — **evidence and reference captures leave tracking (brief first)**
-  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c to e follow, `.4` before e)
+  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 to e follow, `.4` before e)
   Goal: the 924 produced files under `evidence/` (prepared inputs, declarations, observations,
   results) and the 27 reference captures under `profiles/rv64gc-lab-v0/reference/` move to ignored
   on-volume storage. Credits and gate verdicts re-rest on tracked concise outcomes (digests,
@@ -298,6 +298,42 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   captures under the profile; it moves once, at e, which re-derives it.
   promotion: declined (the b brief addendum carries the rule).
 
+  Slice c brief (`2026-11-24`, `SEMULITH-GU-0009`; read-only, evidence `target/gen-untrack/gu0009`). Measured on a scratch
+  clone of `e1740a46` with e simulated and `--regenerate` run (`probes.sh`, `probes-summary.txt`, `probe-*.txt`):
+  - `probe_walk_trace`: green (16 tests); it already builds its inputs.
+  - `probe_config_effect`: 7 failures, 1 error of 14. Its stand-in reference replays the case's captured `baseline.trace`,
+    absent here, so six synthetic arms fail on `the reference process failed`; the retained-effects arm reads the 12
+    `*.effect.*` captures.
+  - `probe_div_policy`: its real-tree arm (43 subtests) predicts `satisfied` and a current credit for every case; each reads
+    `unavailable`, which b2 made right.
+  - `probe_requirement_status`: its real-tree arm predicts the two legacy cases' `pending` statuses, which need their
+    declarations; `probe_matched_gpr_case`: its declaration arm lists the legacy `rv64gc-m-forms-v3` among the cases with a
+    planned record.
+  - `probe_dossier_qualification`: 6 errors of 6. Its mirror copies `rv64gc-m-forms-v3`, whose declarations and capture
+    cannot be regenerated (the frozen credit `CR-GC-M-1` names it).
+  - `probe_div_capture_inputs`: 1 failure, 39 errors of 80. Two classes judge the legacy cases (`matched_gpr_property`'s
+    `CASE_ID` and `M_FORMS_CASE_ID`, pinned by 44 manifests): their `reference-config.json` cannot be regenerated. The
+    census member count reads 389, not `1 + 44 * 23` = 1013.
+  - `probe_div_command`: 20 errors of 20, each on the legacy case's absent `reference-config.json`.
+  - `probe_div_method`: an error in `setUpClass`. Its runtime copies the retained case's files and counts them
+    (`retained method runtime population changed`).
+
+  Design (decision point 4, applied):
+  1. A probe builds what it can from tracked sources and regenerated files: a stand-in reference renders its trace from the
+     case's prepared expectation instead of replaying a capture.
+  2. An arm whose subject is captured bytes or a legacy case's unreproducible files runs where they are present, and
+     otherwise skips, naming the absent file and its recorded replay. Each probe's summary line adds `; N skipped (absent
+     here)` only when N > 0, so this host's lines, which the gate pins, stay byte-identical and a fresh clone names every
+     skip. A skip is never a pass.
+  3. A real-tree arm that predicts dispositions predicts them from presence as well: an absent, vouched capture reads
+     `unavailable`, never `satisfied`.
+  4. A probe that uses a legacy case only as a convenient subject (`probe_div_command`) moves to a regenerable one, so its
+     arms keep running on a fresh clone. The legacy cases stay judged where they are the subject.
+  Sub-slices: **c1** `probe_config_effect`; **c2** the real-tree predictions (`probe_div_policy`,
+  `probe_requirement_status`, `probe_matched_gpr_case`); **c3** `probe_dossier_qualification`; **c4**
+  `probe_div_capture_inputs`; **c5** `probe_div_command`; **c6** `probe_div_method`. Each lands with its probe green on
+  this host at its pinned line, and green or naming its skips on a scratch clone.
+
   Slices: **a**, the outcome records, the negation and the never-rerun guard; **b**, the credit path and
   the reports read absence as `unavailable`, with RED controls on a scratch copy without the bytes;
   **c**, the nine probes build their own inputs and name a skip on absence; **d**, the CLI tests build
@@ -357,7 +393,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.3` | `active` | slice c next: the nine probes build their own inputs and name a skip on absence (b done) |
+| 1 | `GEN-UNTRACK.3` | `active` | slice c1 next: `probe_config_effect` renders its stand-in trace (c brief done) |
 | 2 | `GEN-UNTRACK.4` | `pending` | then the generated book and report pages |
 
 ## Decisions

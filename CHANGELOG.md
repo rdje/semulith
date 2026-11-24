@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0009 (leaf GEN-UNTRACK.3 slice c brief) — on a fresh clone eight of the nine evidence probes fail, for four reasons; each arm will build its inputs or name its skip
+
+Measured on a scratch clone with the captures untracked and regenerated: a stand-in that replays a captured trace, real-tree predictions of `satisfied`, the two legacy cases' unreproducible files used as subjects, and runtimes that copy and count a case's files. Design: build from tracked sources, skip by name where captured or legacy bytes are absent (this host's summary lines unchanged), predict `unavailable` from presence, and move a probe off a legacy case it uses only as a subject; six sub-slices.
+
 ## SEMULITH-GU-0008 (leaf GEN-UNTRACK.3 slice b3) — the GS report and the model book read a credit whose capture is absent here as credited, and say so
 
 `gate_report.py` counts a case whose credit is `unavailable` with its sources checked as G-TRACE evidence, labelled `(unavailable here: its outcome record vouches)`; `gen_model_book.py` reads it `credited, … (unavailable here)` and takes a case with an outcome record as captured. On a scratch clone without the captures the GS verdict now reads this host's (3 open axes, G-TRACE green) and the cases page no longer reads every case `declared`; on this host both outputs are unchanged, and the 25 materials fragments re-pin the generator's digest.
