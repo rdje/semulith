@@ -97,7 +97,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   promotion: declined (the decision record and the doctrine row carry it).
 
 - ID: `GEN-UNTRACK.3` — **evidence and reference captures leave tracking (brief first)**
-  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 done, `SEMULITH-GU-0010`; c2a done, `SEMULITH-GU-0011`; c2b to e follow, `.4` before e)
+  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 done, `SEMULITH-GU-0010`; c2a done, `SEMULITH-GU-0011`; c2b done, `SEMULITH-GU-0012`; c3 to e follow, `.4` before e)
   Goal: the 924 produced files under `evidence/` (prepared inputs, declarations, observations,
   results) and the 27 reference captures under `profiles/rv64gc-lab-v0/reference/` move to ignored
   on-volume storage. Credits and gate verdicts re-rest on tracked concise outcomes (digests,
@@ -385,6 +385,28 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   planned record. c2b owns both.
   promotion: declined (each probe's docstring carries its rule).
 
+  Slice c2b (`SEMULITH-GU-0012`, evidence `target/gen-untrack/gu0012`). `requirement_status.load_cases` read a case with a
+  planned record and no receipt as `declared`, awaiting capture, and skipped a directory with neither. On a fresh clone
+  both are captured cases whose receipts and, for the two legacy cases, planned records are absent here. Measured first:
+  for all 44 cases, the bindings read from the planned record equal the single requirement and obligations the case's
+  declaration (`case.sexp`) names. Design: a case whose receipt is absent and whose outcome record lists it is captured,
+  so it reads `unavailable`. It binds through its planned record where that is here, else through its declaration. Its
+  profile and qualification word are what the record quotes of the receipt, and the summary counts it as captured with no
+  receipt here. A credited case's absent declarations stay the credit path's finding, which names the step (b1). A
+  finding for every absent offline file was tried and dropped: binding through the declaration loses nothing, and the
+  credit path already names the step where it matters.
+
+  Result (`2026-11-24`, `SEMULITH-GU-0012`): on a scratch clone of `8e3922c5` with e simulated and `--regenerate` run
+  (`make_clone.sh`, `LAY=1`): `44 case(s), 42 credited, 0 declared, 44 captured with no receipt here, 4 of 46 credit
+  record(s) current, 42 unavailable here; 0 drift, 0 finding(s)`, with REQ-GC-M's two legacy cases named `unavailable`
+  (`clone-status.txt`), where HEAD reads `42 case(s), 42 credited, 42 declared` (`clone-status-before.txt`).
+  `REQUIREMENT-STATUS-PROBE: 29 tests / 0 failures / 0 errors` on the clone and here, both modes. Its real-tree arm
+  predicts from presence and the tracked catalogue (a legacy case reads `pending` with its receipt, `unavailable` without;
+  current and unavailable credits counted by the cases they name). Two tests and two seams, each RED for its reason
+  (`receipt-absent-declared` reads the case `declared`; `declaration-binding` leaves it unbound); the GREEN pin moves
+  from 27 to 29 tests, and the 15 RED tuples hold (`seams-real.txt`). This host's status line is unchanged.
+  promotion: declined (the module docstring carries the rule).
+
   Slices: **a**, the outcome records, the negation and the never-rerun guard; **b**, the credit path and
   the reports read absence as `unavailable`, with RED controls on a scratch copy without the bytes;
   **c**, the nine probes build their own inputs and name a skip on absence; **d**, the CLI tests build
@@ -446,7 +468,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.3` | `active` | slice c2b next: the status tool reads a captured case whose receipt is absent as `unavailable` (c2a done) |
+| 1 | `GEN-UNTRACK.3` | `active` | slice c3 next: `probe_dossier_qualification` off the legacy case's absent files (c2b done) |
 | 2 | `GEN-UNTRACK.4` | `pending` | then the generated book and report pages |
 
 ## Decisions
@@ -462,6 +484,28 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.3 slice c2b)
+
+- [x] **REPRODUCE / ISSUE** — c2a's clone (`target/gen-untrack/gu0011`) and this slice's at HEAD: `REQUIREMENT-STATUS: ok
+  (… 42 case(s), 42 credited, 42 declared, 4 of 46 credit record(s) current, 42 unavailable here …)`
+  (`clone-status-before.txt`); `REQUIREMENT-STATUS-PROBE: 27 tests / 1 failures` in the c brief
+  (`target/gen-untrack/gu0009/probe-probe_requirement_status.txt`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `git show 8e3922c5:scripts/requirement_status.py | grep -n 'disposition="declared"\|not
+  an experiment case'` → a planned record without a receipt is `declared`, and a directory with neither is skipped,
+  whatever its outcome record says.
+- [x] **FIX** — `requirement_status.py`: `_planned`, `_captured`, `_unavailable_case`, `_declared_bindings`, the
+  `unavailable_cases` count and its summary phrase; `probe_requirement_status.py`: two tests, two seams, the presence
+  prediction; `xtask/src/check_profile_consistency.rs`: the GREEN pin at 29 tests and the two seams.
+- [x] **ADDRESSED (verified)** — the clone of `8e3922c5`: `44 case(s), 42 credited, 0 declared, 44 captured with no receipt
+  here`, REQ-GC-M `['rv64gc-m-forms-v3:unavailable', 'rv64gc-signed-div-truncation-v2:unavailable']`;
+  `REQUIREMENT-STATUS-PROBE: 29 tests / 0 failures / 0 errors`, rc=0, both modes (`clone-probe.txt`); bindings from the
+  declaration equal the planned record's for 44 of 44 cases.
+- [x] **NO REGRESSION** — this host: `REQUIREMENT-STATUS: ok (… 44 case(s), 42 credited, 0 declared, 46 of 46 credit
+  record(s) current …)` unchanged; `seams: bad=0` over the GREEN line and 15 RED tuples, both modes (`seams-real.txt`);
+  `SELECTIONS-PROBE: 46 tests / 0 failures / 0 errors`, `GATE-RUNTIME-ROOT: 6 tests / 0 failures / 0 errors`; the
+  focused set and the full gate in the chain.
+- [x] **LOCKSTEP** — the book page section, `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.3 slice c2a)
 
@@ -647,4 +691,5 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 - `2026-11-24`: `.3` c brief (`SEMULITH-GU-0009`): eight of nine evidence probes fail on a simulated fresh clone, for four
   reasons. `.3` c1 done (`SEMULITH-GU-0010`): `probe_config_effect` renders its stand-in trace from the prepared
   expectation and names each absent effect it skips. `.3` c2a done (`SEMULITH-GU-0011`): the policy and case-declaration
-  probes predict an absent capture from its outcome record; c2b owns the status tool's `declared` misreading.
+  probes predict an absent capture from its outcome record. `.3` c2b done (`SEMULITH-GU-0012`): the status tool reads a
+  captured case with no receipt here as `unavailable`, bound by its declaration, never `declared`.

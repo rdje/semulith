@@ -9,7 +9,9 @@ Graph inputs, tracked and bounded: the profile's requirements.sexp and effective
 contract-obligations.sexp, and every evidence case evidence/<case>/ that carries
 planned-experiment.sexp — with verification.json once captured, or without it while merely
 declared (a declared case binds requirements and credits nothing) — (the retained declaration binding the case to
-requirement/obligation ids, and the derived receipt carrying the qualification verdict).
+requirement/obligation ids, and the derived receipt carrying the qualification verdict). A captured case whose receipt is
+absent here, its outcome record vouching, is neither: it reads `unavailable`, bound by its planned record or, where that is
+absent too, by its declaration (`case.sexp`), and the summary counts it as captured with no receipt here (GEN-UNTRACK.3 c2b).
 
 Rules, in this order per requirement:
   not-applicable  applicability `excluded` AND source_semantics category `not-applicable` —
@@ -47,6 +49,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import case_outcome as Outcome  # noqa: E402
 import credit_records as CR  # noqa: E402
 import records_sexp as R  # noqa: E402
 import sexp as S  # noqa: E402
@@ -107,28 +110,13 @@ def load_cases(root: Path) -> list[dict]:
     cases = []
     for case in dirs:
         planned, receipt_path = case / "planned-experiment.sexp", case / "verification.json"
+        record = None if receipt_path.exists() else _captured(root, case)
+        if record is not None:
+            cases.append(_unavailable_case(case, record, planned))
+            continue
         if not planned.exists() and not receipt_path.exists():
             continue  # not an experiment case; never descended into further
-        try:
-            forms = S.parse(_bounded_bytes(planned).decode("utf-8"), str(planned))
-        except (S.SexpError, UnicodeError) as error:
-            raise Refused(f"unreadable planned experiment {planned}: {error}") from error
-        experiments = [f for f in forms if isinstance(f, list) and f and str(f[0]) == "experiment"]
-        _require(len(experiments) == 1, f"exactly one experiment form expected in {planned}")
-        exp = experiments[0]
-        # A matched-gpr record nests its properties in the (verification …) graph; a record
-        # without that envelope declares them at the root. Reading only the root bound nothing
-        # for either retained case until a42au measured it (0 bindings loaded for both).
-        verification = S.children(exp, "verification")
-        _require(len(verification) <= 1, f"more than one verification form in {planned}")
-        holder = verification[0] if verification else exp
-        properties = S.children(holder, "property")
-        _require(properties, f"planned experiment declares no property: {planned}")
-        bindings = []
-        for prop in properties:
-            req = _one(prop, "requirement_id")
-            _require(req is not None, f"property without requirement_id in {planned}")
-            bindings.append((req, tuple(_strings(prop, "obligation_ids"))))
+        exp, bindings = _planned(planned)
         if not receipt_path.exists():
             # A declared case awaiting its capture (P4-SYSTEM.14 a42au): the declaration binds
             # requirements but carries no receipt, so it credits nothing. Its profile is the one its
@@ -151,6 +139,75 @@ def load_cases(root: Path) -> list[dict]:
                           evaluation=receipt["evaluation"], disposition=receipt["disposition"],
                           bindings=bindings))
     return cases
+
+
+def _planned(planned: Path) -> tuple[list, list[tuple[str, tuple[str, ...]]]]:
+    """The planned record's experiment form and the requirement and obligations each of its properties binds."""
+    try:
+        forms = S.parse(_bounded_bytes(planned).decode("utf-8"), str(planned))
+    except (S.SexpError, UnicodeError) as error:
+        raise Refused(f"unreadable planned experiment {planned}: {error}") from error
+    experiments = [f for f in forms if isinstance(f, list) and f and str(f[0]) == "experiment"]
+    _require(len(experiments) == 1, f"exactly one experiment form expected in {planned}")
+    exp = experiments[0]
+    # A matched-gpr record nests its properties in the (verification …) graph; a record
+    # without that envelope declares them at the root. Reading only the root bound nothing
+    # for either retained case until a42au measured it (0 bindings loaded for both).
+    verification = S.children(exp, "verification")
+    _require(len(verification) <= 1, f"more than one verification form in {planned}")
+    holder = verification[0] if verification else exp
+    properties = S.children(holder, "property")
+    _require(properties, f"planned experiment declares no property: {planned}")
+    bindings = []
+    for prop in properties:
+        req = _one(prop, "requirement_id")
+        _require(req is not None, f"property without requirement_id in {planned}")
+        bindings.append((req, tuple(_strings(prop, "obligation_ids"))))
+    return exp, bindings
+
+
+def _captured(root: Path, case: Path) -> dict | None:
+    """The case's outcome record when it vouches that the case was captured, by listing its receipt; else None."""
+    if not Outcome.recorded(root, case.name):
+        return None
+    try:
+        record = Outcome.read(root, case.name)
+    except Outcome.OutcomeRefused as refused:
+        raise Refused(f"{case.name}: its outcome record refuses: {refused}") from refused
+    receipt = f"evidence/{case.name}/verification.json"
+    return record if any(entry["cls"] == "result" and entry["path"] == receipt for entry in record["files"]) else None
+
+
+def _unavailable_case(case: Path, record: dict, planned: Path) -> dict:
+    """A captured case whose receipt is absent here (GEN-UNTRACK.3 c2b): never read as declared, since it was captured.
+
+    It binds through its planned record where that is here, else through its declaration (`case.sexp`), whose requirement and
+    obligations every planned record is rendered from (the two agree for all 44 cases at c2b): a legacy case whose planned record
+    cannot be rebuilt stays bound and named. Its evaluation is the absent receipt's word, so it reads `unavailable`; its profile and
+    qualification word are what the record quotes of the receipt. A credited case's absent declarations are the credit path's
+    finding, which names the regeneration step (GEN-UNTRACK.3 b1)."""
+    if planned.exists():
+        exp, bindings = _planned(planned)
+        _require(case.name == _one(exp, "id"), f"case directory and experiment id disagree: {case.name}")
+    else:
+        bindings = _declared_bindings(case)
+    return dict(id=case.name, profile=record["profile_id"], qualification_word=record["capture"]["qualification"] == "yes",
+                evaluation="unavailable", disposition="unavailable", bindings=bindings)
+
+
+def _declared_bindings(case: Path) -> list[tuple[str, tuple[str, ...]]]:
+    """The requirement and obligations the case's declaration binds; none for a directory with no declaration."""
+    path = case / "case.sexp"
+    if not path.is_file():
+        return []
+    try:
+        forms = S.parse(_bounded_bytes(path).decode("utf-8"), str(path))
+    except (S.SexpError, UnicodeError) as error:
+        raise Refused(f"unreadable case declaration {path}: {error}") from error
+    tops = [f for f in forms if isinstance(f, list) and f and str(f[0]) == "case"]
+    _require(len(tops) == 1, f"exactly one case form expected in {path}")
+    requirement = _one(tops[0], "requirement_id")
+    return [] if requirement is None else [(requirement, tuple(_strings(tops[0], "obligation_ids")))]
 
 
 def _declared_profile(case: Path) -> str | None:
@@ -266,7 +323,8 @@ def derive_profile(root: Path, profile_dir: Path, cases: list[dict]) -> dict:
                 credited_cases=len(credited_cases), credits=len(credits),
                 current_credits=sum(1 for c in credits if c["disposition"] == "current"),
                 unavailable_credits=sum(1 for c in credits if c["disposition"] == "unavailable"),
-                declared_cases=sum(1 for c in profile_cases if c["disposition"] == "declared"))
+                declared_cases=sum(1 for c in profile_cases if c["disposition"] == "declared"),
+                unavailable_cases=sum(1 for c in profile_cases if c["disposition"] == "unavailable"))
 
 
 def derives_statuses(profile_dir: Path) -> bool:
@@ -304,6 +362,7 @@ def report(tables: list[dict]) -> tuple[int, str, list[str]]:
         summary = ", ".join(f"{n} {s}" for s, n in t["derived"].items() if n)
         parts.append(f"{t['profile']}: {t['requirements']} requirements derived {summary}; "
                      f"{t['cases']} case(s), {t['credited_cases']} credited, {t.get('declared_cases', 0)} declared, "
+                     + (f"{t['unavailable_cases']} captured with no receipt here, " if t.get("unavailable_cases") else "") +
                      f"{t.get('current_credits', 0)} of {t.get('credits', 0)} credit record(s) current"
                      + (f", {t['unavailable_credits']} unavailable here" if t.get("unavailable_credits") else "") + "; "
                      f"{len(t['drift'])} drift, {len(t['findings'])} finding(s)")

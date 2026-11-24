@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0012 (leaf GEN-UNTRACK.3 slice c2b) — the status tool reads a captured case with no receipt here as `unavailable`, bound by what it declares, never `declared`
+
+`requirement_status.py` reads a case whose receipt is absent here and whose outcome record lists it as captured: `unavailable`, bound by its planned record or, where that is absent too, by its declaration (`case.sexp`, whose binding equals the planned record's for all 44 cases), and counted as captured with no receipt here. On a scratch clone with the captures untracked the status line reads `44 case(s), 42 credited, 0 declared, 44 captured with no receipt here`, where it read `42 case(s) … 42 declared`, and the two legacy cases stay named. Its probe's real-tree arm predicts from presence; two tests and two RED seams, the gate's GREEN pin at 29 tests. This host's line is unchanged.
+
 ## SEMULITH-GU-0011 (leaf GEN-UNTRACK.3 slice c2a) — the policy and case-declaration probes predict an absent capture from its outcome record
 
 `probe_div_policy.py`'s real-tree arm predicts a case whose results are absent here from its tracked outcome record: `unavailable`, with the five legs that read the capture unavailable, and `risk-method` too where the case declares a second method and an adversarial case, the record's words quoted and its credit unavailable here; never `satisfied`. `probe_matched_gpr_case.py` skips a legacy planned record absent here, naming it, and fails an absent one that regenerates offline. On a scratch clone with the captures untracked both probes read 0 failures (they read 43 and 1); on this host their lines and 62 RED tuples are unchanged. Found on the way: on that clone `requirement_status.py` reads 42 captured cases as `declared` and drops the two legacy cases unnamed; c2b owns it.

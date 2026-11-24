@@ -39,6 +39,20 @@ the credit, the status falls back, the recorded status drifts and the gate fails
 policy review reports `credited` from the same catalogue and makes a record over a
 measurement that is not `satisfied` a finding (`decision_credit-is-a-catalogue-record.md`).
 
+### On a host without the captures
+
+The captures stay local and ignored (`decision_captured-evidence-stays-local.md`), so a fresh clone holds each case's
+outcome record but not its receipt. A credit whose results are absent here reads `unavailable`, and it credits only when
+its case's declarations are present and current (`GEN-UNTRACK.3` b1). A captured case whose receipt is absent reads
+`unavailable` too, never `declared`, because its outcome record says it was captured (`GEN-UNTRACK.3` c2b). It binds
+through its planned record, or, where that is absent as well, through its declaration (`case.sexp`), which names the same
+requirement and obligations. The two legacy cases' planned records cannot be rebuilt, so on a fresh clone they bind this
+way. The summary counts such cases:
+
+```text
+44 case(s), 42 credited, 0 declared, 44 captured with no receipt here, 4 of 46 credit record(s) current, 42 unavailable here
+```
+
 Since a45-1 an included requirement may not name a superseded obligation (RECORD-SCHEMA's `SUPERSEDED OBLIGATION`): eight once did, and no credit could have closed them. One, `REQ-D-RESOLUTION-ROUTE`, is `not-applicable`, a stage that ended (`decision_requirements-bound-to-the-effective-contract.md`).
 
 A case naming an obligation outside the effective contract, or a requirement the

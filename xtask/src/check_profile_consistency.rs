@@ -8855,7 +8855,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         if optimized {
             argv.insert(1, "-O".to_owned());
         }
-        tally.score(&format!("GREEN requirement status derivation {mode}"), prober.probe(repo, argv.clone()), 0, "REQUIREMENT-STATUS-PROBE: 27 tests / 0 failures / 0 errors; derivation only, no qualification credit");
+        tally.score(&format!("GREEN requirement status derivation {mode}"), prober.probe(repo, argv.clone()), 0, "REQUIREMENT-STATUS-PROBE: 29 tests / 0 failures / 0 errors; derivation only, no qualification credit");
         for mutation in [
             "credit-pending",
             "ignore-drift",
@@ -8871,6 +8871,9 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             "unavailable-finding",
             "vouched-digest",
             "record-complete",
+            // GEN-UNTRACK.3 c2b: a captured case whose receipt is absent here reads unavailable, bound by what it declares.
+            "receipt-absent-declared",
+            "declaration-binding",
         ] {
             let mut mutated = argv.clone();
             mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);

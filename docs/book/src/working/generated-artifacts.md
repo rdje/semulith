@@ -297,12 +297,23 @@ after:  DIV-POLICY-PROBE: 86 tests / 0 failures / 0 errors; measurement only, no
 The two skips are the legacy cases' planned records, which cannot be rebuilt offline. A planned
 record that can be rebuilt fails if it is absent, and names the regeneration step.
 
-The same clone showed a fault in the requirement-status tool: it counts the 42 captured cases whose
-receipts are absent as `declared`, and leaves the two legacy cases out of its count without naming
-them. Slice c2b fixes that.
+The same clone showed a fault in the requirement-status tool, fixed in c2b. It counted the 42
+captured cases whose receipts are absent as `declared`, that is, awaiting capture. It also dropped the
+two legacy cases, whose planned records cannot be rebuilt, from its count without naming them. A case
+whose outcome record lists its receipt was captured, so it now reads `unavailable` when the receipt
+is absent. It binds through its planned record, or, where that is absent too, through its declaration
+(`case.sexp`), which names the same requirement and obligations for all 44 cases. On the clone:
 
-What is not done yet: the status tool and its probe (c2b), four probes (c3 to c6), two CLI tests
-that read a captured guest (slice d), and the bytes are still tracked (slice e).
+```text
+before: 42 case(s), 42 credited, 42 declared, 4 of 46 credit record(s) current, 42 unavailable here
+after:  44 case(s), 42 credited, 0 declared, 44 captured with no receipt here, 4 of 46 credit record(s) current, 42 unavailable here
+        REQ-GC-M uncredited: rv64gc-m-forms-v3:unavailable, rv64gc-signed-div-truncation-v2:unavailable
+```
+
+This host's line is unchanged.
+
+What is not done yet: four probes (c3 to c6), two CLI tests that read a captured guest (slice d),
+and the bytes are still tracked (slice e).
 
 ## What changes for a reader
 

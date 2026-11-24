@@ -36,6 +36,9 @@ SEAMS = {
     "argument-optional": ('        if excluded and argued:\n', '        if excluded:\n'),
     "unknown-case-credit": ('        if credit["case_id"] is not None and credit["case_id"] not in case_ids:\n', '        if False:\n'),
     "declared-any-profile": ('profile=_declared_profile(case), evaluation="declared"', 'profile=None, evaluation="declared"'),
+    # GEN-UNTRACK.3 c2b: a captured case whose receipt is absent here, and one whose planned record is absent too.
+    "receipt-absent-declared": ("        record = None if receipt_path.exists() else _captured(root, case)\n", "        record = None\n"),
+    "declaration-binding": ("        bindings = _declared_bindings(case)\n", "        bindings = []\n"),
 }
 # Seams in the copied credit_records.py, which this probe's graphs authenticate through (GEN-UNTRACK.3 b1).
 CREDIT_SEAMS = {
@@ -57,6 +60,8 @@ MUTATION_TESTS = {
     "argument-optional": "test_exclusion_without_argument_is_a_finding",
     "unknown-case-credit": "test_credit_naming_unknown_case_or_incomplete_capture_credits_nothing",
     "declared-any-profile": "test_a_declared_case_belongs_to_the_profile_it_names",
+    "receipt-absent-declared": "test_a_captured_case_without_its_receipt_reads_unavailable_not_declared",
+    "declaration-binding": "test_a_captured_case_without_its_planned_record_binds_by_its_declaration",
 }
 
 
@@ -264,6 +269,28 @@ class StatusTests(unittest.TestCase):
         self.assertEqual(t["rows"][0]["derived"], "planned")
         self.assertTrue(any("not a complete canonical capture" in f for f in t["findings"]), t["findings"])
 
+    def test_a_captured_case_without_its_receipt_reads_unavailable_not_declared(self):
+        """Its outcome record vouches that it was captured; the receipt's word is absent here, never `declared` (GEN-UNTRACK.3 c2b)."""
+        graph(self.root, [req("R1", ["OB-A"])])
+        case(self.root, "cx-v1", [("R1", ["OB-A"])], evaluation="satisfied")
+        outcome(self.root, "cx-v1")
+        drop(self.root, "cx-v1", "measured-experiment.sexp", "verification.json")
+        t = self.run_root()[0]
+        self.assertEqual((t["cases"], t["declared_cases"], t["unavailable_cases"], t["rows"][0]["uncredited"], t["findings"], t["drift"]),
+                         (1, 0, 1, ["cx-v1:unavailable"], [], []))
+        self.assertIn("1 case(s), 0 credited, 0 declared, 1 captured with no receipt here, ", self.M.report([t])[1])
+
+    def test_a_captured_case_without_its_planned_record_binds_by_its_declaration(self):
+        """A legacy case's planned record cannot be rebuilt: the case stays bound, through what it declares, and named."""
+        graph(self.root, [req("R1", ["OB-A"]), req("R2", ["OB-B"])])
+        case(self.root, "cx-v1", [("R1", ["OB-A"])], evaluation="satisfied")
+        (self.root / "evidence/cx-v1/case.sexp").write_text('(case (id "cx-v1") (profile_id "fx-v0") (requirement_id "R1") (obligation_ids "OB-A"))\n')
+        outcome(self.root, "cx-v1")
+        drop(self.root, "cx-v1", "measured-experiment.sexp", "verification.json", "planned-experiment.sexp", "dependencies.sexp")
+        t = self.run_root()[0]
+        self.assertEqual((t["cases"], t["unavailable_cases"], [row["uncredited"] for row in t["rows"]], t["findings"]),
+                         (1, 1, [["cx-v1:unavailable"], []], []))
+
     def test_receipt_claiming_qualification_is_a_finding(self):
         """A receipt's own `qualification` true is a typed success word: a finding, never a credit (a42ay)."""
         graph(self.root, [req("R1", ["OB-A"])])
@@ -409,13 +436,19 @@ class StatusTests(unittest.TestCase):
         # f1 and f2 declared and captured each case again under a new id, every trace byte-identical, and f3 re-issued each credit.
         # Only the M requirement still holds two cases no record names, the tools' defaults, and they read pending. This arm is the
         # manifest's prediction of the real tree, as it was at a49-3 and at the release (194437d6).
+        # GEN-UNTRACK.3 c2b: where a case's receipt is absent here, its outcome record vouching, it reads `unavailable`, and a credit
+        # naming it is unavailable here. Predicted from presence and the tracked catalogue; a host with every receipt reads as before.
+        absent = {path.parent.name for path in (ROOT / "evidence").glob("*/outcome.sexp") if not (path.parent / "verification.json").is_file()}
+        catalogue = self.M.S.parse((ROOT / "profiles" / "rv64gc-lab-v0" / "credits.sexp").read_text())
+        naming_absent = sum(1 for form in catalogue if isinstance(form, list) and form and str(form[0]) == "credit"
+                            and self.M._one(form, "case_id") in absent)
         done = ("implemented", "implemented", "every obligation credited (1)")
         for rid, cases in (("REQ-GC-M", ["rv64gc-m-forms-v3", "rv64gc-signed-div-truncation-v2"]), ("REQ-D-XLEN", []), ("REQ-D-ABI", []), ("REQ-D-FP-DEFER", []), ("REQ-D-ROUTE-FLIP", []), ("REQ-D-SCOPE-CENSUS", []), ("REQ-D-ENDIAN", []), ("REQ-D-FENCE", []), ("REQ-D-WALK-IMPLICIT", []), ("REQ-GC-PARTIAL-PROGRESS", []), ("REQ-D-NO-H", []), ("REQ-D-NO-PMP", []), ("REQ-D-EXT-CLOSURE", []), ("REQ-D-GC-COMPOSITION", []), ("REQ-D-PRIV-INSNS", []), ("REQ-D-PRIV-REVISION", []), ("REQ-D-RVWMO", []), ("REQ-GC-PRIV-INSNS", []), ("REQ-D-ATOMIC-MISALIGN", []), ("REQ-D-FAULT-PRIORITY", []), ("REQ-D-PRIV-MODES", []), ("REQ-D-RESERVATION", []), ("REQ-D-SC-DETERMINISTIC", []), ("REQ-D-SV39", []), ("REQ-D-SVADE", []), ("REQ-D-CSR-SET", []), ("REQ-D-ZICNTR", []), ("REQ-D-SSTC", []), ("REQ-D-ALU-IMM", []), ("REQ-D-ALU-REG", []), ("REQ-D-LUI-AUIPC", []), ("REQ-D-JALR-LSB", []), ("REQ-D-NO-DELAY-SLOTS", []), ("REQ-D-SHAMT", []), ("REQ-D-WSUFFIX", []), ("REQ-D-LOAD-EXT", []), ("REQ-D-LOAD-X0", []), ("REQ-D-ECALL-EBREAK", []), ("REQ-GC-COUNTERS", []), ("REQ-D-IALIGN-16", []), ("REQ-GC-CSR-ACCESS", []), ("REQ-GC-FENCEI", []), ("REQ-GC-ATOMICS", []), ("REQ-GC-C", []), ("REQ-GC-F", []), ("REQ-GC-D", [])):
             row = next(r for r in gc["rows"] if r["id"] == rid)
-            self.assertEqual((row["recorded"], row["derived"], row["why"], sorted(row["uncredited"])), (*done, sorted(case + ":pending" for case in cases)), rid)
+            self.assertEqual((row["recorded"], row["derived"], row["why"], sorted(row["uncredited"])), (*done, sorted(case + (":unavailable" if case in absent else ":pending") for case in cases)), rid)
         self.assertEqual(gc["derived"], {"planned": 0, "partial": 0, "implemented": 46, "not-applicable": 2})  # REQ-D-RESOLUTION-ROUTE, a stage that ended (a45-1)
-        self.assertEqual((gc["cases"], gc["credited_cases"], gc["declared_cases"], gc["credits"], gc["current_credits"]),
-                         (44, 42, 0, 46, 46))
+        self.assertEqual((gc["cases"], gc["credited_cases"], gc["declared_cases"], gc["unavailable_cases"], gc["credits"],
+                          gc["current_credits"], gc["unavailable_credits"]), (44, 42, 0, len(absent), 46, 46 - naming_absent, naming_absent))
 
 
 def main():
