@@ -18,11 +18,14 @@ Usage, from the repository root:
                                                                # the author's pre-b1 tvec rule; exit 1, its cases named
     python3 -B scripts/probe_csr_author_engine.py --mutation reserved-refuses
                                                                # the author's pre-b2 refusal; exit 1, every trap case named
-The engine is built once (`cargo build -q --offline -p semulith-cli`). Nothing is written outside target/."""
+The engine is built (`cargo build -q --offline -p semulith-cli`) and copied into this run's scratch under a lock every
+invocation shares, and the cases run the copy (XTASK.22). Nothing is written outside target/."""
 from __future__ import annotations
 
 import argparse
+import fcntl
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -35,6 +38,7 @@ from riscv_asm import Assembler, write_elf64  # noqa: E402
 
 UNIT = ROOT / "profiles/rv64gc-lab-v0"
 ENGINE = ROOT / "target/debug/semulith"
+LOCK = ROOT / "target/tmp/csr-author-engine.lock"
 CSRS = ("medeleg mideleg mtvec stvec mepc sepc mcause scause mtval stval mscratch sscratch mie sie mip sip "
         "mcounteren scounteren menvcfg stimecmp fflags frm fcsr").split()
 FP = {"fflags", "frm", "fcsr"}
@@ -122,10 +126,10 @@ def author_trap(text: str):
     return (writes.get(30, "none"), writes.get(29, "none"))
 
 
-def engine_trap(text: str, asm: Assembler, scratch: Path):
+def engine_trap(text: str, asm: Assembler, scratch: Path, engine: Path):
     elf = scratch / "reserved.elf"
     write_elf64(elf, Author.ENTRY, asm.assemble_image(text.splitlines(), base=Author.ENTRY), asm.ialign)
-    p = subprocess.run([str(ENGINE), "run", str(elf), "--profile=rv64gc-lab-v0", "--steps=11"],
+    p = subprocess.run([str(engine), "run", str(elf), "--profile=rv64gc-lab-v0", "--steps=11"],
                        capture_output=True, text=True, timeout=60, check=False)
     last = lambda r: (lambda f: int(f[-1], 16) if f else "none")(re.findall(rf"x{r} <- (0x[0-9a-f]+)", p.stdout))  # noqa: E731
     return (last(30), last(29))
@@ -149,16 +153,41 @@ def author_reads(text: str) -> int | str:
     return dict(snap.steps[n - 1].writes).get(3, "no x3 write")
 
 
-def engine_reads(text: str, asm: Assembler, scratch: Path) -> int | str:
+def engine_reads(text: str, asm: Assembler, scratch: Path, engine: Path) -> int | str:
     n = len(text.splitlines())
     elf = scratch / "probe.elf"
     write_elf64(elf, Author.ENTRY, asm.assemble_image(text.splitlines(), base=Author.ENTRY), asm.ialign)
-    p = subprocess.run([str(ENGINE), "run", str(elf), "--profile=rv64gc-lab-v0", f"--steps={n}"],
+    p = subprocess.run([str(engine), "run", str(elf), "--profile=rv64gc-lab-v0", f"--steps={n}"],
                        capture_output=True, text=True, timeout=60, check=False)
     found = re.findall(r"x3 <- (0x[0-9a-f]+)", p.stdout)
     if not found or int(found[-1], 16) == SENTINEL:
         return f"no x3 write (rc={p.returncode})" if p.returncode else "no x3 write"
     return int(found[-1], 16)
+
+
+class EngineUnbuilt(Exception):
+    """The engine did not build; the message says how."""
+
+
+def private_engine(scratch: Path) -> Path:
+    """Build the engine and copy it into `scratch`, holding the lock every invocation of this probe takes (XTASK.22).
+
+    A build with nothing to compile still replaces target/debug/semulith, and the gate's prefetch pool runs this probe's
+    invocations at once, so without the lock one could check, copy or run the engine while a sibling's build has it
+    removed. The cases then run the private copy, which no build touches. A failed build raises `EngineUnbuilt`, its
+    message saying how it failed (XTASK.21): the signal that killed it, its exit status, or the binary it did not leave."""
+    LOCK.parent.mkdir(parents=True, exist_ok=True)
+    with LOCK.open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        built = subprocess.run(["cargo", "build", "-q", "--offline", "-p", "semulith-cli"], cwd=ROOT,
+                               capture_output=True, text=True, check=False)
+        if built.returncode or not ENGINE.is_file():
+            status = (f"killed by signal {-built.returncode}" if built.returncode < 0 else
+                      f"exit {built.returncode}" if built.returncode else f"exit 0 but {ENGINE.relative_to(ROOT)} is absent")
+            raise EngineUnbuilt(f"({status}): {built.stderr.strip()[-300:]}")
+        engine = scratch / "semulith"
+        shutil.copy2(ENGINE, engine)
+    return engine
 
 
 def mutate(name: str) -> None:
@@ -185,23 +214,19 @@ def main(argv: list[str]) -> int:
     args = ap.parse_args(argv)
     if args.mutation:
         mutate(args.mutation)
-    built = subprocess.run(["cargo", "build", "-q", "--offline", "-p", "semulith-cli"], cwd=ROOT,
-                           capture_output=True, text=True, check=False)
-    if built.returncode or not ENGINE.is_file():
-        # XTASK.21: the status says how it failed, a killed build included; stderr alone was empty when one was killed.
-        status = (f"killed by signal {-built.returncode}" if built.returncode < 0 else
-                  f"exit {built.returncode}" if built.returncode else f"exit 0 but {ENGINE.relative_to(ROOT)} is absent")
-        print(f"CSR-AUTHOR-ENGINE: REFUSED — the engine did not build ({status}): {built.stderr.strip()[-300:]}",
-              file=sys.stderr)
-        return 2
     asm = Assembler(UNIT / "encoding.sexp")
     (ROOT / "target/tmp").mkdir(parents=True, exist_ok=True)
     differ = []
     all_cases = cases()
     with tempfile.TemporaryDirectory(dir=ROOT / "target/tmp", prefix="csr-author-engine.") as tmp:
+        try:
+            engine = private_engine(Path(tmp))
+        except EngineUnbuilt as exc:
+            print(f"CSR-AUTHOR-ENGINE: REFUSED — the engine did not build {exc}", file=sys.stderr)
+            return 2
         for csr, values in all_cases:
             text = guest(csr, values)
-            a, e = author_reads(text), engine_reads(text, asm, Path(tmp))
+            a, e = author_reads(text), engine_reads(text, asm, Path(tmp), engine)
             if a != e:
                 fa = hex(a) if isinstance(a, int) else a
                 fe = hex(e) if isinstance(e, int) else e
@@ -209,7 +234,7 @@ def main(argv: list[str]) -> int:
         reserved = reserved_cases(asm)
         for label, word in reserved:
             text = reserved_text(word)
-            a, e = author_trap(text), engine_trap(text, asm, Path(tmp))
+            a, e = author_trap(text), engine_trap(text, asm, Path(tmp), engine)
             if a != e or e[0] != 2:
                 show = lambda r: tuple(hex(v) if isinstance(v, int) else v for v in r) if isinstance(r, tuple) else r  # noqa: E731
                 differ.append(f"  {label} ({word:#010x}): author {show(a)}, engine {show(e)}")

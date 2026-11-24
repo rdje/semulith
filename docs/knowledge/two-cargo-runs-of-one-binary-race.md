@@ -32,5 +32,20 @@ true of their *builds*, false of the exec that follows.
 - **A pool's safety argument must cover every shared PATH, not only shared scratch.** The census
   looked at mktemp directories and the index; the uplifted binary is a shared path too.
 
+## It came back inside one check's own pool (2026-11-24, `XTASK.22`)
+
+The lane serializes whole checks, judged by each check script's text. PROFILE-CONSISTENCY's self-test
+runs its probes through a pool of its own (`scripts/doctrine_prefetch.py`), and since `P4-SYSTEM.20` b1
+one of them, `probe_csr_author_engine.py`, builds and runs `target/debug/semulith`. Its three gate
+invocations start together, so each one's `cargo build` replaced the binary a sibling was checking or
+running: `the engine did not build (exit 0 but target/debug/semulith is absent)`, 1 of 15 invocations
+over 5 rounds of the three at once. The lane could not see it: the check's script names cargo, but
+the race is between the check's own children.
+
+- **A probe that builds a binary copies it out under a lock.** Build and copy while holding a lock every
+  invocation of the probe shares, then run only the private copy; no later build touches it.
+- **Census the pools inside checks too**: every script a check's pool runs, and the modules they import,
+  for a cargo call that writes a binary (`cargo tree` writes none).
+
 Evidence: `docs/tasks/XTASK.md` `XTASK.8` slice b; target/xtask/xt0017 (chain.log 03:15Z, race/ 36 runs,
-red_pool.sh `LANE-SERIAL`).
+red_pool.sh `LANE-SERIAL`); `XTASK.22`, target/xtask/xt0103 (stress-before.txt, stress-after.txt).

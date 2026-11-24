@@ -43,7 +43,7 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 - ID: `XTASK`
   Status: `active`
   Goal: cargo xtask as the front door, incrementally.
-  Children: `XTASK.1` … `XTASK.7`, `XTASK.8`, `XTASK.9`, `XTASK.10`, `XTASK.11`, `XTASK.12`, `XTASK.13`, `XTASK.14`, `XTASK.15`, `XTASK.16`, `XTASK.17`, `XTASK.18`, `XTASK.19`, `XTASK.20`, `XTASK.21`
+  Children: `XTASK.1` … `XTASK.7`, `XTASK.8`, `XTASK.9`, `XTASK.10`, `XTASK.11`, `XTASK.12`, `XTASK.13`, `XTASK.14`, `XTASK.15`, `XTASK.16`, `XTASK.17`, `XTASK.18`, `XTASK.19`, `XTASK.20`, `XTASK.21`, `XTASK.22`
 
 - ID: `XTASK.1` — **the front door, delegation only**
   Status: `done` (`2026-10-23`, `SEMULITH-XTASK-0001`; owned on clean 79644a8; evidence target/xtask/xt0001;
@@ -488,6 +488,37 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   gate's two arms keep their pins (0 and 6 differ). The next silent refusal will name its cause; its root cause is then
   measured, not guessed.
 
+- ID: `XTASK.22` — **the CSR author-engine probe runs an engine its sibling invocations are rewriting**
+  Status: `done` (`2026-11-24`, `SEMULITH-XTASK-0103`; opened by `GEN-UNTRACK.4` e2, `SEMULITH-GU-0028`; maintenance,
+  counted as neither a feature nor an XTASK turn)
+  Defect: `probe_csr_author_engine.py` builds with `cargo build -q --offline -p semulith-cli`, then checks and runs
+  `target/debug/semulith` about 246 times. A build with nothing to compile still replaces that file, and PROFILE-CONSISTENCY's
+  prefetch pool (`XTASK.8`) runs the probe's three invocations at once, so one can check or run the engine while a sibling's
+  build has it removed. XTASK.8's lane keeps cargo-invoking doctrines apart for this reason (measured 2026-10-27); this probe,
+  added at `P4-SYSTEM.20` b1, brought a cargo build inside one doctrine's pool, which the lane does not reach.
+  Reproduce: the first chain of `SEMULITH-GU-0028` was refused: `CSR-AUTHOR-ENGINE: REFUSED — the engine did not build (exit 0
+  but target/debug/semulith is absent)` (`target/gen-untrack/gu0028/commit-1-refused.log`). A no-op build gave the file a new
+  inode (`…/gu0028/uplift-probe.txt`), and over 10 a poller found it absent 2 times in 1402 polls (`…/uplift-race.txt`). The
+  three invocations run at once (`target/xtask/xt0103/stress.py`): 1 of 15 off its pin over 5 rounds, the gate's refusal word
+  for word (`stress-before.txt`); 4 of 24 over 8 rounds counting two shorter tries.
+  Impact: a refusal costs a 25-minute chain. An engine run inside the window raises (`subprocess.run` on an absent file), so
+  the probe stops without a verdict line: loud, not a miscount. It is the cause XTASK.21's message was built to expose
+  (silent refusals 2026-10-21, 10-23, 11-24).
+  Census: of the 61 scripts the pool runs (`grep -o '"scripts/[a-z0-9_]*\.py"' xtask/src/check_profile_consistency.rs`), only
+  this probe calls cargo (`pool-cargo.txt`); of the two cargo-calling modules pool scripts import, `measure_walk_trace` is
+  handed a fake engine by its probe and `selections` runs only `cargo tree`, which writes no binary.
+  Fix: build and copy the engine under a lock the probe's invocations share (`target/tmp/csr-author-engine.lock`), then run
+  every case against the private copy, removed at exit. Containment first: the closed checklists of XTASK.19 and XTASK.21
+  move verbatim to `archive/XTASK-12.md` (the live tree 127,684 to 122,636 B; `move.log`).
+
+  Result (`2026-11-24`, `SEMULITH-XTASK-0103`, evidence `target/xtask/xt0103`): `private_engine` builds and copies the engine
+  under `fcntl.flock` on the shared lock, and both engine calls take the copy. The three invocations at once, 10 rounds: 0 of
+  30 off their pins (`stress-after.txt`), where 1 of 15 were before. The pins hold run singly: 0, 6 and 146 differ, rc 0, 1
+  and 1 (`pins-after.txt`). XTASK.21's three refusals through the real `main()` with the build replaced (`controls.py`,
+  `controls.txt`): `(killed by signal 9)`, `(exit 101): error[E0425] …`, `(exit 0 but … is absent)`, each rc=2. No scratch
+  directory is left; the lock file stays under `target/tmp`. The knowledge record of the race gains this recurrence:
+  pools inside a check need the same census. promotion: the knowledge record (`two-cargo-runs-of-one-binary-race.md`).
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
@@ -537,17 +568,23 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 - None. (`XTASK.5`'s blocker of 2026-10-24 — the pinned `gate_report.py` reading `check-examples` in the CLI source —
   was resolved by decision on 2026-10-26: the command stays in the CLI; see the leaf.)
 
+## Acceptance Checklist (leaf XTASK.22)
+
+- [x] **REPRODUCE / ISSUE** — `python3 -B target/xtask/xt0103/stress.py 5 scripts/probe_csr_author_engine.py` → `5 round(s) x 3
+  invocations: 1 off their pins`, `rc=2 … (exit 0 but target/debug/semulith is absent)`, the gate's refusal.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `/usr/bin/stat -f %i target/debug/semulith` before and after a no-op build: 1053779035 →
+  1053779037; `grep -c` of the pool's cargo callers: this probe alone (`pool-cargo.txt`); its build and engine calls share the path.
+- [x] **FIX** — `private_engine` in `scripts/probe_csr_author_engine.py`: build and copy under a shared `flock`, the cases run the copy.
+- [x] **ADDRESSED (verified)** — `python3 -B target/xtask/xt0103/stress.py 10 scripts/probe_csr_author_engine.py` → `10 round(s)
+  x 3 invocations: 0 off their pins`; each run of the three printed its pin, e.g. `CSR-AUTHOR-ENGINE: 100 write cases over 23
+  CSRs and 146 reserved accesses, 0 differ`.
+- [x] **NO REGRESSION** — the pins `0 differ` rc=0, `6 differ` rc=1, `146 differ` rc=1; `controls.txt` three refusals rc=2 by
+  name; `move.log` the two spans byte-identical in part 12 with their sha256.
+- [x] **LOCKSTEP** — the knowledge record, `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
+
 ## Acceptance Checklist (leaf XTASK.21)
 
-- [x] **REPRODUCE / ISSUE** — `target/gen-untrack/gu0023/commit-refused.log`: `CSR-AUTHOR-ENGINE: REFUSED — the engine did not
-  build: ` with an empty reason, got rc=2 where the RED arm pins rc=1; both arms rc=0 and rc=1 on rerun (`csr-rerun.txt`).
-- [x] **ROOT CAUSE (WHY + WHERE)** — `git show 448627ef:scripts/probe_csr_author_engine.py | grep -n 'did not build'` → the
-  refusal printed stderr only, and a killed `cargo build` writes none.
-- [x] **FIX** — `scripts/probe_csr_author_engine.py`: the status (signal, exit code, or the absent binary) before stderr.
-- [x] **ADDRESSED (verified)** — `controls.txt`: `(killed by signal 9)`, `(exit 101)`, `(exit 0 but … is absent)`, each rc=2.
-- [x] **NO REGRESSION** — `CSR-AUTHOR-ENGINE: 100 write cases over 23 CSRs and 146 reserved accesses, 0 differ` and, under
-  `--mutation tvec-mode-bit0`, `6 differ`, the gate's pins; the focused set and the full gate in the chain.
-- [x] **LOCKSTEP** — `docs/TASK_TREE.md` (the leaf count), MEMORY, CHANGELOG.
+[Retained verbatim](archive/XTASK-12.md#acceptance-checklist-xtask-21).
 
 ## Acceptance Checklists (leaves XTASK.1 to XTASK.4)
 
@@ -636,20 +673,7 @@ Rows 6aq–6av: [retained verbatim](archive/XTASK-5.md#acceptance-rows-6aq-to-6a
 
 ## Acceptance Checklist (leaf XTASK.19)
 
-- [x] **REPRODUCE / ISSUE** — hosted run `43633628211` (`rust`, `aa93d858`): `Clippy (deny warnings)` exits 101 on four `needless_range_loop` errors (`gh run view 43633628211 --log-failed`); reproduced on HEAD's files with 1.100.0 from `.app-data/rustup-ci` (target/xtask/xt0096/red-head.log: the four errors, `rc=101`).
-- [x] **ROOT CAUSE (WHY + WHERE)** — `RUSTUP_TOOLCHAIN=stable` in all three workflows and `channel = "stable"` in `rust-toolchain.toml`: each hosted run takes that day's release (`clippy 0.1.100 (0ef1bc3860 2026-11-09)`), which flags index loops this host's 1.95.0 accepts.
-- [x] **FIX (slice a)** — `crates/semulith-dsp56300/src/dump.rs`: the `r`, `n` and `m` loops iterate the arrays; `src/exec.rs`: the REP test zips the addresses with the slice.
-- [x] **ADDRESSED (slice a, verified)** — 1.100.0: `cargo clippy --all-targets --all-features -- -D warnings` `rc=0`, all five workspace crates checked (target/xtask/xt0096/clippy-1.100.log).
-- [x] **NO REGRESSION (slice a)** — 1.95.0: fmt `rc=0`, clippy `rc=0`, `cargo test -p semulith-dsp56300` 17 passed; the runner's dump on the six guests is byte-identical to HEAD's (`cmp`, dump/cmp.log); the chain's focused set runs `cargo test --all`.
-- [x] **REPRODUCE / ISSUE (slice a2)** — hosted run `43633628199`, job `host (ubuntu-latest, rv64i-lab-v0)`: `gc_demo_detects_named_faults_and_refuses_unsupported_json` panicked at `crates/semulith-cli/tests/model_rv64gc.rs:11:46` on `NotFound`, the test executable under `target/debug/build/semulith-cli/<hash>/out/`; on 1.100.0 here, 529 passed, 10 failed (target/xtask/xt0097/test-1.100-before.log).
-- [x] **ROOT CAUSE (slice a2)** — `cli()` in five test files joined `semulith` to `current_exe().parent().parent()`. Cargo 1.95.0 runs test executables from `target/debug/deps`, so that is `target/debug`; Cargo 1.100.0 runs them from `target/debug/build/<package>/<hash>/out/` (`grep -o 'Running tests/model_rv64gc.rs ([^)]*)' target/xtask/xt0097/test-1.100-before.log` → `…/target-1.100/debug/build/semulith-cli/da77ad3ad818cdb1/out/model_rv64gc-da77ad3ad818cdb1`), so it is `target/debug/build/semulith-cli`, while the binary stays at `target/debug/semulith`.
-- [x] **FIX (slice a2)** — `cli()` runs `env!("CARGO_BIN_EXE_semulith")` in `model_rv64gc.rs`, `option_spellings.rs`, `reduce_rv64gc.rs`, `replay_rv64gc.rs`, `snapshot_rv64gc.rs` (`fix_bin_lookup.py`, which refuses unless each file holds the old helper exactly once).
-- [x] **ADDRESSED (slice a2, verified)** — 1.100.0: `cargo test --all --no-fail-fast` `rc=0`, 539 passed, 0 failed (test-1.100-after.log); `cargo clippy --all-targets --all-features -- -D warnings` `rc=0`.
-- [x] **NO REGRESSION (slice a2)** — 1.95.0: fmt `rc=0`, clippy `rc=0`, `cargo test -p semulith-cli` 14 passed; the chain's focused set runs `cargo test --all`; the archive move verified by `move.log`.
-- [x] **FIX (slice b)** — `rust-toolchain.toml` `channel = "1.95.0"`; `.github/workflows/{rust,doctrines,portability}.yml` `RUSTUP_TOOLCHAIN=1.95.0` and `rustup toolchain install 1.95.0`; `TOOLCHAIN-PIN` (`xtask/src/check_toolchain_pin.rs`, `scripts/check_toolchain_pin.sh`, the registry, `DOCTRINE_ENFORCEMENT.md`, `docs/doctrines/governance.md`, the book).
-- [x] **VERIFIED (slice b)** — `bash scripts/check_toolchain_pin.sh --self-test` → `TOOLCHAIN-PIN --self-test: 10 pass / 0 fail`; `bash scripts/check_toolchain_pin.sh` `rc=0`, `6 workflow step(s) in 3 workflow(s) name it, 2 take the Miri nightly`; the same module on HEAD's toolchain file and workflows `rc=1` with 7 floating sites (target/xtask/xt0098/head-tree.out); `cargo test -q -p xtask` 31 passed; `scripts/check_registry_mirror.sh` `REGISTRY-MIRROR: ok`.
-- [x] **ADDRESSED (slice b, hosted)** — on `becb13cc`: `rust` 43659032658 `success` (`rustc 1.95.0 (59807616e 2026-04-14)`), `doctrines` 43659032615 `success`, `portability` 43659032609 `success` with all six jobs (target/xtask/xt0099/hosted-runs.txt).
-- [x] **LOCKSTEP (slices a to b)** — the tree, docs/TASK_TREE.md, the book's `working/doctrines.md`, MEMORY, CHANGELOG; `decision_the-toolchain-is-pinned.md` and its row in `docs/decisions/index/part-2.md`.
+[Retained verbatim](archive/XTASK-12.md#acceptance-checklist-xtask-19).
 
 ## Changelog
 

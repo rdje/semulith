@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-XTASK-0103 (leaf XTASK.22) — the CSR author-engine probe runs a private engine, so its own invocations no longer race
+
+The gate's prefetch pool runs the probe's three invocations at once, and a `cargo build` with nothing to compile still replaces `target/debug/semulith`, so one invocation could find it absent: the refusal that stopped GU-0028's first chain. Each invocation now builds and copies the engine under a shared lock and runs only its copy. Three at once: 1 of 15 off their pins over 5 rounds before, 0 of 30 over 10 after; the pins and XTASK.21's named refusals hold. The closed checklists of XTASK.19 and XTASK.21 move to archive part 12.
+
 ## SEMULITH-GU-0028 (leaf GEN-UNTRACK.4 slice e2) — SHARD-FREEZE derives both manifests, and nothing reads the tracked one
 
 `scripts/shard_manifest.py` prints the derived manifest of a revision or of the shards on disk and refuses a failed read. The driver hands HEAD's and the disk's to the unchanged partition checker; with the tracked file moved aside, the old call refused with 124 findings and this one reads `ok (430 …)`, while an edited committed shard still refuses as `MODIFIED ROW`. Arms: 14 become 11 (five retired by name, two added: a published revision's derivation equals the manifest recorded in it, and an unreadable revision refuses); each new arm fired RED by mutation. The arm total re-derives to 1791.
