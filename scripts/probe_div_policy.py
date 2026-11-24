@@ -157,9 +157,28 @@ MUTATION_TESTS = {
 XLEN_CASE_ID = "rv64gc-xlen-forms-v5"  # the XLEN case's reviewed capture: xlen-v1 (a43a-2f), xlen-v2 (a43b-2e), xlen-v3 (a43e-5), xlen-v4 (a49-3), xlen-v5 (P4-SYSTEM.20 f2)
 
 
+RESULT_NAMES = ("verification.json", "measured-experiment.sexp")  # a capture's results, in the order the review names them
+CAPTURE_LEGS = ["matched-reference-comparison", "repeated-execution", "discriminating-control", "record-linkage", "currentness"]
+
+
+def results_present(case_id: str) -> bool:
+    return all((ROOT / "evidence" / case_id / name).is_file() for name in RESULT_NAMES)
+
+
 def effect_text(case_id: str, named: str, first: str) -> str:
-    """The matched-comparison leg's word on a case's retained effect: what it observed, under what."""
-    return f"selection recorded; observed effect under {named}: {first}"
+    """The matched-comparison leg's word on a case's retained effect: what it observed, under what. Where the retained effect is
+    absent here, the leg quotes its outcome record's words for the same difference (GEN-UNTRACK.3 c2)."""
+    if (ROOT / "profiles" / "rv64gc-lab-v0" / "reference" / f"{case_id}.effect.sexp").is_file():
+        return f"selection recorded; observed effect under {named}: {first}"
+    return f"selection recorded; the retained effect under {named} is absent here; its outcome record reads {first}"
+
+
+def control_text(case_id: str, step: int, register: str) -> str:
+    """The discriminating-control leg's word on where the control diverged: the receipt's step and registers, or, where the
+    capture is absent here, the declared witness it names instead (GEN-UNTRACK.3 c2)."""
+    if results_present(case_id):
+        return f"step {step} registers ['{register}']"
+    return f"the step and registers it diverged at are the absent receipt's; witness step {step} {register}"
 
 
 CSR_CASE_ID = "rv64gc-csr-set-v4"  # the first implementation-defined case (a43b-3g), re-captured as v2 (a43e-5), v3 (a49-3) and v4 (P4-SYSTEM.20 f2)
@@ -523,6 +542,17 @@ class PolicyTests(unittest.TestCase):
 
     def legs_text(self, table, leg_id):
         return next(leg["measured"] for leg in table["legs"] if leg["id"] == leg_id)
+
+    def absent_capture(self, case_id):
+        """What the review must quote for a case whose results are absent here, read from its outcome record itself: the
+        record's path and date, the run verdicts, and what a replay needs. Absent results no record vouches for fail here."""
+        record = self.M.Outcome.read(ROOT, case_id)
+        if record is None:
+            self.fail(f"{case_id}: its results are absent here and no outcome record vouches for them")
+        return dict(path=f"evidence/{case_id}/outcome.sexp", written=record["written"],
+                    absent=[f"evidence/{case_id}/{name}" for name in RESULT_NAMES],
+                    runs={run["kind"]: run["verdict"] for run in record["runs"]},
+                    needs=sorted({entry["needs"] for entry in record["classes"] if entry["needs"]}))
 
     def test_expectation_step_without_source_is_pending(self):
         fixture(self.root, declare_boundaries=True,
@@ -1064,7 +1094,12 @@ class PolicyTests(unittest.TestCase):
         each case's manifest and the live credit catalogue, never from the tree's history: current pins, every leg
         satisfied — credited when a record names the case; a moved method pin, invalidated with the two method legs
         missing — and a record that names the case lapses and is its one finding (a42ay), exit 1. Since the planned
-        lapse that opens CSR-SET (P4-SYSTEM.14 a43b-2b) no record names v4 or the XLEN case: invalidated, exit 0."""
+        lapse that opens CSR-SET (P4-SYSTEM.14 a43b-2b) no record names v4 or the XLEN case: invalidated, exit 0.
+
+        Where a case's results are absent here (GEN-UNTRACK.3 c2), the prediction comes from its outcome record instead:
+        unavailable, with the five legs that read the capture unavailable, and risk-method too where the case declares a
+        second method and an adversarial case, whose execution is the capture's; the record's words quoted; any credit
+        naming the case unavailable here; no finding. Never satisfied: an absent capture is not agreement."""
         import subprocess
         done = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "review_div_policy.py"), "--every-retained", "--json"],
                               capture_output=True, text=True, cwd=str(ROOT))
@@ -1093,6 +1128,23 @@ class PolicyTests(unittest.TestCase):
                     self.assertEqual([f.split(" names this case but lapsed: ")[0] for f in t["findings"]],
                                      ["credit " + i for i in ids])
                     self.assertEqual(self.M.summary(t)[0], 1 if ids else 0)
+                elif not results_present(t["case_id"]):
+                    said = self.absent_capture(t["case_id"])
+                    second, adversarial = self.M._declared_forms(ROOT / "evidence" / t["case_id"])
+                    unavailable = CAPTURE_LEGS + (["risk-method"] if second is not None and adversarial is not None else [])
+                    self.assertEqual((t["disposition"], t["missing"], t["findings"], t["credited"], t["unavailable_credit_ids"]),
+                                     ("unavailable", [], [], False, ids))
+                    self.assertEqual(([leg["id"] for leg in t["legs"] if leg["disposition"] == "unavailable"], t["unavailable"]),
+                                     (unavailable, unavailable))
+                    self.assertEqual(sum(1 for leg in t["legs"] if leg["disposition"] == "satisfied"), 11 - len(unavailable))
+                    self.assertEqual(t["outcome"], said)
+                    self.assertIsNone(t["invalidated_by"])
+                    self.assertEqual(self.M.summary(t), (0, (
+                        f"DIV-POLICY: unavailable — {11 - len(unavailable)} of 11 legs satisfied; unavailable here {', '.join(unavailable)}; "
+                        f"its capture is absent here and {said['path']} (written {said['written']}) reads "
+                        + ", ".join(f"{kind} {verdict}" for kind, verdict in said["runs"].items())
+                        + f"; a replay needs {', '.join(said['needs']) or 'nothing recorded'}; "
+                        + (f"credit {', '.join(ids)} unavailable here" if ids else "no qualification credit"))))
                 else:
                     self.assertEqual((t["disposition"], t["missing"], t["findings"], t["credited"]),
                                      ("satisfied", [], [], bool(ids)))
@@ -1154,7 +1206,7 @@ class PolicyTests(unittest.TestCase):
                       self.legs_text(csr, "matched-reference-comparison"))
         self.assertIn("coverage is vacuous, its 53 predeclared witnesses", self.legs_text(csr, "form-coverage"))
         self.assertIn("independent-exact-expectation", self.legs_text(csr, "risk-method"))
-        self.assertIn("step 130 registers ['x28']", self.legs_text(csr, "discriminating-control"))
+        self.assertIn(control_text(CSR_CASE_ID, 130, "x28"), self.legs_text(csr, "discriminating-control"))
         # The feature disposition names properties; each is one this case declares.
         declared = {str(self.M._one(p, "id")) for p in self.M.S.children(self.M.S.children(self.M._one_form(
             ROOT / "evidence" / CSR_CASE_ID / "planned-experiment.sexp", "experiment"), "verification")[0], "property")}
@@ -1168,7 +1220,7 @@ class PolicyTests(unittest.TestCase):
                       self.legs_text(zicntr, "matched-reference-comparison"))
         self.assertIn("coverage is vacuous, its 44 predeclared witnesses", self.legs_text(zicntr, "form-coverage"))
         self.assertIn("independent-exact-expectation", self.legs_text(zicntr, "risk-method"))
-        self.assertIn("step 109 registers ['x21']", self.legs_text(zicntr, "discriminating-control"))
+        self.assertIn(control_text(ZICNTR_CASE_ID, 109, "x21"), self.legs_text(zicntr, "discriminating-control"))
         declared = {str(self.M._one(p, "id")) for p in self.M.S.children(self.M.S.children(self.M._one_form(
             ROOT / "evidence" / ZICNTR_CASE_ID / "planned-experiment.sexp", "experiment"), "verification")[0], "property")}
         words = {word.strip("(),.;:") for word in self.M.FEATURE_DISPOSITIONS["OB-ZICNTR"].split()}
@@ -1181,7 +1233,7 @@ class PolicyTests(unittest.TestCase):
                       self.legs_text(sstc, "matched-reference-comparison"))
         self.assertIn("coverage is vacuous, its 39 predeclared witnesses", self.legs_text(sstc, "form-coverage"))
         self.assertIn("independent-exact-expectation", self.legs_text(sstc, "risk-method"))
-        self.assertIn("step 172 registers ['x11']", self.legs_text(sstc, "discriminating-control"))
+        self.assertIn(control_text(SSTC_CASE_ID, 172, "x11"), self.legs_text(sstc, "discriminating-control"))
         # The rule asks for delivery boundaries and suppression cases: the disposition names every property, so none goes unread.
         declared = {str(self.M._one(p, "id")) for p in self.M.S.children(self.M.S.children(self.M._one_form(
             ROOT / "evidence" / SSTC_CASE_ID / "planned-experiment.sexp", "experiment"), "verification")[0], "property")}

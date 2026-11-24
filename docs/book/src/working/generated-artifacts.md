@@ -280,8 +280,29 @@ FileNotFoundError: evidence/rv64gc-csr-set-v4/guest.elf is absent: `python3 -B s
 One of the gate's pins for this probe counts arms that read real captures (`declared-ignored`: 10
 failures here, 3 on the clone). Slice e makes such pins hold on a host without the bytes.
 
-What is not done yet: seven probes (slices c2 to c6) still need the captured bytes. Two CLI tests
-still read a captured guest (slice d), and the bytes are still tracked (slice e).
+A probe that predicts what the policy review reads now predicts it from what is present (c2a). Where
+a case's results are absent here, the prediction comes from the case's tracked outcome record, never
+from the review it checks. The case reads `unavailable`. The five legs that read the capture are
+unavailable, and so is `risk-method` for the 17 cases that declare a second method and an adversarial
+case, because executing that case is the capture's job. The record's verdicts are quoted, and the
+credit reads "unavailable here". A capture that is absent is never predicted `satisfied`. On the
+scratch clone:
+
+```text
+before: DIV-POLICY-PROBE: 86 tests / 43 failures / 0 errors; measurement only, no qualification credit
+after:  DIV-POLICY-PROBE: 86 tests / 0 failures / 0 errors; measurement only, no qualification credit
+        MATCHED-GPR-CASE: 11 tests / 0 failures / 0 errors; declarations as data, no capture; 2 skipped (absent here)
+```
+
+The two skips are the legacy cases' planned records, which cannot be rebuilt offline. A planned
+record that can be rebuilt fails if it is absent, and names the regeneration step.
+
+The same clone showed a fault in the requirement-status tool: it counts the 42 captured cases whose
+receipts are absent as `declared`, and leaves the two legacy cases out of its count without naming
+them. Slice c2b fixes that.
+
+What is not done yet: the status tool and its probe (c2b), four probes (c3 to c6), two CLI tests
+that read a captured guest (slice d), and the bytes are still tracked (slice e).
 
 ## What changes for a reader
 

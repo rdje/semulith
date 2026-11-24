@@ -97,7 +97,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   promotion: declined (the decision record and the doctrine row carry it).
 
 - ID: `GEN-UNTRACK.3` — **evidence and reference captures leave tracking (brief first)**
-  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 done, `SEMULITH-GU-0010`; c2 to e follow, `.4` before e)
+  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 done, `SEMULITH-GU-0010`; c2a done, `SEMULITH-GU-0011`; c2b to e follow, `.4` before e)
   Goal: the 924 produced files under `evidence/` (prepared inputs, declarations, observations,
   results) and the 27 reference captures under `profiles/rv64gc-lab-v0/reference/` move to ignored
   on-volume storage. Credits and gate verdicts re-rest on tracked concise outcomes (digests,
@@ -357,6 +357,34 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   (`cost-after.txt`).
   promotion: declined (the probe's docstring carries the rule).
 
+  Slice c2 splits in two, since measuring it found a defect in a tool, not a probe: **c2a** the probe-only predictions
+  (`probe_div_policy`, `probe_matched_gpr_case`), **c2b** `requirement_status.py`'s reading of an absent receipt and its
+  probe's real-tree arm.
+
+  Slice c2a (`SEMULITH-GU-0011`, evidence `target/gen-untrack/gu0011`). Measured on a scratch clone of `f41a4ad0` with e
+  simulated and `--regenerate` run (`make_clone.sh`; `clone-policy.json` against `real-policy.json`, `diff-policy.txt`): of
+  the policy review's 42 tables, six fields move in every one (`disposition`, `credited`, `method`, `outcome`, `unavailable`,
+  `unavailable_credit_ids`), and only five legs change, the five that read the capture, plus `risk-method` in 17 cases. No
+  leg's text moves without its disposition. The 17 are exactly the cases that declare a second method and an adversarial
+  case (42 of 42 agree): the adversarial case's execution is the capture's. Design: `probe_div_policy`'s real-tree arm
+  predicts a case whose results are absent here from its outcome record, never from the review: `unavailable`, those legs
+  `unavailable` and the rest satisfied, the record's words (path, date, verdicts, what a replay needs) quoted, any credit
+  unavailable here, no finding. Its effect and control texts read the absent forms where the effect or receipt is absent.
+  `probe_matched_gpr_case`'s planned-record arm skips a planned record absent here whose recorded replay is not `offline`,
+  naming it, and fails one that is, or that no record lists.
+
+  Result (`2026-11-24`, `SEMULITH-GU-0011`): on the clone `DIV-POLICY-PROBE: 86 tests / 0 failures / 0 errors`, rc=0
+  (`policy-clone.txt`), where the c brief read 43 failures; `MATCHED-GPR-CASE: 11 tests / 0 failures / 0 errors; … ; 2
+  skipped (absent here)`, both modes (`gpr-clone.txt`), where it read 1 failure. On this host both lines and their 62 RED
+  tuples hold byte for byte in both modes (`seams-real.txt`). RED controls on the clone: dropping the `risk-method` rule
+  fails the 17 cases; predicting an absent effect or control from capture text, and a review that reads an absent leg as
+  satisfied, each fail the arm (`policy-controls.txt`); a legacy planned record called `offline`, a missing record and an
+  unnamed planned record each fail the planned-record arm (`gpr-controls.txt`). Found on the way: on the clone,
+  `requirement_status.py` reads the 42 captured cases whose receipts are absent as `declared` (`42 declared`), and drops
+  the two legacy cases from its count without naming them (44 cases become 42), since `load_cases` skips a case with no
+  planned record. c2b owns both.
+  promotion: declined (each probe's docstring carries its rule).
+
   Slices: **a**, the outcome records, the negation and the never-rerun guard; **b**, the credit path and
   the reports read absence as `unavailable`, with RED controls on a scratch copy without the bytes;
   **c**, the nine probes build their own inputs and name a skip on absence; **d**, the CLI tests build
@@ -418,7 +446,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.3` | `active` | slice c2 next: the real-tree predictions read `unavailable` from presence (c1 done) |
+| 1 | `GEN-UNTRACK.3` | `active` | slice c2b next: the status tool reads a captured case whose receipt is absent as `unavailable` (c2a done) |
 | 2 | `GEN-UNTRACK.4` | `pending` | then the generated book and report pages |
 
 ## Decisions
@@ -434,6 +462,27 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.3 slice c2a)
+
+- [x] **REPRODUCE / ISSUE** — the c brief's clone: `DIV-POLICY-PROBE: 86 tests / 43 failures / 0 errors` (42 cases
+  `('unavailable', [], [], False) != ('satisfied', [], [], True)`, and the tail on an effect text) and `MATCHED-GPR-CASE:
+  11 tests / 1 failures` (`target/gen-untrack/gu0009/probe-probe_div_policy.txt`, `probe-probe_matched_gpr_case.txt`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `git show f41a4ad0:scripts/probe_div_policy.py | grep -n '"satisfied", \[\], \[\],
+  bool(ids)'` → every case not moved is predicted satisfied, whatever is present; `git show
+  f41a4ad0:scripts/probe_matched_gpr_case.py | grep -n 'assertEqual(ids, PLANNED)'` → a planned record absent here fails
+  the table, vouched or not.
+- [x] **FIX** — `probe_div_policy.py`: `RESULT_NAMES`, `CAPTURE_LEGS`, `results_present`, `control_text`, a presence-aware
+  `effect_text`, `absent_capture`, the `unavailable` branch; `probe_matched_gpr_case.py`: the skip by recorded replay, the
+  summary suffix.
+- [x] **ADDRESSED (verified)** — the clone of `f41a4ad0`: `DIV-POLICY-PROBE: 86 tests / 0 failures / 0 errors`, rc=0;
+  `MATCHED-GPR-CASE: 11 tests / 0 failures / 0 errors; declarations as data, no capture; 2 skipped (absent here)`, rc=0,
+  both modes; the risk-method rule against the clone's tables, 42 of 42; controls RED (`policy-controls.txt`: 17, 1, 1, 1
+  failures; `gpr-controls.txt`: 2, 2, 1).
+- [x] **NO REGRESSION** — this host: `DIV-POLICY-PROBE: 86 tests / 0 failures / 0 errors`, `MATCHED-GPR-CASE: 11 tests / 0
+  failures / 0 errors`, and `seams: bad=0` over both GREEN lines and the 55 + 7 RED tuples, both modes, byte-exact
+  against `xtask/src/check_profile_consistency.rs` (`seams-real.txt`); the focused set and the full gate in the chain.
+- [x] **LOCKSTEP** — the book page section, `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.3 slice c1)
 
@@ -597,4 +646,5 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   absent capture as `unavailable`.
 - `2026-11-24`: `.3` c brief (`SEMULITH-GU-0009`): eight of nine evidence probes fail on a simulated fresh clone, for four
   reasons. `.3` c1 done (`SEMULITH-GU-0010`): `probe_config_effect` renders its stand-in trace from the prepared
-  expectation and names each absent effect it skips.
+  expectation and names each absent effect it skips. `.3` c2a done (`SEMULITH-GU-0011`): the policy and case-declaration
+  probes predict an absent capture from its outcome record; c2b owns the status tool's `declared` misreading.

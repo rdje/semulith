@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0011 (leaf GEN-UNTRACK.3 slice c2a) — the policy and case-declaration probes predict an absent capture from its outcome record
+
+`probe_div_policy.py`'s real-tree arm predicts a case whose results are absent here from its tracked outcome record: `unavailable`, with the five legs that read the capture unavailable, and `risk-method` too where the case declares a second method and an adversarial case, the record's words quoted and its credit unavailable here; never `satisfied`. `probe_matched_gpr_case.py` skips a legacy planned record absent here, naming it, and fails an absent one that regenerates offline. On a scratch clone with the captures untracked both probes read 0 failures (they read 43 and 1); on this host their lines and 62 RED tuples are unchanged. Found on the way: on that clone `requirement_status.py` reads 42 captured cases as `declared` and drops the two legacy cases unnamed; c2b owns it.
+
 ## SEMULITH-GU-0010 (leaf GEN-UNTRACK.3 slice c1) — the configuration-effect probe renders its stand-in trace from the prepared expectation, and names each absent effect it skips
 
 `probe_config_effect.py`'s stand-in reference writes a trace rendered from the case's prepared baseline expectation, never a captured trace; its retained-effects arm skips an effect whose bytes are absent here and vouched for by an outcome record, naming each file, fails one no record lists, and counts the skips in its summary line. On a scratch clone with the captures untracked it reads 14 tests, 0 failures, 12 skipped (absent here), where it read 7 failures and 1 error; on this host its GREEN line and 12 RED tuples are unchanged. Found on the way: the oversized-trace arm wrote a 906 MB file each run; it now stops just past the 4 MiB bound (peak 939 MB to 37 MB).

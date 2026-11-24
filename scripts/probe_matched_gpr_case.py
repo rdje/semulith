@@ -22,6 +22,7 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import capture_div as A  # noqa: E402
+import case_outcome as Outcome  # noqa: E402
 import matched_gpr_property as P  # noqa: E402
 import sexp as S  # noqa: E402
 
@@ -114,9 +115,19 @@ class CaseTests(unittest.TestCase):
                                    for role, identity, name, size, digest in d["prepared"]) + (A.IDENTITY_ROW,))
 
     def test_each_declaration_agrees_with_its_retained_planned_record(self):
+        """A planned record absent here is judged by its case's outcome record (GEN-UNTRACK.3 c2): one that cannot be rebuilt
+        offline, the two legacy cases', is skipped, naming it; one that can fails, naming the step; one no record lists fails."""
         ids = tuple(case_id for case_id in self.K.declared_case_ids()
                     if (ROOT / "evidence" / case_id / "planned-experiment.sexp").is_file())
-        self.assertEqual(ids, PLANNED)
+        self.assertEqual(tuple(case_id for case_id in PLANNED if case_id in ids), ids, "a planned record this table does not name")
+        for case_id in (case_id for case_id in PLANNED if case_id not in ids):
+            with self.subTest(case=case_id):
+                path = f"evidence/{case_id}/planned-experiment.sexp"
+                record = Outcome.read(ROOT, case_id) or {"files": []}
+                replay = next((entry["replay"] for entry in record["files"] if entry["path"] == path), None)
+                self.assertIsNotNone(replay, f"{path} is absent here and no outcome record lists it")
+                self.assertNotEqual(replay, "offline", f"{path} is absent here: `python3 -B scripts/case_outcome.py --regenerate` rebuilds it")
+                self.skipTest(f"{path} absent here (recorded replay: {replay})")
         for case_id in ids:
             d = self.K.read_case(case_id)
             directory = ROOT / "evidence" / case_id
@@ -214,8 +225,9 @@ def main():
     MUTATION = parser.parse_args().mutation
     (ROOT / "target/tmp").mkdir(parents=True, exist_ok=True)
     result = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromTestCase(CaseTests))
+    skipped = f"; {len(result.skipped)} skipped (absent here)" if result.skipped else ""
     print(f"MATCHED-GPR-CASE: {result.testsRun} tests / {len(result.failures)} failures / {len(result.errors)} errors; "
-          "declarations as data, no capture")
+          f"declarations as data, no capture{skipped}")
     return 0 if result.wasSuccessful() else 1
 
 
