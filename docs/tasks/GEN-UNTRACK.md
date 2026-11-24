@@ -97,7 +97,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   promotion: declined (the decision record and the doctrine row carry it).
 
 - ID: `GEN-UNTRACK.3` — **evidence and reference captures leave tracking (brief first)**
-  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 done, `SEMULITH-GU-0010`; c2a done, `SEMULITH-GU-0011`; c2b done, `SEMULITH-GU-0012`; c3 done, `SEMULITH-GU-0013`; c4 done, `SEMULITH-GU-0014`; c5 done, `SEMULITH-GU-0015`; c6 done, `SEMULITH-GU-0016`, slice c closed; d and e follow, `.4` before e)
+  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 done, `SEMULITH-GU-0010`; c2a done, `SEMULITH-GU-0011`; c2b done, `SEMULITH-GU-0012`; c3 done, `SEMULITH-GU-0013`; c4 done, `SEMULITH-GU-0014`; c5 done, `SEMULITH-GU-0015`; c6 done, `SEMULITH-GU-0016`, slice c closed; d done, `SEMULITH-GU-0017`; e follows `.4`)
   Goal: the 924 produced files under `evidence/` (prepared inputs, declarations, observations,
   results) and the 27 reference captures under `profiles/rv64gc-lab-v0/reference/` move to ignored
   on-volume storage. Credits and gate verdicts re-rest on tracked concise outcomes (digests,
@@ -493,6 +493,22 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   script.
   promotion: declined (the probe's docstrings carry the rule).
 
+  Slice d (`SEMULITH-GU-0017`, evidence `target/gen-untrack/gu0017`). Two CLI tests (`run` option spellings, `--trace-walks`)
+  ran the binary on `evidence/rv64gc-svade-v2/guest.elf`, which no fresh clone holds until the regeneration step runs.
+  The Rust side has an ELF loader but no assembler, so the guest cannot be assembled in the test. But the verify crate
+  embeds every tracked guest (`semulith_verify::guests_rv64gc::GUESTS`). Its `svade-forms` image equals that ELF's
+  payload byte for byte, 510 B at `0x80000000` (`image-check.txt`). Design: the tests write that image as an ELF the
+  loader reads, in the compact layout of the loader's own round-trip fixture, under Cargo's integration-test scratch
+  directory, one file per test (they run in parallel). `cargo test` then needs neither `evidence/` nor the
+  regeneration step. The written file is not byte-identical to the evidence ELF: `riscv_asm.py` pads the payload to
+  offset 4096, and this layout puts it at 120. The program bytes and entry, which are all the loader hands to `run`,
+  are equal. When `.5` generates the guest module at build time, the tests read it the same way.
+
+  Result (`2026-11-24`, `SEMULITH-GU-0017`): `cargo test -p semulith-cli --test option_spellings`: `test result: ok. 5
+  passed; 0 failed` (`cli-test.txt`). `git grep -n "evidence/" -- crates/` finds no remaining read of a capture by a test.
+  Slices a to d are done; e waits for `.4`.
+  promotion: declined (the test's module docs carry the rule).
+
   Slices: **a**, the outcome records, the negation and the never-rerun guard; **b**, the credit path and
   the reports read absence as `unavailable`, with RED controls on a scratch copy without the bytes;
   **c**, the nine probes build their own inputs and name a skip on absence; **d**, the CLI tests build
@@ -554,8 +570,8 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.3` | `active` | slice d next: the two CLI tests build the guest they run (slice c closed) |
-| 2 | `GEN-UNTRACK.4` | `pending` | then the generated book and report pages |
+| 1 | `GEN-UNTRACK.4` | `pending` | next, brief first: the generated book and report pages leave tracking (`.3` d done) |
+| 2 | `GEN-UNTRACK.3` | `active` | slice e after `.4`: untrack the 951 capture files, then a fresh clone runs the gate green |
 
 ## Decisions
 
@@ -570,6 +586,21 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.3 slice d)
+
+- [x] **REPRODUCE / ISSUE** — `git show 4a90e472:crates/semulith-cli/tests/option_spellings.rs | grep -n
+  'evidence/rv64gc-svade-v2/guest.elf'` → two tests read a prepared input that a fresh clone lacks before the
+  regeneration step (the brief's census at `c0dc1d5f`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `git show 4a90e472:crates/semulith-cli/tests/option_spellings.rs | grep -c
+  'evidence/rv64gc-svade-v2/guest.elf'` → 2: the tests took their guest from `evidence/`, the capture store, though the
+  verify crate embeds the same program: `IMAGE_SVADE_FORMS` 510 B equals the ELF's payload, `equal: True` (`image-check.txt`).
+- [x] **FIX** — `crates/semulith-cli/tests/option_spellings.rs`: `svade_guest`, `elf64`, both tests on them; `cargo fmt`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-cli --test option_spellings`: `test result: ok. 5 passed; 0 failed`;
+  the scratch ELFs under `target/tmp`; `git grep -n "evidence/" -- crates/` finds no test read.
+- [x] **NO REGRESSION** — the three other tests of the file pass unchanged (`5 passed`); `cargo fmt --check` rc=0; the
+  focused set (`cargo test --all`) and the full gate in the chain.
+- [x] **LOCKSTEP** — the book page section, `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.3 slice c6)
 
@@ -849,3 +880,4 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   `.3` c4 done (`SEMULITH-GU-0014`): the capture-inputs probe skips the legacy classes by name and judges the rest. `.3` c5
   done (`SEMULITH-GU-0015`): the command probe builds the legacy configuration in scratch, checked against its pin. `.3` c6
   done (`SEMULITH-GU-0016`): the method probe counts its population by declaration; slice c closed, nine probes green on a clone.
+  `.3` d done (`SEMULITH-GU-0017`): the CLI tests write their guest from the embedded image; `cargo test` reads no capture.

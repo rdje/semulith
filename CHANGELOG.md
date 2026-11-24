@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0017 (leaf GEN-UNTRACK.3 slice d) — the CLI tests write the guest they run from the image the verify crate embeds, so `cargo test` reads no capture
+
+The two `semulith-cli` tests that ran the binary on `evidence/rv64gc-svade-v2/guest.elf` now write that guest themselves, from the `svade-forms` image `semulith_verify::guests_rv64gc` embeds (equal to the ELF's payload, 510 B at `0x80000000`), as an ELF the loader reads, under Cargo's integration-test scratch directory. A fresh clone runs `cargo test` without the regeneration step. Slices a to d of `GEN-UNTRACK.3` are done; e follows `.4`.
+
 ## SEMULITH-GU-0016 (leaf GEN-UNTRACK.3 slice c6) — the method probe counts its runtime by declaration, and slice c closes with all nine probes green on a fresh clone
 
 `probe_div_method.py` counts its runtime population by each member present or listed by the case's outcome record, since the capture's outputs it never copies are absent on a fresh clone; its real-tree arm predicts the method review's `unavailable` reading, exit 2, at a case's absent measured record where the record lists it. On a scratch clone with the captures untracked: 24 tests, 0 failures, and every RED tuple at its count, where it stopped in `setUpClass`; on this host its line and seams are unchanged. On that clone the nine probes the c brief measured now all exit 0, each naming its skips.

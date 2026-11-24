@@ -358,8 +358,12 @@ MATCHED-GPR-CASE:   11 tests / 0 failures / 0 errors; … 2 skipped (absent here
 REQUIREMENT-STATUS-PROBE: 29 tests / 0 failures / 0 errors
 ```
 
-What is not done yet: two CLI tests that read a captured guest (slice d), and the bytes are still
-tracked (slice e).
+Two command-line tests ran the binary on a guest taken from a case's evidence folder (slice d). The verify
+crate already embeds the same program, byte for byte, so the tests now write it as an ELF file in Cargo's
+scratch directory and run that. `cargo test` on a fresh clone no longer needs the regeneration step.
+
+What is not done yet: the generated book and report pages still change with the host (`GEN-UNTRACK.4`,
+next), and the capture bytes are still tracked (slice e, after it).
 
 ## What changes for a reader
 
