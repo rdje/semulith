@@ -30,8 +30,6 @@ class PredecessorTests(unittest.TestCase):
             'DEV_NOTES.md': '# DEV_NOTES.md\n\n## D-new\nλ\n\n## D-old\nFocused11\n\n'.encode(),
             'docs/changelog/shard-0001.md': b'# Old shard\n\n## frozen\noriginal\n',
         }
-        self.previous[P.H.MANIFEST] = (digest(self.previous['docs/changelog/shard-0001.md']) +
-                                       '  docs/changelog/shard-0001.md\n').encode()
         self.current = dict(self.previous)
         parent = P.ROOT / 'target/history-predecessor-probe'
         parent.mkdir(parents=True, exist_ok=True)
@@ -48,7 +46,6 @@ class PredecessorTests(unittest.TestCase):
                                          first=records[0][0].split()[0],
                                          last=records[-1][0].split()[0]).encode()
         self.current[name] = wrapper + b''.join(body for _, body in records)
-        self.current[P.H.MANIFEST] += (digest(self.current[name]) + '  ' + name + '\n').encode()
         return name
 
     def split(self, head='DEV_NOTES.md'):
@@ -58,10 +55,6 @@ class PredecessorTests(unittest.TestCase):
         preamble, records = self.split()
         self.current['DEV_NOTES.md'] = preamble + records[0][1]
         return self.new_shard('DEV_NOTES.md', records[1:])
-
-    def refreeze_new(self, name, before):
-        self.current[P.H.MANIFEST] = self.current[P.H.MANIFEST].replace(
-            digest(before).encode(), digest(self.current[name]).encode(), 1)
 
     def judge(self):
         (self.root / 'judgment').mkdir()
@@ -133,34 +126,24 @@ class PredecessorTests(unittest.TestCase):
         self.new_shard('DEV_NOTES.md', [('newer', b'## newer\nnew\n\n'), *records])
         self.assertEqual(self.check(), (2, 4))
 
-    def test_changed_moved_body_refuses_even_with_new_digest(self):
+    # The manifest is derived from the shard bytes (GEN-UNTRACK.4 e1), so a new shard's digest is always
+    # its own: the former digest-row test retired, and a changed moved body is judged on its entries alone.
+    def test_changed_moved_body_refuses_with_its_own_digest(self):
         name = self.move_oldest()
-        before = self.current[name]
-        self.current[name] = before.replace(b'Focused11', b'Focused12')
-        self.refreeze_new(name, before)
+        self.current[name] = self.current[name].replace(b'Focused11', b'Focused12')
         with self.assertRaises(P.HistoryChanged):
-            self.check()
-
-    def test_new_shard_digest_refuses(self):
-        name = self.move_oldest()
-        self.current[P.H.MANIFEST] = self.current[P.H.MANIFEST].replace(digest(self.current[name]).encode(), b'0' * 64)
-        with self.assertRaisesRegex(P.HistoryChanged, 'digest'):
             self.check()
 
     def test_wrong_head_wrapper_refuses(self):
         name = self.move_oldest()
-        before = self.current[name]
-        self.current[name] = before.replace(b'48 KiB', b'47 KiB')
-        self.refreeze_new(name, before)
+        self.current[name] = self.current[name].replace(b'48 KiB', b'47 KiB')
         with self.assertRaisesRegex(P.HistoryChanged, 'wrapper'):
             self.check()
 
     def test_new_unpublished_shard_name_refuses(self):
         name = self.move_oldest()
-        renamed = 'docs/changelog/arbitrary.md'
-        self.current[renamed] = self.current.pop(name)
-        self.current[P.H.MANIFEST] = self.current[P.H.MANIFEST].replace(name.encode(), renamed.encode())
-        with self.assertRaises(P.HistoryChanged):
+        self.current['docs/changelog/arbitrary.md'] = self.current.pop(name)
+        with self.assertRaisesRegex(P.HistoryChanged, 'not a new published shard'):
             self.check()
 
     def test_missing_new_shard_refuses(self):
@@ -168,10 +151,16 @@ class PredecessorTests(unittest.TestCase):
         with self.assertRaises(P.HistoryChanged):
             self.check()
 
-    def test_duplicate_manifest_row_refuses(self):
-        self.current[P.H.MANIFEST] *= 2
-        with self.assertRaises(P.HistoryChanged):
+    def test_shard_path_no_manifest_row_can_carry_refuses(self):
+        self.current['docs/changelog/shard 0002.md'] = self.current['docs/changelog/shard-0001.md']
+        with self.assertRaisesRegex(P.H.ArchiveRefused, 'cannot be a manifest row'):
             self.check()
+
+    def test_derivation_ignores_everything_but_direct_shards(self):
+        files = {**self.previous, 'docs/changelog/nested/shard-0009.md': b'x', 'docs/changelog/notes.txt': b'y',
+                 P.H.MANIFEST: b'stale\n', 'docs/changelogs/shard-0009.md': b'z'}
+        self.assertEqual(P.rows(files), {'docs/changelog/shard-0001.md':
+                                         digest(self.previous['docs/changelog/shard-0001.md'])})
 
     def test_empty_live_head_refuses(self):
         preamble, records = self.split()
@@ -192,12 +181,11 @@ class PredecessorTests(unittest.TestCase):
     def test_bad_staged_shard_cannot_hide_behind_restored_working_bytes(self):
         self.assertEqual(P.verify(self.previous, dict(self.previous), CEILINGS), (2, 4))
         self.current['docs/changelog/shard-0001.md'] += b'edited'
-        with self.assertRaisesRegex(P.HistoryChanged, 'staged partition:.*THAWED'):
+        with self.assertRaisesRegex(P.HistoryChanged, 'staged partition:.*MODIFIED ROW'):
             self.judge()
 
-    def test_removed_staged_manifest_row_refuses(self):
-        name = self.move_oldest()
-        self.current[P.H.MANIFEST] = (digest(self.current[name]) + '  ' + name + '\n').encode()
+    def test_removed_committed_shard_refuses(self):
+        self.move_oldest()
         del self.current['docs/changelog/shard-0001.md']
         with self.assertRaisesRegex(P.HistoryChanged, 'staged partition:.*REMOVED ROW'):
             self.judge()
@@ -332,6 +320,8 @@ with mock.patch.object(subprocess, 'run', side_effect=RuntimeError('unexpected G
         target = len(preamble + records[0][1])
         SH.shard(self.root, 'DEV_NOTES.md', 'docs/changelog', P.H.MANIFEST, target, CEILINGS['DEV_NOTES.md'])
         self.assertEqual(P.verify(self.previous, P.working_snapshot(self.root), CEILINGS), (2, 4))
+        self.assertEqual((self.root / P.H.MANIFEST).read_bytes(),
+                         P.H.manifest_bytes(P.rows(P.working_snapshot(self.root))))
         self.assertEqual(P.working_snapshot(self.root)['DEV_NOTES.md'] +
                          P.entries(P.working_snapshot(self.root)['docs/changelog/shard-0002.md'])[1][0][1],
                          self.previous['DEV_NOTES.md'])

@@ -57,3 +57,19 @@ Final review also reproduced an import-time Git read outside refusal handling.
 Extract six shared definitions/constants unchanged; all remaining sharder definition
 ASTs stay exact. A fresh-process no-Git import control now passes. Sharder output,
 public aliases and the actual partition inverse remain unchanged.
+
+## Amendment — `2026-11-24`, `GEN-UNTRACK.4` slice e1: the guard derives the manifest
+
+The guard no longer reads `docs/changelog/SHARDS.sha256`, which leaves tracking under the
+director's rule of 2026-11-18 (`decision_generated-artifacts-are-never-tracked.md`). Each
+snapshot's manifest (HEAD, the index, the working tree) is derived from that snapshot's own
+shard bytes by `history_archive.live_manifest`. A new shard is any new `*.md` directly under
+`docs/changelog/`, not a new manifest row, and the "registered digest" check above retires:
+a derived row cannot disagree with its shard. The staged partition judge receives both derived
+manifests, so a committed shard whose staged bytes moved refuses as `MODIFIED ROW` against
+HEAD's blob, where it refused as `THAWED` against the staged manifest before.
+
+38 controls pass in both modes. The predecessor omission now loses 16 assertions, since the
+retired digest test was one of its 17; the other four lose 1/2/2/1 as before. With the manifest
+out of the index, HEAD's guard would have refused every commit (61 `UNMANIFESTED`, plus 61
+`REMOVED ROW` at the commit that removes it); this one accepts. Evidence `target/gen-untrack/gu0027`.

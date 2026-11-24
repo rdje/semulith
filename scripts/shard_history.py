@@ -54,14 +54,17 @@ DEFAULT_SHARD_DIR = "docs/changelog"
 MANIFEST_NAME = "SHARDS.sha256"
 
 
-def manifest_rows(shard_dir: Path, root: Path) -> list[str]:
-    """One sha256sum-format row per *.md in the shard dir, sorted by path. Paths are
-    repo-root-relative so `sha256sum -c docs/changelog/SHARDS.sha256` works from the root."""
-    rows = []
-    for p in sorted(shard_dir.glob("*.md")):
-        digest = hashlib.sha256(p.read_bytes()).hexdigest()
-        rows.append(f"{digest}  {p.relative_to(root).as_posix()}")
-    return rows
+def manifest_text(shard_dir: Path, root: Path) -> str:
+    """The manifest of the shard dir's *.md files, through the one derivation every reader shares
+    (`history_archive.live_manifest`, GEN-UNTRACK.4 e1). Paths are repo-root-relative so
+    `sha256sum -c docs/changelog/SHARDS.sha256` works from the root."""
+    from history_archive import ArchiveRefused, live_manifest, manifest_bytes
+    shard_rel = shard_dir.relative_to(root).as_posix()
+    files = {p.relative_to(root).as_posix(): p.read_bytes() for p in shard_dir.glob("*.md")}
+    try:
+        return manifest_bytes(live_manifest(files, shard_rel)).decode()
+    except ArchiveRefused as exc:
+        raise ShardRefused(str(exc)) from exc
 
 
 def next_shard_name(shard_dir: Path, root: Path) -> str:
@@ -135,15 +138,15 @@ def shard(root: Path, head_rel: str, shard_dir_rel: str, manifest_rel: str,
         after_bytes = len(after_text.encode())
         log.append(f"head: {before_bytes} -> {after_bytes} bytes (target {max_bytes})")
 
-    rows = manifest_rows(shard_dir, root)
-    new_manifest = "".join(r + "\n" for r in rows)
+    new_manifest = manifest_text(shard_dir, root)
+    rows = new_manifest.count("\n")
     old_manifest = manifest.read_text() if manifest.is_file() else None
     if old_manifest != new_manifest:
         if not dry_run:
             manifest.write_text(new_manifest)
-        log.append(f"manifest: {len(rows)} shard row(s) written to {manifest_rel}")
+        log.append(f"manifest: {rows} shard row(s) written to {manifest_rel}")
     else:
-        log.append(f"manifest: {manifest_rel} already current ({len(rows)} row(s))")
+        log.append(f"manifest: {manifest_rel} already current ({rows} row(s))")
     return log
 
 

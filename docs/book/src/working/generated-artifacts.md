@@ -448,7 +448,21 @@ shard is refused. Git already holds every committed shard's exact bytes, so the 
 both lists, one from the shards on disk and one from the last commit's tree, and hands them to the
 unchanged checker. Editing a frozen shard is still refused, and the list stops being a tracked file.
 
-What is not done yet: the shard manifest (`GEN-UNTRACK.4` e1 to e3), and the capture bytes
+The first step derives the list instead of reading it (e1). One function builds it from shard bytes,
+whether they come from the working tree, the staged index or a past commit. The sharder writes the
+file through it, and on this host its output equals the tracked file byte for byte. The check that
+guards older history entries at every commit used to read the list from the commit and from the
+index. It now derives both, so a staged edit to a committed shard is still refused, now as a changed
+row measured against the last commit's copy of that shard:
+
+```text
+HISTORY-PREDECESSOR: changed — staged partition: MODIFIED ROW docs/changelog/shard-0427.md: …
+```
+
+The measurement behind it: with the list removed from the index, the old check would have refused
+every later commit with 61 findings, one per shard. The new one accepts.
+
+What is not done yet: the shard manifest's driver and removal (`GEN-UNTRACK.4` e2 and e3), and the capture bytes
 (`GEN-UNTRACK.3` slice e, after it).
 
 ## What changes for a reader

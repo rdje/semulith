@@ -5,10 +5,11 @@ The pure entry module owns splitting/wrappers shared with the sharder. This guar
 complete old entries remain an exact ordered suffix of each logical head plus
 new shards. New records precede them; corrections never rewrite old records.
 The existing partition judge additionally checks the complete staged corpus.
+Each snapshot's shard manifest is derived from that snapshot's own shard bytes
+(`history_archive.live_manifest`), never read: Git freezes the committed shards.
 """
 from __future__ import annotations
 
-import hashlib
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -35,7 +36,7 @@ class HistoryRefused(ValueError):
 
 
 def relevant(name):
-    return (name in HEADS or name == H.MANIFEST or name.startswith('docs/history/') or
+    return (name in HEADS or name.startswith('docs/history/') or
             (name.startswith('docs/changelog/') and name.count('/') == 2 and name.endswith('.md')))
 
 
@@ -129,7 +130,7 @@ def owned_path(root, name):
 
 
 def working_snapshot(root):
-    names = set(HEADS) | {H.MANIFEST}
+    names = set(HEADS)
     shards = owned_path(root, 'docs/changelog')
     if shards.is_dir():
         names.update(p.relative_to(root).as_posix() for p in shards.glob('*.md'))
@@ -160,13 +161,8 @@ def working_snapshot(root):
 
 
 def rows(snapshot):
-    result = {}
-    for row in snapshot.get(H.MANIFEST, b'').decode('utf-8').splitlines():
-        match = H.ROW.fullmatch(row)
-        if not match or match[2] in result:
-            raise HistoryChanged('malformed/duplicate live manifest row')
-        result[match[2]] = match[1]
-    return result
+    """The snapshot's live manifest, derived from its own shards: {path: sha256}."""
+    return H.live_manifest(snapshot)
 
 
 def entries(blob):
@@ -184,12 +180,9 @@ def verify(previous, current, ceilings):
     for name in sorted(new_rows.keys() - old_rows.keys(),
                        key=lambda name: int(SHARD.fullmatch(name)[1]) if SHARD.fullmatch(name) else -1,
                        reverse=True):
-        if not SHARD.fullmatch(name) or name in previous or name not in current:
+        if not SHARD.fullmatch(name):
             raise HistoryChanged('not a new published shard ' + name)
-        blob = current[name]
-        if hashlib.sha256(blob).hexdigest() != new_rows[name]:
-            raise HistoryChanged('new shard digest differs ' + name)
-        preamble, records = entries(blob)
+        preamble, records = entries(current[name])
         if not records:
             raise HistoryChanged('new shard has no entries ' + name)
         owner = next((head for head in HEADS if preamble.startswith(
@@ -224,20 +217,20 @@ def verify(previous, current, ceilings):
 
 
 def judge_index(previous, proposed, scratch):
-    """Reuse the existing partition judge for staged manifest/shards/sealed inputs."""
+    """Reuse the existing partition judge for staged shards/sealed inputs; each side's manifest is
+    derived from that side's own shards, so a committed shard whose staged bytes moved is a MODIFIED ROW."""
     before, after = scratch / 'before', scratch / 'index'
     for directory, snapshot in [(before, previous), (after, proposed)]:
         directory.mkdir()
-        for name, blob in snapshot.items():
+        files = {**snapshot, H.MANIFEST: H.manifest_bytes(rows(snapshot))}
+        for name, blob in files.items():
             path = owned_path(directory, name)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(blob)
     prev_index = before / H.INDEX
-    prev_manifest = before / H.MANIFEST
     result = subprocess.run([sys.executable, str(ROOT / 'scripts/check_history_partition.py'),
                              str(prev_index) if prev_index.is_file() else '', str(after),
-                             'docs/changelog', H.MANIFEST,
-                             str(prev_manifest) if prev_manifest.is_file() else '', *HEADS],
+                             H.SHARD_DIR, H.MANIFEST, str(before / H.MANIFEST), *HEADS],
                             capture_output=True, text=True)
     if result.returncode == 1:
         raise HistoryChanged('staged partition: ' + result.stdout.strip())

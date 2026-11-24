@@ -3,6 +3,10 @@
 
 The descriptor and content-addressed object are tracked inputs. Ordinary reads need
 neither Git history nor a particular editor. Missing/changed data fails closed.
+
+It also owns the shard manifest's row form and its one derivation, `live_manifest`: the
+sealed terminal keeps the manifest it was cut with, while the live one is a function of the
+live shards' bytes (GEN-UNTRACK.4 e).
 """
 from __future__ import annotations
 
@@ -18,7 +22,8 @@ import tarfile
 import zlib
 
 INDEX = 'docs/history/archives.json'
-MANIFEST = 'docs/changelog/SHARDS.sha256'
+SHARD_DIR = 'docs/changelog'
+MANIFEST = f'{SHARD_DIR}/SHARDS.sha256'
 MAX_INDEX_BYTES = 16384
 MAX_ARCHIVES = 8
 MAX_RECORD_BYTES = 2048
@@ -40,6 +45,30 @@ def require(condition, message):
 
 def digest(blob):
     return hashlib.sha256(blob).hexdigest()
+
+
+def live_manifest(files, shard_dir=SHARD_DIR):
+    """Derive the live shard manifest: {path: sha256} for every `*.md` directly under `shard_dir`.
+
+    `files` maps repository-relative paths to bytes, read from a working tree, the index or a
+    revision's tree; other paths are ignored. A revision's manifest is a function of its shard
+    blobs, which Git keeps immutable, so the freeze needs no tracked copy (GEN-UNTRACK.4 e). A
+    shard path that a `sha256sum` row cannot carry (one with whitespace) refuses.
+    """
+    prefix = shard_dir.rstrip('/') + '/'
+    rows = {}
+    for name in sorted(files):
+        leaf = name[len(prefix):]
+        if not (name.startswith(prefix) and leaf.endswith('.md') and '/' not in leaf):
+            continue
+        require(not any(c.isspace() for c in name), f'shard path {name!r} cannot be a manifest row')
+        rows[name] = digest(files[name])
+    return rows
+
+
+def manifest_bytes(rows):
+    """`live_manifest`'s rows as `sha256sum` lines sorted by path, so `sha256sum -c` checks them from the root."""
+    return ''.join(f'{sha}  {name}\n' for name, sha in sorted(rows.items())).encode()
 
 
 def relative_file(root, name):
