@@ -480,8 +480,22 @@ SHARD-FREEZE: the sharded history is thawed, incomplete, or rewritten.
   MODIFIED ROW docs/changelog/shard-0427.md: the manifest row changed after being committed — …
 ```
 
-What is not done yet: removing the shard manifest from tracking (`GEN-UNTRACK.4` e3), and the capture bytes
-(`GEN-UNTRACK.3` slice e, after it).
+The list is no longer tracked, and nothing writes it (e3). The sharder used to rewrite it at every
+shard event. Now it says where the list comes from instead:
+
+```text
+$ python3 scripts/shard_history.py --head DEV_NOTES.md --max-bytes 30000
+…
+manifest: derived, not written (63 shard row(s); scripts/shard_manifest.py --tree . prints it)
+```
+
+The command that prints the list reproduced the last tracked copy exactly before that copy was
+deleted. On a scratch clone with no list anywhere, a shard event was cut and committed, and the shard
+check passed. Editing that new shard afterwards was refused as a changed row. That closes
+`GEN-UNTRACK.4`: all 33 of its generated files are untracked, and each is either written by
+`make generated` or derived by the gate.
+
+What is not done yet: the capture bytes (`GEN-UNTRACK.3` slice e), next.
 
 ## What changes for a reader
 

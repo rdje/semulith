@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0029 (leaf GEN-UNTRACK.4 slice e3) — the shard manifest leaves tracking, and GEN-UNTRACK.4 closes
+
+Nothing read the manifest after e2; the sharder stops writing it and says it is derived (`scripts/shard_manifest.py --tree .` prints it). The command reproduced the tracked copy byte for byte before it was deleted. The ledger loses its row: 1,022 generated paths still tracked, in 28 rows. On a scratch clone with no manifest anywhere, a shard event was committed and the freeze held (431 rows), and an edit to that shard was refused. All 33 of the leaf's generated files are now untracked.
+
 ## SEMULITH-XTASK-0103 (leaf XTASK.22) — the CSR author-engine probe runs a private engine, so its own invocations no longer race
 
 The gate's prefetch pool runs the probe's three invocations at once, and a `cargo build` with nothing to compile still replaces `target/debug/semulith`, so one invocation could find it absent: the refusal that stopped GU-0028's first chain. Each invocation now builds and copies the engine under a shared lock and runs only its copy. Three at once: 1 of 15 off their pins over 5 rounds before, 0 of 30 over 10 after; the pins and XTASK.21's named refusals hold. The closed checklists of XTASK.19 and XTASK.21 move to archive part 12.

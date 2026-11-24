@@ -4,9 +4,10 @@
 `CHANGELOG.md` is an `append_history` surface (`doctrine/readme_routes.tsv`): its pressure
 control is *shard when the ceiling fires*, never a raised cap. This tool is the sharder the
 registry's owner column names. It moves the OLDEST whole entries (`^## ` blocks, newest-first
-file) into a new `docs/changelog/shard-NNNN.md`, rewrites the head under its target, and
-regenerates `docs/changelog/SHARDS.sha256` — the freeze proof consumed by
-`scripts/check_changelog_shards.sh` (`SHARD-FREEZE`).
+file) into a new `docs/changelog/shard-NNNN.md` and rewrites the head under its target. It writes no
+manifest: `SHARD-FREEZE` (`scripts/check_changelog_shards.sh`) derives the manifest from the shards'
+bytes, HEAD's from Git's immutable blobs, so a frozen shard needs no tracked copy (GEN-UNTRACK.4 e;
+`scripts/shard_manifest.py --tree .` prints it).
 
 TWO HEADS, ONE PARTITION FAMILY (DOC-SHARDING.2). `docs/changelog/` carries the shards of
 every append-history head, today `CHANGELOG.md` and `DEV_NOTES.md` (the registry row says so).
@@ -18,18 +19,17 @@ provably lossless, so a file is treated as preamble + concatenated entry blocks,
 moved block keeps its exact bytes (a block includes the blank-line separation after it, so
 reassembly is identity). At the shard event the tool asserts, and prints, the ordered entry-id
 proof: head-before == head-after + shard, exactly, in both bytes and order. The durable half of
-the guarantee — nothing changes after the shard — is the manifest plus the freeze check, not
-this tool.
+the guarantee — nothing changes after the shard — is Git's committed blob plus the freeze check,
+not this tool.
 
-DETERMINISM. Same input, same output; a re-run is a no-op (head under target, manifest already
-current -> nothing written). `--max-bytes` may target below the registry ceiling to leave room
+DETERMINISM. Same input, same output; a re-run is a no-op (head under target -> nothing written). `--max-bytes` may target below the registry ceiling to leave room
 for an imminent entry; the registry ceiling remains the enforced bound.
 
 Usage:
   scripts/shard_history.py [--root DIR] [--head PATH] [--shard-dir DIR]
-                           [--manifest PATH] [--max-bytes N] [--dry-run] [--self-test]
-Defaults: the repository root, `CHANGELOG.md`, `docs/changelog/`, its `SHARDS.sha256`, and the
-ceiling the routes registry declares for the head.
+                           [--max-bytes N] [--dry-run] [--self-test]
+Defaults: the repository root, `CHANGELOG.md`, `docs/changelog/`, and the ceiling the routes
+registry declares for the head.
 """
 
 from __future__ import annotations
@@ -51,18 +51,17 @@ REPO = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"],
 
 DEFAULT_HEAD = "CHANGELOG.md"
 DEFAULT_SHARD_DIR = "docs/changelog"
-MANIFEST_NAME = "SHARDS.sha256"
 
 
-def manifest_text(shard_dir: Path, root: Path) -> str:
-    """The manifest of the shard dir's *.md files, through the one derivation every reader shares
-    (`history_archive.live_manifest`, GEN-UNTRACK.4 e1). Paths are repo-root-relative so
-    `sha256sum -c docs/changelog/SHARDS.sha256` works from the root."""
-    from history_archive import ArchiveRefused, live_manifest, manifest_bytes
+def derived_rows(shard_dir: Path, root: Path) -> dict[str, str]:
+    """The manifest SHARD-FREEZE will derive from the shard dir's *.md files (path -> sha256), through the
+    one derivation every reader shares (`history_archive.live_manifest`, GEN-UNTRACK.4 e): a shard no
+    manifest row can carry refuses here, at the shard event, not at the next commit."""
+    from history_archive import ArchiveRefused, live_manifest
     shard_rel = shard_dir.relative_to(root).as_posix()
     files = {p.relative_to(root).as_posix(): p.read_bytes() for p in shard_dir.glob("*.md")}
     try:
-        return manifest_bytes(live_manifest(files, shard_rel)).decode()
+        return live_manifest(files, shard_rel)
     except ArchiveRefused as exc:
         raise ShardRefused(str(exc)) from exc
 
@@ -78,7 +77,7 @@ def next_shard_name(shard_dir: Path, root: Path) -> str:
     return f"shard-{n + 1:04d}.md"
 
 
-def shard(root: Path, head_rel: str, shard_dir_rel: str, manifest_rel: str,
+def shard(root: Path, head_rel: str, shard_dir_rel: str,
           max_bytes: int, ceiling_bytes: int, dry_run: bool = False) -> list[str]:
     from history_archive import ArchiveRefused, load_archives
     try:
@@ -88,7 +87,6 @@ def shard(root: Path, head_rel: str, shard_dir_rel: str, manifest_rel: str,
     log: list[str] = []
     head = root / head_rel
     shard_dir = root / shard_dir_rel
-    manifest = root / manifest_rel
     if not head.is_file():
         raise ShardRefused(f"{head_rel} does not exist")
     shard_dir.mkdir(parents=True, exist_ok=True)
@@ -138,15 +136,9 @@ def shard(root: Path, head_rel: str, shard_dir_rel: str, manifest_rel: str,
         after_bytes = len(after_text.encode())
         log.append(f"head: {before_bytes} -> {after_bytes} bytes (target {max_bytes})")
 
-    new_manifest = manifest_text(shard_dir, root)
-    rows = new_manifest.count("\n")
-    old_manifest = manifest.read_text() if manifest.is_file() else None
-    if old_manifest != new_manifest:
-        if not dry_run:
-            manifest.write_text(new_manifest)
-        log.append(f"manifest: {rows} shard row(s) written to {manifest_rel}")
-    else:
-        log.append(f"manifest: {manifest_rel} already current ({rows} row(s))")
+    rows = derived_rows(shard_dir, root)
+    log.append(f"manifest: derived, not written ({len(rows)} shard row(s); "
+               f"scripts/shard_manifest.py --tree . prints it)")
     return log
 
 
@@ -178,8 +170,7 @@ def self_test() -> int:
             "# registry\nCHANGELOG.md\tauthor_overflow\tappend_history\towner\t0\t49152\t0\t1024\t0\n")
 
         def run(root: Path, max_bytes: int, dry: bool = False):
-            return shard(root, "CHANGELOG.md", "docs/changelog",
-                         "docs/changelog/SHARDS.sha256", max_bytes, 1024, dry_run=dry)
+            return shard(root, "CHANGELOG.md", "docs/changelog", max_bytes, 1024, dry_run=dry)
 
         def mkroot(text: str) -> Path:
             (td / "CHANGELOG.md").write_text(text)
@@ -187,12 +178,11 @@ def self_test() -> int:
 
         base = fixture(["newest", "middle", "oldest"])
         mkroot(base)
-        arm("GREEN a head under target is left alone, manifest written",
+        arm("GREEN a head under target is left alone, and no manifest is written",
             lambda: (
                 eq(any(l.startswith("no shard needed") for l in run(td, 65536)), True),
                 eq((td / "CHANGELOG.md").read_text(), base),
-                eq((td / "docs/changelog/SHARDS.sha256").read_text(), "")))
-        (td / "docs/changelog/SHARDS.sha256").unlink()
+                eq((td / "docs/changelog/SHARDS.sha256").exists(), False)))
 
         mkroot(base)
         out = run(td, 50)  # preamble + newest entry is 42 bytes; 50 forces two moves
@@ -214,15 +204,15 @@ def self_test() -> int:
         shard_now = list((td / "docs/changelog").glob("shard-*.md"))[0].read_text()
         arm("GREEN completeness: head-after + shard bytes == head-before, order exact",
             lambda: eq(head_now + shard_now.split("\n\n", 2)[2], base))
-        arm("GREEN the manifest covers the shard and hashes to its bytes",
+        arm("GREEN the derived manifest covers the shard and hashes to its bytes; none is written",
             lambda: (
-                eq(len((td / "docs/changelog/SHARDS.sha256").read_text().splitlines()), 1),
-                (lambda row: (
-                    eq(hashlib.sha256(list((td / "docs/changelog").glob("shard-*.md"))[0]
-                                      .read_bytes()).hexdigest(), row.split()[0]),
-                    eq(row.split()[1], "docs/changelog/" +
-                       list((td / "docs/changelog").glob("shard-*.md"))[0].name)))(
-                    (td / "docs/changelog/SHARDS.sha256").read_text().splitlines()[0])))
+                eq((td / "docs/changelog/SHARDS.sha256").exists(), False),
+                eq(any(l == "manifest: derived, not written (1 shard row(s); "
+                            "scripts/shard_manifest.py --tree . prints it)" for l in out), True),
+                (lambda shard_file: eq(derived_rows(td / "docs/changelog", td),
+                                       {f"docs/changelog/{shard_file.name}":
+                                        hashlib.sha256(shard_file.read_bytes()).hexdigest()}))(
+                    list((td / "docs/changelog").glob("shard-*.md"))[0])))
         arm("GREEN re-running is a no-op",
             lambda: (
                 eq(all("no shard needed" in l for l in run(td, 1024)[:1]), True),
@@ -256,8 +246,7 @@ def self_test() -> int:
         (td / "DEV_NOTES.md").write_text(
             "# DEV_NOTES.md\n\n## _(2026-09-28)_ — new note (X.2)\nbody\n"
             "## _(2026-09-27)_ — old note (X.1)\nbody\n")
-        out = shard(td, "DEV_NOTES.md", "docs/changelog",
-                    "docs/changelog/SHARDS.sha256", 70, 49152)
+        out = shard(td, "DEV_NOTES.md", "docs/changelog", 70, 49152)
         dev_shard = [p for p in sorted((td / "docs/changelog").glob("shard-*.md"))
                      if "# DEV_NOTES shard" in p.read_text()]
         arm("GREEN a DEV_NOTES shard is named and headed as DEV_NOTES, 48 KiB",
@@ -280,8 +269,7 @@ def self_test() -> int:
                         eq("under its 64 KiB ceiling" in p.read_text(), True),
                         eq("when it crossed" in p.read_text(), False)))(
                         sorted((td / "docs/changelog").glob("shard-*.md"))[-1])))(
-                    shard(td, "CHANGELOG.md", "docs/changelog",
-                          "docs/changelog/SHARDS.sha256", 50, 65536))))
+                    shard(td, "CHANGELOG.md", "docs/changelog", 50, 65536))))
 
     print(f"shard_history --self-test: {passed} pass / {failed} fail")
     return 1 if failed else 0
@@ -300,7 +288,6 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--root", default=str(REPO))
     ap.add_argument("--head", default=DEFAULT_HEAD)
     ap.add_argument("--shard-dir", default=DEFAULT_SHARD_DIR)
-    ap.add_argument("--manifest", default=f"{DEFAULT_SHARD_DIR}/{MANIFEST_NAME}")
     ap.add_argument("--max-bytes", type=int, default=None,
                     help="target for the rewritten head (default: the registry ceiling)")
     ap.add_argument("--dry-run", action="store_true")
@@ -312,7 +299,7 @@ def main(argv: list[str]) -> int:
     try:
         ceiling = registry_ceiling(root, args.head)
         target = args.max_bytes if args.max_bytes is not None else ceiling
-        for line in shard(root, args.head, args.shard_dir, args.manifest, target,
+        for line in shard(root, args.head, args.shard_dir, target,
                           ceiling, dry_run=args.dry_run):
             print(line)
     except ShardRefused as exc:

@@ -318,10 +318,9 @@ with mock.patch.object(subprocess, 'run', side_effect=RuntimeError('unexpected G
         registry.write_text('DEV_NOTES.md\tauthor_overflow\tappend_history\towner\t0\t0\t0\t49152\t0\n')
         preamble, records = self.split()
         target = len(preamble + records[0][1])
-        SH.shard(self.root, 'DEV_NOTES.md', 'docs/changelog', P.H.MANIFEST, target, CEILINGS['DEV_NOTES.md'])
+        SH.shard(self.root, 'DEV_NOTES.md', 'docs/changelog', target, CEILINGS['DEV_NOTES.md'])
         self.assertEqual(P.verify(self.previous, P.working_snapshot(self.root), CEILINGS), (2, 4))
-        self.assertEqual((self.root / P.H.MANIFEST).read_bytes(),
-                         P.H.manifest_bytes(P.rows(P.working_snapshot(self.root))))
+        self.assertFalse((self.root / P.H.MANIFEST).exists())  # derived by its readers, never written (GEN-UNTRACK.4 e3)
         self.assertEqual(P.working_snapshot(self.root)['DEV_NOTES.md'] +
                          P.entries(P.working_snapshot(self.root)['docs/changelog/shard-0002.md'])[1][0][1],
                          self.previous['DEV_NOTES.md'])
