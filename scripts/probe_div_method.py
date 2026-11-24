@@ -291,8 +291,12 @@ class MethodTests(unittest.TestCase):
     def setUpClass(cls):
         cls.case, cls.prefix = M.RETAINED_CASE_ID, A.prefix(M.RETAINED_CASE_ID)
         # The case's outcome record (GEN-UNTRACK.3 a) is written after its capture and read by no step of the method,
-        # so it is no member of the method's runtime.
-        case_files = {p.relative_to(ROOT).as_posix() for p in (ROOT / cls.prefix).iterdir() if p.name != Outcome.RECORD}
+        # so it is no member of the method's runtime. A member is counted whether it is present or absent here and
+        # listed by that record (GEN-UNTRACK.3 c6): the capture's outputs are never copied, so their absence on a fresh
+        # clone changes nothing the deep arms read.
+        listed = {entry["path"] for entry in (Outcome.read(ROOT, cls.case) or {"files": []})["files"]
+                  if entry["path"].startswith(cls.prefix + "/")}
+        case_files = {p.relative_to(ROOT).as_posix() for p in (ROOT / cls.prefix).iterdir() if p.name != Outcome.RECORD} | listed
         cls.paths = ({row["path"] for row in A.Review.review(cls.case)["files"]}
                      | {row[2] for row in A.prepared_inputs(cls.case)}
                      | case_files
@@ -400,7 +404,9 @@ class MethodTests(unittest.TestCase):
         """Every reviewed capture on the real tree (P4-SYSTEM.14 a43a-2f: the M case's v4 and the XLEN case), each
         through its own row: finite satisfied while every pin is current; stale, naming the first moved declaration
         and reading nothing beyond it, once a pinned input moved (the policy then measures `invalidated`). The
-        expectation comes from each manifest, not the tree. Retained history without a row reads nothing."""
+        expectation comes from each manifest, not the tree. Retained history without a row reads nothing. Where a case's
+        results are absent here and its outcome record lists them, unavailable at the absent measured record, exit 2
+        (GEN-UNTRACK.3 c6)."""
         # Version 1's window re-captured all 42 under new ids (P4-SYSTEM.20 f1, f2) and re-issued their credits (f3). Each count
         # is its predecessor's but for the authenticated bytes: +7,233 B, the five pinned inputs slices a to d moved, and +60 B in 40
         # cases, slice d's key in the prepared configuration. The groups below are their predecessors'.
@@ -462,7 +468,19 @@ class MethodTests(unittest.TestCase):
                 self.assertEqual((r["case_id"], r["origin"][:2]),
                                  (case_id, [["reviewed_source_declaration", row.declaration_commit],
                                             ["reviewed_retained_capture", row.capture_commit]]), r)
-                if moved:
+                measured = A.prefix(case_id) + "/measured-experiment.sexp"
+                if not moved and not (ROOT / measured).is_file():
+                    # GEN-UNTRACK.3 c6: its results are absent here. The method review stays a review of bytes (b2): it names
+                    # the absent measured record and exits 2, which this arm predicts only where the outcome record lists it.
+                    self.assertIn(measured, {entry["path"] for entry in (Outcome.read(ROOT, case_id) or {"files": []})["files"]},
+                                  "absent here and no outcome record lists it")
+                    self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+                    self.assertEqual((r["disposition"], r["policy_disposition"], r["record_disposition"],
+                                      r["capture_binding"], r["evaluation_disposition"]),
+                                     ("unavailable", "pending", None, None, None), r)
+                    self.assertTrue(r["reason"].startswith(measured + ": "), r["reason"])
+                    self.assertEqual((r["authenticated_files"], r["authenticated_bytes"], r["snapshot_bytes"]), (None, None, None), r)
+                elif moved:
                     self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
                     self.assertEqual((r["disposition"], r["policy_disposition"], r["record_disposition"],
                                       r["capture_binding"], r["evaluation_disposition"]),

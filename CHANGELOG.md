@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0016 (leaf GEN-UNTRACK.3 slice c6) — the method probe counts its runtime by declaration, and slice c closes with all nine probes green on a fresh clone
+
+`probe_div_method.py` counts its runtime population by each member present or listed by the case's outcome record, since the capture's outputs it never copies are absent on a fresh clone; its real-tree arm predicts the method review's `unavailable` reading, exit 2, at a case's absent measured record where the record lists it. On a scratch clone with the captures untracked: 24 tests, 0 failures, and every RED tuple at its count, where it stopped in `setUpClass`; on this host its line and seams are unchanged. On that clone the nine probes the c brief measured now all exit 0, each naming its skips.
+
 ## SEMULITH-GU-0015 (leaf GEN-UNTRACK.3 slice c5) — the command probe builds the legacy configuration in scratch, checked against its pin, so its controls run on a fresh clone
 
 `probe_div_command.py` copies the tools' default case, a legacy case whose `reference-config.json` no step rebuilds. Where that file is absent, the copy builds it from tracked sources (today's render without the key P4-SYSTEM.20 slice d added) and uses it only when it equals the case's pin; any other absence refuses by name. The transform moves to `prepare_div_inputs.py`, its one owner. The two arms whose subject is that case's own retained declarations and receipt skip by name. On a scratch clone with the captures untracked: 20 tests, 0 failures, 2 skipped, every RED tuple at its count, where it read 20 errors; on this host both probes' lines and seams are unchanged.

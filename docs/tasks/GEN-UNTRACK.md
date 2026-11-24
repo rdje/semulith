@@ -97,7 +97,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   promotion: declined (the decision record and the doctrine row carry it).
 
 - ID: `GEN-UNTRACK.3` — **evidence and reference captures leave tracking (brief first)**
-  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 done, `SEMULITH-GU-0010`; c2a done, `SEMULITH-GU-0011`; c2b done, `SEMULITH-GU-0012`; c3 done, `SEMULITH-GU-0013`; c4 done, `SEMULITH-GU-0014`; c5 done, `SEMULITH-GU-0015`; c6 to e follow, `.4` before e)
+  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 done, `SEMULITH-GU-0010`; c2a done, `SEMULITH-GU-0011`; c2b done, `SEMULITH-GU-0012`; c3 done, `SEMULITH-GU-0013`; c4 done, `SEMULITH-GU-0014`; c5 done, `SEMULITH-GU-0015`; c6 done, `SEMULITH-GU-0016`, slice c closed; d and e follow, `.4` before e)
   Goal: the 924 produced files under `evidence/` (prepared inputs, declarations, observations,
   results) and the 27 reference captures under `profiles/rv64gc-lab-v0/reference/` move to ignored
   on-volume storage. Credits and gate verdicts re-rest on tracked concise outcomes (digests,
@@ -473,6 +473,26 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   errors naming the unlisted file.
   promotion: declined (the probe's docstring and `prepare_div_inputs.before_slice_d` carry the rule).
 
+  Slice c6 (`SEMULITH-GU-0016`, evidence `target/gen-untrack/gu0016`). `probe_div_method`'s case is `rv64gc-m-forms-v8`,
+  which regenerates. Its deep arms already run on a synthetic capture built in scratch, and the real capture's outputs
+  are never copied. On a clone it stopped in `setUpClass` (`retained method runtime population changed`), because the
+  population counted the case directory's members present. Its real-tree arm runs the method review on all 42 captures,
+  and on a clone each reads `unavailable` at its absent measured record, rc=2, the reason naming it (b2;
+  `method-review-clone.json`). Design: the population counts each member present, or absent here and listed by the
+  case's outcome record. The real-tree arm predicts that `unavailable` reading where a case's results are absent and
+  listed, and fails where they are not listed.
+
+  Result (`2026-11-24`, `SEMULITH-GU-0016`): on a scratch clone of `d65b5072` with e simulated and `--regenerate` run,
+  `DIV-METHOD: 24 tests / 0 failures / 0 errors`, both modes, and its 17 RED tuples byte for byte, so the method's
+  controls run where no capture exists (`seams-clone.txt`). This host holds the same 36 (`seams-real.txt`). RED controls
+  on the clone (`controls.txt`): one case's absent measured record unlisted fails that case; with no outcome record, the
+  population check refuses. **Slice c closes:** on that clone the nine probes the c brief measured all exit 0, each
+  naming its skips (`nine-probes.txt`), where the brief read eight failing. Found on the way: the chain sweeps a unit's
+  scratch clone, and a later `cd` into it failed, so commands joined after a `;` ran in the real repository. They were
+  read-only, and the repository was verified clean. Every clone command now runs through `in_clone.sh`, one guarded
+  script.
+  promotion: declined (the probe's docstrings carry the rule).
+
   Slices: **a**, the outcome records, the negation and the never-rerun guard; **b**, the credit path and
   the reports read absence as `unavailable`, with RED controls on a scratch copy without the bytes;
   **c**, the nine probes build their own inputs and name a skip on absence; **d**, the CLI tests build
@@ -534,7 +554,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.3` | `active` | slice c6 next: `probe_div_method`'s runtime copies and counts the retained case's files (c5 done) |
+| 1 | `GEN-UNTRACK.3` | `active` | slice d next: the two CLI tests build the guest they run (slice c closed) |
 | 2 | `GEN-UNTRACK.4` | `pending` | then the generated book and report pages |
 
 ## Decisions
@@ -550,6 +570,20 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.3 slice c6)
+
+- [x] **REPRODUCE / ISSUE** — the clone of `d65b5072`: `DIV-METHOD: 0 tests / 0 failures / 1 errors`, `RuntimeError:
+  retained method runtime population changed` in `setUpClass` (`target/gen-untrack/gu0015/method-clone.txt`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `git show d65b5072:scripts/probe_div_method.py | grep -n 'case_files = '` → the
+  population takes the case directory's members present; the real-tree arm predicts only satisfied or stale.
+- [x] **FIX** — `probe_div_method.py`: the population by present or listed member; the real-tree arm's `unavailable`
+  branch; its docstring.
+- [x] **ADDRESSED (verified)** — the clone: `DIV-METHOD: 24 tests / 0 failures / 0 errors`, rc=0, both modes, `seams: bad=0`
+  over its 17 RED tuples there; controls RED (`controls.txt`); the nine probes `rc=0` (`nine-probes.txt`).
+- [x] **NO REGRESSION** — this host: `DIV-METHOD: 24 tests / 0 failures / 0 errors`, and `seams: bad=0` over its GREEN line
+  and 17 RED tuples, both modes (`seams-real.txt`); the focused set and the full gate in the chain.
+- [x] **LOCKSTEP** — the book page section, `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.3 slice c5)
 
@@ -813,4 +847,5 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   captured case with no receipt here as `unavailable`, bound by its declaration, never `declared`. `.3` c3 done
   (`SEMULITH-GU-0013`): the dossier probe's mirror builds its capture from tracked sources and re-pins the frozen record.
   `.3` c4 done (`SEMULITH-GU-0014`): the capture-inputs probe skips the legacy classes by name and judges the rest. `.3` c5
-  done (`SEMULITH-GU-0015`): the command probe builds the legacy configuration in scratch, checked against its pin.
+  done (`SEMULITH-GU-0015`): the command probe builds the legacy configuration in scratch, checked against its pin. `.3` c6
+  done (`SEMULITH-GU-0016`): the method probe counts its population by declaration; slice c closed, nine probes green on a clone.

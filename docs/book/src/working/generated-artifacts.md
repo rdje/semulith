@@ -339,8 +339,27 @@ what is missing. On the scratch clone it reads `20 tests / 0 failures / 0 errors
 here)`. The two skips are the arms that judge the legacy case's own retained records. Every one of its
 mutation controls still fails as it must, so the command's checks run on a host with no capture.
 
-What is not done yet: one probe (c6), two CLI tests that read a captured guest (slice d), and the bytes
-are still tracked (slice e).
+The finite-method probe counted the files of its case's directory, and stopped before running any test
+on the clone (c6). It now counts each file that is present, or absent and listed by the case's
+outcome record. It never needed the capture's own bytes: its deep tests already ran on a synthetic
+capture built in scratch. Its real-tree test now expects the method review's answer for a missing
+capture: `unavailable`, exit 2, naming the missing measured record. That closes slice c. On a scratch
+clone with every capture absent, all nine probes it covers pass, each naming what it could not check:
+
+```text
+CONFIG-EFFECT:      14 tests / 0 failures / 0 errors; … 12 skipped (absent here)
+WALK-TRACE:         16 tests / 0 failures / 0 errors
+DIV-CAPTURE-INPUTS: 80 tests / 0 failures / 0 errors; … 30 skipped (absent here)
+DIV-METHOD:         24 tests / 0 failures / 0 errors
+DIV-COMMAND:        20 tests / 0 failures / 0 errors; … 2 skipped (absent here)
+DIV-POLICY-PROBE:   86 tests / 0 failures / 0 errors
+DOSSIER-QUALIFICATION-PROBE: 6 tests / 0 failures / 0 errors; … 44 skipped (absent here)
+MATCHED-GPR-CASE:   11 tests / 0 failures / 0 errors; … 2 skipped (absent here)
+REQUIREMENT-STATUS-PROBE: 29 tests / 0 failures / 0 errors
+```
+
+What is not done yet: two CLI tests that read a captured guest (slice d), and the bytes are still
+tracked (slice e).
 
 ## What changes for a reader
 
