@@ -46,7 +46,7 @@ execute and validate them against.
 | `make vendor` | populate the on-volume dependency store (`.cargo/config.toml` routes every cargo run there) |
 | `make gate` | doctrine enforcer + synthetic handoff tests |
 | `make check` | `cargo fmt --check` + `clippy -D warnings` + `cargo test --all` |
-| `make book` | build the mdBook and the rustdoc API reference |
+| `make book` | generated pages, then the mdBook and API reference |
 | `make hooks` | activate the git hooks once per clone (`core.hooksPath=.githooks`) |
 | `cargo xtask <target>` | the same Makefile target through the Rust front door (`XTASK`) |
 | `cargo xtask focused` | the focused check set every unit runs before its gated commit; never commits |

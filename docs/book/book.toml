@@ -23,3 +23,7 @@ command = "python3 ../../scripts/book_includes.py"
 renderers = ["html"]
 before = ["links"]
 optional = false
+
+[build]
+# GEN-UNTRACK.4 a1: a page the summary lists and nobody wrote fails the build, never renders empty; `make generated` writes them.
+create-missing = false

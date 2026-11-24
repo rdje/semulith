@@ -373,8 +373,23 @@ summary lists but cannot find. The plan:
 - Checks judge the pages they expect, not the pages they find, and name the generation step when one is missing.
 - The changelog's shard freeze is anchored on each shard's own Git history, so its digest manifest can leave tracking.
 
-What is not done yet: those pages are still tracked (`GEN-UNTRACK.4` a to e), and the capture bytes are
-still tracked (`GEN-UNTRACK.3` slice e, after it).
+The generation step exists now (a1):
+
+```text
+make generated     # python3 -B scripts/regenerate_pages.py; `make book` runs it first
+python3 -B scripts/regenerate_pages.py --list    # each page and the command that writes it
+```
+
+It runs 13 generators in order. The cross-architecture report reads one of the profile reports, so
+it comes after them. On this host it rewrites every tracked page byte for byte. Every book now sets
+`create-missing = false`. On a scratch clone with the pages deleted, the project book refuses to build
+(`failed to read chapter index.md`) instead of showing an empty index, and the step restores all 32
+pages, identical to the tracked ones. On the way, the index generator turned out to refuse to write
+its own index when the file was absent, so a fresh clone could never have produced it. It now accepts
+its own chapter being absent.
+
+What is not done yet: the remaining checks (a2, a3), then untracking those pages (`GEN-UNTRACK.4` b to
+e), and the capture bytes are still tracked (`GEN-UNTRACK.3` slice e, after it).
 
 ## What changes for a reader
 

@@ -1,7 +1,7 @@
 # Makefile — standard commands. `make gate` = doctrines + synthetic handoff tests; `make check` = Rust.
 SHELL := /usr/bin/env bash
 
-.PHONY: help vendor gate check ci fmt clippy test book bench smoke-bench hooks bootstrap update-scaffold
+.PHONY: help vendor gate check ci fmt clippy test generated book bench smoke-bench hooks bootstrap update-scaffold
 
 help:
 	@echo "make vendor          - populate the on-volume dependency store (.app-data/vendor; .cargo/config.toml)"
@@ -10,7 +10,8 @@ help:
 	@echo "make fmt             - cargo fmt --all"
 	@echo "make clippy          - cargo clippy --all-targets -- -D warnings"
 	@echo "make test            - cargo test --all"
-	@echo "make book            - build the mdBook (the project book and every model book)"
+	@echo "make generated       - write every generated page (book index, materials, gate reports, knowledge map)"
+	@echo "make book            - build the mdBook (the project book and every model book), after make generated"
 	@echo "make ci              - the NAMED full local suite (runs at the pre-push boundary): check + gate + bench + smoke-bench + book"
 	@echo "make bench           - build the browser bench's wasm module (scripts/build_bench.sh)"
 	@echo "make smoke-bench     - verify the bench engine headlessly (scripts/smoke_bench.js)"
@@ -49,7 +50,13 @@ clippy: vendor
 test: vendor
 	cargo test --all
 
-book:
+# GEN-UNTRACK.4: every generated page the repository is to stop tracking, written by its own generator in the order
+# the pages read one another (scripts/regenerate_pages.py --list names each). A fresh clone runs it after
+# `python3 -B scripts/case_outcome.py --regenerate`.
+generated:
+	python3 -B scripts/regenerate_pages.py
+
+book: generated
 	mdbook build docs/book
 	@# RUSTDOC.2: the API reference is rustdoc, built with the book into its (untracked) output
 	cargo doc --workspace --no-deps --offline

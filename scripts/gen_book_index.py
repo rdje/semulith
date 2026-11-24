@@ -40,7 +40,8 @@ ACRONYMS_HEADING = "## The acronyms this book uses"
 
 # Terms the scan must not match inside, and the file the scan must not treat as input:
 # the glossary defines terms (not a discussion), and the index restates them.
-SCAN_EXCLUDED = {"glossary.md", "index.md", "SUMMARY.md"}
+INDEX_CHAPTER = "index.md"  # the chapter this generator writes
+SCAN_EXCLUDED = {"glossary.md", INDEX_CHAPTER, "SUMMARY.md"}
 
 
 class Refusal(Exception):
@@ -60,6 +61,9 @@ def read_chapters(book: Path) -> list[tuple[str, str, str]]:
         title, rel = m.group(1).strip(), m.group(2).strip()
         path = book / "src" / rel
         if not path.is_file():
+            if rel == INDEX_CHAPTER:  # its own output: absent until the first run on a fresh clone, and never scanned (GEN-UNTRACK.4)
+                chapters.append((title, rel, ""))
+                continue
             raise Refusal(f"SUMMARY.md names '{rel}' but no such chapter exists")
         chapters.append((title, rel, path.read_text(encoding="utf-8")))
     if not chapters:
