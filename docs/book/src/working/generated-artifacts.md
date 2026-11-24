@@ -362,8 +362,19 @@ Two command-line tests ran the binary on a guest taken from a case's evidence fo
 crate already embeds the same program, byte for byte, so the tests now write it as an ELF file in Cargo's
 scratch directory and run that. `cargo test` on a fresh clone no longer needs the regeneration step.
 
-What is not done yet: the generated book and report pages still change with the host (`GEN-UNTRACK.4`,
-next), and the capture bytes are still tracked (slice e, after it).
+The generated book and report pages come next (`GEN-UNTRACK.4`). The brief measured a scratch clone with
+those 33 pages removed. Most checks refuse loudly, but two pass silently. The gate-report check reads
+`ok (0 generated report(s) in sync with their inputs)`, because it judges only the reports it finds.
+And `mdbook build` succeeds while writing an empty index page, because mdBook creates any page its
+summary lists but cannot find. The plan:
+
+- One generation step, `make generated`, writes every generated page before the book or the gate reads it.
+- Each book sets `create-missing = false`, so a missing page fails the build.
+- Checks judge the pages they expect, not the pages they find, and name the generation step when one is missing.
+- The changelog's shard freeze is anchored on each shard's own Git history, so its digest manifest can leave tracking.
+
+What is not done yet: those pages are still tracked (`GEN-UNTRACK.4` a to e), and the capture bytes are
+still tracked (`GEN-UNTRACK.3` slice e, after it).
 
 ## What changes for a reader
 
