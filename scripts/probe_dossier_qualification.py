@@ -2,10 +2,11 @@
 """Dossier-qualification controls (P4-SYSTEM.14 a42bc): a verification-bearing experiment record in a
 dossier is qualified only through a CURRENT credit record naming its case and form-equality with the case's
 measured record. The credit decides, never the record. The real-tree arm predicts the live catalogue's verdict
-on the m-forms case; the synthetic arms judge a mirror root whose credit is a FROZEN copy of the retired record
-CR-GC-M-1 (scripts/fixtures/dossier-qualification/credits.sexp, ruling 5) and whose dependency manifest is
-re-pinned to the mirror's own bytes — a current synthetic capture, as probe_div_method builds one — and break
-one thing at a time (P4-SYSTEM.14 a44-2b)."""
+on the m-forms case, each case whose measured record is here, and names a skip for each one absent here that its
+outcome record lists. The synthetic arms judge a mirror root whose credit is a FROZEN copy of the retired record
+CR-GC-M-1 (scripts/fixtures/dossier-qualification/credits.sexp, ruling 5), with its pins following the mirror's own
+bytes, and whose capture the mirror builds from tracked sources (GEN-UNTRACK.3 c3): a current synthetic capture that
+reads no captured byte, so the arms run on a fresh clone. They break one thing at a time (P4-SYSTEM.14 a44-2b)."""
 from __future__ import annotations
 
 import argparse
@@ -13,6 +14,7 @@ import copy
 import re
 import hashlib
 import importlib.util
+import json
 from pathlib import Path
 import shutil
 import sys
@@ -23,6 +25,7 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 ROOT = next(p for p in HERE.parents if (p / "scripts" / "sexp.py").is_file())
 sys.path.insert(0, str(ROOT / "scripts"))
+import case_outcome as Outcome  # noqa: E402
 import sexp as S  # noqa: E402
 
 MUTATION = None
@@ -59,6 +62,40 @@ def load_module(source: Path, name: str):
     return module
 
 
+PIN = re.compile(r'\(pin \(path "([^"]+)"\) \(sha256 "[0-9a-f]{64}"\) \(byte_size \d+\)\)')
+
+
+def pin(root: Path, rel: str) -> str:
+    data = (root / rel).read_bytes()
+    return f'(pin (path "{rel}") (sha256 "{hashlib.sha256(data).hexdigest()}") (byte_size {len(data)}))'
+
+
+def frozen_binding() -> tuple[str, list[str]]:
+    """The requirement and obligations the frozen record credits."""
+    record = next(f for f in S.read_file(FROZEN_CREDITS) if isinstance(f, list) and f and str(f[0]) == "credit")
+    return S.field(record, "requirement_id"), [str(c[1]) for c in S.children(record, "obligation_ids")]
+
+
+def build_capture(case: Path) -> None:
+    """A complete synthetic capture of CASE: one property binding the frozen record's requirement and obligations, a measured
+    record that restates the planned one, a receipt that is complete and grants nothing, and a manifest pinning the planned record.
+    The program and step count are the case's tracked declaration's."""
+    declaration = next(f for f in S.read_file(ROOT / "evidence" / CASE / "case.sexp") if isinstance(f, list) and f and str(f[0]) == "case")
+    requirement, obligations = frozen_binding()
+    bound = " ".join(f'(obligation_ids "{o}")' for o in obligations)
+    record = (f'(experiment (id "{CASE}") (program "{S.field(declaration, "program")}") (instructions {S.field(declaration, "instructions")})\n'
+              f'  (verification (format_version "matched-gpr-v1") (property (id "p0") (requirement_id "{requirement}") {bound})))\n')
+    case.mkdir()
+    (case / "planned-experiment.sexp").write_text(record)
+    (case / "measured-experiment.sexp").write_text(record)
+    (case / "verification.json").write_text(json.dumps(dict(case_id=CASE, profile_id=UNIT, complete_canonical_capture=True,
+                                                            qualification=False), indent=2) + "\n")
+    planned = f"evidence/{CASE}/planned-experiment.sexp"
+    (case / "dependencies.sexp").write_text(
+        f'(dependencies (format_version "matched-gpr-dependencies-v1") (input (id "planned") (role "dependency") (path "{planned}") '
+        f'(sha256 "{hashlib.sha256((case / "planned-experiment.sexp").read_bytes()).hexdigest()}")))\n')
+
+
 class DossierQualificationTests(unittest.TestCase):
     """A scratch root mirrors the real unit's credits and the case's records; the real tree is read, never written."""
 
@@ -68,62 +105,29 @@ class DossierQualificationTests(unittest.TestCase):
         self.temporary = TemporaryDirectory(dir=base)
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
-        # the credit module refuses a linked pin target ("not a regular file"), so every pinned path is a
-        # COPY: the unit directory, the case, the schemas and each path the case's dependency manifest names;
-        # the other profiles and top-level entries are links the credit never reads. The real tree is read,
-        # never written.
-        unit_src, case_src = ROOT / "profiles" / UNIT, ROOT / "evidence" / CASE
-        pinned = set()
-        for text_path in (FROZEN_CREDITS, case_src / "dependencies.sexp"):
-            for form in S.read_file(text_path):
-                stack = [form]
-                while stack:
-                    f = stack.pop()
-                    if isinstance(f, list):
-                        if f and f[0] == "path" and len(f) == 2 and isinstance(f[1], str):
-                            pinned.add(f[1])
-                        stack.extend(c for c in f if isinstance(c, list))
+        # The mirror builds its case's capture from tracked sources (GEN-UNTRACK.3 c3): the case's declaration names its program and
+        # step count, the frozen record its requirement and obligations. No captured byte is read, so the arms run on a fresh clone,
+        # where every capture is absent. The credit module refuses a linked pin target ("not a regular file"), so the unit, the case
+        # and the schemas are copies; the other profiles, cases and top-level entries are links the credit never reads.
         for entry in ROOT.iterdir():
-            if entry.name not in ("profiles", "evidence", "schema", "target", ".git") and not any(
-                    pin.startswith(entry.name + "/") for pin in pinned):
+            if entry.name not in ("profiles", "evidence", "schema", "target", ".git"):
                 (self.root / entry.name).symlink_to(entry)
-        for pin in sorted(pinned):
-            source = ROOT / pin
-            if source.is_file() and not pin.startswith(("profiles/" + UNIT + "/", "evidence/" + CASE + "/", "schema/")):
-                (self.root / pin).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy(source, self.root / pin)
         shutil.copytree(ROOT / "schema", self.root / "schema")
-        (self.root / "profiles").mkdir(exist_ok=True)
+        (self.root / "profiles").mkdir()
         for unit_dir in (ROOT / "profiles").iterdir():
             if unit_dir.name != UNIT:
                 (self.root / "profiles" / unit_dir.name).symlink_to(unit_dir)
         self.profile = self.root / "profiles" / UNIT
-        shutil.copytree(unit_src, self.profile)
-        # The frozen record's policy pin follows the mirror's own policy, as its manifest does below: a rule added to the policy is no reason for this
-        # record to lapse here (a49-1).
-        policy = (self.profile / "EVIDENCE_POLICY.md").read_bytes()
-        (self.profile / "credits.sexp").write_text(re.sub(
-            r'\(policy \(pin \(path "([^"]+)"\) \(sha256 "[0-9a-f]{64}"\) \(byte_size \d+\)\)\)',
-            lambda m: f'(policy (pin (path "{m[1]}") (sha256 "{hashlib.sha256(policy).hexdigest()}") (byte_size {len(policy)})))',
-            FROZEN_CREDITS.read_text()))
-        (self.root / "evidence").mkdir(exist_ok=True)
+        shutil.copytree(ROOT / "profiles" / UNIT, self.profile)
+        (self.root / "evidence").mkdir()
         for case_dir in (ROOT / "evidence").iterdir():
             if case_dir.name != CASE:
                 (self.root / "evidence" / case_dir.name).symlink_to(case_dir)
         self.case = self.root / "evidence" / CASE
-        shutil.copytree(case_src, self.case)
-        # The mirror's capture is current: each manifest row re-pinned to the mirror's own bytes of its path.
-        manifest = self.case / "dependencies.sexp"
-        text = manifest.read_text()
-        for form in S.read_file(manifest):
-            for row in S.children(form, "input"):
-                path, pin = S.field(row, "path"), S.field(row, "sha256")
-                current = hashlib.sha256((self.root / path).read_bytes()).hexdigest()
-                old = f'(path "{path}") (sha256 "{pin}")'
-                if text.count(old) != 1:
-                    raise RuntimeError("manifest row is not singular: " + path)
-                text = text.replace(old, f'(path "{path}") (sha256 "{current}")')
-        manifest.write_text(text)
+        build_capture(self.case)
+        # The frozen record's pins follow the mirror's own bytes of their paths, as its policy pin has since a49-1: its capture pins
+        # name the capture the mirror built, so a capture absent here is no reason for it to lapse. Its other fields are judged frozen.
+        (self.profile / "credits.sexp").write_text(PIN.sub(lambda m: pin(self.root, m[1]), FROZEN_CREDITS.read_text()))
         self.cr = load_module(ROOT / "scripts" / "credit_records.py", "credit_records_under_test")
         self.measured = [f for f in S.read_file(self.case / "measured-experiment.sexp")
                          if isinstance(f, list) and f and str(f[0]) == "experiment"][0]
@@ -143,9 +147,24 @@ class DossierQualificationTests(unittest.TestCase):
                           if isinstance(f, list) and f and str(f[0]) == "references")
         self.assertEqual([e for e in S.children(references, "experiment") if S.children(e, "verification")], [])
         for case in (LIVE_CASE, "rv64gc-xlen-forms-v5", "rv64gc-csr-set-v4", "rv64gc-zicntr-v4", "rv64gc-sstc-v3", "rv64gc-alu-imm-v3", "rv64gc-alu-reg-v3", "rv64gc-lui-auipc-v3", "rv64gc-jalr-lsb-v3", "rv64gc-no-delay-slots-v3", "rv64gc-shamt-v3", "rv64gc-wsuffix-v3", "rv64gc-load-ext-v3", "rv64gc-load-x0-v3", "rv64gc-ecall-ebreak-v3", "rv64gc-csr-access-v3", "rv64gc-counters-v3", "rv64gc-fencei-v3", "rv64gc-ialign-16-v3", "rv64gc-atomics-v2", "rv64gc-c-forms-v2", "rv64gc-f-forms-v2", "rv64gc-d-forms-v2", "rv64gc-svade-v2", "rv64gc-atomic-misalign-v2", "rv64gc-fault-priority-v2", "rv64gc-priv-modes-v2", "rv64gc-sv39-v2", "rv64gc-reservation-v2", "rv64gc-sc-deterministic-v2", "rv64gc-composition-v2", "rv64gc-ext-closure-v2", "rv64gc-priv-revision-v2", "rv64gc-rvwmo-v2", "rv64gc-priv-insns-v2", "rv64gc-priv-forms-v2", "rv64gc-no-h-v2", "rv64gc-no-pmp-v2", "rv64gc-endian-v2", "rv64gc-fence-v2", "rv64gc-walk-implicit-v2", "rv64gc-partial-progress-v2"):
-            self.assertEqual(self.qualification(measured(case), ROOT), [], case)
+            with self.subTest(case=case):
+                self.skip_if_absent(case)
+                self.assertEqual(self.qualification(measured(case), ROOT), [], case)
         for case in ("rv64gc-signed-div-truncation-v2", CASE):
-            self.assertEqual(self.qualification(measured(case), ROOT), ["no credit record names the case " + case])
+            with self.subTest(case=case):
+                self.skip_if_absent(case)
+                self.assertEqual(self.qualification(measured(case), ROOT), ["no credit record names the case " + case])
+
+    def skip_if_absent(self, case):
+        """A measured record is a capture: absent here and listed by the case's outcome record, it is skipped by name; absent and
+        listed by none, it fails (GEN-UNTRACK.3 c3)."""
+        path = f"evidence/{case}/measured-experiment.sexp"
+        if (ROOT / path).is_file():
+            return
+        record = Outcome.read(ROOT, case) or {"files": []}
+        replay = next((entry["replay"] for entry in record["files"] if entry["path"] == path), None)
+        self.assertIsNotNone(replay, f"{path} is absent here and no outcome record lists it")
+        self.skipTest(f"{path} absent here (recorded replay: {replay})")
 
     def test_the_credited_case_qualifies_in_the_mirror_root(self):
         self.assertEqual(self.qualification(self.measured), [])
@@ -185,8 +204,9 @@ def main():
     suite = (unittest.TestSuite([DossierQualificationTests(MUTATION_TESTS[MUTATION])]) if MUTATION else
              unittest.defaultTestLoader.loadTestsFromTestCase(DossierQualificationTests))
     result = unittest.TextTestRunner(verbosity=2).run(suite)
+    skipped = f"; {len(result.skipped)} skipped (absent here)" if result.skipped else ""
     print(f"DOSSIER-QUALIFICATION-PROBE: {result.testsRun} tests / {len(result.failures)} failures / "
-          f"{len(result.errors)} errors; the credit decides, never the record")
+          f"{len(result.errors)} errors; the credit decides, never the record{skipped}")
     return 0 if result.wasSuccessful() else 1
 
 

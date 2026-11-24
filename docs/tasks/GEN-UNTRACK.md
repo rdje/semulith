@@ -97,7 +97,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   promotion: declined (the decision record and the doctrine row carry it).
 
 - ID: `GEN-UNTRACK.3` — **evidence and reference captures leave tracking (brief first)**
-  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 done, `SEMULITH-GU-0010`; c2a done, `SEMULITH-GU-0011`; c2b done, `SEMULITH-GU-0012`; c3 to e follow, `.4` before e)
+  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 done, `SEMULITH-GU-0010`; c2a done, `SEMULITH-GU-0011`; c2b done, `SEMULITH-GU-0012`; c3 done, `SEMULITH-GU-0013`; c4 to e follow, `.4` before e)
   Goal: the 924 produced files under `evidence/` (prepared inputs, declarations, observations,
   results) and the 27 reference captures under `profiles/rv64gc-lab-v0/reference/` move to ignored
   on-volume storage. Credits and gate verdicts re-rest on tracked concise outcomes (digests,
@@ -407,6 +407,25 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   from 27 to 29 tests, and the 15 RED tuples hold (`seams-real.txt`). This host's status line is unchanged.
   promotion: declined (the module docstring carries the rule).
 
+  Slice c3 (`SEMULITH-GU-0013`, evidence `target/gen-untrack/gu0013`). `probe_dossier_qualification`'s mirror copied the
+  legacy `rv64gc-m-forms-v3`'s files and kept the frozen record `CR-GC-M-1`'s pins on its measured record and receipt.
+  Those are captures, absent on every fresh clone for every case, so moving to a regenerable case would not help. Design
+  (decision addendum): the mirror builds its case's capture from tracked sources. The planned and measured records hold
+  one property binding the frozen record's requirement and obligations, with the declaration's program and step count; the
+  receipt is complete and grants nothing; the manifest pins the planned record. Every pin of the frozen record follows the
+  mirror's own bytes, as its policy pin has since a49-1, and the fixture file is untouched. The real-tree arm judges each
+  measured record present and skips, by name, one absent here that its outcome record lists.
+
+  Result (`2026-11-24`, `SEMULITH-GU-0013`): this host reads `DOSSIER-QUALIFICATION-PROBE: 6 tests / 0 failures / 0
+  errors`, both modes, and the three seams read `1 tests / 1 failures` for their reasons (`seam-reasons.txt`). On a scratch
+  clone of `4c6439f8` with e simulated and `--regenerate` run: `6 tests / 0 failures / 0 errors; … ; 44 skipped (absent
+  here)`, both modes, where the c brief read 6 errors (`clone-probe.txt`). The three seams also go RED on the clone
+  (`clone-seams.txt`), so the qualification mechanism is now tested where no capture exists. With no outcome record
+  vouching, the 44 absent measured records fail instead of skipping (`controls.txt`). What the synthetic arms no longer
+  show: that the legacy case's real capture authenticates against its frozen pins. That is a property of retained
+  evidence, not of the mechanism, and the real-tree arm covers the live captures wherever they are present.
+  promotion: declined (the decision addendum carries the rule).
+
   Slices: **a**, the outcome records, the negation and the never-rerun guard; **b**, the credit path and
   the reports read absence as `unavailable`, with RED controls on a scratch copy without the bytes;
   **c**, the nine probes build their own inputs and name a skip on absence; **d**, the CLI tests build
@@ -468,7 +487,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.3` | `active` | slice c3 next: `probe_dossier_qualification` off the legacy case's absent files (c2b done) |
+| 1 | `GEN-UNTRACK.3` | `active` | slice c4 next: `probe_div_capture_inputs`, the legacy classes and the census count (c3 done) |
 | 2 | `GEN-UNTRACK.4` | `pending` | then the generated book and report pages |
 
 ## Decisions
@@ -484,6 +503,23 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.3 slice c3)
+
+- [x] **REPRODUCE / ISSUE** — the c brief's clone: `DOSSIER-QUALIFICATION-PROBE: 6 tests / 0 failures / 6 errors`, each in
+  `setUp` reading `evidence/rv64gc-m-forms-v3/dependencies.sexp` (`target/gen-untrack/gu0009/probe-probe_dossier_qualification.txt`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `git show 4c6439f8:scripts/probe_dossier_qualification.py | grep -n
+  'shutil.copytree(case_src\|case_src / "dependencies.sexp"'` → the mirror copies the legacy case's capture and manifest,
+  and the frozen record pins that capture's digests.
+- [x] **FIX** — `probe_dossier_qualification.py`: `PIN`, `pin`, `frozen_binding`, `build_capture`, the mirror re-pinned,
+  `skip_if_absent`, the summary suffix; the decision addendum.
+- [x] **ADDRESSED (verified)** — the clone of `4c6439f8`: `DOSSIER-QUALIFICATION-PROBE: 6 tests / 0 failures / 0 errors;
+  the credit decides, never the record; 44 skipped (absent here)`, rc=0, both modes; the three seams `1 tests / 1 failures`
+  there; with no record vouching, `failures 44` (`controls.txt`).
+- [x] **NO REGRESSION** — this host: `DOSSIER-QUALIFICATION-PROBE: 6 tests / 0 failures / 0 errors`, both modes, and the
+  three seams at their pins, each failing for its reason (`seam-reasons.txt`); the focused set and the full gate in the
+  chain.
+- [x] **LOCKSTEP** — the book page section, the decision addendum, `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.3 slice c2b)
 
@@ -692,4 +728,5 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   reasons. `.3` c1 done (`SEMULITH-GU-0010`): `probe_config_effect` renders its stand-in trace from the prepared
   expectation and names each absent effect it skips. `.3` c2a done (`SEMULITH-GU-0011`): the policy and case-declaration
   probes predict an absent capture from its outcome record. `.3` c2b done (`SEMULITH-GU-0012`): the status tool reads a
-  captured case with no receipt here as `unavailable`, bound by its declaration, never `declared`.
+  captured case with no receipt here as `unavailable`, bound by its declaration, never `declared`. `.3` c3 done
+  (`SEMULITH-GU-0013`): the dossier probe's mirror builds its capture from tracked sources and re-pins the frozen record.

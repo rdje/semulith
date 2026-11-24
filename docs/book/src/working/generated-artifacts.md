@@ -312,7 +312,17 @@ after:  44 case(s), 42 credited, 0 declared, 44 captured with no receipt here, 4
 
 This host's line is unchanged.
 
-What is not done yet: four probes (c3 to c6), two CLI tests that read a captured guest (slice d),
+The dossier-qualification probe judged a mirror built from the legacy case's captured files, credited
+by a frozen copy of a retired credit record that pins those files by digest (c3). No fresh clone holds
+those bytes, so all six of its tests errored there. The mirror now builds its own capture from tracked
+sources: the case's declaration gives the program and step count, and the frozen record gives the
+requirement and obligations. It re-pins the frozen record's pins to that capture, as it already did
+for the policy pin. The fixture file itself is untouched. On the scratch clone the probe reads `6
+tests / 0 failures / 0 errors; … 44 skipped (absent here)`, and its three mutation controls still
+fail as they must. The qualification mechanism is now tested on a host with no capture at all. The
+44 skips are the real measured records its real-tree arm judges wherever they are present.
+
+What is not done yet: three probes (c4 to c6), two CLI tests that read a captured guest (slice d),
 and the bytes are still tracked (slice e).
 
 ## What changes for a reader

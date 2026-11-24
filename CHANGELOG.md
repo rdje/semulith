@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0013 (leaf GEN-UNTRACK.3 slice c3) — the dossier probe's mirror builds its own capture, so the qualification controls run where no capture exists
+
+`probe_dossier_qualification.py`'s mirror no longer copies the legacy case's captured files: it builds a complete synthetic capture from tracked sources (the case's declaration, the frozen record's binding) and re-pins the frozen record `CR-GC-M-1`'s pins to it, as it re-pinned the policy pin since a49-1; the fixture file is untouched. Its real-tree arm skips, by name, a measured record absent here that its outcome record lists. On a scratch clone with the captures untracked: 6 tests, 0 failures, 44 skipped, and its three seams RED, where it read 6 errors; on this host its line and seams are unchanged. Recorded as an addendum to `decision_captured-evidence-stays-local.md`.
+
 ## SEMULITH-GU-0012 (leaf GEN-UNTRACK.3 slice c2b) — the status tool reads a captured case with no receipt here as `unavailable`, bound by what it declares, never `declared`
 
 `requirement_status.py` reads a case whose receipt is absent here and whose outcome record lists it as captured: `unavailable`, bound by its planned record or, where that is absent too, by its declaration (`case.sexp`, whose binding equals the planned record's for all 44 cases), and counted as captured with no receipt here. On a scratch clone with the captures untracked the status line reads `44 case(s), 42 credited, 0 declared, 44 captured with no receipt here`, where it read `42 case(s) … 42 declared`, and the two legacy cases stay named. Its probe's real-tree arm predicts from presence; two tests and two RED seams, the gate's GREEN pin at 29 tests. This host's line is unchanged.

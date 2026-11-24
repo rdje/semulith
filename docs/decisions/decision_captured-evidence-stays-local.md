@@ -55,3 +55,11 @@ Measured on a scratch clone with the captures untracked and the step run: the fi
 - **The policy review vouches.** It is the composition the gate runs. A case whose receipt and measured record are both absent, both listed by its outcome record (the measured record with the method row's digest and size), and whose finite method stopped `unavailable` at that measured record, reads `unavailable`, exit 0. Each leg that needs the capture quotes the record; the legs the present files decide are measured as before.
 - **A failure is never hidden.** A leg whose present part fails stays `pending`. A retained effect or page-table comparison that is absent reads `unavailable` only when its record says it held; a recorded failure, or an effect first differing at no declared property's step, stays `pending`.
 - **The method review stays a review of bytes.** It never reads the outcome record, because its reviewed module census would then have to admit the outcome reader and the capture tools that reader imports. It names the absent file and keeps exit 2. The b brief's "exit 0" for it is replaced by the policy review's.
+
+## Addendum (2026-11-24, `GEN-UNTRACK.3` c3, `SEMULITH-GU-0013`): a frozen fixture that pins capture bytes
+
+Point 4 applied to a frozen control fixture (ruling 5, `decision_doctrine-controls-refuse-and-freeze.md`). The dossier probe's mirror is credited by a frozen copy of the retired record `CR-GC-M-1`, which pins the legacy case's measured record and receipt by digest. Those bytes are captures that no fresh clone holds, so every arm built on them errored there.
+
+- **The fixture stays frozen.** Its file is never edited, and its id, case, requirement, obligations, authority and limitations are judged as written.
+- **Its pins follow the mirror's own bytes.** The mirror builds its case's capture from tracked sources: the case's declaration for the program and step count, the frozen record for the binding. It re-pins the record's measured and receipt pins to that capture, as it has re-pinned the policy pin since a49-1.
+- **The real captures stay judged where they are the subject.** The probe's real-tree arm judges each measured record that is present. Where one is absent and its outcome record lists it, the arm skips it and names it.
