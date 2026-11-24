@@ -417,8 +417,20 @@ KNOWLEDGE-MAP: KNOWLEDGE_MAP.md is missing — `make generated` writes it
 
 On a host without the generated pages, every check now refuses by name, and none passes silently.
 
-What is not done yet: untracking those pages (`GEN-UNTRACK.4` b to e), and the capture bytes are
-still tracked (`GEN-UNTRACK.3` slice e, after it).
+The book index and the 25 materials pages are no longer tracked (b). Their copies on a working host
+stay, ignored, and `make generated` writes them anywhere else. Hosted CI checks out a fresh tree, so
+its doctrines workflow now runs the two steps before the gate:
+
+```text
+python3 -B scripts/case_outcome.py --regenerate
+make generated
+```
+
+On a scratch clone with the slice applied, those two steps restored all 26 pages, Git saw no change,
+and all seven books built. 1,029 generated paths are still tracked, down from 1,055.
+
+What is not done yet: the gate reports, the knowledge map and the shard manifest (`GEN-UNTRACK.4` c to
+e), and the capture bytes (`GEN-UNTRACK.3` slice e, after it).
 
 ## What changes for a reader
 
