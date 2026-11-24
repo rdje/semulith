@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0025 (leaf GEN-UNTRACK.4 slice e brief) — the shard freeze can rest on Git's blobs with its partition checker unchanged
+
+Measured: the partition checker takes both manifests as file paths from its driver, which reads the tracked `SHARDS.sha256` and its committed copy. Design: one function derives a manifest from the shard files, or from a revision's tree; the driver passes both derivations, so a committed shard whose bytes moved still reads `MODIFIED ROW`, anchored on HEAD's immutable blobs. About ten of the driver's 45 arms judge the manifest's own form and are re-aimed or retired by name; the sharder and two archive readers derive instead of reading. Sub-slices e1 to e3.
+
 ## SEMULITH-AC-0103 (leaf ARTIFACT-CLEANUP.46) — the recurring cleanup removes 6 captured outputs; the day's build sessions are kept as unrecorded
 
 Run at 24 h 21 min in a fresh work directory: the orphan act found no orphan directory; the strict selection approved 6 captured Cargo incremental outputs (15,781,926 B), which the guarded core removed under a fresh host census, residue 0, and kept 55 unrecorded candidates (368,749,891 B), 54 of them new since AC0102: the incremental sessions of the day's sixteen commit chains. The record is overwritten; `.47` is due 24 h on.

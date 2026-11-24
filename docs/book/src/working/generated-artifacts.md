@@ -438,7 +438,13 @@ generation step declares. All five regenerate byte-identical to their last track
 The knowledge map is no longer tracked either (d). The pre-commit hook still regenerates it before
 the checks run, so the map on a working host stays current, but it no longer stages it.
 
-What is not done yet: the changelog's shard manifest (`GEN-UNTRACK.4` e), and the capture bytes
+The last generated page of this leaf is the changelog's shard manifest, a list of each shard's digest.
+It is also the freeze proof: the shard check compares it with its committed copy, so editing a frozen
+shard is refused. Git already holds every committed shard's exact bytes, so the plan (e brief) derives
+both lists, one from the shards on disk and one from the last commit's tree, and hands them to the
+unchanged checker. Editing a frozen shard is still refused, and the list stops being a tracked file.
+
+What is not done yet: the shard manifest (`GEN-UNTRACK.4` e1 to e3), and the capture bytes
 (`GEN-UNTRACK.3` slice e, after it).
 
 ## What changes for a reader
