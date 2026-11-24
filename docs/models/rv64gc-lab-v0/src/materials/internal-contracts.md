@@ -9,7 +9,7 @@
      `profiles/rv64gc-lab-v0/requirements.sexp`  `56563429ebc0fb923b599bbdf9c92bd29cfca2e17949bd020f06204b3c84b605`
      `profiles/rv64gc-lab-v0/contract-obligations.sexp`  `dd4184d6ebc1ec15658855e6b0c199494db9f5851eb6efd4ac538fc1e9978633`
      `profiles/rv64gc-lab-v0/interactions.sexp`  `4e07ec00d9e47a145b597920ca7b229041703b4a7acd746ba97eef76e32de164`
-     Generator: `scripts/gen_model_book.py` (sha256 `f7998f86bfb9d7102e3ca9407282799edaf18297d69530e3f58e71bfd4d1eafe`) -->
+     Generator: `scripts/gen_model_book.py` (sha256 `c490e14fbf23768283ad0f6225f34ca1bdadac0aa8922ad4fb634f05ad05f6ed`) -->
 
 | Document | Role | Derived contents |
 | --- | --- | --- |

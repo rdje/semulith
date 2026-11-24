@@ -154,9 +154,8 @@ def generate(args: argparse.Namespace) -> int:
     content = render(book, glossary)
 
     if args.check:
-        if not out.is_file():
-            print(f"gen_book_index: DRIFT — {out} does not exist; generate it:\n"
-                  f"  python3 scripts/gen_book_index.py", file=sys.stderr)
+        if not out.is_file():  # GEN-UNTRACK.4 a3: absence is not drift; the generation step writes it
+            print(f"gen_book_index: ABSENT — {out} is not written here; `make generated` writes it.", file=sys.stderr)
             return 1
         if out.read_text(encoding="utf-8") != content:
             print(f"gen_book_index: DRIFT — {out} is not what the book's text derives.\n"

@@ -8,7 +8,7 @@
      `profiles/sifive-uart-lab-v0/requirements.sexp`  `110876c5e3190c3ff2bdc7526ad05f4e33fcd7f3152d28b90285ce1e29cfb4d3`
      `profiles/sifive-uart-lab-v0/contract-obligations.sexp`  `2042125eee217e78c065f408247ba6cfdd29f0c19ebc8bb85e5492e43222d96f`
      `profiles/sifive-uart-lab-v0/sources.sexp`  `f723943561eba48d768d48be6e668b4998274e8d97f89b4315479bce1cc4a016`
-     Generator: `scripts/gen_model_book.py` (sha256 `f7998f86bfb9d7102e3ca9407282799edaf18297d69530e3f58e71bfd4d1eafe`) -->
+     Generator: `scripts/gen_model_book.py` (sha256 `c490e14fbf23768283ad0f6225f34ca1bdadac0aa8922ad4fb634f05ad05f6ed`) -->
 
 | Document | Role | Derived contents |
 | --- | --- | --- |

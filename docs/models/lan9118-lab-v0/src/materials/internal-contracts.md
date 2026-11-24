@@ -8,7 +8,7 @@
      `profiles/lan9118-lab-v0/requirements.sexp`  `705c93d1c6676beb5d0322d69590a11a794f543f416b5feaedba28494642f781`
      `profiles/lan9118-lab-v0/contract-obligations.sexp`  `5525c294ee520283a31b82c43a381173ef2482a93991f99d79811fab6cb04beb`
      `profiles/lan9118-lab-v0/sources.sexp`  `eee2e26aac26903c0beec6ae72232bca49b7d79998fa2e01de12a6f244b4479b`
-     Generator: `scripts/gen_model_book.py` (sha256 `f7998f86bfb9d7102e3ca9407282799edaf18297d69530e3f58e71bfd4d1eafe`) -->
+     Generator: `scripts/gen_model_book.py` (sha256 `c490e14fbf23768283ad0f6225f34ca1bdadac0aa8922ad4fb634f05ad05f6ed`) -->
 
 | Document | Role | Derived contents |
 | --- | --- | --- |

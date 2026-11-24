@@ -576,11 +576,16 @@ def main(argv: list[str]) -> int:
 
     out_dir = book_dir / "src" / "materials"
     if args.check:
-        stale = [name for name, text in fragments.items()
-                 if not (out_dir / name).is_file() or (out_dir / name).read_text() != text]
+        absent = sorted(name for name in fragments if not (out_dir / name).is_file())
+        stale = sorted(name for name, text in fragments.items()
+                       if name not in absent and (out_dir / name).read_text() != text)
+        if absent:  # GEN-UNTRACK.4 a3: absence is not drift; the generation step writes them
+            print(f"gen_model_book: ABSENT — {', '.join(absent)} not written here; `make generated` writes them.",
+                  file=sys.stderr)
         if stale:
-            print(f"gen_model_book: DRIFT — {', '.join(sorted(stale))} no longer match "
+            print(f"gen_model_book: DRIFT — {', '.join(stale)} no longer match "
                   f"the pinned dossier.", file=sys.stderr)
+        if absent or stale:
             return 1
         print(f"gen_model_book: ok ({len(fragments)} fragments match the pinned dossier)")
         return 0

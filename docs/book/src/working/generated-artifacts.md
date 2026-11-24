@@ -406,8 +406,19 @@ check used to read `ok (4 …)`; now it reads:
 GATE-REPORT: ABSENT profiles/rv64gc-lab-v0/GS-REPORT.md: a declared report not written here — `make generated` writes it
 ```
 
-What is not done yet: the remaining checks (a3), then untracking those pages (`GEN-UNTRACK.4` b to e),
-and the capture bytes are still tracked (`GEN-UNTRACK.3` slice e, after it).
+The other three checks now say "absent" when a page is missing, rather than "drift", and name the
+step that writes it (a3). Deleting each page in turn here gives:
+
+```text
+BOOK-INDEX: FAIL — docs/book/src/index.md is absent here. `make generated` writes it.
+  ABSENT rv64gc-lab-v0: gen_model_book: ABSENT — reference-models.md not written here; `make generated` writes them.
+KNOWLEDGE-MAP: KNOWLEDGE_MAP.md is missing — `make generated` writes it
+```
+
+On a host without the generated pages, every check now refuses by name, and none passes silently.
+
+What is not done yet: untracking those pages (`GEN-UNTRACK.4` b to e), and the capture bytes are
+still tracked (`GEN-UNTRACK.3` slice e, after it).
 
 ## What changes for a reader
 

@@ -4,7 +4,7 @@
      (`scripts/check_materials_bill.sh`). -->
 <!-- Canonical inputs (sha256):
      `profiles/rv64i-lab-v0/references.sexp`  `c38a4c0bb624c6d12c69d21e92931ad738114ef316552f3015136344095f1ba9`
-     Generator: `scripts/gen_model_book.py` (sha256 `f7998f86bfb9d7102e3ca9407282799edaf18297d69530e3f58e71bfd4d1eafe`) -->
+     Generator: `scripts/gen_model_book.py` (sha256 `c490e14fbf23768283ad0f6225f34ca1bdadac0aa8922ad4fb634f05ad05f6ed`) -->
 
 | ID | Role | Status | Kind | Version | sha256 | Terms |
 | --- | --- | --- | --- | --- | --- | --- |

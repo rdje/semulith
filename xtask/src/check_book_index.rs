@@ -63,6 +63,17 @@ fn judge_generator(rc: i32, output: &str) -> (i32, String) {
         ));
         return (1, err);
     }
+    if rc == 1
+        && output
+            .lines()
+            .any(|l| l.starts_with("gen_book_index: ABSENT — "))
+    {
+        // GEN-UNTRACK.4 a3: an index nobody wrote is a defect the generation step mends, not drift and not unjudgeable.
+        err.push_str(&format!(
+            "BOOK-INDEX: FAIL — {OUT} is absent here. `make generated` writes it.\n"
+        ));
+        return (1, err);
+    }
     err.push_str(&format!(
         "BOOK-INDEX: REFUSED — the generator cannot judge {OUT} (exit{rc}).\n"
     ));
@@ -306,6 +317,14 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         1,
         captured(&err),
         "BOOK-INDEX: FAIL",
+    );
+    let (rc, err) = judge_generator(1, "gen_book_index: ABSENT — no index written");
+    tally.arm(
+        "RED a named absent index is defect1, naming the generation step",
+        rc,
+        1,
+        captured(&err),
+        "is absent here. `make generated` writes it.",
     );
     // The real judgement over a frozen root: its committed index is the frozen pair of its text.
     let root = t.join("root");

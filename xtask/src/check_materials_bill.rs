@@ -74,7 +74,9 @@ for u in unit_forms:
     if r.returncode == 2:
         findings.append(f"CANNOT JUDGE {uid}: {r.stderr.strip()}")
         continue
-    if r.returncode != 0:
+    if r.returncode != 0 and "gen_model_book: DRIFT" not in r.stderr:
+        findings.append(f"ABSENT {uid}: {r.stderr.strip()}")
+    elif r.returncode != 0:
         findings.append(f"DRIFT {uid}: {r.stderr.strip()} — regenerate with "
                         f"`python3 scripts/gen_model_book.py`; never edit the fragments")
 

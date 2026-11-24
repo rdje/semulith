@@ -5,7 +5,7 @@
 <!-- Canonical inputs (sha256):
      `profiles/netboard-lab-v0/board.sexp`  `c6464a52908986f6c31f66f4d01a185f70d9e7629d5b19b768030b8e20cb2019`
      `profiles/netboard-lab-v0/DOSSIER.md`  `c756dc44c4045edefce45cfd465a05ed13bd261183bb7512c4df5e3a6dc03019`
-     Generator: `scripts/gen_model_book.py` (sha256 `f7998f86bfb9d7102e3ca9407282799edaf18297d69530e3f58e71bfd4d1eafe`) -->
+     Generator: `scripts/gen_model_book.py` (sha256 `c490e14fbf23768283ad0f6225f34ca1bdadac0aa8922ad4fb634f05ad05f6ed`) -->
 
 | Document | Role | Derived contents |
 | --- | --- | --- |

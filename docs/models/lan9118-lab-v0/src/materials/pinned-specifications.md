@@ -4,7 +4,7 @@
      (`scripts/check_materials_bill.sh`). -->
 <!-- Canonical inputs (sha256):
      `profiles/lan9118-lab-v0/sources.sexp`  `eee2e26aac26903c0beec6ae72232bca49b7d79998fa2e01de12a6f244b4479b`
-     Generator: `scripts/gen_model_book.py` (sha256 `f7998f86bfb9d7102e3ca9407282799edaf18297d69530e3f58e71bfd4d1eafe`) -->
+     Generator: `scripts/gen_model_book.py` (sha256 `c490e14fbf23768283ad0f6225f34ca1bdadac0aa8922ad4fb634f05ad05f6ed`) -->
 
 Pinned publication: **Microchip LAN9118 High Performance Single-Chip 10/100 Non-PCI Ethernet Controller datasheet (chipdoc materials corpus)**, revision `DS00002266B 2018-11-30`, retrieved 2026-10-02 — explicitly NOT the DS00002266A (SMSC, 2005) issue and third-party mirrors — the pin is DS00002266B via the corpus.
 
