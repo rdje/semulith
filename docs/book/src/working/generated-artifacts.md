@@ -322,8 +322,16 @@ tests / 0 failures / 0 errors; … 44 skipped (absent here)`, and its three muta
 fail as they must. The qualification mechanism is now tested on a host with no capture at all. The
 44 skips are the real measured records its real-tree arm judges wherever they are present.
 
-What is not done yet: three probes (c4 to c6), two CLI tests that read a captured guest (slice d),
-and the bytes are still tracked (slice e).
+The capture-inputs probe judges each case's four prepared inputs (c4). On a fresh clone one file is
+missing for good: the two legacy cases' `reference-config.json`, which today's tools cannot rebuild
+(its recorded replay is `unavailable`). The two classes whose subject is a legacy case now skip each
+arm and name that file. A prepared input that can be rebuilt offline and is missing is an error naming
+the regeneration step. Arms that only used the legacy file as a sample now copy what is present, or
+use a case that can be rebuilt. On the scratch clone the probe reads `80 tests / 0 failures / 0
+errors; … 30 skipped (absent here)`, where it read 1 failure and 39 errors.
+
+What is not done yet: two probes (c5 and c6), two CLI tests that read a captured guest (slice d), and
+the bytes are still tracked (slice e).
 
 ## What changes for a reader
 

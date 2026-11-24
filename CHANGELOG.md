@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0014 (leaf GEN-UNTRACK.3 slice c4) — the capture-inputs probe skips the two legacy classes by name and judges every other case on a fresh clone
+
+`probe_div_capture_inputs.py`: a case class whose prepared input is absent here and recorded as not rebuildable offline (the two legacy cases' `reference-config.json`) skips every arm by name; an absent offline input, or one no record lists, refuses naming the step. The arms that copy every case copy the inputs present; the family-refusal arm moves to two regenerable cases, gains a control and names each refusal's own exception and reason; the census asserts every declared slot present or vouched absent. On a scratch clone with the captures untracked: 80 tests, 0 failures, 30 skipped, where it read 1 failure and 39 errors; on this host its line and seam are unchanged. Found on the way: the missing-case variant always refused through `FileNotFoundError`, which the old assertion accepted along with any other refusal.
+
 ## SEMULITH-GU-0013 (leaf GEN-UNTRACK.3 slice c3) — the dossier probe's mirror builds its own capture, so the qualification controls run where no capture exists
 
 `probe_dossier_qualification.py`'s mirror no longer copies the legacy case's captured files: it builds a complete synthetic capture from tracked sources (the case's declaration, the frozen record's binding) and re-pins the frozen record `CR-GC-M-1`'s pins to it, as it re-pinned the policy pin since a49-1; the fixture file is untouched. Its real-tree arm skips, by name, a measured record absent here that its outcome record lists. On a scratch clone with the captures untracked: 6 tests, 0 failures, 44 skipped, and its three seams RED, where it read 6 errors; on this host its line and seams are unchanged. Recorded as an addendum to `decision_captured-evidence-stays-local.md`.

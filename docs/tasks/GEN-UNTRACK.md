@@ -97,7 +97,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   promotion: declined (the decision record and the doctrine row carry it).
 
 - ID: `GEN-UNTRACK.3` — **evidence and reference captures leave tracking (brief first)**
-  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 done, `SEMULITH-GU-0010`; c2a done, `SEMULITH-GU-0011`; c2b done, `SEMULITH-GU-0012`; c3 done, `SEMULITH-GU-0013`; c4 to e follow, `.4` before e)
+  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 done, `SEMULITH-GU-0010`; c2a done, `SEMULITH-GU-0011`; c2b done, `SEMULITH-GU-0012`; c3 done, `SEMULITH-GU-0013`; c4 done, `SEMULITH-GU-0014`; c5 to e follow, `.4` before e)
   Goal: the 924 produced files under `evidence/` (prepared inputs, declarations, observations,
   results) and the 27 reference captures under `profiles/rv64gc-lab-v0/reference/` move to ignored
   on-volume storage. Credits and gate verdicts re-rest on tracked concise outcomes (digests,
@@ -426,6 +426,31 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   evidence, not of the mechanism, and the real-tree arm covers the live captures wherever they are present.
   promotion: declined (the decision addendum carries the rule).
 
+  Slice c4 (`SEMULITH-GU-0014`, evidence `target/gen-untrack/gu0014`). Measured on a scratch clone of `386147d6` with e
+  simulated and `--regenerate` run (`before-clone.txt`): `DIV-CAPTURE-INPUTS: 80 tests / 1 failures / 39 errors`. One file
+  explains 39 of the 40: the two legacy cases' `reference-config.json`, whose recorded replay is `unavailable`. The two
+  classes whose subject is a legacy case error in every arm (26). Five classes' package-copy arm and the family-refusal
+  arm copy every case's inputs, the legacy file included, as a sample (13). The census asserts 1013 members present
+  (`389 != 1013`). Design (decision point 4): a case class whose prepared input is absent here, recorded as not offline,
+  skips every arm by name; an absent offline input, or one no record lists, refuses, naming the step. The copying arms copy
+  the inputs present. The family-refusal arm's subject and removed case become two regenerable cases, with a control (the
+  unchanged copy reads) and each refusal's own exception and reason. The census asserts that every declared slot is present
+  or absent here and listed by its case's outcome record.
+
+  Result (`2026-11-24`, `SEMULITH-GU-0014`): on the clone `80 tests / 0 failures / 0 errors; … ; 30 skipped (absent here)`,
+  both modes, the 30 being the legacy classes' 15 arms each (`after-clone.txt`). This host reads `80 tests / 0 failures / 0
+  errors` and the `actual-layout` seam `80 tests / 6 failures`, both modes, at their pins. The six are exactly the six
+  refusal variants, and the control holds (`seam-variants.txt`); the seam also reads RED on the clone (`clone-seam.txt`).
+  RED controls on the clone (`controls.txt`): with no record vouching, 1 failure (the census) and 40 errors naming the
+  unlisted file; with a regenerable `guest.elf` removed, 22 errors naming the step. Found on the way: the missing-case
+  variant never refused for an incomplete layout. The census `lstat`s each declared folder first, so it raises
+  `FileNotFoundError`, and the old `(ValueError, FileNotFoundError)` assertion accepted any refusal, including the copy's
+  own absence; it now names each variant's exception. Considered and declined: the probe's `before_slice_d` transform
+  reproduces the legacy configuration byte for byte from today's render, so `--regenerate` could rebuild it. That would
+  mean rewriting two written-once outcome records for two cases no credit names, which leave when a window moves
+  `matched_gpr_property.py`. Skipping by name costs nothing they need.
+  promotion: declined (the probe's docstrings carry the rule).
+
   Slices: **a**, the outcome records, the negation and the never-rerun guard; **b**, the credit path and
   the reports read absence as `unavailable`, with RED controls on a scratch copy without the bytes;
   **c**, the nine probes build their own inputs and name a skip on absence; **d**, the CLI tests build
@@ -487,7 +512,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.3` | `active` | slice c4 next: `probe_div_capture_inputs`, the legacy classes and the census count (c3 done) |
+| 1 | `GEN-UNTRACK.3` | `active` | slice c5 next: `probe_div_command` moves off the legacy case it uses as a subject (c4 done) |
 | 2 | `GEN-UNTRACK.4` | `pending` | then the generated book and report pages |
 
 ## Decisions
@@ -503,6 +528,25 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.3 slice c4)
+
+- [x] **REPRODUCE / ISSUE** — the clone of `386147d6`: `DIV-CAPTURE-INPUTS: 80 tests / 1 failures / 39 errors`, 30
+  `prepared artifact pin/size differs: reference-config.json`, 9 `FileNotFoundError` on
+  `evidence/rv64gc-signed-div-truncation-v2/reference-config.json`, `AssertionError: 389 != 1013` (`before-clone.txt`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `git show 386147d6:scripts/probe_div_capture_inputs.py | grep -n 'bounded_bytes(ROOT /
+  prefix(case_id) / name)\|1 + 44 \* 23'` → two arms copy every case's inputs, legacy included, and the census counts
+  members present; the legacy classes read their unreproducible configuration in `setUp`.
+- [x] **FIX** — `probe_div_capture_inputs.py`: `recorded_replays`, `absent_prepared`, `copy_present_prepared`,
+  `LAYOUT_SUBJECT`, `LAYOUT_REMOVED`, the skip in `setUp`, the census by present or vouched slot, the refusal arm's control
+  and reasons, the summary suffix.
+- [x] **ADDRESSED (verified)** — the clone: `DIV-CAPTURE-INPUTS: 80 tests / 0 failures / 0 errors; … 30 skipped (absent
+  here)`, rc=0, both modes; the seam `80 tests / 6 failures` there; controls RED (`controls.txt`: `(0, 1, 40, …)`, `(0, 0,
+  22, …)`).
+- [x] **NO REGRESSION** — this host: `DIV-CAPTURE-INPUTS: 80 tests / 0 failures / 0 errors` and `80 tests / 6 failures / 0
+  errors` under `actual-layout`, both modes, byte-exact against the pins; the six failing subtests are the six variants
+  (`seam-variants.txt`); the focused set and the full gate in the chain.
+- [x] **LOCKSTEP** — the book page section, `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.3 slice c3)
 
@@ -730,3 +774,4 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   probes predict an absent capture from its outcome record. `.3` c2b done (`SEMULITH-GU-0012`): the status tool reads a
   captured case with no receipt here as `unavailable`, bound by its declaration, never `declared`. `.3` c3 done
   (`SEMULITH-GU-0013`): the dossier probe's mirror builds its capture from tracked sources and re-pins the frozen record.
+  `.3` c4 done (`SEMULITH-GU-0014`): the capture-inputs probe skips the legacy classes by name and judges the rest.

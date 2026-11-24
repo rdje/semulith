@@ -555,6 +555,44 @@ def prepared_bytes(root, case_id):
     return result
 
 
+REGENERATE = "python3 -B scripts/case_outcome.py --regenerate"
+# The family arms' subject and the case they remove: two regenerable cases, so the arms run on a fresh clone (GEN-UNTRACK.3 c4).
+LAYOUT_SUBJECT, LAYOUT_REMOVED = "rv64gc-m-forms-v8", "rv64gc-xlen-forms-v5"
+
+
+def recorded_replays(case_id):
+    """Each file the case's outcome record lists, and its recorded replay."""
+    return {entry["path"]: entry["replay"] for entry in (Outcome.read(ROOT, case_id) or {"files": []})["files"]}
+
+
+def absent_prepared(case_id):
+    """The case's prepared inputs absent here, each with its recorded replay. One the record rebuilds offline, or does not list,
+    refuses: the regeneration step rebuilds every offline input, so only the two legacy cases' configuration may be absent."""
+    absent, replays = {}, None
+    for name in PREPARED[case_id]:
+        path = prefix(case_id) + "/" + name
+        if (ROOT / path).is_file():
+            continue
+        replays = replays if replays is not None else recorded_replays(case_id)
+        if path not in replays:
+            raise FileNotFoundError(f"{path} is absent here and no outcome record lists it")
+        if replays[path] == "offline":
+            raise FileNotFoundError(f"{path} is absent here: `{REGENERATE}` rebuilds it")
+        absent[path] = replays[path]
+    return absent
+
+
+def copy_present_prepared(root, case_id):
+    """Copy the case's prepared inputs present here under root. The arms that copy every case judge the layout, not those bytes:
+    an input absent here is one the case's own class skips by name."""
+    absent = absent_prepared(case_id)
+    for name in PREPARED[case_id]:
+        path = prefix(case_id) + "/" + name
+        if path not in absent:
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_bytes(bounded_bytes(ROOT / path))
+
+
 def retention_limits():
     """Every declared case's finite slots; absent future outputs are permitted."""
     limits = {"README.md": 4096}
@@ -641,6 +679,9 @@ class CaseInputTests(unittest.TestCase):
             raise unittest.SkipTest("abstract per-case test class")
 
     def setUp(self):
+        absent = absent_prepared(self.CASE_ID)
+        if absent:  # the case's prepared inputs are every arm's subject here (GEN-UNTRACK.3 c4)
+            self.skipTest("; ".join(f"{path} absent here (recorded replay: {replay})" for path, replay in absent.items()))
         self.case = P.reviewed_case(self.CASE_ID)
         self.payloads = prepared_bytes(ROOT, self.CASE_ID)
         self.source = bounded_bytes(ROOT / GUESTS / self.case.program)
@@ -798,10 +839,7 @@ class CaseInputTests(unittest.TestCase):
 
     def test_package_copy_needs_no_binary_or_materials(self):
         for case_id in CASES:
-            for name in PREPARED[case_id]:
-                path = self.temporary / prefix(case_id) / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(bounded_bytes(ROOT / prefix(case_id) / name))
+            copy_present_prepared(self.temporary, case_id)
         (self.temporary / "evidence/README.md").write_bytes(bounded_bytes(ROOT / "evidence/README.md"))
         self.assertFalse((self.temporary / "target/refs").exists())
         self.assertFalse((self.temporary / ".materials").exists())
@@ -859,7 +897,13 @@ class FamilyTests(unittest.TestCase):
         self.assertLessEqual(max(Collector.TRACE_BYTES, Collector.STREAM_BYTES,
                                  F.DOCUMENT_BYTES, INPUT_BYTES), 4 * 1024 * 1024)
         members, total = check_retention_layout(ROOT)
-        self.assertEqual(len(members), 1 + 44 * 23)  # the 42 successors captured at P4-SYSTEM.20 f2 and the two the tools name, each with its outcome record
+        # The 42 successors captured at P4-SYSTEM.20 f2 and the two the tools name, each with its outcome record: every declared slot
+        # is present, or absent here and listed by its case's outcome record (GEN-UNTRACK.3 c4). This host holds all 1 + 44 * 23.
+        present = set(members)
+        vouched = {path.removeprefix("evidence/") for case_id in CASES for path in recorded_replays(case_id)
+                   if path.startswith(prefix(case_id) + "/")}
+        self.assertEqual(present | vouched, set(limits))
+        self.assertEqual(len(limits), 1 + 44 * 23)
         self.assertEqual(set(P.reviewed_case_ids()), set(CASES))
 
     def test_every_retired_case_reads_back_from_history(self):
@@ -889,17 +933,24 @@ class FamilyTests(unittest.TestCase):
                 self.assertEqual((len(data), hashlib.sha256(data).hexdigest()), (int(size.replace(",", "")), digest))
 
     def test_undeclared_linked_and_oversized_members_refuse(self):
-        for change in ("sibling", "unknown", "stream", "metadata", "link", "missing-case"):
+        """Each change refuses for its own reason, and the unchanged copy reads: a refusal is never the copy's absence. The subject is a
+        regenerable case, since a legacy case's configuration is absent on a fresh clone (GEN-UNTRACK.3 c4)."""
+        bound = (ValueError, "^retained member type/volume/role bound differs$")
+        reasons = {"sibling": (ValueError, "^undeclared retained family member$"), "unknown": (ValueError, "^undeclared retained case member$"),
+                   "stream": bound, "metadata": bound, "link": bound,
+                   "missing-case": (FileNotFoundError, re.escape("evidence/" + LAYOUT_REMOVED) + "'$")}  # the census reads each declared folder
+        for change in ("none", *reasons):
             with self.subTest(change=change), TemporaryDirectory(dir=self.temporary) as directory:
                 root = Path(directory)
                 (root / "evidence").mkdir()
                 (root / "evidence/README.md").write_text("bounded fixture index\n")
                 for case_id in CASES:
-                    folder = root / "evidence" / case_id
-                    folder.mkdir()
-                    for name in PREPARED[case_id]:
-                        (folder / name).write_bytes(bounded_bytes(ROOT / prefix(case_id) / name))
-                folder = root / "evidence" / CASES[0]
+                    (root / "evidence" / case_id).mkdir()
+                    copy_present_prepared(root, case_id)
+                folder = root / "evidence" / LAYOUT_SUBJECT
+                if change == "none":
+                    self.assertEqual(sorted(prepared_bytes(root, LAYOUT_SUBJECT)), sorted(PREPARED[LAYOUT_SUBJECT]))
+                    continue
                 if change == "sibling":
                     (root / "evidence/undeclared-case").mkdir()
                 elif change == "unknown":
@@ -911,11 +962,11 @@ class FamilyTests(unittest.TestCase):
                 elif change == "link":
                     (folder / "baseline.trace").symlink_to("missing")
                 else:
-                    for name in PREPARED[CASES[1]]:
-                        (root / "evidence" / CASES[1] / name).unlink()
-                    (root / "evidence" / CASES[1]).rmdir()
-                with self.assertRaises((ValueError, FileNotFoundError)):
-                    prepared_bytes(root, CASES[0])
+                    for name in PREPARED[LAYOUT_REMOVED]:
+                        (root / "evidence" / LAYOUT_REMOVED / name).unlink()
+                    (root / "evidence" / LAYOUT_REMOVED).rmdir()
+                with self.assertRaisesRegex(*reasons[change]):
+                    prepared_bytes(root, LAYOUT_SUBJECT)
 
     def test_write_is_exclusive_and_refuses_an_existing_file(self):
         case = P.reviewed_case(P.M_FORMS_CASE_ID)
@@ -956,8 +1007,9 @@ def main():
         classes = (module.RetainedCaseInputTests, module.MFormsCaseInputTests, module.CsrSetCaseInputTests, module.ZicntrCaseInputTests, module.SstcCaseInputTests, module.FamilyTests)
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(cls) for cls in classes)
     result = unittest.TextTestRunner(verbosity=1).run(suite)
+    skipped = f"; {len(result.skipped)} skipped (absent here)" if result.skipped else ""
     print(f"DIV-CAPTURE-INPUTS: {result.testsRun} tests / {len(result.failures)} failures / "
-          f"{len(result.errors)} errors; prepared artifacts of every reviewed case, no reference process or capture credit")
+          f"{len(result.errors)} errors; prepared artifacts of every reviewed case, no reference process or capture credit{skipped}")
     return 0 if result.wasSuccessful() else 1
 
 
