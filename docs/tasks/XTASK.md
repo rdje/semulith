@@ -43,7 +43,7 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 - ID: `XTASK`
   Status: `active`
   Goal: cargo xtask as the front door, incrementally.
-  Children: `XTASK.1` … `XTASK.7`, `XTASK.8`, `XTASK.9`, `XTASK.10`, `XTASK.11`, `XTASK.12`, `XTASK.13`, `XTASK.14`, `XTASK.15`, `XTASK.16`, `XTASK.17`, `XTASK.18`, `XTASK.19`, `XTASK.20`
+  Children: `XTASK.1` … `XTASK.7`, `XTASK.8`, `XTASK.9`, `XTASK.10`, `XTASK.11`, `XTASK.12`, `XTASK.13`, `XTASK.14`, `XTASK.15`, `XTASK.16`, `XTASK.17`, `XTASK.18`, `XTASK.19`, `XTASK.20`, `XTASK.21`
 
 - ID: `XTASK.1` — **the front door, delegation only**
   Status: `done` (`2026-10-23`, `SEMULITH-XTASK-0001`; owned on clean 79644a8; evidence target/xtask/xt0001;
@@ -465,6 +465,29 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   module; and `probe_div_policy.py` gains a seam for the walk record's own `its case` pin, which no seam covers today.
   Order: the next XTASK turn after `XTASK.13` o, or sooner if a seam is found non-singular. Maintenance, not a feature unit.
 
+- ID: `XTASK.21` — **a probe whose build fails says how it failed**
+  Status: `done` (`2026-11-24`, `SEMULITH-XTASK-0102`; opened by `GEN-UNTRACK.4` c, `SEMULITH-GU-0023`; maintenance, counted as
+  neither a feature nor an XTASK turn)
+  Defect: `probe_csr_author_engine.py` runs `cargo build -q --offline -p semulith-cli` and, on failure, prints `REFUSED — the
+  engine did not build: <the last 300 characters of stderr>`. It drops the exit status, so a build killed by a signal, or
+  one that fails without writing to stderr, reads as an empty reason and cannot be diagnosed.
+  Reproduce: the first chain of `SEMULITH-GU-0023` (`2026-11-24`, 12:21 to 12:41 UTC) was refused at PROFILE-CONSISTENCY's
+  self-test: `RED the author's pre-b1 tvec rule is named expected rc=1 … got rc=2`, `CSR-AUTHOR-ENGINE: REFUSED — the engine
+  did not build: ` (`target/gen-untrack/gu0023/commit-refused.log`). Both arms passed on rerun at their pins (0 and 6 differ,
+  `csr-rerun.txt`), and `target/debug/semulith` was last written before the chain, so the build exited non-zero with no
+  stderr: most likely killed. The same silent self-test refusal is recorded twice before (2026-10-21, 2026-10-23).
+  Impact: a transient refusal costs a whole commit chain, about 25 minutes, and leaves no evidence of its cause.
+  Census: of the two scripts that run `cargo build`, `run_dsp56300_smoke.py` uses `check=True`, whose exception carries the
+  status, and the gate does not run it; this probe is the only one that loses it.
+  Fix: the refusal names the exit status, or the signal when the process was killed, then any stderr.
+
+  Result (`2026-11-24`, `SEMULITH-XTASK-0102`, evidence `target/xtask/xt0102`): the refusal reads `the engine did not build
+  (<status>): <stderr>`, where the status is `killed by signal N`, `exit N`, or `exit 0 but target/debug/semulith is absent`.
+  Controls through the real `main()` with the build call replaced (`controls.txt`): SIGKILL with no stderr → `(killed by signal
+  9)`; exit 101 → `(exit 101): error[E0425] …`; exit 0 with the binary absent → `(exit 0 but … is absent)`; each rc=2. The
+  gate's two arms keep their pins (0 and 6 differ). The next silent refusal will name its cause; its root cause is then
+  measured, not guessed.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
@@ -513,6 +536,18 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 
 - None. (`XTASK.5`'s blocker of 2026-10-24 — the pinned `gate_report.py` reading `check-examples` in the CLI source —
   was resolved by decision on 2026-10-26: the command stays in the CLI; see the leaf.)
+
+## Acceptance Checklist (leaf XTASK.21)
+
+- [x] **REPRODUCE / ISSUE** — `target/gen-untrack/gu0023/commit-refused.log`: `CSR-AUTHOR-ENGINE: REFUSED — the engine did not
+  build: ` with an empty reason, got rc=2 where the RED arm pins rc=1; both arms rc=0 and rc=1 on rerun (`csr-rerun.txt`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `git show 448627ef:scripts/probe_csr_author_engine.py | grep -n 'did not build'` → the
+  refusal printed stderr only, and a killed `cargo build` writes none.
+- [x] **FIX** — `scripts/probe_csr_author_engine.py`: the status (signal, exit code, or the absent binary) before stderr.
+- [x] **ADDRESSED (verified)** — `controls.txt`: `(killed by signal 9)`, `(exit 101)`, `(exit 0 but … is absent)`, each rc=2.
+- [x] **NO REGRESSION** — `CSR-AUTHOR-ENGINE: 100 write cases over 23 CSRs and 146 reserved accesses, 0 differ` and, under
+  `--mutation tvec-mode-bit0`, `6 differ`, the gate's pins; the focused set and the full gate in the chain.
+- [x] **LOCKSTEP** — `docs/TASK_TREE.md` (the leaf count), MEMORY, CHANGELOG.
 
 ## Acceptance Checklists (leaves XTASK.1 to XTASK.4)
 

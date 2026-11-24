@@ -188,7 +188,11 @@ def main(argv: list[str]) -> int:
     built = subprocess.run(["cargo", "build", "-q", "--offline", "-p", "semulith-cli"], cwd=ROOT,
                            capture_output=True, text=True, check=False)
     if built.returncode or not ENGINE.is_file():
-        print(f"CSR-AUTHOR-ENGINE: REFUSED — the engine did not build: {built.stderr.strip()[-300:]}", file=sys.stderr)
+        # XTASK.21: the status says how it failed, a killed build included; stderr alone was empty when one was killed.
+        status = (f"killed by signal {-built.returncode}" if built.returncode < 0 else
+                  f"exit {built.returncode}" if built.returncode else f"exit 0 but {ENGINE.relative_to(ROOT)} is absent")
+        print(f"CSR-AUTHOR-ENGINE: REFUSED — the engine did not build ({status}): {built.stderr.strip()[-300:]}",
+              file=sys.stderr)
         return 2
     asm = Assembler(UNIT / "encoding.sexp")
     (ROOT / "target/tmp").mkdir(parents=True, exist_ok=True)
