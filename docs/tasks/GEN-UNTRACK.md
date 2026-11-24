@@ -448,7 +448,9 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   own absence; it now names each variant's exception. Considered and declined: the probe's `before_slice_d` transform
   reproduces the legacy configuration byte for byte from today's render, so `--regenerate` could rebuild it. That would
   mean rewriting two written-once outcome records for two cases no credit names, which leave when a window moves
-  `matched_gpr_property.py`. Skipping by name costs nothing they need.
+  `matched_gpr_property.py`. Skipping by name costs nothing they need. Settled on `2026-11-24` (`SEMULITH-GU-0026`,
+  `decision_legacy-cases-retire-with-the-next-recapture.md`): no record is rewritten, and the two cases retire with
+  `P4-SYSTEM.23` b, whose window re-declares the 42 credited cases anyway.
   promotion: declined (the probe's docstrings carry the rule).
 
   Slice c5 (`SEMULITH-GU-0015`, evidence `target/gen-untrack/gu0015`). Measured on a scratch clone of `120b72ac` with e
@@ -1119,6 +1121,8 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   done (`SEMULITH-GU-0015`): the command probe builds the legacy configuration in scratch, checked against its pin. `.3` c6
   done (`SEMULITH-GU-0016`): the method probe counts its population by declaration; slice c closed, nine probes green on a clone.
   `.3` d done (`SEMULITH-GU-0017`): the CLI tests write their guest from the embedded image; `cargo test` reads no capture.
+  The legacy cases' configuration (c4's declined option) settled (`SEMULITH-GU-0026`): no outcome record is rewritten;
+  the two cases retire with `P4-SYSTEM.23` b (`decision_legacy-cases-retire-with-the-next-recapture.md`).
   `.4` brief (`SEMULITH-GU-0018`): untracking the 33 pages exposes two silent passes (GATE-REPORT, mdBook's
   create-missing); one generation step, absence-aware checks, SHARD-FREEZE on Git; sub-slices a to e. `.4` a1 done
   (`SEMULITH-GU-0019`): `make generated` rewrites every page byte for byte; the books refuse a missing page. `.4` a2 done

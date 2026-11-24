@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0026 (leaf GEN-UNTRACK.3, decision) — the two legacy cases retire with the next re-capture, and no outcome record is rewritten to keep them
+
+Settled under the director's delegation: the regeneration step does not learn a transform only the two legacy cases need, since that would rewrite two written-once outcome records and let evidence move with tooling. Their 30 arms keep skipping by name on a fresh clone. They retire with `P4-SYSTEM.23` b, whose window re-declares the 42 credited cases anyway, so moving `matched_gpr_property.py`'s defaults off them costs no further credit; the skips then end at their root. `decision_legacy-cases-retire-with-the-next-recapture.md`; the obligation sits in `.23`'s leaf.
+
 ## SEMULITH-GU-0025 (leaf GEN-UNTRACK.4 slice e brief) — the shard freeze can rest on Git's blobs with its partition checker unchanged
 
 Measured: the partition checker takes both manifests as file paths from its driver, which reads the tracked `SHARDS.sha256` and its committed copy. Design: one function derives a manifest from the shard files, or from a revision's tree; the driver passes both derivations, so a committed shard whose bytes moved still reads `MODIFIED ROW`, anchored on HEAD's immutable blobs. About ten of the driver's 45 arms judge the manifest's own form and are re-aimed or retired by name; the sharder and two archive readers derive instead of reading. Sub-slices e1 to e3.

@@ -328,7 +328,11 @@ missing for good: the two legacy cases' `reference-config.json`, which today's t
 arm and name that file. A prepared input that can be rebuilt offline and is missing is an error naming
 the regeneration step. Arms that only used the legacy file as a sample now copy what is present, or
 use a case that can be rebuilt. On the scratch clone the probe reads `80 tests / 0 failures / 0
-errors; … 30 skipped (absent here)`, where it read 1 failure and 39 errors.
+errors; … 30 skipped (absent here)`, where it read 1 failure and 39 errors. Those two legacy cases are history:
+no credit names them, and they stay only because the tools name them as defaults. They leave the tree
+with the next re-capture window, `P4-SYSTEM.23` b, which re-declares the credited cases anyway. Their
+skips end then. No outcome record is rewritten to keep them
+(`decision_legacy-cases-retire-with-the-next-recapture.md`).
 
 The capture-command probe copies the tools' default case, which is one of the two legacy cases (c5).
 All 20 of its tests errored on the clone, because the copy needs that case's configuration file. The
