@@ -43,7 +43,7 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 - ID: `XTASK`
   Status: `active`
   Goal: cargo xtask as the front door, incrementally.
-  Children: `XTASK.1` … `XTASK.7`, `XTASK.8`, `XTASK.9`, `XTASK.10`, `XTASK.11`, `XTASK.12`, `XTASK.13`, `XTASK.14`, `XTASK.15`, `XTASK.16`, `XTASK.17`, `XTASK.18`, `XTASK.19`, `XTASK.20`, `XTASK.21`, `XTASK.22`
+  Children: `XTASK.1` … `XTASK.7`, `XTASK.8`, `XTASK.9`, `XTASK.10`, `XTASK.11`, `XTASK.12`, `XTASK.13`, `XTASK.14`, `XTASK.15`, `XTASK.16`, `XTASK.17`, `XTASK.18`, `XTASK.19`, `XTASK.20`, `XTASK.21`, `XTASK.22`, `XTASK.23`
 
 - ID: `XTASK.1` — **the front door, delegation only**
   Status: `done` (`2026-10-23`, `SEMULITH-XTASK-0001`; owned on clean 79644a8; evidence target/xtask/xt0001;
@@ -519,13 +519,30 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   directory is left; the lock file stays under `target/tmp`. The knowledge record of the race gains this recurrence:
   pools inside a check need the same census. promotion: the knowledge record (`two-cargo-runs-of-one-binary-race.md`).
 
+- ID: `XTASK.23` — **the API-DOCS rustdoc peaks near 6 GiB, twice a chain, on a host shared by three projects**
+  Status: `pending` (opened `2026-11-25` by `GEN-UNTRACK.4` e3's chain, `SEMULITH-GU-0029`; maintenance, counted as neither a
+  feature nor an XTASK turn; brief first)
+  Observation: on `2026-11-25` the archogen session's RAM guard paused its landing at 00:16 with host RAM at 86% and a
+  `rustdoc` at 5.25 GiB, from `SEMULITH-XTASK-0103`'s gate. Sampled once a second through `SEMULITH-GU-0029`'s chain
+  (`target/xtask/xt0104/rss-samples.tsv`): two bursts, each about a minute with up to five `rustdoc` processes, the largest
+  at 5.92 GiB (00:48, the focused set's API-DOCS) and 5.68 GiB (01:03, the gate's); the host stayed at 46% free or more.
+  Impact: about 6 GiB for a minute, twice per commit, beside two other projects' landings; the chain was announced to peers
+  as heavy only for its build and test, so the gate's peak was unannounced (the peer protocol now calls the whole chain heavy).
+  Not yet known: which crate's `rustdoc` peaks, and why a commit that changes no Rust re-documents at all. A hypothesis to
+  measure, not a finding: `make book` (`Makefile:62`, `cargo doc --workspace --no-deps --offline`) documents into the same
+  target with no `RUSTDOCFLAGS`, while API-DOCS sets them, so each run may invalidate the other's output.
+  Brief: sample `rustdoc` with its arguments through one chain; run API-DOCS twice back to back, then `make book` between,
+  and read whether the second run documents; then choose: a separate target directory, one set of flags, or a bound on the
+  largest crate's peak (whatever drives it).
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `XTASK.13` | `active` | ruling 5's rule for the eleven fragile doctrines, one slice each, between feature units: slices a (DEF-GEN), b1 (GUEST-GEN's census and surgical arms), b2 (its mirror and parcel-count arms) b3 (its parcel author probe), b4 (the author probes' owned corpus, and the real-run step) and b5 (their other corpus reads), b6 (the rest of its self-test: GUEST-GEN whole), c (BOOK-INDEX), d (BOARD-GEN), e (PLATFORM-GEN), f (MATERIALS-BILL), g (EXERCISE-COVERAGE), h (CONTRACT-FREEZE), i (RECORD-SCHEMA) and j (UNIT-BOOKS) done; PROFILE-CONSISTENCY's probes: k (`probe_experiment_graph.py`) and l (`probe_retained_sail_identity.py`) done 2026-11-14; m done 2026-11-15 (`SEMULITH-XTASK-0100`: the policy review's blocked finding names the method's reason); n done 2026-11-16 (`SEMULITH-XTASK-0101`: `probe_div_capture_retention.py` builds its runtime from a frozen copy); next, `probe_div_command.py`, whose helper still reaches the live tree for n, then the probes case by case, after five feature units |
-| 2 | `XTASK.17` | `pending` | the ledger probe runs by hand; at the push boundary it would run every time |
-| 3 | `XTASK.20` | `pending` | a seam whose target is not singular reads RED in normal mode; 12 probes check it with an assert |
+| 1 | `XTASK.23` | `pending` | the gate's rustdoc peaks near 6 GiB twice a chain on a shared host; brief first, after `GEN-UNTRACK.3` e |
+| 2 | `XTASK.13` | `active` | ruling 5's rule for the eleven fragile doctrines, one slice each, between feature units: slices a (DEF-GEN), b1 (GUEST-GEN's census and surgical arms), b2 (its mirror and parcel-count arms) b3 (its parcel author probe), b4 (the author probes' owned corpus, and the real-run step) and b5 (their other corpus reads), b6 (the rest of its self-test: GUEST-GEN whole), c (BOOK-INDEX), d (BOARD-GEN), e (PLATFORM-GEN), f (MATERIALS-BILL), g (EXERCISE-COVERAGE), h (CONTRACT-FREEZE), i (RECORD-SCHEMA) and j (UNIT-BOOKS) done; PROFILE-CONSISTENCY's probes: k (`probe_experiment_graph.py`) and l (`probe_retained_sail_identity.py`) done 2026-11-14; m done 2026-11-15 (`SEMULITH-XTASK-0100`: the policy review's blocked finding names the method's reason); n done 2026-11-16 (`SEMULITH-XTASK-0101`: `probe_div_capture_retention.py` builds its runtime from a frozen copy); next, `probe_div_command.py`, whose helper still reaches the live tree for n, then the probes case by case, after five feature units |
+| 3 | `XTASK.17` | `pending` | the ledger probe runs by hand; at the push boundary it would run every time |
+| 4 | `XTASK.20` | `pending` | a seam whose target is not singular reads RED in normal mode; 12 probes check it with an assert |
 
 ## Decisions
 

@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-XTASK-0104 (leaf XTASK.23, opened) — the gate's API-DOCS rustdoc peaks near 6 GiB, twice a chain
+
+Sampled through GU-0029's chain: two bursts of up to five `rustdoc` processes, the largest at 5.92 GiB and 5.68 GiB, one from the focused set and one from the gate; a peer's RAM guard had paused at 86% beside the previous chain's. Opened pending, brief first, after `GEN-UNTRACK.3` e; until it is bounded, a whole chain is announced to peers as heavy.
+
 ## SEMULITH-GU-0029 (leaf GEN-UNTRACK.4 slice e3) — the shard manifest leaves tracking, and GEN-UNTRACK.4 closes
 
 Nothing read the manifest after e2; the sharder stops writing it and says it is derived (`scripts/shard_manifest.py --tree .` prints it). The command reproduced the tracked copy byte for byte before it was deleted. The ledger loses its row: 1,022 generated paths still tracked, in 28 rows. On a scratch clone with no manifest anywhere, a shard event was committed and the freeze held (431 rows), and an edit to that shard was refused. All 33 of the leaf's generated files are now untracked.
