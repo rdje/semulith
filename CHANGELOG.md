@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0030 (leaf GEN-UNTRACK.3 slice e1) — on a clone without the captures one pin failed, and it now states both readings
+
+Measured on a scratch clone with the 951 capture paths untracked and the regeneration step run: every check of the gate but API-DOCS and PORT-WEB (which build only the crates) passed except PROFILE-CONSISTENCY, whose self-test missed one pin in both Python modes, `1576 pass / 2 fail`. CONFIG-EFFECT's `declared-ignored` counts seven real arms, which skip without the bytes. The pin now states both readings, `10 failures` with the captures present and `3 failures … 12 skipped (absent here)` with them absent, and the probe's skip count selects one; a partial store matches neither. On the clone: `1578 pass / 0 fail`. Three unit tests hold the choice. Slice e2, the untracking itself, is next.
+
 ## SEMULITH-XTASK-0104 (leaf XTASK.23, opened) — the gate's API-DOCS rustdoc peaks near 6 GiB, twice a chain
 
 Sampled through GU-0029's chain: two bursts of up to five `rustdoc` processes, the largest at 5.92 GiB and 5.68 GiB, one from the focused set and one from the gate; a peer's RAM guard had paused at 86% beside the previous chain's. Opened pending, brief first, after `GEN-UNTRACK.3` e; until it is bounded, a whole chain is announced to peers as heavy.

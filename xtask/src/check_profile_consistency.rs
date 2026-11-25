@@ -501,6 +501,26 @@ fn captured(text: &str) -> &str {
     text.trim_end_matches('\n')
 }
 
+/// The reason a RED pin that counts real-tree arms must carry (`GEN-UNTRACK.3` e1). `pin` builds a probe's summary from
+/// its failure and error counts. `present` is the reading where the captures are present and every real arm runs;
+/// `absent`, `(failures, errors, skipped)`, the reading where they are absent and those arms skip (a fresh clone, hosted
+/// CI). The probe's own skip suffix selects which applies. Each is exact about its state: the present reading counts the
+/// real arms that fail, the absent one names how many skipped, so a store holding some captures and not others matches
+/// neither. A pin with no absent reading keeps its one reading, which a skip suffix leaves contained.
+fn host_reading(
+    pin: impl Fn(&str, &str) -> String,
+    (failures, errors): (&str, &str),
+    absent: Option<(&str, &str, &str)>,
+    output: &str,
+) -> String {
+    match absent {
+        Some((failures, errors, skipped)) if output.contains(" skipped (absent here)") => {
+            format!("{}; {skipped} skipped (absent here)", pin(failures, errors))
+        }
+        _ => pin(failures, errors),
+    }
+}
+
 /// `printf '%s' "$X" | grep -v 'NEEDLE'`, captured: the lines not carrying the needle, joined, no trailing newline.
 fn without(text: &str, needle: &str) -> String {
     let kept: Vec<&str> = text.split('\n').filter(|l| !l.contains(needle)).collect();
@@ -8444,6 +8464,10 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             argv.insert(1, "-O".to_owned());
         }
         tally.score(&format!("GREEN config effect {mode}"), prober.probe(repo, argv.clone()), 0, "CONFIG-EFFECT: 14 tests / 0 failures / 0 errors; synthetic configuration-effect controls, no capture credit");
+        // GEN-UNTRACK.3 e1: a pin that counts real arms reads otherwise where the captures are absent (a fresh clone,
+        // hosted CI), since those arms skip: (mutation, failures, errors, skipped), chosen by `host_reading`.
+        // `declared-ignored` there: its three synthetic arms, and all twelve real effects skipped.
+        let absent = [("declared-ignored", "3", "0", "12")];
         for (mutation, failures, errors) in [
             ("reuse", "0", "2"),
             ("recorded", "1", "0"), // GEN-UNTRACK.3 a: an outcome record refuses, its bytes absent
@@ -8462,7 +8486,24 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         ] {
             let mut mutated = argv.clone();
             mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);
-            tally.score(&format!("RED config effect {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("CONFIG-EFFECT: 14 tests / {failures} failures / {errors} errors; synthetic configuration-effect controls, no capture credit"));
+            let answer = prober.probe(repo, mutated);
+            let want = host_reading(
+                |failures, errors| {
+                    format!("CONFIG-EFFECT: 14 tests / {failures} failures / {errors} errors; synthetic configuration-effect controls, no capture credit")
+                },
+                (failures, errors),
+                absent
+                    .iter()
+                    .find(|row| row.0 == mutation)
+                    .map(|&(_, f, e, s)| (f, e, s)),
+                &answer.1,
+            );
+            tally.score(
+                &format!("RED config effect {mutation} {mode}"),
+                answer,
+                1,
+                &want,
+            );
         }
     }
     // P4-SYSTEM.14 a50-c2: the procedure around a capture (scripts/capture_guarded.py), on stand-ins.
@@ -9293,4 +9334,67 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
     };
     println!("PROFILE-CONSISTENCY: ok ({count} profile dossier(s) internally consistent)");
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pin(failures: &str, errors: &str) -> String {
+        format!("P: 14 tests / {failures} failures / {errors} errors; synthetic, no capture credit")
+    }
+
+    /// The gate's test, `tally.score`'s: the probe's output contains the reason.
+    fn holds(present: (&str, &str), absent: Option<(&str, &str, &str)>, output: &str) -> bool {
+        output.contains(&host_reading(pin, present, absent, output))
+    }
+
+    #[test]
+    fn a_pin_that_counts_real_arms_holds_with_every_capture_present_or_every_one_absent() {
+        let absent = Some(("3", "0", "12"));
+        assert!(holds(("10", "0"), absent, &pin("10", "0")));
+        assert!(holds(
+            ("10", "0"),
+            absent,
+            &format!("{}; 12 skipped (absent here)", pin("3", "0"))
+        ));
+    }
+
+    #[test]
+    fn a_store_holding_some_captures_and_not_others_matches_neither_reading() {
+        let absent = Some(("3", "0", "12"));
+        // five real arms skip and the seven that discriminate run: the skip suffix selects the absent reading
+        assert!(!holds(
+            ("10", "0"),
+            absent,
+            &format!("{}; 5 skipped (absent here)", pin("10", "0"))
+        ));
+        // the seven that discriminate skip, five run and pass
+        assert!(!holds(
+            ("10", "0"),
+            absent,
+            &format!("{}; 7 skipped (absent here)", pin("3", "0"))
+        ));
+        // every arm skips, yet a synthetic arm stopped failing
+        assert!(!holds(
+            ("10", "0"),
+            absent,
+            &format!("{}; 12 skipped (absent here)", pin("2", "0"))
+        ));
+    }
+
+    #[test]
+    fn a_pin_with_no_absent_reading_keeps_its_one_reading_on_either_host() {
+        assert!(holds(("1", "0"), None, &pin("1", "0")));
+        assert!(holds(
+            ("1", "0"),
+            None,
+            &format!("{}; 12 skipped (absent here)", pin("1", "0"))
+        ));
+        assert!(!holds(
+            ("1", "0"),
+            None,
+            &format!("{}; 12 skipped (absent here)", pin("2", "0"))
+        ));
+    }
 }

@@ -97,7 +97,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   promotion: declined (the decision record and the doctrine row carry it).
 
 - ID: `GEN-UNTRACK.3` — **evidence and reference captures leave tracking (brief first)**
-  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 done, `SEMULITH-GU-0010`; c2a done, `SEMULITH-GU-0011`; c2b done, `SEMULITH-GU-0012`; c3 done, `SEMULITH-GU-0013`; c4 done, `SEMULITH-GU-0014`; c5 done, `SEMULITH-GU-0015`; c6 done, `SEMULITH-GU-0016`, slice c closed; d done, `SEMULITH-GU-0017`; e follows `.4`)
+  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 done, `SEMULITH-GU-0010`; c2a done, `SEMULITH-GU-0011`; c2b done, `SEMULITH-GU-0012`; c3 done, `SEMULITH-GU-0013`; c4 done, `SEMULITH-GU-0014`; c5 done, `SEMULITH-GU-0015`; c6 done, `SEMULITH-GU-0016`, slice c closed; d done, `SEMULITH-GU-0017`; e1 done, `SEMULITH-GU-0030`; e2 next)
   Goal: the 924 produced files under `evidence/` (prepared inputs, declarations, observations,
   results) and the 27 reference captures under `profiles/rv64gc-lab-v0/reference/` move to ignored
   on-volume storage. Credits and gate verdicts re-rest on tracked concise outcomes (digests,
@@ -522,6 +522,46 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   reads otherwise there (c1 measured `CONFIG-EFFECT`'s `declared-ignored`, 10 here and 3 on a clone), and c2 to c6 add
   their own.
 
+  Slice e splits in two, since measuring the whole gate on a clone found one pin, not a family: **e1** that pin states
+  its reading with the captures absent; **e2** the untracking itself: `git rm --cached` of the 951 paths (the files stay
+  on disk), the three ledger rows removed, `evidence/README.md` rewritten for what stays tracked (44 `case.sexp`, 44
+  `outcome.sexp` and the index: 89 files, 1,068,047 B; the largest `case.sexp` 58,996 B), the routes row `evidence/`,
+  which counts tracked files, re-derived to that part while the input probe's `FAMILY_FILES` stays the local store's
+  bound, the family decision's addendum, the claim scope, LIVE_STATUS's count, the book and model-book sentences that
+  promise e, the tree for captures CI can replay (`decision_captured-evidence-stays-local.md` point 6), and a fresh
+  clone that runs the whole gate, API-DOCS and PORT-WEB included, and `cargo test --all`.
+
+  Slice e1 (`SEMULITH-GU-0030`, evidence `target/gen-untrack/gu0030`). Measured on a scratch clone of `ccadb7ca`
+  (`make_clone.sh`, `pipeline.sh`; the dependency store linked in): every registered check, the universal and the
+  project ones and the knowledge map, run in the clone as the driver runs them (`gate_run.sh`), less API-DOCS and
+  PORT-WEB, which build only the crates (`git grep -n "evidence/" -- crates/` and `git grep -n evidence --
+  'crates/*/build.rs'` are empty). As cloned, with the pages regenerated: 54 checks green (`control/summary.tsv`). Then e
+  simulated in the clone (`simulate_e.sh`: the 951 paths `git rm --cached` and deleted, the three ledger rows removed,
+  committed there only), `case_outcome.py --regenerate` (300 files in 44 cases, each equal to its record) and the pages
+  regenerated: 53 green, PROFILE-CONSISTENCY refused (`e/summary.tsv`). Its self-test read `1576 pass / 2 fail`, the
+  two misses `declared-ignored` in both modes (`clone/target/profile-consistency-selftest.log`, kept as
+  `e-selftest.log`). The legs before the self-test passed, and the dossier judgement it guards, run alone, reads rc=0 and
+  `__CHECKED__ 5`, byte-identical to this host's (`e-check-profiles.txt`, `real-check-profiles.txt`). So c1 to c6
+  settled every other pin, and `declared-ignored` is the one that counts real arms: three synthetic arms and seven of
+  the twelve real effects, whose subject is a capture. On the clone those twelve skip: `3 failures / 0 errors; … no
+  capture credit; 12 skipped (absent here)`.
+  Design: the pin states both readings. With the captures present it reads `10 failures / 0 errors` and no skip; with
+  them absent, `3 failures / 0 errors` and `12 skipped (absent here)`. The probe's own skip suffix selects which reading
+  applies, and each is exact about its state, so a store holding some effects and not others matches neither and is a
+  miss. The outcome record cannot stand in for the real arm: it keeps the effect's verdict, first step and detail, not
+  the alternative configuration's digest the arm compares (`evidence/rv64gc-atomic-misalign-v2/outcome.sexp:9`). The
+  call stays one `tally.score(` line, so DERIVED-COUNTS' arm total does not move.
+
+  Result (`2026-11-25`, `SEMULITH-GU-0030`): `host_reading` in `xtask/src/check_profile_consistency.rs` builds the reason;
+  the CONFIG-EFFECT loop gives `declared-ignored` its absent reading, `3`, `0`, `12`. Laid over the e-simulated clone:
+  `PROFILE-CONSISTENCY: ok (5 profile dossier(s) internally consistent)`, self-test `1578 pass / 0 fail`, rc=0 in 539 s
+  (`e1-clone-pc.txt`, `e1-clone-selftest.log`), so with the 53 checks already green the gate passes there, API-DOCS and
+  PORT-WEB aside (e2 runs them on its fresh clone). One case's effect capture put back in the clone, a partial store, reads
+  `4 failures / 0 errors; … 11 skipped (absent here)`, neither reading (`red-partial-store.txt`). Three unit tests hold
+  the choice (both states hold, three partial stores miss, a pin with no absent reading keeps its one), and fail 2 of 3
+  with the skip guard disabled (`red-host-reading.txt`).
+  promotion: declined (the function's doc comment carries the rule).
+
 - ID: `GEN-UNTRACK.4` — **the generated book and report pages leave tracking**
   Status: `done` (`2026-11-25`, `SEMULITH-GU-0029`; brief done `2026-11-24`, `SEMULITH-GU-0018`; a1 done, `SEMULITH-GU-0019`; a2 done, `SEMULITH-GU-0020`; a3 done, `SEMULITH-GU-0021`, slice a closed; b done, `SEMULITH-GU-0022`; c done, `SEMULITH-GU-0023`; d done, `SEMULITH-GU-0024`; e brief done, `SEMULITH-GU-0025`; e1 done, `SEMULITH-GU-0027`; e2 done, `SEMULITH-GU-0028`; e3 done, `SEMULITH-GU-0029`, the leaf closed)
   Goal: `docs/book/src/index.md`, the 25 unit-book materials pages, the five gate reports,
@@ -796,7 +836,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.3` | `active` | slice e: untrack the 951 capture files, then a fresh clone runs the gate green (`.4` done) |
+| 1 | `GEN-UNTRACK.3` | `active` | slice e2: untrack the 951 capture files, re-derive the family, then a fresh clone runs the whole gate green (e1 done) |
 
 ## Decisions
 
@@ -811,6 +851,20 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.3 slice e1)
+
+- [x] **REPRODUCE / ISSUE** — on a scratch clone of `ccadb7ca` with e simulated and `--regenerate` run, `gate_run.sh e`: 53 checks
+  green, PROFILE-CONSISTENCY rc=2; self-test `1576 pass / 2 fail`, both misses `RED config effect declared-ignored` (`e-selftest.log`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `grep -c '("declared-ignored", "10", "0")' xtask/src/check_profile_consistency.rs` → 1: the pin counts seven real arms;
+  `probe_config_effect.py`'s real arm skips when the effect capture is absent, so the clone reads `3 failures … 12 skipped (absent here)`.
+- [x] **FIX** — `host_reading`: the pin states both readings, the probe's skip suffix selects one; the CONFIG-EFFECT loop gives
+  `declared-ignored` its absent reading; three unit tests.
+- [x] **ADDRESSED (verified)** — on the clone with the fix: `PROFILE-CONSISTENCY --self-test: 1578 pass / 0 fail`, rc=0
+  (`e1-clone-selftest.log`); a partial store reads `4 failures … 11 skipped`, neither reading (`red-partial-store.txt`).
+- [x] **NO REGRESSION** — `cargo test -p xtask check_profile_consistency`: `test result: ok. 3 passed; 0 failed`, and 2 FAILED with the
+  skip guard disabled (`red-host-reading.txt`); this host's reading is unchanged, held by the chain's gate.
+- [x] **LOCKSTEP** — the book page, `docs/TASK_TREE.md`, MEMORY, CHANGELOG; LIVE_STATUS unchanged (no count moves).
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.4 slice e3)
 

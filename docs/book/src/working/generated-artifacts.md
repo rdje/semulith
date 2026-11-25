@@ -278,7 +278,18 @@ FileNotFoundError: evidence/rv64gc-csr-set-v4/guest.elf is absent: `python3 -B s
 ```
 
 One of the gate's pins for this probe counts arms that read real captures (`declared-ignored`: 10
-failures here, 3 on the clone). Slice e makes such pins hold on a host without the bytes.
+failures here, 3 on the clone). It is the only such pin. A scratch clone with every capture untracked
+ran each check of the gate, and this pin, in both Python modes, was all that failed (slice e1,
+`1576 pass / 2 fail`). So the pin now states both readings, and the probe's own skip count selects
+which one applies:
+
+```text
+captures present: CONFIG-EFFECT: 14 tests / 10 failures / 0 errors; synthetic configuration-effect controls, no capture credit
+captures absent:  CONFIG-EFFECT: 14 tests / 3 failures / 0 errors; synthetic configuration-effect controls, no capture credit; 12 skipped (absent here)
+```
+
+Each reading is exact about its state. A store that holds some effect captures and not others skips
+fewer than twelve, so it matches neither reading, and the gate refuses it.
 
 A probe that predicts what the policy review reads now predicts it from what is present (c2a). Where
 a case's results are absent here, the prediction comes from the case's tracked outcome record, never
