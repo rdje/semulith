@@ -136,3 +136,15 @@ The tenth re-derivation. [`decision_the-window-that-carries-fetch-faults.md`](de
 ## Addendum (2026-11-23, `GEN-UNTRACK.3` a): a 23rd slot, and the cap holds 47 cases
 
 Each case gains its outcome record, `outcome.sexp` (64 KiB at most), which stays tracked once the capture's bytes leave tracking ([`decision_captured-evidence-stays-local.md`](decision_captured-evidence-stays-local.md)). The input probe's census declares it, so a case holds at most 13,893,632 B and the 44 declared today 611,323,904 B, in 1013 files with the index. The cap does not move: it still holds every present case, and now 47 cases, not fifty (a 48th would need 1105 files). No unit before `GEN-UNTRACK.3` e adds a case, and that slice re-derives the family, whose tracked part then falls to the declarations, the outcome records and this index.
+
+## Addendum (2026-11-25, `GEN-UNTRACK.3` e2): two bounds, the tracked part and the local store
+
+The eleventh re-derivation, and the first that moves no case. The capture bytes leave tracking and stay where they are,
+ignored ([`decision_captured-evidence-stays-local.md`](decision_captured-evidence-stays-local.md)), so the family is two
+populations with two owners. **Git** tracks each case's `case.sexp` and `outcome.sexp` and the index: 89 files and
+1,068,047 B today, the largest member a 58,996 B `case.sexp`. The routes registry counts tracked files, so its row now
+bounds this part, on the same 47-case envelope as the store: two 64 KiB slots a case and the 4 KiB index hold at most
+6,164,480 B, so **95** files (health **92**, three below), **6,291,456** B (6 MiB; health **5,505,024** B, the 0.875
+ratio) and **65,536** B a member. **The local store**, every slot on the capturing host's disk, keeps the input probe's
+bound unchanged: 1101 files and 660 MiB, which hold 47 cases of 23 slots. A forty-eighth case re-derives both, as
+`P4-SYSTEM.23` b's window will.

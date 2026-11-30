@@ -97,7 +97,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   promotion: declined (the decision record and the doctrine row carry it).
 
 - ID: `GEN-UNTRACK.3` — **evidence and reference captures leave tracking (brief first)**
-  Status: `active` (brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 done, `SEMULITH-GU-0010`; c2a done, `SEMULITH-GU-0011`; c2b done, `SEMULITH-GU-0012`; c3 done, `SEMULITH-GU-0013`; c4 done, `SEMULITH-GU-0014`; c5 done, `SEMULITH-GU-0015`; c6 done, `SEMULITH-GU-0016`, slice c closed; d done, `SEMULITH-GU-0017`; e1 done, `SEMULITH-GU-0030`; e2 next)
+  Status: `done` (`2026-11-30`, `SEMULITH-GU-0031`; brief done `2026-11-23`, `SEMULITH-GU-0003`; slice a done, `SEMULITH-GU-0004`; b brief done, `SEMULITH-GU-0005`; b1 done, `SEMULITH-GU-0006`; b2 done, `SEMULITH-GU-0007`; b3 done, `SEMULITH-GU-0008`; c brief done, `SEMULITH-GU-0009`; c1 done, `SEMULITH-GU-0010`; c2a done, `SEMULITH-GU-0011`; c2b done, `SEMULITH-GU-0012`; c3 done, `SEMULITH-GU-0013`; c4 done, `SEMULITH-GU-0014`; c5 done, `SEMULITH-GU-0015`; c6 done, `SEMULITH-GU-0016`, slice c closed; d done, `SEMULITH-GU-0017`; e1 done, `SEMULITH-GU-0030`; e2 done, `SEMULITH-GU-0031`)
   Goal: the 924 produced files under `evidence/` (prepared inputs, declarations, observations,
   results) and the 27 reference captures under `profiles/rv64gc-lab-v0/reference/` move to ignored
   on-volume storage. Credits and gate verdicts re-rest on tracked concise outcomes (digests,
@@ -562,6 +562,31 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   with the skip guard disabled (`red-host-reading.txt`).
   promotion: declined (the function's doc comment carries the rule).
 
+  Slice e2 (`SEMULITH-GU-0031`, evidence `target/gen-untrack/gu0031`): the untracking. The 951 paths leave the index by
+  `git rm --cached` and stay on this volume as ignored storage; the ledger loses its three rows. What stays tracked under
+  `evidence/` is each case's `case.sexp` and `outcome.sexp` and the index. The routes registry counts tracked files, so
+  its `evidence/` row is re-derived to that part, and the input probe's bound stays the local store's
+  (`decision_evidence-family-two-cases.md` addendum). The structural remedy the decision names, captures CI can replay,
+  gets its own tree, `CAPTURE-REPLAY`, proposed with a brief first, opened by the next unit: TASK-ACCEPTANCE judges every
+  staged tree beside a code change, and a new tree's boxes are unticked.
+
+  Result (`2026-11-30`, `SEMULITH-GU-0031`; measured `2026-11-25`): each of the 951 files' sha256 before `git rm
+  --cached`, and `shasum -a 256 -c` after, all OK (`bytes-before.sha256`): every byte stays on disk, ignored.
+  `GENERATED-UNTRACKED: ok (71 generated path(s) still tracked, each owned by one of 25 ledger row(s); the ledger never
+  grew across 6 version(s))`. Git tracks 89 files under `evidence/`, 1,068,047 B; the routes row moves from 1098 /
+  605,552,640 health and 1101 / 692,060,160 / 4,194,304 ceilings to 92 / 5,505,024 and 95 / 6,291,456 / 65,536. The fresh
+  clone (`make_e2_clone.sh`): `de59798e` cloned and the staged diff applied as a binary patch, its index tree equal to
+  the staged tree, `2e26beb7` (`make-e2-clone.txt`), 89 evidence files on disk. There `--regenerate` (300 files in 44
+  cases, each equal to its record), `make generated`, then the whole gate as the hook runs it, every check API-DOCS and
+  PORT-WEB included: `=== all doctrines green ===`, rc=0 in 985 s (`gate.txt`, `gate-times.tsv`), and `cargo test
+  --all`: 548 passed, 0 failed (`cargo-test.txt`). The result text was written after the run, docs only; the chain's
+  gate judges the final tree on this host. Found on the way: three live documents sat at their byte ceilings (README.md
+  4,861 of 4,864, LIVE_STATUS.md 6,144 of 6,144, `docs/TASK_TREE.md` 8,187 of 8,192), so the claim scope's clause was paid
+  for by tightening five README rows, and closing `.3` shortened its index row. And on the cold clone API-DOCS took 3 s
+  (`gate-times.tsv`, its docs for all five crates written at 04:10:45Z), which `XTASK.23`'s brief should weigh against
+  the minute-long peak it assumed.
+  promotion: declined (the decision addenda carry the rule; the TASK-ACCEPTANCE behaviour is the check's own).
+
 - ID: `GEN-UNTRACK.4` — **the generated book and report pages leave tracking**
   Status: `done` (`2026-11-25`, `SEMULITH-GU-0029`; brief done `2026-11-24`, `SEMULITH-GU-0018`; a1 done, `SEMULITH-GU-0019`; a2 done, `SEMULITH-GU-0020`; a3 done, `SEMULITH-GU-0021`, slice a closed; b done, `SEMULITH-GU-0022`; c done, `SEMULITH-GU-0023`; d done, `SEMULITH-GU-0024`; e brief done, `SEMULITH-GU-0025`; e1 done, `SEMULITH-GU-0027`; e2 done, `SEMULITH-GU-0028`; e3 done, `SEMULITH-GU-0029`, the leaf closed)
   Goal: `docs/book/src/index.md`, the 25 unit-book materials pages, the five gate reports,
@@ -836,13 +861,15 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.3` | `active` | slice e2: untrack the 951 capture files, re-derive the family, then a fresh clone runs the whole gate green (e1 done) |
+| 1 | `GEN-UNTRACK.5` | `pending` | the generated Rust modules are built from tracked inputs, brief first (.3 and .4 done) |
 
 ## Decisions
 
 - `2026-11-23`: the rule binds here and supersedes the tracked-generated-output practice
   (`decision_generated-artifacts-are-never-tracked.md`). The repair runs ahead of feature work,
   since each feature commit until then writes more generated bytes into history.
+- `2026-11-25`: the captures' structural remedy, captures that hosted CI can replay, is its own tree, `CAPTURE-REPLAY`
+  (proposed, brief first), opened by the unit after `.3` e2.
 
 ## Open Questions
 
@@ -851,6 +878,21 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.3 slice e2)
+
+- [x] **REPRODUCE / ISSUE** — at `de59798e`, `git ls-files -ci --exclude-per-directory=.gitignore | grep -cE
+  '^(evidence/[^/]+/[^/]+|profiles/[^/]+/reference/[^/]+\.(effect|walk)\.[^/]+)$'` → 951, owned by three ledger rows (924, 24, 3).
+- [x] **ROOT CAUSE (WHY + WHERE)** — tracked since before the director's rule; `git grep -n "evidence/" -- crates/` is empty (d) and
+  e1's simulated clone read `1578 pass / 0 fail`, so no reader needs the tracked bytes any more.
+- [x] **FIX** — `git rm --cached` of the 951; the three ledger rows; `evidence/README.md`; the routes row; the two decision addenda;
+  the claim scope; the probe's comment.
+- [x] **ADDRESSED (verified)** — `shasum -a 256 -c` over 951 digests: all OK; `GENERATED-UNTRACKED: ok (71 generated path(s) …)`;
+  `git ls-files evidence | wc -l` → 89.
+- [x] **NO REGRESSION** — on the staged tree's fresh clone: `=== all doctrines green ===`, gate rc=0 in 985 s; `cargo test --all`:
+  548 passed, 0 failed.
+- [x] **LOCKSTEP** — README, LIVE_STATUS (4/11; 71 left), the book, the model book, `docs/TASK_TREE.md`, MEMORY, CHANGELOG, the
+  two decision records.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.3 slice e1)
 

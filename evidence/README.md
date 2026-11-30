@@ -12,34 +12,32 @@ A case is a directory here holding a `case.sexp`; the input probe refuses any ot
 
 ## Declared files and lifecycle (per case)
 
-| Population | Names under the case directory | Count |
-| --- | --- | --- |
-| Case declaration | `case.sexp` (`scripts/matched_gpr_case.py` reads it) | 1 |
-| Prepared inputs | `guest.elf`, `reference-config.json`, `baseline.expected.sexp`, `control.expected.sexp` | 4 |
-| Declarations | `planned-experiment.sexp`, `dependencies.sexp`, `authorities.sexp` | 3 |
-| Observations | `baseline`, `repeat`, `control`, each `.trace`, `.stdout`, `.stderr`, `.receipt.sexp` | 12 |
-| Results | `measured-experiment.sexp`, `verification.json` | 2 |
-| Outcome | `outcome.sexp`: verdicts, digests, replay (`scripts/case_outcome.py`, written last) | 1 |
+| Population | Names under the case directory | Count | Tracked |
+| --- | --- | --- | --- |
+| Case declaration | `case.sexp` (`scripts/matched_gpr_case.py` reads it) | 1 | yes |
+| Prepared inputs | `guest.elf`, `reference-config.json`, `baseline.expected.sexp`, `control.expected.sexp` | 4 | no |
+| Declarations | `planned-experiment.sexp`, `dependencies.sexp`, `authorities.sexp` | 3 | no |
+| Observations | `baseline`, `repeat`, `control`, each `.trace`, `.stdout`, `.stderr`, `.receipt.sexp` | 12 | no |
+| Results | `measured-experiment.sexp`, `verification.json` | 2 | no |
+| Outcome | `outcome.sexp`: verdicts, digests, replay (`scripts/case_outcome.py`, written last) | 1 | yes |
 
-With this index: 1101 files at most, 1013 present; 65 superseded directories have left (two at a49-1, 23 at
-a49-4, 40 at `P4-SYSTEM.20` f1), each listed with its last commit in `docs/models/rv64gc-lab-v0/src/retired-cases.md`. Prepared inputs come from canonical sources
-(`scripts/prepare_div_inputs.py --case <id>`, `--verify` re-derives); the declarations from
-`scripts/capture_div.py --declare --case <id>`, committed before the capture; observations and
-results from `scripts/retain_div_capture.py --case <id> --declaration-commit <id>`, exactly once.
-A tracked `outcome.sexp` marks a case captured, so every capture tool refuses it, bytes present or not.
-`verification.json` is a derived receipt, qualification false; a case without one credits nothing
-(`declared`). Existing names refuse reuse; failed observations stay history; never rerun a
-capture or replace retained bytes — a correction is a new case. S-expression is the source of
-truth; the JSON and the ELF are reproducible artifacts; the wrong expectation is a negative control.
+Git tracks each case's `case.sexp` and `outcome.sexp` and this index, 89 files. The other 21 slots are ignored storage on
+this volume, held only by the host that captured them (`decision_captured-evidence-stays-local.md`): never `git clean -x`
+here. A fresh clone runs `python3 -B scripts/case_outcome.py --regenerate`, which rebuilds the prepared inputs and
+declarations offline; observations and results need the pinned Sail binary, so every reader names them `unavailable`.
+65 superseded directories have left, each listed in `docs/models/rv64gc-lab-v0/src/retired-cases.md`.
+Prepared inputs come from `scripts/prepare_div_inputs.py --case <id>`; the declarations from `scripts/capture_div.py
+--declare --case <id>`, committed before the capture; observations and results from `scripts/retain_div_capture.py
+--case <id> --declaration-commit <id>`, exactly once. An `outcome.sexp` marks a case captured, so every capture tool
+refuses it, bytes present or not. `verification.json` is a derived receipt, qualification false; a case without one
+credits nothing (`declared`). Never rerun a capture or replace retained bytes: a correction is a new case. S-expression
+is the source of truth; the JSON and the ELF are reproducible artifacts; the wrong expectation is a negative control.
 
 ## Finite retention envelope
 
-The family is limited to 1101 files, 660 MiB aggregate and 4 MiB per member
-(`decision_evidence-family-two-cases.md`, a49-1: fifty cases and this index hold at most
-691,408,896 B, `retention_limits()`; health 1098 files / 577.5 MiB). Per case: three
-4 MiB traces and nine 64 KiB streams/receipts, eleven 64 KiB prepared, metadata and outcome slots, so the cap holds 47 cases until `GEN-UNTRACK.3` e re-derives it; this index
-4 KiB / 80 lines. The registry enforces the family and index bounds; the input probe checks member
-names, same-volume regular files and each role limit before authenticating prepared pins, never
-descending into an unknown directory. A forty-eighth case is a new re-derivation. The 128 MiB
-artifact-read and 16 MiB snapshot ceilings are unchanged; offline checking needs neither the
-reference executable nor an acquired source cache.
+Two bounds (`decision_evidence-family-two-cases.md`). The tracked part is limited to 95 files, 6 MiB and 64 KiB per
+member: two 64 KiB slots for each of 47 cases, and this index, 4 KiB / 80 lines; the registry enforces it. The local
+store is limited to 1101 files, 660 MiB and 4 MiB per member: per case three 4 MiB traces, nine 64 KiB streams and
+receipts and eleven 64 KiB prepared, metadata and outcome slots, so 47 cases. The input probe checks it, with member
+names, same-volume regular files and each role limit, before authenticating prepared pins. A forty-eighth case
+re-derives both.

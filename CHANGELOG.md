@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0031 (leaf GEN-UNTRACK.3 slice e2) — the 951 capture files leave tracking, and a fresh clone's gate passes
+
+`git rm --cached` takes the captures out of the index; all 951 stay on disk, byte for byte by digest, as ignored storage. The ledger loses its three rows: 71 generated paths still tracked, in 25 rows. Git now tracks 89 files under `evidence/` (each case's declaration and outcome record, and the index), and the routes row bounds that part (95 files, 6 MiB), while the input probe keeps the local store's (1101 files, 660 MiB). On a fresh clone of the staged tree, after the regeneration step: the whole gate green, API-DOCS and PORT-WEB included (985 s), and `cargo test --all` 548 passed. The README's claim scope now says where the profile was verified. `GEN-UNTRACK.3` closes; captures CI can replay get their own tree next.
+
 ## SEMULITH-GU-0030 (leaf GEN-UNTRACK.3 slice e1) — on a clone without the captures one pin failed, and it now states both readings
 
 Measured on a scratch clone with the 951 capture paths untracked and the regeneration step run: every check of the gate but API-DOCS and PORT-WEB (which build only the crates) passed except PROFILE-CONSISTENCY, whose self-test missed one pin in both Python modes, `1576 pass / 2 fail`. CONFIG-EFFECT's `declared-ignored` counts seven real arms, which skip without the bytes. The pin now states both readings, `10 failures` with the captures present and `3 failures … 12 skipped (absent here)` with them absent, and the probe's skip count selects one; a partial store matches neither. On the clone: `1578 pass / 0 fail`. Three unit tests hold the choice. Slice e2, the untracking itself, is next.

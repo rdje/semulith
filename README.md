@@ -11,7 +11,8 @@ execute and validate them against.
 
 > **Claim scope.** No conformance result is claimed. One processor profile, `rv64gc-lab-v0`,
 > was accepted by its own gate within declared limits at `88a438c7` (version 1, since
-> qualified; version 2 is open) and `194437d6` (version 0). The other units are experimental. `schemas/` and `examples/` are data-contract starters whose evidence records
+> qualified; version 2 is open) and `194437d6` (version 0) on the host holding its captures;
+> a clone checks their outcome records. The other units are experimental. `schemas/` and `examples/` are data-contract starters whose evidence records
 > are deliberately `planned`. *Semulith* is a proposed name.
 > See [`LIVE_STATUS.md`](LIVE_STATUS.md) for what is actually built.
 
@@ -29,10 +30,10 @@ execute and validate them against.
 
 | Path | What lives there |
 | --- | --- |
-| `crates/` · `xtask/` | the Rust workspace, and its `cargo xtask` automation front door |
+| `crates/` · `xtask/` | the Rust workspace and its `cargo xtask` front door |
 | `profiles/` | one directory per processor profile — its dossier, pinned sources, and decisions |
-| `evidence/` | bounded retained inputs and finite capture artifacts; [index](evidence/README.md) |
-| `schemas/` · `examples/` | starter data contracts and their synthetic, explicitly planned fixtures |
+| `evidence/` | case declarations and outcome records; captures stay local; [index](evidence/README.md) |
+| `schemas/` · `examples/` | starter data contracts and their synthetic, planned fixtures |
 | `docs/tasks/` · [`docs/TASK_TREE.md`](docs/TASK_TREE.md) | task-trees — every change is owned by a leaf **before** it is made |
 | [`docs/decisions/`](docs/decisions/) | durable cross-cutting decisions and facts (memory layer C) |
 | [`docs/models/`](docs/models/) | one mdBook per modelled unit — its materials bill and the route from documents to model |
@@ -43,7 +44,7 @@ execute and validate them against.
 
 | Command | Does |
 | --- | --- |
-| `make vendor` | populate the on-volume dependency store (`.cargo/config.toml` routes every cargo run there) |
+| `make vendor` | populate the on-volume dependency store (`.cargo/config.toml` routes cargo there) |
 | `make gate` | doctrine enforcer + synthetic handoff tests |
 | `make check` | `cargo fmt --check` + `clippy -D warnings` + `cargo test --all` |
 | `make book` | generated pages, then the mdBook and API reference |
@@ -51,7 +52,7 @@ execute and validate them against.
 | `cargo xtask <target>` | the same Makefile target through the Rust front door (`XTASK`) |
 | `cargo xtask focused` | the focused check set every unit runs before its gated commit; never commits |
 | `cargo xtask commit-unit <dir>` | land a unit: that set, the gated commit, the message emptied, scratch swept |
-| `cargo xtask build-bench` | build the bench's wasm module (`make bench` runs it through its shim) |
+| `cargo xtask build-bench` | build the bench's wasm module (`make bench` runs it) |
 
 ## How this repository works
 
@@ -67,9 +68,8 @@ execute and validate them against.
   Finite testing is tested evidence, never universal proof, and a reference that shares an
   ancestor is not a second opinion — [`docs/EVIDENCE_AND_GATES.md`](docs/EVIDENCE_AND_GATES.md).
 
-This landing page is governed by [`README_POLICY.md`](README_POLICY.md) and mechanically
-capped on **both** line and byte count. Route changing detail to its canonical home above
-rather than growing this file.
+This landing page is governed by [`README_POLICY.md`](README_POLICY.md), capped in lines and
+bytes. Route changing detail to its canonical home above rather than growing this file.
 
 ## License
 

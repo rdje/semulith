@@ -63,3 +63,9 @@ Point 4 applied to a frozen control fixture (ruling 5, `decision_doctrine-contro
 - **The fixture stays frozen.** Its file is never edited, and its id, case, requirement, obligations, authority and limitations are judged as written.
 - **Its pins follow the mirror's own bytes.** The mirror builds its case's capture from tracked sources: the case's declaration for the program and step count, the frozen record for the binding. It re-pins the record's measured and receipt pins to that capture, as it has re-pinned the policy pin since a49-1.
 - **The real captures stay judged where they are the subject.** The probe's real-tree arm judges each measured record that is present. Where one is absent and its outcome record lists it, the arm skips it and names it.
+
+## Addendum (2026-11-25, `GEN-UNTRACK.3` e2, `SEMULITH-GU-0031`): the captures leave tracking
+
+Point 1 is done. The 951 files left the index by `git rm --cached`, and each stayed on this volume byte for byte (951
+digests compared before and after). Git now tracks 89 files under `evidence/`: each case's `case.sexp` and
+`outcome.sexp`, and the index. Point 6's remedy gets the tree `CAPTURE-REPLAY`, proposed with a brief first, opened by the next unit.

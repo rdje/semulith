@@ -154,7 +154,8 @@ $ python3 -B scripts/retain_div_capture.py --case rv64gc-sv39-v2 --declaration-c
 A record therefore closes its case, so it is written last. Once the case's run, configuration
 effect and page-table comparison are on disk, `python3 -B scripts/case_outcome.py --write --case
 <id>` writes the record once, in the same unit. The 23rd file per case means the evidence family's
-cap of 1101 files now holds 47 cases, not 50. Slice e re-derives that cap.
+cap of 1101 files now holds 47 cases, not 50. Since slice e2 that cap bounds the local store, and the
+part Git tracks has its own, smaller bound (below).
 
 ## A clone without the captured bytes
 
@@ -506,7 +507,33 @@ check passed. Editing that new shard afterwards was refused as a changed row. Th
 `GEN-UNTRACK.4`: all 33 of its generated files are untracked, and each is either written by
 `make generated` or derived by the gate.
 
-What is not done yet: the capture bytes (`GEN-UNTRACK.3` slice e), next.
+### The captures leave tracking
+
+Slice e2 removed the 951 capture files from the index. It ran `git rm --cached` on each path, so every
+file stayed where it was, ignored, on this volume. A digest of each file before and after showed all
+951 byte-identical. Under `evidence/`, Git now tracks each case's declaration and outcome record, and
+this index: 89 files, 1,068,047 bytes.
+
+```text
+$ git ls-files evidence | wc -l
+89
+$ git check-ignore -v evidence/rv64gc-sv39-v2/baseline.trace
+.gitignore:51:/evidence/*/*	evidence/rv64gc-sv39-v2/baseline.trace
+GENERATED-UNTRACKED: ok (71 generated path(s) still tracked, each owned by one of 25 ledger row(s); …)
+```
+
+The evidence family now has two bounds, because it is two populations:
+
+| Population | Where | Bound | Enforced by |
+| --- | --- | --- | --- |
+| tracked: `case.sexp`, `outcome.sexp`, the index | Git | 95 files, 6 MiB, 64 KiB a member | the routes registry |
+| local store: all 23 slots of each case | the capturing host's disk | 1101 files, 660 MiB, 4 MiB a member | the input probe |
+
+Both hold 47 cases. The next window that adds cases re-derives both.
+
+The captures still cannot be replayed on another host. Their observations came from live runs of a
+pinned macOS simulator, and they are not byte-reproducible. Making them replayable is the structural
+fix the decision names, and it gets its own tree, `CAPTURE-REPLAY`, which starts with a brief.
 
 ## What changes for a reader
 
@@ -519,7 +546,7 @@ What is not done yet: the capture bytes (`GEN-UNTRACK.3` slice e), next.
   So version 1's 42 case credits were verified on the host that captured them, and a fresh clone
   verifies their outcome records and declarations, not their captures
   (`decision_captured-evidence-stays-local.md`). Captures that CI can replay are the long-term
-  remedy, planned as a tree of its own.
+  remedy, the tree `CAPTURE-REPLAY`.
 - **The books.** Generated pages are built by `make book` before mdBook runs, so the published
   book reads the same.
 - **The crates.** Generated modules are produced at build time from tracked inputs

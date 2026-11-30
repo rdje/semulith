@@ -37,7 +37,8 @@ GUESTS = "profiles/rv64gc-lab-v0/guests"
 OVERRIDE = "profiles/rv64gc-lab-v0/reference/sail-rv64gc-lab-v0.override.sexp"
 INPUT_BYTES = 65536
 FAMILY_FILES = 1101  # fifty cases of 22 slots each and the index: the tenth re-derivation, the window's peak (P4-SYSTEM.14 a49-1);
-# 47 cases since each gained its outcome record, a 23rd slot (GEN-UNTRACK.3 a), until GEN-UNTRACK.3 e re-derives the family
+# 47 cases since each gained its outcome record, a 23rd slot (GEN-UNTRACK.3 a). The local store's bound: since GEN-UNTRACK.3 e2
+# Git tracks two slots a case, which the routes registry bounds (decision_evidence-family-two-cases.md, its last addendum)
 FAMILY_BYTES = 660 * 1024 * 1024  # fifty cases at most 691,408,896 B with the index
 # The three cases the per-case controls read for their own reference configuration (P4-SYSTEM.14 a49-1).
 CSR_SET, ZICNTR, SSTC = "rv64gc-csr-set-v4", "rv64gc-zicntr-v4", "rv64gc-sstc-v3"
