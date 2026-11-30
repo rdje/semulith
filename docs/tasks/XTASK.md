@@ -581,8 +581,8 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   rustdocs once shared a line (`green.r2-book.report`); it now writes one, and `green2` is the clean rerun.
 
 - ID: `XTASK.24` — **API-DOCS reads any failed `cargo doc` as a link or HTML defect**
-  Status: `pending` (opened `2026-11-30` by `XTASK.23`'s controls, `SEMULITH-XTASK-0106`; maintenance, counted as neither a
-  feature nor an XTASK turn; next)
+  Status: `done` (`2026-11-30`, `SEMULITH-XTASK-0107`; opened `2026-11-30` by `XTASK.23`'s controls, `SEMULITH-XTASK-0106`;
+  maintenance, counted as neither a feature nor an XTASK turn)
   Defect: `run` takes every non-zero `cargo doc` to `API-DOCS: FAIL — the workspace's rustdoc carries link or HTML
   defects`, rc=1, and lists the denied lints it finds. A build that fails for another cause lists nothing, so the
   verdict names a defect that does not exist and hides the one that does.
@@ -595,14 +595,21 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   Fix: a failure whose output names no denied lint is REFUSED (rc=2) with the tail of cargo's own output; the arm checks
   the verdict through `run`'s path.
 
+  Result (`2026-11-30`, `SEMULITH-XTASK-0107`, evidence `target/xtask/xt0107`): `failure` classifies a failed build. It
+  is a defect when the output names a lint `LINTS` denies, as rustdoc prints it (the constant's names, `_` read as
+  `-`), and otherwise `API-DOCS: REFUSED — cargo doc failed (rc=N) without naming a denied lint`, with cargo's last 12
+  lines, rc=2. The reproduction now reads `Not a directory (os error 20)`, rc=2 (`after.out`; `before.out` the old FAIL).
+  Two arms judge the verdict, through `verdict`, the self-test's mirror of `run`'s branch: the source that does not parse
+  and a target path that is a regular file, each refused. The two noisy arms now judge it too, expecting 1 where they
+  read cargo's 101.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `XTASK.24` | `pending` | API-DOCS reads any failed `cargo doc` as a link or HTML defect; found by `XTASK.23`'s controls, next |
-| 2 | `XTASK.13` | `active` | ruling 5's rule for the eleven fragile doctrines, one slice each, between feature units: slices a (DEF-GEN), b1 (GUEST-GEN's census and surgical arms), b2 (its mirror and parcel-count arms) b3 (its parcel author probe), b4 (the author probes' owned corpus, and the real-run step) and b5 (their other corpus reads), b6 (the rest of its self-test: GUEST-GEN whole), c (BOOK-INDEX), d (BOARD-GEN), e (PLATFORM-GEN), f (MATERIALS-BILL), g (EXERCISE-COVERAGE), h (CONTRACT-FREEZE), i (RECORD-SCHEMA) and j (UNIT-BOOKS) done; PROFILE-CONSISTENCY's probes: k (`probe_experiment_graph.py`) and l (`probe_retained_sail_identity.py`) done 2026-11-14; m done 2026-11-15 (`SEMULITH-XTASK-0100`: the policy review's blocked finding names the method's reason); n done 2026-11-16 (`SEMULITH-XTASK-0101`: `probe_div_capture_retention.py` builds its runtime from a frozen copy); next, `probe_div_command.py`, whose helper still reaches the live tree for n, then the probes case by case, after five feature units |
-| 3 | `XTASK.17` | `pending` | the ledger probe runs by hand; at the push boundary it would run every time |
-| 4 | `XTASK.20` | `pending` | a seam whose target is not singular reads RED in normal mode; 12 probes check it with an assert |
+| 1 | `XTASK.13` | `active` | ruling 5's rule for the eleven fragile doctrines, one slice each, between feature units: slices a (DEF-GEN), b1 (GUEST-GEN's census and surgical arms), b2 (its mirror and parcel-count arms) b3 (its parcel author probe), b4 (the author probes' owned corpus, and the real-run step) and b5 (their other corpus reads), b6 (the rest of its self-test: GUEST-GEN whole), c (BOOK-INDEX), d (BOARD-GEN), e (PLATFORM-GEN), f (MATERIALS-BILL), g (EXERCISE-COVERAGE), h (CONTRACT-FREEZE), i (RECORD-SCHEMA) and j (UNIT-BOOKS) done; PROFILE-CONSISTENCY's probes: k (`probe_experiment_graph.py`) and l (`probe_retained_sail_identity.py`) done 2026-11-14; m done 2026-11-15 (`SEMULITH-XTASK-0100`: the policy review's blocked finding names the method's reason); n done 2026-11-16 (`SEMULITH-XTASK-0101`: `probe_div_capture_retention.py` builds its runtime from a frozen copy); next, `probe_div_command.py`, whose helper still reaches the live tree for n, then the probes case by case, after five feature units |
+| 2 | `XTASK.17` | `pending` | the ledger probe runs by hand; at the push boundary it would run every time |
+| 3 | `XTASK.20` | `pending` | a seam whose target is not singular reads RED in normal mode; 12 probes check it with an assert |
 
 ## Decisions
 
@@ -644,6 +651,22 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 
 - None. (`XTASK.5`'s blocker of 2026-10-24 — the pinned `gate_report.py` reading `check-examples` in the CLI source —
   was resolved by decision on 2026-10-26: the command stays in the CLI; see the leaf.)
+
+## Acceptance Checklist (leaf XTASK.24)
+
+- [x] **REPRODUCE / ISSUE** — at `021601c8`, `CARGO_TARGET_DIR=<a regular file> target/debug/xtask check-rustdoc` → `API-DOCS:
+  FAIL — the workspace's rustdoc carries link or HTML defects`, no listed line, rc=1 (`before.out`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `run`'s `if rc != 0` branch took every failure to FAIL; the cause, `cargo doc` alone:
+  `failed to create directory … Not a directory (os error 20)` (`../xt0106/misreport-cause.out`).
+- [x] **FIX** — `Failure` and `failure` in `xtask/src/check_rustdoc.rs`; `run` refuses `Failure::Other` with cargo's tail.
+- [x] **ADDRESSED (verified)** — the reproduction → `API-DOCS: REFUSED — cargo doc failed (rc=101) without naming a denied
+  lint`, then `Not a directory (os error 20)`, rc=2 (`after.out`); the real tree `bash scripts/check_rustdoc.sh` rc=0, its
+  `API-DOCS: ok (5 crate(s) documented; …)` line unchanged.
+- [x] **NO REGRESSION** — `cargo xtask check-rustdoc --self-test` → `18 pass / 0 fail`; with every failure read as a defect in
+  a disposable target `16 pass / 2 fail`, rc=1, both refusal arms missed by name, the source restored by `cmp`; `cargo test
+  -p xtask` `37 passed`; clippy `-D warnings` rc=0.
+- [x] **LOCKSTEP** — `docs/doctrines/evidence.md`, the book's API-reference page, `LIVE_STATUS.md` (re-derived),
+  `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf XTASK.23)
 
@@ -702,6 +725,7 @@ Slices a to n: [retained verbatim](archive/XTASK-13.md#acceptance-checklist-xtas
 
 ## Changelog
 
+- `2026-11-30`: XTASK.24 done — a `cargo doc` failure that names no denied lint is refused with cargo's last lines, rc=2, never listed as a link defect; two arms hold it (18).
 - `2026-11-30`: XTASK.23 done — every documentation starts from an empty output (`cargo clean --doc`): the chain's order holds the index at 1,260 KiB and each rustdoc under 190 MiB; a sixteenth arm holds it. XTASK.24 opened: a non-lint `cargo doc` failure is misread as a link defect.
 - `2026-11-30`: XTASK.23 brief done — the peak is the output's: every rustdoc merges the accumulated search index (104 MB; `xtask` 7,158 MiB footprint into it, 153 MiB into an empty one), and the flags toggle re-documents twice a chain; the fix starts each documentation from an empty output. Closed checklists to archive part 13.
 - `2026-11-16`: XTASK.13 slice n done — `probe_div_capture_retention.py` builds its runtime from a frozen copy (50 files); its own live reads gone, the rest owned by `probe_div_command.py`'s slice.

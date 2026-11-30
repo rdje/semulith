@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-XTASK-0107 (leaf XTASK.24) — API-DOCS refuses a failed build that names no denied lint, rather than listing a defect
+
+Every failed `cargo doc` used to be announced as a link or HTML defect. An unusable target directory therefore read as one, with an empty listing, rc=1. A failure now counts as a defect only when its output names one of the lints the check denies, read from the same constant the build passes; any other failure is refused, rc=2, with cargo's last 12 lines (`Not a directory (os error 20)` for the reproduction). Two new self-test arms hold this, and the two noisy arms now judge the verdict as well: 18 pass; with every failure read as a defect, both new arms miss by name.
+
 ## SEMULITH-XTASK-0106 (leaf XTASK.23) — every documentation starts from an empty output, so no rustdoc reads a grown index
 
 API-DOCS and `make book` run `cargo clean --doc` before `cargo doc`. In the chain's order, three times at cargo's default parallelism, the search index stays at 1,260 KiB and no rustdoc exceeds 188 MiB. Before the change it grew to 2,124 KiB over three chains with no Rust change, and a grown index had cost 7,158 MiB per rustdoc. A sixteenth self-test arm plants a file in the previous output and requires it gone; with the reset removed it misses by name. An output that cannot be removed is refused, rc=2. The controls exposed XTASK.24, opened: a `cargo doc` failure the lints did not cause is reported as a link defect with an empty listing. Knowledge card: `a-reused-rustdoc-output-only-grows.md`.

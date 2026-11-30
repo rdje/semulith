@@ -16,7 +16,9 @@ next to these pages (`decision_rust-native-tooling.md`, tree `RUSTDOC`):
 The `API-DOCS` doctrine builds the reference on every commit and refuses a broken intra-doc link, a
 public doc linking a private item, or an unclosed HTML tag, naming file, line and lint. A defect is
 fixed in the doc comment, or in the generator that writes it, never by allowing the lint; it fired on
-20 such defects before it was registered. The book's own link check builds the reference fresh with
+20 such defects before it was registered. A build that fails for any other reason, such as a target
+directory that cannot be created, is refused with cargo's own last lines instead of being reported as a
+link defect it is not (`XTASK.24`). The book's own link check builds the reference fresh with
 the books and verifies that every link from these pages into it lands on a real page; the reference's
 internal links are rustdoc's, held by `API-DOCS`.
 

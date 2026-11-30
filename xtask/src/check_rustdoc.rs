@@ -49,14 +49,27 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
         }
     };
     if rc != 0 {
-        eprintln!(
-            "API-DOCS: FAIL — the workspace's rustdoc carries link or HTML defects (decision_rust-native-tooling):"
-        );
-        for line in defects(&out) {
-            eprintln!("{line}");
-        }
-        eprintln!("  Fix the doc comment (or its generator) — never allow the lint.");
-        return ExitCode::from(1);
+        return match failure(&out) {
+            Failure::Defects(lines) => {
+                eprintln!(
+                    "API-DOCS: FAIL — the workspace's rustdoc carries link or HTML defects (decision_rust-native-tooling):"
+                );
+                for line in lines {
+                    eprintln!("{line}");
+                }
+                eprintln!("  Fix the doc comment (or its generator) — never allow the lint.");
+                ExitCode::from(1)
+            }
+            Failure::Other(lines) => {
+                eprintln!(
+                    "API-DOCS: REFUSED — cargo doc failed (rc={rc}) without naming a denied lint; its last lines:"
+                );
+                for line in lines {
+                    eprintln!("  {line}");
+                }
+                ExitCode::from(2)
+            }
+        };
     }
     // Count crates from the workspace's crate directories, not from cargo's "Documenting" lines: every crate
     // documents afresh into the emptied output, so the warnings the ratchet counts are this run's own.
@@ -132,6 +145,38 @@ fn crate_dirs(root: &Path) -> Vec<String> {
         .filter(|name| !name.starts_with('.'))
         .collect();
     locale_sorted(names)
+}
+
+/// What a failed `cargo doc` was.
+enum Failure {
+    /// The output names a denied lint: a defect in the docs, one line per denied diagnostic.
+    Defects(Vec<String>),
+    /// It names none: the docs did not cause it (an unusable target directory, a source that does not parse), so
+    /// it is refused with the last lines of cargo's own output rather than listed as a defect it is not.
+    Other(Vec<String>),
+}
+
+/// How many of cargo's last lines a refused build shows.
+const TAIL: usize = 12;
+
+/// Classifies a failed `cargo doc` by its output (`XTASK.24`): a defect when it names one of the lints `LINTS`
+/// denies, as rustdoc prints them (`rustdoc::broken-intra-doc-links`), and otherwise another failure. Before, every
+/// failure was announced as a link or HTML defect, so an unusable target directory read as one with an empty listing.
+fn failure(out: &str) -> Failure {
+    let named = LINTS
+        .split_whitespace()
+        .filter(|word| word.starts_with("rustdoc::"))
+        .any(|lint| out.contains(&lint.replace('_', "-")));
+    if named {
+        return Failure::Defects(defects(out));
+    }
+    let lines: Vec<&str> = out.lines().filter(|line| !line.trim().is_empty()).collect();
+    Failure::Other(
+        lines[lines.len().saturating_sub(TAIL)..]
+            .iter()
+            .map(|line| (*line).to_owned())
+            .collect(),
+    )
 }
 
 /// One line per denied diagnostic (an `error:` other than "could not document"): its location, then its
@@ -374,7 +419,7 @@ fn doc_crate(dir: &Path, flags: &str, inherited: &[(&str, &str)]) -> (i32, Strin
     combined(&mut command)
 }
 
-/// The sixteen arms. Returns whether every arm held.
+/// The eighteen arms. Returns whether every arm held.
 fn self_test(root: &Path, verbose: bool) -> bool {
     let mut tally = Tally {
         pass: 0,
@@ -446,11 +491,48 @@ fn self_test(root: &Path, verbose: bool) -> bool {
         0,
         "-",
     );
+    // A build as `run` judges it (XTASK.24): 0 when it passed; 1 and the listing when it failed naming a denied lint;
+    // 2 and the last lines of cargo's output when it failed otherwise.
+    let verdict = |(rc, out): (i32, String)| {
+        if rc == 0 {
+            return (0, out);
+        }
+        match failure(&out) {
+            Failure::Defects(lines) => (1, lines.join("\n")),
+            Failure::Other(lines) => (2, lines.join("\n")),
+        }
+    };
+    let syntax = built("syntax", "probe-syntax", "pub fn broken( {", LINTS, &[]);
     tally.arm(
         "REFUSE a failure with an unrelated cause is not read as a link defect",
-        &built("syntax", "probe-syntax", "pub fn broken( {", LINTS, &[]),
+        &syntax,
         101,
         "!rustdoc::",
+    );
+    tally.arm(
+        "REFUSE a build that fails naming no denied lint is refused, never listed as a defect",
+        &verdict(syntax),
+        2,
+        "could not document",
+    );
+    // The defect XTASK.24 reproduced: a target directory that cannot be created read as a link defect, listing nothing.
+    let blocked = t.join("blocked");
+    let unusable = make_crate(&blocked, "probe-blocked", "//! Blocked.")
+        .and_then(|()| {
+            fs::write(
+                blocked.join(".wt"),
+                "a file where the target directory goes",
+            )
+        })
+        .map_or_else(
+            |error| (-1, format!("cannot write the scratch crate: {error}")),
+            |()| doc_crate(&blocked, LINTS, &[]),
+        );
+    tally.arm(
+        "REFUSE an unusable target directory is refused with cargo's cause, never read as a link defect",
+        &verdict(unusable),
+        2,
+        "Not a directory",
     );
     tally.arm(
         "GREEN an inherited RUSTDOCFLAGS does not leak into the verdict",
@@ -475,17 +557,17 @@ fn self_test(root: &Path, verbose: bool) -> bool {
         &format!("{LINTS} -W missing_docs"),
         &[],
     );
-    let listed = (rc, defects(&out).join("\n"));
+    let listed = verdict((rc, out));
     tally.arm(
         "RED the build fails and the listing names the denied link, not the 80 warnings",
         &listed,
-        101,
+        1,
         "unresolved link to `nowhere`",
     );
     tally.arm(
         "RED the failure listing carries no warning line",
         &listed,
-        101,
+        1,
         "!missing documentation",
     );
     // The ratchet, on a two-crate workspace laid out as crates/<dir>/: one crate with two undocumented
