@@ -818,17 +818,17 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   none is tracked. promotion: declined (the sharder's docstring and the decision amendment carry it).
 
 - ID: `GEN-UNTRACK.5` — **the generated Rust modules leave tracking and are regenerated before the build**
-  Status: `active` (brief done `2026-11-30`, `SEMULITH-GU-0032`; slice e1 next. The title said "generated at build time";
-  the brief chose a regeneration step before the build, so it now says that.)
+  Status: `active` (brief done `2026-11-30`, `SEMULITH-GU-0032`; e1 done `2026-11-30`, `SEMULITH-GU-0033`; e2 next. The title
+  said "generated at build time"; the brief chose a regeneration step before the build, so it now says that.)
   Goal: `definition.rs`, `definition_rv64gc.rs`, `state.rs`, `state_rv64gc.rs`, `guests.rs`,
   `guests_rv64gc.rs`, the FP vectors and fixtures and the M vectors stop being tracked; the crates
   build them from tracked inputs (brief first: a build script, or a generation step under the
   already-ignored `generated/`).
 
   Brief result (`2026-11-30`, `SEMULITH-GU-0032`, evidence `target/gen-untrack/gu0032`):
-  - The nine files come from seven invocations of five Python generators, with the arguments the doctrine drivers pass
+  - The nine files come from eight invocations of five Python generators, with the arguments the doctrine drivers pass
     (`measure.py`). Written into scratch outputs, each is byte-identical to the tracked file under Python 3.14 (twice),
-    3.12 and 3.11 (`measure.txt`). The seven take 1.17 s in all on 3.14, the largest 0.70 s, and read 1 to 448
+    3.12 and 3.11 (`measure.txt`). The eight take 1.17 s in all on 3.14, the largest 0.70 s, and read 1 to 448
     repository files each (an audit hook, `measure.json`); the tracked files were never written.
   - 26 lines in 13 files outside the generators and their doctrines name the paths (`readers.txt`):
     `snapshot_rv64gc.rs` `include_str!`s four modules, `floating.rs` the FP fixtures across crates, and the portability
@@ -842,12 +842,37 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   `include_str!`s, the readers and the evidence pins would change (gate records rewritten), and every cargo build would
   need Python. Also rejected for this leaf: a Rust port of the generators. That is the Rust-native shape for later, but it
   is a port of 2,855 generator lines plus their modules beside working, gated Python.
-  Plan: e1, the regeneration step covers the seven invocations, `rust.yml` and `portability.yml` run it before cargo, and
+  Plan: e1, the regeneration step covers the eight invocations, `rust.yml` and `portability.yml` run it before cargo, and
   each crate's build script refuses a missing generated file by naming that step, where rustc would suggest creating the
   file by hand; the files are still tracked, so the step is proved equal on the real tree. e2, `git rm --cached` the
   nine, their nine ledger rows go, and a fresh clone of the staged tree runs the step, builds, tests and runs the gate.
   Containment first: the closed checklists of `.1` to `.4` moved verbatim to `archive/GEN-UNTRACK-1.md` (124,546 to
   85,837 B; `move.log`).
+  Correction (`SEMULITH-GU-0033`): the brief first said seven invocations; there are eight (definition, state and guests
+  twice each, then the FP and M vectors), as `measure.py`'s eight jobs and its 1.17 s total show. The leaf now says eight;
+  the brief's commit message and changelog entry keep the old number.
+
+  Slice e1 (`2026-11-30`, `SEMULITH-GU-0033`, evidence `target/gen-untrack/gu0033`): `scripts/regenerate_sources.py` (`make
+  sources`) runs the eight invocations with the drivers' arguments. Every generator writes into scratch under `target/tmp`,
+  a file is installed by rename only when missing or stale, and nothing is installed unless every invocation succeeded.
+  The first version wrote each file unconditionally: on the real tree all nine came back byte for byte but with new
+  modification times (`run-real.txt`). That would make cargo recompile both crates after every run, and `make check` is to
+  run the step first. Its controls also showed that a failure left earlier invocations installed beside the failing one,
+  and `gen_definition.py` pins the state descriptor by digest, so half an update could pair a fresh pin with a stale
+  module. In a scratch clone (`controls.sh`, `controls.txt`): all current, `0 file(s) written, 9 already current` with
+  mtimes kept; one file removed, then one made stale, `1 file(s) written` and no tracked file changed; an unparseable state
+  descriptor, rc=1, `nothing installed`, mtimes kept. Each crate's `build.rs` refuses a missing generated file by naming
+  `make sources`. Before, rustc's help said to create the file by hand (`before.log`); after, rc=101 with the step for either
+  crate, and rc=0 when nothing is missing (`guard.sh`, `guard.txt`). `rust.yml` and both compiling jobs of `portability.yml`
+  run `make sources` first. `make sources` is a target of its own, not yet a prerequisite. While the nine are tracked, a
+  target that refreshed them would update the working copies the generator doctrines judge and hide a stale tracked one;
+  e2 adds the prerequisites as it untracks. Every input the generators read is tracked (`inputs-tracked.txt`: 561 files,
+  of them six byte-code caches of tracked modules), and none reads another's output.
+  Found for e2: `gate_report.py` judges each `covers` row with `_covered_digest`, which hashes only what `git ls-files`
+  lists (`_tracked`). The two `gate.sexp` records cover `guests.rs` and `guests_rv64gc.rs`, so untracked, those recorded
+  runs would read as moved. e2 counts the regenerated sources as held. `gate_report.py` is a pinned input of the retained
+  case `rv64gc-signed-div-truncation-v2`; its pin already differs from the live file (17 commits since the capture),
+  and `review_div_policy.py` reads `satisfied — 11 of 11 legs`, so the change is judged as before.
 
 - ID: `GEN-UNTRACK.6` — **the board and platform outputs leave tracking**
   Status: `pending`
@@ -886,7 +911,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.5` | `active` | brief done: the nine stay at their paths, ignored, regenerated by one step before the build; e1 next |
+| 1 | `GEN-UNTRACK.5` | `active` | e1 done: `make sources` writes the nine, the build scripts name it, CI runs it; e2 next, untracking them |
 
 ## Decisions
 
@@ -904,12 +929,30 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 - None.
 
+## Acceptance Checklist (leaf GEN-UNTRACK.5 slice e1)
+
+- [x] **REPRODUCE / ISSUE** — at `f64b44ad`, `cargo check -p semulith-core` with `state_rv64gc.rs` removed → `error[E0583]: file
+  not found for module` and rustc's help to create the file, rc=101 (`before.log`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — the nine reach a build only because they are tracked: `grep -c` of a generation step in
+  `rust.yml` at `f64b44ad` → 0; `git ls-tree` of the crates' `build.rs` → 0 files.
+- [x] **FIX** — `scripts/regenerate_sources.py`, `make sources`, both crates' `build.rs`, the step in `rust.yml` and
+  `portability.yml`.
+- [x] **ADDRESSED (verified)** — `python3 -B scripts/regenerate_sources.py` on the real tree rc=0, `git status` clean for the
+  nine; `bash target/gen-untrack/gu0033/controls.sh` → rc=0 `0 file(s) written, 9 already current`, rc=0 `1 file(s)
+  written` twice with 0 tracked files changed, rc=1 `nothing installed`; `guard.sh` → rc=101 twice naming `make sources`,
+  rc=0 with nothing missing.
+- [x] **NO REGRESSION** — `cargo fmt --all -- --check` rc=0; `cargo clippy -p semulith-core -p semulith-verify --all-targets
+  --all-features -- -D warnings` rc=0; Ruby's YAML parses both workflows (rc=0); the gate at the commit.
+- [x] **LOCKSTEP** — the book's generated-artifacts page, the toolbox row, `docs/TASK_TREE.md`, MEMORY, CHANGELOG; the
+  brief's count corrected.
+
 ## Acceptance Checklists (leaves GEN-UNTRACK.1 to GEN-UNTRACK.4)
 
 [Retained verbatim](archive/GEN-UNTRACK-1.md#acceptance-checklists-gen-untrack-1-to-4).
 
 ## Changelog
 
+- `2026-11-30`: GEN-UNTRACK.5 slice e1 done — `make sources` writes the nine generated files whole or not at all, touching only stale ones; the crates' build scripts name it when one is missing; CI runs it. The brief's count corrected: eight invocations.
 - `2026-11-30`: GEN-UNTRACK.5 brief done — the nine generated Rust and data files regenerate byte-identically under Python 3.11 to 3.14 in 1.17 s; 13 files and 9 evidence pins name their paths, so they stay in place, ignored, regenerated by one step before the build. Closed checklists of .1 to .4 to archive part 1.
 - `2026-11-23`: tree created on the director's rule of 2026-11-18; census 1,188 generated of 3,312
   tracked files. `.1` done (`SEMULITH-GU-0001`): the rule adopted, 1,055 paths declared and owned. `.2` done

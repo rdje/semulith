@@ -29,6 +29,8 @@ jobs:
         run: rustup toolchain install 1.95.0 --profile minimal --no-self-update
       - name: Vendor the dependency store (on-volume — .cargo/config.toml routes cargo there)
         run: make vendor
+      - name: Write the crates' generated sources (GEN-UNTRACK.5; python3 only, from tracked inputs)
+        run: make sources
       - name: The native leg + the digest manifest
         run: bash scripts/check_portability.sh --profile ${{ matrix.unit }} --leg native --emit-manifest manifest.txt
       - uses: actions/upload-artifact@v4
@@ -52,6 +54,8 @@ jobs:
           echo "CARGO_HOME=$GITHUB_WORKSPACE/.app-data/cargo-home" >> "$GITHUB_ENV"
           echo "RUSTUP_HOME=$GITHUB_WORKSPACE/.app-data/rustup" >> "$GITHUB_ENV"
           echo "TMPDIR=$GITHUB_WORKSPACE/target/ci-tmp" >> "$GITHUB_ENV"
+      - name: Write the crates' generated sources (GEN-UNTRACK.5; python3 only, from tracked inputs)
+        run: make sources
       - name: Verify the cold single-leg controls before provisioning Miri
         run: bash scripts/check_portability.sh --self-test
       - name: The pinned nightly + Miri + the big-endian target

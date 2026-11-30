@@ -19,6 +19,8 @@ jobs:
         run: rustup toolchain install 1.95.0 --profile minimal --component rustfmt,clippy --no-self-update
       - name: Vendor the dependency store (on-volume — .cargo/config.toml routes cargo there)
         run: make vendor
+      - name: Write the crates' generated sources (GEN-UNTRACK.5; python3 only, from tracked inputs)
+        run: make sources
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy (deny warnings)

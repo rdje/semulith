@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0033 (leaf GEN-UNTRACK.5 slice e1) — `make sources` writes the crates' generated files, and a build without them names it
+
+`scripts/regenerate_sources.py` runs the eight generator invocations into scratch. It installs a file only when the file is missing or stale, and installs nothing unless every invocation succeeded, so a run that changes nothing leaves every modification time and cargo's cache alone. Each crate's build script refuses a missing generated file by naming the step; until now rustc suggested creating the file by hand. `rust.yml` and `portability.yml` run the step before compiling. It is a separate target for now: e2 untracks the nine files and makes `check`, `test`, the gate and `generated` run it first. This corrects the brief's count: eight invocations, not seven.
+
 ## SEMULITH-GU-0032 (leaf GEN-UNTRACK.5, brief) — the generated Rust modules stay where they are, ignored, and one step regenerates them
 
 The nine tracked files (six Rust modules and three data tables) come from seven invocations of five Python generators. Written into scratch outputs, each is byte-identical to the tracked file under Python 3.14, 3.12 and 3.11; the seven take 1.17 s together. Thirteen files and nine evidence pins in three records name the paths, so a build script writing into `OUT_DIR` would move all of them, and a Rust port of the generators is too large for this leaf. Slice e1 adds the step to the two CI workflows that compile without one, and a build script that names the step when a file is missing; e2 untracks the nine. The closed checklists of .1 to .4 move to archive part 1.

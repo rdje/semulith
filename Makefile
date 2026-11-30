@@ -1,7 +1,7 @@
 # Makefile — standard commands. `make gate` = doctrines + synthetic handoff tests; `make check` = Rust.
 SHELL := /usr/bin/env bash
 
-.PHONY: help vendor gate check ci fmt clippy test generated book bench smoke-bench hooks bootstrap update-scaffold
+.PHONY: help vendor gate check ci fmt clippy test sources generated book bench smoke-bench hooks bootstrap update-scaffold
 
 help:
 	@echo "make vendor          - populate the on-volume dependency store (.app-data/vendor; .cargo/config.toml)"
@@ -10,6 +10,7 @@ help:
 	@echo "make fmt             - cargo fmt --all"
 	@echo "make clippy          - cargo clippy --all-targets -- -D warnings"
 	@echo "make test            - cargo test --all"
+	@echo "make sources         - write the crates' generated sources that are missing or stale (scripts/regenerate_sources.py)"
 	@echo "make generated       - write every generated page (book index, materials, gate reports, knowledge map)"
 	@echo "make book            - build the mdBook (the project book and every model book), after make generated"
 	@echo "make ci              - the NAMED full local suite (runs at the pre-push boundary): check + gate + bench + smoke-bench + book"
@@ -49,6 +50,14 @@ clippy: vendor
 
 test: vendor
 	cargo test --all
+
+# GEN-UNTRACK.5: the nine generated files the crates compile or read, written by their generators from tracked inputs
+# (scripts/regenerate_sources.py --list names each); a file is rewritten only when missing or stale, so cargo rebuilds
+# nothing after a run that changed nothing. Not yet a prerequisite: while the nine are still tracked, regenerating them
+# inside another target would refresh the working copies the generator doctrines judge and hide a stale tracked one.
+# Slice e2 untracks them and makes check, clippy, test, gate, bench and generated depend on it.
+sources:
+	python3 -B scripts/regenerate_sources.py
 
 # GEN-UNTRACK.4: every generated page the repository is to stop tracking, written by its own generator in the order
 # the pages read one another (scripts/regenerate_pages.py --list names each). A fresh clone runs it after

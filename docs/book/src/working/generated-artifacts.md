@@ -535,6 +535,41 @@ The captures still cannot be replayed on another host. Their observations came f
 pinned macOS simulator, and they are not byte-reproducible. Making them replayable is the structural
 fix the decision names, and it gets its own tree, `CAPTURE-REPLAY`, which starts with a brief.
 
+## The crates' generated sources
+
+Nine files the crates compile or read are generated: the decode and state modules of both profiles, their guest
+corpora, the floating-point vectors and fixtures, and the M-extension vectors. Five Python generators write them, in
+eight invocations, from tracked inputs only. The brief (`GEN-UNTRACK.5`) measured each one byte-identical to the
+tracked file under Python 3.11, 3.12 and 3.14, and all eight take about 1.2 s together. Thirteen files and nine
+evidence pins name these paths; `gate.sexp`, for example, pins `guests_rv64gc.rs` by path and digest. So the files stay
+where they are, and one step writes them before the build:
+
+```text
+make sources       # python3 -B scripts/regenerate_sources.py
+python3 -B scripts/regenerate_sources.py --list    # each file and the command that writes it
+```
+
+```text
+$ make sources
+REGENERATE-SOURCES: 8 generator invocation(s) run; 0 file(s) written, 9 already current
+```
+
+Every generator writes into scratch first. If any of them fails, no file changes. A file is replaced only when its
+bytes differ, so a run that changes nothing leaves every modification time alone, and cargo recompiles nothing. A
+checkout that lacks one of the files fails at the crate's build script with the step's name. Without the script,
+rustc's own hint would be to create the file by hand:
+
+```text
+error: failed to run custom build command for `semulith-core v0.1.0 (…)`
+  semulith-core: 1 generated source(s) missing: src/state_rv64gc.rs.
+  Write them from the repository root with `make sources` (python3 -B scripts/regenerate_sources.py); never by hand.
+```
+
+Hosted CI runs `make sources` before every job that compiles the crates. The nine files are still tracked until slice
+e2. That slice untracks them and makes `make check`, `make test`, the gate and `make generated` run the step first.
+Until then nothing regenerates them implicitly: the generator doctrines compare each working copy with its generator,
+so refreshing the copies inside another target would hide a stale tracked one.
+
 ## What changes for a reader
 
 - **Evidence.** The capture bytes stay where they are, ignored, because the credits pin those exact
@@ -549,8 +584,8 @@ fix the decision names, and it gets its own tree, `CAPTURE-REPLAY`, which starts
   remedy, the tree `CAPTURE-REPLAY`.
 - **The books.** Generated pages are built by `make book` before mdBook runs, so the published
   book reads the same.
-- **The crates.** Generated modules are produced at build time from tracked inputs
-  (`GEN-UNTRACK.5` decides how, brief first).
+- **The crates.** Their nine generated files stay at their paths, written by `make sources` before
+  the build (above); a checkout without them fails at the build script, naming the step.
 
 ## History
 
