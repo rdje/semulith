@@ -1,6 +1,7 @@
 # Upstream issue tracker
 
-Defects and feedback this project raises against **other** projects it depends on. One directory
+Defects and feedback this project raises against **other** projects it depends on, and defects in them that
+reach us after someone else raised them (tracked until our own re-run verifies the fix, never filed twice). One directory
 per upstream project; one directory per issue, carrying everything that project needs to reproduce
 and validate the finding without access to this repository.
 
@@ -49,3 +50,4 @@ Silence is what makes something `high`. A crash is recoverable; a plausible wron
 | [`LS-001`](linkedspec/LS-001-multiline-string/REPORT.md) | LinkedSpec | a double-quoted string containing LF is not one string | `high` | `verified` | `SOT-FORMAT.9` |
 | [`LS-002`](linkedspec/LS-002-atom-typing/REPORT.md) | LinkedSpec | quoted and bare atoms are indistinguishable | `medium` | `verified` | — |
 | [`LS-003`](linkedspec/LS-003-guide-papercuts/REPORT.md) | LinkedSpec | three first-consumer papercuts in the integration guide | `low` | `verified` | — |
+| [`RUST-001`](rust-lang/RUST-001-search-index-growth/REPORT.md) | Rust | rustdoc's search index grows on every re-documentation of an unchanged crate | `low` | `fixed-upstream` | — |

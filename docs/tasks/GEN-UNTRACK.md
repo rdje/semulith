@@ -900,7 +900,9 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   Status: `pending`
   Goal: the four history descriptors, the 16 navigation stubs, and the 13 unclassified files
   (among them `profiles/rv64i-lab-v0/baseline.sexp`, the upstream issue evidence and
-  `docs/push-approvals.md`) are each settled as authored or generated, and handled.
+  `docs/push-approvals.md`) are each settled as authored or generated, and handled. It also settles the evidence a
+  `verified` upstream issue carries: `UPSTREAM-INDEX` requires a tracked `(repro …)` capture inside the subtree, and
+  `RUST-001` (`UPSTREAM-TRACK.5`, 2026-11-30) keeps its captured runs untracked until then.
 
 - ID: `GEN-UNTRACK.11` — **the unpublished range is inspected before any push**
   Status: `pending`

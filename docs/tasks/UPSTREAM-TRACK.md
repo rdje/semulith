@@ -3,8 +3,8 @@
 ## Metadata
 
 - Tree ID: `UPSTREAM-TRACK`
-- Status: `done` (4/4 leaves complete `2026-09-29`; `.3` derived the exposure figure and
-  closed the tree)
+- Status: `done` (5/5; reopened and closed `2026-11-30` by `.5`: a second vendor, and an issue raised by someone
+  else; `.1` to `.4` done `2026-09-29`)
 - Roadmap lane: cross-cutting; the discipline spine pointed outward
 - Gate: contributes `UPSTREAM-INDEX` — the indices mirror the issues, checked not trusted
 - Depends on: `docs/upstream/` (created by `SOT-FORMAT.9`)
@@ -149,11 +149,57 @@ is `0`. Nothing checks they agree. That is exactly how `MIRROR-DRIFT` began.
   notes naming the record's pin.
   Commit: `SEMULITH-UT-0055`
 
+- ID: `UPSTREAM-TRACK.5` — **a second vendor: each vendor's index is judged against its own issues; `RUST-001` tracked**
+  Status: `done` (`2026-11-30`, `SEMULITH-UT-0056`)
+  Origin: `XTASK.23` found rustdoc's search index growing on every re-documentation of an unchanged crate. The director
+  asked for an upstream report (`2026-11-30`) "if 100% sure of the defect", professional-grade. Measured on a
+  standalone crate first: it grows on 1.95.0, 1.98.0, 1.99.1 and nightly 2026-09-12, not on 1.90.0. The duplicate
+  search then found it reported by a third party as rust-lang/rust#166236 (2026-11-20) and fixed by #166420 (merged
+  2026-11-24, milestone 1.102.0), so it is not reported again. It is tracked here until our own re-run at a pin
+  carrying the fix earns `verified` (this tree's Goal: a dependency's defect is our work until verified).
+  Defect found on the way: the `UPSTREAM-INDEX` judge checks every issue against `linkedspec/README.md`, the only vendor
+  until now, so a second vendor's issue is demanded there and its own index is never read.
+  Goal: the judge checks each vendor directory's `README.md` against that vendor's issues, and the top index against
+  all; `docs/upstream/rust-lang/RUST-001-search-index-growth/` holds the record, report, reproduction and captured
+  runs, state `fixed-upstream`, severity `low`.
+  Acceptance: the old judge fired RED on the real tracker with `RUST-001` added; GREEN after; self-test arms for a second
+  vendor (green), its missing row, and a vendor index listing another vendor's issue; the LinkedSpec results unchanged.
+  Result (`2026-11-30`, `SEMULITH-UT-0056`, evidence `target/upstream/ut0056` and the scratch investigation
+  `target/upstream/rustdoc-search-index`): the judge builds one index check per vendor directory, scoped to that vendor's
+  issues, plus the top index over all of them. A row for another vendor's issue is an orphan, named as such. With
+  `RUST-001` added, the old judge refused the real tracker with `MISSING ROW VENDOR: docs/upstream/linkedspec/README.md
+  lists no row for RUST-001` (`red-real.txt`); the new one reads `ok (4 issue record(s) mirrored by both indices)`.
+  `RUST-001` holds the record, the report, `repro.sh` and `columns.sh` (rustup and cargo only) and the measured outcomes
+  on five toolchains. The captured runs stay untracked (`target/upstream/ut0056/evidence`), per the director's rule of
+  2026-11-18; `verified` will need the evidence form `GEN-UNTRACK.10` settles for upstream issues.
+  SEAM-INTEGRITY's TMP-LOCALITY refused the scripts' first form, a bare `mktemp -d`; they now take the scratch directory
+  as an argument (`rust001-demo` inside it, refused if present, removed at exit), and their outputs reran
+  byte-identical on 1.90.0, 1.95.0 and 1.99.1 (`rerun/`). The investigation first concluded, on `du`'s 4 KiB blocks, that a single crate does not grow; exact
+  byte counts showed it does. `upstream_exposure.py` printed a record's first event as "reported", which is false for an
+  issue someone else reported first. It now prints "tracked since".
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| — | — | — | the tree is complete (4/4 leaves done): the issue owns its state (`.1`), `verified` earns its evidence (`.2`), age and exposure are derived (`.3`), and the consumer's reply travels in the subtree (`.4`, out of order on director instruction) |
+| — | — | — | the tree is complete (5/5 leaves done): `.5` judges each vendor's index against its own issues and tracks `RUST-001`, raised upstream by someone else, until our re-run verifies the fix |
+
+## Acceptance Checklist (leaf UPSTREAM-TRACK.5)
+
+- [x] **REPRODUCE / ISSUE** — with `RUST-001` added, `bash scripts/check_upstream_index.sh` at `dc945bcf`'s judge → rc=1,
+  `MISSING ROW VENDOR: docs/upstream/linkedspec/README.md lists no row for RUST-001` (`red-real.txt`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — the judge's index loop named one vendor: `grep -c` of `up / "linkedspec" / "README.md"`
+  in `xtask/src/check_upstream_index.rs` at `dc945bcf` → 1, the only vendor index ever read.
+- [x] **FIX** — per-vendor index scopes in the judge; `mk_in`; three arms; `RUST-001`'s subtree, the rust-lang index, the
+  top row; "tracked since" in `upstream_exposure.py`.
+- [x] **ADDRESSED (verified)** — `bash scripts/check_upstream_index.sh` rc=0, `ok (4 issue record(s) mirrored by both
+  indices)`; `cargo xtask check-upstream-index --self-test` → `24 pass / 0 fail`; `repro.sh` on five toolchains: 1.90.0
+  848 B every run, 1.99.1 2836 to 3757 B over 10 runs, fresh 2836 B (`target/upstream/ut0056/evidence/run-*.txt`).
+- [x] **NO REGRESSION** — with the old single-vendor loop in a disposable target the self-test reads `21 pass / 3 fail`,
+  rc=1, exactly the new arms missing, the source restored by `cmp`; `upstream_exposure.py --self-test` → `5 pass / 0
+  fail`, `--open-count` 1; `cargo test -p xtask` `37 passed`; clippy `-D warnings` rc=0.
+- [x] **LOCKSTEP** — `docs/TASK_TREE_CLOSED.md`, `XTASK.23`'s record, the knowledge card, the toolbox row,
+  `LIVE_STATUS.md` (1797 arms, re-derived), MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf UPSTREAM-TRACK.3)
 
@@ -377,6 +423,7 @@ is `0`. Nothing checks they agree. That is exactly how `MIRROR-DRIFT` began.
 
 ## Changelog
 
+- `2026-11-30`: Leaf `.5` done and the tree closes again (5/5): each vendor's index is judged against its own issues; `RUST-001` (rustdoc's search index growth, raised upstream by a third party, fixed for 1.102.0) is tracked until our re-run verifies it.
 - `2026-09-20`: Created on two director instructions that turn out to be one design — a
   self-contained subtree cannot also be indexed by a second source of truth.
 - `2026-09-29`: Leaf `.3` done and **the tree closes** (4/4): age and exposure are derived

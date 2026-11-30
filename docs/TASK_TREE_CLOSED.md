@@ -25,7 +25,7 @@ tree, and an open tree here — or a completed one there — is a breach.
 | [`PUSH-DISCIPLINE`](tasks/PUSH-DISCIPLINE.md) | `done` | — (3/3 leaves complete; the cadence, the named suite at the boundary, and the append-only approval record gated by `PUSH-RECORD`) | repo-local |
 | [`DOC-SHARDING`](tasks/DOC-SHARDING.md) | `done` | — (2/2 leaves complete; both append heads shard into `docs/changelog/` under one frozen manifest) | repo-local |
 | [`PORT-WEB`](tasks/PORT-WEB.md) | `done` | — (1/1 leaves complete; the crate skeleton builds for `wasm32-unknown-unknown` from its first slice, gated by `PORT-WEB`) | repo-local |
-| [`UPSTREAM-TRACK`](tasks/UPSTREAM-TRACK.md) | `done` | — (4/4 leaves complete; age and exposure derived by command, `blocks` gated, the tree closed) | repo-local |
+| [`UPSTREAM-TRACK`](tasks/UPSTREAM-TRACK.md) | `done` | — (5/5 leaves complete; age and exposure derived by command, `blocks` gated; reopened and closed 2026-11-30 for a second vendor and RUST-001) | repo-local |
 | [`BOOK-APPARATUS`](tasks/BOOK-APPARATUS.md) | `done` | — (2/2 leaves complete; the index landed generated + gated by `BOOK-INDEX`, and the first reading-experience audit pass revised 13 of the 29 main-line chapters — the yield was factual drift) | repo-local |
 | [`MEMORY-POINTER`](tasks/MEMORY-POINTER.md) | `done` | — (1/1 leaves complete; MEMORY.md is the §6 next-action pointer per the director's `2026-10-02` ruling — 34/7,031 → 29/1,865) | repo-local |
 | [`MCU-DOCS`](tasks/MCU-DOCS.md) | `done` | — (2/2 leaves complete; the twelve answers reconciled same-day — twelve MCU documents adopted and digest-verified into `.materials/mcu/`) | repo-local |

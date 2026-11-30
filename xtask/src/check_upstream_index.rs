@@ -1,9 +1,10 @@
 //! The `UPSTREAM-INDEX` doctrine's driver, ported from `scripts/check_upstream_index.sh` (`XTASK.6` slice `6ai`), which
 //! is now a shim of `cargo xtask check-upstream-index`.
 //!
-//! Every upstream issue record (`docs/upstream/<vendor>/<id-dir>/issue.sexp`) is the authority its two indices and its
-//! `REPORT.md` mirror: state and severity from the closed vocabularies, a row in both indices and a directory for every
-//! row, a `verified` state earned by a pin, a captured re-run and a consumer note naming that pin, a directory named by
+//! Every upstream issue record (`docs/upstream/<vendor>/<id-dir>/issue.sexp`) is the authority its two indices (its
+//! vendor's `README.md` and the top `README.md`) and its `REPORT.md` mirror: state and severity from the closed
+//! vocabularies, a row in both indices and a directory for every row (a vendor's index listing only its own issues,
+//! `UPSTREAM-TRACK.5`), a `verified` state earned by a pin, a captured re-run and a consumer note naming that pin, a directory named by
 //! its id, `blocks` entries naming leaves a tree declares, and nothing in a subtree pointing outside it. The judge is the
 //! driver's inline Python, reading the records through the pinned `sexp.py`; it runs verbatim through `python3 -`, as the
 //! script ran it, and is not ported. The controls write the script's synthetic tracker (its heredocs verbatim, its four
@@ -129,7 +130,8 @@ for iid, f in issues.items():
             bad.append(f"REPORT DRIFT {iid}: REPORT.md's **{key}** row says "
                        f"{m.group(1).strip()[:40]!r}; issue.sexp says `{want}`")
 
-# --- 4/5/6. the two indices mirror the records, both directions
+# --- 4/5/6. each vendor's index mirrors that vendor's records and the top index mirrors them all, both directions.
+# Until UPSTREAM-TRACK.5 the vendor index was linkedspec's alone, so a second vendor's issue was demanded there.
 def rows(path):
     if not path.is_file():
         return None
@@ -140,18 +142,21 @@ def rows(path):
             out[m.group(1)] = line
     return out
 
-for label, path in (("VENDOR", up / "linkedspec" / "README.md"), ("TOP", up / "README.md")):
+indices = [("VENDOR", v / "README.md", {i: f for i, f in issues.items() if f["dir"].parent == v})
+           for v in sorted(p for p in up.iterdir() if p.is_dir())]
+indices.append(("TOP", up / "README.md", issues))
+for label, path, scope in indices:
     r = rows(path)
     if r is None:
         bad.append(f"NO INDEX    {label}: {path.relative_to(root)} is missing"); continue
-    for iid in issues:
+    for iid in scope:
         if iid not in r:
             bad.append(f"MISSING ROW {label}: {path.relative_to(root)} lists no row for {iid}")
     for iid in r:
-        if iid not in issues:
-            bad.append(f"ORPHAN ROW  {label}: {path.relative_to(root)} lists {iid}, which has no "
-                       f"issue directory")
-    for iid, f in issues.items():
+        if iid not in scope:
+            where = "has no issue directory" if iid not in issues else "is another vendor's issue"
+            bad.append(f"ORPHAN ROW  {label}: {path.relative_to(root)} lists {iid}, which {where}")
+    for iid, f in scope.items():
         if iid in r and f"`{f['state']}`" not in r[iid]:
             bad.append(f"STATE DRIFT {label}: the row for {iid} does not carry its state "
                        f"`{f['state']}`")
@@ -257,12 +262,17 @@ impl Tally<'_> {
     }
 }
 
-/// The script's `mk <dir> <id> <state> <severity>`: an issue record and its report.
+/// The script's `mk <dir> <id> <state> <severity>`: an issue record and its report, under the `linkedspec` vendor.
 fn mk(tmp: &Path, dir: &str, id: &str, state: &str, severity: &str) -> PathBuf {
-    let d = tmp.join("docs/upstream/linkedspec").join(dir);
+    mk_in(tmp, "linkedspec", dir, id, state, severity)
+}
+
+/// `mk` under any vendor directory (`UPSTREAM-TRACK.5`: a second vendor).
+fn mk_in(tmp: &Path, vendor: &str, dir: &str, id: &str, state: &str, severity: &str) -> PathBuf {
+    let d = tmp.join("docs/upstream").join(vendor).join(dir);
     write(
         &d.join("issue.sexp"),
-        &format!("(issue (id \"{id}\") (project \"linkedspec\") (title \"t\") (component \"c\")\n       (severity {severity}) (state {state}) (blocks \"\"))\n"),
+        &format!("(issue (id \"{id}\") (project \"{vendor}\") (title \"t\") (component \"c\")\n       (severity {severity}) (state {state}) (blocks \"\"))\n"),
     );
     write(
         &d.join("REPORT.md"),
@@ -522,6 +532,39 @@ fn self_test(repo: &Path) -> bool {
         "RED   a record with no blocks field at all",
         1,
         "BAD RECORD",
+    );
+    // UPSTREAM-TRACK.5: a second vendor's issue is judged against that vendor's own index, never linkedspec's.
+    let rust = "| [`RUST-001`](x) | t | `low` | `fixed-upstream` |";
+    let rust_index = tmp.join("docs/upstream/rust-lang/README.md");
+    reset(&tmp);
+    mk(&tmp, "LS-001-a", "LS-001", "draft", "high");
+    mk_in(
+        &tmp,
+        "rust-lang",
+        "RUST-001-a",
+        "RUST-001",
+        "fixed-upstream",
+        "low",
+    );
+    idx(&tmp, &format!("{LN}\n{rust}"), LN);
+    write(&rust_index, &format!("| ID |\n| --- |\n{rust}\n"));
+    tally.arm(
+        "GREEN a second vendor's issue is judged against its own index",
+        0,
+        "__CHECKED__ 2",
+    );
+    write(&rust_index, "| ID |\n| --- |\n");
+    tally.arm(
+        "RED   a second vendor's index without its issue's row",
+        1,
+        "MISSING ROW VENDOR: docs/upstream/rust-lang/README.md",
+    );
+    write(&rust_index, &format!("| ID |\n| --- |\n{rust}\n"));
+    idx(&tmp, &format!("{LN}\n{rust}"), &format!("{LN}\n{rust}"));
+    tally.arm(
+        "RED   a vendor index listing another vendor's issue",
+        1,
+        "is another vendor's issue",
     );
     let _ = fs::remove_dir_all(&tmp);
     println!(

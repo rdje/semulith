@@ -3,8 +3,9 @@
 (`UPSTREAM-TRACK.3`).
 
 From each issue record's dated history (`docs/upstream/*/*/issue.sexp` — the one owner of
-each issue's state, per `UPSTREAM-TRACK.1`), derive: how long the issue has been reported
-(the earliest dated event → TODAY, computed at run time — a tracked document carrying the
+each issue's state, per `UPSTREAM-TRACK.1`), derive: how long the issue has been tracked here
+("tracked since": the earliest dated event of OUR record, which for an issue someone else raised first is not when
+it was reported upstream, `UPSTREAM-TRACK.5`; the earliest dated event → TODAY, computed at run time — a tracked document carrying the
 figure would be a hand-kept date, which LIVE-DOC-CURRENCY refuses) and which of our leaves
 it blocks (the record's `blocks` field, whose entries the `UPSTREAM-INDEX` gate requires
 to name real leaves).
@@ -71,12 +72,12 @@ def render(issues: list[dict]) -> str:
         for i in open_issues:
             blocks = i["blocks"] or "(blocks nothing recorded)"
             lines.append(f"  OPEN     {i['id']:8} {i['project']:12} state {i['state']:14} "
-                         f"reported {i['since']} ({i['age_days']}d ago)  blocks: {blocks}")
+                         f"tracked since {i['since']} ({i['age_days']}d ago)  blocks: {blocks}")
     else:
         lines.append("  no open issues — nothing upstream blocks any leaf today")
     for i in resolved:
         lines.append(f"  resolved {i['id']:8} {i['project']:12} state {i['state']:14} "
-                     f"reported {i['since']} ({i['age_days']}d ago)")
+                     f"tracked since {i['since']} ({i['age_days']}d ago)")
     lines.append(f"upstream exposure: {len(open_issues)} open / {len(resolved)} resolved "
                  f"/ {len(issues)} tracked")
     return "\n".join(lines)

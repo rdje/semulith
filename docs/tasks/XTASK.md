@@ -566,6 +566,9 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   toggle; GREEN, the chain's order three times stays at 1,260 KiB with every footprint measured; the 15 self-test arms and
   the gate's `API-DOCS: ok` line unchanged; the doctrine row and the book's API-reference page. Whether rustdoc should
   replace a re-documented crate's data is upstream's question; a report there is outward, so the director's.
+  Upstream (`2026-11-30`, `SEMULITH-UT-0056`): the director asked for the report. Reproduced first on a standalone crate
+  (1.95.0 to 1.99.1 grow, 1.90.0 does not). It was already reported as rust-lang/rust#166236 and fixed by #166420
+  (milestone 1.102.0), so nothing was filed; it is tracked as `RUST-001` in `docs/upstream/rust-lang/` until our re-run.
 
   Result (`2026-11-30`, `SEMULITH-XTASK-0106`, evidence `target/xtask/xt0106`): `document` in `xtask/src/check_rustdoc.rs` runs
   `cargo clean --doc`, then `cargo doc`; API-DOCS documents through it and refuses (rc=2) when the old output cannot be

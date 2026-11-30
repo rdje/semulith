@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-UT-0056 (leaf UPSTREAM-TRACK.5) — rustdoc's index growth is tracked as RUST-001, already fixed upstream, and the tracker takes a second vendor
+
+Asked to report the rustdoc defect upstream, I first reproduced it on a standalone crate: re-documenting unchanged sources grows the search index on 1.95.0, 1.98.0, 1.99.1 and nightly 2026-09-12, and not on 1.90.0. Then I searched the tracker. It was already reported as rust-lang/rust#166236 and fixed by #166420 for 1.102.0, so I filed nothing. It is tracked as `RUST-001`, with its own reproduction, until our re-run at a pin carrying the fix. The tracker had a single-vendor assumption: the UPSTREAM-INDEX judge read only LinkedSpec's index, so a second vendor's issue was demanded there. It now judges each vendor's index against that vendor's own issues (three new arms, 24 pass), and the exposure command says "tracked since" instead of "reported".
+
 ## SEMULITH-GU-0033 (leaf GEN-UNTRACK.5 slice e1) — `make sources` writes the crates' generated files, and a build without them names it
 
 `scripts/regenerate_sources.py` runs the eight generator invocations into scratch. It installs a file only when the file is missing or stale, and installs nothing unless every invocation succeeded, so a run that changes nothing leaves every modification time and cargo's cache alone. Each crate's build script refuses a missing generated file by naming the step; until now rustc suggested creating the file by hand. `rust.yml` and `portability.yml` run the step before compiling. It is a separate target for now: e2 untracks the nine files and makes `check`, `test`, the gate and `generated` run it first. This corrects the brief's count: eight invocations, not seven.

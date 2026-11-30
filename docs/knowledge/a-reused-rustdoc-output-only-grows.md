@@ -34,5 +34,9 @@ empty output it took 0.85 s and 153 MiB, and the whole workspace took 5 s with n
   unreferenced files in `search.index/` on every write, so a file planted there disappears even with no
   reset. What grows is data the index still references.
 
+Upstream: rust-lang/rust#166236 (reported 2026-11-20), fixed by #166420 for 1.102.0; tracked here as `RUST-001`
+(`docs/upstream/rust-lang/`) until our own re-run at a pin that carries the fix. Before filing a report, search: this
+one would have been a duplicate.
+
 Evidence: `docs/tasks/XTASK.md` `XTASK.23`; target/xtask/xt0105 (expA/expB/expC.report, expD.summary,
 real-index-before.txt), target/xtask/xt0106 (red.summary, green2.summary, plant.txt).
