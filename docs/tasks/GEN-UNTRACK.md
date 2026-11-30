@@ -890,9 +890,59 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   Git saw no change; the whole gate passed (rc=0, 1,337 s) and `cargo test --all` passed 548, failed 0.
 
 - ID: `GEN-UNTRACK.6` — **the board and platform outputs leave tracking**
-  Status: `pending`
+  Status: `active` (brief done `2026-11-30`, `SEMULITH-GU-0035`; next e1)
   Goal: the seven `gen_board.py` outputs and `platform.sexp` of `profiles/netboard-lab-v0`, and the
   xtask test that reads two of them.
+
+  Brief result (`2026-11-30`, `SEMULITH-GU-0035`, evidence `target/gen-untrack/gu0035`):
+  - The eight files come from two generators, run as BOARD-GEN and PLATFORM-GEN run them (every `profiles/*/board.sexp`).
+    Written into scratch with `--out-dir`, each is byte-identical to the tracked file under Python 3.14 (twice), 3.12 and
+    3.11 (`measure.py`, `measure.txt`). Each takes about 0.10 s. `gen_board.py` reads 22 repository files, `gen_platform.py`
+    141, of them 121 under `profiles/rv64i-lab-v0` for the pinned dossier's digest (an audit hook, `measure.json`). Both
+    write the board's path into their outputs, so both read the real board directory and only `--out-dir` may move.
+    `gen_platform.py` reads one of `gen_board.py`'s outputs, `contract-obligations.sexp`. In a scratch board directory
+    holding only `board.sexp` it refuses, rc=2, naming `gen_board.py` as the step to run first; after `gen_board.py` it
+    passes, rc=0. The order is fixed: the board's seven, installed, then the platform export.
+  - Readers by path (`readers.txt`): the unit book includes `map.md` and `platform.sexp`; 11 FACT-OWNERSHIP rows name the
+    eight; the xtask test `the_renderer_round_trips_the_rendered_catalogues` reads `requirements.sexp` and
+    `contract-obligations.sexp`; the board's dossier links `map.md`, `hardware.sexp` and `platform.sexp`. No gate record
+    covers a path under the board, and no evidence pin names one. CI runs `make sources` before `cargo test --all`
+    (`rust.yml`) and `make generated` before the gate (`doctrines.yml`).
+  - Readers by population (`populations.py`, `populations.txt`): the tools hold 58 `ls-files` lines, every one classified,
+    and the skip rule's `git grep --cached`. Nine readers stop judging some of the eight once they leave the index:
+    DOSSIER-SCHEMA (7), SOURCE-FORMAT (8), CITATION-QUOTES (8), SEMANTICS and UNIT-COMPOSITION (`encoding.sexp`),
+    PROSE-SPACING and LIVE-DOC-CURRENCY (`map.md`), and three xtask corpus tests (`records.rs` 2, `schema.rs` 7,
+    `sexp.rs` 7). Most of that loses no judgment. CITATION-QUOTES judges 0 quotes in them (`citations.py`,
+    `citations.txt`). The board's encoding has the same composition forms as `rv64i-lab-v0`'s (`encoding-forms.txt`), so
+    UNIT-COMPOSITION and SEMANTICS judge the same union there. RECORD-SCHEMA finds catalogues on disk (`rglob`), so it
+    keeps validating `requirements.sexp` and `contract-obligations.sexp`. `gen_board.py` validates `composition.sexp` and
+    `hardware.sexp` against their schemas as it writes them, and `gen_platform.py` validates `platform.sexp`. `map.md`
+    leaves the Markdown readers as `.4`'s generated pages did. Two losses are real. `sources.sexp` and `encoding.sexp`
+    are schema-validated by DOSSIER-SCHEMA alone, because `compose_resolved` validates only the manifest. And the three
+    xtask tests lose the only tracked instance of each of three schemas (`composition`, `hardware`, `platform`), so the
+    Rust schema layer's parity test would hold no document of them and stay green.
+  Choice: as in `.5`, the eight stay at their paths, ignored, and `make sources` regenerates them. An xtask test reads
+  two of them, so the step that precedes `cargo test` must write them; `make generated` and `make book` already depend on
+  it. Every reader by path keeps working unchanged. Cost, measured: `gen_platform.py` refuses a stale `dossier-sha256`
+  pin, so an edit under `profiles/rv64i-lab-v0` now refuses `make sources` until the board is re-pinned, where today only
+  the commit's gate refuses it. That fired on 4 of 203 commits since 2026-10-30, and each of the 4 re-pinned the board
+  (`git log --since=2026-10-30 -- profiles/rv64i-lab-v0`). Rejected: the platform export in `make generated`. `rust.yml`
+  runs only `make sources` before the tests, so the parity test would lose its only platform document there. Also
+  rejected: moving the eight under `target/`. The includes, the ownership rows, the test and the dossier links would all
+  move, and the export names its inputs by path, so its bytes would change too.
+  Plan: e1, the eight still tracked. `regenerate_sources.py` runs `gen_board.py` into scratch beside its existing eight
+  invocations, installing only stale files and nothing at all if one fails, then runs `gen_platform.py` likewise. If the
+  platform export fails, the board's seven stay installed, the step says so and exits 1, and PLATFORM-GEN names the stale
+  export. `compose_resolved` validates each composed catalogue against its schema as it writes it and refuses by name,
+  with a RED control. The step is proved equal on the real tree: 0 written, mtimes kept. e2: `git rm --cached` the eight
+  and drop their eight ledger rows. The three xtask corpus tests count the regenerated outputs and refuse a listed one
+  that is absent, naming `make sources`. Record DOSSIER-SCHEMA's and SOURCE-FORMAT's counts before and after. The
+  dossier says `make sources` writes the three files it links. A fresh clone of the staged tree builds, tests and runs
+  the gate.
+  Found: DOSSIER-SCHEMA's ok line prints its internal marker, `ok (345 __SKIPPED__ 6 (…))`. The shell driver printed it
+  the same way before the port (`git show 258c10f6^:scripts/check_dossier_schema.sh`), so it is old and cosmetic; owned
+  as `XTASK.25`. Found for `.8`: three of its files sit under `profiles/rv64i-lab-v0`, so untracking them moves that
+  dossier's digest, and the board's pin with it (noted in `.8`).
 
 - ID: `GEN-UNTRACK.7` — **outputs of acquired inputs: the ISA fragments and the retained spec excerpts**
   Status: `pending`
@@ -905,6 +955,11 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   Goal: the campaign records (`act4.sexp`, `workload.sexp`), hosted-matrix and portability
   receipts, selection records, the compiled ABI objects and the 42 owned rv64gc expectations become
   concise tracked outcomes or regenerated outputs.
+  Note (`.6` brief, `SEMULITH-GU-0035`): `act4.sexp`, `hosted-matrix.sexp` and `portability.sexp` of `rv64i-lab-v0` are
+  among the files `gate_report.dossier_digest` hashes (every tracked file there but the reports). Untracking them moves
+  that digest, so `netboard-lab-v0`'s `dossier-sha256` pin goes stale and `gen_platform.py`, inside `make sources` after
+  `.6`, refuses. The slice that untracks them re-pins the board in the same commit, or settles first whether the digest
+  covers generated records at all.
 
 - ID: `GEN-UNTRACK.9` — **self-test fixtures that are copies of generated files**
   Status: `pending`
@@ -928,7 +983,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.6` | `pending` | the board and platform outputs and the xtask test that reads two of them (.5 done 2026-11-30: the nine generated sources untracked) |
+| 1 | `GEN-UNTRACK.6` | `active` | e1: `make sources` writes the eight, platform last; the composed catalogues are schema-validated as written (brief done 2026-11-30, `SEMULITH-GU-0035`) |
 
 ## Decisions
 
@@ -988,6 +1043,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-11-30`: GEN-UNTRACK.6 brief done — the eight board and platform outputs regenerate byte-identically in 0.2 s; `make sources` will write them, platform last; two coverage losses found (two composed catalogues lose their only schema check; three schemas lose their only tracked document in the xtask parity tests), each with a remedy in the plan.
 - `2026-11-30`: GEN-UNTRACK.5 done (slice e2) — the nine generated sources leave tracking; the gate reports count them as held, so three green axes stay green; every compiling target and the focused set write them first; a fresh clone's bare build names the step, and after it the whole gate and 548 tests pass.
 - `2026-11-30`: GEN-UNTRACK.5 slice e1 done — `make sources` writes the nine generated files whole or not at all, touching only stale ones; the crates' build scripts name it when one is missing; CI runs it. The brief's count corrected: eight invocations.
 - `2026-11-30`: GEN-UNTRACK.5 brief done — the nine generated Rust and data files regenerate byte-identically under Python 3.11 to 3.14 in 1.17 s; 13 files and 9 evidence pins name their paths, so they stay in place, ignored, regenerated by one step before the build. Closed checklists of .1 to .4 to archive part 1.

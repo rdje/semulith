@@ -43,7 +43,7 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 - ID: `XTASK`
   Status: `active`
   Goal: cargo xtask as the front door, incrementally.
-  Children: `XTASK.1` … `XTASK.7`, `XTASK.8`, `XTASK.9`, `XTASK.10`, `XTASK.11`, `XTASK.12`, `XTASK.13`, `XTASK.14`, `XTASK.15`, `XTASK.16`, `XTASK.17`, `XTASK.18`, `XTASK.19`, `XTASK.20`, `XTASK.21`, `XTASK.22`, `XTASK.23`, `XTASK.24`
+  Children: `XTASK.1` … `XTASK.7`, `XTASK.8`, `XTASK.9`, `XTASK.10`, `XTASK.11`, `XTASK.12`, `XTASK.13`, `XTASK.14`, `XTASK.15`, `XTASK.16`, `XTASK.17`, `XTASK.18`, `XTASK.19`, `XTASK.20`, `XTASK.21`, `XTASK.22`, `XTASK.23`, `XTASK.24`, `XTASK.25`
 
 - ID: `XTASK.1` — **the front door, delegation only**
   Status: `done` (`2026-10-23`, `SEMULITH-XTASK-0001`; owned on clean 79644a8; evidence target/xtask/xt0001;
@@ -606,6 +606,18 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   and a target path that is a regular file, each refused. The two noisy arms now judge it too, expecting 1 where they
   read cargo's 101.
 
+- ID: `XTASK.25` — **DOSSIER-SCHEMA's ok line prints its internal marker**
+  Status: `pending` (opened `2026-11-30` by the `GEN-UNTRACK.6` brief, `SEMULITH-GU-0035`; maintenance, counted as neither
+  a feature nor an XTASK turn)
+  Defect: the verdict on the real tree reads `DOSSIER-SCHEMA: ok (345 __SKIPPED__ 6 (baseline.sexp, hosted-matrix.sexp,
+  portability.sexp, sail-identity.sexp))`. `run` strips the sweep's leading `__VALIDATED__ ` and prints the rest, so the
+  inner `__SKIPPED__` marker reaches the reader, and the parenthesis lists 4 distinct names for 6 skipped files.
+  Reproduce: `bash scripts/check_dossier_schema.sh | tail -1`. The shell driver printed the same line before the port
+  (`git show 258c10f6^:scripts/check_dossier_schema.sh`, its `sed -n 's/^__VALIDATED__ //p'`), so the port reproduced it.
+  Impact: cosmetic; the verdict and exit status are right.
+  Goal: the ok line reads its counts in words (validated, skipped, and the skipped names with their counts); a self-test
+  arm holds the line's shape.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
@@ -613,6 +625,7 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 | 1 | `XTASK.13` | `active` | ruling 5's rule for the eleven fragile doctrines, one slice each, between feature units: slices a (DEF-GEN), b1 (GUEST-GEN's census and surgical arms), b2 (its mirror and parcel-count arms) b3 (its parcel author probe), b4 (the author probes' owned corpus, and the real-run step) and b5 (their other corpus reads), b6 (the rest of its self-test: GUEST-GEN whole), c (BOOK-INDEX), d (BOARD-GEN), e (PLATFORM-GEN), f (MATERIALS-BILL), g (EXERCISE-COVERAGE), h (CONTRACT-FREEZE), i (RECORD-SCHEMA) and j (UNIT-BOOKS) done; PROFILE-CONSISTENCY's probes: k (`probe_experiment_graph.py`) and l (`probe_retained_sail_identity.py`) done 2026-11-14; m done 2026-11-15 (`SEMULITH-XTASK-0100`: the policy review's blocked finding names the method's reason); n done 2026-11-16 (`SEMULITH-XTASK-0101`: `probe_div_capture_retention.py` builds its runtime from a frozen copy); next, `probe_div_command.py`, whose helper still reaches the live tree for n, then the probes case by case, after five feature units |
 | 2 | `XTASK.17` | `pending` | the ledger probe runs by hand; at the push boundary it would run every time |
 | 3 | `XTASK.20` | `pending` | a seam whose target is not singular reads RED in normal mode; 12 probes check it with an assert |
+| 4 | `XTASK.25` | `pending` | DOSSIER-SCHEMA's ok line prints its internal `__SKIPPED__` marker (cosmetic, pre-port) |
 
 ## Decisions
 
