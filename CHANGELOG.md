@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-AC-0104 (leaf ARTIFACT-CLEANUP.47) — the recurring cleanup, run late after a pause: 3 orphan sessions and 6 approved outputs removed
+
+Run 5 d 18 h after the last, past its due time while the session was paused. The orphan act removed 3 incremental sessions under `target/debug/incremental` (120 files, 20,286,962 B), left by builds of RED measurements; the guarded core removed the 6 approved outputs (15,781,928 B); residue 0 for both. 43 unrecorded candidates (351,125,414 B) are kept, 42 of them new since AC0103, under the same roots the commit chains leave. The scratch repositories are the same 4 keepers. `.48` is next, due 24 h after this run.
+
 ## SEMULITH-CR-0001 (leaf CAPTURE-REPLAY.1, opened) — captures that hosted CI can replay get their own tree
 
 The structural remedy `decision_captured-evidence-stays-local.md` names: today a fresh clone, hosted CI included, verifies the outcome records and declarations, not the captures, which came from a macOS simulator and are not byte-reproducible. The tree is proposed, with a brief first: which bytes a verdict rests on, whether the reference's traces repeat across runs and platforms, whether a pinned build exists for the CI platform, and what a case costs to replay. It opens in its own unit because TASK-ACCEPTANCE judges every staged tree beside a code change.
