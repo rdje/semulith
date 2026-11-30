@@ -16,7 +16,7 @@ summarize the snapshot in every commit-workflow completion message.
 | README policy + routing closure | Done | 85 lines / 4,864 B; 44 destinations |
 | mdBook is the review surface | Done | 51 chapters; the doctrine chapter is gated against the registry; the API reference is rustdoc, built with it |
 | Hand-kept mirrors gated | Done | [`MIRROR-DRIFT`](docs/tasks/MIRROR-DRIFT.md) 4/4 |
-| Generated artifacts leave Git | In Progress | [`GEN-UNTRACK`](docs/tasks/GEN-UNTRACK.md) 4/11; 71 left, each in the ledger |
+| Generated artifacts leave Git | In Progress | [`GEN-UNTRACK`](docs/tasks/GEN-UNTRACK.md) 5/11; 62 left, each in the ledger |
 | Roadmap converted to task-trees | Done | [`SEMULITH-TREES`](docs/tasks/SEMULITH-TREES.md) — all 11 lanes are trees |
 | Reference models acquired | Done | Sail 0.14, Spike `1e05ddac`, QEMU 11.1.1 pinned; ACT located. `scripts/fetch_references.sh` |
 | Matched-profile evidence path | Done | 4 guests, 2 models; `scripts/run_smoke.py` |

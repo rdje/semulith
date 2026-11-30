@@ -818,8 +818,8 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   none is tracked. promotion: declined (the sharder's docstring and the decision amendment carry it).
 
 - ID: `GEN-UNTRACK.5` — **the generated Rust modules leave tracking and are regenerated before the build**
-  Status: `active` (brief done `2026-11-30`, `SEMULITH-GU-0032`; e1 done `2026-11-30`, `SEMULITH-GU-0033`; e2 next. The title
-  said "generated at build time"; the brief chose a regeneration step before the build, so it now says that.)
+  Status: `done` (`2026-11-30`, e2 `SEMULITH-GU-0034`; brief `SEMULITH-GU-0032`, e1 `SEMULITH-GU-0033`. The title said
+  "generated at build time"; the brief chose a regeneration step before the build, so it now says that.)
   Goal: `definition.rs`, `definition_rv64gc.rs`, `state.rs`, `state_rv64gc.rs`, `guests.rs`,
   `guests_rv64gc.rs`, the FP vectors and fixtures and the M vectors stop being tracked; the crates
   build them from tracked inputs (brief first: a build script, or a generation step under the
@@ -874,6 +874,21 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   case `rv64gc-signed-div-truncation-v2`; its pin already differs from the live file (17 commits since the capture),
   and `review_div_policy.py` reads `satisfied — 11 of 11 legs`, so the change is judged as before.
 
+  Slice e2 (`2026-11-30`, `SEMULITH-GU-0034`, evidence `target/gen-untrack/gu0034`): `git rm --cached` takes the nine out of
+  the index; they stay on disk, ignored, byte for byte (`bytes-before.sha256`), and their nine ledger rows go: 62 generated
+  paths remain tracked, in 16 rows. `_tracked` in `gate_report.py` adds the generated sources present on disk, read from
+  `regenerate_sources.SOURCES`. RED with the old function: the scalar report's `G-REGRESSION` and `G-PORTABILITY` and the
+  GC report's `G-PORTABILITY` turn from green to open; with the new one, all five reports are byte-identical to the
+  tracked-era ones (`red-reports.txt`), and `gate_report.py --self-test` reads `58 pass / 0 fail`. `check`, `clippy`,
+  `test`, `gate`, `bench` and `generated` depend on `sources`. The commit chain's focused set runs `make sources` first
+  (31 entries): it ran rustfmt, clippy and the tests before `make book`, whose regeneration would have refreshed a module
+  left stale by an edited descriptor after the tests had compiled it, and before the drift doctrines could see it. A
+  fresh clone of the staged tree (`make_e2_clone.sh`: tree `2d454e2d`, none of the nine on disk, status clean;
+  `run_e2_clone.sh`, `run-e2-clone.txt`): a bare `cargo build -p semulith-verify` stopped at both crates' build scripts,
+  rc=101, naming the missing files and `make sources`; `case_outcome.py --regenerate` rebuilt 300 files in 44 of 44 cases;
+  `make generated` wrote the 9 sources and 13 pages, each source byte-identical to this host's (`sha256 -c`, 9 OK), and
+  Git saw no change; the whole gate passed (rc=0, 1,337 s) and `cargo test --all` passed 548, failed 0.
+
 - ID: `GEN-UNTRACK.6` — **the board and platform outputs leave tracking**
   Status: `pending`
   Goal: the seven `gen_board.py` outputs and `platform.sexp` of `profiles/netboard-lab-v0`, and the
@@ -913,7 +928,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.5` | `active` | e1 done: `make sources` writes the nine, the build scripts name it, CI runs it; e2 next, untracking them |
+| 1 | `GEN-UNTRACK.6` | `pending` | the board and platform outputs and the xtask test that reads two of them (.5 done 2026-11-30: the nine generated sources untracked) |
 
 ## Decisions
 
@@ -930,6 +945,25 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.5 slice e2)
+
+- [x] **REPRODUCE / ISSUE** — with the nine untracked and the old `_tracked`, `python3 -B scripts/regenerate_pages.py` rc=0
+  but the GC and GS reports change: `G-REGRESSION` and `G-PORTABILITY` (scalar) and `G-PORTABILITY` (GC) from green to
+  open (`red-reports.txt`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `_covered_digest` hashes only `_tracked()`, which was `git ls-files`; `grep -c` of
+  `covers (path "crates/semulith-verify/src/guests` in the two `gate.sexp` → the recorded runs that name them. The focused
+  set's `cargo test --all` ran before `make book` regenerated (`FOCUSED.len()` 30, the test first).
+- [x] **FIX** — `git rm --cached` the nine; nine ledger rows removed; `_tracked` counts `regenerate_sources.SOURCES`;
+  Makefile prerequisites; `make sources` first in the focused set.
+- [x] **ADDRESSED (verified)** — all five reports byte-identical after the fix (`cmp`); `python3 -B scripts/gate_report.py
+  --self-test` → `58 pass / 0 fail`; the fresh clone: bare build rc=101 naming `make sources`, `sha256 -c` 9 OK, gate rc=0,
+  `cargo test --all` passed 548 failed 0 (`run-e2-clone.txt`).
+- [x] **NO REGRESSION** — `bash scripts/check_generated_untracked.sh` → `ok (62 generated path(s) still tracked … 16 ledger
+  row(s))`; `bash scripts/check_gate_report.sh` rc=0; `cargo test -p xtask` `37 passed`; clippy `-D warnings` rc=0; the
+  clone's tree `2d454e2d` equals the staged tree.
+- [x] **LOCKSTEP** — `COMMIT.md`, the book (generated artifacts, building the first model), `docs/TASK_TREE.md`,
+  `LIVE_STATUS.md` (5/11, 62 left; re-derived by TREE-CLAIMS), MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.5 slice e1)
 
@@ -954,6 +988,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-11-30`: GEN-UNTRACK.5 done (slice e2) — the nine generated sources leave tracking; the gate reports count them as held, so three green axes stay green; every compiling target and the focused set write them first; a fresh clone's bare build names the step, and after it the whole gate and 548 tests pass.
 - `2026-11-30`: GEN-UNTRACK.5 slice e1 done — `make sources` writes the nine generated files whole or not at all, touching only stale ones; the crates' build scripts name it when one is missing; CI runs it. The brief's count corrected: eight invocations.
 - `2026-11-30`: GEN-UNTRACK.5 brief done — the nine generated Rust and data files regenerate byte-identically under Python 3.11 to 3.14 in 1.17 s; 13 files and 9 evidence pins name their paths, so they stay in place, ignored, regenerated by one step before the build. Closed checklists of .1 to .4 to archive part 1.
 - `2026-11-23`: tree created on the director's rule of 2026-11-18; census 1,188 generated of 3,312

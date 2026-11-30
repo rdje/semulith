@@ -4,15 +4,6 @@
 # (decision_generated-artifacts-are-never-tracked.md). The ledger only shrinks: no new row, no count that
 # rises, no row that matches nothing. A leaf that repairs a class lowers or removes its row in the same commit.
 #pattern	tracked	owner
-/crates/semulith-core/src/definition.rs	1	GEN-UNTRACK.5
-/crates/semulith-core/src/definition_rv64gc.rs	1	GEN-UNTRACK.5
-/crates/semulith-core/src/state.rs	1	GEN-UNTRACK.5
-/crates/semulith-core/src/state_rv64gc.rs	1	GEN-UNTRACK.5
-/crates/semulith-core/src/fp/tests/vectors.rs	1	GEN-UNTRACK.5
-/crates/semulith-core/src/fp/tests/fixtures.txt	1	GEN-UNTRACK.5
-/crates/semulith-verify/src/guests.rs	1	GEN-UNTRACK.5
-/crates/semulith-verify/src/guests_rv64gc.rs	1	GEN-UNTRACK.5
-/crates/semulith-verify/src/m_vectors/vectors.txt	1	GEN-UNTRACK.5
 /profiles/netboard-lab-v0/composition.sexp	1	GEN-UNTRACK.6
 /profiles/netboard-lab-v0/requirements.sexp	1	GEN-UNTRACK.6
 /profiles/netboard-lab-v0/contract-obligations.sexp	1	GEN-UNTRACK.6

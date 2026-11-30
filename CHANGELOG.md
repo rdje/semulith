@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0034 (leaf GEN-UNTRACK.5 slice e2) — the nine generated sources leave tracking, and a fresh clone builds, tests and passes the gate
+
+`git rm --cached` takes the six generated Rust modules and three data tables out of the index; their bytes stay on disk, ignored, and the ledger loses their nine rows (62 generated paths remain, in 16 rows). The gate reports judged a recorded run's `covers` rows only over tracked files, so untracking would have turned three green axes open; they now count the regenerated sources as held, and all five reports come out byte-identical. Every target that compiles or judges the crates now runs `make sources` first, and so does the commit chain's focused set, whose tests would otherwise compile a stale module that the book step regenerates before the drift checks could see it. On a fresh clone of the staged tree, a bare build stops at the build scripts naming the step; after `case_outcome.py --regenerate` and `make generated`, the nine come back byte-identical, the whole gate passes and 548 tests pass.
+
 ## SEMULITH-MCU-0003 (leaf MCU-DOCS.3) — every chip-documentation search starts at the chipdoc corpus's AGENTS.md
 
 The director's instruction is now a decision record that every agent reads: for any CPU, DSP, MCU, board, GPU, NPU, ISA or SVD documentation, start at `$SEMULITH_CHIPDOC_ROOT/AGENTS.md`. The record gives the corpus's procedure (list the filter values first, so exit 2 means a bad filter and exit 1 an absence; `--retrieve`; prefer SVD data to PDFs; read the table of contents first; cite path, sha256 and pages; report an absence through the channel, never download) and cites the entry point rather than its changing counts. The request-channel card points to it. While here: the tree's root read `active` and named one of its children.

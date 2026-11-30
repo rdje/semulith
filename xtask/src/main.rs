@@ -224,10 +224,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The focused check set, in the order the commit workflow has run it since 2026-10-22 (API-DOCS since
 /// 2026-10-26, `XTASK.7`; rustfmt and clippy first since 2026-10-28, `XTASK.10`; the tests since 2026-11-10,
-/// `XTASK.16`): the
+/// `XTASK.16`; the crates' generated sources before all of them since 2026-11-30, `GEN-UNTRACK.5` e2): the
 /// repository-wide documentation, routing, task-tree, history and record checks, then the book.
 /// Before `XTASK.2` this list lived only in per-unit scratch scripts under `target/`.
 const FOCUSED: &[&[&str]] = &[
+    // GEN-UNTRACK.5 e2 (2026-11-30): the crates' generated sources are untracked, so they are written before anything
+    // compiles. Without this step the tests below would compile a module left stale by an edited descriptor, and the
+    // book's regeneration at the end would refresh it before the gate's drift checks could see it.
+    &["make", "sources"],
     // XTASK.10 (2026-10-28): the first two steps of `make check`, so rustfmt or clippy drift in any crate is caught at
     // the commit, not hundreds of commits later at the push boundary (P4-SYSTEM.15 slice e-b).
     &["cargo", "fmt", "--all", "--", "--check"],
@@ -737,7 +741,7 @@ mod tests {
                 );
             }
         }
-        assert_eq!(FOCUSED.len(), 30);
+        assert_eq!(FOCUSED.len(), 31);
     }
 
     #[test]
@@ -752,8 +756,9 @@ mod tests {
             log_name(&["cargo", "fmt", "--all", "--", "--check"]),
             "cargo-fmt"
         );
-        assert_eq!(log_name(FOCUSED[1]), "cargo-clippy");
-        assert_eq!(log_name(FOCUSED[2]), "cargo-test");
+        assert_eq!(log_name(FOCUSED[0]), "sources");
+        assert_eq!(log_name(FOCUSED[2]), "cargo-clippy");
+        assert_eq!(log_name(FOCUSED[3]), "cargo-test");
         assert_eq!(
             log_name(&["bash", "scripts/check_docpaths.sh"]),
             "check_docpaths"

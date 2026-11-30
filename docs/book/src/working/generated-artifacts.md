@@ -565,10 +565,16 @@ error: failed to run custom build command for `semulith-core v0.1.0 (…)`
   Write them from the repository root with `make sources` (python3 -B scripts/regenerate_sources.py); never by hand.
 ```
 
-Hosted CI runs `make sources` before every job that compiles the crates. The nine files are still tracked until slice
-e2. That slice untracks them and makes `make check`, `make test`, the gate and `make generated` run the step first.
-Until then nothing regenerates them implicitly: the generator doctrines compare each working copy with its generator,
-so refreshing the copies inside another target would hide a stale tracked one.
+Hosted CI runs `make sources` before every job that compiles the crates. Since slice e2 the nine files are no longer
+tracked. Every target that compiles or judges the crates (`make check`, `clippy`, `test`, `gate`, `bench` and
+`generated`) runs the step first, and so does the commit chain's focused set, before rustfmt, clippy and the tests. A
+bare `cargo` command does not regenerate anything. After editing a profile's encoding, state or guests, run
+`make sources` (or any of those targets) before `cargo test`. The generator doctrines still compare each file with its
+generator at every commit and refuse a stale one.
+
+The gate records name two of these files by path and digest. `gate.sexp` covers `guests.rs` and `guests_rv64gc.rs`
+in its regression and portability rows. The report generator counts a generated source as held when it is on disk,
+like a tracked file; untracked and not counted, those rows would read as moved, and three green axes would turn open.
 
 ## What changes for a reader
 

@@ -11,7 +11,7 @@ help:
 	@echo "make clippy          - cargo clippy --all-targets -- -D warnings"
 	@echo "make test            - cargo test --all"
 	@echo "make sources         - write the crates' generated sources that are missing or stale (scripts/regenerate_sources.py)"
-	@echo "make generated       - write every generated page (book index, materials, gate reports, knowledge map)"
+	@echo "make generated       - write every generated file: the crates' sources, then the pages (index, materials, reports, map)"
 	@echo "make book            - build the mdBook (the project book and every model book), after make generated"
 	@echo "make ci              - the NAMED full local suite (runs at the pre-push boundary): check + gate + bench + smoke-bench + book"
 	@echo "make bench           - build the browser bench's wasm module (scripts/build_bench.sh)"
@@ -32,12 +32,12 @@ vendor:
 	  touch .app-data/vendor.stamp && echo "vendor: .app-data/vendor populated from Cargo.lock"; \
 	fi
 
-gate: vendor
+gate: vendor sources
 	scripts/check_doctrines.sh
 	python3 scripts/probe_handoff_census.py
 	python3 -O scripts/probe_handoff_census.py
 
-check: vendor
+check: vendor sources
 	cargo fmt --all -- --check
 	cargo clippy --all-targets --all-features -- -D warnings
 	cargo test --all
@@ -45,24 +45,23 @@ check: vendor
 fmt:
 	cargo fmt --all
 
-clippy: vendor
+clippy: vendor sources
 	cargo clippy --all-targets --all-features -- -D warnings
 
-test: vendor
+test: vendor sources
 	cargo test --all
 
-# GEN-UNTRACK.5: the nine generated files the crates compile or read, written by their generators from tracked inputs
-# (scripts/regenerate_sources.py --list names each); a file is rewritten only when missing or stale, so cargo rebuilds
-# nothing after a run that changed nothing. Not yet a prerequisite: while the nine are still tracked, regenerating them
-# inside another target would refresh the working copies the generator doctrines judge and hide a stale tracked one.
-# Slice e2 untracks them and makes check, clippy, test, gate, bench and generated depend on it.
+# GEN-UNTRACK.5: the nine generated files the crates compile or read, untracked since slice e2 and written by their
+# generators from tracked inputs (scripts/regenerate_sources.py --list names each). A file is rewritten only when missing
+# or stale, so cargo rebuilds nothing after a run that changed nothing; every target that compiles or judges the crates
+# depends on it. A bare `cargo build` on a checkout without them stops at the crates' build scripts, which name this step.
 sources:
 	python3 -B scripts/regenerate_sources.py
 
 # GEN-UNTRACK.4: every generated page the repository is to stop tracking, written by its own generator in the order
 # the pages read one another (scripts/regenerate_pages.py --list names each). A fresh clone runs it after
 # `python3 -B scripts/case_outcome.py --regenerate`.
-generated:
+generated: sources
 	python3 -B scripts/regenerate_pages.py
 
 book: generated
@@ -88,7 +87,7 @@ book: generated
 ci: check gate bench smoke-bench book
 	@echo "ci: all legs green (check, gate, bench, smoke-bench, book)"
 
-bench: vendor
+bench: vendor sources
 	scripts/build_bench.sh
 
 smoke-bench:

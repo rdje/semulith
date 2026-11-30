@@ -241,13 +241,16 @@ exactly this reason.
 
 ```sh
 make vendor                            # once per clone: the on-volume dependency store
+make sources                           # the generated modules; again after editing a profile's descriptors
 cargo test -p semulith-verify          # the offline differential: every guest, every step
 ```
 
 (`make vendor` populates `.app-data/vendor/`, where `.cargo/config.toml` sends every cargo
 command in this repository — the dependencies never come from a cache outside the repository's
-volume. The `make` targets run it for you; a bare `cargo` command on a fresh clone fails loudly
-until it has run.)
+volume. `make sources` writes the generated definition, state and guest modules, which are not
+tracked. The `make` targets run both for you; a bare `cargo` command on a fresh clone fails loudly
+until they have run, and without the generated modules it stops at a crate's build script, which
+names `make sources`.)
 
 ## Step 9 — the laboratory: one observation vocabulary
 
