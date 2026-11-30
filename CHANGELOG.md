@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-CR-0001 (leaf CAPTURE-REPLAY.1, opened) — captures that hosted CI can replay get their own tree
+
+The structural remedy `decision_captured-evidence-stays-local.md` names: today a fresh clone, hosted CI included, verifies the outcome records and declarations, not the captures, which came from a macOS simulator and are not byte-reproducible. The tree is proposed, with a brief first: which bytes a verdict rests on, whether the reference's traces repeat across runs and platforms, whether a pinned build exists for the CI platform, and what a case costs to replay. It opens in its own unit because TASK-ACCEPTANCE judges every staged tree beside a code change.
+
 ## SEMULITH-GU-0031 (leaf GEN-UNTRACK.3 slice e2) — the 951 capture files leave tracking, and a fresh clone's gate passes
 
 `git rm --cached` takes the captures out of the index; all 951 stay on disk, byte for byte by digest, as ignored storage. The ledger loses its three rows: 71 generated paths still tracked, in 25 rows. Git now tracks 89 files under `evidence/` (each case's declaration and outcome record, and the index), and the routes row bounds that part (95 files, 6 MiB), while the input probe keeps the local store's (1101 files, 660 MiB). On a fresh clone of the staged tree, after the regeneration step: the whole gate green, API-DOCS and PORT-WEB included (985 s), and `cargo test --all` 548 passed. The README's claim scope now says where the profile was verified. `GEN-UNTRACK.3` closes; captures CI can replay get their own tree next.
