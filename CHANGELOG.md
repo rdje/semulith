@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0032 (leaf GEN-UNTRACK.5, brief) — the generated Rust modules stay where they are, ignored, and one step regenerates them
+
+The nine tracked files (six Rust modules and three data tables) come from seven invocations of five Python generators. Written into scratch outputs, each is byte-identical to the tracked file under Python 3.14, 3.12 and 3.11; the seven take 1.17 s together. Thirteen files and nine evidence pins in three records name the paths, so a build script writing into `OUT_DIR` would move all of them, and a Rust port of the generators is too large for this leaf. Slice e1 adds the step to the two CI workflows that compile without one, and a build script that names the step when a file is missing; e2 untracks the nine. The closed checklists of .1 to .4 move to archive part 1.
+
 ## SEMULITH-XTASK-0107 (leaf XTASK.24) — API-DOCS refuses a failed build that names no denied lint, rather than listing a defect
 
 Every failed `cargo doc` used to be announced as a link or HTML defect. An unusable target directory therefore read as one, with an empty listing, rc=1. A failure now counts as a defect only when its output names one of the lints the check denies, read from the same constant the build passes; any other failure is refused, rc=2, with cargo's last 12 lines (`Not a directory (os error 20)` for the reproduction). Two new self-test arms hold this, and the two noisy arms now judge the verdict as well: 18 pass; with every failure read as a defect, both new arms miss by name.
