@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-XTASK-0105 (leaf XTASK.23, brief) — the rustdoc peak is the output's: every run merges an index that only grows
+
+Measured with `/usr/bin/time -l` per rustdoc in disposable target directories: `xtask` documents in 0.85 s and 153 MiB into an empty output, and in 16.6 s and 7,158 MiB peak footprint into a copy of the real one, whose shared `search.index` had grown to 104 MB in 746 files; the whole workspace into an empty output takes 5 s, each rustdoc under 190 MiB. Every re-documentation leaves the replaced data behind (1,260 to 1,880 KiB over four), and the flags differ between API-DOCS and `make book`, so each chain re-documents twice even without a Rust change. The footprint exceeds RSS, refuting the earlier shared-pages caveat. The fix, next, starts each documentation from an empty output (`cargo clean --doc`). The real output was reset once by hand; two finished checklists moved to archive part 13.
+
 ## SEMULITH-AC-0104 (leaf ARTIFACT-CLEANUP.47) — the recurring cleanup, run late after a pause: 3 orphan sessions and 6 approved outputs removed
 
 Run 5 d 18 h after the last, past its due time while the session was paused. The orphan act removed 3 incremental sessions under `target/debug/incremental` (120 files, 20,286,962 B), left by builds of RED measurements; the guarded core removed the 6 approved outputs (15,781,928 B); residue 0 for both. 43 unrecorded candidates (351,125,414 B) are kept, 42 of them new since AC0103, under the same roots the commit chains leave. The scratch repositories are the same 4 keepers. `.48` is next, due 24 h after this run.
