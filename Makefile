@@ -10,8 +10,8 @@ help:
 	@echo "make fmt             - cargo fmt --all"
 	@echo "make clippy          - cargo clippy --all-targets -- -D warnings"
 	@echo "make test            - cargo test --all"
-	@echo "make sources         - write the crates' generated sources that are missing or stale (scripts/regenerate_sources.py)"
-	@echo "make generated       - write every generated file: the crates' sources, then the pages (index, materials, reports, map)"
+	@echo "make sources         - write the generated files builds, tests and books read, when missing or stale (scripts/regenerate_sources.py)"
+	@echo "make generated       - write every generated file: the sources (crates, boards), then the pages (index, materials, reports, map)"
 	@echo "make book            - build the mdBook (the project book and every model book), after make generated"
 	@echo "make ci              - the NAMED full local suite (runs at the pre-push boundary): check + gate + bench + smoke-bench + book"
 	@echo "make bench           - build the browser bench's wasm module (scripts/build_bench.sh)"
@@ -51,10 +51,11 @@ clippy: vendor sources
 test: vendor sources
 	cargo test --all
 
-# GEN-UNTRACK.5: the nine generated files the crates compile or read, untracked since slice e2 and written by their
-# generators from tracked inputs (scripts/regenerate_sources.py --list names each). A file is rewritten only when missing
-# or stale, so cargo rebuilds nothing after a run that changed nothing; every target that compiles or judges the crates
-# depends on it. A bare `cargo build` on a checkout without them stops at the crates' build scripts, which name this step.
+# GEN-UNTRACK.5, .6: the generated files the crates compile or read (untracked since .5 slice e2), then each board's
+# artifacts and platform export, which an xtask test and the unit books read; written by their generators from tracked
+# inputs (scripts/regenerate_sources.py --list names each). A file is rewritten only when missing or stale, so cargo
+# rebuilds nothing after a run that changed nothing; every target that compiles or judges the crates depends on it. A
+# bare `cargo build` on a checkout without the crates' files stops at their build scripts, which name this step.
 sources:
 	python3 -B scripts/regenerate_sources.py
 

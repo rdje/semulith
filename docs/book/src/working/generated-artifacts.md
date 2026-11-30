@@ -551,8 +551,10 @@ python3 -B scripts/regenerate_sources.py --list    # each file and the command t
 
 ```text
 $ make sources
-REGENERATE-SOURCES: 8 generator invocation(s) run; 0 file(s) written, 9 already current
+REGENERATE-SOURCES: 10 generator invocation(s) run; 0 file(s) written, 17 already current
 ```
+
+The step's ten invocations and seventeen files include each board's outputs, described in the next section.
 
 Every generator writes into scratch first. If any of them fails, no file changes. A file is replaced only when its
 bytes differ, so a run that changes nothing leaves every modification time alone, and cargo recompiles nothing. A
@@ -575,6 +577,51 @@ generator at every commit and refuse a stale one.
 The gate records name two of these files by path and digest. `gate.sexp` covers `guests.rs` and `guests_rv64gc.rs`
 in its regression and portability rows. The report generator counts a generated source as held when it is on disk,
 like a tracked file; untracked and not counted, those rows would read as moved, and three green axes would turn open.
+
+## The boards' outputs
+
+A board's definition, `profiles/<board>/board.sexp`, generates eight files. `gen_board.py` writes the composition
+manifest, the four composed catalogues (requirements, obligations, sources, encoding), the hardware description and the
+map. `gen_platform.py` writes the platform capability export. The brief (`GEN-UNTRACK.6`) measured all eight
+byte-identical to the tracked files under Python 3.11, 3.12 and 3.14, about 0.1 s per generator. An xtask test reads
+two of them and the board's unit book includes two, so `make sources` writes them too, after the crates' nine:
+
+```text
+$ python3 -B scripts/regenerate_sources.py --list | grep netboard
+profiles/netboard-lab-v0/composition.sexp	python3 -B scripts/gen_board.py --board-dir profiles/netboard-lab-v0
+profiles/netboard-lab-v0/requirements.sexp	python3 -B scripts/gen_board.py --board-dir profiles/netboard-lab-v0
+…
+profiles/netboard-lab-v0/map.md	python3 -B scripts/gen_board.py --board-dir profiles/netboard-lab-v0
+profiles/netboard-lab-v0/platform.sexp	python3 -B scripts/gen_platform.py --board-dir profiles/netboard-lab-v0
+```
+
+The step runs in two stages, because the platform export reads one of the board's outputs, the composed obligations.
+The first stage writes the crates' files and each board's seven artifacts, whole or not at all. The second writes each
+platform export. If the second fails, the first stays written and the step names what is missing. The likeliest cause
+is a stale processor pin. The board pins its processor's dossier by digest, so an edit under `profiles/rv64i-lab-v0`
+stops the step until the board is re-pinned:
+
+```text
+REGENERATE-SOURCES: python3 -B scripts/gen_platform.py --board-dir profiles/netboard-lab-v0 failed (exit 2):
+REFUSED: dossier-sha256 pin is STALE: board.sexp pins b7803c7b…, the live dossier derives 99790baf… — re-pin deliberately (…)
+REGENERATE-SOURCES: the first stage is installed (1 file(s) written); profiles/netboard-lab-v0/platform.sexp is not current, and PLATFORM-GEN will name it
+```
+
+Until this step, the commit's gate was the first to refuse a stale pin. Now `make sources` refuses it first, and with it
+`make check` and `make test`. Since 2026-10-30 a commit moved the processor's digest 4 times in 203, and each of those
+commits re-pinned the board.
+
+The composer also checks what it writes. An untracked board directory is invisible to the doctrines that read their
+documents from Git's index, and two of the composed catalogues, `sources.sexp` and `encoding.sexp`, had no other schema
+check. So `compose_units.compose_resolved` holds each composed catalogue to its same-named schema and refuses one by
+name. BOARD-GEN's controls include that refusal:
+
+```text
+REFUSED: the composed requirements.sexp is refused by schema/requirements.sexp — 1 finding(s), first: requirements.sexp: construct "requirement": field "obligation_ids" appears 0 time(s), min is 1 — an empty list is not a citation
+```
+
+The eight files are still tracked. Slice e2 untracks them, and the xtask corpus tests then count them as regenerated
+outputs, so the only document of three schemas stays in the Rust schema layer's parity test.
 
 ## What changes for a reader
 

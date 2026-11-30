@@ -18,11 +18,14 @@ two-level composition checked by the same code as a one-level one.
 
 ⛔ REFUSES RATHER THAN RECONCILES. Zero parts, a missing part directory, more than one
 ISA-carrying part (a multiprocessor needs the address-space operator the tree's open question
-defers — refused by name until a real case earns it): each is a refusal naming the fact.
+defers — refused by name until a real case earns it), a composed catalogue its own schema
+refuses: each is a refusal naming the fact.
 
-The freshness proof for a TRACKED board (manifest -> derived bytes, the gen_fragments
-precedent) lands with the first tracked board; until then the derived directory is scratch
-or advisory, and the ordinary gates cover it wherever it lives because it is ordinary corpus.
+Each composed catalogue is held to its same-named schema as it is written (GEN-UNTRACK.6). A
+derived directory is generated output, which leaves tracking, and the gates that read their
+corpus from Git's index do not see an untracked file; the schema check happens here or nowhere. Its freshness is BOARD-GEN's: the generator
+`gen_board.py` derives a tracked board's directory through this path, and the doctrine holds the
+working copy to that derivation byte for byte.
 """
 
 from __future__ import annotations
@@ -44,15 +47,38 @@ class ComposeError(Exception):
     """A refusal: the manifest or the parts do not compose."""
 
 
+# The catalogues a composition writes, each held to the schema of the same name (`schema/<name>`), as DOSSIER-SCHEMA
+# holds a tracked unit's.
+COMPOSED = ("requirements.sexp", "contract-obligations.sexp", "sources.sexp", "encoding.sexp")
+
+
+def _judge(path: Path, schema: Path) -> list[str]:
+    """The schema layer's findings for `path` against `schema`; SchemaError or SexpError when the schema does not read."""
+    import check_sexp_schema as K
+    constructs, operators = K.load_schema(schema)
+    return K.validate_file(path, constructs, operators)
+
+
 def _schema_validate(path: Path) -> None:
     import check_sexp_schema as K
     try:
-        constructs, operators = K.load_schema(SCHEMA)
-        errors = K.validate_file(path, constructs, operators)
+        errors = _judge(path, SCHEMA)
     except (K.SchemaError, S.SexpError) as exc:
         raise ComposeError(f"the composition schema itself does not read: {exc}")
     if errors:
         raise ComposeError(f"refused by schema/composition.sexp — " + "; ".join(errors))
+
+
+def _validate_composed(path: Path) -> None:
+    """Refuses a composed catalogue its own schema refuses, naming the file, the count and the first findings."""
+    import check_sexp_schema as K
+    try:
+        errors = _judge(path, REPO / "schema" / path.name)
+    except (K.SchemaError, S.SexpError) as exc:
+        raise ComposeError(f"the composed {path.name} cannot be judged: schema/{path.name} does not read — {exc}")
+    if errors:
+        raise ComposeError(f"the composed {path.name} is refused by schema/{path.name} — {len(errors)} finding(s), "
+                           f"first: " + "; ".join(errors[:3]))
 
 
 def compose_resolved(comp_id: str, part_dirs: list[Path], out_dir: Path) -> dict:
@@ -93,6 +119,9 @@ def compose_resolved(comp_id: str, part_dirs: list[Path], out_dir: Path) -> dict
             prof[1] = comp_id                      # identity, not content
         (out / "encoding.sexp").write_text(R.render_forms([enc]))
         census["encoding_from"] = str(enc_parts[0])
+    for name in COMPOSED:
+        if (out / name).is_file():
+            _validate_composed(out / name)
     return census
 
 
@@ -185,13 +214,13 @@ def _selftest() -> int:
                 '  (fragment-root "definitions"))\n')
         return d
 
-    def req(rid, profiles=("p",)):
+    def req(rid, profiles=("p",), obligations=("OB-G",)):
         return {"id": rid, "profile_ids": list(profiles), "kind": "state", "statement": "s",
                 "source_refs": [{"source_id": "S", "locator": "§1"}],
                 "applicability": "included", "research_status": "resolved",
                 "implementation_status": "planned",
                 "source_semantics": {"category": "defined", "detail": "d"}, "risk": "low",
-                "obligation_ids": [], "dependencies": [], "implementation_refs": [],
+                "obligation_ids": list(obligations), "dependencies": [], "implementation_refs": [],
                 "evidence_ids": []}
 
     def ob(oid, direction="cpu-guarantee", deps=()):
@@ -204,7 +233,7 @@ def _selftest() -> int:
     a = unit("cpu", reqs=[req("REQ-A")], obs=[ob("OB-G"), ob("OB-ENV", "environment-assumption",
                                                           deps=("OB-G",))], srcs=["S"],
              encoding=True)
-    b = unit("dev", reqs=[req("REQ-B", profiles=("q",))], obs=[ob("OB-DEV")], srcs=["S"])
+    b = unit("dev", reqs=[req("REQ-B", profiles=("q",), obligations=("OB-DEV",))], obs=[ob("OB-DEV")], srcs=["S"])
 
     def manifest(name, part_paths):
         p = tmp / name
@@ -244,6 +273,11 @@ def _selftest() -> int:
     arm("RED   two ISA-carrying parts — the multiprocessor boundary, named",
         lambda: _refuses(manifest("mp.sexp", ["cpu", "cpu2"]), board,
                          "address-space assignment operator"))
+
+    unit("bare", reqs=[req("REQ-BARE", obligations=())], obs=[ob("OB-BARE")], srcs=["S"])
+    arm("RED   a composed catalogue its schema refuses is refused, naming the file",
+        lambda: _refuses(manifest("bare.sexp", ["bare"]), board,
+                         "the composed requirements.sexp is refused by schema/requirements.sexp"))
 
     bad = tmp / "bad.sexp"
     bad.write_text("(composition (id \"x\") (widget \"y\") (part \"cpu\"))\n")

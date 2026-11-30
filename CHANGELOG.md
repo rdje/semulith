@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0036 (leaf GEN-UNTRACK.6 slice e1) — `make sources` writes each board's outputs, the platform export last, and the composer refuses a catalogue its schema refuses
+
+`scripts/regenerate_sources.py` now runs in two stages. The first writes the crates' files and each board's seven artifacts, whole or not at all. The second writes each platform export, which reads the composed obligations the first installed. On the real tree a run writes nothing and keeps every modification time. In a scratch clone, missing and stale outputs come back byte-identical; a stale processor pin installs the first stage and names the missing export; a broken board definition installs nothing. `compose_units.compose_resolved` now holds each composed catalogue to its same-named schema. A broken part used to be generated silently; it is now refused by name, and BOARD-GEN's controls hold that refusal at every commit. The eight files are still tracked; e2 untracks them.
+
 ## SEMULITH-GU-0035 (leaf GEN-UNTRACK.6, brief) — the board and platform outputs stay where they are, ignored, and `make sources` regenerates them, platform last
 
 The eight files come from two generators and regenerate byte-identically under Python 3.11, 3.12 and 3.14 in about 0.2 s. The platform export reads the board's composed obligations, so it runs after the board's seven are installed. A census of every index-scoped reader in the tools (58 lines, all classified) found nine that stop judging some of the eight once they leave tracking. Two losses are real: two composed catalogues lose their only schema check, and the xtask parity tests lose the only tracked document of three schemas. The plan closes both: the composer validates what it writes, and the tests count the regenerated outputs. The brief also owns a cosmetic defect in DOSSIER-SCHEMA's verdict line (`XTASK.25`) and notes for `.8` that untracking its files moves the processor digest the board pins.

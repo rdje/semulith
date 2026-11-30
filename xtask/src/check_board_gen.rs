@@ -8,8 +8,8 @@
 //! frozen tree, never the real board or its units, so a damaged real one fails by its own name (ruling 5): `BOARD-VERDICT`'s
 //! frozen definition and three tiny part units, which the generator prefers to the repository's: the seven artifacts emitted,
 //! two derivations byte-identical, a faithful generation in sync, three hand-edited artifacts and a moved definition
-//! named as DRIFT, an overlapping region and an undeclared device refused at generation, and "no board" told apart from a
-//! board whose definition was deleted. HONEST LIMIT, the script's: it
+//! named as DRIFT, an overlapping region, an undeclared device and a composed catalogue its schema refuses (`GEN-UNTRACK.6`)
+//! refused at generation, and "no board" told apart from a board whose definition was deleted. HONEST LIMIT, the script's: it
 //! says nothing about whether the definition is TRUE. Each self-test arm is one `tally.arm(` call, the idiom the
 //! `DERIVED-COUNTS` arm total counts.
 
@@ -299,6 +299,28 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         2,
         captured(&out),
         "undeclared device",
+    );
+    // RED: a part whose requirement loads but composes into a catalogue its schema refuses is refused at generation, by
+    // the composed file's name. An untracked board directory is in no index-scoped gate's corpus, so the composer judges
+    // what it writes (`GEN-UNTRACK.6`). The parts sit beside their own copy of the definition, which prefers them.
+    let _ = fs::create_dir_all(t.join("badpart/board"));
+    let _ = fs::copy(repo.join(FROZEN_BOARD), t.join("badpart/board/board.sexp"));
+    copy_tree(&repo.join(FROZEN_PARTS), &t.join("badpart"));
+    replace_in(
+        &t.join("badpart/sifive-uart-lab-v0/requirements.sexp"),
+        " (obligation_ids \"OB-UART-MAP\")",
+        "",
+    );
+    let (rc, out) = generator(
+        repo,
+        &["--board-dir", &p("badpart/board"), "--out-dir", &p("bpo")],
+    );
+    tally.arm(
+        "RED a composed catalogue its schema refuses is refused at generation, by name",
+        rc,
+        2,
+        captured(&out),
+        "the composed requirements.sexp is refused",
     );
     // GREEN: a tree that declares no board reads as one, and says so.
     let _ = fs::create_dir_all(t.join("none/profiles/a-unit"));

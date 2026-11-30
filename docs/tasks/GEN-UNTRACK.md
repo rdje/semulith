@@ -890,7 +890,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   Git saw no change; the whole gate passed (rc=0, 1,337 s) and `cargo test --all` passed 548, failed 0.
 
 - ID: `GEN-UNTRACK.6` — **the board and platform outputs leave tracking**
-  Status: `active` (brief done `2026-11-30`, `SEMULITH-GU-0035`; next e1)
+  Status: `active` (brief done `2026-11-30`, `SEMULITH-GU-0035`; e1 done `2026-11-30`, `SEMULITH-GU-0036`; next e2)
   Goal: the seven `gen_board.py` outputs and `platform.sexp` of `profiles/netboard-lab-v0`, and the
   xtask test that reads two of them.
 
@@ -944,6 +944,30 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   as `XTASK.25`. Found for `.8`: three of its files sit under `profiles/rv64i-lab-v0`, so untracking them moves that
   dossier's digest, and the board's pin with it (noted in `.8`).
 
+  Slice e1 (`2026-11-30`, `SEMULITH-GU-0036`, evidence `target/gen-untrack/gu0036`): `scripts/regenerate_sources.py` runs
+  in two stages. The first holds the eight crate invocations and, per board, `gen_board.py --board-dir <board>` with
+  `--out-dir` in scratch; it is installed whole or not at all. The second runs `gen_platform.py` likewise, after the first
+  is installed, because it reads the composed obligations from the board's directory. The artifact names come from the
+  generators' own constants (`gen_board.ARTIFACTS`, `gen_platform.ARTIFACT`), and `SOURCES` keeps the crates' list that
+  `gate_report._tracked` reads. On the real tree: `10 generator invocation(s) run; 0 file(s) written, 17 already current`,
+  and the 17 files keep their `st_mtime_ns` (`run-real.txt`, `mtimes-*.txt`). In a scratch clone (`controls.sh`,
+  `controls.txt`): a fresh clone writes the crates' 9; with every file current, 0 are written and the board's mtimes are
+  kept; two missing board outputs, then one stale one, are rewritten byte-identically to HEAD; a stale dossier pin (an
+  edit under `profiles/rv64i-lab-v0`) exits 1 with the first stage installed and the platform export not, and once the
+  pin holds again the next run writes it; an unparseable board definition exits 1 with nothing installed, a missing crate
+  file included; no scratch is left. `compose_units.compose_resolved` now holds each composed catalogue to its
+  same-named schema and refuses one by name. Before, a frozen board tree whose part requirement lacks `obligation_ids`
+  generated seven artifacts, rc=0, while the schema judge refused the composed `requirements.sexp`, rc=1
+  (`badpart.sh`, `badpart-before.txt`); after, the generator refuses it, rc=2, naming the file (`badpart-after.txt`).
+  The composer's own self-test built requirements with no obligation id, which the schema refuses
+  (`probe_validate_composed.txt`). Its fixture now names one, and it gains that refusal as a RED arm: 10 pass, and 9
+  pass / 1 fail with the check withdrawn. BOARD-GEN's self-test gains the same refusal as a RED arm over its frozen tree,
+  whose composed catalogues validate (`probe_frozen_tree.txt`): 12 pass / 0 fail, and 11 pass / 1 fail with HEAD's
+  composer swapped in and restored by sha256. No gate runs the composer's self-test (`git grep`: one task record names a
+  hand run), so BOARD-GEN's arm is the one that holds the refusal at every commit. An edit to `gen_board.py`'s docstring
+  changed three tracked outputs, because they carry the generator's digest; it was reverted, and the docstring line moves
+  to e2, when those outputs are untracked.
+
 - ID: `GEN-UNTRACK.7` — **outputs of acquired inputs: the ISA fragments and the retained spec excerpts**
   Status: `pending`
   Goal: the 10 `definitions/riscv/*.sexp` fragments (from fetched riscv-opcodes) and the 30
@@ -983,7 +1007,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.6` | `active` | e1: `make sources` writes the eight, platform last; the composed catalogues are schema-validated as written (brief done 2026-11-30, `SEMULITH-GU-0035`) |
+| 1 | `GEN-UNTRACK.6` | `active` | e2: untrack the eight; the three xtask corpus tests count regenerated outputs; the dossier and `gen_board.py` name the step; a fresh clone (e1 done 2026-11-30, `SEMULITH-GU-0036`) |
 
 ## Decisions
 
@@ -1000,6 +1024,31 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.6 slice e1)
+
+- [x] **REPRODUCE / ISSUE** — at `7e46b923`, `git grep -c gen_board scripts/regenerate_sources.py` → 0: `make sources` does
+  not write the board's eight, so a clone without them could not run the xtask test that reads two. And a part whose
+  requirement composes into a catalogue its schema refuses was generated anyway: `bash badpart.sh before` → `gen_board
+  rc=0`, 7 artifacts, while the schema judge on the composed `requirements.sexp` gave rc=1.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `SOURCES` in `regenerate_sources.py` lists only the crates' invocations, and
+  `compose_resolved` validates only the manifest (`grep -n _schema_validate scripts/compose_units.py` → the one call,
+  in `compose`). DOSSIER-SCHEMA was the composed catalogues' only schema judge, and it reads `git ls-files` (the brief's
+  `populations.txt`).
+- [x] **FIX** — the step's two stages (the board's artifacts with the first, the platform export second, names read from
+  the generators); `_validate_composed` in `compose_resolved`; the composer's self-test fixture and RED arm; BOARD-GEN's
+  RED arm.
+- [x] **ADDRESSED (verified)** — real tree rc=0, `0 file(s) written, 17 already current`, 17 mtimes equal (`cmp`);
+  `controls.txt`: rc=0 for A to C with 0 board files changed, rc=1 for D (first stage present, platform absent) and E
+  (nothing installed); `bash badpart.sh after` → rc=2 naming `the composed requirements.sexp`; `compose_units.py
+  --self-test` 10 pass / 0 fail, 9 pass / 1 fail withdrawn; BOARD-GEN `--self-test` 12 pass / 0 fail, 11 pass / 1 fail
+  with HEAD's composer.
+- [x] **NO REGRESSION** — real runs rc=0: BOARD-GEN, PLATFORM-GEN (self-test 15 pass / 0 fail), BOARD-VERDICT (6 pass /
+  0 fail); `cargo fmt --all -- --check` rc=0; `bash scripts/check_derived_counts.sh` rc=0 after the arm total moved to
+  1798; `git status --short -- profiles` empty after the step; the gate at the commit.
+- [x] **LOCKSTEP** — the book (generated artifacts: the boards' outputs, the step's output), the Makefile's help and
+  comment, the toolbox row (no counts now), BOARD-GEN's doctrine row, `LIVE_STATUS.md` (1798 arms), `docs/TASK_TREE.md`,
+  MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.5 slice e2)
 
@@ -1043,6 +1092,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-11-30`: GEN-UNTRACK.6 slice e1 done — `make sources` writes each board's artifacts with the crates' files and the platform export after them; the composer refuses a composed catalogue its schema refuses, and BOARD-GEN's controls hold that refusal.
 - `2026-11-30`: GEN-UNTRACK.6 brief done — the eight board and platform outputs regenerate byte-identically in 0.2 s; `make sources` will write them, platform last; two coverage losses found (two composed catalogues lose their only schema check; three schemas lose their only tracked document in the xtask parity tests), each with a remedy in the plan.
 - `2026-11-30`: GEN-UNTRACK.5 done (slice e2) — the nine generated sources leave tracking; the gate reports count them as held, so three green axes stay green; every compiling target and the focused set write them first; a fresh clone's bare build names the step, and after it the whole gate and 548 tests pass.
 - `2026-11-30`: GEN-UNTRACK.5 slice e1 done — `make sources` writes the nine generated files whole or not at all, touching only stale ones; the crates' build scripts name it when one is missing; CI runs it. The brief's count corrected: eight invocations.
