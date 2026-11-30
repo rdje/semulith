@@ -20,6 +20,18 @@ fixed in the doc comment, or in the generator that writes it, never by allowing 
 the books and verifies that every link from these pages into it lands on a real page; the reference's
 internal links are rustdoc's, held by `API-DOCS`.
 
+Both `API-DOCS` and `make book` build the reference from an empty output: `cargo clean --doc`, then
+`cargo doc`. rustdoc merges every crate into one shared search index and keeps what a re-documentation
+replaces, so an output reused commit after commit only grows. By 2026-11-30 this one had reached
+104 MB, and documenting even the small `xtask` crate into it took 16.6 s and 7,158 MiB of memory,
+against 0.85 s and 153 MiB into an empty output (`XTASK.23`). Rebuilt each time, the whole reference
+takes about 5 s, its search index stays at 1.3 MB, and no rustdoc needs more than about 190 MiB:
+
+```sh
+cargo xtask check-rustdoc   # the gate's check: empty output, lints denied, the ratchet
+make book                   # the book, with the reference built the same way into book/api/
+```
+
 ## How complete it is
 
 Measured with rustdoc's coverage report (2026-10-23; `semulith_core` re-measured after `RUSTDOC.4`, when

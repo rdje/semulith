@@ -41,12 +41,13 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
         eprintln!("API-DOCS: REFUSED — the check does not discriminate (self-test failed).");
         return ExitCode::from(2);
     }
-    let (rc, out) = combined(
-        Command::new("cargo")
-            .args(["doc", "--workspace", "--no-deps", "--offline"])
-            .env("RUSTDOCFLAGS", format!("{LINTS} -W missing_docs"))
-            .current_dir(root),
-    );
+    let (rc, out) = match document(root, None, &format!("{LINTS} -W missing_docs")) {
+        Ok(result) => result,
+        Err(reason) => {
+            eprintln!("API-DOCS: REFUSED — {reason}");
+            return ExitCode::from(2);
+        }
+    };
     if rc != 0 {
         eprintln!(
             "API-DOCS: FAIL — the workspace's rustdoc carries link or HTML defects (decision_rust-native-tooling):"
@@ -57,8 +58,8 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
         eprintln!("  Fix the doc comment (or its generator) — never allow the lint.");
         return ExitCode::from(1);
     }
-    // Count crates from the workspace's crate directories: a fresh build prints no "Documenting" line,
-    // while cargo replays the cached warnings, so the ratchet's count is the same either way.
+    // Count crates from the workspace's crate directories, not from cargo's "Documenting" lines: every crate
+    // documents afresh into the emptied output, so the warnings the ratchet counts are this run's own.
     let mut dirs = crate_dirs(root);
     if root.join("xtask/Cargo.toml").is_file() {
         dirs.push("xtask".to_owned()); // the automation front door is a workspace member too (XTASK.1)
@@ -87,6 +88,35 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
             ExitCode::from(1)
         }
     }
+}
+
+/// Documents the workspace at `dir` from an empty output (`XTASK.23`): `cargo clean --doc`, then `cargo doc` with
+/// `flags` as `RUSTDOCFLAGS`, both into `target` when given and otherwise into cargo's own target directory.
+///
+/// rustdoc merges every crate into the output's shared `search.index` and keeps what a re-documentation replaces,
+/// so a reused output only grows, and every later rustdoc reads all of it. Measured 2026-11-30
+/// (`target/xtask/xt0105`): an index grown to 104 MB made one crate take 16.6 s and a 7,158 MiB peak footprint,
+/// where an empty output took 0.85 s and 153 MiB. Returns the build's exit code and combined output, or why the
+/// previous output could not be removed.
+fn document(dir: &Path, target: Option<&Path>, flags: &str) -> Result<(i32, String), String> {
+    let cargo = |args: &[&str]| {
+        let mut command = Command::new("cargo");
+        command.args(args).current_dir(dir);
+        if let Some(target) = target {
+            command.arg("--target-dir").arg(target);
+        }
+        command
+    };
+    let (rc, out) = combined(&mut cargo(&["clean", "--doc", "--offline"]));
+    if rc != 0 {
+        return Err(format!(
+            "the previous documentation could not be removed (`cargo clean --doc`, rc={rc}): {}",
+            out.trim_end()
+        ));
+    }
+    Ok(combined(
+        cargo(&["doc", "--workspace", "--no-deps", "--offline"]).env("RUSTDOCFLAGS", flags),
+    ))
 }
 
 /// The crate directories under `crates/` that hold a `Cargo.toml`, in the order the script's
@@ -344,7 +374,7 @@ fn doc_crate(dir: &Path, flags: &str, inherited: &[(&str, &str)]) -> (i32, Strin
     combined(&mut command)
 }
 
-/// The fifteen arms. Returns whether every arm held.
+/// The sixteen arms. Returns whether every arm held.
 fn self_test(root: &Path, verbose: bool) -> bool {
     let mut tally = Tally {
         pass: 0,
@@ -468,29 +498,37 @@ fn self_test(root: &Path, verbose: bool) -> bool {
         ("crates/probe/src/lib.rs", "//! A probe.\npub fn bare() {}\n/// Documented.\npub struct S {\n    pub field: u8,\n}\n"),
         ("crates/clean/src/lib.rs", "//! Clean.\n/// One.\npub fn one() {}\n"),
     ];
-    let written = files.iter().try_for_each(|(rel, text)| {
-        let path = ws.join(rel);
-        fs::create_dir_all(path.parent().expect("a parent")).and_then(|()| fs::write(path, text))
-    });
-    let doc = match written {
-        Ok(()) => {
-            combined(
-                Command::new("cargo")
-                    .args([
-                        "doc",
-                        "--workspace",
-                        "--offline",
-                        "--no-deps",
-                        "--target-dir",
-                    ])
-                    .arg(ws.join(".wt"))
-                    .env("RUSTDOCFLAGS", format!("{LINTS} -W missing_docs"))
-                    .current_dir(&ws),
-            )
-            .1
-        }
-        Err(error) => format!("cannot write the scratch workspace: {error}"),
+    // XTASK.23: the check documents through `document`, which must start from an empty output, so a file left in the
+    // previous output must be gone. Planted beside the index, not in it: rustdoc deletes unreferenced files in
+    // `search.index/` itself, while what it keeps referenced is what grows (`target/xtask/xt0106/plant.txt`).
+    let stale = ws.join(".wt/doc/stale.html");
+    let written = files
+        .iter()
+        .map(|(rel, text)| (ws.join(rel), *text))
+        .chain(std::iter::once((stale.clone(), "stale")))
+        .try_for_each(|(path, text)| {
+            fs::create_dir_all(path.parent().expect("a parent"))
+                .and_then(|()| fs::write(path, text))
+        });
+    let flags = format!("{LINTS} -W missing_docs");
+    let documented = written
+        .map_err(|error| format!("cannot write the scratch workspace: {error}"))
+        .and_then(|()| document(&ws, Some(&ws.join(".wt")), &flags));
+    let emptied = match &documented {
+        Ok(_) if stale.exists() => (1, "the planted stale file survived".to_owned()),
+        Ok(_) => (0, "the planted stale file was removed".to_owned()),
+        Err(reason) => (2, reason.clone()),
     };
+    let doc = match documented {
+        Ok((_, out)) => out,
+        Err(reason) => reason,
+    };
+    tally.arm(
+        "GREEN each documentation starts from an empty output: a stale file in the previous one is gone",
+        &emptied,
+        0,
+        "removed",
+    );
     let record = t.join("rec.tsv");
     let shown = record.display().to_string();
     let judged = |text: &str| {

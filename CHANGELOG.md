@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-XTASK-0106 (leaf XTASK.23) — every documentation starts from an empty output, so no rustdoc reads a grown index
+
+API-DOCS and `make book` run `cargo clean --doc` before `cargo doc`. In the chain's order, three times at cargo's default parallelism, the search index stays at 1,260 KiB and no rustdoc exceeds 188 MiB. Before the change it grew to 2,124 KiB over three chains with no Rust change, and a grown index had cost 7,158 MiB per rustdoc. A sixteenth self-test arm plants a file in the previous output and requires it gone; with the reset removed it misses by name. An output that cannot be removed is refused, rc=2. The controls exposed XTASK.24, opened: a `cargo doc` failure the lints did not cause is reported as a link defect with an empty listing. Knowledge card: `a-reused-rustdoc-output-only-grows.md`.
+
 ## SEMULITH-XTASK-0105 (leaf XTASK.23, brief) — the rustdoc peak is the output's: every run merges an index that only grows
 
 Measured with `/usr/bin/time -l` per rustdoc in disposable target directories: `xtask` documents in 0.85 s and 153 MiB into an empty output, and in 16.6 s and 7,158 MiB peak footprint into a copy of the real one, whose shared `search.index` had grown to 104 MB in 746 files; the whole workspace into an empty output takes 5 s, each rustdoc under 190 MiB. Every re-documentation leaves the replaced data behind (1,260 to 1,880 KiB over four), and the flags differ between API-DOCS and `make book`, so each chain re-documents twice even without a Rust change. The footprint exceeds RSS, refuting the earlier shared-pages caveat. The fix, next, starts each documentation from an empty output (`cargo clean --doc`). The real output was reset once by hand; two finished checklists moved to archive part 13.

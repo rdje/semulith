@@ -43,7 +43,7 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 - ID: `XTASK`
   Status: `active`
   Goal: cargo xtask as the front door, incrementally.
-  Children: `XTASK.1` … `XTASK.7`, `XTASK.8`, `XTASK.9`, `XTASK.10`, `XTASK.11`, `XTASK.12`, `XTASK.13`, `XTASK.14`, `XTASK.15`, `XTASK.16`, `XTASK.17`, `XTASK.18`, `XTASK.19`, `XTASK.20`, `XTASK.21`, `XTASK.22`, `XTASK.23`
+  Children: `XTASK.1` … `XTASK.7`, `XTASK.8`, `XTASK.9`, `XTASK.10`, `XTASK.11`, `XTASK.12`, `XTASK.13`, `XTASK.14`, `XTASK.15`, `XTASK.16`, `XTASK.17`, `XTASK.18`, `XTASK.19`, `XTASK.20`, `XTASK.21`, `XTASK.22`, `XTASK.23`, `XTASK.24`
 
 - ID: `XTASK.1` — **the front door, delegation only**
   Status: `done` (`2026-10-23`, `SEMULITH-XTASK-0001`; owned on clean 79644a8; evidence target/xtask/xt0001;
@@ -520,8 +520,8 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   pools inside a check need the same census. promotion: the knowledge record (`two-cargo-runs-of-one-binary-race.md`).
 
 - ID: `XTASK.23` — **the API-DOCS rustdoc peaks near 6 GiB, twice a chain, on a host shared by three projects**
-  Status: `active` (opened `2026-11-25` by `GEN-UNTRACK.4` e3's chain, `SEMULITH-GU-0029`; brief done `2026-11-30`,
-  `SEMULITH-XTASK-0105`; the fix next; maintenance, counted as neither a feature nor an XTASK turn)
+  Status: `done` (`2026-11-30`, `SEMULITH-XTASK-0106`; opened `2026-11-25` by `GEN-UNTRACK.4` e3's chain, `SEMULITH-GU-0029`;
+  brief `SEMULITH-XTASK-0105`; maintenance, counted as neither a feature nor an XTASK turn)
   Observation: on `2026-11-25` the archogen session's RAM guard paused its landing at 00:16 with host RAM at 86% and a
   `rustdoc` at 5.25 GiB, from `SEMULITH-XTASK-0103`'s gate. Sampled once a second through `SEMULITH-GU-0029`'s chain
   (`target/xtask/xt0104/rss-samples.tsv`): two bursts, each about a minute with up to five `rustdoc` processes, the largest
@@ -567,11 +567,39 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   the gate's `API-DOCS: ok` line unchanged; the doctrine row and the book's API-reference page. Whether rustdoc should
   replace a re-documented crate's data is upstream's question; a report there is outward, so the director's.
 
+  Result (`2026-11-30`, `SEMULITH-XTASK-0106`, evidence `target/xtask/xt0106`): `document` in `xtask/src/check_rustdoc.rs` runs
+  `cargo clean --doc`, then `cargo doc`; API-DOCS documents through it and refuses (rc=2) when the old output cannot be
+  removed, naming cargo's error. The Makefile's `book` runs the same two commands. The chain's documentation order
+  (API-DOCS, `make book`'s lines read from the Makefile, the gate's API-DOCS) three times at cargo's default parallelism
+  (`measure.sh`): before, the index grew 1,260 to 2,124 KiB and the largest footprint 186 to 228 MiB, with two full
+  re-documentations a chain and no Rust change (`red.summary`); after, every step documented all 5 crates into 1,260 KiB
+  and 182 files, the largest footprint 186 to 188 MiB (`green2.summary`). A sixteenth self-test arm plants a file in the
+  scratch workspace's previous output and requires it gone. Planted beside the index, not in it: rustdoc deletes
+  unreferenced files in `search.index/` on every write, while the index still grows across toggles, so what accumulates
+  is data it keeps referenced (`plant.sh`, `plant.txt`); the first plant, inside the index, never fired RED. The control
+  that exposed this also exposed `XTASK.24`. The measuring wrapper wrote a record in three appends, so two parallel
+  rustdocs once shared a line (`green.r2-book.report`); it now writes one, and `green2` is the clean rerun.
+
+- ID: `XTASK.24` — **API-DOCS reads any failed `cargo doc` as a link or HTML defect**
+  Status: `pending` (opened `2026-11-30` by `XTASK.23`'s controls, `SEMULITH-XTASK-0106`; maintenance, counted as neither a
+  feature nor an XTASK turn; next)
+  Defect: `run` takes every non-zero `cargo doc` to `API-DOCS: FAIL — the workspace's rustdoc carries link or HTML
+  defects`, rc=1, and lists the denied lints it finds. A build that fails for another cause lists nothing, so the
+  verdict names a defect that does not exist and hides the one that does.
+  Reproduce: `CARGO_TARGET_DIR=<a regular file> target/debug/xtask check-rustdoc` → that FAIL line, the empty listing and
+  rc=1 (`target/xtask/xt0106/misreport.out`); the same `cargo doc` says `failed to create directory … Not a directory (os
+  error 20)` (`misreport-cause.out`). HEAD's `run` has the same branch (`if rc != 0`), so it predates `XTASK.23`.
+  Impact: a gate refusal that sends its reader to doc comments when the cause is the environment; rc=1 instead of the
+  refused status 2. The self-test's `REFUSE a failure with an unrelated cause` arm checks only that the listing names no
+  lint, not the verdict.
+  Fix: a failure whose output names no denied lint is REFUSED (rc=2) with the tail of cargo's own output; the arm checks
+  the verdict through `run`'s path.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `XTASK.23` | `active` | brief done 2026-11-30: every rustdoc reads the output's accumulated search index (7,158 MiB for `xtask`); next, each documentation starts from an empty output |
+| 1 | `XTASK.24` | `pending` | API-DOCS reads any failed `cargo doc` as a link or HTML defect; found by `XTASK.23`'s controls, next |
 | 2 | `XTASK.13` | `active` | ruling 5's rule for the eleven fragile doctrines, one slice each, between feature units: slices a (DEF-GEN), b1 (GUEST-GEN's census and surgical arms), b2 (its mirror and parcel-count arms) b3 (its parcel author probe), b4 (the author probes' owned corpus, and the real-run step) and b5 (their other corpus reads), b6 (the rest of its self-test: GUEST-GEN whole), c (BOOK-INDEX), d (BOARD-GEN), e (PLATFORM-GEN), f (MATERIALS-BILL), g (EXERCISE-COVERAGE), h (CONTRACT-FREEZE), i (RECORD-SCHEMA) and j (UNIT-BOOKS) done; PROFILE-CONSISTENCY's probes: k (`probe_experiment_graph.py`) and l (`probe_retained_sail_identity.py`) done 2026-11-14; m done 2026-11-15 (`SEMULITH-XTASK-0100`: the policy review's blocked finding names the method's reason); n done 2026-11-16 (`SEMULITH-XTASK-0101`: `probe_div_capture_retention.py` builds its runtime from a frozen copy); next, `probe_div_command.py`, whose helper still reaches the live tree for n, then the probes case by case, after five feature units |
 | 3 | `XTASK.17` | `pending` | the ledger probe runs by hand; at the push boundary it would run every time |
 | 4 | `XTASK.20` | `pending` | a seam whose target is not singular reads RED in normal mode; 12 probes check it with an assert |
@@ -617,6 +645,26 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 - None. (`XTASK.5`'s blocker of 2026-10-24 — the pinned `gate_report.py` reading `check-examples` in the CLI source —
   was resolved by decision on 2026-10-26: the command stays in the CLI; see the leaf.)
 
+## Acceptance Checklist (leaf XTASK.23)
+
+- [x] **REPRODUCE / ISSUE** — `bash target/xtask/xt0106/measure.sh red` at `bc75e61d`: `r1-api-docs … index=1260KiB` to
+  `r3-gate-api-docs rc=0 documented=5 index=2124KiB … max_footprint=228MiB`; `r2-api-docs … documented=0`, so each chain's two
+  re-documentations are `make book`'s and the gate's (`red.summary`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `/usr/bin/time -l` per rustdoc: `crate=xtask rc=0 wall=16.63s max_rss=2644MiB
+  peak_footprint=7158MiB` into the 104 MB index, `wall=0.85s … peak_footprint=153MiB` into an empty one
+  (`../xt0105/expB.report`, `expA.report`); at `bc75e61d`, `Makefile:62` documents without the flags `check_rustdoc.rs:46` sets.
+- [x] **FIX** — `document` (`cargo clean --doc`, then `cargo doc`) in `xtask/src/check_rustdoc.rs`; the same two lines in the
+  Makefile's `book`; the sixteenth arm.
+- [x] **ADDRESSED (verified)** — `bash target/xtask/xt0106/measure.sh green2`: nine steps each `rc=0 documented=5
+  index=1260KiB index_files=182`, `max_footprint` 186 to 188 MiB; the real tree `bash scripts/check_rustdoc.sh` rc=0, its
+  `API-DOCS: ok (5 crate(s) documented; …)` line equal to `bc75e61d`'s, `du -sk target/doc/search.index` → 1260.
+- [x] **NO REGRESSION** — `cargo xtask check-rustdoc --self-test` → `16 pass / 0 fail`; with the reset removed in a
+  disposable target `15 pass / 1 fail`, rc=1, the new arm missed by name, the source restored by `cmp`; an undeletable old
+  output → `API-DOCS: REFUSED — the previous documentation could not be removed` (cargo's rc=101 and `Permission denied`),
+  rc=2 (`refuse-control.out`); `cargo clean --doc` on an absent target rc=0, `Removed 0 files`; `cargo test -p xtask` `37 passed`; clippy `-D warnings` rc=0.
+- [x] **LOCKSTEP** — `docs/doctrines/evidence.md`, the book's API-reference page, the knowledge card, `LIVE_STATUS.md` (1792
+  arms, re-derived), `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
+
 ## Acceptance Checklist (leaf XTASK.22)
 
 [Retained verbatim](archive/XTASK-13.md#acceptance-checklist-xtask-22).
@@ -654,6 +702,7 @@ Slices a to n: [retained verbatim](archive/XTASK-13.md#acceptance-checklist-xtas
 
 ## Changelog
 
+- `2026-11-30`: XTASK.23 done — every documentation starts from an empty output (`cargo clean --doc`): the chain's order holds the index at 1,260 KiB and each rustdoc under 190 MiB; a sixteenth arm holds it. XTASK.24 opened: a non-lint `cargo doc` failure is misread as a link defect.
 - `2026-11-30`: XTASK.23 brief done — the peak is the output's: every rustdoc merges the accumulated search index (104 MB; `xtask` 7,158 MiB footprint into it, 153 MiB into an empty one), and the flags toggle re-documents twice a chain; the fix starts each documentation from an empty output. Closed checklists to archive part 13.
 - `2026-11-16`: XTASK.13 slice n done — `probe_div_capture_retention.py` builds its runtime from a frozen copy (50 files); its own live reads gone, the rest owned by `probe_div_command.py`'s slice.
 - `2026-11-15`: XTASK.19 done — the director's push `SEMULITH-PUSH-0008`, and `rust`, `doctrines` and `portability` green on `becb13cc` with Rust 1.95.0.

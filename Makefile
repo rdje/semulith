@@ -58,7 +58,9 @@ generated:
 
 book: generated
 	mdbook build docs/book
-	@# RUSTDOC.2: the API reference is rustdoc, built with the book into its (untracked) output
+	@# RUSTDOC.2: the API reference is rustdoc, built with the book into its (untracked) output. XTASK.23: from an
+	@# empty output, as API-DOCS documents: rustdoc's shared search index keeps what a re-documentation replaces.
+	cargo clean --doc --offline
 	cargo doc --workspace --no-deps --offline
 	rm -rf docs/book/book/api && cp -R target/doc docs/book/book/api
 	@for b in docs/models/*/book.toml; do mdbook build "$$(dirname "$$b")" || exit 1; done
