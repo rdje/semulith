@@ -28,7 +28,7 @@ tree, and an open tree here — or a completed one there — is a breach.
 | [`UPSTREAM-TRACK`](tasks/UPSTREAM-TRACK.md) | `done` | — (5/5 leaves complete; age and exposure derived by command, `blocks` gated; reopened and closed 2026-11-30 for a second vendor and RUST-001) | repo-local |
 | [`BOOK-APPARATUS`](tasks/BOOK-APPARATUS.md) | `done` | — (2/2 leaves complete; the index landed generated + gated by `BOOK-INDEX`, and the first reading-experience audit pass revised 13 of the 29 main-line chapters — the yield was factual drift) | repo-local |
 | [`MEMORY-POINTER`](tasks/MEMORY-POINTER.md) | `done` | — (1/1 leaves complete; MEMORY.md is the §6 next-action pointer per the director's `2026-10-02` ruling — 34/7,031 → 29/1,865) | repo-local |
-| [`MCU-DOCS`](tasks/MCU-DOCS.md) | `done` | — (2/2 leaves complete; the twelve answers reconciled same-day — twelve MCU documents adopted and digest-verified into `.materials/mcu/`) | repo-local |
+| [`MCU-DOCS`](tasks/MCU-DOCS.md) | `done` | — (3/3 leaves complete; twelve MCU documents adopted and digest-verified into `.materials/mcu/`; the corpus's entry point recorded as the first stop, 2026-11-30) | repo-local |
 | [`PREFIX-DISCIPLINE`](tasks/PREFIX-DISCIPLINE.md) | `done` | — (1/1 leaves complete; the SEMULITH- prefix pinned in `commit-msg`, watched behaviourally by `COMMIT-PREFIX` #29 — history keeps both spellings, immutably) | repo-local |
 | [`ROADMAP-V3`](tasks/ROADMAP-V3.md) | `done` | — (3/3 leaves complete; consumed by the v0.4 revision at P1 first slice) | repo-local |
 | [`MIRROR-DRIFT`](tasks/MIRROR-DRIFT.md) | `done` (reopened once, for `.4` — a mirror class the first three leaves did not cover) | — (4/4 leaves complete) | repo-local |

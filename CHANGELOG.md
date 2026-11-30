@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-MCU-0003 (leaf MCU-DOCS.3) — every chip-documentation search starts at the chipdoc corpus's AGENTS.md
+
+The director's instruction is now a decision record that every agent reads: for any CPU, DSP, MCU, board, GPU, NPU, ISA or SVD documentation, start at `$SEMULITH_CHIPDOC_ROOT/AGENTS.md`. The record gives the corpus's procedure (list the filter values first, so exit 2 means a bad filter and exit 1 an absence; `--retrieve`; prefer SVD data to PDFs; read the table of contents first; cite path, sha256 and pages; report an absence through the channel, never download) and cites the entry point rather than its changing counts. The request-channel card points to it. While here: the tree's root read `active` and named one of its children.
+
 ## SEMULITH-UT-0056 (leaf UPSTREAM-TRACK.5) — rustdoc's index growth is tracked as RUST-001, already fixed upstream, and the tracker takes a second vendor
 
 Asked to report the rustdoc defect upstream, I first reproduced it on a standalone crate: re-documenting unchanged sources grows the search index on 1.95.0, 1.98.0, 1.99.1 and nightly 2026-09-12, and not on 1.90.0. Then I searched the tracker. It was already reported as rust-lang/rust#166236 and fixed by #166420 for 1.102.0, so I filed nothing. It is tracked as `RUST-001`, with its own reproduction, until our re-run at a pin carrying the fix. The tracker had a single-vendor assumption: the UPSTREAM-INDEX judge read only LinkedSpec's index, so a second vendor's issue was demanded there. It now judges each vendor's index against that vendor's own issues (three new arms, 24 pass), and the exposure command says "tracked since" instead of "reported".

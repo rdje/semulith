@@ -3,7 +3,9 @@
 ## Metadata
 
 - Tree ID: `MCU-DOCS`
-- Status: `done` (`2026-10-02` — both leaves complete; the tree reopens the day a future MCU milestone needs documents this set does not cover)
+- Status: `done` (`2026-11-30` — 3/3 leaves complete; reopened and closed the same day by `.3`, the corpus entry point as
+  a decision; `.1` and `.2` done `2026-10-02`. The tree reopens the day a future MCU milestone needs documents this set
+  does not cover)
 - Roadmap lane: director steer `2026-10-02` — MCU modeling ("ARMs as full documentations
   of MCUs, maybe others vendors too"). No milestone owns MCU modeling yet; this tree is
   the documentation-research input, exactly the role `P5-BOARD.8`/`.9` played for the
@@ -37,9 +39,9 @@ never a device without a source.
 ## Task Tree
 
 - ID: `MCU-DOCS`
-  Status: `active`
+  Status: `done`
   Goal: the canonical MCU documentation set researched and requested
-  Children: `MCU-DOCS.1`
+  Children: `MCU-DOCS.1`, `MCU-DOCS.2`, `MCU-DOCS.3`
 
 - ID: `MCU-DOCS.1` — **the MCU documentation survey + acquisition requests**
   Status: `done` (`2026-10-02`, `SEMULITH-MCU-0001`)
@@ -108,11 +110,24 @@ never a device without a source.
   `(answer …)` inside `(updated …)` — parsed but wrong-shaped against the house
   records; rewritten and verified per-field before commit.
 
+- ID: `MCU-DOCS.3` — **the corpus's entry point is the repository's first stop for chip documentation**
+  Status: `done` (`2026-11-30`, `SEMULITH-MCU-0003`)
+  Goal: the director's instruction of `2026-11-30` (any new CPU, DSP, MCU, board, GPU, NPU, ISA or SVD documentation
+  starts at the chipdoc corpus's `AGENTS.md`) recorded as a decision every agent reads, not only the agent it was given
+  to: `decision_chip-documentation-starts-at-chipdoc.md`, with the path as `$SEMULITH_CHIPDOC_ROOT` (Policy 12).
+  Result: the record states the corpus's procedure (list the filter values first; exit 2 is a bad filter, exit 1 an
+  absence; `--retrieve`; prefer `kind: data`; read the table of contents first; cite path, sha256, pages; an absence
+  goes to the corpus's ledger, then the request channel). It cites the entry point rather than its counts. Measured
+  read-only at corpus `d14df59`: 14 document classes, 31 SVD register maps, 28 catalogued paths under a `gpu/` directory
+  (for example the AMD RDNA ISA manuals), and no catalogued record naming an NPU. The corpus's own note, "no GPU/NPU SVD
+  exists publicly", is in the record. The knowledge card on the request channel points to it. Found on the way and fixed:
+  this tree's root read `active` while the tree was closed, and its children named `.1` alone.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| — | — | — | `.1`/`.2` done — the canonical MCU documentation set is acquired and digest-verified; the tree closes unless a future MCU milestone needs documents this set does not cover |
+| — | — | — | `.1`/`.2` done — the canonical MCU documentation set is acquired and digest-verified; `.3` done — the corpus's entry point is the first stop, as a decision; the tree closes unless a future MCU milestone needs documents this set does not cover |
 
 ## Decisions
 
@@ -128,6 +143,9 @@ never a device without a source.
   serves its manuals from developer.arm.com behind a click-through; whether a route
   exists is a measured answer (fulfilled/blocked), never an assumption. A `blocked`
   answer is an answer (the `.9` discipline).
+
+- `2026-11-30`: the chipdoc corpus's `AGENTS.md` is the first stop for any CPU, DSP, MCU, board, GPU, NPU, ISA or SVD
+  document (the director; `decision_chip-documentation-starts-at-chipdoc.md`, `.3`).
 
 ## Open Questions
 
@@ -243,6 +261,8 @@ never a device without a source.
 
 ## Changelog
 
+- `2026-11-30`: `.3` done (`SEMULITH-MCU-0003`): the director's instruction to start every chip-documentation search at the
+  corpus's `AGENTS.md` became a decision record; the root's stale `active` and its missing children fixed. The tree closes again.
 - `2026-10-02`: Created from the director's `2026-10-02` steer (ARMs carry full MCU
   documentations; ask chipdoc for the MCU documentation set). `.1` done the same day:
   the live-feed survey measured the holdings and the gap, twelve requests filed

@@ -1,5 +1,7 @@
 # How does semulith ask chipdoc for a document, and know it was heard?
 
+To **find** a document the corpus already holds, start at its `AGENTS.md` instead (`decision_chip-documentation-starts-at-chipdoc.md`). This card is for asking it for one it lacks.
+
 **File a `(request …)` in `materials/requests.sexp` with `(status open)` — the preferred,
 false-positive-free channel.** chipdoc's watcher (FSEvents, persistent) fires on the
 change, summons its acquisition agent, and mirrors the id as resolved when fulfilled.
