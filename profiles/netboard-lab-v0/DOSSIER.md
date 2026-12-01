@@ -42,6 +42,12 @@ with region ends computed. The machine-readable half is [`hardware.sexp`](hardwa
 (schema [`schema/hardware.sexp`](../schema/hardware.sexp)). This dossier narrates the
 choices; it does not restate the table.
 
+Every file this board generates (the map, the hardware description, the manifest, the four
+composed catalogues and the platform export below) is untracked, like every generated file
+here (`GEN-UNTRACK.6`). `make sources` writes them from `board.sexp` and the units it pins,
+so the links in this dossier resolve on a checkout after that step, not on the hosted web
+view.
+
 RAM is the laboratory harness's existing load base and size, so a guest built for the
 laboratory runs unchanged on the board. `uart0`'s base is the FU540-C000 UART0 instance
 address (v1p5 Table 58); `eth0`'s 256-byte window is the LAN9118 direct register map span

@@ -178,3 +178,65 @@ pub fn py_splitlines(text: &str) -> Vec<&str> {
 pub fn py_strip(text: &str) -> &str {
     text.trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c))
 }
+
+/// The generated `.sexp` files `make sources` writes, relative to `root`, as `scripts/regenerate_sources.py --list` names
+/// them (`GEN-UNTRACK.6`). They are ignored, so a corpus read from Git's index misses them, and a board's manifest,
+/// hardware description and platform export are the only documents of their schemas. A listed file that is absent fails
+/// the caller by name, with the step: a corpus test that skipped it would pass on less. A root without the step (an older
+/// tree a test is pointed at) has none.
+#[cfg(test)]
+pub fn regenerated_sexp(root: &Path) -> Vec<String> {
+    if !root.join("scripts/regenerate_sources.py").is_file() {
+        return Vec::new();
+    }
+    let listed = Command::new("python3")
+        .args(["-B", "scripts/regenerate_sources.py", "--list"])
+        .current_dir(root)
+        .output()
+        .expect("python3 lists the regeneration step's files");
+    assert!(
+        listed.status.success(),
+        "regenerate_sources.py --list failed: {}",
+        String::from_utf8_lossy(&listed.stderr)
+    );
+    let paths: Vec<String> = String::from_utf8_lossy(&listed.stdout)
+        .lines()
+        .filter_map(|line| line.split('\t').next())
+        .filter(|path| path.ends_with(".sexp"))
+        .map(str::to_owned)
+        .collect();
+    let missing: Vec<&str> = paths
+        .iter()
+        .filter(|path| !root.join(path).is_file())
+        .map(String::as_str)
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "{} generated file(s) missing: {}. Write them from the repository root with `make sources` \
+         (python3 -B scripts/regenerate_sources.py); never by hand.",
+        missing.len(),
+        missing.join(", ")
+    );
+    paths
+}
+
+/// Every `.sexp` file a corpus test reads: the ones Git's index lists (`git ls-files -z '*.sexp'`) and the regenerated
+/// ones (`regenerated_sexp`), in byte order, each once.
+#[cfg(test)]
+pub fn sexp_corpus(root: &Path) -> Vec<String> {
+    let listed = Command::new("git")
+        .args(["ls-files", "-z", "*.sexp"])
+        .current_dir(root)
+        .output()
+        .expect("git ls-files");
+    assert!(listed.status.success(), "git ls-files failed");
+    let mut files: Vec<String> = String::from_utf8_lossy(&listed.stdout)
+        .split('\0')
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .chain(regenerated_sexp(root))
+        .collect();
+    files.sort();
+    files.dedup();
+    files
+}

@@ -4,14 +4,6 @@
 # (decision_generated-artifacts-are-never-tracked.md). The ledger only shrinks: no new row, no count that
 # rises, no row that matches nothing. A leaf that repairs a class lowers or removes its row in the same commit.
 #pattern	tracked	owner
-/profiles/netboard-lab-v0/composition.sexp	1	GEN-UNTRACK.6
-/profiles/netboard-lab-v0/requirements.sexp	1	GEN-UNTRACK.6
-/profiles/netboard-lab-v0/contract-obligations.sexp	1	GEN-UNTRACK.6
-/profiles/netboard-lab-v0/sources.sexp	1	GEN-UNTRACK.6
-/profiles/netboard-lab-v0/encoding.sexp	1	GEN-UNTRACK.6
-/profiles/netboard-lab-v0/hardware.sexp	1	GEN-UNTRACK.6
-/profiles/netboard-lab-v0/map.md	1	GEN-UNTRACK.6
-/profiles/netboard-lab-v0/platform.sexp	1	GEN-UNTRACK.6
 /definitions/riscv/*.sexp	10	GEN-UNTRACK.7
 /profiles/*/retained/*.html	30	GEN-UNTRACK.7
 /profiles/*/act4.sexp	2	GEN-UNTRACK.8

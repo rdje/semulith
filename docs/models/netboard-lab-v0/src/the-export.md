@@ -7,7 +7,8 @@ its header (the board definition, the pinned processor's profile dossier, the co
 contract obligations), and the PLATFORM-GEN doctrine re-derives it on every commit and
 refuses drift. What you see here is the same file the dossier links to
 (`profiles/netboard-lab-v0/platform.sexp`), included — one owner, two readers. Its
-contract is `schema/platform.sexp`.
+contract is `schema/platform.sexp`. The file is untracked: `make sources` writes it, and
+`make book` runs that step first.
 
 Three properties are worth reading for:
 

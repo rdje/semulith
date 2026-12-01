@@ -890,7 +890,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   Git saw no change; the whole gate passed (rc=0, 1,337 s) and `cargo test --all` passed 548, failed 0.
 
 - ID: `GEN-UNTRACK.6` — **the board and platform outputs leave tracking**
-  Status: `active` (brief done `2026-11-30`, `SEMULITH-GU-0035`; e1 done `2026-11-30`, `SEMULITH-GU-0036`; next e2)
+  Status: `done` (`2026-12-01`, e2 `SEMULITH-GU-0037`; brief `SEMULITH-GU-0035`, e1 `SEMULITH-GU-0036`)
   Goal: the seven `gen_board.py` outputs and `platform.sexp` of `profiles/netboard-lab-v0`, and the
   xtask test that reads two of them.
 
@@ -968,6 +968,30 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   changed three tracked outputs, because they carry the generator's digest; it was reverted, and the docstring line moves
   to e2, when those outputs are untracked.
 
+  Slice e2 (`2026-12-01`, `SEMULITH-GU-0037`, evidence `target/gen-untrack/gu0037`): `git rm --cached` takes the eight out
+  of the index. They stay on disk, ignored, byte for byte (`bytes-before.sha256`, 8 OK), and their eight ledger rows go:
+  54 generated paths remain tracked, in 8 rows. The six index-scoped doctrines whose counts include them drop exactly as
+  the brief predicted (`before-*.txt`, `after-*.txt`): DOSSIER-SCHEMA 345 to 338 and SOURCE-FORMAT 409 to 402 (the
+  seven `.sexp`; SOURCE-FORMAT counts what it parses, and `map.md` is only screened), UNIT-COMPOSITION 3 to 2 and
+  SEMANTICS 14 to 13 (the board's encoding), PROSE-SPACING 144 to 143 and LIVE-DOC-CURRENCY 620 to 619 (`map.md`). The
+  three xtask corpus tests now read `harness::sexp_corpus`: the index's `.sexp` files and the `.sexp` files
+  `regenerate_sources.py --list` names, sorted, each once. `harness::regenerated_sexp` fails a test by name, with the
+  step, when a listed file is absent, and the round-trip test calls it before reading two of them by path. Untracked, the
+  old corpus would have held 707 files; the new one holds 714, the same set as HEAD's (`corpus-sizes.txt`), so the
+  manifest, hardware description and export stay the only documents of their schemas in the Rust schema layer's parity
+  test. On the real tree the four tests pass (`tests-real.txt`). `gen_board.py`'s docstring names the composer's refusal
+  and the step (deferred from e1); `make sources` rewrote the three untracked outputs that carry its digest, and Git saw
+  no change. The board's dossier says its generated files are written by `make sources`, so its links resolve on a
+  checkout after the step, not on the hosted web view; both unit-book pages that include them say the same.
+  A fresh clone of the staged tree (`make_e2_clone.sh`: tree `9dc65568`, none of the eight on disk, status clean;
+  `run_e2_clone.sh`, `run-e2-clone.txt`): with the crates' files written and the board's eight absent, the four tests
+  fail, rc=101, each naming `make sources` and the 7 missing `.sexp` files (`map.md` is not a corpus file);
+  `case_outcome.py --regenerate` rebuilt 300 files in 44 of 44 cases; `make generated` wrote the board's 8 and 13 pages,
+  and Git saw no change; the whole gate passed (rc=0, 1,509 s), `cargo test --all` passed 548, failed 0, and `make book`
+  passed. Against `bytes-before.sha256`, 5 of the 8 matched. The other 3 are the outputs that carry `gen_board.py`'s
+  digest, and each differs from HEAD's only in that line: the manifest was taken before the docstring edit. The clone's
+  eight equal this host's current eight byte for byte (`bytes-compare.txt`, 8 equal).
+
 - ID: `GEN-UNTRACK.7` — **outputs of acquired inputs: the ISA fragments and the retained spec excerpts**
   Status: `pending`
   Goal: the 10 `definitions/riscv/*.sexp` fragments (from fetched riscv-opcodes) and the 30
@@ -1007,7 +1031,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.6` | `active` | e2: untrack the eight; the three xtask corpus tests count regenerated outputs; the dossier and `gen_board.py` name the step; a fresh clone (e1 done 2026-11-30, `SEMULITH-GU-0036`) |
+| 1 | `GEN-UNTRACK.7` | `pending` | the ISA fragments and retained spec excerpts regenerate from their pinned, digest-checked acquisitions; brief first (.6 done 2026-12-01: the board's eight untracked) |
 
 ## Decisions
 
@@ -1024,6 +1048,26 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.6 slice e2)
+
+- [x] **REPRODUCE / ISSUE** — at `824e5941`, `git ls-files profiles/netboard-lab-v0 | wc -l` → 11, the eight generated
+  files among them, each owned by a ledger row; untracked with the old corpus code, the xtask tests' corpus would hold
+  707 `.sexp` files instead of 714 (`corpus-sizes.txt`), the only documents of three schemas gone.
+- [x] **ROOT CAUSE (WHY + WHERE)** — the three tests listed their corpus with `git ls-files -z '*.sexp'`
+  (`git grep -n 'ls-files", "-z", "\*.sexp"' xtask/src` → `records.rs`, `schema.rs`, `sexp.rs`), which sees no ignored
+  file; the eight stayed tracked because nothing regenerated them before `.6` e1.
+- [x] **FIX** — `git rm --cached` the eight and drop their eight ledger rows; `harness::sexp_corpus` and
+  `regenerated_sexp` for the three tests; `gen_board.py`'s docstring, the board's dossier and both books.
+- [x] **ADDRESSED (verified)** — `bash scripts/check_generated_untracked.sh` rc=0, `54 generated path(s) … 8 ledger row(s)`;
+  the corpus 714, equal to HEAD's set; real tree `cargo test` `4 passed; 0 failed`; the fresh clone: tests without the
+  eight rc=101 naming `make sources`, after the step gate rc=0, `cargo test --all` passed 548 failed 0, `make book` rc=0,
+  the eight equal to this host's (`cmp`, 8 equal).
+- [x] **NO REGRESSION** — the six index-scoped counts drop by exactly the predicted files (DOSSIER-SCHEMA 345 to 338, rc=0
+  before and after); `bash scripts/check_tree_claims.sh` rc=0 with `.6` done; the clone's tree `9dc65568` equals the
+  staged tree; the gate at the commit.
+- [x] **LOCKSTEP** — the book (generated artifacts: the counts table, the boards bullet), the board's unit book, the
+  dossier, `LIVE_STATUS.md` (6/11, 54 left), `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.6 slice e1)
 
@@ -1092,6 +1136,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-01`: GEN-UNTRACK.6 done (slice e2) — the board's eight generated files leave tracking; the xtask corpus tests count them as regenerated outputs, so their corpus keeps all 714 files; a fresh clone fails the tests by name before `make sources`, and after it the whole gate, 548 tests and the books pass.
 - `2026-11-30`: GEN-UNTRACK.6 slice e1 done — `make sources` writes each board's artifacts with the crates' files and the platform export after them; the composer refuses a composed catalogue its schema refuses, and BOARD-GEN's controls hold that refusal.
 - `2026-11-30`: GEN-UNTRACK.6 brief done — the eight board and platform outputs regenerate byte-identically in 0.2 s; `make sources` will write them, platform last; two coverage losses found (two composed catalogues lose their only schema check; three schemas lose their only tracked document in the xtask parity tests), each with a remedy in the plan.
 - `2026-11-30`: GEN-UNTRACK.5 done (slice e2) — the nine generated sources leave tracking; the gate reports count them as held, so three green axes stay green; every compiling target and the focused set write them first; a fresh clone's bare build names the step, and after it the whole gate and 548 tests pass.

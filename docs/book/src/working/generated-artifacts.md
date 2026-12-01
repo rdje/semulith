@@ -620,8 +620,27 @@ name. BOARD-GEN's controls include that refusal:
 REFUSED: the composed requirements.sexp is refused by schema/requirements.sexp — 1 finding(s), first: requirements.sexp: construct "requirement": field "obligation_ids" appears 0 time(s), min is 1 — an empty list is not a citation
 ```
 
-The eight files are still tracked. Slice e2 untracks them, and the xtask corpus tests then count them as regenerated
-outputs, so the only document of three schemas stays in the Rust schema layer's parity test.
+Since slice e2 the eight files are untracked. Six doctrines that read their documents from Git's index now count fewer,
+as the brief predicted (CITATION-QUOTES reads them too, but judged no quote in them):
+
+| Doctrine | Before | After | What left |
+| --- | --- | --- | --- |
+| DOSSIER-SCHEMA | 345 validated | 338 | the seven `.sexp` files |
+| SOURCE-FORMAT | 409 parsed | 402 | the seven `.sexp` files (`map.md` is only screened) |
+| UNIT-COMPOSITION | 3 compositions | 2 | the board's encoding, the same union as its processor's |
+| SEMANTICS | 14 checks | 13 | the same encoding |
+| PROSE-SPACING | 144 documents | 143 | `map.md` |
+| LIVE-DOC-CURRENCY | 620 files | 619 | `map.md` |
+
+None of them loses a judgment that something else does not make. The composer validates the catalogues it writes; the
+generators validate the manifest, the hardware description and the export; RECORD-SCHEMA finds the composed catalogues on
+disk. The xtask corpus tests are different: the board's manifest, hardware description and export are the only documents
+of their schemas. So the tests read the index's `.sexp` files plus those `regenerate_sources.py --list` names, 714 in all,
+the same set as before. A listed file that is absent fails the test by name; on a fresh clone before the step:
+
+```text
+7 generated file(s) missing: profiles/netboard-lab-v0/composition.sexp, profiles/netboard-lab-v0/requirements.sexp, …, profiles/netboard-lab-v0/platform.sexp. Write them from the repository root with `make sources` (python3 -B scripts/regenerate_sources.py); never by hand.
+```
 
 ## What changes for a reader
 
@@ -639,6 +658,9 @@ outputs, so the only document of three schemas stays in the Rust schema layer's 
   book reads the same.
 - **The crates.** Their nine generated files stay at their paths, written by `make sources` before
   the build (above); a checkout without them fails at the build script, naming the step.
+- **The board.** Its eight generated files stay at their paths too, written by the same step. The
+  dossier's links to its map, hardware description and export resolve on a checkout after the step,
+  not on the hosted web view.
 
 ## History
 

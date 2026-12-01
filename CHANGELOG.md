@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0037 (leaf GEN-UNTRACK.6 slice e2) — the board's eight generated files leave tracking, and a fresh clone builds, tests and passes the gate
+
+`git rm --cached` takes the board's manifest, composed catalogues, hardware description, map and platform export out of the index; their bytes stay on disk, ignored, and the ledger loses eight rows (54 generated paths remain, in 8 rows). The xtask corpus tests now read the index plus the files `make sources` regenerates, so their corpus keeps all 714 files and the only documents of three schemas. Without those files, the tests fail by name, naming the step. The six doctrines that count from Git's index each drop by exactly the predicted files. A fresh clone of the staged tree fails the tests before the step; after it, the whole gate, 548 tests and the books pass.
+
 ## SEMULITH-GU-0036 (leaf GEN-UNTRACK.6 slice e1) — `make sources` writes each board's outputs, the platform export last, and the composer refuses a catalogue its schema refuses
 
 `scripts/regenerate_sources.py` now runs in two stages. The first writes the crates' files and each board's seven artifacts, whole or not at all. The second writes each platform export, which reads the composed obligations the first installed. On the real tree a run writes nothing and keeps every modification time. In a scratch clone, missing and stale outputs come back byte-identical; a stale processor pin installs the first stage and names the missing export; a broken board definition installs nothing. `compose_units.compose_resolved` now holds each composed catalogue to its same-named schema. A broken part used to be generated silently; it is now refused by name, and BOARD-GEN's controls hold that refusal at every commit. The eight files are still tracked; e2 untracks them.

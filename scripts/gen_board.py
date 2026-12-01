@@ -27,14 +27,16 @@ schema-invalid board.sexp, a duplicate region name, an overlap between regions, 
 region naming no device or an undeclared one, a device no region serves, a ram region
 naming a device, an executable mmio region (the fetch discipline — OB-ENV-FETCH-SUPPLY),
 a zero-sized region, a serial console that is not a wired device, a part unit id with no
-unit directory. Measured scope note (P5-BOARD.3): the design brief's register-surface
+unit directory, a composed catalogue its own schema refuses (`compose_units`, GEN-UNTRACK.6). Measured scope note (P5-BOARD.3): the design brief's register-surface
 containment check is NOT implementable — the device dossiers carry register offsets in
 prose with datasheet citations, not as machine-readable data — so the refusals are scoped
 to what board.sexp itself proves; machine-readable offsets arrive with the device models.
 
 `--check` re-derives every artifact in memory and refuses DRIFT, naming the artifact —
-the freshness proof `compose_units.py` defers to the first tracked board. The BOARD-GEN
-doctrine (`scripts/check_board_gen.sh`) runs it on every commit.
+the freshness proof `compose_units.py` defers to the board. The BOARD-GEN doctrine
+(`scripts/check_board_gen.sh`) runs it on every commit. The artifacts are untracked
+(GEN-UNTRACK.6): `make sources` (`scripts/regenerate_sources.py`) writes them, each board's
+directory being read in place and only its output directory moved into scratch.
 
 usage: gen_board.py [--check] [--board-dir PATH] [--out-dir PATH]
   --board-dir   one board only (default: every profiles/*/board.sexp)
