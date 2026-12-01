@@ -18,9 +18,10 @@ use crate::harness::{combined, on_path, scratch};
 
 const CHECKER: &str = "scripts/check_sexp_schema.py";
 
-/// The sweep, verbatim: `python3 - <root> <git|fs> <checker>` — the findings, then `__VALIDATED__ N __SKIPPED__ M (…)`;
-/// exit 1 on a finding.
-const SWEEP: &str = r####"import subprocess, sys
+/// The sweep, ported verbatim: `python3 - <root> <git|fs> <checker>` — the findings, then `__VALIDATED__ N __SKIPPED__ M
+/// (…)`; exit 1 on a finding. Since `GEN-UNTRACK.8` a it also judges the documents `make sources` writes, which no
+/// listing reaches once they are untracked: the owned guests' expectation records and a board's generated documents.
+const SWEEP: &str = r####"import fnmatch, subprocess, sys
 from pathlib import Path
 
 root = Path(sys.argv[1]); mode = sys.argv[2]
@@ -35,6 +36,22 @@ else:
     docs = sorted((root / "profiles").glob("*/*.sexp"))
 
 findings, validated, skipped = [], [], []
+# The documents `make sources` writes are not tracked (GEN-UNTRACK.6, .8 a), so neither listing reaches them: the step's
+# own list joins the documents, under the index's pathspec (Git's `*` crosses `/`, as fnmatch's does). One that is
+# absent is a finding, never a skip: a sweep without it would judge less and still pass.
+if (root / "scripts/regenerate_sources.py").is_file():
+    listed = subprocess.run([sys.executable, "-B", "scripts/regenerate_sources.py", "--list"], cwd=root,
+                            capture_output=True, text=True)
+    if listed.returncode != 0:
+        findings.append(f"CANNOT LIST the generated documents: regenerate_sources.py --list exited {listed.returncode}")
+    written = [p for p in (line.split("\t", 1)[0] for line in listed.stdout.splitlines())
+               if fnmatch.fnmatchcase(p, "profiles/*/*.sexp")]
+    for p in written:
+        if (root / p).is_file():
+            docs.append(root / p)
+        else:
+            findings.append(f"ABSENT {p}: `make sources` writes it (scripts/regenerate_sources.py); run it first")
+docs = sorted(set(docs))
 # Suffixed documents map to their family schema: expectations, overrides, overlays, alternatives, effects and
 # obligation-catalog parts. Everything else needs a
 # same-named schema or it is skipped — and counted by name in the verdict.
@@ -253,6 +270,35 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         captured(&out),
         "__SKIPPED__ 1 (baseline.sexp)",
     );
+    // A document the regeneration step writes (here a stub of its `--list`), deeper than the fs listing reaches, is
+    // judged; and one it lists that is absent is a finding by name (`GEN-UNTRACK.8` a). The stub goes after.
+    let _ = fs::create_dir_all(t.join("scripts"));
+    let _ = fs::create_dir_all(t.join("profiles/p/guests"));
+    let _ = fs::write(
+        t.join("scripts/regenerate_sources.py"),
+        "print('profiles/p/guests/profile.sexp\\tpython3 -B scripts/gen.py')\n",
+    );
+    let written = t.join("profiles/p/guests/profile.sexp");
+    let _ = fs::write(&written, "(profile (id \"nope\"))\n");
+    let (rc, out) = check_tree(repo, &t, "fs", true);
+    tally.arm(
+        "RED a written document no listing reaches is judged: its violation is refused",
+        rc,
+        1,
+        captured(&out),
+        "REFUSED profiles/p/guests/profile.sexp",
+    );
+    let _ = fs::remove_file(&written);
+    let (rc, out) = check_tree(repo, &t, "fs", true);
+    tally.arm(
+        "RED a written document that is absent is a finding by name",
+        rc,
+        1,
+        captured(&out),
+        "ABSENT profiles/p/guests/profile.sexp",
+    );
+    let _ = fs::remove_dir_all(t.join("scripts"));
+    let _ = fs::remove_dir_all(t.join("profiles/p/guests"));
     // The real references schema and single mapper, with memory-only synthetic data.
     let (rc, out) = verification_case(repo, "complete");
     tally.arm(

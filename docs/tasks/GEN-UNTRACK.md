@@ -43,7 +43,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 - ID: `GEN-UNTRACK`
   Status: `active`
   Goal: the repository tracks no generated artifact, enforced at commit and in CI.
-  Children: `GEN-UNTRACK.1`, `GEN-UNTRACK.2`, `GEN-UNTRACK.3`, `GEN-UNTRACK.4`, `GEN-UNTRACK.5`, `GEN-UNTRACK.6`, `GEN-UNTRACK.7`, `GEN-UNTRACK.8`, `GEN-UNTRACK.9`, `GEN-UNTRACK.10`, `GEN-UNTRACK.11`
+  Children: `GEN-UNTRACK.1`, `GEN-UNTRACK.2`, `GEN-UNTRACK.3`, `GEN-UNTRACK.4`, `GEN-UNTRACK.5`, `GEN-UNTRACK.6`, `GEN-UNTRACK.7`, `GEN-UNTRACK.8`, `GEN-UNTRACK.9`, `GEN-UNTRACK.10`, `GEN-UNTRACK.11`, `GEN-UNTRACK.12`
 
 - ID: `GEN-UNTRACK.1` — **adopt the rule: census, policy, declared destinations, the repair ledger**
   Status: `done` (`2026-11-23` UTC, `SEMULITH-GU-0001`; evidence `target/gen-untrack/gu0001`)
@@ -462,7 +462,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   fresh checkout, so a check that again read an absent fragment as drift would fail there.
 
 - ID: `GEN-UNTRACK.8` — **run receipts and records**
-  Status: `active` (brief `SEMULITH-GU-0046`; next a)
+  Status: `active` (brief `SEMULITH-GU-0046`, a `SEMULITH-GU-0047`; next b, after `.12`)
   Goal: the campaign records (`act4.sexp`, `workload.sexp`), hosted-matrix and portability
   receipts, selection records, the compiled ABI objects and the 42 owned rv64gc expectations become
   concise tracked outcomes or regenerated outputs.
@@ -509,6 +509,27 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   untracked, their row gone. c, last, so that the director can overrule the choice before it lands: the five patterns
   and rows go, and the census counts, the book and the decision record say so.
 
+  Slice a (`SEMULITH-GU-0047`, evidence `target/gen-untrack/gu0047`), done `2026-12-01`. Design: `scripts/derive_rv64gc_expectations.py`
+  is pinned by all 44 dependency manifests on disk (as is `scripts/riscv_asm.py`), so it does not change. A new generator,
+  `scripts/gen_owned_expectations.py`, imports it and writes each owned record from `check_owned_guest`, the derivation
+  `--check-owned` already compares, which reads only the guest's source. `make sources` runs it as a stage of its own,
+  after the fragments (its assembler reads the GC encoding, which composes them) and before the crates' sources
+  (`gen_guests.py` composes the records into `guests_rv64gc.rs`), installed whole or not at all; `--list` names the 42, so
+  the xtask corpus keeps them. The root `.gitignore` declares the 42 by path, and `git rm --cached` takes them out of the
+  index in the same commit, so no ledger row is needed. A new xtask test holds every file `--list` names to an ignore
+  rule, so a generated output the step gains without its declaration fails `cargo test`. Nothing pins the GC dossier
+  digest the untracking moves (only the generated GC report records it). The after-checks found two gates reading their
+  documents from the index alone: CITATION-QUOTES judged 230 quotes, not 233 (the three in `fp-fcsr-view`'s record,
+  which its source states only in comments), and DOSSIER-SCHEMA validated 296 documents, missing the 42 and, since
+  `.6` e2 (`9a9ab58f`), the board's seven generated ones. Both now add `regenerate_sources.py --list` to the index and
+  refuse an absent listed file by name; an xtask test holds the quotes tool's corpus equal to `harness::sexp_corpus`,
+  and two new DOSSIER-SCHEMA arms prove a listed document is judged and an absent one is a finding. The class is
+  `.12`'s. Result: on a scratch clone of the staged tree with nothing acquired, the generator run before the fragments
+  stopped rc=2 naming them, nothing written; `make refs` rc=0, `make sources` wrote 69 files, the 42 equal to this
+  host's bytes, and Git saw no change; an altered record was named by `--check-owned` and restored by `make sources`;
+  the gate's one breach was this checklist's own unfilled box; `cargo test --all` 550 passed / 0 failed; `make book`
+  rc=0.
+
 - ID: `GEN-UNTRACK.9` — **self-test fixtures that are copies of generated files**
   Status: `pending`
   Goal: the 75 fixture files under `scripts/fixtures/` that are generator outputs or frozen copies of
@@ -527,11 +548,27 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   Goal: the pre-push boundary inspects the range it would publish for generated blobs and records
   the result. A range that carries them is the director's call, not a silent push.
 
+- ID: `GEN-UNTRACK.12` — **a gate that lists its files from Git's index sees what `make sources` writes, or says why not**
+  Status: `pending` (raised by `.8` a, `SEMULITH-GU-0047`; next, before `.8` b)
+  Goal: untracking an output shrinks, silently, every gate that lists its files from the index (`git ls-files`,
+  `ls-tree`, `git grep`, `git show :path`): its count drops and it stays green. `.8` a found two, CITATION-QUOTES and
+  DOSSIER-SCHEMA (blind to the board's generated documents since `.6` e2), and fixed both. The generated files on disk
+  that such a gate cannot see (`git ls-files -o -i --exclude-standard -- '*.sexp' '*.md'`, evidence
+  `target/gen-untrack/gu0047/generated-on-disk.txt`): 56 `.sexp` under `profiles/rv64gc-lab-v0`, 8 under
+  `netboard-lab-v0`, 10 fragments, and the generated pages since `.4` (25 under `docs/models`, the book's, the reports),
+  which the Markdown gates (PROSE-SPACING, TABLE-ARITY, LIVE-DOC-CURRENCY, CITATION-QUOTES' Markdown pass) list from
+  the index. The leaf: a census of every index-listing call site in the gate code against those destinations; each
+  overlap settled as coverage restored (the reader adds the step's list, as `harness::sexp_corpus` does) or as an
+  exclusion declared with its reason (SOURCE-FORMAT: an output is not a source of truth); then a ledger of the readers
+  and an xtask test that fails on an undeclared index-listing call site, or on a declared reader whose pathspec meets a
+  generated file it neither reads nor excludes. Retroactive over `.3` to `.7`.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.8` | `active` | a: the 42 owned rv64gc expectations, written by `make sources` before the guests' modules, then untracked; then b, the three ABI objects; c last, the eleven records reclassified as tracked outcomes (brief `SEMULITH-GU-0046`) |
+| 1 | `GEN-UNTRACK.12` | `pending` | before `.8` b: every further untracking would shrink an index-listing gate unseen, as `.8` a measured |
+| 2 | `GEN-UNTRACK.8` | `active` | a done (`SEMULITH-GU-0047`: the 42 owned expectations via `make sources`, untracked); then b, the three ABI objects; c last, the eleven records reclassified as tracked outcomes (brief `SEMULITH-GU-0046`) |
 
 ## Decisions
 
@@ -548,6 +585,51 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.8 slice a)
+
+- [x] **REPRODUCE / ISSUE** — at `09ba27ea`, `git ls-files` lists the 42 owned rv64gc expectation records (`the42.txt`)
+  and no ignore rule matches them, while `derive_rv64gc_expectations.py --check-owned` re-derives all 42 byte for byte
+  from the guest sources: generated outputs, tracked and undeclared. Untracking them on this host, the after-checks
+  read CITATION-QUOTES `230 attributed quote(s) judged (… R3 3 …)`, against `233` and `R3 6` before
+  (`after-check_citation_quotes.txt`), and DOSSIER-SCHEMA `ok (296 …)` where HEAD's tree holds 344 `profiles/*/*.sexp`.
+- [x] **ROOT CAUSE (WHY + WHERE)** — the records predate the rule, and `.1` left them undeclared to this leaf. Both gates
+  list their documents from Git's index: `check_citation_quotes.py` `main` (`git ls-files *.sexp`) and the
+  DOSSIER-SCHEMA sweep's git mode (`git ls-files -- profiles/*/*.sexp`, whose `*` crosses `/`). A file `make sources`
+  writes leaves their corpus with its tracking: the board's seven generated documents left DOSSIER-SCHEMA's at `.6` e2
+  (`9a9ab58f`) unseen. `fp-fcsr-view`'s source states the three lost quotes only in comments, which no gate judges.
+- [x] **FIX** — `scripts/gen_owned_expectations.py` writes the 42 from `check_owned_guest`, the pinned author imported
+  unchanged; `regenerate_sources.py` runs it as a stage after the fragments, installed whole or not at all, `--list`
+  naming the 42; the root `.gitignore` declares them and `git rm --cached` takes them out of the index; the xtask test
+  `every_file_the_regeneration_step_writes_is_declared_ignored`; both gates add `regenerate_sources.py --list` to the
+  index and refuse an absent listed file by name; `check_citation_quotes.py --corpus` and the xtask test
+  `the_judged_corpus_is_the_index_and_the_regenerated_files`; two DOSSIER-SCHEMA arms. Leaf `.12` owns the class.
+- [x] **ADDRESSED (verified)** — this host: the generator's 42 equal the tracked bytes (`scratch-out/`), `DERIVE_ENCODING`
+  set → rc=2, nothing written; `make sources` `0 file(s) written, 69 already current` (`host-sources.txt`);
+  CITATION-QUOTES `233 attributed quote(s) judged`, corpus 714 = the xtask corpus, and with `fp-fcsr-view.expected.sexp`
+  moved aside rc=2 `REFUSED — 1 generated .sexp file(s) absent`, restored equal (`quotes-red.txt`); the sweep
+  `__VALIDATED__ 345` (296, the 42, the board's 7), its two fixtures rc=1 `REFUSED profiles/p/guests/profile.sexp` and
+  `ABSENT profiles/p/guests/profile.sexp` (`sweep-git.txt`, `sweep-fixtures.txt`). The clone (`run-a-clone.txt`): the generator before
+  the fragments rc=2 `unavailable here — the GC encoding does not compose`, 0 written; `make refs` rc=0 (23 fetched);
+  `make sources` rc=0 `69 file(s) written, 0 already current`; `sha256 -c rc=0 (42 OK)` against this host's bytes;
+  m-div altered → `check-owned rc=1` `DRIFT — m-div`, then `make sources` `1 file(s) written`, restored equal; Git
+  status 0 line(s) after every step; DOSSIER-SCHEMA `ok (345 …)`; the new test with m-div's rule removed rc=101
+  `match no ignore rule: ["profiles/rv64gc-lab-v0/guests/m-div.expected.sexp"]`, restored `1 passed; 0 failed`.
+- [x] **NO REGRESSION** — the clone: `30 regenerated … each equal to its pin`, `CASE-OUTCOME: regenerated 300
+  file(s) in 44 of 44`, `make generated` rc=0; the gate (`gate.txt`, 1115 s): 43 of 44 project doctrines and all 12
+  spine checks pass, the one breach SEAM-INTEGRITY naming this box while it still held its placeholder, and re-run on
+  the clone with this record filled rc=0 (`clone-seam.txt`); `cargo test --all` rc=0 `passed=550 failed=0` (548 and
+  the 2 new tests); `make book` rc=0; CITATION-QUOTES there a NAMED SKIP (no pinned pages offline, as on any clone).
+  On this host SOURCE-FORMAT 392 → 350 (the 42 only: outputs are not sources of truth, as the fragments at `.7` c),
+  SEAM-INTEGRITY 2,576 → 2,582 (this checklist's 6 boxes), GENERATED-UNTRACKED `14 generated path(s) still
+  tracked` in 6 rows, credits 46 of 46 current, the xtask corpus 714 = 714, DOSSIER-SCHEMA's self-test `49 pass / 0
+  fail` (1804 arms in all); none of the 60 staged paths (18 edited or added, 42 removed) is pinned by any of the 44
+  dependency manifests on disk
+  (`pins-staged.txt`: 0 each; the control, the author, 44).
+- [x] **LOCKSTEP** — the book (generated artifacts: the owned expectations, the two gates, what changes for a reader),
+  the toolbox rows (`regenerate_sources.py`, `gen_owned_expectations.py`, `check_citation_quotes.py`), the doctrine rows
+  (DOSSIER-SCHEMA, CITATION-QUOTES), the decision record's outcome, leaf `.12`, `LIVE_STATUS.md`, `docs/TASK_TREE.md`,
+  MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.7 slice c)
 
@@ -652,6 +734,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-01`: GEN-UNTRACK.8 slice a done — `make sources` writes the 42 owned expectations and they are untracked; untracking them found CITATION-QUOTES and DOSSIER-SCHEMA listing only the index (the latter blind to the board's documents since `.6` e2), both fixed and locked; `.12` raised for the class
 - `2026-12-01`: GEN-UNTRACK.8 brief done — the eleven run and measurement records hold only verdicts, digests, identities and their re-run command, so they stay tracked as outcomes; the three ABI objects and the 42 owned expectations are generated
 - `2026-12-01`: GEN-UNTRACK.7 done (slice c) — the 10 fragments and 30 excerpts leave tracking, both ledger rows gone; a fresh clone found `make refs` reading an absent fragment as drift and the cases needing `make sources` first, both fixed; in the new order a clone writes all 40 equal to this host's bytes, gate and tests green
 - `2026-12-01`: GEN-UNTRACK.7 slice b done — `make sources` writes the ten fragments first, from opcode tables checked against the ledgers' pins (`make refs` acquires them); `_tracked` counts them, so the 11 `covers` rows hold once they are untracked.

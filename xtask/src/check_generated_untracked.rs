@@ -811,4 +811,50 @@ mod tests {
         assert_eq!(fields(b"a\0b c\0\0"), ["a", "b c"]);
         assert!(fields(b"").is_empty());
     }
+
+    /// Every file `make sources` writes is declared by an ignore rule (`GEN-UNTRACK.8` a). The probe judges the index
+    /// against the rules, so an output the step gains without its rule could be staged unseen: this holds the step's
+    /// own list (`scripts/regenerate_sources.py --list`) to the rules, which git reads from the work tree here.
+    #[test]
+    fn every_file_the_regeneration_step_writes_is_declared_ignored() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("the workspace root");
+        let listed = Command::new("python3")
+            .args(["-B", "scripts/regenerate_sources.py", "--list"])
+            .current_dir(root)
+            .output()
+            .expect("python3 lists the regeneration step's files");
+        assert!(
+            listed.status.success(),
+            "regenerate_sources.py --list failed"
+        );
+        let written: Vec<String> = String::from_utf8_lossy(&listed.stdout)
+            .lines()
+            .filter_map(|line| line.split('\t').next())
+            .filter(|path| !path.is_empty())
+            .map(str::to_owned)
+            .collect();
+        assert!(!written.is_empty(), "the step lists no file");
+        let mut input = written.join("\0").into_bytes();
+        input.push(0);
+        let (rc, out) = git(
+            root,
+            false,
+            &["check-ignore", "--no-index", "-z", "--stdin"],
+            Some(&input),
+        )
+        .expect("git check-ignore runs");
+        assert!(rc == 0 || rc == 1, "git check-ignore exited {rc}");
+        let ignored: std::collections::BTreeSet<String> = fields(&out).into_iter().collect();
+        let undeclared: Vec<&String> = written
+            .iter()
+            .filter(|path| !ignored.contains(*path))
+            .collect();
+        assert!(
+            undeclared.is_empty(),
+            "{} file(s) `make sources` writes match no ignore rule: {undeclared:?}. Declare each in .gitignore.",
+            undeclared.len()
+        );
+    }
 }

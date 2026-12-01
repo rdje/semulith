@@ -47,3 +47,11 @@ are generated, and leave tracking.
   `unavailable` where it is not (`.8` b). The expectations are written by `make sources` before the guests' modules
   (`.8` a).
 - `rv64i-lab-v0`'s three records stay inside the dossier digest `netboard-lab-v0/board.sexp` pins, so the pin does not move.
+
+## Outcome: the 42 expectations are generated (2026-12-01, `GEN-UNTRACK.8` a)
+
+`SEMULITH-GU-0047` untracked the 42 owned expectations: `make sources` writes them with
+`scripts/gen_owned_expectations.py`, from the guests' sources, before the guests' modules. Untracking them showed that
+CITATION-QUOTES and DOSSIER-SCHEMA listed their documents from Git's index alone, so they judged fewer documents and stayed
+green. Both now read the step's list too, and `GEN-UNTRACK.12` settles the class for every gate that lists from the index
+before `.8` b. The eleven records are unchanged until `.8` c.

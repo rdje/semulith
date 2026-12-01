@@ -720,8 +720,28 @@ ignore patterns and ledger rows (`decision_run-records-are-the-tracked-outcomes.
 The rest are outputs. The three objects beside the selections are the pinned compiler's output from a tracked source,
 each pinned by digest in the ABI selection's record; `.8` b rebuilds them where that compiler is present and reads
 them `unavailable` where it is not. The 42 owned rv64gc guest expectations re-derive byte for byte from the tracked guest
-sources (`derive_rv64gc_expectations.py --check-owned`), and `.8` a writes them in `make sources`, before the guests'
-modules that compose them.
+sources (`derive_rv64gc_expectations.py --check-owned`). Since `.8` a they are untracked, and `make sources` writes
+them after the fragments and before the guests' modules that compose them:
+
+```text
+python3 -B scripts/gen_owned_expectations.py --out-dir DIR
+gen_owned_expectations: 42 owned record(s) written under DIR
+```
+
+The generator imports the author unchanged, because every retained case pins the author by digest. Each record is the
+text `--check-owned` already compares, derived from the guest's source alone. An encoding override is refused, since a
+canonical record comes from the tracked unit only. The root `.gitignore` declares the 42 by path. An xtask test holds
+every file `make sources` writes to an ignore rule, so an output the step gains without one fails `cargo test`.
+
+Untracking them showed that two gates read their documents from Git's index alone. CITATION-QUOTES judged three
+fewer quotes: `fp-fcsr-view`'s record carries spec quotes its source states only in comments. DOSSIER-SCHEMA had
+validated neither the records nor, since `.6` e2, the board's seven generated documents. Both now add the files
+`regenerate_sources.py --list` names to the index, as the xtask corpus does. A listed file that is absent is refused by
+name, never skipped:
+
+```text
+DOSSIER-SCHEMA: ok (345 __SKIPPED__ 6 (baseline.sexp, hosted-matrix.sexp, portability.sexp, sail-identity.sexp))
+```
 
 ## What changes for a reader
 
@@ -745,6 +765,9 @@ modules that compose them.
 - **The definition fragments.** The ten fragments under `definitions/riscv/` stay at their paths,
   written by `make sources` from the opcode tables `make refs` fetches (above). The authored
   semantics beside them (`*.sem.sexp`) stay tracked.
+- **The owned expectations.** The 42 owned rv64gc expectation records stay at their paths under
+  `profiles/rv64gc-lab-v0/guests/`, written by `make sources` (above). Only these 42 leave
+  tracking; the directory's other records do not change.
 - **The retained excerpts.** The thirty excerpts under `profiles/rv64gc-lab-v0/retained/` stay at
   their paths, written by `scripts/regenerate_excerpts.py --acquire` from the versioned
   specification pages. The texts that link one resolve on a checkout after the step, not on the

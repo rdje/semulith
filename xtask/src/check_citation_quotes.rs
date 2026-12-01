@@ -491,3 +491,26 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
     println!("{}", out.rsplit('\n').next().unwrap_or(""));
     ExitCode::SUCCESS
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The tool judges the corpus every other corpus test reads (`harness::sexp_corpus`): Git's index and the files
+    /// `make sources` writes, which are not tracked (`GEN-UNTRACK.8` a). Untracking the owned guests' expectation
+    /// records took three quotes out of a corpus read from the index alone.
+    #[test]
+    fn the_judged_corpus_is_the_index_and_the_regenerated_files() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("the workspace root");
+        let (rc, out) = tool(root, &["--corpus"]);
+        assert_eq!(rc, 0, "{TOOL} --corpus: {out}");
+        let judged: Vec<String> = out.lines().map(str::to_owned).collect();
+        assert_eq!(
+            judged,
+            crate::harness::sexp_corpus(root),
+            "{TOOL} judges a corpus other than Git's index and the files `make sources` writes"
+        );
+    }
+}
