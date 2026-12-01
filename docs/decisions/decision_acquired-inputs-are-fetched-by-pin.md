@@ -53,6 +53,7 @@ touched no quoted statement. So point 1 holds for the excerpts too, with a diffe
 which each retain module already pins, binds what is regenerated. The page's digest becomes provenance, checked wherever
 the pinned cache is present. A re-render that changes a quoted statement stops the step and names the excerpt (point 3).
 The pages themselves stay untracked: the licence covers the manual text, not the website (`materials/RVI_M_RETENTION.md`).
+The step is `scripts/regenerate_excerpts.py` (`--acquire` fetches only the pages a missing excerpt needs).
 
 ## Consequence
 

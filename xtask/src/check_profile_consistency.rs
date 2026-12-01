@@ -8456,6 +8456,31 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             tally.score(&format!("RED statement retention {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("STATEMENT-RETENTION: 21 tests / {losses} failures / 0 errors; synthetic curation controls, no capture credit"));
         }
     }
+    // GEN-UNTRACK.7 a2: the step that writes the thirty excerpts from their pages, each bound by its module's own pin
+    // (scripts/regenerate_excerpts.py): synthetic pages only, so it reads no cache, no network and no tracked excerpt.
+    for (mode, optimized) in [("normal", false), ("optimized", true)] {
+        let mut argv: Vec<String> = vec![
+            "-B".to_owned(),
+            "scripts/probe_excerpt_regeneration.py".to_owned(),
+        ];
+        if optimized {
+            argv.insert(1, "-O".to_owned());
+        }
+        tally.score(&format!("GREEN excerpt regeneration {mode}"), prober.probe(repo, argv.clone()), 0, "EXCERPT-REGENERATION: 15 tests / 0 failures / 0 errors; synthetic pages, no cache, no network");
+        for (mutation, losses) in [
+            ("excerpt-pin", "1"),
+            ("cache-pin", "1"),
+            ("served-bound", "1"),
+            ("restore", "1"),
+            ("all-or-nothing", "6"),
+            ("current-pin", "1"),
+            ("rebuild", "1"),
+        ] {
+            let mut mutated = argv.clone();
+            mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);
+            tally.score(&format!("RED excerpt regeneration {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("EXCERPT-REGENERATION: 15 tests / {losses} failures / 0 errors; synthetic pages, no cache, no network"));
+        }
+    }
     // P4-SYSTEM.14 a43b-3f: what a case's reference configuration does, measured once (scripts/measure_config_effect.py).
     for (mode, optimized) in [("normal", false), ("optimized", true)] {
         let mut argv: Vec<String> =

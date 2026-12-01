@@ -23,7 +23,8 @@ A case is a directory here holding a `case.sexp`; the input probe refuses any ot
 
 Git tracks each case's `case.sexp` and `outcome.sexp` and this index, 89 files. The other 21 slots are ignored storage on
 this volume, held only by the host that captured them (`decision_captured-evidence-stays-local.md`): never `git clean -x`
-here. A fresh clone runs `python3 -B scripts/case_outcome.py --regenerate`, which rebuilds the prepared inputs and
+here. A fresh clone runs `python3 -B scripts/regenerate_excerpts.py --acquire` (the specification excerpts the cases
+read) and then `python3 -B scripts/case_outcome.py --regenerate`, which rebuilds the prepared inputs and
 declarations offline; observations and results need the pinned Sail binary, so every reader names them `unavailable`.
 65 superseded directories have left, each listed in `docs/models/rv64gc-lab-v0/src/retired-cases.md`.
 Prepared inputs come from `scripts/prepare_div_inputs.py --case <id>`; the declarations from `scripts/capture_div.py

@@ -995,7 +995,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 - ID: `GEN-UNTRACK.7` — **outputs of acquired inputs: the ISA fragments and the retained spec excerpts**
   Status: `active` (brief done `2026-12-01`, `SEMULITH-GU-0038`; slice a brief `SEMULITH-GU-0039` and a1 `SEMULITH-GU-0040`
   done `2026-12-01`; a2 brief `SEMULITH-GU-0041` and a2 measurement `SEMULITH-GU-0042` done `2026-12-01`, the brief's
-  choice replaced; next a2, then b and c)
+  choice replaced; a2 done `2026-12-01`, `SEMULITH-GU-0043`; next b, then c)
   Goal: the 10 `definitions/riscv/*.sexp` fragments (from fetched riscv-opcodes) and the 30
   `profiles/rv64gc-lab-v0/retained/*.html` excerpts (from acquired spec pages) regenerate from their
   pinned, digest-checked acquisitions; what rests on them states the acquisition it needs.
@@ -1111,6 +1111,21 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   against its module's pin, leaving `scripts/retain_div_statement.py` unchanged; the fresh-clone recipe runs it before
   `case_outcome.py --regenerate`. Then b and c as planned.
 
+  Slice a2 (`2026-12-01`, `SEMULITH-GU-0043`, evidence `target/gen-untrack/gu0043`): `scripts/regenerate_excerpts.py`
+  writes the 30 excerpts, its job list read from the four retain modules. Each page comes from the cache when the cache
+  holds its pinned bytes, which runs the module's transformation unchanged; otherwise from the pages `--acquire` fetched
+  into `target/sources/retained-pages/`. For one call, `page_digests_as_provenance` then keeps each relaxed module's byte
+  bound and drops only its digest comparison, and the excerpt must equal its module's pin. A cache page that differs from
+  its pin is refused. An excerpt present with its pinned bytes is current and reads no page, so a clone with the excerpts
+  tracked needs no network; `--rebuild` regenerates every one anyway. Everything is generated before anything is
+  installed, and a file is installed by rename only when its bytes differ. Exit 0, 1 refused, 2 a page unavailable.
+  `scripts/retain_div_statement.py` is unchanged. The probe `scripts/probe_excerpt_regeneration.py` (15 synthetic controls,
+  7 mutations) joins PROFILE-CONSISTENCY's self-test, and hosted CI runs the step before `case_outcome.py --regenerate`.
+  On a scratch clone with the excerpts removed and no cache (`prove_on_clone.sh`, `prove-on-clone.txt`): without an
+  acquisition the step is unavailable, rc=2, naming `--acquire`; with it, 30 written from the served pages, equal to HEAD;
+  the four `--verify` runs rc=0; `case_outcome.py --regenerate` rebuilt 300 files in 44 of 44 cases, and the readers read
+  as on any clone (credits 4 current and 42 unavailable, REQUIREMENT-STATUS ok, DIV-POLICY rc=0).
+
 - ID: `GEN-UNTRACK.8` — **run receipts and records**
   Status: `pending`
   Goal: the campaign records (`act4.sexp`, `workload.sexp`), hosted-matrix and portability
@@ -1144,7 +1159,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.7` | `active` | a2: one step writes the 30 excerpts from the served pages, each bound by its module's own pin (30 of 30 regenerate; a2 measurement 2026-12-01, `SEMULITH-GU-0042`, replaced the unavailable path) |
+| 1 | `GEN-UNTRACK.7` | `active` | b: `gen_fragments.py` joins `make sources` first; `_tracked` counts the regenerated fragments for the 11 `covers` rows (a2 done 2026-12-01, `SEMULITH-GU-0043`: the excerpts regenerate from the served pages) |
 
 ## Decisions
 
@@ -1162,6 +1177,31 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 - None.
 
+## Acceptance Checklist (leaf GEN-UNTRACK.7 slice a2)
+
+- [x] **REPRODUCE / ISSUE** — `bash make_clone.sh` then `measure_readers.sh` (`target/gen-untrack/gu0042`): without the 30
+  excerpts, `case_outcome.py --regenerate` refuses at `rv64gc-alu-imm-v3` (`FileNotFoundError … rvi-rv32i-statements.html`);
+  credits 4 current, 42 unavailable; REQUIREMENT-STATUS rc=1 with 42 drift; DIV-POLICY rc=2.
+- [x] **ROOT CAUSE (WHY + WHERE)** — each module's `--emit` reads only `.materials/riscv/pinned-v20260120/` and its pure
+  transformation refuses any page but the pinned one (`grep -n 'pin differs' scripts/retain_*.py`); the site re-rendered,
+  so a clone had no way to write an excerpt, while 30 of 30 still regenerate from the served pages
+  (`measure-served-spans.txt`).
+- [x] **FIX** — `scripts/regenerate_excerpts.py` (cache first, the acquisition otherwise, the excerpt's own pin binding a
+  served page, current excerpts unread, all-or-nothing install); `scripts/probe_excerpt_regeneration.py` and its 16 arms
+  in `xtask/src/check_profile_consistency.rs`; the CI step.
+- [x] **ADDRESSED (verified)** — `prove-on-clone.txt`: tracked excerpts, no cache, rc=0 with 30 current and no page read;
+  removed, rc=2 naming `--acquire`; `--acquire` rc=0, `30 regenerated, … 30 from the served pages`, `30 file(s) written`,
+  0 lines changed against HEAD; `CASE-OUTCOME: regenerated 300 file(s) in 44 of 44`; REQUIREMENT-STATUS ok. On this host
+  `--rebuild` rc=0, `30 from the pinned pages`, `0 file(s) written`.
+- [x] **NO REGRESSION** — `cargo xtask check-profile-consistency --self-test` → `1590 pass / 0 fail` with the probe's
+  first, 12-test form (1578 before; `pc-selftest.txt`); its final 15 tests and 7 mutations fired by hand in both modes,
+  each RED with its registered count, and the gate at the commit runs all 16 arms; credits 46 current on this host;
+  `cargo fmt --all -- --check` rc=0; DERIVED-COUNTS rc=0 at 1800 arms; `scripts/retain_div_statement.py` unchanged
+  (`git diff --quiet` on it); the gate at the commit.
+- [x] **LOCKSTEP** — the book (generated artifacts: the retained excerpts), `evidence/README.md`, the toolbox row, the
+  decision record, the CI workflow, `LIVE_STATUS.md` (1800 arms), `docs/TASK_TREE.md`, MEMORY, CHANGELOG; the closed
+  `.5` and `.6` checklists moved verbatim to archive part 2 (the leaf file was 133,187 B of 131,072).
+
 ## Acceptance Checklist (leaf GEN-UNTRACK.7 slice a1)
 
 - [x] **REPRODUCE / ISSUE** — `python3 -B repro_fetch.py master f5befa29…` → `master: 23 fetched, 9 differ from their pin`;
@@ -1178,86 +1218,9 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 - [x] **LOCKSTEP** — the book (building the first model, step 10), the toolbox row, `docs/TASK_TREE.md`, MEMORY, CHANGELOG
   (sharded), the decision record's consequence.
 
-## Acceptance Checklist (leaf GEN-UNTRACK.6 slice e2)
+## Acceptance Checklists (leaves GEN-UNTRACK.5 and GEN-UNTRACK.6)
 
-- [x] **REPRODUCE / ISSUE** — at `824e5941`, `git ls-files profiles/netboard-lab-v0 | wc -l` → 11, the eight generated
-  files among them, each owned by a ledger row; untracked with the old corpus code, the xtask tests' corpus would hold
-  707 `.sexp` files instead of 714 (`corpus-sizes.txt`), the only documents of three schemas gone.
-- [x] **ROOT CAUSE (WHY + WHERE)** — the three tests listed their corpus with `git ls-files -z '*.sexp'`
-  (`git grep -n 'ls-files", "-z", "\*.sexp"' xtask/src` → `records.rs`, `schema.rs`, `sexp.rs`), which sees no ignored
-  file; the eight stayed tracked because nothing regenerated them before `.6` e1.
-- [x] **FIX** — `git rm --cached` the eight and drop their eight ledger rows; `harness::sexp_corpus` and
-  `regenerated_sexp` for the three tests; `gen_board.py`'s docstring, the board's dossier and both books.
-- [x] **ADDRESSED (verified)** — `bash scripts/check_generated_untracked.sh` rc=0, `54 generated path(s) … 8 ledger row(s)`;
-  the corpus 714, equal to HEAD's set; real tree `cargo test` `4 passed; 0 failed`; the fresh clone: tests without the
-  eight rc=101 naming `make sources`, after the step gate rc=0, `cargo test --all` passed 548 failed 0, `make book` rc=0,
-  the eight equal to this host's (`cmp`, 8 equal).
-- [x] **NO REGRESSION** — the six index-scoped counts drop by exactly the predicted files (DOSSIER-SCHEMA 345 to 338, rc=0
-  before and after); `bash scripts/check_tree_claims.sh` rc=0 with `.6` done; the clone's tree `9dc65568` equals the
-  staged tree; the gate at the commit.
-- [x] **LOCKSTEP** — the book (generated artifacts: the counts table, the boards bullet), the board's unit book, the
-  dossier, `LIVE_STATUS.md` (6/11, 54 left), `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
-
-## Acceptance Checklist (leaf GEN-UNTRACK.6 slice e1)
-
-- [x] **REPRODUCE / ISSUE** — at `7e46b923`, `git grep -c gen_board scripts/regenerate_sources.py` → 0: `make sources` does
-  not write the board's eight, so a clone without them could not run the xtask test that reads two. And a part whose
-  requirement composes into a catalogue its schema refuses was generated anyway: `bash badpart.sh before` → `gen_board
-  rc=0`, 7 artifacts, while the schema judge on the composed `requirements.sexp` gave rc=1.
-- [x] **ROOT CAUSE (WHY + WHERE)** — `SOURCES` in `regenerate_sources.py` lists only the crates' invocations, and
-  `compose_resolved` validates only the manifest (`grep -n _schema_validate scripts/compose_units.py` → the one call,
-  in `compose`). DOSSIER-SCHEMA was the composed catalogues' only schema judge, and it reads `git ls-files` (the brief's
-  `populations.txt`).
-- [x] **FIX** — the step's two stages (the board's artifacts with the first, the platform export second, names read from
-  the generators); `_validate_composed` in `compose_resolved`; the composer's self-test fixture and RED arm; BOARD-GEN's
-  RED arm.
-- [x] **ADDRESSED (verified)** — real tree rc=0, `0 file(s) written, 17 already current`, 17 mtimes equal (`cmp`);
-  `controls.txt`: rc=0 for A to C with 0 board files changed, rc=1 for D (first stage present, platform absent) and E
-  (nothing installed); `bash badpart.sh after` → rc=2 naming `the composed requirements.sexp`; `compose_units.py
-  --self-test` 10 pass / 0 fail, 9 pass / 1 fail withdrawn; BOARD-GEN `--self-test` 12 pass / 0 fail, 11 pass / 1 fail
-  with HEAD's composer.
-- [x] **NO REGRESSION** — real runs rc=0: BOARD-GEN, PLATFORM-GEN (self-test 15 pass / 0 fail), BOARD-VERDICT (6 pass /
-  0 fail); `cargo fmt --all -- --check` rc=0; `bash scripts/check_derived_counts.sh` rc=0 after the arm total moved to
-  1798; `git status --short -- profiles` empty after the step; the gate at the commit.
-- [x] **LOCKSTEP** — the book (generated artifacts: the boards' outputs, the step's output), the Makefile's help and
-  comment, the toolbox row (no counts now), BOARD-GEN's doctrine row, `LIVE_STATUS.md` (1798 arms), `docs/TASK_TREE.md`,
-  MEMORY, CHANGELOG.
-
-## Acceptance Checklist (leaf GEN-UNTRACK.5 slice e2)
-
-- [x] **REPRODUCE / ISSUE** — with the nine untracked and the old `_tracked`, `python3 -B scripts/regenerate_pages.py` rc=0
-  but the GC and GS reports change: `G-REGRESSION` and `G-PORTABILITY` (scalar) and `G-PORTABILITY` (GC) from green to
-  open (`red-reports.txt`).
-- [x] **ROOT CAUSE (WHY + WHERE)** — `_covered_digest` hashes only `_tracked()`, which was `git ls-files`; `grep -c` of
-  `covers (path "crates/semulith-verify/src/guests` in the two `gate.sexp` → the recorded runs that name them. The focused
-  set's `cargo test --all` ran before `make book` regenerated (`FOCUSED.len()` 30, the test first).
-- [x] **FIX** — `git rm --cached` the nine; nine ledger rows removed; `_tracked` counts `regenerate_sources.SOURCES`;
-  Makefile prerequisites; `make sources` first in the focused set.
-- [x] **ADDRESSED (verified)** — all five reports byte-identical after the fix (`cmp`); `python3 -B scripts/gate_report.py
-  --self-test` → `58 pass / 0 fail`; the fresh clone: bare build rc=101 naming `make sources`, `sha256 -c` 9 OK, gate rc=0,
-  `cargo test --all` passed 548 failed 0 (`run-e2-clone.txt`).
-- [x] **NO REGRESSION** — `bash scripts/check_generated_untracked.sh` → `ok (62 generated path(s) still tracked … 16 ledger
-  row(s))`; `bash scripts/check_gate_report.sh` rc=0; `cargo test -p xtask` `37 passed`; clippy `-D warnings` rc=0; the
-  clone's tree `2d454e2d` equals the staged tree.
-- [x] **LOCKSTEP** — `COMMIT.md`, the book (generated artifacts, building the first model), `docs/TASK_TREE.md`,
-  `LIVE_STATUS.md` (5/11, 62 left; re-derived by TREE-CLAIMS), MEMORY, CHANGELOG.
-
-## Acceptance Checklist (leaf GEN-UNTRACK.5 slice e1)
-
-- [x] **REPRODUCE / ISSUE** — at `f64b44ad`, `cargo check -p semulith-core` with `state_rv64gc.rs` removed → `error[E0583]: file
-  not found for module` and rustc's help to create the file, rc=101 (`before.log`).
-- [x] **ROOT CAUSE (WHY + WHERE)** — the nine reach a build only because they are tracked: `grep -c` of a generation step in
-  `rust.yml` at `f64b44ad` → 0; `git ls-tree` of the crates' `build.rs` → 0 files.
-- [x] **FIX** — `scripts/regenerate_sources.py`, `make sources`, both crates' `build.rs`, the step in `rust.yml` and
-  `portability.yml`.
-- [x] **ADDRESSED (verified)** — `python3 -B scripts/regenerate_sources.py` on the real tree rc=0, `git status` clean for the
-  nine; `bash target/gen-untrack/gu0033/controls.sh` → rc=0 `0 file(s) written, 9 already current`, rc=0 `1 file(s)
-  written` twice with 0 tracked files changed, rc=1 `nothing installed`; `guard.sh` → rc=101 twice naming `make sources`,
-  rc=0 with nothing missing.
-- [x] **NO REGRESSION** — `cargo fmt --all -- --check` rc=0; `cargo clippy -p semulith-core -p semulith-verify --all-targets
-  --all-features -- -D warnings` rc=0; Ruby's YAML parses both workflows (rc=0); the gate at the commit.
-- [x] **LOCKSTEP** — the book's generated-artifacts page, the toolbox row, `docs/TASK_TREE.md`, MEMORY, CHANGELOG; the
-  brief's count corrected.
+[Retained verbatim](archive/GEN-UNTRACK-2.md#acceptance-checklists-gen-untrack-5-to-6).
 
 ## Acceptance Checklists (leaves GEN-UNTRACK.1 to GEN-UNTRACK.4)
 
@@ -1265,6 +1228,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-01`: GEN-UNTRACK.7 slice a2 done — `scripts/regenerate_excerpts.py` writes the 30 excerpts from the pinned cache or the served pages, each bound by its module's pin; on a clone without them `--acquire` restores all 30 byte for byte and the 44 cases rebuild.
 - `2026-12-01`: GEN-UNTRACK.7 slice a2 measurement done — without the excerpts a clone rebuilds none of the 44 cases (`case_outcome.py --regenerate` refuses), while all 30 regenerate byte for byte from today's pages under their own pins; the brief's unavailable path is replaced by that regeneration, and its index-scoped census is corrected (44 untracked manifests pin `retain_div_statement.py`).
 - `2026-12-01`: GEN-UNTRACK.7 slice a2 brief done — the versioned spec site re-rendered, so none of the 21 pinned pages can be re-acquired byte for byte; the excerpts follow the captured-evidence pattern (local, pinned, unavailable on a clone).
 - `2026-12-01`: GEN-UNTRACK.7 slice a1 done — the opcodes are fetched from pinned commit `f5befa29`, never `master`; `--encoding-only` proves the acquisition from nothing; a ledger field was measured to lapse 42 credits and rejected.

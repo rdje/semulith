@@ -642,6 +642,35 @@ the same set as before. A listed file that is absent fails the test by name; on 
 7 generated file(s) missing: profiles/netboard-lab-v0/composition.sexp, profiles/netboard-lab-v0/requirements.sexp, …, profiles/netboard-lab-v0/platform.sexp. Write them from the repository root with `make sources` (python3 -B scripts/regenerate_sources.py); never by hand.
 ```
 
+## The retained specification excerpts
+
+Thirty excerpts under `profiles/rv64gc-lab-v0/retained/` quote the RISC-V manual statements the matched cases cite.
+Each one is the output of a retain module's pure transformation of two pages of the versioned specification site: the
+page holding the statements and the page holding the licence. The module pins both pages and the excerpt by digest. Each
+case's declared tool reads its excerpt, so `case_outcome.py --regenerate` needs all of them. On a scratch clone without
+them, it refused at the first case and rebuilt none of the 44 (`GEN-UNTRACK.7` a2 measurement).
+
+The pinned page bytes exist only in this host's untracked cache, `.materials/riscv/pinned-v20260120/`, because the site
+re-rendered its theme in 2026. The quoted statements did not change: the modules' own transformations, run on the pages
+served today, reproduce all 30 excerpts byte for byte. So one step writes them, and each excerpt's own pin is what binds
+it. The step reads each page from the cache when the cache holds its pinned bytes, and otherwise from the pages
+`--acquire` fetched. From a served page, the page's digest is provenance only: every other check the transformation makes
+still runs, and the excerpt must then equal its pin. An excerpt already present with its pinned bytes is current, and the
+step reads none of its pages:
+
+```sh
+python3 -B scripts/regenerate_excerpts.py --acquire
+```
+
+```text
+REGENERATE-EXCERPTS: 30 excerpt(s): 0 current with their pinned bytes (no page read); 30 regenerated, 0 from the pinned pages and 30 from the served pages, each equal to its pin; 30 file(s) written
+```
+
+That run was on a scratch clone with the excerpts removed and no cache. Afterwards Git saw no change, all 44 cases
+rebuilt, and the requirement statuses read as they do on any clone. A re-render that changes a quoted statement stops
+the step and names the excerpt. The fix is a fresh review of that excerpt, never re-tracking it. While the excerpts are
+tracked, a clone has them all, so the step fetches nothing. Hosted CI runs it before `case_outcome.py --regenerate`.
+
 ## What changes for a reader
 
 - **Evidence.** The capture bytes stay where they are, ignored, because the credits pin those exact
