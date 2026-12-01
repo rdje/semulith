@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0039 (leaf GEN-UNTRACK.7, slice a brief) — the opcodes fetch from master fails 8 of its 23 pins; f5befa29 becomes the pin
+
+Upstream changed eight pinned files on 2026-11-24 and 2026-11-25, so a fresh acquisition can no longer reproduce them. Six upstream commits hold all 23 byte for byte; `f5befa29`, the tip on the retrieval date, is the pin slice a1 fetches from.
+
 ## SEMULITH-GU-0038 (leaf GEN-UNTRACK.7, brief) — the ISA fragments and retained excerpts regenerate byte for byte, but their acquisitions must become immutable recipes first
 
 The 10 fragments and 30 retained excerpts regenerate byte-identically under Python 3.11, 3.12 and 3.14 in under 2 s. Neither acquisition is yet something a fresh clone can rely on: the opcodes come from a moving `master` branch, two licence pages are in no ledger, and the excerpts read a page cache no tracked script writes. A new decision record says outputs of acquired inputs regenerate from a pinned, digest-checked acquisition that a fresh clone runs before `make sources`, as `make vendor` already does. Slice a makes the recipes immutable and complete while the outputs are still tracked.

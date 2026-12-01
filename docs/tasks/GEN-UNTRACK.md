@@ -993,7 +993,8 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   eight equal this host's current eight byte for byte (`bytes-compare.txt`, 8 equal).
 
 - ID: `GEN-UNTRACK.7` — **outputs of acquired inputs: the ISA fragments and the retained spec excerpts**
-  Status: `active` (brief done `2026-12-01`, `SEMULITH-GU-0038`; next a)
+  Status: `active` (brief done `2026-12-01`, `SEMULITH-GU-0038`; slice a brief done `2026-12-01`, `SEMULITH-GU-0039`; next
+  a1)
   Goal: the 10 `definitions/riscv/*.sexp` fragments (from fetched riscv-opcodes) and the 30
   `profiles/rv64gc-lab-v0/retained/*.html` excerpts (from acquired spec pages) regenerate from their
   pinned, digest-checked acquisitions; what rests on them states the acquisition it needs.
@@ -1030,6 +1031,24 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   the regenerated fragments, so the 11 `covers` rows hold; CI acquires before it builds. c: untrack the 40, drop the two
   ledger rows; a fresh clone acquires, builds, tests and gates; an unavailable acquisition is disclosed, never re-tracked.
 
+  Slice a brief (`2026-12-01`, `SEMULITH-GU-0039`, evidence `target/gen-untrack/gu0039`). Defect, found and owned here: the
+  opcodes acquisition no longer reproduces its pins. Reproduce: `fetch_references.sh` fetches each file from
+  `raw.githubusercontent.com/riscv/riscv-opcodes/master/<path>`; upstream's commits of 2026-11-24 and 2026-11-25 (`5e641d2`,
+  CSR XLEN classification; `0a7bd76`, floating-point operand names) changed 8 of the 23 pinned files (`arg_lut.csv`,
+  `constants.py`, `csrs.csv`, `rv64_d`, `rv64_f`, `rv_c_d`, `rv_d`, `rv_f`; `moved-pins.txt`). Impact: a host without
+  `target/refs/riscv-opcodes` fails eight digest checks and cannot regenerate the fragments. That is harmless while they
+  are tracked, and fatal for a fresh clone's build once they are not. In a scratch clone of the upstream (`riscv-opcodes`,
+  793 commits; its own toplevel checked), `find_opcodes_commit.py` walked the 546 first-parent commits of its HEAD: 6, from
+  `bf6a8a47` (2026-08-19) to `6c98418f` (2026-09-16), hold all 23 pinned files byte for byte at the paths the fetch maps
+  them to, and HEAD does not (`find-commit.txt`); the acquired copies on this host equal every pin. The pin: `f5befa29`
+  (2026-09-11), `master`'s tip on the ledger's retrieval date, 2026-09-14. Staying on it is also the modelling choice:
+  upstream's new tables are a deliberate re-pin, never a drift. What a1 changes, measured: the `encoding_source`
+  construct and `dossier_sexp`'s mapping have no commit field (a new anchored pattern moves `LIVE_FACETS`); both
+  profiles' `references.sexp` gain it, and `rv64i-lab-v0`'s is inside the dossier digest the board pins, so the board is
+  re-pinned in the same commit; the fetch reads the commit from the ledger; and an acquisition of the encoding files
+  alone, without the Sail and Spike references the rest of `fetch_references.sh` builds, proves the pin from nothing.
+  a2: the two licence pages enter a ledger, and one step acquires every page the retain modules pin where they read it.
+
 - ID: `GEN-UNTRACK.8` — **run receipts and records**
   Status: `pending`
   Goal: the campaign records (`act4.sexp`, `workload.sexp`), hosted-matrix and portability
@@ -1063,7 +1082,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.7` | `active` | a: the opcodes acquisition pinned by commit, the two licence pages in a ledger, one acquisition step for every page (brief done 2026-12-01, `SEMULITH-GU-0038`) |
+| 1 | `GEN-UNTRACK.7` | `active` | a1: the opcodes fetch reads its pinned commit (`f5befa29`) from the ledgers, since `master` no longer holds 8 of 23 pins; then a2, the pages (a brief done 2026-12-01, `SEMULITH-GU-0039`) |
 
 ## Decisions
 
@@ -1168,6 +1187,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-01`: GEN-UNTRACK.7 slice a brief done — the opcodes fetch from `master` fails 8 of its 23 pins since upstream's commits of 2026-11-24/25; six upstream commits hold all 23, and `f5befa29` (the tip at retrieval) becomes the pin a1 fetches from.
 - `2026-12-01`: GEN-UNTRACK.7 brief done — both classes regenerate byte for byte; neither acquisition is yet a recipe a fresh clone can rely on (opcodes fetched from a moving branch, two licence pages in no ledger, the pages read from a cache nothing tracked writes); slice a makes them one.
 - `2026-12-01`: GEN-UNTRACK.6 done (slice e2) — the board's eight generated files leave tracking; the xtask corpus tests count them as regenerated outputs, so their corpus keeps all 714 files; a fresh clone fails the tests by name before `make sources`, and after it the whole gate, 548 tests and the books pass.
 - `2026-11-30`: GEN-UNTRACK.6 slice e1 done — `make sources` writes each board's artifacts with the crates' files and the platform export after them; the composer refuses a composed catalogue its schema refuses, and BOARD-GEN's controls hold that refusal.
