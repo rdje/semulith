@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0042 (leaf GEN-UNTRACK.7, slice a2 measurement) — without the excerpts a clone checks none of the 44 cases, and all 30 regenerate from the pages as served, so they will be regenerated, not left unavailable
+
+The a2 brief planned to leave the 30 retained excerpts unavailable on a clone. A scratch clone without them refutes that: `case_outcome.py --regenerate`, which a fresh clone runs first, cannot rebuild any of the 44 cases, because each case's declared tool reads its excerpt. The credits then read 42 unavailable, and the requirement-status and division-policy checks refuse. The excerpts' transformations, run on the 21 pages docs.riscv.org serves today with only the page-digest comparison skipped, reproduce all 30 byte for byte. So a2 becomes a step that writes each excerpt from the acquired pages and checks it against the digest its module already pins. The page's digest is kept as provenance. The brief's census missed that all 44 untracked dependency manifests pin `scripts/retain_div_statement.py`. It is corrected, and that file stays unchanged. The decision record is amended. Evidence: `target/gen-untrack/gu0042`.
+
 ## SEMULITH-GU-0041 (leaf GEN-UNTRACK.7, slice a2 brief) — the specification pages cannot be re-acquired, so the retained excerpts stay local, pinned and unavailable on a clone
 
 The versioned specification site re-rendered its theme, and none of the 21 pinned pages is served byte for byte anymore. Twenty differ only in a build hash, one also in a CSS class, and the excerpts are bound to the pinned bytes by design. The only copy of those bytes is this host's cache. So the 30 excerpts follow the captured-evidence decision: untracked, kept on this volume, pinned by digest, and reported unavailable on a clone; the decision record is amended.

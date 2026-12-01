@@ -994,7 +994,8 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 - ID: `GEN-UNTRACK.7` — **outputs of acquired inputs: the ISA fragments and the retained spec excerpts**
   Status: `active` (brief done `2026-12-01`, `SEMULITH-GU-0038`; slice a brief `SEMULITH-GU-0039` and a1 `SEMULITH-GU-0040`
-  done `2026-12-01`; a2 brief done `2026-12-01`, `SEMULITH-GU-0041`; next a2, then b and c)
+  done `2026-12-01`; a2 brief `SEMULITH-GU-0041` and a2 measurement `SEMULITH-GU-0042` done `2026-12-01`, the brief's
+  choice replaced; next a2, then b and c)
   Goal: the 10 `definitions/riscv/*.sexp` fragments (from fetched riscv-opcodes) and the 30
   `profiles/rv64gc-lab-v0/retained/*.html` excerpts (from acquired spec pages) regenerate from their
   pinned, digest-checked acquisitions; what rests on them states the acquisition it needs.
@@ -1086,6 +1087,30 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   longer serves), and keeping the excerpts tracked (prior tracking is no exemption). a2 is therefore no acquisition step:
   it is the excerpts' unavailable path, measured on a simulated clone before `c` untracks them.
 
+  Slice a2 measurement (`2026-12-01`, `SEMULITH-GU-0042`, evidence `target/gen-untrack/gu0042`): the brief's choice is
+  refuted and replaced. In a scratch clone of HEAD without the 30 excerpts (`make_clone.sh`, `measure_readers.sh`,
+  `measure-readers.txt`), the four `--verify` runs say `unavailable` (rc=2), as predicted, but the excerpts are inputs
+  too: `case_outcome.py --regenerate`, which a fresh clone runs before `make generated`, refuses at its first case
+  (`rv64gc-alu-imm-v3`'s declared tool cannot read `retained/rvi-rv32i-statements.html`; `prepare-clone.txt`), so no
+  case's declarations are rebuilt: credits read 4 current and 42 unavailable, REQUIREMENT-STATUS refuses with 42 drift,
+  and DIV-POLICY refuses. A clone without the excerpts would check none of the 44 cases; today it checks all 44. And the
+  served pages still yield them: each of the 30, emitted by its module's own transformation from the 21 pages served
+  today with only the page-digest comparison skipped, equals the digest its module pins (`measure_served_spans.py`,
+  `measure-served-spans.txt`, 30 of 30). The re-render touched no quoted statement.
+  Defect, found and owned here: the brief's "no credit pins a retain module" came from an index-scoped census (`git grep`
+  over `evidence/`), blind to the 44 dependency manifests `.3` untracked. Every one pins `scripts/retain_div_statement.py`
+  and `scripts/experiment_artifacts.py`, so a change to either lapses every case credit on this host. Fixed: the census
+  reads the disk (`grep` over `evidence/*/dependencies.sexp`), and `MEMORY.md` carries the guard.
+  New choice: the excerpts leave tracking and regenerate from the versioned pages as served, which is point 1 of
+  `decision_acquired-inputs-are-fetched-by-pin.md`. Each excerpt's own digest, already pinned by its module, binds the
+  result. The page's digest becomes provenance, still checked where the pinned cache is present (this host). A re-render
+  that changes a quoted statement is a named refusal, never a re-track, and the cache stays. The pages stay untracked
+  (`materials/RVI_M_RETENTION.md`: the licence covers the manual text, not the website). Rejected: the unavailable path
+  (a clone would check none of the 44 cases). Plan: a2, one step writes each excerpt from the acquired pages
+  (`fetch_sources.sh`'s `target/sources/<profile>`, the two licence pages added to `rv64gc-lab-v0`'s ledger) and checks it
+  against its module's pin, leaving `scripts/retain_div_statement.py` unchanged; the fresh-clone recipe runs it before
+  `case_outcome.py --regenerate`. Then b and c as planned.
+
 - ID: `GEN-UNTRACK.8` — **run receipts and records**
   Status: `pending`
   Goal: the campaign records (`act4.sexp`, `workload.sexp`), hosted-matrix and portability
@@ -1119,7 +1144,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.7` | `active` | a2: the retained excerpts' unavailable path on a clone (the pages cannot be re-acquired: 0 of 21 served byte for byte; a2 brief done 2026-12-01, `SEMULITH-GU-0041`) |
+| 1 | `GEN-UNTRACK.7` | `active` | a2: one step writes the 30 excerpts from the served pages, each bound by its module's own pin (30 of 30 regenerate; a2 measurement 2026-12-01, `SEMULITH-GU-0042`, replaced the unavailable path) |
 
 ## Decisions
 
@@ -1240,6 +1265,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-01`: GEN-UNTRACK.7 slice a2 measurement done — without the excerpts a clone rebuilds none of the 44 cases (`case_outcome.py --regenerate` refuses), while all 30 regenerate byte for byte from today's pages under their own pins; the brief's unavailable path is replaced by that regeneration, and its index-scoped census is corrected (44 untracked manifests pin `retain_div_statement.py`).
 - `2026-12-01`: GEN-UNTRACK.7 slice a2 brief done — the versioned spec site re-rendered, so none of the 21 pinned pages can be re-acquired byte for byte; the excerpts follow the captured-evidence pattern (local, pinned, unavailable on a clone).
 - `2026-12-01`: GEN-UNTRACK.7 slice a1 done — the opcodes are fetched from pinned commit `f5befa29`, never `master`; `--encoding-only` proves the acquisition from nothing; a ledger field was measured to lapse 42 credits and rejected.
 - `2026-12-01`: GEN-UNTRACK.7 slice a brief done — the opcodes fetch from `master` fails 8 of its 23 pins since upstream's commits of 2026-11-24/25; six upstream commits hold all 23, and `f5befa29` (the tip at retrieval) becomes the pin a1 fetches from.

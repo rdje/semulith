@@ -44,6 +44,16 @@ design. So point 1 holds for the opcodes and not for the pages: the 30 retained 
 cache stay on this volume, each excerpt pinned by digest; a clone reads them as unavailable here. No reconstruction
 recipe manufactures bytes the upstream no longer serves.
 
+## Amendment: the excerpts regenerate from the pages as served (2026-12-01, `GEN-UNTRACK.7` a2 measurement)
+
+This supersedes the previous amendment's choice. Measured on a scratch clone, the excerpts are inputs as well as
+outputs: without them, `case_outcome.py --regenerate` rebuilds none of the 44 cases' declarations, so a clone would check
+no case at all. Meanwhile all 30 excerpts regenerate byte for byte from the pages served today, because the re-render
+touched no quoted statement. So point 1 holds for the excerpts too, with a different binding. The excerpt's own digest,
+which each retain module already pins, binds what is regenerated. The page's digest becomes provenance, checked wherever
+the pinned cache is present. A re-render that changes a quoted statement stops the step and names the excerpt (point 3).
+The pages themselves stay untracked: the licence covers the manual text, not the website (`materials/RVI_M_RETENTION.md`).
+
 ## Consequence
 
 Where to fetch from is recipe, not data: the opcodes' commit lives in `fetch_references.sh` (`GEN-UNTRACK.7` a1), because
