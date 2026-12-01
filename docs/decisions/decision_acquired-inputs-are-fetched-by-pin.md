@@ -35,6 +35,15 @@ retained excerpts from the specification pages), what keeps a fresh clone able t
    outputs are still tracked, and proved from nothing. Then the regeneration joins the documented steps, and only then
    do the outputs leave tracking.
 
+## Amendment: the specification pages cannot be re-acquired (2026-12-01, `GEN-UNTRACK.7` a2 brief)
+
+The versioned site no longer serves any of the 21 pages the retain modules pin byte for byte: it re-rendered its theme
+(20 differ only in a build hash, one also in a dark-mode class), and the excerpts are bound to the pinned bytes by
+design. So point 1 holds for the opcodes and not for the pages: the 30 retained excerpts follow
+[`decision_captured-evidence-stays-local.md`](decision_captured-evidence-stays-local.md). Their bytes and the pages'
+cache stay on this volume, each excerpt pinned by digest; a clone reads them as unavailable here. No reconstruction
+recipe manufactures bytes the upstream no longer serves.
+
 ## Consequence
 
 Where to fetch from is recipe, not data: the opcodes' commit lives in `fetch_references.sh` (`GEN-UNTRACK.7` a1), because

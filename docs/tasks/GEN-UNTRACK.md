@@ -994,7 +994,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 - ID: `GEN-UNTRACK.7` — **outputs of acquired inputs: the ISA fragments and the retained spec excerpts**
   Status: `active` (brief done `2026-12-01`, `SEMULITH-GU-0038`; slice a brief `SEMULITH-GU-0039` and a1 `SEMULITH-GU-0040`
-  done `2026-12-01`; next a2)
+  done `2026-12-01`; a2 brief done `2026-12-01`, `SEMULITH-GU-0041`; next a2, then b and c)
   Goal: the 10 `definitions/riscv/*.sexp` fragments (from fetched riscv-opcodes) and the 30
   `profiles/rv64gc-lab-v0/retained/*.html` excerpts (from acquired spec pages) regenerate from their
   pinned, digest-checked acquisitions; what rests on them states the acquisition it needs.
@@ -1069,6 +1069,23 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   fetching from `master` fails both profiles, rc=1, by name. The CHANGELOG was sharded first (64,922 to 49,147 B, 30 entries
   to `shard-0429.md`, `shard.txt`).
 
+  Slice a2 brief (`2026-12-01`, `SEMULITH-GU-0041`, evidence `target/gen-untrack/gu0041`): the pages cannot be re-acquired.
+  No credit manifest pins a `sources.sexp` ledger, its schema or a retain module (`git grep` over `evidence/`: 0 each), so
+  either route was open. But the versioned site serves none of the 21 pinned pages byte for byte today: every fetch is
+  HTTP 200 and differs from its pin, while this host's untracked cache `.materials/riscv/pinned-v20260120/` holds all 21
+  (`measure_pages.py`, `measure-pages.txt`). The site re-rendered: 20 pages differ only in the theme's build hash
+  (`<meta name="antora-ui-version">`, `a7f720f0…` pinned, `3a2643c8…` served) and are rebuilt exactly by restoring it; the
+  21st, `priv/priv-intro.html`, also gained a dark-mode class on one image (`measure_chrome.py`, `measure-chrome.txt`).
+  Nothing normative changed in the pages measured, yet the excerpts are bound to the pinned page bytes by design:
+  `retain_statements` refuses a page whose digest differs ("RVI-A pin differs"), all 27 from today's pages
+  (`measure-excerpts-fresh.txt`). A rebuild recipe of presentation edits would break at the next re-render.
+  Choice: the 30 excerpts follow `decision_captured-evidence-stays-local.md`, as `.3` did for the captures: untracked, the
+  bytes kept on this volume, each pinned by the digest its module already holds; a clone reads them as unavailable here,
+  which `--verify` already reports (rc=2); the published history keeps their blobs. The pages' cache is unique source
+  data on this host and is kept. Rejected: a reconstruction recipe (fragile, and it manufactures bytes the upstream no
+  longer serves), and keeping the excerpts tracked (prior tracking is no exemption). a2 is therefore no acquisition step:
+  it is the excerpts' unavailable path, measured on a simulated clone before `c` untracks them.
+
 - ID: `GEN-UNTRACK.8` — **run receipts and records**
   Status: `pending`
   Goal: the campaign records (`act4.sexp`, `workload.sexp`), hosted-matrix and portability
@@ -1102,7 +1119,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.7` | `active` | a2: the two licence pages enter a ledger, and one step acquires every page the retain modules pin where they read it (a1 done 2026-12-01, `SEMULITH-GU-0040`) |
+| 1 | `GEN-UNTRACK.7` | `active` | a2: the retained excerpts' unavailable path on a clone (the pages cannot be re-acquired: 0 of 21 served byte for byte; a2 brief done 2026-12-01, `SEMULITH-GU-0041`) |
 
 ## Decisions
 
@@ -1223,6 +1240,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-01`: GEN-UNTRACK.7 slice a2 brief done — the versioned spec site re-rendered, so none of the 21 pinned pages can be re-acquired byte for byte; the excerpts follow the captured-evidence pattern (local, pinned, unavailable on a clone).
 - `2026-12-01`: GEN-UNTRACK.7 slice a1 done — the opcodes are fetched from pinned commit `f5befa29`, never `master`; `--encoding-only` proves the acquisition from nothing; a ledger field was measured to lapse 42 credits and rejected.
 - `2026-12-01`: GEN-UNTRACK.7 slice a brief done — the opcodes fetch from `master` fails 8 of its 23 pins since upstream's commits of 2026-11-24/25; six upstream commits hold all 23, and `f5befa29` (the tip at retrieval) becomes the pin a1 fetches from.
 - `2026-12-01`: GEN-UNTRACK.7 brief done — both classes regenerate byte for byte; neither acquisition is yet a recipe a fresh clone can rely on (opcodes fetched from a moving branch, two licence pages in no ledger, the pages read from a cache nothing tracked writes); slice a makes them one.

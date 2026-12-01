@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0041 (leaf GEN-UNTRACK.7, slice a2 brief) — the specification pages cannot be re-acquired, so the retained excerpts stay local, pinned and unavailable on a clone
+
+The versioned specification site re-rendered its theme, and none of the 21 pinned pages is served byte for byte anymore. Twenty differ only in a build hash, one also in a CSS class, and the excerpts are bound to the pinned bytes by design. The only copy of those bytes is this host's cache. So the 30 excerpts follow the captured-evidence decision: untracked, kept on this volume, pinned by digest, and reported unavailable on a clone; the decision record is amended.
+
 ## SEMULITH-GU-0040 (leaf GEN-UNTRACK.7 slice a1) — the opcodes are fetched from a pinned upstream commit, and the acquisition is proved from nothing
 
 `fetch_references.sh` now fetches all 23 encoding files from upstream commit `f5befa29`, never from `master`, where 9 of them no longer held their pinned bytes. `--encoding-only` acquires the tables with no reference model and no C++ toolchain. Run from an empty `target/refs`, both profiles acquire and the fragments agree; fetching from `master` fails by name. The brief's plan put the commit in the ledgers, but that lapsed 42 of 46 credits, since every credit pins `schema/references.sexp`. So it lives in the fetch script, and the ledgers' digests stay the pins. The fragments' check now waits for every table instead of crashing on a partial acquisition. The CHANGELOG was sharded first (shard-0429).
