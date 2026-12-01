@@ -298,7 +298,9 @@ fi
 # ---- 4b. the OWNED fragments must still agree with the pinned upstream ----------------------
 # ⛔ Ownership without a re-derivation is just a copy. `make sources` writes the fragments from these
 # tables (GEN-UNTRACK.7 b); this proves the ones on disk still equal what the pinned tables generate.
-# The generator writes into scratch (`--out-dir`), never into definitions/.
+# The generator writes into scratch (`--out-dir`), never into definitions/. The fragments are untracked
+# (GEN-UNTRACK.7 c), so on a fresh clone none is on disk yet: an absent one is not drift, since `make
+# sources` writes it from these same tables after checking them; one present with other bytes is.
 if [ -d definitions ] && [ -d "$ENC_DIR" ]; then
   # The fragments read tables every profile's ledger pins, so they regenerate only once all are acquired: one
   # profile's acquisition from nothing is not yet enough (GEN-UNTRACK.7 a1; that run once crashed in gen_fragments).
@@ -320,15 +322,20 @@ PY
     # An empty scratch path would make the generator write into the repository itself: refuse it first.
     if [ -n "$tmp_dir" ] && [ -d "$tmp_dir" ] \
        && python3 -B scripts/gen_fragments.py --out-dir "$tmp_dir" >/dev/null; then
-      drift=""
+      drift=""; absent=""; present=0
       for fresh in "$tmp_dir"/definitions/riscv/*.sexp; do
-        cmp -s "$fresh" "definitions/riscv/${fresh##*/}" || drift="$drift ${fresh##*/}"
+        held="definitions/riscv/${fresh##*/}"
+        if [ ! -e "$held" ]; then absent="$absent ${fresh##*/}"
+        else present=$((present + 1)); cmp -s "$fresh" "$held" || drift="$drift ${fresh##*/}"; fi
       done
-      if [ -z "$drift" ]; then
-        say "MATCH    owned fragments agree with the pinned upstream  definitions/"
-      else
-        bad "DIFFERS  definitions/riscv differs from (or lacks) what the pinned tables generate:$drift
+      if [ -n "$drift" ]; then
+        bad "DIFFERS  definitions/riscv differs from what the pinned tables generate:$drift
              Regenerate — never edit: make sources"
+      elif [ -n "$absent" ]; then
+        say "PENDING  owned fragments not yet written ($present present agree; absent:$absent);
+           make sources writes them from these tables"
+      else
+        say "MATCH    owned fragments agree with the pinned upstream  definitions/"
       fi
     else
       bad "FAILED   could not regenerate the definition fragments"

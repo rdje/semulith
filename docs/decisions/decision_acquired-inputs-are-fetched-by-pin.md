@@ -58,6 +58,17 @@ The step is `scripts/regenerate_excerpts.py` (`--acquire` fetches only the pages
 For the fragments the acquisition step is `make refs` (`GEN-UNTRACK.7` b), and `make sources` writes them first. Their
 generator checks every table against the ledgers' pins before it reads one.
 
+## Outcome: the fragments and the excerpts are untracked (2026-12-01, `GEN-UNTRACK.7` c)
+
+Both steps landed, so the 10 definition fragments and the 30 retained excerpts left Git's index in `SEMULITH-GU-0045`
+and their two ledger rows went with them; the bytes on this host did not move, so every credit that hashes them still
+reads current. Untracking showed an ordering the tracked copies had hidden: the matched cases' assembler reads the GC
+profile's encoding, which composes the fragments, so a fresh clone runs `make refs`, `make sources`,
+`regenerate_excerpts.py --acquire`, `case_outcome.py --regenerate`, then `make generated`. And `make refs` checks only
+the fragments present: one absent is pending, since `make sources` writes it from the same checked tables, while one with
+other bytes still fails. On a scratch clone with nothing acquired, those steps wrote all 40 equal to this host's bytes,
+rebuilt the 44 cases, and Git saw no change.
+
 ## Consequence
 
 Where to fetch from is recipe, not data: the opcodes' commit lives in `fetch_references.sh` (`GEN-UNTRACK.7` a1), because

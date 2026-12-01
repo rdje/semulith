@@ -180,10 +180,10 @@ pub fn py_strip(text: &str) -> &str {
 }
 
 /// The generated `.sexp` files `make sources` writes, relative to `root`, as `scripts/regenerate_sources.py --list` names
-/// them (`GEN-UNTRACK.6`). They are ignored, so a corpus read from Git's index misses them, and a board's manifest,
-/// hardware description and platform export are the only documents of their schemas. A listed file that is absent fails
-/// the caller by name, with the step: a corpus test that skipped it would pass on less. A root without the step (an older
-/// tree a test is pointed at) has none.
+/// them (`GEN-UNTRACK.6`, `.7`). They are ignored, so a corpus read from Git's index misses them, and the definition
+/// fragments and a board's manifest, hardware description and platform export are the only documents of their schemas.
+/// A listed file that is absent fails the caller by name, with the step: a corpus test that skipped it would pass on
+/// less. A root without the step (an older tree a test is pointed at) has none.
 #[cfg(test)]
 pub fn regenerated_sexp(root: &Path) -> Vec<String> {
     if !root.join("scripts/regenerate_sources.py").is_file() {

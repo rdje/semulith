@@ -69,8 +69,10 @@ sources:
 	python3 -B scripts/regenerate_sources.py
 
 # GEN-UNTRACK.4: every generated page the repository is to stop tracking, written by its own generator in the order
-# the pages read one another (scripts/regenerate_pages.py --list names each). A fresh clone runs it after
-# `python3 -B scripts/case_outcome.py --regenerate`.
+# the pages read one another (scripts/regenerate_pages.py --list names each). A fresh clone runs, in this order:
+# `make refs`, `make sources` (the definition fragments the cases' assembler reads through the profile's encoding),
+# `python3 -B scripts/regenerate_excerpts.py --acquire` (the retained excerpts the cases read, GEN-UNTRACK.7),
+# `python3 -B scripts/case_outcome.py --regenerate`, then this target.
 generated: sources
 	python3 -B scripts/regenerate_pages.py
 

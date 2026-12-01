@@ -665,6 +665,15 @@ fragment that is on disk as held, as it counts the crates' sources (`_tracked`).
 untracked and rewritten by the step, the covered digest read `bb41ed1e…`, the digest the rows pin. Without that rule it
 read `a92ce734…`, and all 11 rows would have read as moved.
 
+Since `GEN-UNTRACK.7` c the fragments are no longer tracked. They stay at their paths, ignored, and `make sources`
+writes them on a checkout after `make refs`. The matched cases' assembler reads the GC profile's encoding, which
+composes them, so a fresh clone runs `make sources` before `case_outcome.py --regenerate`; on a scratch clone that
+step refused at its first case while the fragments were not yet written. `make refs` checks only the fragments present:
+one absent is pending, since `make sources` writes it from the same checked tables, and one with other bytes fails. The Rust tests' corpus still holds them, because it reads every `.sexp` file
+the step names besides the index's (`harness::sexp_corpus`): 714 files before the slice and after. The fragments are the
+only documents of `schema/fragment.sexp`, so that keeps the schema layer's parity test judging one. SOURCE-FORMAT reads
+the index and now counts 392 files instead of 402; the reader parity test still reads all ten with both readers.
+
 ## The retained specification excerpts
 
 Thirty excerpts under `profiles/rv64gc-lab-v0/retained/` quote the RISC-V manual statements the matched cases cite.
@@ -691,8 +700,11 @@ REGENERATE-EXCERPTS: 30 excerpt(s): 0 current with their pinned bytes (no page r
 
 That run was on a scratch clone with the excerpts removed and no cache. Afterwards Git saw no change, all 44 cases
 rebuilt, and the requirement statuses read as they do on any clone. A re-render that changes a quoted statement stops
-the step and names the excerpt. The fix is a fresh review of that excerpt, never re-tracking it. While the excerpts are
-tracked, a clone has them all, so the step fetches nothing. Hosted CI runs it before `case_outcome.py --regenerate`.
+the step and names the excerpt. The fix is a fresh review of that excerpt, never re-tracking it. Since `GEN-UNTRACK.7`
+c the excerpts are no longer tracked, so a fresh clone runs the step with `--acquire`, once, after `make refs` and
+`make sources` and before `case_outcome.py --regenerate`; hosted CI does the same. On a host that has them, the step finds all 30 current and
+reads no page. Each case's dependency manifest pins its excerpt by digest of the bytes on disk, so untracking them
+changed no credit.
 
 ## What changes for a reader
 
@@ -713,6 +725,13 @@ tracked, a clone has them all, so the step fetches nothing. Hosted CI runs it be
 - **The board.** Its eight generated files stay at their paths too, written by the same step. The
   dossier's links to its map, hardware description and export resolve on a checkout after the step,
   not on the hosted web view.
+- **The definition fragments.** The ten fragments under `definitions/riscv/` stay at their paths,
+  written by `make sources` from the opcode tables `make refs` fetches (above). The authored
+  semantics beside them (`*.sem.sexp`) stay tracked.
+- **The retained excerpts.** The thirty excerpts under `profiles/rv64gc-lab-v0/retained/` stay at
+  their paths, written by `scripts/regenerate_excerpts.py --acquire` from the versioned
+  specification pages. The texts that link one resolve on a checkout after the step, not on the
+  hosted web view.
 
 ## History
 
