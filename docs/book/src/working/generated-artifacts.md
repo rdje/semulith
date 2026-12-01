@@ -706,6 +706,23 @@ c the excerpts are no longer tracked, so a fresh clone runs the step with `--acq
 reads no page. Each case's dependency manifest pins its excerpt by digest of the bytes on disk, so untracking them
 changed no credit.
 
+## A run's record is its outcome
+
+The census declared one more class by name: the run receipts and records. `GEN-UNTRACK.8`'s brief read each of its
+files and found two kinds. Eleven are records of one run or one measurement: the two ACT4 campaigns, the workload
+campaign, the hosted matrix and the local portability legs of both units, and the four selection records. Each holds
+verdicts, digests, host and tool identities and the command that re-runs it, and none copies output. What they summarise
+is untracked already: the suite clone, the reference binaries, the stores' traces, and the hosted run's logs, which the
+service drops after a time. Nothing tracked replays them, so the record is what stays. These are the concise outcomes
+the rule asks the repository to keep, as each case's `outcome.sexp` is, and they stay tracked; `.8` c removes their
+ignore patterns and ledger rows (`decision_run-records-are-the-tracked-outcomes.md`).
+
+The rest are outputs. The three objects beside the selections are the pinned compiler's output from a tracked source,
+each pinned by digest in the ABI selection's record; `.8` b rebuilds them where that compiler is present and reads
+them `unavailable` where it is not. The 42 owned rv64gc guest expectations re-derive byte for byte from the tracked guest
+sources (`derive_rv64gc_expectations.py --check-owned`), and `.8` a writes them in `make sources`, before the guests'
+modules that compose them.
+
 ## What changes for a reader
 
 - **Evidence.** The capture bytes stay where they are, ignored, because the credits pin those exact

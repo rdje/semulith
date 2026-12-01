@@ -462,7 +462,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   fresh checkout, so a check that again read an absent fragment as drift would fail there.
 
 - ID: `GEN-UNTRACK.8` — **run receipts and records**
-  Status: `pending`
+  Status: `active` (brief `SEMULITH-GU-0046`; next a)
   Goal: the campaign records (`act4.sexp`, `workload.sexp`), hosted-matrix and portability
   receipts, selection records, the compiled ABI objects and the 42 owned rv64gc expectations become
   concise tracked outcomes or regenerated outputs.
@@ -471,6 +471,43 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   that digest, so `netboard-lab-v0`'s `dossier-sha256` pin goes stale and `gen_platform.py`, inside `make sources` after
   `.6`, refuses. The slice that untracks them re-pins the board in the same commit, or settles first whether the digest
   covers generated records at all.
+
+  Brief result (`2026-12-01`, `SEMULITH-GU-0046`, evidence `target/gen-untrack/gu0046`, `census.txt`):
+  - The 14 tracked paths in 6 rows are two kinds. Eleven are records of one run or one measurement: the two ACT4 campaigns
+    (`act4.sexp`, 58,988 and 10,535 B), the workload campaign (2,333 B), the hosted matrix and the local portability legs
+    of both units (four files, 1,865 to 2,606 B) and the four selection records (1,941 to 3,389 B). Each holds verdicts,
+    digests, host and tool identities and the command that re-runs it; none holds copied output (no trace, signature
+    dump, log or ELF; no hex run over 64 characters). What they summarise is already untracked: the suite clone, the
+    reference binaries, the stores' traces, and the hosted run's logs, which the service drops after a time
+    (`hosted-matrix.sexp`: "this record is what stays"). No tracked input replays them: a campaign needs Sail, spike and
+    the pinned toolchain, and a hosted record names one run of the service. The other three are compiled objects,
+    `selections/abi-lp64{,d,f}.o` (984 B each): the pinned clang's output from the tracked `abi-probe.c`
+    (`selections.build_abi_objects`). `SEL-ABI` pins each by digest, and every read of it re-reads the facts from their
+    bytes (`selections.abi_facts`).
+  - The 42 owned rv64gc expectations `.1` left to this leaf undeclared are generated: 41 word-route records
+    (`OWNED_GUESTS`) and `env-irq-sources` (`PARCEL_OWNED_GUESTS`). `derive_rv64gc_expectations.py --check-owned` re-derives
+    all 42 byte for byte from the tracked guest sources in under a second (`check-owned.txt`). 45 tracked scripts and
+    sources name `expected.sexp`; `gen_guests.py` composes the records into `guests_rv64gc.rs`.
+  - No credit manifest on disk pins any of the 14 or the 42 (0 each). `profiles/rv64gc-lab-v0/credits.sexp` pins the four
+    selection records by digest: 4 of the 46 credits, the 4 a clone reads current (`.7` a2 measurement). The two
+    `gate.sexp` name the seven campaign and portability records as G-REGRESSION and G-PORTABILITY evidence, and
+    `gate_report` reads an untracked one as "the record is not tracked". `rv64i-lab-v0`'s three records are inside the
+    dossier digest `netboard-lab-v0/board.sexp` pins.
+  Choice (`decision_run-records-are-the-tracked-outcomes.md`): the eleven records are the concise outcomes point 5 of
+  `decision_generated-artifacts-are-never-tracked.md` asks for, exactly as each case's `outcome.sexp` is (`.gitignore`
+  keeps it tracked by name). They stay tracked; their five ignore patterns and ledger rows go. The three objects are
+  generated: untracked, rebuilt by the pinned toolchain where it is present, each bound by `SEL-ABI`'s digest, and
+  `unavailable` where it is not. The 42 expectations are generated: declared, written by `make sources` before the guests'
+  modules, untracked. With `rv64i-lab-v0`'s records tracked, the board's pin does not move (the note above is settled).
+  Rejected: untracking the records with only a verdict line left in `gate.sexp` (every clone loses the per-test rows
+  RECORD-SCHEMA re-derives counts from and the hosted run's identity, and once the service drops the run no copy holds
+  it); treating them as captures, `unavailable` on a clone (a capture is bulk the outcome vouches for; these are the
+  outcome).
+  Plan: a: the 42 expectations declared and written by `make sources` before `gen_guests.py`, refusing a re-derivation that
+  differs; every reader that lists them from the index reads the step's list too; untracked; a fresh clone builds, tests
+  and gates. b: the three objects: a rebuild bound by `SEL-ABI`'s pins, `unavailable` without the pinned toolchain,
+  untracked, their row gone. c, last, so that the director can overrule the choice before it lands: the five patterns
+  and rows go, and the census counts, the book and the decision record say so.
 
 - ID: `GEN-UNTRACK.9` — **self-test fixtures that are copies of generated files**
   Status: `pending`
@@ -494,7 +531,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.8` | `pending` | brief first: the campaign, hosted-matrix, portability and selection records and the ABI objects, 14 tracked paths in 6 rows (`.7` done 2026-12-01, `SEMULITH-GU-0045`) |
+| 1 | `GEN-UNTRACK.8` | `active` | a: the 42 owned rv64gc expectations, written by `make sources` before the guests' modules, then untracked; then b, the three ABI objects; c last, the eleven records reclassified as tracked outcomes (brief `SEMULITH-GU-0046`) |
 
 ## Decisions
 
@@ -615,6 +652,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-01`: GEN-UNTRACK.8 brief done — the eleven run and measurement records hold only verdicts, digests, identities and their re-run command, so they stay tracked as outcomes; the three ABI objects and the 42 owned expectations are generated
 - `2026-12-01`: GEN-UNTRACK.7 done (slice c) — the 10 fragments and 30 excerpts leave tracking, both ledger rows gone; a fresh clone found `make refs` reading an absent fragment as drift and the cases needing `make sources` first, both fixed; in the new order a clone writes all 40 equal to this host's bytes, gate and tests green
 - `2026-12-01`: GEN-UNTRACK.7 slice b done — `make sources` writes the ten fragments first, from opcode tables checked against the ledgers' pins (`make refs` acquires them); `_tracked` counts them, so the 11 `covers` rows hold once they are untracked.
 - `2026-12-01`: GEN-UNTRACK.7 slice a2 done — `scripts/regenerate_excerpts.py` writes the 30 excerpts from the pinned cache or the served pages, each bound by its module's pin; on a clone without them `--acquire` restores all 30 byte for byte and the 44 cases rebuild.
