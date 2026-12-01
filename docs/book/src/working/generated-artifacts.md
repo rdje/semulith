@@ -743,6 +743,35 @@ name, never skipped:
 DOSSIER-SCHEMA: ok (345 __SKIPPED__ 6 (baseline.sexp, hosted-matrix.sexp, portability.sexp, sail-identity.sexp))
 ```
 
+## Gates that read Git's index
+
+A gate that lists its files from Git's index stops seeing a file once the file is untracked. Its count drops, and it
+stays green. Leaf `GEN-UNTRACK.12` holds every such reader against every generated destination. 58 call sites in 49
+files read the index. Four already add the files the regeneration step lists, and eight exclude generated files by
+design: an output is not a source of truth, and some readers ask only what a commit holds. Seven miss files they should
+judge:
+
+| Readers | What they miss | Since |
+| --- | --- | --- |
+| UNIT-COMPOSITION, SEMANTICS | the board's encoding | `.6` e2, declared equal to its processor's, which nothing re-checks |
+| PROSE-SPACING, LIVE-DOC-CURRENCY, CITATION-QUOTES' Markdown pass, TASK-HISTORY-LINKS, TABLE-ARITY | the 33 generated pages | `.4`, unrecorded (the board's `map.md`: `.6` e2) |
+
+Each of the seven passes when run unmodified with those files added to a scratch copy of the index, which writes no
+object (`git update-index --add --info-only`):
+
+```text
+PROSE-SPACING: ok (174 document(s), no word and number run together in their prose)
+LIVE-DOC-CURRENCY: ok (657 tracked .md files, none self-reports a currency date)
+UNIT-COMPOSITION: ok (3 unit composition(s) decided)
+SEMANTICS: ok (14 check(s) — pairs, refinement rule, citations)
+```
+
+From the real index they read 143, 624, 2 and 13. The pages hold no table arity defect in 416 rows, no attributed
+quote and no historical link. Slice a restores the seven. TABLE-ARITY and LIVE-DOC-CURRENCY belong to the neutral
+spine that `update_scaffold.sh` re-syncs, so their scripts stay unmodified and judge the pages through such a scratch
+index. Slice b adds a ledger of every reader and an xtask test. The test fails on a new reader nobody listed, and
+on a reader whose pathspec meets a generated file it neither reads nor excludes.
+
 ## What changes for a reader
 
 - **Evidence.** The capture bytes stay where they are, ignored, because the credits pin those exact

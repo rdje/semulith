@@ -549,7 +549,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   the result. A range that carries them is the director's call, not a silent push.
 
 - ID: `GEN-UNTRACK.12` — **a gate that lists its files from Git's index sees what `make sources` writes, or says why not**
-  Status: `pending` (raised by `.8` a, `SEMULITH-GU-0047`; next, before `.8` b)
+  Status: `active` (raised by `.8` a, `SEMULITH-GU-0047`; census `SEMULITH-GU-0048`; next a, before `.8` b)
   Goal: untracking an output shrinks, silently, every gate that lists its files from the index (`git ls-files`,
   `ls-tree`, `git grep`, `git show :path`): its count drops and it stays green. `.8` a found two, CITATION-QUOTES and
   DOSSIER-SCHEMA (blind to the board's generated documents since `.6` e2), and fixed both. The generated files on disk
@@ -562,12 +562,47 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   exclusion declared with its reason (SOURCE-FORMAT: an output is not a source of truth); then a ledger of the readers
   and an xtask test that fails on an undeclared index-listing call site, or on a declared reader whose pathspec meets a
   generated file it neither reads nor excludes. Retroactive over `.3` to `.7`.
+  Census (`SEMULITH-GU-0048`, `target/gen-untrack/gu0048/census.tsv`), extending `.6`'s readers census
+  (`gu0035/populations.py`, 58 `ls-files` lines against the board's eight files) to every generated destination: every
+  line of tracked code under `scripts/`, `xtask/src/`, `.githooks/`, `.github/`, `knowledge-map/scripts/` and the
+  `Makefile` that reads the index (`xargs grep -nE 'ls-files|ls-tree|git grep|git show :|cat-file' < code-files.txt`
+  gives 114 lines, and the `git show ":path"` form 9 more; `git grep -lE` over the other code paths gives 0): 58 call
+  sites in 49 files. The generated files a pathspec meets are `git ls-files -o -i --exclude-per-directory=.gitignore --
+  <pathspec>` outside scratch and build output (`misses.sh`: Git's own pathspec rules, the shell's globbing off). Four
+  sites already read the index and the step's list (the Rust corpus, CITATION-QUOTES' `.sexp` pass, DOSSIER-SCHEMA, the
+  gate records' `_tracked`). Eight exclude generated files by design: SOURCE-FORMAT (an output is not a source of
+  truth), the dossier digest (an identity over sources), SEAM-INTEGRITY's code classes and the doctrine-skip key (both
+  about what a commit holds), README-ROUTES' family budgets (they bound committed documents; its single-file routes read
+  the disk), and the cleanup's two and GENERATED-UNTRACKED's own tracked-set questions. Nine meet no generated file
+  today (the skip key's `docs/` references among them: generated data names 0 such paths, tracked data 10); ten read a
+  revision or a staged entry; ten run in no gate, hook, workflow or Makefile; three fake Git in a probe; seven match
+  only in text. Seven sites miss generated files they should judge. UNIT-COMPOSITION and SEMANTICS list
+  `profiles/*/encoding.sexp`: `.6` declared netboard's encoding judged by equivalence (its composition forms equal
+  `rv64i-lab-v0`'s, `gu0035/encoding-forms.txt`), an equivalence nothing re-checks. Five Markdown readers list `*.md`
+  and miss the 33 generated pages: the 32 `regenerate_pages.py` writes, untracked at `.4` with no reader count recorded,
+  and netboard's `map.md`, declared at `.6` e2 for two of the five. They are PROSE-SPACING (31 under its roots),
+  LIVE-DOC-CURRENCY, CITATION-QUOTES' Markdown pass, TASK-HISTORY-LINKS, and TABLE-ARITY, whose ratchet judges staged
+  files and a page is never staged. `.6` had declared DOSSIER-SCHEMA's seven too (the generators validate them), so this
+  leaf's goal calling it blind overstated it; `.8` a restored them all the same. Each passes, run unmodified with the
+  generated files added to a scratch copy of the index (`git update-index --add --info-only`, no object written;
+  `gates-scratch-index.txt`, `prose-measure.txt`): PROSE-SPACING 174 documents (143 from the index), LIVE-DOC-CURRENCY
+  657 files (624), TABLE-ARITY `--all` 0 defective rows, TASK-HISTORY-LINKS 8 links either way, UNIT-COMPOSITION 3
+  compositions (2), SEMANTICS 14 checks (13); the quotes tool's own judge finds 0 attributed quotes in the pages, and
+  the arity and currency scans 0 in 416 table rows (`measure.txt`, each control firing). The corpus readers also meet
+  396 evidence case `.sexp` and 13 reference captures: local bytes pinned in each case's `outcome.sexp`, 0 attributed
+  quotes, read by no Rust reader, so they stay excluded. TABLE-ARITY and LIVE-DOC-CURRENCY are neutral spine files
+  `update_scaffold.sh` re-syncs, so their coverage returns project-side: the unmodified scripts judge the pages through
+  a scratch index that lists only them, as measured here (a ratchet over staged files would need their objects, so
+  TABLE-ARITY runs `--all` and its count must be 0). Plan: a, coverage restored in the seven, each with a RED control (a
+  file only the step's list reaches is judged; an absent one is named); b, `doctrine/index_readers.tsv` (each site, its
+  class and disposition) and an xtask test failing on an unlisted site, or on a pathspec that meets a generated file its
+  row neither reads nor excludes.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.12` | `pending` | before `.8` b: every further untracking would shrink an index-listing gate unseen, as `.8` a measured |
+| 1 | `GEN-UNTRACK.12` | `active` | census done (`SEMULITH-GU-0048`: 58 sites in 49 files, seven gaps); a restores the seven, b the ledger and its xtask test; before `.8` b, since every further untracking would shrink an index-listing gate unseen |
 | 2 | `GEN-UNTRACK.8` | `active` | a done (`SEMULITH-GU-0047`: the 42 owned expectations via `make sources`, untracked); then b, the three ABI objects; c last, the eleven records reclassified as tracked outcomes (brief `SEMULITH-GU-0046`) |
 
 ## Decisions
@@ -734,6 +769,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-01`: GEN-UNTRACK.12 census done — 58 sites in 49 files read the index; four already see the generated files, eight exclude them by design, seven have gaps (UNIT-COMPOSITION and SEMANTICS miss netboard's encoding since `.6` e2; five Markdown readers miss the 33 generated pages since `.4`); each gap measured clean with its gate's own code; plan a (restore), b (ledger and xtask test)
 - `2026-12-01`: GEN-UNTRACK.8 slice a done — `make sources` writes the 42 owned expectations and they are untracked; untracking them found CITATION-QUOTES and DOSSIER-SCHEMA listing only the index (the latter blind to the board's documents since `.6` e2), both fixed and locked; `.12` raised for the class
 - `2026-12-01`: GEN-UNTRACK.8 brief done — the eleven run and measurement records hold only verdicts, digests, identities and their re-run command, so they stay tracked as outcomes; the three ABI objects and the 42 owned expectations are generated
 - `2026-12-01`: GEN-UNTRACK.7 done (slice c) — the 10 fragments and 30 excerpts leave tracking, both ledger rows gone; a fresh clone found `make refs` reading an absent fragment as drift and the cases needing `make sources` first, both fixed; in the new order a clone writes all 40 equal to this host's bytes, gate and tests green
