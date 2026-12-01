@@ -993,10 +993,42 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   eight equal this host's current eight byte for byte (`bytes-compare.txt`, 8 equal).
 
 - ID: `GEN-UNTRACK.7` — **outputs of acquired inputs: the ISA fragments and the retained spec excerpts**
-  Status: `pending`
+  Status: `active` (brief done `2026-12-01`, `SEMULITH-GU-0038`; next a)
   Goal: the 10 `definitions/riscv/*.sexp` fragments (from fetched riscv-opcodes) and the 30
   `profiles/rv64gc-lab-v0/retained/*.html` excerpts (from acquired spec pages) regenerate from their
   pinned, digest-checked acquisitions; what rests on them states the acquisition it needs.
+
+  Brief result (`2026-12-01`, `SEMULITH-GU-0038`, evidence `target/gen-untrack/gu0038`):
+  - Both classes regenerate byte for byte from the acquisitions on this host. In a scratch clone with the opcodes
+    acquisition linked in, `gen_fragments.py` rewrote the 10 fragments with no change against HEAD under Python 3.14,
+    3.12 and 3.11, about 0.27 s each; without the acquisition it refuses, rc=2, naming `scripts/fetch_references.sh`
+    (`measure_fragments.sh`, `measure-fragments.txt`). `--emit` of all 30 excerpts (stdout only) equals the tracked file and
+    the digest each module pins (`retained_sha256`, `RETAINED_SHA`) under the same three, 1.36 s in all
+    (`measure_retained.py`, `measure-retained.txt`).
+  - Neither acquisition is yet a recipe a fresh clone can rely on. `fetch_references.sh` fetches the 24 opcodes files from
+    `raw.githubusercontent.com/riscv/riscv-opcodes/master` and checks each against its pinned sha256: the files are
+    pinned, the branch moves, and its own comment records one upstream relocation already. While the fragments are
+    tracked nothing builds from the network; untracked, a clone's `make sources` would depend on `master` still holding
+    those bytes. Of the 21 pages the retain modules pin, 19 are also pinned by a `sources.sexp`, which `fetch_sources.sh`
+    acquires from the versioned `docs.riscv.org/reference/isa/v20260120` into `target/sources/<profile>`; two licence
+    pages (`unpriv/colophon.html`, `priv/priv-preface.html`) are in no ledger. And the retain modules read
+    `.materials/riscv/pinned-v20260120/` (73 files on this host), which no tracked script writes (`page-pins.txt`).
+  - Readers (`populations.txt`): the gate records cover `definitions` by path in 11 rows of the two `gate.sexp`, and
+    `gate_report._tracked` hashes only what is held, so untracked fragments would read those recorded runs as moved, as
+    `.5` e2 found for `guests.rs`; the fragments are the only documents of `schema/fragment.sexp`; SOURCE-FORMAT,
+    CITATION-QUOTES, the reader corpus and the xtask reader-parity test list them from the index. 45 tracked files pin an
+    excerpt by path. `gen_definition.py` composes the fragments, so the crates' generated sources need them first.
+  Choice: untrack both, and make each acquisition an immutable, digest-checked recipe a fresh clone runs before
+  `make sources`, as `make vendor` acquires the cargo dependencies (`decision_acquired-inputs-are-fetched-by-pin.md`).
+  Rejected: tracking the acquired third-party files instead (the rule keeps dependency declarations, not dependencies,
+  and the cargo store and the chipdoc corpus already stay out of Git), and keeping the outputs (prior tracking is no
+  exemption).
+  Plan: a, with both still tracked: pin the opcodes acquisition to the upstream commit that holds the pinned bytes and
+  fetch from it; add the two licence pages to a ledger; one acquisition step lands every pinned page where the retain
+  modules read; a scratch acquisition from nothing reproduces every pinned digest (network). b: `gen_fragments.py` joins
+  `make sources` first, refusing by name without the acquisition; the excerpts join the regeneration; `_tracked` counts
+  the regenerated fragments, so the 11 `covers` rows hold; CI acquires before it builds. c: untrack the 40, drop the two
+  ledger rows; a fresh clone acquires, builds, tests and gates; an unavailable acquisition is disclosed, never re-tracked.
 
 - ID: `GEN-UNTRACK.8` — **run receipts and records**
   Status: `pending`
@@ -1031,7 +1063,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.7` | `pending` | the ISA fragments and retained spec excerpts regenerate from their pinned, digest-checked acquisitions; brief first (.6 done 2026-12-01: the board's eight untracked) |
+| 1 | `GEN-UNTRACK.7` | `active` | a: the opcodes acquisition pinned by commit, the two licence pages in a ledger, one acquisition step for every page (brief done 2026-12-01, `SEMULITH-GU-0038`) |
 
 ## Decisions
 
@@ -1136,6 +1168,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-01`: GEN-UNTRACK.7 brief done — both classes regenerate byte for byte; neither acquisition is yet a recipe a fresh clone can rely on (opcodes fetched from a moving branch, two licence pages in no ledger, the pages read from a cache nothing tracked writes); slice a makes them one.
 - `2026-12-01`: GEN-UNTRACK.6 done (slice e2) — the board's eight generated files leave tracking; the xtask corpus tests count them as regenerated outputs, so their corpus keeps all 714 files; a fresh clone fails the tests by name before `make sources`, and after it the whole gate, 548 tests and the books pass.
 - `2026-11-30`: GEN-UNTRACK.6 slice e1 done — `make sources` writes each board's artifacts with the crates' files and the platform export after them; the composer refuses a composed catalogue its schema refuses, and BOARD-GEN's controls hold that refusal.
 - `2026-11-30`: GEN-UNTRACK.6 brief done — the eight board and platform outputs regenerate byte-identically in 0.2 s; `make sources` will write them, platform last; two coverage losses found (two composed catalogues lose their only schema check; three schemas lose their only tracked document in the xtask parity tests), each with a remedy in the plan.

@@ -1,0 +1,42 @@
+# Outputs of acquired inputs regenerate from a pinned acquisition
+
+- **Type:** `decision`
+- **Date:** `2026-12-01`
+- **Status:** `active`
+- **Owner / source:** `GEN-UNTRACK.7` brief, `SEMULITH-GU-0038` (evidence `target/gen-untrack/gu0038`), under
+  [`decision_generated-artifacts-are-never-tracked.md`](decision_generated-artifacts-are-never-tracked.md).
+
+answers: When a generated file is derived from a network-acquired input (the ISA fragments from riscv-opcodes, the
+retained excerpts from the specification pages), what keeps a fresh clone able to build once the output is untracked?
+
+## What was measured
+
+- The 10 fragments and the 30 retained excerpts regenerate byte for byte from the acquisitions on this host, under
+  Python 3.11, 3.12 and 3.14 (the brief's `measure-fragments.txt` and `measure-retained.txt`).
+- `gen_fragments.py` was written so that a fresh clone could build at all: before it, the assembler read the untracked,
+  network-acquired opcodes directly. Its answer was to track the output.
+- The acquisitions are pinned by digest but are not yet complete, immutable recipes. The opcodes files are fetched from
+  the upstream's moving `master` branch. Two licence pages are in no ledger. The retain modules read a page cache that
+  no tracked script writes.
+
+## The decision
+
+1. **The outputs leave tracking; the acquisition becomes the recipe.** A fresh clone runs one acquisition step before
+   `make sources`, as it runs `make vendor` for the cargo dependencies. The step fetches by an immutable reference (an
+   upstream commit, a versioned specification URL) and checks every file against its pinned digest. It writes on the
+   repository's volume, where the generators read.
+2. **The acquired inputs are not tracked either.** The rule keeps dependency declarations, not dependencies: the cargo
+   store and the chipdoc corpus already stay out of Git, and third-party files tracked for convenience would be a
+   second, unreviewed copy of an upstream.
+3. **An acquisition that fails is a refusal, named.** A digest mismatch or an unreachable upstream stops the step and
+   says which file. A clone that cannot acquire states that it cannot build those outputs. The bytes are never
+   re-tracked to work around it (the parent decision's non-goal).
+4. **The order is fixed by the plan in `GEN-UNTRACK.7`.** First the recipes are made immutable and complete while the
+   outputs are still tracked, and proved from nothing. Then the regeneration joins the documented steps, and only then
+   do the outputs leave tracking.
+
+## Consequence
+
+Building from a fresh clone needs the network for these acquisitions, as it already does for `make vendor`. The upstream
+hosts (GitHub's raw content, `docs.riscv.org`) become build-time dependencies; a pin by commit or version keeps their
+bytes fixed, and the digest check proves it.

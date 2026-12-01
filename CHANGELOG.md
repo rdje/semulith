@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0038 (leaf GEN-UNTRACK.7, brief) — the ISA fragments and retained excerpts regenerate byte for byte, but their acquisitions must become immutable recipes first
+
+The 10 fragments and 30 retained excerpts regenerate byte-identically under Python 3.11, 3.12 and 3.14 in under 2 s. Neither acquisition is yet something a fresh clone can rely on: the opcodes come from a moving `master` branch, two licence pages are in no ledger, and the excerpts read a page cache no tracked script writes. A new decision record says outputs of acquired inputs regenerate from a pinned, digest-checked acquisition that a fresh clone runs before `make sources`, as `make vendor` already does. Slice a makes the recipes immutable and complete while the outputs are still tracked.
+
 ## SEMULITH-GU-0037 (leaf GEN-UNTRACK.6 slice e2) — the board's eight generated files leave tracking, and a fresh clone builds, tests and passes the gate
 
 `git rm --cached` takes the board's manifest, composed catalogues, hardware description, map and platform export out of the index; their bytes stay on disk, ignored, and the ledger loses eight rows (54 generated paths remain, in 8 rows). The xtask corpus tests now read the index plus the files `make sources` regenerates, so their corpus keeps all 714 files and the only documents of three schemas. Without those files, the tests fail by name, naming the step. The six doctrines that count from Git's index each drop by exactly the predicted files. A fresh clone of the staged tree fails the tests before the step; after it, the whole gate, 548 tests and the books pass.
