@@ -1,7 +1,7 @@
 # Makefile — standard commands. `make gate` = doctrines + synthetic handoff tests; `make check` = Rust.
 SHELL := /usr/bin/env bash
 
-.PHONY: help vendor gate check ci fmt clippy test sources generated book bench smoke-bench hooks bootstrap update-scaffold
+.PHONY: help vendor gate check ci fmt clippy test refs sources generated book bench smoke-bench hooks bootstrap update-scaffold
 
 help:
 	@echo "make vendor          - populate the on-volume dependency store (.app-data/vendor; .cargo/config.toml)"
@@ -10,6 +10,7 @@ help:
 	@echo "make fmt             - cargo fmt --all"
 	@echo "make clippy          - cargo clippy --all-targets -- -D warnings"
 	@echo "make test            - cargo test --all"
+	@echo "make refs            - acquire the opcode tables the definition fragments come from (network, once; fetch_references.sh --encoding-only)"
 	@echo "make sources         - write the generated files builds, tests and books read, when missing or stale (scripts/regenerate_sources.py)"
 	@echo "make generated       - write every generated file: the sources (crates, boards), then the pages (index, materials, reports, map)"
 	@echo "make book            - build the mdBook (the project book and every model book), after make generated"
@@ -51,11 +52,19 @@ clippy: vendor sources
 test: vendor sources
 	cargo test --all
 
-# GEN-UNTRACK.5, .6: the generated files the crates compile or read (untracked since .5 slice e2), then each board's
-# artifacts and platform export, which an xtask test and the unit books read; written by their generators from tracked
-# inputs (scripts/regenerate_sources.py --list names each). A file is rewritten only when missing or stale, so cargo
-# rebuilds nothing after a run that changed nothing; every target that compiles or judges the crates depends on it. A
-# bare `cargo build` on a checkout without the crates' files stops at their build scripts, which name this step.
+# GEN-UNTRACK.7 b: the opcode tables the definition fragments are generated from, fetched from one pinned upstream
+# commit into target/refs/riscv-opcodes and checked against both profiles' ledgers. A table already present is only
+# re-checked, never re-fetched, so after the first run this needs no network. `make sources` refuses without them.
+refs:
+	bash scripts/fetch_references.sh --encoding-only rv64i-lab-v0
+	bash scripts/fetch_references.sh --encoding-only rv64gc-lab-v0
+
+# GEN-UNTRACK.5, .6, .7: first the definition fragments, from the tables `make refs` acquires; then the generated files
+# the crates compile or read (untracked since .5 slice e2), then each board's artifacts and platform export, which an
+# xtask test and the unit books read (scripts/regenerate_sources.py --list names each). A file is rewritten only when
+# missing or stale, so cargo rebuilds nothing after a run that changed nothing; every target that compiles or judges the
+# crates depends on it. A bare `cargo build` on a checkout without the crates' files stops at their build scripts, which
+# name this step.
 sources:
 	python3 -B scripts/regenerate_sources.py
 

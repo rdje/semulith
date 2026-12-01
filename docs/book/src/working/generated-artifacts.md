@@ -642,6 +642,29 @@ the same set as before. A listed file that is absent fails the test by name; on 
 7 generated file(s) missing: profiles/netboard-lab-v0/composition.sexp, profiles/netboard-lab-v0/requirements.sexp, …, profiles/netboard-lab-v0/platform.sexp. Write them from the repository root with `make sources` (python3 -B scripts/regenerate_sources.py); never by hand.
 ```
 
+## The definition fragments
+
+Ten fragments under `definitions/riscv/` describe the RISC-V base and extensions every profile composes: each
+instruction's fixed bits and operands, the field positions and the immediate layouts. `scripts/gen_fragments.py` writes
+them from 20 opcode tables of the upstream riscv-opcodes repository. Each table is pinned by digest in a profile's
+`references.sexp`, and `make refs` fetches it from one upstream commit (`GEN-UNTRACK.7` a1). The profiles' encodings
+compose the fragments, so the crates' generated sources read them, and `make sources` writes them first, as a stage of
+their own. Before reading a table, the generator checks that a ledger pins it and that the copy here has its pinned
+bytes. On a clone that has not run `make refs`, the step stops at the fragments and installs nothing:
+
+```text
+gen_fragments: unavailable here — 20 of the 20 pinned opcode tables are absent from target/refs/riscv-opcodes (…): `make refs` acquires them (network, once)
+```
+
+A table with other bytes, or one no ledger pins, is refused by name. The fix is to re-acquire it, never to edit a
+table or a pin. After `make refs`, which fetched the 23 pinned files on a scratch clone, `make sources` wrote the
+fragments byte for byte (`GEN-UNTRACK.7` b).
+
+The gate records cover `definitions` by path in 11 rows of the two `gate.sexp`. The report generator counts a generated
+fragment that is on disk as held, as it counts the crates' sources (`_tracked`). On that clone, with the fragments
+untracked and rewritten by the step, the covered digest read `bb41ed1e…`, the digest the rows pin. Without that rule it
+read `a92ce734…`, and all 11 rows would have read as moved.
+
 ## The retained specification excerpts
 
 Thirty excerpts under `profiles/rv64gc-lab-v0/retained/` quote the RISC-V manual statements the matched cases cite.

@@ -8481,6 +8481,30 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             tally.score(&format!("RED excerpt regeneration {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("EXCERPT-REGENERATION: 15 tests / {losses} failures / 0 errors; synthetic pages, no cache, no network"));
         }
     }
+    // GEN-UNTRACK.7 b: a definition fragment is written only from opcode tables every ledger pins, present here with
+    // their pinned bytes (scripts/gen_fragments.py). Synthetic acquisitions and pins; the one control that needs the
+    // real tables skips where they are not acquired, and no mutation's count depends on it.
+    for (mode, optimized) in [("normal", false), ("optimized", true)] {
+        let mut argv: Vec<String> = vec![
+            "-B".to_owned(),
+            "scripts/probe_fragment_acquisition.py".to_owned(),
+        ];
+        if optimized {
+            argv.insert(1, "-O".to_owned());
+        }
+        tally.score(&format!("GREEN fragment acquisition {mode}"), prober.probe(repo, argv.clone()), 0, "FRAGMENT-ACQUISITION: 10 tests / 0 failures / 0 errors; synthetic acquisitions and pins, no network");
+        for (mutation, losses) in [
+            ("pin-compare", "2"),
+            ("unpinned", "1"),
+            ("symlink", "1"),
+            ("absent", "1"),
+            ("conflict", "3"),
+        ] {
+            let mut mutated = argv.clone();
+            mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);
+            tally.score(&format!("RED fragment acquisition {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("FRAGMENT-ACQUISITION: 10 tests / {losses} failures / 0 errors; synthetic acquisitions and pins, no network"));
+        }
+    }
     // P4-SYSTEM.14 a43b-3f: what a case's reference configuration does, measured once (scripts/measure_config_effect.py).
     for (mode, optimized) in [("normal", false), ("optimized", true)] {
         let mut argv: Vec<String> =

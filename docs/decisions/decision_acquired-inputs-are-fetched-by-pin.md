@@ -55,6 +55,9 @@ the pinned cache is present. A re-render that changes a quoted statement stops t
 The pages themselves stay untracked: the licence covers the manual text, not the website (`materials/RVI_M_RETENTION.md`).
 The step is `scripts/regenerate_excerpts.py` (`--acquire` fetches only the pages a missing excerpt needs).
 
+For the fragments the acquisition step is `make refs` (`GEN-UNTRACK.7` b), and `make sources` writes them first. Their
+generator checks every table against the ledgers' pins before it reads one.
+
 ## Consequence
 
 Where to fetch from is recipe, not data: the opcodes' commit lives in `fetch_references.sh` (`GEN-UNTRACK.7` a1), because

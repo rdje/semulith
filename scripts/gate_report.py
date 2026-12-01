@@ -779,13 +779,14 @@ def _one(form: list, name: str):
 
 
 def _tracked() -> set[str]:
-    """Every file the tree holds as source: what git tracks, plus the crates' generated sources (`GEN-UNTRACK.5`), which
-    are ignored, written byte for byte by `make sources`, and covered by path in the gate records. One that is absent
-    (a clone before the step) is not held, so a record covering it reads as moved."""
+    """Every file the tree holds as source: what git tracks, plus the generated files the gate records cover by path,
+    which `make sources` writes byte for byte: the crates' sources (`GEN-UNTRACK.5`) and the definition fragments, 11
+    rows' `definitions` (`GEN-UNTRACK.7` b). One that is absent (a clone before the step) is not held, so a record
+    covering it reads as moved."""
     tracked = set(subprocess.run(["git", "ls-files"], capture_output=True, text=True, cwd=ROOT,
                                  check=True).stdout.split())
-    from regenerate_sources import SOURCES  # the one list of the generated sources (scripts/, already on the path)
-    return tracked | {path for _, outputs in SOURCES for _, path in outputs if (ROOT / path).is_file()}
+    from regenerate_sources import covered  # the one list of them (scripts/, already on the path)
+    return tracked | {path for path in covered() if (ROOT / path).is_file()}
 
 
 def _covered_digest(path: str, tracked: set[str]) -> str | None:

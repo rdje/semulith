@@ -296,9 +296,9 @@ PY
 fi
 
 # ---- 4b. the OWNED fragments must still agree with the pinned upstream ----------------------
-# ⛔ Ownership without a re-derivation is just a copy. `definitions/` is tracked so a fresh clone
-# can build a model without the network; this proves the fragments have not drifted from the
-# tables they were generated from, whenever those tables are present.
+# ⛔ Ownership without a re-derivation is just a copy. `make sources` writes the fragments from these
+# tables (GEN-UNTRACK.7 b); this proves the ones on disk still equal what the pinned tables generate.
+# The generator writes into scratch (`--out-dir`), never into definitions/.
 if [ -d definitions ] && [ -d "$ENC_DIR" ]; then
   # The fragments read tables every profile's ledger pins, so they regenerate only once all are acquired: one
   # profile's acquisition from nothing is not yet enough (GEN-UNTRACK.7 a1; that run once crashed in gen_fragments).
@@ -316,25 +316,24 @@ PY
     say "PENDING  owned fragments: they read tables another profile pins, not yet acquired ($missing);
            acquire that profile's encoding source (--encoding-only <profile>) and the agreement is checked then"
   else
-    if tmp_dir="$(mktemp -d "$ROOT/target/tmp/fetch_references.XXXXXX")" && python3 - "$tmp_dir" <<'PY'
-import sys, pathlib, shutil, subprocess
-tmp = pathlib.Path(sys.argv[1])
-shutil.copytree("definitions", tmp / "have")
-subprocess.run([sys.executable, "scripts/gen_fragments.py"], check=True,
-               stdout=subprocess.DEVNULL)
-PY
-    then
-      if diff -r -q "$tmp_dir/have" definitions >/dev/null 2>&1; then
+    tmp_dir="$(mktemp -d "$ROOT/target/tmp/fetch_references.XXXXXX")" || tmp_dir=""
+    # An empty scratch path would make the generator write into the repository itself: refuse it first.
+    if [ -n "$tmp_dir" ] && [ -d "$tmp_dir" ] \
+       && python3 -B scripts/gen_fragments.py --out-dir "$tmp_dir" >/dev/null; then
+      drift=""
+      for fresh in "$tmp_dir"/definitions/riscv/*.sexp; do
+        cmp -s "$fresh" "definitions/riscv/${fresh##*/}" || drift="$drift ${fresh##*/}"
+      done
+      if [ -z "$drift" ]; then
         say "MATCH    owned fragments agree with the pinned upstream  definitions/"
       else
-        bad "DIFFERS  definitions/ no longer matches what the pinned tables generate
-             $(diff -r "$tmp_dir/have" definitions | head -6)
-             Regenerate — never edit: scripts/gen_fragments.py"
+        bad "DIFFERS  definitions/riscv differs from (or lacks) what the pinned tables generate:$drift
+             Regenerate — never edit: make sources"
       fi
     else
       bad "FAILED   could not regenerate the definition fragments"
     fi
-    rm -rf "$tmp_dir"
+    [ -n "$tmp_dir" ] && rm -rf "$tmp_dir"
   fi
 fi
 

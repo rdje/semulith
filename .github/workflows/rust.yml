@@ -19,7 +19,9 @@ jobs:
         run: rustup toolchain install 1.95.0 --profile minimal --component rustfmt,clippy --no-self-update
       - name: Vendor the dependency store (on-volume — .cargo/config.toml routes cargo there)
         run: make vendor
-      - name: Write the crates' generated sources (GEN-UNTRACK.5; python3 only, from tracked inputs)
+      - name: Acquire the opcode tables the definition fragments come from (GEN-UNTRACK.7; pinned commit, digest-checked)
+        run: make refs
+      - name: Write the generated sources (GEN-UNTRACK.5 to .7; python3 only, the fragments first)
         run: make sources
       - name: Format
         run: cargo fmt --all -- --check

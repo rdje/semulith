@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
-"""Write the generated files that builds, tests and books read (GEN-UNTRACK.5, .6): the step that runs before the build.
+"""Write the generated files that builds, tests and books read (GEN-UNTRACK.5, .6, .7): the step that runs before the build.
 
-Nine files the crates compile or read are written by five generators, in eight invocations, from tracked inputs only
+First the ten definition fragments, definitions/riscv/*.sexp, which scripts/gen_fragments.py writes from the opcode tables
+acquired from one pinned upstream commit (GEN-UNTRACK.7 b). They come first because the profiles' encodings compose them,
+so the crates' generated sources read them. The generator checks every table against the ledgers' pins before reading
+it; without the acquisition it stops, naming `make refs` (network, once), and nothing is installed. The fragments are
+installed whole or not at all, before the next stage runs.
+
+Then nine files the crates compile or read are written by five generators, in eight invocations, from tracked inputs only
 (the profiles' encoding, state and guest descriptors, the arithmetic module, and the generators' own modules; measured
 2026-11-30, target/gen-untrack/gu0032 and gu0033):
 
@@ -37,7 +43,8 @@ export is then missing or stale, and PLATFORM-GEN names it. The bytes are identi
   python3 -B scripts/regenerate_sources.py           write every generated file missing or stale (`make sources`)
   python3 -B scripts/regenerate_sources.py --list    print each file and the command that writes it
 
-Exit: 0 every file current; 1 a generator failed, its output shown, and its stage not installed.
+Exit: 0 every file current; 1 a generator failed, its output shown, and its stage not installed (the stages before it
+stay installed, and the step says so).
 """
 from __future__ import annotations
 
@@ -55,6 +62,7 @@ CORE = "crates/semulith-core/src"
 VERIFY = "crates/semulith-verify/src"
 RV64I = "profiles/rv64i-lab-v0"
 RV64GC = "profiles/rv64gc-lab-v0"
+FRAGMENT_GENERATOR = "scripts/gen_fragments.py"
 BOARD_GENERATOR = "scripts/gen_board.py"
 PLATFORM_GENERATOR = "scripts/gen_platform.py"
 
@@ -90,6 +98,21 @@ class Job:
         self.shown, self.redirect, self.outputs = shown, redirect, outputs
 
 
+def fragments() -> list[str]:
+    """The definition fragments' paths, read from their generator: the one list of them."""
+    scripts = str(ROOT / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import gen_fragments  # noqa: E402 — FRAGMENTS names each output
+    return [row[0] for row in gen_fragments.FRAGMENTS]
+
+
+def covered() -> list[str]:
+    """The generated files the gate records cover by path (scripts/gate_report.py `_tracked` counts each one present):
+    the crates' sources and the definition fragments."""
+    return [path for _, outputs in SOURCES for _, path in outputs] + fragments()
+
+
 def boards() -> list[str]:
     """Every board directory, relative to the root, discovered as gen_board.py and gen_platform.py discover them."""
     return sorted(p.parent.relative_to(ROOT).as_posix() for p in (ROOT / "profiles").glob("*/board.sexp"))
@@ -105,8 +128,12 @@ def board_artifacts() -> tuple[tuple[str, ...], str]:
     return tuple(gen_board.ARTIFACTS), gen_platform.ARTIFACT
 
 
-def stages(scratch: Path) -> tuple[list[Job], list[Job]]:
-    """The first stage (the crates' files, then each board's artifacts) and the second (each board's platform export)."""
+def stages(scratch: Path) -> tuple[list[Job], list[Job], list[Job]]:
+    """The fragments' stage, the first (the crates' files, then each board's artifacts) and the second (each board's
+    platform export)."""
+    out = scratch / "fragments"
+    zero = [Job(["python3", "-B", FRAGMENT_GENERATOR], [FRAGMENT_GENERATOR, "--out-dir", str(out)],
+                [(out / path, ROOT / path) for path in fragments()])]
     first: list[Job] = []
     for index, (command, outputs) in enumerate(SOURCES):
         fresh = [(scratch / f"{index}-{Path(path).name}", ROOT / path) for _, path in outputs]
@@ -126,7 +153,7 @@ def stages(scratch: Path) -> tuple[list[Job], list[Job]]:
             second.append(Job(["python3", "-B", PLATFORM_GENERATOR, "--board-dir", board],
                               [PLATFORM_GENERATOR, "--board-dir", board, "--out-dir", str(out)],
                               [(out / export, ROOT / board / export)]))
-    return first, second
+    return zero, first, second
 
 
 def generate(jobs: list[Job]) -> Job | None:
@@ -155,20 +182,27 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list", action="store_true", help="print each file and the command that writes it")
     args = parser.parse_args(argv)
     if args.list:
-        first, second = stages(ROOT / "target/tmp/regenerate-sources.list")
-        for job in first + second:
+        zero, first, second = stages(ROOT / "target/tmp/regenerate-sources.list")
+        for job in zero + first + second:
             for _, path in job.outputs:
                 print(f"{path.relative_to(ROOT).as_posix()}\t{' '.join(job.shown)}")
         return 0
     (ROOT / "target/tmp").mkdir(parents=True, exist_ok=True)
     scratch = Path(tempfile.mkdtemp(prefix="regenerate-sources.", dir=ROOT / "target/tmp"))
     try:
-        first, second = stages(scratch)
-        # The first stage is generated whole before anything is installed, so a failure leaves every file as it was.
-        if generate(first) is not None:
+        zero, first, second = stages(scratch)
+        # The fragments come first: the profiles' encodings compose them, and the first stage reads them where they
+        # are installed. Generated whole before any is installed, so a failure leaves every file as it was.
+        if generate(zero) is not None:
             print("REGENERATE-SOURCES: nothing installed", file=sys.stderr)
             return 1
-        written = sum(install(temporary, path) for job in first for temporary, path in job.outputs)
+        written = sum(install(temporary, path) for job in zero for temporary, path in job.outputs)
+        # The first stage is generated whole before any of it is installed.
+        if generate(first) is not None:
+            print(f"REGENERATE-SOURCES: the fragments are installed ({written} file(s) written); nothing else is",
+                  file=sys.stderr)
+            return 1
+        written += sum(install(temporary, path) for job in first for temporary, path in job.outputs)
         # The second stage reads the first's installed outputs (the platform export reads the composed obligations).
         failed = generate(second)
         if failed is not None:
@@ -179,8 +213,8 @@ def main(argv: list[str] | None = None) -> int:
         written += sum(install(temporary, path) for job in second for temporary, path in job.outputs)
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
-    files = sum(len(job.outputs) for job in first + second)
-    print(f"REGENERATE-SOURCES: {len(first) + len(second)} generator invocation(s) run; {written} file(s) written, "
+    files = sum(len(job.outputs) for job in zero + first + second)
+    print(f"REGENERATE-SOURCES: {len(zero) + len(first) + len(second)} generator invocation(s) run; {written} file(s) written, "
           f"{files - written} already current")
     return 0
 

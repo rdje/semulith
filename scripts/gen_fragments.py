@@ -11,24 +11,33 @@ riscv-opcodes` returned `0` and a fresh clone could not build a model at all. Th
 rule is that a constant which is a function of an external document is derived or gated, never
 assumed present; its own tooling was breaking that rule.
 
-The generated file is TRACKED, so the repository owns its encodings, and `fetch_references.sh`
-re-derives it against the pinned upstream whenever that upstream is present. Ownership without a
-re-derivation would just be a copy.
+The fragments are generated outputs (GEN-UNTRACK.7, decision_acquired-inputs-are-fetched-by-pin.md):
+`make sources` writes them first, before the crates' sources that compose them, from the opcode
+tables `make refs` acquires from one pinned upstream commit (scripts/fetch_references.sh
+--encoding-only). Before reading a table this generator checks the acquisition against every
+profile's ledger: each table it reads must be pinned there, present, and equal to its pin. A table
+that is absent stops it as unavailable here, naming `make refs`; one that differs from its pin, or
+that no ledger pins, is refused by name. A fragment is never written from an unchecked table.
 
-Usage:  scripts/gen_fragments.py
+Usage:  scripts/gen_fragments.py [--out-dir DIR]   (default: the repository root, so
+        definitions/riscv/*.sexp; with DIR, DIR/definitions/riscv/*.sexp)
+Exit:   0 written; 1 a table differs from its pin or is pinned nowhere; 2 a table is absent here.
 """
 
 from __future__ import annotations
 
+import argparse
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"],
-                           capture_output=True, text=True, check=True).stdout.strip())
+ROOT = Path(__file__).resolve().parent.parent
 UPSTREAM = ROOT / "target/refs/riscv-opcodes"
+LEDGERS = "profiles/*/references.sexp"  # each one's encoding_source rows pin the tables by name and digest
+ACQUIRE = "make refs"  # bash scripts/fetch_references.sh --encoding-only, once per profile
 SOURCE_FILES = ("rv_i", "rv64_i", "arg_lut.csv", "constants.py")
 # Only the operand fields this profile's instructions actually use are emitted: an encoding file
 # listing fields nothing references would invite a reader to believe they are supported. `fm`,
@@ -141,6 +150,42 @@ FRAGMENTS = (
 )
 
 
+def tables_read() -> list[str]:
+    """Every upstream file a fragment is generated from: each fragment's tables, the field table and the layouts."""
+    return sorted({table for row in FRAGMENTS for table in row[3]} | {"arg_lut.csv", "constants.py"})
+
+
+def pinned_tables(root: Path = ROOT) -> dict[str, str]:
+    """Each encoding table some profile's ledger pins, by name, to its digest. Two ledgers that pin one name to two
+    digests are refused: the fragments would have no one source."""
+    import dossier_sexp as D  # here, not above: the module reads profiles, and only this check needs it
+    pins: dict[str, str] = {}
+    for ledger in sorted(root.glob(LEDGERS)):
+        for source in D.load_references(ledger).get("encoding_source", []):
+            for row in source.get("file", []):
+                if pins.setdefault(row["name"], row["sha256"]) != row["sha256"]:
+                    raise SystemExit(f"gen_fragments: REFUSED — {row['name']} is pinned to two digests "
+                                     f"({ledger.relative_to(root).as_posix()} disagrees with another ledger)")
+    return pins
+
+
+def check_acquisition(upstream: Path, pins: dict[str, str], needed: list[str]) -> tuple[list[str], list[str]]:
+    """(the findings that refuse, the tables absent here): a needed table no ledger pins, a symbolic link, or a table
+    with other bytes than its pin refuses; an absent one is unavailable until it is acquired."""
+    refused, absent = [], []
+    for name in needed:
+        path = upstream / name
+        if name not in pins:
+            refused.append(f"{name} is read by a fragment but pinned by no ledger ({LEDGERS})")
+        elif path.is_symlink():
+            refused.append(f"{name} is a symbolic link; an acquisition holds the files themselves")
+        elif not path.is_file():
+            absent.append(name)
+        elif hashlib.sha256(path.read_bytes()).hexdigest() != pins[name]:
+            refused.append(f"{name} differs from its pin {pins[name][:12]}… (an acquisition from a moving branch?)")
+    return refused, absent
+
+
 def load_overlaps(path: Path) -> dict[str, set[str]]:
     """The pinned table's own list of instruction pairs that overlap by design
     (`overlapping_instructions`, upstream names with `_` for `.`)."""
@@ -181,7 +226,7 @@ def specializations(insns: dict, overlaps: dict[str, set[str]], rel: str) -> lis
     return sorted(out)
 
 
-def regenerate() -> int:
+def regenerate(out_root: Path = ROOT) -> int:
     from riscv_asm import AsmError, load_arg_lut, load_encodings, load_immediate_layout, \
         load_pseudo_ops
     arg_lut = load_arg_lut(UPSTREAM / "arg_lut.csv")
@@ -254,19 +299,31 @@ def regenerate() -> int:
                 L.append(f'  (specializes (special {special}) (general {general}) '
                          f'(from "constants.py overlapping_instructions"))')
         L.append(")")
-        (ROOT / rel).write_text("\n".join(L) + "\n")
+        (out_root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (out_root / rel).write_text("\n".join(L) + "\n")
     return len(FRAGMENTS)
 
 
-def main(argv: list[str]) -> int:
-    if not UPSTREAM.is_dir():
-        print(f"gen_fragments: {UPSTREAM} is absent — run scripts/fetch_references.sh first",
-              file=sys.stderr)
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--out-dir", type=Path, default=ROOT,
+                        help="write DIR/definitions/riscv/*.sexp instead of the repository's own")
+    args = parser.parse_args(argv)
+    refused, absent = check_acquisition(UPSTREAM, pinned_tables(), tables_read())
+    where = UPSTREAM.relative_to(ROOT).as_posix()
+    if refused:
+        print(f"gen_fragments: REFUSED — {'; '.join(refused)}. Re-acquire with `{ACQUIRE}` after removing "
+              f"{where}; never edit a table or a pin by hand", file=sys.stderr)
+        return 1
+    if absent:
+        print(f"gen_fragments: unavailable here — {len(absent)} of the {len(tables_read())} pinned opcode tables are "
+              f"absent from {where} ({', '.join(absent)}): `{ACQUIRE}` acquires them (network, once)", file=sys.stderr)
         return 2
-    n = regenerate()
-    print(f"regenerated {n} fragment(s) under definitions/")
+    n = regenerate(args.out_dir)
+    print(f"regenerated {n} fragment(s) under {(args.out_dir / 'definitions').as_posix()}/, from {len(tables_read())} "
+          f"tables each equal to its pin")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(main())

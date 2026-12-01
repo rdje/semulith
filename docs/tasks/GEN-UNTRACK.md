@@ -995,7 +995,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 - ID: `GEN-UNTRACK.7` — **outputs of acquired inputs: the ISA fragments and the retained spec excerpts**
   Status: `active` (brief done `2026-12-01`, `SEMULITH-GU-0038`; slice a brief `SEMULITH-GU-0039` and a1 `SEMULITH-GU-0040`
   done `2026-12-01`; a2 brief `SEMULITH-GU-0041` and a2 measurement `SEMULITH-GU-0042` done `2026-12-01`, the brief's
-  choice replaced; a2 done `2026-12-01`, `SEMULITH-GU-0043`; next b, then c)
+  choice replaced; a2 done `2026-12-01`, `SEMULITH-GU-0043`; b done `2026-12-01`, `SEMULITH-GU-0044`; next c)
   Goal: the 10 `definitions/riscv/*.sexp` fragments (from fetched riscv-opcodes) and the 30
   `profiles/rv64gc-lab-v0/retained/*.html` excerpts (from acquired spec pages) regenerate from their
   pinned, digest-checked acquisitions; what rests on them states the acquisition it needs.
@@ -1126,6 +1126,22 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   the four `--verify` runs rc=0; `case_outcome.py --regenerate` rebuilt 300 files in 44 of 44 cases, and the readers read
   as on any clone (credits 4 current and 42 unavailable, REQUIREMENT-STATUS ok, DIV-POLICY rc=0).
 
+  Slice b (`2026-12-01`, `SEMULITH-GU-0044`, evidence `target/gen-untrack/gu0044`): `make sources` writes the ten fragments
+  first, as a stage of their own installed whole or not at all, because the profiles' encodings compose them.
+  `gen_fragments.py` checks the acquisition before reading a table (`check_acquisition`): every table it reads must be
+  pinned by a ledger, a regular file, and equal to its pin. Absent is rc=2, naming `make refs`; differing, unpinned or
+  linked is rc=1; two ledgers pinning one table twice are refused. It gains `--out-dir`, and its root no longer comes from
+  `git rev-parse`. `make refs` runs `fetch_references.sh --encoding-only` for both profiles; a present table is only
+  re-checked. That script's fragment check now generates into scratch, behind an empty-path guard, instead of rewriting
+  `definitions/`. `regenerate_sources.covered()` lists the generated files the gate records cover by path, the crates'
+  sources and the fragments, and `gate_report._tracked` counts each one present. The probe
+  `scripts/probe_fragment_acquisition.py` (10 controls, 5 mutations) joins PROFILE-CONSISTENCY's self-test, and every CI
+  job that runs `make sources` runs `make refs` first. On a scratch clone with no acquisition (`prove_on_clone.sh`,
+  `prove-on-clone.txt`), the probe's counts are the same as here. `make sources` stopped, naming `make refs`, with nothing
+  installed. `make refs` fetched 23 files, and `make sources` then wrote 17 with the fragments current. With the ten
+  untracked and removed, it wrote them equal to HEAD, and the `definitions` digest went from `a92ce734…` back to the
+  pinned `bb41ed1e…`; HEAD's `_tracked` would have left it at `a92ce734…`.
+
 - ID: `GEN-UNTRACK.8` — **run receipts and records**
   Status: `pending`
   Goal: the campaign records (`act4.sexp`, `workload.sexp`), hosted-matrix and portability
@@ -1159,7 +1175,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.7` | `active` | b: `gen_fragments.py` joins `make sources` first; `_tracked` counts the regenerated fragments for the 11 `covers` rows (a2 done 2026-12-01, `SEMULITH-GU-0043`: the excerpts regenerate from the served pages) |
+| 1 | `GEN-UNTRACK.7` | `active` | c: untrack the 10 fragments and 30 excerpts, drop their two ledger rows; a fresh clone acquires, builds, tests and gates (b done 2026-12-01, `SEMULITH-GU-0044`) |
 
 ## Decisions
 
@@ -1176,6 +1192,30 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.7 slice b)
+
+- [x] **REPRODUCE / ISSUE** — at `93ce2a7c`, `python3 -B scripts/regenerate_sources.py --list | grep -c definitions` → 0:
+  nothing writes the fragments before a build. On the scratch clone with them untracked, HEAD's `_tracked` reads the
+  covered `definitions` digest as `a92ce734…`, not the pinned `bb41ed1e…`, so all 11 rows would read as moved.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `SOURCES` lists only the crates' invocations, and `_tracked` adds only their outputs
+  (`grep -n 'from regenerate_sources import' scripts/gate_report.py`). `gen_fragments.py` read any file present in
+  `target/refs/riscv-opcodes` unchecked and wrote only into `definitions/`; `fetch_references.sh` 4b ran it there.
+- [x] **FIX** — the fragments' stage in `regenerate_sources.py` and `covered()`; `check_acquisition`, `pinned_tables`,
+  `tables_read` and `--out-dir` in `gen_fragments.py`; `_tracked` through `covered()`; `make refs`; 4b into scratch; the
+  probe and its 12 arms; `make refs` in the rust, portability (two jobs) and doctrines workflows.
+- [x] **ADDRESSED (verified)** — `prove-on-clone.txt`: no acquisition, `make sources` rc≠0 naming `make refs`, 0 crate
+  files written; `make refs` rc=0, 23 fetched; fragments untracked, `10 file(s) written`, 10 of 10 equal to HEAD, digest
+  `bb41ed1e…`. On this host `make sources` → `0 file(s) written, 27 already current`; `gen_fragments.py --out-dir` 10
+  of 10 equal to `definitions/riscv`.
+- [x] **NO REGRESSION** — `gate_report --self-test` 58 pass / 0 fail; GATE-REPORT rc=0; credits 46 current; `make refs`
+  on this host fetches nothing, both profiles ok; the probe 10 tests / 0 failures, each mutation RED with its registered
+  count in both modes and on the clone without an acquisition; `cargo fmt --all -- --check` rc=0; DERIVED-COUNTS rc=0 at
+  1802 arms. `scripts/gate_report.py` is pinned only by the two legacy cases (`grep` over `evidence/`), at a digest
+  already stale, with no credit; the gate at the commit runs the new arms.
+- [x] **LOCKSTEP** — the book (generated artifacts: the definition fragments; building the first model, step 8), the
+  toolbox rows (artifacts, execution, definition), the Makefile, `COMMIT.md`, the decision record, `LIVE_STATUS.md`
+  (1802 arms), `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.7 slice a2)
 
@@ -1228,6 +1268,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-01`: GEN-UNTRACK.7 slice b done — `make sources` writes the ten fragments first, from opcode tables checked against the ledgers' pins (`make refs` acquires them); `_tracked` counts them, so the 11 `covers` rows hold once they are untracked.
 - `2026-12-01`: GEN-UNTRACK.7 slice a2 done — `scripts/regenerate_excerpts.py` writes the 30 excerpts from the pinned cache or the served pages, each bound by its module's pin; on a clone without them `--acquire` restores all 30 byte for byte and the 44 cases rebuild.
 - `2026-12-01`: GEN-UNTRACK.7 slice a2 measurement done — without the excerpts a clone rebuilds none of the 44 cases (`case_outcome.py --regenerate` refuses), while all 30 regenerate byte for byte from today's pages under their own pins; the brief's unavailable path is replaced by that regeneration, and its index-scoped census is corrected (44 untracked manifests pin `retain_div_statement.py`).
 - `2026-12-01`: GEN-UNTRACK.7 slice a2 brief done — the versioned spec site re-rendered, so none of the 21 pinned pages can be re-acquired byte for byte; the excerpts follow the captured-evidence pattern (local, pinned, unavailable on a clone).
