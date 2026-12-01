@@ -993,8 +993,8 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   eight equal this host's current eight byte for byte (`bytes-compare.txt`, 8 equal).
 
 - ID: `GEN-UNTRACK.7` — **outputs of acquired inputs: the ISA fragments and the retained spec excerpts**
-  Status: `active` (brief done `2026-12-01`, `SEMULITH-GU-0038`; slice a brief done `2026-12-01`, `SEMULITH-GU-0039`; next
-  a1)
+  Status: `active` (brief done `2026-12-01`, `SEMULITH-GU-0038`; slice a brief `SEMULITH-GU-0039` and a1 `SEMULITH-GU-0040`
+  done `2026-12-01`; next a2)
   Goal: the 10 `definitions/riscv/*.sexp` fragments (from fetched riscv-opcodes) and the 30
   `profiles/rv64gc-lab-v0/retained/*.html` excerpts (from acquired spec pages) regenerate from their
   pinned, digest-checked acquisitions; what rests on them states the acquisition it needs.
@@ -1048,6 +1048,26 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   re-pinned in the same commit; the fetch reads the commit from the ledger; and an acquisition of the encoding files
   alone, without the Sail and Spike references the rest of `fetch_references.sh` builds, proves the pin from nothing.
   a2: the two licence pages enter a ledger, and one step acquires every page the retain modules pin where they read it.
+  Correction (`SEMULITH-GU-0040`): the brief said 8 of the 23 pinned files moved on `master`; a live fetch shows 9
+  (`repro-fetch.txt`): `encoding.h` too, which the brief's diff pathspec left out. The brief's commit message and changelog
+  entry keep the old number.
+
+  Slice a1 (`2026-12-01`, `SEMULITH-GU-0040`, evidence `target/gen-untrack/gu0040`): `fetch_references.sh` fetches every
+  encoding file from one upstream commit, `RISCV_OPCODES_COMMIT=f5befa29…`, never from a branch; `--encoding-only` runs only
+  the encoding section and the fragments' agreement, with no reference model and no C++ toolchain, and an unknown option
+  is refused. The brief's plan put the commit in the ledgers. Measured, that cost too much: with a `source_commit` field in
+  `schema/references.sexp`, `credit_records.current_credits` read 42 of the 46 rv64gc credits `lapsed`, each for one
+  reason, `manifest input schema/references.sexp: SHA256 differs`, and the CPU-SYSTEM report's G-TRACE turned from green
+  to open and unowned (`gate_report --self-test` 56 pass / 2 fail). The schema, the mapping, both ledgers and the board's
+  re-pin were reverted, and all 46 credits read `current` again. The commit is where to fetch from, like the path mapping
+  the script already holds, and not what the bytes are, so it lives in the script, and the ledgers' digests stay the pins.
+  A second defect surfaced and is fixed: from nothing, one profile's acquisition crashed in `gen_fragments.py` (no
+  `rv_zicsr`), because the fragments read tables both ledgers pin. The fragments' check now waits, naming the missing
+  tables, until every pinned table is present. In a scratch clone with no `target/refs` (`prove_from_nothing.sh`,
+  `prove-from-nothing.txt`): `--encoding-only rv64i-lab-v0` fetched 6 and matched, its fragments' check pending;
+  `--encoding-only rv64gc-lab-v0` fetched the other 17, 22 matches, and the fragments agree, unchanged; the same script
+  fetching from `master` fails both profiles, rc=1, by name. The CHANGELOG was sharded first (64,922 to 49,147 B, 30 entries
+  to `shard-0429.md`, `shard.txt`).
 
 - ID: `GEN-UNTRACK.8` — **run receipts and records**
   Status: `pending`
@@ -1082,7 +1102,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.7` | `active` | a1: the opcodes fetch reads its pinned commit (`f5befa29`) from the ledgers, since `master` no longer holds 8 of 23 pins; then a2, the pages (a brief done 2026-12-01, `SEMULITH-GU-0039`) |
+| 1 | `GEN-UNTRACK.7` | `active` | a2: the two licence pages enter a ledger, and one step acquires every page the retain modules pin where they read it (a1 done 2026-12-01, `SEMULITH-GU-0040`) |
 
 ## Decisions
 
@@ -1099,6 +1119,22 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.7 slice a1)
+
+- [x] **REPRODUCE / ISSUE** — `python3 -B repro_fetch.py master f5befa29…` → `master: 23 fetched, 9 differ from their pin`;
+  the pinned commit, 0 differ. From nothing, `fetch_references.sh` fetched from `master` and `--encoding-only rv64i-lab-v0`
+  crashed in `gen_fragments.py` (`FileNotFoundError: … rv_zicsr`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `grep -n 'riscv-opcodes/master' scripts/fetch_references.sh` → the one fetch URL, a
+  branch; section 4b regenerated the fragments whenever `ENC_DIR` existed, though they read tables both ledgers pin.
+- [x] **FIX** — `RISCV_OPCODES_COMMIT` and the URL from it; `--encoding-only`; option parsing that refuses an unknown option;
+  4b waits, naming the missing tables. The ledger-field design was measured and reverted (42 credits lapsed).
+- [x] **ADDRESSED (verified)** — `prove-from-nothing.txt`: rv64i rc=0 (`FETCH 6`, its check pending), rv64gc rc=0
+  (`FETCH 17`, `MATCH 22`, the fragments agree), 23 files, `definitions` unchanged; from `master`, rc=1 for both.
+- [x] **NO REGRESSION** — `current_credits` → 46 `current`; `python3 -B scripts/gate_report.py --self-test` → `58 pass / 0
+  fail`; GATE-REPORT, BOARD-GEN, PLATFORM-GEN and DOSSIER-SCHEMA rc=0; `bash -n scripts/fetch_references.sh` rc=0.
+- [x] **LOCKSTEP** — the book (building the first model, step 10), the toolbox row, `docs/TASK_TREE.md`, MEMORY, CHANGELOG
+  (sharded), the decision record's consequence.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.6 slice e2)
 
@@ -1187,6 +1223,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-01`: GEN-UNTRACK.7 slice a1 done — the opcodes are fetched from pinned commit `f5befa29`, never `master`; `--encoding-only` proves the acquisition from nothing; a ledger field was measured to lapse 42 credits and rejected.
 - `2026-12-01`: GEN-UNTRACK.7 slice a brief done — the opcodes fetch from `master` fails 8 of its 23 pins since upstream's commits of 2026-11-24/25; six upstream commits hold all 23, and `f5befa29` (the tip at retrieval) becomes the pin a1 fetches from.
 - `2026-12-01`: GEN-UNTRACK.7 brief done — both classes regenerate byte for byte; neither acquisition is yet a recipe a fresh clone can rely on (opcodes fetched from a moving branch, two licence pages in no ledger, the pages read from a cache nothing tracked writes); slice a makes them one.
 - `2026-12-01`: GEN-UNTRACK.6 done (slice e2) — the board's eight generated files leave tracking; the xtask corpus tests count them as regenerated outputs, so their corpus keeps all 714 files; a fresh clone fails the tests by name before `make sources`, and after it the whole gate, 548 tests and the books pass.

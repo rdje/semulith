@@ -16,17 +16,26 @@
 # already-installed QEMU) are used READ-ONLY and are recorded as cross-volume in references.toml.
 #
 # Usage:
-#   scripts/fetch_references.sh [--verify-only] [<profile>]
-#     --verify-only   re-derive the recorded hashes from what is already on disk; fetch nothing.
-#     <profile>       defaults to rv64i-lab-v0.
+#   scripts/fetch_references.sh [--verify-only] [--encoding-only] [<profile>]
+#     --verify-only     re-derive the recorded hashes from what is already on disk; fetch nothing.
+#     --encoding-only   only the encoding source (section 4) and the owned fragments' agreement (4b): no
+#                       reference model, no C++ toolchain. What a fresh clone needs before it can build.
+#     <profile>         defaults to rv64i-lab-v0.
 set -uo pipefail
 ROOT="$(git rev-parse --show-toplevel)" || exit 2; cd "$ROOT"
 # All scratch, including child-tool defaults, stays on the repository volume.
 mkdir -p "$ROOT/target/tmp" || exit 2
 export TMPDIR="$ROOT/target/tmp"
 
-VERIFY_ONLY=0
-[ "${1:-}" = "--verify-only" ] && { VERIFY_ONLY=1; shift; }
+VERIFY_ONLY=0; ENCODING_ONLY=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --verify-only) VERIFY_ONLY=1; shift ;;
+    --encoding-only) ENCODING_ONLY=1; shift ;;
+    --*) echo "fetch_references: unknown option $1" >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
 PROFILE="${1:-rv64i-lab-v0}"
 LEDGER="profiles/$PROFILE/references.sexp"
 [ -f "$LEDGER" ] || { echo "fetch_references: no ledger at $LEDGER" >&2; exit 2; }
@@ -59,6 +68,8 @@ for c in d.get("candidate", []):
             print(f"{c['id']}\t{k}\t{c[k]}")
 PY
 )"
+# --encoding-only reads no reference-model candidate, so sections 1, 2, 3, 3b and 5 have nothing to do.
+[ "$ENCODING_ONLY" -eq 1 ] && FIELDS=""
 get() { printf '%s\n' "$FIELDS" | awk -F'\t' -v i="$1" -v k="$2" '$1==i && $2==k {print $3; exit}'; }
 
 verify_hash() { # verify_hash <path> <expected> <label>
@@ -143,18 +154,27 @@ while IFS=$'\t' read -r cid casset csha ccommit corigin; do
       || bad "FETCH FAILED $cid source tarball"
   fi
   verify_hash "$TGZ" "$csha" "$cid source tarball"
-done < <(python3 - "$LEDGER" <<'PY'
+done < <(python3 - "$LEDGER" "$ENCODING_ONLY" <<'PY'
 import pathlib, sys
 sys.path.insert(0, "scripts")
 import dossier_sexp as D
 d = D.load_references(pathlib.Path(sys.argv[1]))
-for c in d.get("candidate", []):
+for c in d.get("candidate", []) if sys.argv[2] != "1" else []:
     if c.get("asset") and c.get("source_commit") and c.get("asset_sha256"):
         print(f"{c['id']}\t{c['asset']}\t{c['asset_sha256']}\t{c['source_commit']}\t{c['origin']}")
 PY
 )
 
 # ---- 4. the ENCODING source: the bit layouts the pinned specification renders only as images --
+# GEN-UNTRACK.7 a1: every encoding file is fetched from ONE upstream commit, never from a branch. On 2026-12-01 upstream's
+# master no longer held 9 of the 23 files the profiles' ledgers pin (its commits of 2026-11-24/25 renamed the
+# floating-point operands and reclassified CSRs), so a fetch from master could not reproduce the pins. This commit holds
+# all 23 byte for byte (target/gen-untrack/gu0039/find-commit.txt): master's tip on the ledgers' retrieval date. It is
+# where to fetch from, like the path mapping below, not what the bytes are: the ledgers' digests stay the pins, and a
+# commit here that stopped holding them fails their checks by name. It lives here, not in the ledgers, because every
+# credit pins schema/references.sexp by digest, so a new ledger field would lapse them all (gu0040). A deliberate re-pin
+# of the encoding source moves this commit and the ledgers' digests together.
+RISCV_OPCODES_COMMIT=f5befa291a2562f3194921265b7f5ac5681bc8b0
 ENC_DIR="$(python3 - "$LEDGER" <<'PY'
 import pathlib, sys
 sys.path.insert(0, "scripts")
@@ -180,9 +200,9 @@ if [ -n "$ENC_DIR" ]; then
         rv_*|rv32_*|rv64_*) sub="extensions/$fname" ;;
         *)              sub="$fname" ;;
       esac
-      say "FETCH    riscv-opcodes/$sub"
+      say "FETCH    riscv-opcodes/$sub @ ${RISCV_OPCODES_COMMIT:0:12}"
       curl -sSL --max-time 120 -o "$dest" \
-        "https://raw.githubusercontent.com/riscv/riscv-opcodes/master/$sub" \
+        "https://raw.githubusercontent.com/riscv/riscv-opcodes/$RISCV_OPCODES_COMMIT/$sub" \
         || bad "FETCH FAILED riscv-opcodes/$sub"
     fi
     verify_hash "$dest" "$fsha" "encoding source $fname"
@@ -280,25 +300,42 @@ fi
 # can build a model without the network; this proves the fragments have not drifted from the
 # tables they were generated from, whenever those tables are present.
 if [ -d definitions ] && [ -d "$ENC_DIR" ]; then
-  if tmp_dir="$(mktemp -d "$ROOT/target/tmp/fetch_references.XXXXXX")" && python3 - "$tmp_dir" <<'PY'
+  # The fragments read tables every profile's ledger pins, so they regenerate only once all are acquired: one
+  # profile's acquisition from nothing is not yet enough (GEN-UNTRACK.7 a1; that run once crashed in gen_fragments).
+  missing="$(python3 - "$ENC_DIR" <<'PY'
+import pathlib, sys
+sys.path.insert(0, "scripts")
+import dossier_sexp as D
+enc = pathlib.Path(sys.argv[1])
+need = sorted({f["name"] for led in sorted(pathlib.Path("profiles").glob("*/references.sexp"))
+               for es in D.load_references(led).get("encoding_source", []) for f in es.get("file", [])})
+print(" ".join(n for n in need if not (enc / n).is_file()))
+PY
+)"
+  if [ -n "$missing" ]; then
+    say "PENDING  owned fragments: they read tables another profile pins, not yet acquired ($missing);
+           acquire that profile's encoding source (--encoding-only <profile>) and the agreement is checked then"
+  else
+    if tmp_dir="$(mktemp -d "$ROOT/target/tmp/fetch_references.XXXXXX")" && python3 - "$tmp_dir" <<'PY'
 import sys, pathlib, shutil, subprocess
 tmp = pathlib.Path(sys.argv[1])
 shutil.copytree("definitions", tmp / "have")
 subprocess.run([sys.executable, "scripts/gen_fragments.py"], check=True,
                stdout=subprocess.DEVNULL)
 PY
-  then
-    if diff -r -q "$tmp_dir/have" definitions >/dev/null 2>&1; then
-      say "MATCH    owned fragments agree with the pinned upstream  definitions/"
+    then
+      if diff -r -q "$tmp_dir/have" definitions >/dev/null 2>&1; then
+        say "MATCH    owned fragments agree with the pinned upstream  definitions/"
+      else
+        bad "DIFFERS  definitions/ no longer matches what the pinned tables generate
+             $(diff -r "$tmp_dir/have" definitions | head -6)
+             Regenerate — never edit: scripts/gen_fragments.py"
+      fi
     else
-      bad "DIFFERS  definitions/ no longer matches what the pinned tables generate
-           $(diff -r "$tmp_dir/have" definitions | head -6)
-           Regenerate — never edit: scripts/gen_fragments.py"
+      bad "FAILED   could not regenerate the definition fragments"
     fi
-  else
-    bad "FAILED   could not regenerate the definition fragments"
+    rm -rf "$tmp_dir"
   fi
-  rm -rf "$tmp_dir"
 fi
 
 # ---- 5. the matched configuration must still produce the recorded ISA string -----------------

@@ -37,6 +37,10 @@ retained excerpts from the specification pages), what keeps a fresh clone able t
 
 ## Consequence
 
+Where to fetch from is recipe, not data: the opcodes' commit lives in `fetch_references.sh` (`GEN-UNTRACK.7` a1), because
+every credit pins `schema/references.sexp` by digest and a ledger field would have lapsed 42 of them; the ledgers' digests
+stay the pins.
+
 Building from a fresh clone needs the network for these acquisitions, as it already does for `make vendor`. The upstream
 hosts (GitHub's raw content, `docs.riscv.org`) become build-time dependencies; a pin by commit or version keeps their
 bytes fixed, and the digest check proves it.

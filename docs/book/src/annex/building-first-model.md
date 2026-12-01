@@ -278,6 +278,23 @@ The classification is never laundered: the stop reason keeps it.
 and a Spike source build, hashed), configure them to the profile, and compare *the
 configuration*, with `scripts/compare_platforms.py`.
 
+The same script acquires the encoding tables the ISA fragments are generated from: 23 files of
+`riscv-opcodes`, each pinned by digest in a profile's `references.sexp`. It fetches them from one
+upstream commit (`RISCV_OPCODES_COMMIT` in the script), never from a branch. Until
+`GEN-UNTRACK.7` slice a1 it fetched from `master`, and on 2026-12-01 upstream's `master` no longer
+held 9 of the 23 pinned files: its late-November commits renamed the floating-point operands and
+reclassified CSRs. A fetch from `master` now fails the digest checks by name. `--encoding-only`
+acquires these tables alone, with no reference model and no C++ toolchain:
+
+```text
+$ scripts/fetch_references.sh --encoding-only rv64i-lab-v0     # its 6 files; the fragments' check waits
+$ scripts/fetch_references.sh --encoding-only rv64gc-lab-v0    # the other 17; then the fragments are checked
+MATCH    owned fragments agree with the pinned upstream  definitions/
+```
+
+The fragments read tables both ledgers pin, so the first run says their check is pending and the
+second one runs it.
+
 **What went wrong for real — the most instructive defect in the project.** The first
 "matched" configuration matched the **instruction set and nothing else**. The ISA string read
 `rv64i_zvl32b`, which was taken as "matched" — but underneath, the reference kept its default
