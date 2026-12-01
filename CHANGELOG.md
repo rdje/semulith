@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-AC-0105 (leaf ARTIFACT-CLEANUP.48) — the recurring cleanup: 6 approved outputs removed, no orphan session
+
+Run 25 h 41 min after the last. The orphan act found no orphan directory; the guarded core removed the 6 approved outputs (15,781,930 B), residue 0. 157 unrecorded candidates (716,550,240 B) are kept, 156 of them new since AC0104: the live caches of the 18 commits since, and 15 under three new roots, the builds of the `RUST-001` reproduction under `target/upstream/`. Each sits in a crate directory with a session younger than AC0104, so class C keeps it until a later build supersedes it. The scratch repositories are the same 4 keepers. `.49` is next, due 24 h after this run.
+
 ## SEMULITH-GU-0044 (leaf GEN-UNTRACK.7 slice b) — make sources writes the definition fragments first, from opcode tables checked against their pins
 
 `make sources` now writes the ten definition fragments first, because the profiles' encodings compose them. `scripts/gen_fragments.py` first checks that every opcode table it reads is pinned by a profile's ledger and present with its pinned bytes. Without the tables it stops, naming the new `make refs`, which fetches them once from the pinned upstream commit. A table with other bytes, or one no ledger pins, is refused by name. `gate_report._tracked` counts the fragments present on disk, so the 11 gate-record rows that cover `definitions` keep their digest once the fragments are untracked; on a scratch clone they did. The fetch script's fragment check now writes to scratch instead of `definitions/`. A synthetic probe (10 controls, 5 mutations) joins PROFILE-CONSISTENCY's self-test, and every CI job runs `make refs` before `make sources`. Evidence: `target/gen-untrack/gu0044`.
