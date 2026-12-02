@@ -17,19 +17,28 @@ gate on their own. A fact is compared, not a file's bytes: a Cargo.lock that mov
 
 This grants nothing. `scripts/credit_records.py` reads a record through `review`, and a requirement with no current credit stays `planned`.
 
+A retained artifact a fact reads may be generated and untracked: REQ-D-ABI's three objects are the pinned compiler's output
+(GEN-UNTRACK.8 b). The record pins each one's bytes, so it vouches for an object that is absent here, as a case's outcome record
+vouches for its absent captures: the review does not read that fact again, reads every other, and says which are absent, and
+`scripts/credit_records.py` then reads the credit `unavailable`, its sources checked. A present object is read as ever.
+`--regenerate` rebuilds the absent or differing ones with the pinned toolchain and installs them only when each equals its pin.
+
   python3 -B scripts/selections.py --profile rv64gc-lab-v0 --requirement REQ-D-ABI
   python3 -B scripts/selections.py --profile rv64gc-lab-v0 --requirement REQ-D-ABI --record
+  python3 -B scripts/selections.py --profile rv64gc-lab-v0 --requirement REQ-D-ABI --regenerate
 """
 from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
 import hashlib
+import os
 from pathlib import Path
 import re
 import struct
 import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_extraction as E  # noqa: E402
@@ -46,6 +55,9 @@ SCHEMA = "schema/dispositions.sexp"
 SUFFIX = ".selection.sexp"
 DOCUMENT_BYTES = 65536
 FACT_BYTES = 16 * 1024 * 1024
+# The value a fact reads when the generated file it comes from is absent here and the record pins that file: never written
+# to a record (`--record` reads with nothing vouched, so an absent file refuses it), and never compared.
+ABSENT = "absent here, vouched by the record's pin"
 
 
 class SelectionRefused(Exception):
@@ -62,9 +74,19 @@ class Run:
 class Reader:
     """A selection's reads, each remembered, so the record's inputs are exactly what the facts read."""
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, vouched: frozenset[str] = frozenset()):
         self.root = Path(root)
         self.read_paths: set[str] = set()
+        self.vouched = frozenset(vouched)  # generated files the record pins, which may be absent here
+        self.absent: set[str] = set()
+
+    def absent_vouched(self, path: str) -> bool:
+        """Whether a generated file the record pins is absent here (no file, no link), and so is not read."""
+        target = self.root / path
+        if path in self.vouched and not target.exists() and not target.is_symlink():
+            self.absent.add(path)
+            return True
+        return False
 
     def bytes(self, path: str) -> bytes:
         target = self.root / path
@@ -102,6 +124,7 @@ class Selection:
     facts: object  # (Reader) -> dict[str, str]
     runs: tuple[Run, ...]
     limitations: tuple[str, ...]
+    generated: tuple[str, ...] = ()  # untracked files a fact reads, which the record's pins vouch for when absent
 
 
 SELECTIONS: dict[str, Selection] = {}
@@ -140,6 +163,8 @@ def load_record(root: Path, path: Path) -> dict:
                            rc=int(S.children(r, "rc")[0][1]), output=_one(r, "output"), repeated=_one(r, "repeated"))
                       for r in S.children(form, "run")],
                 facts={_one(f, "id"): _one(f, "observed") for f in S.children(form, "fact")},
+                inputs={_one(i, "path"): dict(sha256=_one(i, "sha256"), byte_size=int(_one(i, "byte_size")))
+                        for i in S.children(form, "input")},
                 limitations=[str(c[1]) for c in S.children(form, "limitation")])
 
 
@@ -152,8 +177,11 @@ def _catalogue_facts(root: Path, profile_dir: Path, requirement_id: str, obligat
 
 
 def review(root: Path, profile_dir: Path, selection_id: str, requirement_id: str, obligation_ids: list[str],
-           selections: dict | None = None) -> list[str]:
-    """Why this selection's record does not stand; empty when it does. Reads files; starts no process."""
+           selections: dict | None = None, absent: list[str] | None = None) -> list[str]:
+    """Why this selection's record does not stand; empty when it does. Reads files; starts no process.
+
+    A generated file a fact reads that is absent here and that the record pins is vouched for: its fact is not read again.
+    A caller that passes `absent` receives those paths there; for any other caller each one is a reason."""
     table = SELECTIONS if selections is None else selections
     root, profile_dir = Path(root), Path(profile_dir)
     path = record_path(profile_dir, selection_id)
@@ -185,12 +213,20 @@ def review(root: Path, profile_dir: Path, selection_id: str, requirement_id: str
     if selection is None or selection.id != selection_id:
         reasons.append(f"no reader for {selection_id}")
     else:
+        reader = Reader(root, frozenset(path for path in selection.generated if path in record["inputs"]))
         try:
-            live = selection.facts(Reader(root))
+            live = selection.facts(reader)
         except (SelectionRefused, OSError, ValueError, KeyError, IndexError) as error:
             reasons.append(f"facts cannot be read: {error}")
         else:
+            for path in sorted(reader.absent):
+                if absent is None:
+                    reasons.append(f"{path}: absent here (the record pins it; --regenerate rebuilds it)")
+                else:
+                    absent.append(path)
             for name in sorted(set(record["facts"]) | set(live)):
+                if live.get(name) == ABSENT and name in record["facts"]:
+                    continue
                 if record["facts"].get(name) != live.get(name):
                     reasons.append(f"fact {name}: the tree reads {live.get(name)!r}, the record {record['facts'].get(name)!r}")
     served = {check for run in record["runs"] for check in run["serves"]}
@@ -296,7 +332,10 @@ def abi_facts(reader: Reader) -> dict[str, str]:
     flags = re.search(r"^CFLAGS = \[(.*?)\]", campaign, re.M | re.S)
     words = re.findall(r'"(-m(?:arch|abi)=[^"]+)"', flags[1]) if flags else []
     pinned = re.findall(r'^LLVM_VERSION = "([^"]+)"$', reader.text("scripts/riscv_toolchain.py"), re.M)
-    facts = {f"object-{abi}": _elf_fact(reader.bytes(f"{ABI_DIR}/abi-{abi}.o")) for abi in ABIS}
+    facts = {}
+    for abi in ABIS:
+        path = f"{ABI_DIR}/abi-{abi}.o"
+        facts[f"object-{abi}"] = ABSENT if reader.absent_vouched(path) else _elf_fact(reader.bytes(path))
     facts["workload-flags"] = " ".join(words)
     facts["toolchain-pin"] = " ".join(pinned)
     return facts
@@ -314,6 +353,59 @@ def build_abi_objects(root: Path) -> str:
                        cwd=root, check=True, capture_output=True, text=True)
         lines.append(f"abi-{abi}.o {hashlib.sha256(out.read_bytes()).hexdigest()}")
     return "\n".join(lines)
+
+
+ABI_OBJECTS = tuple(f"{ABI_DIR}/abi-{abi}.o" for abi in ABIS)
+
+
+def _holds_pin(target: Path, pin: dict) -> bool:
+    """Whether a regular file holds exactly the bytes a record's input pin names."""
+    if target.is_symlink() or not target.is_file() or target.stat().st_size != pin["byte_size"]:
+        return False
+    return hashlib.sha256(target.read_bytes()).hexdigest() == pin["sha256"]
+
+
+def regenerate_abi_objects(root: Path, select=None) -> tuple[int, list[str]]:
+    """REQ-D-ABI's three objects, each bound by the digest SEL-ABI's record pins (GEN-UNTRACK.8 b): (exit, lines).
+
+    An object holding its pinned bytes is current, and nothing runs for it. Otherwise the pinned toolchain builds all three
+    under target/tmp, and the absent or differing ones are installed (by rename, on this volume) only when every build
+    equals its pin. Exit 0 current or written; 1 a build differs from its pin or fails, nothing installed; 2 the record
+    cannot be read or pins no such object; 3 the pinned toolchain is unavailable here, nothing written. `select` stands in
+    for the pinned toolchain's selection in the probe."""
+    root = Path(root)
+    try:
+        record = load_record(root, record_path(root / UNIT, "SEL-ABI"))
+    except SelectionRefused as error:
+        return 2, [f"SEL-ABI's record cannot be read: {error}"]
+    pins = {path: record["inputs"].get(path) for path in ABI_OBJECTS}
+    if None in pins.values():
+        return 2, [f"SEL-ABI's record pins no {path}" for path, pin in pins.items() if pin is None]
+    stale = [path for path in ABI_OBJECTS if not _holds_pin(root / path, pins[path])]
+    if not stale:
+        return 0, [f"{len(ABI_OBJECTS)} object(s) current: each holds the bytes SEL-ABI pins"]
+    try:
+        tools = (select or (lambda: T.select(root / "target/selections", require_nm=False)))()
+    except (T.Refusal, OSError) as error:
+        return 3, [f"unavailable here: {', '.join(stale)} absent or not the pinned bytes, and the pinned toolchain cannot "
+                   f"be selected ({error}); the record's pins vouch for them, nothing written"]
+    (root / "target/tmp").mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="abi-objects-", dir=root / "target/tmp") as work:
+        built = {}
+        for abi, path in zip(ABIS, ABI_OBJECTS):
+            out = Path(work) / Path(path).name
+            done = subprocess.run([tools.clang, *ABI_FLAGS, f"-mabi={abi}", "-c", ABI_SOURCE, "-o", str(out)],
+                                  cwd=root, capture_output=True, text=True, check=False)
+            if done.returncode:
+                return 1, [f"{path}: the pinned compiler exited {done.returncode}: {done.stderr.strip()[:300]}; nothing installed"]
+            built[path] = out
+        differ = [path for path, out in built.items() if not _holds_pin(out, pins[path])]
+        if differ:
+            return 1, [f"DRIFT {path}: the pinned compiler's output is not the bytes SEL-ABI pins; nothing installed"
+                       for path in differ]
+        for path in stale:
+            os.replace(built[path], root / path)
+    return 0, [f"{len(stale)} object(s) written, {len(ABI_OBJECTS) - len(stale)} already current; each equals its pin"]
 
 
 def fp_facts(reader: Reader) -> dict[str, str]:
@@ -394,7 +486,8 @@ SELECTIONS.update({
          Run((sys.executable, "-B", "scripts/selections.py", "--profile", "rv64gc-lab-v0", "--requirement", "REQ-D-ABI", "--build"))),
         ("the assembler's own guests carry no calling convention and are tagged soft-float by design (scripts/probe_elf_writer.py), so this reads what the pinned compiler builds, not those",
          "the ACT suites assemble under -mabi=lp64 for the same reason: they make no calls across the ABI",
-         "one function shows the convention, and it does not exercise the whole of the psABI")),
+         "one function shows the convention, and it does not exercise the whole of the psABI"),
+        ABI_OBJECTS),
     "REQ-D-FP-DEFER": Selection(
         "SEL-FP-DEFER", "REQ-D-FP-DEFER", fp_facts,
         (_scope_check("CHK-GC-FP-QUALIFIED-V3-POS"), _scope_check("CHK-GC-FP-QUALIFIED-V3-NEG"),
@@ -422,7 +515,16 @@ def main(argv=None) -> int:
     parser.add_argument("--record", action="store_true", help="take this selection's one record, then read it")
     parser.add_argument("--date", help="the record's date, with --record")
     parser.add_argument("--build", action="store_true", help="REQ-D-ABI's objects, as its record's run asks")
+    parser.add_argument("--regenerate", action="store_true",
+                        help="REQ-D-ABI's objects, absent or differing ones rebuilt and installed only when each equals its pin")
     args = parser.parse_args(argv)
+    if args.regenerate:
+        if args.requirement != "REQ-D-ABI":
+            parser.error("--regenerate is REQ-D-ABI's")
+        code, lines = regenerate_abi_objects(ROOT)
+        for line in lines:
+            print(f"SELECTIONS: {line}", file=sys.stderr if code else sys.stdout)
+        return code
     if args.build:
         if args.requirement != "REQ-D-ABI":
             parser.error("--build is REQ-D-ABI's")
@@ -446,12 +548,17 @@ def main(argv=None) -> int:
         path.write_text(text, "utf-8")
     requirement = next((r for r in R.load(profile_dir / "requirements.sexp", root=ROOT) if r["id"] == args.requirement), None)
     obligations = requirement["obligation_ids"] if requirement else []
-    reasons = review(ROOT, profile_dir, selection.id, args.requirement, obligations)
+    absent: list[str] = []
+    reasons = review(ROOT, profile_dir, selection.id, args.requirement, obligations, absent=absent)
     for reason in reasons:
         print(f"  {reason}")
     if reasons:
         print(f"SELECTIONS: {selection.id}: does not stand; read only, nothing granted")
         return 1
+    if absent:
+        print(f"SELECTIONS: {selection.id}: stands, unavailable here ({', '.join(absent)} absent, vouched by the record's pins; "
+              f"--regenerate rebuilds them); read only, nothing granted")
+        return 0
     print(f"SELECTIONS: {selection.id}: stands; read only, nothing granted")
     return 0
 

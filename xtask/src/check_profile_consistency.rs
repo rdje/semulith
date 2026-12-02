@@ -8650,8 +8650,9 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             tally.score(&format!("RED case outcome {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("CASE-OUTCOME-CONTROLS: 27 tests / {failures} failures / {errors} errors; stand-in cases built from tracked sources, no capture credit"));
         }
     }
-    // P4-SYSTEM.14 a51-11: a selection's record and a credit with no case, on a frozen fixture tree.
-    let total = 46;
+    // P4-SYSTEM.14 a51-11: a selection's record and a credit with no case, on a frozen fixture tree. GEN-UNTRACK.8 b: a
+    // generated file the record pins is vouched for when absent, and `--regenerate` installs only builds equal to their pins.
+    let total = 61;
     for (mode, optimized) in [("normal", false), ("optimized", true)] {
         let mut argv: Vec<String> = vec!["-B".to_owned(), "scripts/probe_selections.py".to_owned()];
         if optimized {
@@ -8664,7 +8665,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             &format!("SELECTIONS-PROBE: {total} tests / 0 failures / 0 errors;"),
         );
         for (mutation, failures, errors) in [
-            ("live-fact", "3", "0"),
+            ("live-fact", "5", "0"),
             ("expected", "1", "0"),
             ("declared-set", "1", "0"),
             ("kind", "1", "0"),
@@ -8674,11 +8675,14 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             ("trace", "0", "1"),
             ("reuse", "1", "0"),
             ("undeclared-run", "0", "1"),
-            ("unremembered-read", "22", "0"),
+            ("unremembered-read", "29", "1"),
             ("elf-flags", "2", "0"),
             ("comment-consumer", "1", "0"),
             ("other-enumeration", "1", "0"),
             ("unbound-slot", "1", "0"),
+            ("vouch-unpinned", "1", "0"),
+            ("absent-silent", "1", "0"),
+            ("regenerate-pin", "1", "0"),
         ] {
             let mut mutated = argv.clone();
             mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);

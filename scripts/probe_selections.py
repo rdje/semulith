@@ -7,13 +7,16 @@ finding and no control here misses for it. No real requirement is credited, and 
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import hashlib
+import os
 from pathlib import Path
 import shutil
 import struct
 import sys
 import tempfile
 import types
+import re
 import unittest
 
 import credit_records as CR
@@ -28,6 +31,14 @@ MUTATIONS = {
     "live-fact": ("                if record[\"facts\"].get(name) != live.get(name):\n", "                if False:\n"),
     "expected": ("        if record[\"facts\"][name] != expected[name]:\n", "        if False:\n"),
     "declared-set": ("    if set(expected) != set(record[\"facts\"]):\n", "    if False:\n"),
+    # GEN-UNTRACK.8 b: only a generated file the record pins is vouched for; a caller that does not ask is told; a build is
+    # installed only when it equals its pin.
+    "vouch-unpinned": ("        reader = Reader(root, frozenset(path for path in selection.generated if path in record[\"inputs\"]))\n",
+                       "        reader = Reader(root, frozenset(selection.generated))\n"),
+    "absent-silent": ("                    reasons.append(f\"{path}: absent here (the record pins it; --regenerate rebuilds it)\")\n",
+                      "                    pass\n"),
+    "regenerate-pin": ("        differ = [path for path, out in built.items() if not _holds_pin(out, pins[path])]\n",
+                       "        differ = []\n"),
     "kind": ("    if declared is None or declared[\"kind\"] != \"record\":\n        reasons.append", "    if declared is None:\n        reasons.append"),
     "required-check": ("        if check not in served:\n", "        if False:\n"),
     "run-rc": ("        if run[\"rc\"] != 0:\n", "        if False:\n"),
@@ -462,6 +473,177 @@ class FactTests(Tree):
         self.assertEqual(facts["grows-with-its-fragments"], "3 resolved in the composition, 1 differ")
 
 
+def generated_facts(reader: M.Reader) -> dict[str, str]:
+    """`held.txt` as a generated file: absent here and pinned by the record, its fact is vouched for (GEN-UNTRACK.8 b)."""
+    held = M.ABSENT if reader.absent_vouched("held.txt") else ("yes" if reader.bytes("held.txt") else "no")
+    return {"chosen": reader.text("fact.txt").strip(), "held": held}
+
+
+class GeneratedTests(Tree):
+    """GEN-UNTRACK.8 b: a fact read from a generated, untracked file that the record pins."""
+
+    pin, write_credit, credits = CreditTests.pin, CreditTests.write_credit, CreditTests.credits  # the helpers, not the tests
+
+    def setUp(self):
+        super().setUp()
+        self.table[REQ] = dataclasses.replace(self.table[REQ], facts=generated_facts, generated=("held.txt",))
+
+    def review(self, selections=None):
+        found: list[str] = []
+        reasons = M.review(self.root, self.unit, SEL, REQ, [OB], selections=selections or self.table, absent=found)
+        return reasons, found
+
+    def test_an_absent_generated_file_the_record_pins_is_vouched(self):
+        self.take()
+        (self.root / "held.txt").unlink()
+        self.assertEqual(self.review(), ([], ["held.txt"]))
+
+    def test_a_caller_that_does_not_ask_reads_it_as_a_reason(self):
+        self.take()
+        (self.root / "held.txt").unlink()
+        self.assertEqual(self.reasons(), ["held.txt: absent here (the record pins it; --regenerate rebuilds it)"])
+
+    def test_a_file_the_record_does_not_pin_is_never_vouched(self):
+        path = self.take()
+        line = next(line for line in path.read_text().splitlines(keepends=True) if '(path "held.txt")' in line)
+        self.edit(path, line, "")
+        (self.root / "held.txt").unlink()
+        reasons, found = self.review()
+        self.assertEqual(found, [])
+        self.assertTrue(any(r.startswith("facts cannot be read") for r in reasons), reasons)
+
+    def test_a_file_not_declared_generated_is_never_vouched(self):
+        self.take()
+        (self.root / "held.txt").unlink()
+        reasons, found = self.review(table(self.root))
+        self.assertEqual(found, [])
+        self.assertTrue(any(r.startswith("facts cannot be read") for r in reasons), reasons)
+
+    def test_a_dangling_link_is_not_vouched(self):
+        self.take()
+        held = self.root / "held.txt"
+        held.unlink()
+        held.symlink_to(self.root / "nowhere")
+        reasons, found = self.review()
+        self.assertEqual(found, [])
+        self.assertTrue(any(r.startswith("facts cannot be read") for r in reasons), reasons)
+
+    def test_every_other_fact_is_still_read(self):
+        self.take()
+        (self.root / "held.txt").unlink()
+        (self.root / "fact.txt").write_text("two\n")
+        reasons, found = self.review()
+        self.assertEqual(found, ["held.txt"])
+        self.assertIn("fact chosen: the tree reads 'two', the record 'one'", reasons)
+
+    def test_a_present_generated_file_is_read(self):
+        self.take()
+        (self.root / "held.txt").write_bytes(b"")
+        reasons, found = self.review()
+        self.assertEqual(found, [])
+        self.assertIn("fact held: the tree reads 'no', the record 'yes'", reasons)
+
+    def test_no_record_is_taken_while_it_is_absent(self):
+        (self.root / "held.txt").unlink()
+        with self.assertRaisesRegex(M.SelectionRefused, "held.txt: not a bounded regular file"):
+            M.build_record(self.root, self.unit, self.table[REQ], "2026-11-07")
+
+    def test_its_credit_is_unavailable_and_still_credits(self):
+        self.write_credit()
+        (self.root / "held.txt").unlink()
+        credit = self.credits()[0]
+        self.assertEqual((credit["disposition"], credit["reasons"], credit["sources_checked"]), ("unavailable", [], True))
+        self.assertEqual(credit["unavailable"][0], "absent here: held.txt")
+        self.assertTrue(RS.crediting(credit))
+
+
+FAKE_CLANG = """#!{python}
+import json, sys
+from pathlib import Path
+argv = sys.argv[1:]
+abi = next(a.split("=", 1)[1] for a in argv if a.startswith("-mabi="))
+out = Path(argv[argv.index("-o") + 1])
+out.write_bytes(bytes.fromhex(json.loads((Path(__file__).parent / "builds.json").read_text())[abi]))
+"""
+
+
+class RegenerateTests(unittest.TestCase):
+    """GEN-UNTRACK.8 b: `--regenerate` keeps a pinned object, rebuilds the rest with the pinned toolchain, and installs
+    them only when each equals SEL-ABI's pin. A fake toolchain and synthetic pins: nothing here needs a compiler."""
+
+    def setUp(self):
+        base = ROOT / "target/selections-probe"
+        base.mkdir(parents=True, exist_ok=True)
+        self.scratch = tempfile.TemporaryDirectory(dir=base)
+        self.addCleanup(self.scratch.cleanup)
+        self.root = Path(self.scratch.name)
+        (self.root / "schema").mkdir()
+        shutil.copy(FROZEN / "schema-dispositions.sexp", self.root / M.SCHEMA)
+        self.bytes = {path: tiny_elf(flags=index + 1) for index, path in enumerate(M.ABI_OBJECTS)}
+        record = (ROOT / M.UNIT / M.DIRECTORY / f"SEL-ABI{M.SUFFIX}").read_text()
+        for path, data in self.bytes.items():
+            record, count = re.subn(rf'\(input \(path "{re.escape(path)}"\) \(sha256 "[0-9a-f]+"\) \(byte_size [0-9]+\)\)',
+                                    f'(input (path "{path}") (sha256 "{hashlib.sha256(data).hexdigest()}") (byte_size {len(data)}))',
+                                    record)
+            self.assertEqual(count, 1, path)
+        self.record = self.root / M.UNIT / M.DIRECTORY / f"SEL-ABI{M.SUFFIX}"
+        self.record.parent.mkdir(parents=True)
+        self.record.write_text(record)
+        tool = self.root / "tool"
+        tool.mkdir()
+        (tool / "clang").write_text(FAKE_CLANG.format(python=sys.executable))
+        os.chmod(tool / "clang", 0o755)
+        self.builds(dict(zip(M.ABIS, self.bytes.values())))
+        self.tool = types.SimpleNamespace(clang=str(tool / "clang"))
+
+    def builds(self, by_abi: dict):
+        (self.root / "tool/builds.json").write_text(__import__("json").dumps({abi: data.hex() for abi, data in by_abi.items()}))
+
+    def run_it(self, select=None):
+        return M.regenerate_abi_objects(self.root, select or (lambda: self.tool))
+
+    def installed(self):
+        return {path: (self.root / path).read_bytes() for path in M.ABI_OBJECTS if (self.root / path).is_file()}
+
+    def test_objects_holding_their_pins_are_current_and_nothing_runs(self):
+        for path, data in self.bytes.items():
+            (self.root / path).write_bytes(data)
+        def refuse():
+            raise AssertionError("the toolchain was selected")
+        self.assertEqual(self.run_it(refuse), (0, ["3 object(s) current: each holds the bytes SEL-ABI pins"]))
+
+    def test_absent_objects_are_rebuilt_equal_to_their_pins(self):
+        self.assertEqual(self.run_it(), (0, ["3 object(s) written, 0 already current; each equals its pin"]))
+        self.assertEqual(self.installed(), self.bytes)
+
+    def test_one_differing_object_is_rebuilt(self):
+        for path, data in self.bytes.items():
+            (self.root / path).write_bytes(data)
+        (self.root / M.ABI_OBJECTS[1]).write_bytes(b"other")
+        self.assertEqual(self.run_it(), (0, ["1 object(s) written, 2 already current; each equals its pin"]))
+        self.assertEqual(self.installed(), self.bytes)
+
+    def test_a_build_that_is_not_its_pin_installs_nothing(self):
+        self.builds({**dict(zip(M.ABIS, self.bytes.values())), M.ABIS[2]: b"drifted"})
+        code, lines = self.run_it()
+        self.assertEqual(code, 1)
+        self.assertEqual(lines, [f"DRIFT {M.ABI_OBJECTS[2]}: the pinned compiler's output is not the bytes SEL-ABI pins; nothing installed"])
+        self.assertEqual(self.installed(), {})
+
+    def test_without_the_pinned_toolchain_it_is_unavailable_and_writes_nothing(self):
+        def refused():
+            raise M.T.Refusal("no pinned compiler: fixture")
+        code, lines = self.run_it(refused)
+        self.assertEqual(code, 3)
+        self.assertTrue(lines[0].startswith("unavailable here: ") and "no pinned compiler: fixture" in lines[0], lines)
+        self.assertEqual(self.installed(), {})
+
+    def test_a_record_pinning_no_object_is_refused(self):
+        self.record.write_text("\n".join(line for line in self.record.read_text().splitlines()
+                                          if M.ABI_OBJECTS[0] not in line) + "\n")
+        self.assertEqual(self.run_it(), (2, [f"SEL-ABI's record pins no {M.ABI_OBJECTS[0]}"]))
+
+
 class TraceTests(Tree):
     def test_the_trace_tool_reads_a_selection_as_it_reads_a_case(self):
         self.take()
@@ -485,7 +667,8 @@ def main() -> int:
         sys.modules["selections"] = mutant
         exec(compile(source.replace(old, new), M.__file__, "exec"), mutant.__dict__)
         M = mutant
-    suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(c) for c in (RecordTests, StatusTests, FactTests, TraceTests))
+    suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(c) for c in (RecordTests, StatusTests, FactTests, TraceTests,
+                                                                                                GeneratedTests, RegenerateTests))
     result = unittest.TextTestRunner(verbosity=1).run(suite)
     print(f"SELECTIONS-PROBE: {result.testsRun} tests / {len(result.failures)} failures / {len(result.errors)} errors; a frozen fixture tree, no real credit")
     return 0 if result.wasSuccessful() else 1

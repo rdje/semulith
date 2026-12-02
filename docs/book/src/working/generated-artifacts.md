@@ -743,6 +743,21 @@ name, never skipped:
 DOSSIER-SCHEMA: ok (345 __SKIPPED__ 6 (baseline.sexp, hosted-matrix.sexp, portability.sexp, sail-identity.sexp))
 ```
 
+Since `.8` b the objects are untracked too. `scripts/selections.py --regenerate` keeps an object that holds the bytes
+the record pins, rebuilds the others with the pinned clang under `target/tmp`, and installs them only when each build
+equals its pin. Where that clang is absent it writes nothing and exits 3. The record then vouches for the objects, as a
+case's outcome record vouches for its absent captures: the review reads every other fact again, and the credit reads
+`unavailable` with its sources checked, which still credits the requirement. A present object that differs still lapses
+it.
+
+```sh
+python3 -B scripts/selections.py --profile rv64gc-lab-v0 --requirement REQ-D-ABI --regenerate
+```
+
+```text
+SELECTIONS: 3 object(s) written, 0 already current; each equals its pin
+```
+
 ## Gates that read Git's index
 
 A gate that lists its files from Git's index stops seeing a file once the file is untracked. Its count drops, and it
@@ -812,6 +827,9 @@ A document that only generated data names is an input, and when the generated fi
   their paths, written by `scripts/regenerate_excerpts.py --acquire` from the versioned
   specification pages. The texts that link one resolve on a checkout after the step, not on the
   hosted web view.
+- **The ABI objects.** The three objects beside the ABI selection stay at their paths, rebuilt by `scripts/selections.py
+  --regenerate` where the pinned clang is. Elsewhere, hosted CI among them, the selection's credit reads "unavailable
+  here" and still credits, its record vouching for them.
 
 ## History
 

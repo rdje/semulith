@@ -7,7 +7,8 @@ evidence record. This module reads those records and says, for each, whether it 
 pin it carries (the measured record, the receipt, the policy document, every input of the case's
 dependency manifest) still describes the tree and the receipt is a complete, uncredited capture — or
 `lapsed`, naming the first reason, or, where the captured bytes are absent and the case's outcome record vouches for them,
-`unavailable` (GEN-UNTRACK.3 b1, decision_captured-evidence-stays-local.md). It grants nothing: `scripts/requirement_status.py` credits a case
+`unavailable` (GEN-UNTRACK.3 b1, decision_captured-evidence-stays-local.md); a selection's credit is `unavailable` where a
+generated file its record pins is absent (GEN-UNTRACK.8 b). It grants nothing: `scripts/requirement_status.py` credits a case
 only through a current record here, and `scripts/review_div_policy.py` reports `credited` from it.
 
 P4-SYSTEM.14 a42ay. Read-only; no Git; no process.
@@ -236,10 +237,19 @@ def _authenticate_selection(root: Path, credit: dict, reasons: list[str]) -> dic
     path = SEL.record_path(profile_dir, credit["selection"])
     if credit["measured"]["path"] != path.relative_to(root).as_posix():
         reasons.append("measured pin does not name the selection's record")
-    reasons.extend(SEL.review(root, profile_dir, credit["selection"], credit["requirement_id"], credit["obligation_ids"]))
+    absent: list[str] = []
+    reasons.extend(SEL.review(root, profile_dir, credit["selection"], credit["requirement_id"], credit["obligation_ids"],
+                              absent=absent))
+    # A generated file a fact reads, absent here and pinned by the record, is vouched for by the record, as a case's outcome
+    # record vouches for its absent captures (GEN-UNTRACK.8 b): every other fact was read again, so its sources are checked.
+    unavailable = [] if reasons or not absent else [
+        f"absent here: {', '.join(absent)}",
+        f"the record pins each one's bytes; python3 -B scripts/selections.py --profile {credit['profile_ids'][0]} "
+        f"--requirement {credit['requirement_id']} --regenerate rebuilds them where the pinned toolchain is present"]
     return dict(id=credit["id"], case_id=None, selection=credit["selection"], requirement_id=credit["requirement_id"],
-                obligation_ids=list(credit["obligation_ids"]), disposition="lapsed" if reasons else "current", reasons=reasons,
-                unavailable=[], sources_checked=True)
+                obligation_ids=list(credit["obligation_ids"]),
+                disposition="lapsed" if reasons else ("unavailable" if absent else "current"), reasons=reasons,
+                unavailable=unavailable, sources_checked=True)
 
 
 def current_credits(root: Path, profile_dir: Path) -> list[dict]:

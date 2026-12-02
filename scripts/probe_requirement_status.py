@@ -442,6 +442,12 @@ class StatusTests(unittest.TestCase):
         catalogue = self.M.S.parse((ROOT / "profiles" / "rv64gc-lab-v0" / "credits.sexp").read_text())
         naming_absent = sum(1 for form in catalogue if isinstance(form, list) and form and str(form[0]) == "credit"
                             and self.M._one(form, "case_id") in absent)
+        # GEN-UNTRACK.8 b: a selection's credit is unavailable here where a generated file its record pins is absent (the three
+        # ABI objects, which `selections.py --regenerate` rebuilds); a host holding them reads it current.
+        import selections as SEL
+        vouched = {s.id for s in SEL.SELECTIONS.values() if any(not (ROOT / path).is_file() for path in s.generated)}
+        naming_absent += sum(1 for form in catalogue if isinstance(form, list) and form and str(form[0]) == "credit"
+                             and self.M._one(form, "selection") in vouched)
         done = ("implemented", "implemented", "every obligation credited (1)")
         for rid, cases in (("REQ-GC-M", ["rv64gc-m-forms-v3", "rv64gc-signed-div-truncation-v2"]), ("REQ-D-XLEN", []), ("REQ-D-ABI", []), ("REQ-D-FP-DEFER", []), ("REQ-D-ROUTE-FLIP", []), ("REQ-D-SCOPE-CENSUS", []), ("REQ-D-ENDIAN", []), ("REQ-D-FENCE", []), ("REQ-D-WALK-IMPLICIT", []), ("REQ-GC-PARTIAL-PROGRESS", []), ("REQ-D-NO-H", []), ("REQ-D-NO-PMP", []), ("REQ-D-EXT-CLOSURE", []), ("REQ-D-GC-COMPOSITION", []), ("REQ-D-PRIV-INSNS", []), ("REQ-D-PRIV-REVISION", []), ("REQ-D-RVWMO", []), ("REQ-GC-PRIV-INSNS", []), ("REQ-D-ATOMIC-MISALIGN", []), ("REQ-D-FAULT-PRIORITY", []), ("REQ-D-PRIV-MODES", []), ("REQ-D-RESERVATION", []), ("REQ-D-SC-DETERMINISTIC", []), ("REQ-D-SV39", []), ("REQ-D-SVADE", []), ("REQ-D-CSR-SET", []), ("REQ-D-ZICNTR", []), ("REQ-D-SSTC", []), ("REQ-D-ALU-IMM", []), ("REQ-D-ALU-REG", []), ("REQ-D-LUI-AUIPC", []), ("REQ-D-JALR-LSB", []), ("REQ-D-NO-DELAY-SLOTS", []), ("REQ-D-SHAMT", []), ("REQ-D-WSUFFIX", []), ("REQ-D-LOAD-EXT", []), ("REQ-D-LOAD-X0", []), ("REQ-D-ECALL-EBREAK", []), ("REQ-GC-COUNTERS", []), ("REQ-D-IALIGN-16", []), ("REQ-GC-CSR-ACCESS", []), ("REQ-GC-FENCEI", []), ("REQ-GC-ATOMICS", []), ("REQ-GC-C", []), ("REQ-GC-F", []), ("REQ-GC-D", [])):
             row = next(r for r in gc["rows"] if r["id"] == rid)

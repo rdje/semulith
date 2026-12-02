@@ -29,10 +29,11 @@ jobs:
           echo "$GITHUB_WORKSPACE/.app-data/ci-tools/bin" >> "$GITHUB_PATH"
       - name: Vendor the dependency store (on-volume — .cargo/config.toml routes cargo there)
         run: make vendor
-      - name: Write what tracked sources rebuild (GEN-UNTRACK; the fragments and the excerpts the cases read, the captures' offline inputs, then the pages they feed)
+      - name: Write what tracked sources rebuild (GEN-UNTRACK; the fragments, REQ-D-ABI's objects where the pinned clang is (exit 3 where it is not, GEN-UNTRACK.8 b), the excerpts the cases read, the captures' offline inputs, then the pages they feed)
         run: |
           make refs
           make sources
+          python3 -B scripts/selections.py --profile rv64gc-lab-v0 --requirement REQ-D-ABI --regenerate || test $? -eq 3
           python3 -B scripts/regenerate_excerpts.py --acquire
           python3 -B scripts/case_outcome.py --regenerate
           make generated

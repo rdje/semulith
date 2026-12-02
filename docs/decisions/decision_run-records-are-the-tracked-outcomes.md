@@ -55,3 +55,14 @@ are generated, and leave tracking.
 CITATION-QUOTES and DOSSIER-SCHEMA listed their documents from Git's index alone, so they judged fewer documents and stayed
 green. Both now read the step's list too, and `GEN-UNTRACK.12` settles the class for every gate that lists from the index
 before `.8` b. The eleven records are unchanged until `.8` c.
+
+## Outcome: the three objects are rebuilt by their pins (2026-12-02, `GEN-UNTRACK.8` b)
+
+`SEMULITH-GU-0051` untracked the three objects beside `SEL-ABI`. `scripts/selections.py --regenerate` keeps an object
+that holds the bytes the record pins; otherwise the pinned clang builds all three under `target/tmp`, and they are
+installed only when each equals its pin. Without that clang it writes nothing and exits 3, and hosted CI, which has
+none, accepts exit 3 alone. The record is the voucher: an object absent here and pinned by it is not read again, every
+other fact is, and the credit reads `unavailable` with its sources checked. `scripts/requirement_status.py` now credits
+such a selection as it credits a case whose captures are absent; it had credited a selection only when `current`. A
+present object that differs still lapses the credit. On this host the rebuild is byte for byte the tracked objects. Last
+comes `.8` c: the records' patterns and ledger rows go.

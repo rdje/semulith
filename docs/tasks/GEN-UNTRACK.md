@@ -462,7 +462,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   fresh checkout, so a check that again read an absent fragment as drift would fail there.
 
 - ID: `GEN-UNTRACK.8` — **run receipts and records**
-  Status: `active` (brief `SEMULITH-GU-0046`, a `SEMULITH-GU-0047`; next b, after `.12`)
+  Status: `active` (brief `SEMULITH-GU-0046`, a `SEMULITH-GU-0047`, b `SEMULITH-GU-0051`; next c, last)
   Goal: the campaign records (`act4.sexp`, `workload.sexp`), hosted-matrix and portability
   receipts, selection records, the compiled ABI objects and the 42 owned rv64gc expectations become
   concise tracked outcomes or regenerated outputs.
@@ -529,7 +529,35 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   host's bytes, and Git saw no change; an altered record was named by `--check-owned` and restored by `make sources`;
   the gate's one breach was this checklist's own unfilled box; `cargo test --all` 550 passed / 0 failed; `make book`
   rc=0.
-
+  Slice b (`SEMULITH-GU-0051`, evidence `target/gen-untrack/gu0051`), done `2026-12-02`. Design, settled and recorded
+  here before its code. Measured: only `scripts/selections.py` (`abi_facts`, `build_abi_objects`), its probe and the
+  `SEL-ABI` record name the three objects outside `evidence/`; no dependency manifest pins those files or the record;
+  this host's clang 21.1.8 rebuilds all three byte for byte into `target/`, each equal to the record's pin. Untracked as
+  they stand, a clone lapses the credit: `selections.review` re-reads every fact and `abi_facts` refuses an absent
+  object. So: `selections.py --regenerate` keeps an object holding its pinned bytes; otherwise it selects the pinned
+  toolchain (a refusal: `unavailable`, exit 3, nothing written), builds all three under `target/tmp`, and installs them
+  only when each equals its pin (a differing one: named, exit 1). `--build` stays the record's run. The record is the
+  voucher, as a case's outcome record is for absent captures (`.3` b1): an object absent here and pinned by the record
+  is not re-read, every other fact still is, and the credit reads `unavailable` with its sources checked, which
+  `requirement_status.py` credits; a present object that differs still lapses it, and `--record` refuses while one is
+  absent. The three leave the index, their ledger row goes, and the clone sequence gains the step after `make sources`.
+  Result: the three objects leave the index and their ledger row goes (11 generated paths still tracked, in 5 rows).
+  `requirement_status.py` credits a selection through `crediting`, as it does a case: it had credited a selection only
+  when `current`, which read `REQ-D-ABI` as drift with the objects absent. `probe_selections.py` holds 61 tests (46, 9
+  for the voucher, 6 for `--regenerate` on a fake toolchain and synthetic pins) and three new mutations
+  (`vouch-unpinned`, `absent-silent`, `regenerate-pin`), each RED in both modes; PROFILE-CONSISTENCY's table moves with
+  them (`live-fact` 5, `unremembered-read` 29 and 1 error). On this host with the objects moved aside: `SEL-ABI` reads
+  `unavailable here`, REQUIREMENT-STATUS ok (45 of 46 credits current, 1 unavailable, 0 drift); the toolchain hidden,
+  `--regenerate` exits 3 and writes nothing; then `3 object(s) written … each equals its pin`, byte for byte the
+  originals, and a corrupted object is rewritten. On a scratch clone of the staged tree (`70d14133`) with nothing
+  acquired, after `make refs` and `make sources` (69 written): the step with the toolchain hidden rc=3, 0 objects
+  written, `SEL-ABI: stands, unavailable here`; after the excerpts, the cases (300 files in 44 of 44) and `make
+  generated` Git saw no change; with the objects absent REQUIREMENT-STATUS ok (46 implemented; 3 of 46 credits current,
+  43 unavailable, the 42 cases' captures and `SEL-ABI`; 0 drift), the whole gate rc=0 `=== all doctrines green ===`
+  (1117 s), `cargo test --all` 558 passed / 0 failed; then the step with the toolchain wrote the three, each equal to
+  this host's bytes, and 4 of 46 credits read current. The clone's first gate found one stale prediction:
+  `probe_requirement_status.py`'s real-tree arm counted only cases as unavailable; it now counts a selection whose
+  generated file is absent too. Hosted CI has no pinned clang, so its step accepts exit 3 alone.
 - ID: `GEN-UNTRACK.9` — **self-test fixtures that are copies of generated files**
   Status: `pending`
   Goal: the 75 fixture files under `scripts/fixtures/` that are generator outputs or frozen copies of
@@ -645,7 +673,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.8` | `active` | a done (`SEMULITH-GU-0047`: the 42 owned expectations via `make sources`, untracked); then b, the three ABI objects; c last, the eleven records reclassified as tracked outcomes (brief `SEMULITH-GU-0046`) |
+| 1 | `GEN-UNTRACK.8` | `active` | a done (`SEMULITH-GU-0047`: the 42 owned expectations via `make sources`, untracked); b done (`SEMULITH-GU-0051`: the three ABI objects rebuilt by their pins, untracked); c last, the eleven records reclassified as tracked outcomes (brief `SEMULITH-GU-0046`) |
 
 ## Decisions
 
@@ -662,6 +690,46 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.8 slice b)
+
+- [x] **REPRODUCE / ISSUE** — at `2d6ad339`, `git ls-tree -r --name-only 2d6ad339 profiles/rv64gc-lab-v0/selections/ |
+  grep -c '\.o$'` = 3: the pinned clang's outputs, tracked, owned by the ledger row `/profiles/*/selections/*.o 3`. With
+  the objects moved aside and only `selections.py` and `credit_records.py` changed, REQUIREMENT-STATUS read `drift
+  rv64gc-lab-v0 REQ-D-ABI: recorded implemented derived planned`, rc=1 (`absent-real.txt`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `.1` left them to this leaf. At `2d6ad339` (`root-cause.txt`, `git show … | grep
+  -n`): `selections.py:299` `facts = {f"object-{abi}": _elf_fact(reader.bytes(…)) …}` reads every object, so an absent
+  one refuses the review (`:189`); `credit_records.py:241` knows only `lapsed` or `current` for a selection;
+  `requirement_status.py:257` credits a selection only when `current`.
+- [x] **FIX** — `selections.py`: `--regenerate` (kept when pinned; else built under `target/tmp` by the pinned toolchain
+  and installed only when each equals its pin; exit 1 drift, 2 no record or pin, 3 unavailable); `Selection.generated`,
+  `Reader.absent_vouched`, `review(absent=…)`, `load_record` reads the inputs. `credit_records.py` reads a vouched
+  selection `unavailable`, sources checked; `requirement_status.py` credits it through `crediting`. The three leave the
+  index, the ledger row goes; `probe_selections.py` 15 tests and 3 mutations; PROFILE-CONSISTENCY's table;
+  `probe_requirement_status.py`'s real-tree prediction; the Makefile's clone order and `doctrines.yml` (exit 3
+  accepted); the book; the decision record's outcome.
+- [x] **ADDRESSED (verified)** — this host (`absent-real.txt`): objects aside → `SEL-ABI: stands, unavailable here`,
+  REQUIREMENT-STATUS `ok (… 45 of 46 credit record(s) current, 1 unavailable here; 0 drift …)`;
+  `SEMULITH_RISCV_CLANG=/nonexistent/clang … --regenerate` rc=3, 0 objects written; `--regenerate` `3 object(s) written,
+  0 already current; each equals its pin`, byte for byte the originals; one corrupted → `1 object(s) written, 2 already
+  current`. The probe (`probe-mutations.txt`): `61 tests / 0 failures / 0 errors`; `vouch-unpinned`, `absent-silent`,
+  `regenerate-pin` each `1 failures / 0 errors`, normal and `-O`. The clone (`run-b-clone.txt`,
+  `requirement-status-absent.txt`): toolchain hidden rc=3 `SELECTIONS: unavailable here: …`, 0 objects;
+  REQUIREMENT-STATUS `ok (… 3 of 46 credit record(s) current, 43 unavailable here; 0 drift, 0 finding(s))`; with the
+  toolchain `3 object(s) written … each equals its pin`, `the three equal this host's bytes`, then `4 of 46 credit
+  record(s) current`.
+- [x] **NO REGRESSION** — `cargo clippy -p xtask --all-targets -- -D warnings` rc=0, `cargo fmt --all -- --check` rc=0,
+  `cargo test -p xtask` `47 passed; 0 failed`; PROFILE-CONSISTENCY `ok (5 profile dossier(s) internally consistent)`
+  with its self-test; GENERATED-UNTRACKED `ok (11 generated path(s) still tracked, each owned by one of 5 ledger row(s)
+  …)`; DERIVED-COUNTS `ok (5 derived count claim(s) re-derived)`. The clone, objects absent: `cargo test --all` rc=0
+  `passed=558 failed=0`; the whole gate rc=0 `=== all doctrines green ===` (1117 s) (`gate2.txt`). Its first run
+  (`gate.txt`) breached once: `probe_requirement_status.py`'s real-tree arm predicted 42 unavailable credits, the tree
+  read 43; the prediction now counts a selection whose generated file is absent (`29 tests / 0 failures`, objects
+  present and absent, normal and `-O`). None of the 19 paths this slice changes is pinned by the 44 dependency manifests
+  on disk (`pins-staged.txt`: 0 each; the control 44).
+- [x] **LOCKSTEP** — the book (a run's record is its outcome; what changes for a reader),
+  `decision_run-records-are-the-tracked-outcomes.md` (outcome), the Makefile's clone order, `doctrines.yml`, leaf `.8`,
+  `LIVE_STATUS.md`, `docs/TASK_TREE.md`, MEMORY (its clone order), CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.12 slice b)
 
@@ -892,6 +960,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-02`: GEN-UNTRACK.8 slice b done — the three ABI objects leave tracking: `selections.py --regenerate` rebuilds them with the pinned clang and installs only builds equal to `SEL-ABI`'s pins (exit 3, nothing written, without it); where they are absent the record vouches and the credit reads `unavailable`, still crediting (`requirement_status.py` had credited a selection only when current); the ledger row goes
 - `2026-12-02`: GEN-UNTRACK.12 done (slice b) — `doctrine/index_readers.tsv` lists the 148 lines of gate code that read Git's index, by text, each with its class; an xtask test fails on a line with no row, a row whose line is gone, and a row whose claim fails (a `none` reader meeting a file the steps name, via `index_corpus.py --named`, so `cargo test` needs nothing generated); the skip key reads the generated data too, and nothing skips when it cannot
 - `2026-12-02`: GEN-UNTRACK.12 slice a done — the seven gates that list their files from Git's index judge the generated files too, through one listing (`scripts/index_corpus.py`: the index and every file `make sources` and `make generated` name, an absent one refused by name): UNIT-COMPOSITION 3 compositions (2), SEMANTICS 14 checks (13), PROSE-SPACING 174 documents (143), the quotes' Markdown pass 509 (476), the links 657 (624); the two spine scripts stay unmodified, judged through a scratch index by the new SPINE-PAGES (33 pages); each reader has a RED control
 - `2026-12-01`: GEN-UNTRACK.12 census done — 58 sites in 49 files read the index; four already see the generated files, eight exclude them by design, seven have gaps (UNIT-COMPOSITION and SEMANTICS miss netboard's encoding since `.6` e2; five Markdown readers miss the 33 generated pages since `.4`); each gap measured clean with its gate's own code; plan a (restore), b (ledger and xtask test)

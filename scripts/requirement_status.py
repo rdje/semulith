@@ -90,7 +90,9 @@ def _strings(form, name: str) -> list[str]:
 
 
 def crediting(credit: dict) -> bool:
-    """Whether a credit record credits: `current`, or `unavailable` with its sources checked here (GEN-UNTRACK.3 b1)."""
+    """Whether a credit record credits: `current`, or `unavailable` with its sources checked here: a case's absent captures
+    vouched by its outcome record (GEN-UNTRACK.3 b1), or a selection's absent generated files vouched by its record's pins
+    (GEN-UNTRACK.8 b)."""
     return credit["disposition"] == "current" or (credit["disposition"] == "unavailable" and credit.get("sources_checked") is True)
 
 
@@ -254,7 +256,7 @@ def derive_profile(root: Path, profile_dir: Path, cases: list[dict]) -> dict:
             findings.append(f"credit {credit['id']} is unavailable here and credits nothing: {credit['unavailable'][-1]}")
         if credit["requirement_id"] not in by_id:
             findings.append(f"credit {credit['id']} names unknown requirement {credit['requirement_id']}")
-        elif credit.get("selection") is not None and credit["disposition"] == "current":
+        elif credit.get("selection") is not None and crediting(credit):
             # A credit with no case credits its obligations itself, under the rules a case's binding meets below.
             for ob in credit["obligation_ids"]:
                 if ob not in effective:
