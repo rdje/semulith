@@ -8,7 +8,9 @@ first that fails:
   2. each registered unit's materials fragments (`scripts/gen_model_book.py`), for every unit `materials/units.sexp` names,
      with the profile and book directories MATERIALS-BILL judges;
   3. the profile gate reports, then the cross-architecture report, which reads the GC report (`scripts/gate_report.py`);
-  4. the knowledge map (`knowledge-map/scripts/gen_knowledge_map.sh`), written where it says the map lives.
+  4. the knowledge map (`knowledge-map/scripts/gen_knowledge_map.sh`), written where it says the map lives;
+  5. the self-test fixtures that copy files only the steps before this one write: the excerpts and the cases' prepared
+     inputs (`scripts/write_fixture_copies.py --step generated`, each held to its pin; GEN-UNTRACK.9 d).
 
 On a host that already holds every page, a run rewrites each byte for byte. A fresh clone runs it after
 `python3 -B scripts/case_outcome.py --regenerate`, because the reports read what that step rebuilds.
@@ -17,7 +19,8 @@ On a host that already holds every page, a run rewrites each byte for byte. A fr
   python3 -B scripts/regenerate_pages.py --list       print each page's path and the command that writes it
   python3 -B scripts/regenerate_pages.py --pages      print every page file, a unit's materials fragments each by the
                                                       name its generator gives it; `index_corpus.py` reads this, so a
-                                                      gate that lists Git's index judges the pages (GEN-UNTRACK.12 a)
+                                                      gate that lists Git's index judges the pages (GEN-UNTRACK.12 a),
+                                                      and the fixture copies step 5 writes (GEN-UNTRACK.9 d)
   python3 -B scripts/regenerate_pages.py --reports    print each declared gate report: profile (`-` for a repo-level
                                                       report), gate and path, tab-separated; GATE-REPORT judges these
 
@@ -42,6 +45,7 @@ UNITS = ROOT / "materials" / "units.sexp"
 # The gate reports, in the order they are written: BREADTH reads profiles/rv64i-lab-v0/GC-REPORT.md, so it comes last.
 REPORTS = (("rv64i-lab-v0", "G0"), ("rv64i-lab-v0", "G1"), ("rv64i-lab-v0", "GC"), ("rv64gc-lab-v0", "GS"), (None, "BREADTH"))
 MAP_GENERATOR = "knowledge-map/scripts/gen_knowledge_map.sh"
+COPIES = "scripts/fixtures/"  # the key of step 5, which writes the generated step's fixture copies
 
 
 def report_path(profile: str | None, gate: str) -> str:
@@ -67,6 +71,7 @@ def steps() -> list[tuple[str, list[str], str | None]]:
     map_path = subprocess.run(["bash", MAP_GENERATOR, "--print-map-path"], cwd=ROOT, capture_output=True, text=True,
                               check=True).stdout.strip()
     out.append((Path(map_path).relative_to(ROOT).as_posix(), ["bash", MAP_GENERATOR], map_path))
+    out.append((COPIES, [*python, "scripts/write_fixture_copies.py", "--step", "generated", "--out-dir", "."], None))
     return out
 
 
@@ -78,6 +83,8 @@ def pages() -> list[str]:
     for unit, book in units():
         materials = f"{book}/src/materials/"
         named[materials] = [materials + name for name in M.fragment_names(ROOT / "profiles" / unit)]
+    import write_fixture_copies as W  # the generated step's fixture copies, each by its path
+    named[COPIES] = [row["fixture"] for row in W.rows(ROOT) if row["step"] == "generated"]
     return [path for page, _, _ in steps() for path in named.get(page, [page])]
 
 

@@ -785,6 +785,10 @@ guest sources, and the pinned deriver, pointed at that tree, reproduces all 42. 
 saw them. The class is 78, not 64. `scripts/write_frozen_owned.py`, a stage of `make sources`, now derives the 42 from
 their frozen sources and holds each to its pin.
 
+Slice d took the capture-retention probe's frozen runtime. Its 15 copies of generated files exist only after the
+excerpts and the cases are rebuilt, so `make generated` writes them, held to their pins, and `--pages` names them. Its
+copy of a captured receipt is gone: the probe compared only three key sets, which it now states itself.
+
 ## Gates that read Git's index
 
 A gate that lists its files from Git's index stops seeing a file once the file is untracked. Its count drops, and it

@@ -4,7 +4,7 @@
 The runtime each control runs in is built from a frozen copy, not from the live tree (XTASK.13 slice n): the data the method
 review authenticates and the case's prepared inputs are `runtime/` under
 `scripts/fixtures/profile-consistency/div-capture-retention/`, frozen from 40518d3b, and the first receipt the shape test reads
-is `first-receipt.json` beside it. Each frozen file carries `.frozen` after its name, which the copy drops: RECORD-SCHEMA
+was `first-receipt.json` beside it, now three key sets stated below (GEN-UNTRACK.9 d). Each frozen file carries `.frozen` after its name, which the copy drops: RECORD-SCHEMA
 finds catalogues by basename anywhere in the tree, and would judge a frozen `schema/requirements.sexp` as a record (slice i
 met the same). The code is the tool under test and its modules, copied live; `code.txt` lists the review's modules. A damaged or moved live file therefore fails the real
 judgement by name, PROFILE-CONSISTENCY's policy review, instead of making these controls refuse."""
@@ -28,6 +28,14 @@ ROOT = Path(__file__).resolve().parent.parent
 MUTATION = None
 TOOL = "scripts/retain_div_capture.py"
 FIXTURE = ROOT / "scripts/fixtures/profile-consistency/div-capture-retention"
+# The div case's first receipt's shape (its verification.json, at 2093163a): the keys of the first output of its first
+# run, of its measured experiment, and at its top, in the order the receipt writes the first two.
+FIRST_OUTPUT_KEYS = ["role", "observation_id", "object", "byte_size", "sha256"]
+FIRST_MEASURED_KEYS = ["id", "role", "object", "byte_size", "sha256"]
+FIRST_TOP_KEYS = sorted(["authentication", "canonical_capture_attempted", "case_id", "charged_read_bytes", "collection",
+                         "combined_limit", "comparison", "complete_canonical_capture", "disposition", "evaluation",
+                         "findings", "format_version", "limitations", "measured_experiment", "policy_disposition",
+                         "profile_id", "qualification", "reason", "record", "runs", "source_declaration_commit"])
 COMMIT = "4af5a68bbec9f1bf0922ec3787f829e029c15f29"  # a 40-hex object id; recorded by the receipt, never verified
 # Each seam replaces one load-bearing predicate in the copied tool; at least one control must then fail.
 SEAMS = {
@@ -218,11 +226,12 @@ class RetentionTests(unittest.TestCase):
         self.assertEqual({run["exit"] for run in receipt["runs"]}, {0})
         self.assertEqual(len({run["pid"] for run in receipt["runs"]}), 3)
         self.assertEqual([len(run["outputs"]) for run in receipt["runs"]], [4, 4, 4])
-        # The first receipt's shape, read from the retained record's frozen copy, not from this tool's output.
-        first = json.loads((FIXTURE / "first-receipt.json").read_bytes())
-        self.assertEqual(list(receipt["runs"][0]["outputs"][0]), list(first["runs"][0]["outputs"][0]))
-        self.assertEqual(list(receipt["measured_experiment"]), list(first["measured_experiment"]))
-        self.assertEqual(sorted(receipt), sorted(first))
+        # The first receipt's shape, stated here, not read from this tool's output: the key sets of the div case's first
+        # receipt (its verification.json), derived once from that capture. The capture itself is local evidence a clone
+        # never holds, so its copy is no longer tracked (GEN-UNTRACK.9 d); only these three key sets were ever compared.
+        self.assertEqual(list(receipt["runs"][0]["outputs"][0]), FIRST_OUTPUT_KEYS)
+        self.assertEqual(list(receipt["measured_experiment"]), FIRST_MEASURED_KEYS)
+        self.assertEqual(sorted(receipt), FIRST_TOP_KEYS)
 
         def pins(obj):  # a JSON object carrying both `path` and `sha256` is a fixture pin resolved relative to the record
             if isinstance(obj, dict):

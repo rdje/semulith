@@ -569,7 +569,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   takes no new row. The decision was the director's to overrule before this slice; none came.
 
 - ID: `GEN-UNTRACK.9` — **self-test fixtures that are copies of generated files**
-  Status: `active` (brief `SEMULITH-GU-0053`, a `SEMULITH-GU-0054`, b `SEMULITH-GU-0055`, c `SEMULITH-GU-0056`; next d)
+  Status: `active` (brief `SEMULITH-GU-0053`, a to d `SEMULITH-GU-0054` to `SEMULITH-GU-0057`; next e)
   Goal: the fixture files under `scripts/fixtures/` that are generator outputs or frozen copies of
   them are produced at self-test time from tracked fixture inputs.
   Brief (`SEMULITH-GU-0053`, evidence `target/gen-untrack/gu0053`, `fixtures-census.tsv`), `2026-12-02`. Census: `git
@@ -641,6 +641,23 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   written (`red-pin.txt`). No index-readers row meets the records. GUEST-GEN's self-test, whose author probes judge the
   frozen corpus, `416 pass / 0 fail` with the 42 untracked; `cargo test -p xtask` `47 passed; 0 failed` (the ignore-rule
   test over the 127 files `make sources` lists).
+  Slice d (`SEMULITH-GU-0057`, evidence `target/gen-untrack/gu0057`), done `2026-12-02`. Design, settled and recorded
+  here before its code: the capture-retention probe's frozen runtime holds 15 copies of generated files (the ten
+  fragments, the div case's two expectation records, `guest.elf` and `reference-config.json`, and the div excerpt), each
+  equal today to the live file at its own path, and `first-receipt.json`, a copy of the div case's receipt, a capture no
+  clone holds. Five of the 15 exist only after the excerpts' and the cases' regeneration, which `make generated`
+  follows, so the copies cannot be a `make sources` stage; and sourcing them inside the probe would make a changed live
+  file fail PROFILE-CONSISTENCY's self-test, against XTASK.13's ruling 5. So the manifest gains a `step` column
+  (`sources` for a and b's 16 rows, `generated` for d's 15); `write_fixture_copies.py --step` writes one step's rows;
+  `make generated` runs the `generated` step, and `--pages` names those files too, so the index readers see them. The
+  probe keeps reading `runtime/<path>.frozen`. The receipt copy becomes an authored statement of the three key sets the
+  probe reads (`probe_div_capture_retention.py:222`), stated as derived once from that receipt, and leaves the tree.
+  Result: 15 `generated` rows; `make generated` runs 14 steps and `--pages` names 47 files (32 pages and the 15); the 15
+  are declared and untracked and the receipt copy removed, GENERATED-UNTRACKED still `ok (0 generated path(s) still
+  tracked …)`; the probe `12 tests / 0 failures / 0 errors` with the copies untracked and the key sets stated; a pin
+  altered (`guest.elf.frozen`) stops `make generated` naming the row, nothing written (`red-pin.txt`); no index-readers
+  row meets the 15. PROFILE-CONSISTENCY `ok (5 profile dossier(s) internally consistent)` with its self-test (the
+  probe's 12 tests and 8 mutations, normal and `-O`); `cargo test -p xtask` `47 passed; 0 failed`.
 
 - ID: `GEN-UNTRACK.10` — **derived indexes, navigation stubs, and the files the census could not classify**
   Status: `pending`
@@ -752,7 +769,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.9` | `active` | brief done (`SEMULITH-GU-0053`: 64 fixtures copy generated files); a to c done (`SEMULITH-GU-0054` to `SEMULITH-GU-0056`: 16 copies and the owned corpus's 42 records pinned, written by `make sources`, untracked; the class is 78); d, the capture runtime's 16 |
+| 1 | `GEN-UNTRACK.9` | `active` | brief done (`SEMULITH-GU-0053`: 64 fixtures copy generated files); a to d done (`SEMULITH-GU-0054` to `SEMULITH-GU-0057`: 31 copies and 42 derived records pinned, written by `make sources` or `make generated`, untracked; the class is 78); e, the 4 snapshots as digests |
 | 2 | `GEN-UNTRACK.10` | `pending` | the derived indexes, the navigation stubs and the files the census could not classify |
 | 3 | `GEN-UNTRACK.11` | `pending` | the unpublished range inspected for generated blobs before the next push |
 
@@ -771,6 +788,31 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.9 slice d)
+
+- [x] **REPRODUCE / ISSUE** — the brief's census (`fixtures-census.tsv`) lists 16 `copy-of-generated` files under
+  `scripts/fixtures/profile-consistency/div-capture-retention/`; `awk -F'\t' '$2=="copy-of-generated"'
+  fixtures-census.tsv | grep -c div-capture-retention` = 16: 15 runtime copies each equal to the live file at its path
+  (`plan.md`, 20:15Z) and `first-receipt.json`, a copy of the div case's receipt, a capture.
+- [x] **ROOT CAUSE (WHY + WHERE)** — XTASK.13 n froze the probe's runtime (`probe_div_capture_retention.py` reads
+  `runtime/<path>.frozen`; `grep -c '\.frozen' scripts/probe_div_capture_retention.py` = 5) when those files were
+  tracked; `.7` and `.3` made the fragments, the excerpt and the prepared inputs outputs, and the receipt was always
+  local capture evidence.
+- [x] **FIX** — the manifest's `step` column and 15 `generated` rows; `write_fixture_copies.py --step`;
+  `regenerate_sources.py` passes `--step sources`; `regenerate_pages.py` step 5 and `--pages`; `.gitignore` declares the
+  15, `git rm --cached` takes them out, `git rm` removes the receipt copy; the probe states the three key sets; the
+  toolbox rows, the book.
+- [x] **ADDRESSED (verified)** — `REGENERATE-PAGES: 14 generator(s) run, every page written`; `--pages` 47;
+  `FIXTURE-COPIES: 15 fixture(s) written, each equal to its pin`; a pin altered → rc=1 `PIN …/guest.elf.frozen: …`, `1
+  of 15 row(s) refused; nothing written` (`red-pin.txt`), restored; the probe `DIV-CAPTURE-RETENTION: 12 tests / 0
+  failures / 0 errors` (`probe.log`).
+- [x] **NO REGRESSION** — `make sources` `14 generator invocation(s) run; 0 file(s) written, 127 already current`;
+  GENERATED-UNTRACKED `ok (0 generated path(s) still tracked …)`; PROFILE-CONSISTENCY `ok (5 profile dossier(s)
+  internally consistent)` with its self-test; `cargo test -p xtask` `47 passed; 0 failed`; the whole gate at the commit.
+  None of the paths this slice changes is pinned by the 44 dependency manifests on disk (`pins-staged.txt`).
+- [x] **LOCKSTEP** — the book (fixtures that copy generated files), the toolbox rows (`write_fixture_copies.py`,
+  `regenerate_pages.py`), leaf `.9`, `LIVE_STATUS.md`, `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.9 slice c)
 
@@ -1133,6 +1175,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-02`: GEN-UNTRACK.9 slice d done — the capture-retention probe's 15 runtime copies of generated files are pinned rows of step `generated`, written by `make generated` after the excerpts and the cases, and untracked; its copy of a captured receipt is replaced by the three key sets it compares
 - `2026-12-02`: GEN-UNTRACK.9 slice c done — GUEST-GEN's frozen owned corpus's 42 records are derived by `make sources` from their frozen sources with the pinned deriver, each held to its pin, and untracked; the brief's count corrected from 64 to 78 (14 records were frozen copies of generated files as they then were)
 - `2026-12-02`: GEN-UNTRACK.9 slice b done — BOARD-VERDICT's three copies of the board's generated documents are pinned rows, written by `make sources`, and untracked; the three board doctrines' self-tests pass
 - `2026-12-02`: GEN-UNTRACK.9 slice a done — the 13 fixture copies of the definition fragments are pinned in `scripts/fixtures/generated-copies.tsv`, written by the last stage of `make sources` only while each live file holds its pin, and untracked; the index-readers ledger caught GUEST-GEN's cold parcel probe listing them from Git's index, which now lists through `index_corpus`

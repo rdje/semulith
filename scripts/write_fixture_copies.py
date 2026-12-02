@@ -8,10 +8,14 @@ tracking them: `scripts/fixtures/generated-copies.tsv` holds one row per copy, t
 it copies, and the sha256 of the bytes that were reviewed. This step writes each fixture from its live file when the live
 file's digest equals the pin, and refuses by name when it does not: the live file changed, so review the change in the
 self-test's terms, then re-pin the row. It also refuses a live file that is absent, naming the step that writes it. Every
-fixture is written before any is installed, by the caller, `scripts/regenerate_sources.py`, whose last stage this is.
+fixture of a step is checked before any is written.
 
-  python3 -B scripts/write_fixture_copies.py --out-dir DIR    write every fixture under DIR, at its path
-  python3 -B scripts/write_fixture_copies.py --list           print each fixture path
+Each row names the step that writes it, because its live file must exist first: `sources` rows copy files `make sources`
+writes, and are its last stage (`scripts/regenerate_sources.py`); `generated` rows copy files that exist only after the
+excerpts' and the cases' regeneration (GEN-UNTRACK.9 d), and `make generated` writes them (`scripts/regenerate_pages.py`).
+
+  python3 -B scripts/write_fixture_copies.py --step STEP --out-dir DIR    write that step's fixtures under DIR
+  python3 -B scripts/write_fixture_copies.py [--step STEP] --list         print each fixture path (of that step)
 
 Exit: 0 written (or listed); 1 a live file is absent or holds other bytes than its pin (each named; nothing written);
 2 the manifest cannot be read.
@@ -26,7 +30,8 @@ import sys
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = "scripts/fixtures/generated-copies.tsv"
-FIELDS = ("fixture", "live", "sha256")
+FIELDS = ("fixture", "live", "sha256", "step")
+STEPS = ("sources", "generated")
 
 
 class Refused(Exception):
@@ -50,6 +55,8 @@ def rows(root: Path = ROOT) -> list[dict[str, str]]:
             raise Refused(f"{MANIFEST}:{number}: {row['fixture']!r} is not a path under scripts/fixtures/")
         if len(row["sha256"]) != 64 or any(c not in "0123456789abcdef" for c in row["sha256"]):
             raise Refused(f"{MANIFEST}:{number}: {row['sha256']!r} is not a sha256")
+        if row["step"] not in STEPS:
+            raise Refused(f"{MANIFEST}:{number}: step {row['step']!r} is not one of {', '.join(STEPS)}")
         if row["fixture"] in seen:
             raise Refused(f"{MANIFEST}:{number}: {row['fixture']} is listed twice")
         seen.add(row["fixture"])
@@ -74,12 +81,17 @@ def main(argv: list[str]) -> int:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--out-dir", type=Path, help="write every fixture under this directory, at its path")
     group.add_argument("--list", action="store_true", help="print each fixture path")
+    parser.add_argument("--step", choices=STEPS, help="only the rows this step writes (required with --out-dir)")
     args = parser.parse_args(argv)
+    if args.out_dir is not None and args.step is None:
+        parser.error("--out-dir needs --step")
     try:
         listed = rows()
     except (Refused, OSError, UnicodeError) as error:
         print(f"FIXTURE-COPIES: REFUSED — {error}", file=sys.stderr)
         return 2
+    if args.step is not None:
+        listed = [row for row in listed if row["step"] == args.step]
     if args.list:
         sys.stdout.write("".join(f"{row['fixture']}\n" for row in listed))
         return 0

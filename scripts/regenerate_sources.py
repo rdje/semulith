@@ -158,7 +158,7 @@ def fixture_copies() -> list[str]:
     if scripts not in sys.path:
         sys.path.insert(0, scripts)
     import write_fixture_copies  # noqa: E402 — rows() reads the manifest
-    return [row["fixture"] for row in write_fixture_copies.rows(ROOT)]
+    return [row["fixture"] for row in write_fixture_copies.rows(ROOT) if row["step"] == "sources"]
 
 
 def frozen_owned_records() -> list[str]:
@@ -200,7 +200,7 @@ def stages(scratch: Path) -> tuple[list[Job], list[Job], list[Job], list[Job], l
                               [PLATFORM_GENERATOR, "--board-dir", board, "--out-dir", str(out)],
                               [(out / export, ROOT / board / export)]))
     out = scratch / "copies"
-    copies = [Job(["python3", "-B", COPIES_WRITER], [COPIES_WRITER, "--out-dir", str(out)],
+    copies = [Job(["python3", "-B", COPIES_WRITER, "--step", "sources"], [COPIES_WRITER, "--step", "sources", "--out-dir", str(out)],
                   [(out / path, ROOT / path) for path in fixture_copies()])]
     out = scratch / "frozen-owned"
     frozen = [Job(["python3", "-B", OWNED_WRITER], [OWNED_WRITER, "--out-dir", str(out)],
