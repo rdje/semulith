@@ -11,12 +11,12 @@ summarize the snapshot in every commit-workflow completion message.
 | Discipline spine (`bedrock` 0.6.1) | Done | memory · task-trees · commit workflow · doctrine enforcement · mdBook |
 | Planning package v0.2 ingested | Done | [`SEMULITH-PKG`](docs/tasks/SEMULITH-PKG.md) |
 | Claim-verification standard adopted | Done | `docs/CLAIM_VERIFICATION.md`; §5A tags and §7 constant sweep not mechanized |
-| Project doctrines (44 registered) | Done | `scripts/check_doctrines.project.sh` — 1804 self-test arms, each fired RED before registration |
+| Project doctrines (45 registered) | Done | `scripts/check_doctrines.project.sh` — 1815 self-test arms, each fired RED before registration |
 | Spine defects repaired at source | Done | fixed in `check_task_acceptance.sh`, watched by `SEAM-INTEGRITY` |
 | README policy + routing closure | Done | 85 lines / 4,864 B; 44 destinations |
 | mdBook is the review surface | Done | 51 chapters; the doctrine chapter is gated against the registry; the API reference is rustdoc, built with it |
 | Hand-kept mirrors gated | Done | [`MIRROR-DRIFT`](docs/tasks/MIRROR-DRIFT.md) 4/4 |
-| Generated artifacts leave Git | In Progress | [`GEN-UNTRACK`](docs/tasks/GEN-UNTRACK.md) 7/12; `.12` a next, then `.8` b |
+| Generated artifacts leave Git | In Progress | [`GEN-UNTRACK`](docs/tasks/GEN-UNTRACK.md) 7/12; `.12` b next, then `.8` b |
 | Roadmap converted to task-trees | Done | [`SEMULITH-TREES`](docs/tasks/SEMULITH-TREES.md) — all 11 lanes are trees |
 | Reference models acquired | Done | Sail 0.14, Spike `1e05ddac`, QEMU 11.1.1 pinned; ACT located. `scripts/fetch_references.sh` |
 | Matched-profile evidence path | Done | 4 guests, 2 models; `scripts/run_smoke.py` |

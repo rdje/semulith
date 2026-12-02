@@ -549,7 +549,8 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   the result. A range that carries them is the director's call, not a silent push.
 
 - ID: `GEN-UNTRACK.12` — **a gate that lists its files from Git's index sees what `make sources` writes, or says why not**
-  Status: `active` (raised by `.8` a, `SEMULITH-GU-0047`; census `SEMULITH-GU-0048`; next a, before `.8` b)
+  Status: `active` (raised by `.8` a, `SEMULITH-GU-0047`; census `SEMULITH-GU-0048`; a `SEMULITH-GU-0049`; next b,
+  before `.8` b)
   Goal: untracking an output shrinks, silently, every gate that lists its files from the index (`git ls-files`,
   `ls-tree`, `git grep`, `git show :path`): its count drops and it stays green. `.8` a found two, CITATION-QUOTES and
   DOSSIER-SCHEMA (blind to the board's generated documents since `.6` e2), and fixed both. The generated files on disk
@@ -597,12 +598,31 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   file only the step's list reaches is judged; an absent one is named); b, `doctrine/index_readers.tsv` (each site, its
   class and disposition) and an xtask test failing on an unlisted site, or on a pathspec that meets a generated file its
   row neither reads nor excludes.
+  Slice a (`SEMULITH-GU-0049`, evidence `target/gen-untrack/gu0049`), done `2026-12-02`. Design: one listing for every
+  reader, `scripts/index_corpus.py`: `git ls-files -z -- <pathspecs>` joined to every file the two generation steps name
+  (`regenerate_sources.py --list` and the new `regenerate_pages.py --pages`), under the same pathspecs, matched as Git
+  matches them (`fnmatchcase`: `*` crosses `/`; case counts, measured with `core.ignorecase` on). A listed file that is
+  absent is refused by name with its step (exit 1); a step that is missing, fails, or lists a directory, exit 2.
+  `--pages` names each page file, a unit's materials by `gen_model_book.fragment_names`, which `generate` now holds
+  equal to the fragments it writes: 32 pages, the census's 33 less the board's `map.md`, which `make sources` lists.
+  UNIT-COMPOSITION, SEMANTICS and PROSE-SPACING call it through `harness::index_corpus`, each with two new self-test
+  arms on a fixture whose stubbed steps list a file only they reach (judged: `REJECTED`, `REFINEMENT`, a finding) and
+  then leave it absent (refused by name). CITATION-QUOTES' Markdown pass and TASK-HISTORY-LINKS import it, each with an
+  xtask test that points the steps at a fixture page, since `rust.yml` runs `cargo test` without `make generated`.
+  LIVE-DOC-CURRENCY and TABLE-ARITY stay unmodified, as the neutral spine: the new project doctrine SPINE-PAGES runs
+  both over a scratch index listing only the generated pages (`git read-tree --empty`, `git update-index --add
+  --info-only`: no object written, Git's index untouched). Currency must pass and count every page, `--all` must count 0
+  arity defects; five arms. DOSSIER-SCHEMA's embedded union and the harness's test corpus keep their own lists, equal
+  today; b's ledger names them. Result: UNIT-COMPOSITION 3 compositions (2 from the index alone), SEMANTICS 14 checks
+  (13), PROSE-SPACING 174 documents (143), 509 Markdown documents for the quotes (476), 657 for the links (624);
+  SPINE-PAGES 33 pages (the 32 and the board's `map.md`); 1815 arms (11 new), 45 doctrines; `cargo test -p xtask` 43 (4
+  new).
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.12` | `active` | census done (`SEMULITH-GU-0048`: 58 sites in 49 files, seven gaps); a restores the seven, b the ledger and its xtask test; before `.8` b, since every further untracking would shrink an index-listing gate unseen |
+| 1 | `GEN-UNTRACK.12` | `active` | census done (`SEMULITH-GU-0048`: 58 sites in 49 files, seven gaps); a done (`SEMULITH-GU-0049`: the seven judge the generated files through `scripts/index_corpus.py`, the spine's two through SPINE-PAGES); b next, the ledger and its xtask test; before `.8` b, since every further untracking would shrink an index-listing gate unseen |
 | 2 | `GEN-UNTRACK.8` | `active` | a done (`SEMULITH-GU-0047`: the 42 owned expectations via `make sources`, untracked); then b, the three ABI objects; c last, the eleven records reclassified as tracked outcomes (brief `SEMULITH-GU-0046`) |
 
 ## Decisions
@@ -620,6 +640,55 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.12 slice a)
+
+- [x] **REPRODUCE / ISSUE** — census `SEMULITH-GU-0048` (`target/gen-untrack/gu0048`): at `e741062d` UNIT-COMPOSITION
+  decides 2 compositions, SEMANTICS 13 checks, PROSE-SPACING 143 documents, LIVE-DOC-CURRENCY 624 files,
+  CITATION-QUOTES' Markdown pass 476 documents, TASK-HISTORY-LINKS 624: each lists `git ls-files` alone, and `git
+  ls-files -o -i` meets the board's encoding and the 33 generated pages under their pathspecs.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `check_unit_composition.rs` `documents()`, `check_semantics_corpus.rs` `tracked()`,
+  `check_prose_spacing.rs` `real()`, `check_citation_quotes.py` `main`, `check_task_history_links.py` `main` list from
+  the index (`git show e741062d:<file> | grep -n 'ls-files'`, `root-cause-sites.txt`: `44: .args(["ls-files", "--",
+  "profiles/*/encoding.sexp"])`, `109: .args(["ls-files", "--", glob])`, `312: .args(["ls-files", "*.md"])`, `351: docs
+  = subprocess.run(["git", "ls-files", "*.md"], …`, `60: paths = subprocess.check_output(['git', 'ls-files', '-z'], …`),
+  and the generated files left it at `.4` (pages) and `.6` e2 (the board); the two spine scripts do too, and are
+  `update_scaffold.sh`'s to re-sync. Nothing named the pages a step writes: `regenerate_pages.py --list` names a unit's
+  materials by directory.
+- [x] **FIX** — `scripts/index_corpus.py` (new): Git's index joined to every file `regenerate_sources.py --list` and the
+  new `regenerate_pages.py --pages` name, matched as Git matches a pathspec; an absent listed file refused by name with
+  its step (exit 1), an unreadable list exit 2. `gen_model_book.fragment_names` names a unit's materials, and `generate`
+  refuses a written set that differs. `harness::index_corpus` runs it for UNIT-COMPOSITION `documents()`, SEMANTICS
+  `listed()` and PROSE-SPACING `judge()`, each with a steps-only mode for its fixture and two new arms;
+  `check_citation_quotes.py` (`markdown()`, `--markdown`) and `check_task_history_links.py` (`documents()`,
+  `--documents`) import it, each with an xtask test on a fixture page. The new project doctrine SPINE-PAGES
+  (`xtask/src/check_spine_pages.rs`, shim `scripts/check_spine_pages.sh`, registered in `check_doctrines.project.sh`)
+  runs the two spine scripts unmodified over a scratch index of the pages; five arms.
+- [x] **ADDRESSED (verified)** — this host (`light.txt`): `index_corpus '*.md'` 657 (`git ls-files` 624, the steps 33),
+  `'*.sexp'` 714 (655 and 59), `'profiles/*/encoding.sexp'` 3 (2 and 1), `regenerate_pages.py --pages` 32 (`pages.txt`).
+  The real runs (`real-*.log`): `UNIT-COMPOSITION: ok (3 unit composition(s) decided)`, `SEMANTICS: ok (14 check(s) …)`,
+  `PROSE-SPACING: ok (174 document(s) …)`, the Markdown pass `509 document(s)` and `233 attributed quote(s) judged … 0
+  finding(s)`, `TASK-HISTORY-LINKS: ok (8 historical links in 657 live documents …)`, `SPINE-PAGES: ok (33 generated
+  page(s): scripts/check_live_doc_currency.sh passes, scripts/check_table_arity.sh --all finds 0 arity-defective rows)`.
+  The controls (`mutation.txt`, `scripts/index_corpus.py` mutated, then restored byte for byte): the steps ignored →
+  UNIT-COMPOSITION `9 pass / 2 fail`, SEMANTICS `8 pass / 2 fail`, PROSE-SPACING `20 pass / 2 fail` (refused, rc=2),
+  SPINE-PAGES `1 pass / 4 fail`, 3 of the 4 new xtask tests FAILED; the absent check removed → `10 pass / 1 fail`, `9
+  pass / 1 fail`, `21 pass / 1 fail`, `4 pass / 1 fail`, the same 3 FAILED. The fourth,
+  `the_index_corpus_matches_pathspecs_as_git_does`, judges matching alone and stays green under both.
+- [x] **NO REGRESSION** — `cargo build -p xtask` rc=0, `cargo clippy -p xtask --all-targets -- -D warnings` rc=0, `cargo
+  fmt --all -- --check` rc=0, `cargo test -p xtask` `43 passed; 0 failed` (39 and the 4 new); the self-tests `11 pass /
+  0 fail`, `10 pass / 0 fail`, `22 pass / 0 fail`, `5 pass / 0 fail`; `make generated` over the 101 generated files: 76
+  byte-identical, 25 materials fragments differing only in the sha256 of `gen_model_book.py` they embed
+  (`make-generated-proof.txt`); `test_gen_model_book.py` `Ran 15 tests … OK`; MATERIALS-BILL `ok (6 unit(s) …)`;
+  DERIVED-COUNTS `ok (5 derived count claim(s) re-derived)`, 45 doctrines, 45 drivers through shims and 1815 arms, after
+  it named the XTASK row's `44 of 44`, which this slice had left (re-derived: 45); the whole gate at the commit. None of
+  the 28 paths this slice changes is pinned by the 44 dependency manifests on disk (`pins-staged.txt`: 0 each; the
+  control, `retain_div_statement.py`, 44).
+- [x] **LOCKSTEP** — the book (generated artifacts: gates that read Git's index; the doctrine chapter's SPINE-PAGES
+  row), the doctrine rows (UNIT-COMPOSITION, SEMANTICS, CITATION-QUOTES, PROSE-SPACING, SPINE-PAGES),
+  `DOCTRINE_ENFORCEMENT.md`, the toolbox rows (`index_corpus.py`, `regenerate_pages.py`, `check_unit_composition.sh`,
+  `check_citation_quotes.py`), leaf `.12`, `LIVE_STATUS.md` (45 doctrines, 1815 arms), `docs/TASK_TREE.md` (this row;
+  XTASK's 45 of 45 drivers), MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.8 slice a)
 
@@ -769,6 +838,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-02`: GEN-UNTRACK.12 slice a done — the seven gates that list their files from Git's index judge the generated files too, through one listing (`scripts/index_corpus.py`: the index and every file `make sources` and `make generated` name, an absent one refused by name): UNIT-COMPOSITION 3 compositions (2), SEMANTICS 14 checks (13), PROSE-SPACING 174 documents (143), the quotes' Markdown pass 509 (476), the links 657 (624); the two spine scripts stay unmodified, judged through a scratch index by the new SPINE-PAGES (33 pages); each reader has a RED control
 - `2026-12-01`: GEN-UNTRACK.12 census done — 58 sites in 49 files read the index; four already see the generated files, eight exclude them by design, seven have gaps (UNIT-COMPOSITION and SEMANTICS miss netboard's encoding since `.6` e2; five Markdown readers miss the 33 generated pages since `.4`); each gap measured clean with its gate's own code; plan a (restore), b (ledger and xtask test)
 - `2026-12-01`: GEN-UNTRACK.8 slice a done — `make sources` writes the 42 owned expectations and they are untracked; untracking them found CITATION-QUOTES and DOSSIER-SCHEMA listing only the index (the latter blind to the board's documents since `.6` e2), both fixed and locked; `.12` raised for the class
 - `2026-12-01`: GEN-UNTRACK.8 brief done — the eleven run and measurement records hold only verdicts, digests, identities and their re-run command, so they stay tracked as outcomes; the three ABI objects and the 42 owned expectations are generated

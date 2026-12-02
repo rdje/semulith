@@ -15,10 +15,14 @@ On a host that already holds every page, a run rewrites each byte for byte. A fr
 
   python3 -B scripts/regenerate_pages.py              write every page (`make generated`)
   python3 -B scripts/regenerate_pages.py --list       print each page's path and the command that writes it
+  python3 -B scripts/regenerate_pages.py --pages      print every page file, a unit's materials fragments each by the
+                                                      name its generator gives it; `index_corpus.py` reads this, so a
+                                                      gate that lists Git's index judges the pages (GEN-UNTRACK.12 a)
   python3 -B scripts/regenerate_pages.py --reports    print each declared gate report: profile (`-` for a repo-level
                                                       report), gate and path, tab-separated; GATE-REPORT judges these
 
-Exit: 0 every page written; 1 a generator failed, its output shown; 2 the unit registry cannot be read.
+Exit: 0 every page written; 1 a generator failed, its output shown; 2 the unit registry cannot be read, or (`--pages`)
+a unit's fragments cannot be named.
 """
 from __future__ import annotations
 
@@ -66,15 +70,35 @@ def steps() -> list[tuple[str, list[str], str | None]]:
     return out
 
 
+def pages() -> list[str]:
+    """Every page file the steps write, in order: a unit's materials directory as the fragments its generator names
+    (`gen_model_book.fragment_names`, which `generate` holds equal to what it writes), not the directory."""
+    import gen_model_book as M  # only here: --list, --reports and the writing run need none of its readers
+    named = {}
+    for unit, book in units():
+        materials = f"{book}/src/materials/"
+        named[materials] = [materials + name for name in M.fragment_names(ROOT / "profiles" / unit)]
+    return [path for page, _, _ in steps() for path in named.get(page, [page])]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--list", action="store_true", help="print each page and the command that writes it")
     mode.add_argument("--reports", action="store_true", help="print each declared gate report: profile, gate, path")
+    mode.add_argument("--pages", action="store_true", help="print every page file, each materials fragment by name")
     args = parser.parse_args(argv)
     if args.reports:  # the one declaration of which gate reports exist (GEN-UNTRACK.4 a2)
         for profile, gate in REPORTS:
             print(f"{profile or '-'}\t{gate}\t{report_path(profile, gate)}")
+        return 0
+    if args.pages:
+        import gen_model_book as M
+        try:
+            print("\n".join(pages()))
+        except (OSError, S.SexpError, ValueError, subprocess.CalledProcessError, M.GenError) as error:
+            print(f"REGENERATE-PAGES: cannot name the pages: {error}", file=sys.stderr)
+            return 2
         return 0
     try:
         plan = steps()

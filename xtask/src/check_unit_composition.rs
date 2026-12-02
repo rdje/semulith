@@ -5,26 +5,30 @@
 //! fragments — and the verdict silently stopped running on the unit (measured, `MODEL-COMPOSE.4`). This check reads every
 //! tracked `profiles/*/encoding.sexp` through the ONE disjointness judge (`disjoint.rs`, validating through `schema.rs`
 //! and resolving through `composition.rs`): a unit whose composed union collides, duplicates a name or carries a pseudo
-//! problem is REJECTED; one the judge cannot read is REFUSED by name; a declared slot is reported partial. The script's
+//! problem is REJECTED; one the judge cannot read is REFUSED by name; a declared slot is reported partial. A board's
+//! encoding is generated, so not tracked: the documents are Git's index and the files the generation steps write
+//! (`harness::index_corpus`, `GEN-UNTRACK.12` a), and one that is absent is refused by name. The script's
 //! inline Python is ported line for line; each self-test arm is one `tally.arm(` call, the idiom the `DERIVED-COUNTS`
 //! arm total counts.
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 
 use crate::disjoint::{
     check_slot_rules, composition_slots, judge_overlaps, load_fragment, load_specializations,
     pseudo_problems,
 };
-use crate::harness::scratch;
+use crate::harness::{index_corpus, scratch};
 use crate::sexp;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
     Git,
     Fs,
+    /// The generation steps' list alone (`index_corpus --steps-only`): the self-test's fixture tree is no repository.
+    Steps,
 }
 
 struct Verdict {
@@ -38,20 +42,12 @@ impl Verdict {
     }
 }
 
-fn documents(root: &Path, mode: Mode) -> Vec<PathBuf> {
+fn documents(root: &Path, mode: Mode) -> Result<Vec<PathBuf>, String> {
     match mode {
-        Mode::Git => Command::new("git")
-            .args(["ls-files", "--", "profiles/*/encoding.sexp"])
-            .current_dir(root)
-            .output()
-            .map(|o| {
-                String::from_utf8_lossy(&o.stdout)
-                    .lines()
-                    .filter(|l| !l.trim().is_empty())
-                    .map(|l| root.join(l))
-                    .collect()
-            })
-            .unwrap_or_default(),
+        Mode::Git | Mode::Steps => {
+            index_corpus(root, &["profiles/*/encoding.sexp"], mode == Mode::Steps)
+                .map(|files| files.iter().map(|f| root.join(f)).collect())
+        }
         Mode::Fs => {
             let mut found: Vec<PathBuf> = fs::read_dir(root.join("profiles"))
                 .map(|entries| {
@@ -63,7 +59,7 @@ fn documents(root: &Path, mode: Mode) -> Vec<PathBuf> {
                 })
                 .unwrap_or_default();
             found.sort();
-            found
+            Ok(found)
         }
     }
 }
@@ -71,7 +67,18 @@ fn documents(root: &Path, mode: Mode) -> Vec<PathBuf> {
 /// The inline Python, line for line: every unit composition decided through the one judge.
 fn check_units(root: &Path, mode: Mode) -> Verdict {
     let mut out: Vec<String> = Vec::new();
-    let docs = documents(root, mode);
+    let docs = match documents(root, mode) {
+        Ok(docs) => docs,
+        Err(reason) => {
+            out.push(
+                "UNIT-COMPOSITION: REFUSED — the unit composition documents cannot be listed:"
+                    .to_owned(),
+            );
+            out.extend(reason.lines().map(str::to_owned));
+            out.push("__CHECKED__ 0".to_owned());
+            return Verdict { rc: 2, lines: out };
+        }
+    };
     if docs.is_empty() {
         out.push("UNIT-COMPOSITION: REFUSED — no unit composition document found; this check cannot judge an empty corpus".to_owned());
         out.push("__CHECKED__ 0".to_owned());
@@ -153,6 +160,8 @@ fn check_units(root: &Path, mode: Mode) -> Verdict {
 
 struct Tally<'a> {
     root: &'a Path,
+    /// How the arm lists the fixture's documents.
+    mode: Mode,
     pass: u32,
     fail: u32,
     verbose: bool,
@@ -170,7 +179,7 @@ impl Tally<'_> {
     }
     /// One arm: judging the fixture tree must give `expected` and contain `want`.
     fn arm(&mut self, name: &str, expected: i32, want: &str) {
-        let verdict = check_units(self.root, Mode::Fs);
+        let verdict = check_units(self.root, self.mode);
         let out = verdict.text();
         if verdict.rc != expected {
             self.fail += 1;
@@ -220,6 +229,7 @@ fn self_test(root: &Path, verbose: bool) -> bool {
     };
     let mut tally = Tally {
         root: &t,
+        mode: Mode::Fs,
         pass: 0,
         fail: 0,
         verbose,
@@ -286,6 +296,36 @@ fn self_test(root: &Path, verbose: bool) -> bool {
     );
     let _ = fs::remove_file(t.join("profiles/p/encoding.sexp"));
     tally.arm("RED   no composition document at all", 2, "cannot judge");
+    // A board's composition is generated (`GEN-UNTRACK.12` a): one only the generation steps list is judged, and one
+    // they list that is absent is refused by name. The fixture stubs the two steps beside the real listing.
+    let _ = fs::create_dir_all(t.join("scripts"));
+    let _ = fs::copy(
+        root.join("scripts/index_corpus.py"),
+        t.join("scripts/index_corpus.py"),
+    );
+    write(
+        &t.join("scripts/regenerate_sources.py"),
+        "print('profiles/g/encoding.sexp\\tpython3 -B scripts/gen_board.py')\n",
+    );
+    write(&t.join("scripts/regenerate_pages.py"), "");
+    base_frag();
+    write(
+        &t.join("profiles/g/encoding.sexp"),
+        "(encoding (profile \"g\") (ilen 32)\n  (compose (base \"riscv/t-base\") (extensions \"riscv/t-clash\"))\n  (fragment-root \"definitions\"))\n",
+    );
+    tally.mode = Mode::Steps;
+    let judged = format!("REJECTED {}", t.join("profiles/g/encoding.sexp").display());
+    tally.arm(
+        "RED   a composition only the generation steps list is judged",
+        1,
+        &judged,
+    );
+    let _ = fs::remove_file(t.join("profiles/g/encoding.sexp"));
+    tally.arm(
+        "RED   a composition the generation steps list, absent, is refused by name",
+        2,
+        "ABSENT profiles/g/encoding.sexp: `make sources` writes it",
+    );
     let _ = fs::remove_dir_all(&t);
     if verbose {
         println!(

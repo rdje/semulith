@@ -767,10 +767,16 @@ SEMANTICS: ok (14 check(s) — pairs, refinement rule, citations)
 ```
 
 From the real index they read 143, 624, 2 and 13. The pages hold no table arity defect in 416 rows, no attributed
-quote and no historical link. Slice a restores the seven. TABLE-ARITY and LIVE-DOC-CURRENCY belong to the neutral
-spine that `update_scaffold.sh` re-syncs, so their scripts stay unmodified and judge the pages through such a scratch
-index. Slice b adds a ledger of every reader and an xtask test. The test fails on a new reader nobody listed, and
-on a reader whose pathspec meets a generated file it neither reads nor excludes.
+quote and no historical link.
+
+Slice a restored the seven (`SEMULITH-GU-0049`). They share one listing, `scripts/index_corpus.py`: Git's index
+joined to every file the two generation steps name (`regenerate_sources.py --list`, and `regenerate_pages.py --pages`,
+which names each page, a unit's materials by the names its generator gives them), matched as Git matches a pathspec.
+A listed file that is absent is refused by name, with the step that writes it. TABLE-ARITY and LIVE-DOC-CURRENCY
+belong to the neutral spine that `update_scaffold.sh` re-syncs, so their scripts stay unmodified: the project doctrine
+SPINE-PAGES runs them over a scratch index that lists only the generated pages. Slice b adds a ledger of every
+reader and an xtask test. The test fails on a new reader nobody listed, and on a reader whose pathspec meets a
+generated file it neither reads nor excludes.
 
 ## What changes for a reader
 

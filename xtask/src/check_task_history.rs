@@ -274,3 +274,67 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
         ExitCode::from(u8::try_from(code).unwrap_or(1))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+    use std::process::Command;
+
+    /// The links' documents, with the generation steps' list standing for one page only it names: that page is
+    /// listed, and one it names that is absent is refused by name. A page needs no generation step here.
+    const DOCUMENTS_LISTED: &str = r#"import sys
+from pathlib import Path
+sys.path.insert(0, "scripts")
+import check_task_history_links as L
+root, page = Path(".").resolve(), sys.argv[1]
+L.index_corpus.written = lambda root=None: {page: ("make generated", "scripts/regenerate_pages.py")}
+print("LISTED" if page in L.documents(root) else "SKIPPED")
+L.index_corpus.written = lambda root=None: {page + ".absent.md": ("make generated", "scripts/regenerate_pages.py")}
+try:
+    L.documents(root)
+    print("ACCEPTED")
+except L.index_corpus.Absent as error:
+    print("REFUSED", error)
+"#;
+
+    /// TASK-HISTORY-LINKS judges the pages the generation steps write beside Git's index (`GEN-UNTRACK.12` a): since
+    /// `.4` untracked them, a listing from the index alone skipped 33 pages and still passed.
+    #[test]
+    fn the_links_judge_what_the_generation_steps_write() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("the workspace root");
+        let t = crate::harness::scratch(root, "target/doctrine-selftest", "links-md")
+            .expect("a scratch directory");
+        let page = t.join("page.md");
+        std::fs::write(&page, "A page only the generation steps name.\n")
+            .expect("the fixture page");
+        let shown = page
+            .strip_prefix(root)
+            .expect("under the root")
+            .display()
+            .to_string();
+        let done = Command::new("python3")
+            .args(["-B", "-c", DOCUMENTS_LISTED, &shown])
+            .current_dir(root)
+            .output()
+            .expect("python3 runs");
+        let _ = std::fs::remove_dir_all(&t);
+        let out = format!(
+            "{}{}",
+            String::from_utf8_lossy(&done.stdout),
+            String::from_utf8_lossy(&done.stderr)
+        );
+        assert!(done.status.success(), "{out}");
+        assert!(
+            out.starts_with("LISTED\n"),
+            "the links skip a page only the steps name:\n{out}"
+        );
+        assert!(
+            out.contains(&format!(
+                "REFUSED ABSENT {shown}.absent.md: `make generated` writes it"
+            )),
+            "an absent page is not refused by name:\n{out}"
+        );
+    }
+}

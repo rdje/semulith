@@ -504,19 +504,28 @@ EMITTERS = {
 }
 
 
+def unit_cases(profile_dir: Path) -> list[dict]:
+    """This unit's retained cases, by requirement then id, each read from its own declaration; none for a unit that
+    holds no case. The retained-cases fragment exists exactly when this is not empty (`fragment_names`)."""
+    # A case belongs to a unit of this repository: a dossier re-rooted elsewhere, as MATERIALS-BILL's controls re-root a frozen one, holds none (XTASK.13 slice f).
+    if unit_shape(profile_dir) != "processor" or Path(profile_dir).resolve().parent != (REPO / "profiles").resolve():
+        return []
+    profile = _load(D.load_profile, profile_dir / "profile.sexp")["profile"]["id"]
+    try:
+        cases = [K.read_case(path.parent.name, REPO) for path in sorted((REPO / "evidence").glob("*/case.sexp"))]
+    except K.CaseError as error:
+        raise GenError(f"the retained cases cannot be read: {error}") from error
+    return sorted((d for d in cases if d["profile_id"] == profile), key=lambda d: (d["requirement_id"], d["id"]))
+
+
 def emit_cases(profile_dir: Path) -> str | None:
     """Every retained finite case of this unit, each row read from the case's own declaration and its state from the
     credit catalogue, so the membership is never typed (P4-SYSTEM.14 a46-1). None for a unit that holds no case."""
-    # A case belongs to a unit of this repository: a dossier re-rooted elsewhere, as MATERIALS-BILL's controls re-root a frozen one, holds none (XTASK.13 slice f).
-    if unit_shape(profile_dir) != "processor" or Path(profile_dir).resolve().parent != (REPO / "profiles").resolve():
+    cases = unit_cases(profile_dir)
+    if not cases:
         return None
-    profile = _load(D.load_profile, profile_dir / "profile.sexp")["profile"]["id"]
     evidence = REPO / "evidence"
     try:
-        cases = [K.read_case(path.parent.name, REPO) for path in sorted(evidence.glob("*/case.sexp"))]
-        cases = sorted((d for d in cases if d["profile_id"] == profile), key=lambda d: (d["requirement_id"], d["id"]))
-        if not cases:
-            return None
         credits = CR.current_credits(REPO, profile_dir)
     except (K.CaseError, CR.CreditRefused) as error:
         raise GenError(f"the retained cases cannot be read: {error}") from error
@@ -554,7 +563,18 @@ def generate(profile_dir: Path) -> dict[str, str]:
                        "it declares no shape to generate")
     fragments = {name: emitter(profile_dir) for name, emitter in EMITTERS.items()}
     cases = emit_cases(profile_dir)
-    return fragments if cases is None else {**fragments, "retained-cases.md": cases}
+    out = fragments if cases is None else {**fragments, "retained-cases.md": cases}
+    # What index_corpus.py lists without generating (GEN-UNTRACK.12 a) must be what is written.
+    if sorted(out) != sorted(fragment_names(profile_dir)):
+        raise GenError(f"the fragments written ({', '.join(sorted(out))}) are not the fragments named "
+                       f"({', '.join(sorted(fragment_names(profile_dir)))})")
+    return out
+
+
+def fragment_names(profile_dir: Path) -> list[str]:
+    """The fragments `generate` writes for this unit, named without generating them (GEN-UNTRACK.12 a): every emitter's,
+    and the retained cases' when the unit holds a case. `generate` refuses any other set, so the two cannot part."""
+    return [*EMITTERS, *(["retained-cases.md"] if unit_cases(profile_dir) else [])]
 
 
 def main(argv: list[str]) -> int:

@@ -513,4 +513,56 @@ mod tests {
             "{TOOL} judges a corpus other than Git's index and the files `make sources` writes"
         );
     }
+
+    /// The Markdown pass, with the generation steps' list standing for one page only it names: that page is listed,
+    /// and one it names that is absent refuses by name. A page needs no generation step here.
+    const MARKDOWN_LISTED: &str = r#"import sys
+sys.path.insert(0, "scripts")
+import check_citation_quotes as Q
+page = sys.argv[1]
+Q._I.written = lambda root=None: {page: ("make generated", "scripts/regenerate_pages.py")}
+print("LISTED" if page in Q.markdown() else "SKIPPED")
+Q._I.written = lambda root=None: {page + ".absent.md": ("make generated", "scripts/regenerate_pages.py")}
+try:
+    Q.markdown()
+    print("ACCEPTED")
+except Q.Refusal as error:
+    print("REFUSED", error)
+"#;
+
+    /// The Markdown pass judges the pages the generation steps write beside Git's index (`GEN-UNTRACK.12` a): since
+    /// `.4` untracked them, a pass reading the index alone skipped 33 pages and still passed.
+    #[test]
+    fn the_markdown_pass_judges_what_the_generation_steps_write() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("the workspace root");
+        let t = crate::harness::scratch(root, "target/doctrine-selftest", "quotes-md")
+            .expect("a scratch directory");
+        let page = t.join("page.md");
+        std::fs::write(&page, "A page only the generation steps name.\n")
+            .expect("the fixture page");
+        let shown = page
+            .strip_prefix(root)
+            .expect("under the root")
+            .display()
+            .to_string();
+        let (rc, out) = combined(
+            Command::new("python3")
+                .args(["-B", "-c", MARKDOWN_LISTED, &shown])
+                .current_dir(root),
+        );
+        let _ = std::fs::remove_dir_all(&t);
+        assert_eq!(rc, 0, "{out}");
+        assert!(
+            out.starts_with("LISTED\n"),
+            "the pass skips a page only the steps name:\n{out}"
+        );
+        assert!(
+            out.contains(&format!(
+                "REFUSED 1 generated file(s) absent: ABSENT {shown}.absent.md: `make generated`"
+            )),
+            "an absent page is not refused by name:\n{out}"
+        );
+    }
 }

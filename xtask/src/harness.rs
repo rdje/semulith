@@ -1,8 +1,9 @@
 //! What the doctrine modules ported from bash share (`XTASK.6`): a scratch directory under `target/` in
 //! place of the scripts' `mktemp -d`, and a child's exit code with its combined output in place of their
 //! `out="$(… 2>&1)"; rc=$?`, the system `sort` for the scripts' locale-collated order, and the external
-//! hasher (`sha256sum`, else `shasum -a 256`) the scripts hashed with, and two of Python's string
-//! methods the ported inline scripts relied on — no new crate.
+//! hasher (`sha256sum`, else `shasum -a 256`) the scripts hashed with, two of Python's string
+//! methods the ported inline scripts relied on, and what a gate that lists Git's index must judge,
+//! the generated files included (`index_corpus`) — no new crate.
 
 use std::fs;
 use std::io::Write as _;
@@ -179,6 +180,44 @@ pub fn py_strip(text: &str) -> &str {
     text.trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c))
 }
 
+/// Every file a gate that lists Git's index must judge under `pathspecs`, relative to `root` (`GEN-UNTRACK.12` a): the
+/// index's, and the files the two documented generation steps write, as `scripts/index_corpus.py` lists them, matched
+/// as Git matches a pathspec. Generated files are never tracked, so a listing from the index alone stops judging each
+/// one the day it leaves the index, and still passes. `Err` holds one line per listed file that is absent, naming the
+/// step that writes it, or why a list cannot be read. `steps_only` leaves Git out, for a self-test's fixture tree that
+/// stubs the two steps: Git would list the enclosing repository's index there.
+pub fn index_corpus(
+    root: &Path,
+    pathspecs: &[&str],
+    steps_only: bool,
+) -> Result<Vec<String>, String> {
+    let mut command = Command::new("python3");
+    command.args(["-B", "scripts/index_corpus.py"]);
+    if steps_only {
+        command.arg("--steps-only");
+    }
+    let listed = command
+        .arg("--")
+        .args(pathspecs)
+        .current_dir(root)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("cannot run python3 scripts/index_corpus.py: {e}"))?;
+    if !listed.status.success() {
+        let reason = String::from_utf8_lossy(&listed.stderr);
+        return Err(reason
+            .lines()
+            .map(|line| line.strip_prefix("INDEX-CORPUS: ").unwrap_or(line))
+            .collect::<Vec<_>>()
+            .join("\n"));
+    }
+    Ok(String::from_utf8_lossy(&listed.stdout)
+        .lines()
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect())
+}
+
 /// The generated `.sexp` files `make sources` writes, relative to `root`, as `scripts/regenerate_sources.py --list` names
 /// them (`GEN-UNTRACK.6`, `.7`). They are ignored, so a corpus read from Git's index misses them, and the definition
 /// fragments and a board's manifest, hardware description and platform export are the only documents of their schemas.
@@ -239,4 +278,135 @@ pub fn sexp_corpus(root: &Path) -> Vec<String> {
     files.sort();
     files.dedup();
     files
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn workspace() -> &'static Path {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("the workspace root")
+    }
+
+    fn owned(paths: &[&str]) -> Result<Vec<String>, String> {
+        Ok(paths.iter().map(|p| (*p).to_owned()).collect())
+    }
+
+    /// The RED/GREEN controls of the listing every index reader shares (`GEN-UNTRACK.12` a), on a fixture tree whose
+    /// two steps are stubs: a file only a step lists is listed, under Git's pathspec rules; one that is absent is named
+    /// with the step that writes it; a step that is missing, fails or lists a directory is refused.
+    #[test]
+    fn the_index_corpus_lists_what_the_steps_write_and_names_what_is_absent() {
+        let t = scratch(workspace(), "target/doctrine-selftest", "indexcorpus")
+            .expect("a scratch directory");
+        let put = |path: &str, text: &str| {
+            let path = t.join(path);
+            fs::create_dir_all(path.parent().expect("a parent")).expect("a fixture directory");
+            fs::write(path, text).expect("a fixture file");
+        };
+        fs::create_dir_all(t.join("scripts")).expect("a fixture directory");
+        fs::copy(
+            workspace().join("scripts/index_corpus.py"),
+            t.join("scripts/index_corpus.py"),
+        )
+        .expect("the listing copied into the fixture");
+        put(
+            "scripts/regenerate_sources.py",
+            "print('profiles/q/encoding.sexp\\tpython3 -B scripts/gen_board.py')\nprint('profiles/q/map.md\\tx')\n",
+        );
+        put("scripts/regenerate_pages.py", "print('docs/page.md')\n");
+        for written in [
+            "profiles/q/encoding.sexp",
+            "profiles/q/map.md",
+            "docs/page.md",
+        ] {
+            put(written, "");
+        }
+        let list = |specs: &[&str]| index_corpus(&t, specs, true);
+        assert_eq!(
+            list(&["profiles/*/encoding.sexp"]),
+            owned(&["profiles/q/encoding.sexp"])
+        );
+        assert_eq!(
+            list(&["*.md"]),
+            owned(&["docs/page.md", "profiles/q/map.md"]),
+            "Git's `*` crosses `/`"
+        );
+        assert_eq!(
+            list(&["docs"]),
+            owned(&["docs/page.md"]),
+            "a pathspec without a wildcard names a directory"
+        );
+        assert_eq!(
+            list(&["*.MD"]),
+            owned(&[]),
+            "case counts, as in Git's matching"
+        );
+        fs::remove_file(t.join("profiles/q/encoding.sexp")).expect("the written file removed");
+        let absent =
+            list(&["profiles/*/encoding.sexp"]).expect_err("an absent written file is refused");
+        assert!(
+            absent.contains("ABSENT profiles/q/encoding.sexp: `make sources` writes it"),
+            "{absent}"
+        );
+        assert_eq!(
+            list(&["*.md"]).map(|v| v.len()),
+            Ok(2),
+            "an absent file no pathspec meets is not this reader's"
+        );
+        put("scripts/regenerate_pages.py", "print('docs/')\n");
+        let directory = list(&["*.md"]).expect_err("a step listing a directory is refused");
+        assert!(directory.contains("not a file"), "{directory}");
+        put("scripts/regenerate_pages.py", "import sys\nsys.exit(3)\n");
+        let failed = list(&["*.md"]).expect_err("a step that fails is refused");
+        assert!(failed.contains("--pages exited 3"), "{failed}");
+        fs::remove_file(t.join("scripts/regenerate_pages.py")).expect("the stub removed");
+        let missing = list(&["*.md"]).expect_err("a missing step is refused");
+        assert!(
+            missing.contains("regenerate_pages.py is missing"),
+            "{missing}"
+        );
+        let _ = fs::remove_dir_all(&t);
+    }
+
+    /// For each pathspec: the index's files `index_corpus.meets` keeps, against the files `git ls-files` lists.
+    const AGREE: &str = r#"import sys
+sys.path.insert(0, "scripts")
+import index_corpus as I
+every = I.indexed([])
+for spec in sys.argv[1:]:
+    mine, gits = [p for p in every if I.meets(p, [spec])], I.indexed([spec])
+    print(spec, len(gits), "agree" if mine == gits else f"DIFFER {sorted(set(mine) ^ set(gits))[:5]}")
+"#;
+
+    /// The listing selects files as Git selects them, for every pathspec an index reader passes it: over the index,
+    /// `index_corpus.meets` keeps exactly what `git ls-files -- <pathspec>` lists.
+    #[test]
+    fn the_index_corpus_matches_pathspecs_as_git_does() {
+        let specs = [
+            "*.md",
+            "*.sexp",
+            "profiles/*/encoding.sexp",
+            "definitions/**/*.sem.sexp",
+        ];
+        let done = Command::new("python3")
+            .args(["-B", "-c", AGREE])
+            .args(specs)
+            .current_dir(workspace())
+            .output()
+            .expect("python3 runs");
+        let out = String::from_utf8_lossy(&done.stdout);
+        assert!(
+            done.status.success(),
+            "{out}{}",
+            String::from_utf8_lossy(&done.stderr)
+        );
+        assert_eq!(
+            out.lines().filter(|l| l.ends_with(" agree")).count(),
+            specs.len(),
+            "{out}"
+        );
+    }
 }

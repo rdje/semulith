@@ -13,9 +13,9 @@ sentence under it. Both guests that exercise the fcsr carried the same locator. 
 was green: the locators resolved, and nothing read the quotes.
 
 WHAT IS JUDGED. Every string atom of every tracked `.sexp`, and of every `.sexp` `make sources`
-writes (comments are not atoms). Those are not tracked (GEN-UNTRACK.6 to .8), so the corpus adds
-`scripts/regenerate_sources.py --list` to Git's index, and refuses when one is absent: a corpus that
-skipped it would judge less and still pass. The owned guests' expectation records carry quotes their
+writes (comments are not atoms). Those are not tracked (GEN-UNTRACK.6 to .8), so the corpus adds what
+the generation steps list to Git's index (`scripts/index_corpus.py`), and refuses when one is absent:
+a corpus that skipped it would judge less and still pass. The owned guests' expectation records carry quotes their
 sources state only in comments, so the records are where those quotes are judged. A
 single-quoted phrase of six or more characters is JUDGED only when its attribution is
 decidable by one of four rules, tried in order:
@@ -39,9 +39,11 @@ of the cited artifact does hold the phrase, or that none does.
 ⚠️ HONEST LIMITS. It judges quotes, not paraphrase: an unquoted claim under a locator is still
 a reviewer's question. A source pinned as a declared non-snapshot artifact (`http_status 0` —
 a PDF) has no section structure here; quotes attributed to it are counted UNCHECKABLE by name.
-MARKDOWN (CITATION-ACCURACY.2). Live tracked `.md` documents join the corpus under the two shapes the
-census proved decidable — adjacency only: MD-R1, a quoted phrase immediately followed by a parenthesized
-locator (`"…" (RVI-F §20.1.2`); MD-R5, a possessive locator immediately before it (`RVI-F §20.1.4's "…"`).
+MARKDOWN (CITATION-ACCURACY.2). Live `.md` documents, tracked and generated alike (the pages `make
+generated` writes and a board's map, through the same list; GEN-UNTRACK.12 a), join the corpus under
+the two shapes the census proved decidable — adjacency only: MD-R1, a quoted phrase immediately
+followed by a parenthesized locator (`"…" (RVI-F §20.1.2`); MD-R5, a possessive locator immediately
+before it (`RVI-F §20.1.4's "…"`).
 A quoted phrase elsewhere in a paragraph that names a locator is COUNTED, never judged: measured, such
 paragraphs quote laboratory terms, acceptance wording and tool names beside the specification (61 of 61
 would have been false attributions). Code spans and fenced blocks are not quotations; history
@@ -52,6 +54,7 @@ Usage:
   check_citation_quotes.py                       judge the corpus: every tracked .sexp and every .sexp
                                                  `make sources` writes
   check_citation_quotes.py --corpus              print the corpus, one path per line; judge nothing
+  check_citation_quotes.py --markdown            print the judged .md documents, one path per line; judge nothing
   check_citation_quotes.py --pages DIR FILE…     judge FILEs (.sexp or .md) against synthetic pages DIR/<ID>.html
 Exit: 0 every judged quote occurs in its cited section; 1 a miss or an unresolved section;
       2 refused (the pinned pages are absent — a check that cannot judge never reports green).
@@ -61,13 +64,13 @@ from __future__ import annotations
 
 import html
 import re
-import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sexp as _sexp                                                    # noqa: E402
 import check_citations as _C                                            # noqa: E402
+import index_corpus as _I                                               # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -310,22 +313,27 @@ def corpus_pages() -> dict[str, Path | None]:
     return pages
 
 
+def listed(pathspec: str) -> list[str]:
+    """Git's index and the generation steps' files under one pathspec, relative to the root (`index_corpus.py`); a
+    listed file that is absent is refused by name, with the step that writes it."""
+    try:
+        return _I.files([pathspec], REPO)
+    except _I.Absent as error:
+        raise Refusal(f"{len(error.lines)} generated file(s) absent: {'; '.join(error.lines[:3])}"
+                      f"{'; …' if len(error.lines) > 3 else ''}") from error
+    except _I.Refused as error:
+        raise Refusal(f"the judged documents cannot be listed: {error}") from error
+
+
 def corpus() -> list[str]:
-    """The judged `.sexp` documents relative to the root: Git's index and the files the regeneration step writes."""
-    def run(*argv: str) -> str:
-        done = subprocess.run(argv, cwd=REPO, capture_output=True, text=True)
-        if done.returncode != 0:
-            raise Refusal(f"{' '.join(argv[-2:])} exited {done.returncode}: {done.stderr.strip()[:300]}")
-        return done.stdout
-    tracked = run("git", "ls-files", "*.sexp").split()
-    written = [path for path in (line.split("\t", 1)[0] for line in
-               run(sys.executable, "-B", str(REPO / "scripts/regenerate_sources.py"), "--list").splitlines())
-               if path.endswith(".sexp")]
-    absent = [path for path in written if not (REPO / path).is_file()]
-    if absent:
-        raise Refusal(f"{len(absent)} generated .sexp file(s) absent ({', '.join(absent[:3])}"
-                      f"{', …' if len(absent) > 3 else ''}); write them first: make sources")
-    return sorted(set(tracked) | set(written))
+    """The judged `.sexp` documents relative to the root: Git's index and the files the generation steps write."""
+    return listed("*.sexp")
+
+
+def markdown() -> list[str]:
+    """The judged `.md` documents relative to the root: Git's index and the pages the generation steps write, less the
+    history."""
+    return [d for d in listed("*.md") if not d.startswith(MD_HISTORY)]
 
 
 def main(argv: list[str]) -> int:
@@ -344,15 +352,17 @@ def main(argv: list[str]) -> int:
         if argv == ["--corpus"]:
             print("\n".join(corpus()))
             return 0
+        if argv == ["--markdown"]:
+            print("\n".join(markdown()))
+            return 0
         if argv:
             print(__doc__, file=sys.stderr)
             return 2
         tracked = corpus()
-        docs = subprocess.run(["git", "ls-files", "*.md"], cwd=REPO, check=True,
-                              capture_output=True, text=True).stdout.split()
+        docs = markdown()
         pages = corpus_pages()
         rel = lambda f: f.relative_to(REPO).as_posix()  # noqa: E731
-        rc_md = judge_markdown([REPO / d for d in docs if not d.startswith(MD_HISTORY)], pages, rel)
+        rc_md = judge_markdown([REPO / d for d in docs], pages, rel)
         return max(judge([REPO / t for t in tracked], pages, rel), rc_md)
     except (Refusal, _C.CitationError, _sexp.SexpError, KeyError, OSError) as exc:
         print(f"CITATION-QUOTES: REFUSED — {exc}", file=sys.stderr)

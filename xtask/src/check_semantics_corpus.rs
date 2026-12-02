@@ -5,7 +5,9 @@
 //! against it (`scripts/check_semantics.py`, the pinned judge, spawned as the driver spawned it), every unit's composed
 //! fragments refine without a silent redefinition (`check_semantics.compose`, run through `python3 -` as the inline
 //! Python called it), and the citations arm judges the tracked corpus when the pinned pages are present or names its
-//! skip. The encoding documents are read through the harness's own reader (`sexp.rs`, equal to the pinned
+//! skip. A board's encoding is generated, so not tracked: the documents are Git's index and the files the generation
+//! steps write (`harness::index_corpus`, `GEN-UNTRACK.12` a), and one that is absent is refused by name. The encoding
+//! documents are read through the harness's own reader (`sexp.rs`, equal to the pinned
 //! `scripts/sexp.py`); the controls write the script's synthetic fragments, semantics and unit. Each self-test arm is
 //! one `tally.arm(` call, the idiom the `DERIVED-COUNTS` arm total counts.
 
@@ -14,7 +16,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
-use crate::harness::{py_splitlines, py_strip, scratch};
+use crate::harness::{index_corpus, py_splitlines, py_strip, scratch};
 use crate::sexp::{self, Sexp};
 
 /// `SEM.compose(present)` with its stdout captured, as the inline Python ran it.
@@ -47,6 +49,8 @@ except (CIT.CitationError, _sexp.SexpError, KeyError, OSError) as exc:
 enum Mode {
     Git,
     Fs,
+    /// The generation steps' list alone (`index_corpus --steps-only`): the self-test's fixture tree is no repository.
+    Steps,
 }
 
 struct Verdict {
@@ -104,19 +108,10 @@ fn python_script(repo: &Path, script: &str, args: &[&str]) -> (i32, String, Stri
     }
 }
 
-fn tracked(root: &Path, glob: &str) -> Vec<PathBuf> {
-    Command::new("git")
-        .args(["ls-files", "--", glob])
-        .current_dir(root)
-        .output()
-        .map(|o| {
-            py_splitlines(&String::from_utf8_lossy(&o.stdout))
-                .into_iter()
-                .filter(|l| !py_strip(l).is_empty())
-                .map(|l| root.join(l))
-                .collect()
-        })
-        .unwrap_or_default()
+/// Git's index and the generation steps' files under `pathspec`, in byte order (`harness::index_corpus`).
+fn listed(root: &Path, pathspec: &str, mode: Mode) -> Result<Vec<PathBuf>, String> {
+    index_corpus(root, &[pathspec], mode == Mode::Steps)
+        .map(|files| files.iter().map(|f| root.join(f)).collect())
 }
 
 fn walk_sem(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -153,10 +148,19 @@ fn shown(value: &Sexp) -> String {
 /// The inline Python, line for line.
 fn check_corpus(repo: &Path, root: &Path, mode: Mode) -> Verdict {
     let (mut sem_files, mut unit_docs) = match mode {
-        Mode::Git => (
-            tracked(root, "definitions/**/*.sem.sexp"),
-            tracked(root, "profiles/*/encoding.sexp"),
-        ),
+        Mode::Git | Mode::Steps => match (
+            listed(root, "definitions/**/*.sem.sexp", mode),
+            listed(root, "profiles/*/encoding.sexp", mode),
+        ) {
+            (Ok(sems), Ok(units)) => (sems, units),
+            (Err(reason), _) | (_, Err(reason)) => {
+                let mut lines =
+                    vec!["SEMANTICS: REFUSED — the corpus cannot be listed:".to_owned()];
+                lines.extend(reason.lines().map(str::to_owned));
+                lines.push("__CHECKED__ 0".to_owned());
+                return Verdict { rc: 2, lines };
+            }
+        },
         Mode::Fs => {
             let mut sems = Vec::new();
             walk_sem(&root.join("definitions"), &mut sems);
@@ -175,7 +179,7 @@ fn check_corpus(repo: &Path, root: &Path, mode: Mode) -> Verdict {
         }
     };
     if mode == Mode::Git {
-        // `tracked` keeps git's order, as the Python did.
+        // `listed` keeps byte order, as git's listing did for the Python.
         let _ = (&mut sem_files, &mut unit_docs);
     }
     let mut out: Vec<String> = Vec::new();
@@ -336,6 +340,8 @@ fn check_corpus(repo: &Path, root: &Path, mode: Mode) -> Verdict {
 struct Tally<'a> {
     repo: &'a Path,
     root: &'a Path,
+    /// How the arm lists the fixture's documents.
+    mode: Mode,
     pass: u32,
     fail: u32,
     verbose: bool,
@@ -353,7 +359,7 @@ impl Tally<'_> {
     }
     /// One arm: judging the fixture tree must give `expected` and contain `want`.
     fn arm(&mut self, name: &str, expected: i32, want: &str) {
-        let verdict = check_corpus(self.repo, self.root, Mode::Fs);
+        let verdict = check_corpus(self.repo, self.root, self.mode);
         let out = verdict.text();
         if verdict.rc != expected {
             self.fail += 1;
@@ -416,6 +422,7 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
     let mut tally = Tally {
         repo,
         root: &t,
+        mode: Mode::Fs,
         pass: 0,
         fail: 0,
         verbose,
@@ -509,6 +516,43 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         "GREEN the citation arm names its skip when the cache is absent",
         0,
         "NAMED SKIP",
+    );
+    // A board's encoding is generated (`GEN-UNTRACK.12` a): a unit only the generation steps list is judged, and one
+    // they list that is absent is refused by name. The fixture stubs the two steps beside the real listing; the
+    // semantics document is listed too, as the listing admits no fixture without one.
+    let _ = fs::create_dir_all(t.join("scripts"));
+    let _ = fs::copy(
+        repo.join("scripts/index_corpus.py"),
+        t.join("scripts/index_corpus.py"),
+    );
+    write(
+        &t.join("scripts/regenerate_sources.py"),
+        "print('definitions/riscv/t.sem.sexp\\tx')\nprint('profiles/g/encoding.sexp\\tpython3 -B scripts/gen_board.py')\n",
+    );
+    write(&t.join("scripts/regenerate_pages.py"), "");
+    write(
+        &t.join("definitions/riscv/u.sexp"),
+        "(fragment (id \"riscv/u\") (kind isa-extension) (requires \"riscv/t\"))\n",
+    );
+    write(
+        &t.join("definitions/riscv/u.sem.sexp"),
+        &format!("(semantics (fragment \"riscv/u\") (xlen 64)\n{RULE2}\n)\n"),
+    );
+    write(
+        &t.join("profiles/g/encoding.sexp"),
+        "(encoding (profile \"g\") (ilen 32)\n  (compose (base \"riscv/t\") (extensions \"riscv/u\"))\n  (fragment-root \"definitions\"))\n",
+    );
+    tally.mode = Mode::Steps;
+    tally.arm(
+        "RED   a unit only the generation steps list is judged",
+        1,
+        "REFINEMENT profiles/g/encoding.sexp",
+    );
+    let _ = fs::remove_file(t.join("profiles/g/encoding.sexp"));
+    tally.arm(
+        "RED   a unit the generation steps list, absent, is refused by name",
+        2,
+        "ABSENT profiles/g/encoding.sexp: `make sources` writes it",
     );
     let _ = fs::remove_dir_all(&t);
     if verbose {

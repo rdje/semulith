@@ -100,6 +100,9 @@
 //! - `cargo xtask check-generated-untracked [--self-test]` is the `GENERATED-UNTRACKED` doctrine (`GEN-UNTRACK.2`,
 //!   `check_generated_untracked.rs`): no generated artifact is tracked; what still is, is owned in a ledger that only
 //!   shrinks; born here, with `scripts/check_generated_untracked.sh` as the shim the doctrine slot registers.
+//! - `cargo xtask check-spine-pages [--self-test]` is the `SPINE-PAGES` doctrine (`GEN-UNTRACK.12` a,
+//!   `check_spine_pages.rs`): the spine's two Markdown checks, unmodified, judge the pages the generation steps write
+//!   through a scratch index that lists only them; born here, with `scripts/check_spine_pages.sh` as the shim.
 //! - `cargo xtask check-source-format [--self-test]` is the `SOURCE-FORMAT` doctrine (`XTASK.6` slice `6ag`,
 //!   `check_source_format.rs`): every source of truth under the four families judged an S-expression the harness's own
 //!   reader parses; `scripts/check_source_format.sh` is its shim.
@@ -200,6 +203,7 @@ mod check_scope_coverage;
 mod check_seam_integrity;
 mod check_semantics_corpus;
 mod check_source_format;
+mod check_spine_pages;
 mod check_state_gen;
 mod check_task_history;
 mod check_toolchain_pin;
@@ -331,12 +335,14 @@ const NATIVE: &[&str] = &[
     "check-seam-integrity",
     "check-toolchain-pin",
     "check-generated-untracked",
+    "check-spine-pages",
 ];
 
 /// The scripts ported to a native subcommand, each kept as a shim that runs only that subcommand. Read by
 /// the shim test only: dispatch needs the native names alone.
 #[cfg(test)]
 const PORTED: &[(&str, &str)] = &[
+    ("check-spine-pages", "scripts/check_spine_pages.sh"),
     (
         "check-generated-untracked",
         "scripts/check_generated_untracked.sh",
@@ -458,6 +464,7 @@ fn main() -> ExitCode {
             "check-artifact-cleanup" => check_artifact_cleanup::run(&root, &args[1..]),
             "check-toolchain-pin" => check_toolchain_pin::run(&root, &args[1..]),
             "check-generated-untracked" => check_generated_untracked::run(&root, &args[1..]),
+            "check-spine-pages" => check_spine_pages::run(&root, &args[1..]),
             "check-source-format" => check_source_format::run(&root, &args[1..]),
             "check-semantics-corpus" => check_semantics_corpus::run(&root, &args[1..]),
             "check-upstream-index" => check_upstream_index::run(&root, &args[1..]),

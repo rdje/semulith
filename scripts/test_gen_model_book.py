@@ -93,6 +93,19 @@ class RetainedCases(unittest.TestCase):
         with patch.object(G, "REPO", self.root.parent):
             self.assertIsNone(G.emit_cases(self.unit))
 
+    def test_the_fragments_named_are_the_ones_written(self):
+        """GEN-UNTRACK.12 a: index_corpus.py lists a unit's pages by these names, without generating them."""
+        other = self.root / "profiles" / "sifive-uart-lab-v0"
+        for unit in (self.unit, other):
+            self.assertEqual(sorted(G.fragment_names(unit)), sorted(G.generate(unit)))
+        self.assertIn("retained-cases.md", G.fragment_names(self.unit))
+        self.assertNotIn("retained-cases.md", G.fragment_names(other))
+
+    def test_a_fragment_written_but_not_named_refuses(self):
+        with patch.object(G, "fragment_names", return_value=list(G.EMITTERS)):
+            with self.assertRaisesRegex(G.GenError, "are not the fragments named"):
+                G.generate(self.unit)
+
     def test_a_case_that_cannot_be_read_refuses(self):
         with patch.object(G.K, "read_case", side_effect=G.K.CaseError("no declaration")):
             with self.assertRaisesRegex(G.GenError, "the retained cases cannot be read: no declaration"):

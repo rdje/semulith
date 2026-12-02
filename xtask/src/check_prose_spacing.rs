@@ -6,13 +6,16 @@
 //! target, an HTML tag, a URL and a path are not prose. An identifier that really does end in a number is named in
 //! `doctrine/prose_identifiers.txt`, so reviewing an exception means reading one short file.
 //!
+//! The documents are Git's index and the pages the generation steps write, which are not tracked
+//! (`harness::index_corpus`, `GEN-UNTRACK.12` a), under the book's roots; one that is absent is refused by name.
+//!
 //! HONEST LIMIT: it judges the spacing around numbers and nothing else; it says nothing about whether a number is right.
 
 use std::fs;
 use std::path::Path;
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 
-use crate::harness::combined;
+use crate::harness::{index_corpus, scratch};
 
 const IDENTIFIERS: &str = "doctrine/prose_identifiers.txt";
 const ROOTS: [&str; 10] = [
@@ -206,6 +209,17 @@ struct Tally {
 }
 
 impl Tally {
+    /// One arm over the documents' listing: `passed`, or a miss with what was found.
+    fn score(&mut self, name: &str, passed: bool, found: &str) {
+        if passed {
+            self.pass += 1;
+        } else {
+            self.fail += 1;
+            if self.verbose {
+                eprintln!("PROSE-SPACING self-test MISS: {name}: found {found}");
+            }
+        }
+    }
     /// One arm: judging `text` finds exactly `want`.
     fn arm(&mut self, name: &str, text: &str, want: &[&str]) {
         let identifiers = Identifiers::parse("rv#\nsha#\nARM64\nFE00FF\n");
@@ -224,7 +238,7 @@ impl Tally {
     }
 }
 
-fn self_test(verbose: bool) -> bool {
+fn self_test(repo: &Path, verbose: bool) -> bool {
     let mut tally = Tally {
         pass: 0,
         fail: 0,
@@ -298,30 +312,62 @@ fn self_test(verbose: bool) -> bool {
     tally.arm("GREEN a hexadecimal value", "the word 0xdeadbeef", &[]);
     tally.arm("GREEN an ordinal and a unit", "the 3rd of 64KiB", &[]);
     tally.arm("GREEN a section locator", "§2.1.1.8 and x5, x86-64", &[]);
+    // The pages are generated (`GEN-UNTRACK.12` a): one only the generation steps list is judged, and one they list
+    // that is absent is refused by name. The fixture stubs the two steps beside the real listing.
+    let (judged, absent) = match scratch(repo, "target/doctrine-selftest", "prosespacing") {
+        Ok(t) => {
+            let page = t.join("docs/book/src/page.md");
+            let _ = fs::create_dir_all(t.join("scripts"));
+            let _ = fs::create_dir_all(t.join("doctrine"));
+            let _ = fs::create_dir_all(page.parent().unwrap_or(&t));
+            let _ = fs::copy(
+                repo.join("scripts/index_corpus.py"),
+                t.join("scripts/index_corpus.py"),
+            );
+            let _ = fs::write(t.join("scripts/regenerate_sources.py"), "");
+            let _ = fs::write(
+                t.join("scripts/regenerate_pages.py"),
+                "print('docs/book/src/page.md')\n",
+            );
+            let _ = fs::write(t.join(IDENTIFIERS), "");
+            let _ = fs::write(&page, "All114effective checks are realized.\n");
+            let judged = judge(&t, true);
+            let _ = fs::remove_file(&page);
+            let absent = judge(&t, true);
+            let _ = fs::remove_dir_all(&t);
+            (judged, absent)
+        }
+        Err(e) => (Err(e.to_string()), Err(e.to_string())),
+    };
+    tally.score(
+        "RED   a page only the generation steps list is judged",
+        matches!(&judged, Ok((1, breaches)) if breaches == &["docs/book/src/page.md:1: All114effective"]),
+        &format!("{judged:?}"),
+    );
+    tally.score(
+        "RED   a page the generation steps list, absent, is refused by name",
+        matches!(&absent, Err(reason) if reason.contains("ABSENT docs/book/src/page.md: `make generated` writes it")),
+        &format!("{absent:?}"),
+    );
     let (pass, fail) = (tally.pass, tally.fail);
     println!("PROSE-SPACING --self-test: {pass} pass / {fail} fail");
     fail == 0
 }
 
-fn real(repo: &Path) -> Result<(usize, Vec<String>), String> {
+/// Every document under the roots, Git's index and the generated pages (`steps_only`: the steps' alone, for the
+/// self-test's fixture), judged: how many, and each lost space as `path:line: token`.
+fn judge(root: &Path, steps_only: bool) -> Result<(usize, Vec<String>), String> {
     let identifiers =
-        fs::read_to_string(repo.join(IDENTIFIERS)).map_err(|e| format!("{IDENTIFIERS}: {e}"))?;
+        fs::read_to_string(root.join(IDENTIFIERS)).map_err(|e| format!("{IDENTIFIERS}: {e}"))?;
     let identifiers = Identifiers::parse(&identifiers);
-    let (rc, listed) = combined(
-        Command::new("git")
-            .args(["ls-files", "*.md"])
-            .current_dir(repo),
-    );
-    if rc != 0 {
-        return Err(format!("git ls-files rc={rc}"));
-    }
+    let listed = index_corpus(root, &["*.md"], steps_only)?;
     let (mut judged, mut breaches) = (0, Vec::new());
     for path in listed
-        .lines()
+        .iter()
         .filter(|p| ROOTS.iter().any(|r| p.starts_with(r)))
     {
         judged += 1;
-        let text = fs::read_to_string(repo.join(path)).map_err(|e| format!("{path}: {e}"))?;
+        let text = fs::read_to_string(root.join(path)).map_err(|e| format!("{path}: {e}"))?;
         for (line, token) in findings(&text, &identifiers) {
             breaches.push(format!("{path}:{line}: {token}"));
         }
@@ -332,14 +378,14 @@ fn real(repo: &Path) -> Result<(usize, Vec<String>), String> {
 /// `cargo xtask check-prose-spacing [--self-test]`: 0 clean, 1 a lost space, 2 refused.
 pub fn run(repo: &Path, args: &[String]) -> ExitCode {
     let verbose = args.iter().any(|a| a == "--self-test");
-    if !self_test(verbose) {
+    if !self_test(repo, verbose) {
         eprintln!("PROSE-SPACING: REFUSED: the self-test no longer discriminates");
         return ExitCode::from(2);
     }
     if verbose {
         return ExitCode::SUCCESS;
     }
-    match real(repo) {
+    match judge(repo, false) {
         Err(reason) => {
             eprintln!("PROSE-SPACING: REFUSED: {reason}");
             ExitCode::from(2)
