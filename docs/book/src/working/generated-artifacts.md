@@ -49,6 +49,10 @@ The ledger only shrinks. A new row is refused, and so is a count that rises or a
 nothing. Until its class is repaired, a tracked output stays in sync with its generator, because
 its drift gate requires it. No new generated path lands meanwhile.
 
+Since `.8` c (`SEMULITH-GU-0052`, 2026-12-02) the ledger is empty: no declared generated path is
+tracked. It stays, empty, until the tree closes, so a class found later is untracked in the commit
+that declares it.
+
 ## The check
 
 `GENERATED-UNTRACKED` holds all of this at every commit, through the pre-commit hook, and in CI,
@@ -714,8 +718,8 @@ campaign, the hosted matrix and the local portability legs of both units, and th
 verdicts, digests, host and tool identities and the command that re-runs it, and none copies output. What they summarise
 is untracked already: the suite clone, the reference binaries, the stores' traces, and the hosted run's logs, which the
 service drops after a time. Nothing tracked replays them, so the record is what stays. These are the concise outcomes
-the rule asks the repository to keep, as each case's `outcome.sexp` is, and they stay tracked; `.8` c removes their
-ignore patterns and ledger rows (`decision_run-records-are-the-tracked-outcomes.md`).
+the rule asks the repository to keep, as each case's `outcome.sexp` is, and they stay tracked. Since `.8` c no ignore
+pattern declares them and no ledger row owns them (`decision_run-records-are-the-tracked-outcomes.md`).
 
 The rest are outputs. The three objects beside the selections are the pinned compiler's output from a tracked source,
 each pinned by digest in the ABI selection's record; `.8` b rebuilds them where that compiler is present and reads

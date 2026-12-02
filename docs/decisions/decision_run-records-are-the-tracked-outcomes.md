@@ -66,3 +66,10 @@ other fact is, and the credit reads `unavailable` with its sources checked. `scr
 such a selection as it credits a case whose captures are absent; it had credited a selection only when `current`. A
 present object that differs still lapses the credit. On this host the rebuild is byte for byte the tracked objects. Last
 comes `.8` c: the records' patterns and ledger rows go.
+
+## Outcome: the records are tracked outcomes (2026-12-02, `GEN-UNTRACK.8` c)
+
+`SEMULITH-GU-0052` removed the five ignore patterns that had declared the eleven records generated, and their five
+ledger rows. With `.gitignore` as it was, `git ls-files -ci` listed the 11; without the patterns it lists 0, and no
+other rule meets them. GENERATED-UNTRACKED reads 0 generated paths still tracked, in 0 ledger rows: the repair debt the
+rule of 2026-11-18 found is paid. No one overruled the choice before it landed.

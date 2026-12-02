@@ -128,10 +128,8 @@ __pycache__/
 /profiles/rv64gc-lab-v0/guests/mm-csr-ro-write.expected.sexp
 /profiles/rv64gc-lab-v0/guests/prio-sv39.expected.sexp
 /profiles/rv64gc-lab-v0/guests/env-irq-sources.expected.sexp
-# Run receipts and records (GEN-UNTRACK.8)
-/profiles/*/act4.sexp
-/profiles/*/workload.sexp
-/profiles/*/hosted-matrix.sexp
-/profiles/*/portability.sexp
-/profiles/*/selections/*.selection.sexp
+# REQ-D-ABI's compiled objects (GEN-UNTRACK.8 b): scripts/selections.py --regenerate rebuilds them, each bound by the
+# digest SEL-ABI's record pins. The run and measurement records beside them (act4, workload, hosted-matrix, portability,
+# the selection records) are tracked outcomes, not outputs: GEN-UNTRACK.8 c,
+# docs/decisions/decision_run-records-are-the-tracked-outcomes.md.
 /profiles/*/selections/*.o
