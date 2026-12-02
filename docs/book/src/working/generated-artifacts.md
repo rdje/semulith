@@ -762,6 +762,16 @@ python3 -B scripts/selections.py --profile rv64gc-lab-v0 --requirement REQ-D-ABI
 SELECTIONS: 3 object(s) written, 0 already current; each equals its pin
 ```
 
+## Fixtures that copy generated files
+
+`GEN-UNTRACK.9`'s brief measured the self-test fixtures. Of the 364 tracked files under `scripts/fixtures/`, 60 are byte
+copies of a generated file and 4 are golden snapshots, a generator's output that its own test compares with. The other
+300 are frozen copies of tracked sources or authored inputs. A frozen copy exists so that a change to the live file
+fails by name instead of moving the test. A pin keeps that without the bytes: each copy becomes a row of a tracked
+manifest, and a step writes it from its live file only while the digest matches. Each snapshot becomes its expected
+digest. One copy is of a capture, which no clone holds, and its probe reads only its keys, so an authored list of those
+keys replaces it.
+
 ## Gates that read Git's index
 
 A gate that lists its files from Git's index stops seeing a file once the file is untracked. Its count drops, and it
