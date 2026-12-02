@@ -62,7 +62,7 @@ scripts/probe_artifact_cleanup.py	elif 'ls-files' in args:sys.stdout.buffer.writ
 scripts/probe_artifact_cleanup.py	elif 'ls-tree' in args:sys.stdout.buffer.write((root/'fixture-head').read_bytes())	fixture	—	—	a fake Git in a probe
 scripts/probe_div_capture_inputs.py	listing = git("ls-tree", "-r", "-l", tree).decode().splitlines()	history	—	—	ls-tree of a tree
 scripts/probe_doctrine_skip.sh	[ -z "$(git ls-files profiles/u/generated.sexp)" ] || { echo "probe_doctrine_skip: the generated file is indexed" >&2; exit 2; }	excluded	—	—	the probe's guard: the scratch repository's generated file is not indexed (.12 b)
-scripts/probe_gc_parcel_guest.py	['git', 'ls-files', '-z', '--', 'scripts', 'schema'], cwd=REPO).decode().split('\0')	none	scripts schema	—	the parcel guest's script and schema inputs
+scripts/probe_gc_parcel_guest.py	# not tracked (GEN-UNTRACK.9 a): `git ls-files` alone would leave the frozen tree without them.	text	—	—	comment: the cold probe now lists through index_corpus (.9 a)
 scripts/probe_ledger_independence.sh	done < <(git ls-files)	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
 scripts/probe_legacy_artifact_cleanup.py	if command == ["git", "ls-files", "-z"]: return b""	fixture	—	—	a fake Git in a probe
 scripts/probe_task_history_preservation.py	if arguments[0] in {'ls-tree', 'ls-files'}:	fixture	—	—	a fake Git in a probe
@@ -142,7 +142,7 @@ xtask/src/index_readers.rs	/// Whether a line reads Git's index, as the census's
 xtask/src/index_readers.rs	/// `'grep'`, `git grep` or `cat-file`, or it shows a path from the index (`shows_a_path`).	text	—	—	the scan's own pattern, messages and controls (.12 b)
 xtask/src/index_readers.rs	"ls-files", "ls-tree", "\"grep\"", "'grep'", "git grep", "cat-file",	text	—	—	the scan's own pattern, messages and controls (.12 b)
 xtask/src/index_readers.rs	/// backtracking: `git show ":$f"`, `"show", &format!(":{LEDGER}")`, `'show', ':receipt.md'`. Each optional part is	text	—	—	the scan's own pattern, messages and controls (.12 b)
-xtask/src/index_readers.rs	.args(["ls-files", "-z", "--"])	none	scripts xtask/src .githooks .github knowledge-map/scripts Makefile	—	the scanned code files: code is never generated (.12 b)
+xtask/src/index_readers.rs	.args(["ls-files", "-z", "--"])	excluded	—	—	the scan lists code: it drops data files (.sexp .md .txt), and every generated file a step names under these roots is data (the fixture copies, GEN-UNTRACK.9 a)
 xtask/src/index_readers.rs	.expect("git ls-files runs");	text	—	—	the scan's own pattern, messages and controls (.12 b)
 xtask/src/index_readers.rs	"git ls-files under the roots failed"	text	—	—	the scan's own pattern, messages and controls (.12 b)
 xtask/src/index_readers.rs	r#"git ls-files '*.md'"#,	text	—	—	the scan's own pattern, messages and controls (.12 b)

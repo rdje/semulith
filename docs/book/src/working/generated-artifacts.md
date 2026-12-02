@@ -772,6 +772,12 @@ manifest, and a step writes it from its live file only while the digest matches.
 digest. One copy is of a capture, which no clone holds, and its probe reads only its keys, so an authored list of those
 keys replaces it.
 
+Slice a did this for the 13 copies of the definition fragments in DEF-GEN's and EXERCISE-COVERAGE's trees.
+`scripts/fixtures/generated-copies.tsv` pins each one, and `scripts/write_fixture_copies.py`, the last stage of `make
+sources`, writes it from its live file. A pin that no longer holds stops the step and names the row. The index-readers
+ledger caught what the change would have broken: GUEST-GEN's cold probe copied those fixtures into its cold tree from
+Git's index, and now lists through `index_corpus`.
+
 ## Gates that read Git's index
 
 A gate that lists its files from Git's index stops seeing a file once the file is untracked. Its count drops, and it

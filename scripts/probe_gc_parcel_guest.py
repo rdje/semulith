@@ -172,9 +172,13 @@ def check_cold():
     parent.mkdir(parents=True, exist_ok=True)
     frozen = ('scripts/fixtures/def-gen/definitions/', 'scripts/fixtures/def-gen/profiles/rv64gc-lab-v0/',
               'scripts/fixtures/guest-gen/parcel-legacy/', 'schema/')
-    paths = [name for name in subprocess.check_output(
-        ['git', 'ls-files', '-z', '--', 'scripts', 'schema'], cwd=REPO).decode().split('\0')
-        if name.startswith(frozen) or (name.startswith('scripts/') and name.count('/') == 1)]
+    # Git's index and the files the generation steps write, among them the fixtures that copy generated files, which are
+    # not tracked (GEN-UNTRACK.9 a): `git ls-files` alone would leave the frozen tree without them.
+    if str(REPO / 'scripts') not in sys.path:
+        sys.path.insert(0, str(REPO / 'scripts'))
+    import index_corpus
+    paths = [name for name in index_corpus.files(['scripts', 'schema'], REPO)
+             if name.startswith(frozen) or (name.startswith('scripts/') and name.count('/') == 1)]
     with tempfile.TemporaryDirectory(prefix='gc-parcel-cold-', dir=parent) as td:
         root = Path(td)
         for name in paths:

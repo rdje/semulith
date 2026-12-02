@@ -133,3 +133,18 @@ __pycache__/
 # the selection records) are tracked outcomes, not outputs: GEN-UNTRACK.8 c,
 # docs/decisions/decision_run-records-are-the-tracked-outcomes.md.
 /profiles/*/selections/*.o
+# Self-test fixtures that copy generated files (GEN-UNTRACK.9): scripts/write_fixture_copies.py, the last stage of
+# `make sources`, writes each from its live file while it holds its pin in scripts/fixtures/generated-copies.tsv.
+/scripts/fixtures/def-gen/definitions/riscv/a.sexp
+/scripts/fixtures/def-gen/definitions/riscv/c.sexp
+/scripts/fixtures/def-gen/definitions/riscv/d.sexp
+/scripts/fixtures/def-gen/definitions/riscv/f.sexp
+/scripts/fixtures/def-gen/definitions/riscv/m.sexp
+/scripts/fixtures/def-gen/definitions/riscv/rv64i.sexp
+/scripts/fixtures/def-gen/definitions/riscv/system.sexp
+/scripts/fixtures/def-gen/definitions/riscv/zicntr.sexp
+/scripts/fixtures/def-gen/definitions/riscv/zicsr.sexp
+/scripts/fixtures/def-gen/definitions/riscv/zifencei.sexp
+/scripts/fixtures/exercise-coverage/definitions/riscv/rv64i.sexp
+/scripts/fixtures/exercise-coverage/definitions/riscv/zicntr.sexp
+/scripts/fixtures/exercise-coverage/definitions/riscv/zicsr.sexp

@@ -1,0 +1,19 @@
+# scripts/fixtures/generated-copies.tsv — self-test fixtures that copy generated files (GEN-UNTRACK.9).
+# DATA ONLY. One row per fixture: its path, the live generated file it copies, and the sha256 of the bytes that
+# were reviewed. scripts/write_fixture_copies.py, the last stage of `make sources`, writes each fixture from its live
+# file only while the live digest equals the pin, and refuses by name otherwise: review the change in the
+# self-test's terms, then re-pin. The fixtures are generated, so `.gitignore` declares each path and none is tracked.
+#fixture	live	sha256
+scripts/fixtures/def-gen/definitions/riscv/a.sexp	definitions/riscv/a.sexp	f5e99591cadc1500bbc8333c95cd0c4548aae0d7aa007dfb9fd6bdfeb56ebe1b
+scripts/fixtures/def-gen/definitions/riscv/c.sexp	definitions/riscv/c.sexp	eb9bf4ff15e699f345f68f05934fd8dc14c5f67b06b84f0c4254562f02c50223
+scripts/fixtures/def-gen/definitions/riscv/d.sexp	definitions/riscv/d.sexp	c0cdc058273c25ac636adb33761aac51956a534c161f17db51e5b34ebe6f0dc0
+scripts/fixtures/def-gen/definitions/riscv/f.sexp	definitions/riscv/f.sexp	4d3232c6f9c9298c6814fce8c4865ae103a46f4308b7649d7b4a71be02c28a9a
+scripts/fixtures/def-gen/definitions/riscv/m.sexp	definitions/riscv/m.sexp	0f48d4348b850b5fcfd296b220409a2a711d8b13075fdea9059b33d67544a386
+scripts/fixtures/def-gen/definitions/riscv/rv64i.sexp	definitions/riscv/rv64i.sexp	f45071eef9894463259482191cc464fa79df59af04b16e5c10f6c3a7342e0278
+scripts/fixtures/def-gen/definitions/riscv/system.sexp	definitions/riscv/system.sexp	c89d687d7a52c8e1cb19e8d87633c0f3bc70a7e7819f3ba8e2c3e895f20518e9
+scripts/fixtures/def-gen/definitions/riscv/zicntr.sexp	definitions/riscv/zicntr.sexp	f0c483e24e2515c12f32d2a95ac55be3a663e2c7ca355cc804890a2f2c3bc675
+scripts/fixtures/def-gen/definitions/riscv/zicsr.sexp	definitions/riscv/zicsr.sexp	f2cd1ab3c64e343a6456b2ce81f506e097d1e25de523522f2577dc377b6e78e2
+scripts/fixtures/def-gen/definitions/riscv/zifencei.sexp	definitions/riscv/zifencei.sexp	7e3c6eebb4cffe383504979c83098cd2807bf90ee23c254ab4f94cad139a5003
+scripts/fixtures/exercise-coverage/definitions/riscv/rv64i.sexp	definitions/riscv/rv64i.sexp	f45071eef9894463259482191cc464fa79df59af04b16e5c10f6c3a7342e0278
+scripts/fixtures/exercise-coverage/definitions/riscv/zicntr.sexp	definitions/riscv/zicntr.sexp	f0c483e24e2515c12f32d2a95ac55be3a663e2c7ca355cc804890a2f2c3bc675
+scripts/fixtures/exercise-coverage/definitions/riscv/zicsr.sexp	definitions/riscv/zicsr.sexp	f2cd1ab3c64e343a6456b2ce81f506e097d1e25de523522f2577dc377b6e78e2

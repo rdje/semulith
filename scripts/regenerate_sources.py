@@ -37,6 +37,10 @@ Both generators write the board's path into what they emit, so each reads the bo
 directory moves into scratch. gen_platform.py reads one of gen_board.py's outputs from that directory, the composed
 obligations, so it runs in a second stage after the boards' artifacts are installed.
 
+Last, the self-test fixtures that copy generated files (GEN-UNTRACK.9): scripts/write_fixture_copies.py writes each row of
+scripts/fixtures/generated-copies.tsv from its live file, which an earlier stage wrote, only while the live digest equals
+the row's pin, and refuses by name otherwise. A refusal leaves every earlier stage installed and names the row.
+
 Each generator writes into a scratch directory under target/tmp, and a file is installed (by rename, so a reader never
 sees half of one) only when it is missing or its bytes differ. A current file keeps its modification time, so cargo,
 which fingerprints a path dependency's sources by that time, recompiles nothing after a run that changed nothing:
@@ -71,6 +75,7 @@ FRAGMENT_GENERATOR = "scripts/gen_fragments.py"
 OWNED_GENERATOR = "scripts/gen_owned_expectations.py"
 BOARD_GENERATOR = "scripts/gen_board.py"
 PLATFORM_GENERATOR = "scripts/gen_platform.py"
+COPIES_WRITER = "scripts/write_fixture_copies.py"
 
 # The crates' files: (the generator and its fixed arguments, then each output as (the flag that names it, its path)), in
 # `--list` order. scripts/gate_report.py counts these as held where they are present (`_tracked`): the gate records cover
@@ -143,9 +148,18 @@ def board_artifacts() -> tuple[tuple[str, ...], str]:
     return tuple(gen_board.ARTIFACTS), gen_platform.ARTIFACT
 
 
-def stages(scratch: Path) -> tuple[list[Job], list[Job], list[Job], list[Job]]:
-    """The fragments' stage, the owned expectations' stage, the first (the crates' files, then each board's artifacts)
-    and the second (each board's platform export)."""
+def fixture_copies() -> list[str]:
+    """The fixtures that copy generated files, read from their manifest through their writer: the one list of them."""
+    scripts = str(ROOT / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import write_fixture_copies  # noqa: E402 — rows() reads the manifest
+    return [row["fixture"] for row in write_fixture_copies.rows(ROOT)]
+
+
+def stages(scratch: Path) -> tuple[list[Job], list[Job], list[Job], list[Job], list[Job]]:
+    """The fragments' stage, the owned expectations' stage, the first (the crates' files, then each board's artifacts),
+    the second (each board's platform export) and the fixture copies' stage, which copies outputs of the others."""
     out = scratch / "fragments"
     zero = [Job(["python3", "-B", FRAGMENT_GENERATOR], [FRAGMENT_GENERATOR, "--out-dir", str(out)],
                 [(out / path, ROOT / path) for path in fragments()])]
@@ -171,7 +185,10 @@ def stages(scratch: Path) -> tuple[list[Job], list[Job], list[Job], list[Job]]:
             second.append(Job(["python3", "-B", PLATFORM_GENERATOR, "--board-dir", board],
                               [PLATFORM_GENERATOR, "--board-dir", board, "--out-dir", str(out)],
                               [(out / export, ROOT / board / export)]))
-    return zero, owned, first, second
+    out = scratch / "copies"
+    copies = [Job(["python3", "-B", COPIES_WRITER], [COPIES_WRITER, "--out-dir", str(out)],
+                  [(out / path, ROOT / path) for path in fixture_copies()])]
+    return zero, owned, first, second, copies
 
 
 def generate(jobs: list[Job]) -> Job | None:
@@ -200,15 +217,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list", action="store_true", help="print each file and the command that writes it")
     args = parser.parse_args(argv)
     if args.list:
-        zero, owned, first, second = stages(ROOT / "target/tmp/regenerate-sources.list")
-        for job in zero + owned + first + second:
+        zero, owned, first, second, copies = stages(ROOT / "target/tmp/regenerate-sources.list")
+        for job in zero + owned + first + second + copies:
             for _, path in job.outputs:
                 print(f"{path.relative_to(ROOT).as_posix()}\t{' '.join(job.shown)}")
         return 0
     (ROOT / "target/tmp").mkdir(parents=True, exist_ok=True)
     scratch = Path(tempfile.mkdtemp(prefix="regenerate-sources.", dir=ROOT / "target/tmp"))
     try:
-        zero, owned, first, second = stages(scratch)
+        zero, owned, first, second, copies = stages(scratch)
         # The fragments come first: the profiles' encodings compose them, and the first stage reads them where they
         # are installed. Generated whole before any is installed, so a failure leaves every file as it was.
         if generate(zero) is not None:
@@ -236,10 +253,16 @@ def main(argv: list[str] | None = None) -> int:
                   file=sys.stderr)
             return 1
         written += sum(install(temporary, path) for job in second for temporary, path in job.outputs)
+        # Last, the fixtures that copy generated files: every earlier stage is installed, so each live file is current.
+        if generate(copies) is not None:
+            print(f"REGENERATE-SOURCES: every generated file is installed ({written} file(s) written); the fixture "
+                  "copies are not, and the refusal above names each row", file=sys.stderr)
+            return 1
+        written += sum(install(temporary, path) for job in copies for temporary, path in job.outputs)
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
-    files = sum(len(job.outputs) for job in zero + owned + first + second)
-    print(f"REGENERATE-SOURCES: {len(zero) + len(owned) + len(first) + len(second)} generator invocation(s) run; {written} file(s) written, "
+    files = sum(len(job.outputs) for job in zero + owned + first + second + copies)
+    print(f"REGENERATE-SOURCES: {len(zero) + len(owned) + len(first) + len(second) + len(copies)} generator invocation(s) run; {written} file(s) written, "
           f"{files - written} already current")
     return 0
 

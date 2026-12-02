@@ -569,7 +569,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   takes no new row. The decision was the director's to overrule before this slice; none came.
 
 - ID: `GEN-UNTRACK.9` — **self-test fixtures that are copies of generated files**
-  Status: `active` (brief `SEMULITH-GU-0053`; next a)
+  Status: `active` (brief `SEMULITH-GU-0053`, a `SEMULITH-GU-0054`; next b)
   Goal: the fixture files under `scripts/fixtures/` that are generator outputs or frozen copies of
   them are produced at self-test time from tracked fixture inputs.
   Brief (`SEMULITH-GU-0053`, evidence `target/gen-untrack/gu0053`, `fixtures-census.tsv`), `2026-12-02`. Census: `git
@@ -592,6 +592,27 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   prepared inputs exist only after the excerpts' and the cases' regeneration, so that family is written after them.
   Slices: a, DEF-GEN and EXERCISE-COVERAGE (13); b, BOARD-VERDICT (3); c, GUEST-GEN's corpus (28); d, the
   capture-retention runtime (16, the receipt's keys authored); e, the four snapshots as digests.
+  Slice a (`SEMULITH-GU-0054`, evidence `target/gen-untrack/gu0054`), done `2026-12-02`. Design, settled and recorded
+  here before its code: a tracked manifest, `scripts/fixtures/generated-copies.tsv`, holds one row per copy (the
+  fixture's path, the live file it copies, the sha256 its reviewed bytes have); `scripts/write_fixture_copies.py
+  --out-dir DIR` writes each row's fixture from its live file only when the live digest equals the pin, and refuses by
+  name otherwise (review the change, then re-pin), or when the live file is absent (naming its step). It is the last
+  stage of `make sources`, after every stage whose output it copies, so `--list` names the copies and the ignore-rule
+  test, `index_corpus` and the index-readers ledger see them; the readers keep their paths. Slice a's 13 rows are the
+  ten fragments in DEF-GEN's tree and three in EXERCISE-COVERAGE's; the paths are declared in `.gitignore` and untracked
+  in the same commit. The ledger rows whose pathspecs then meet a named copy are settled in the slice. Result: the
+  manifest's 13 rows, each pinned to the tracked fixture's bytes, equal to its live file; `make sources` runs 13
+  invocations and `--list` names 82 files (69 and the 13); the 13 are declared by path in `.gitignore` and untracked,
+  GENERATED-UNTRACKED still `ok (0 generated path(s) still tracked …)`. A pin altered (`m.sexp`) stops `make sources` at
+  the last stage naming the row, every earlier stage installed and no copy written (`red-pin.txt`); an absent live file
+  is named with its step. The index-readers ledger found what this slice would have broken: GUEST-GEN's cold parcel
+  probe (`probe_gc_parcel_guest.py --cold`) copies the tracked files under `scripts/fixtures/def-gen/definitions/` into
+  a cold tree with `git ls-files`, and its `none` row now met the 13. It lists through `index_corpus` now; HEAD's probe,
+  run after the untracking, stops with the fragment absent (`parcel-cold-head-red.txt`), the new one passes. The
+  ledger's own code listing, which drops data files, became `excluded`; 148 lines, 148 rows. DEF-GEN's self-test `56
+  pass / 0 fail`, EXERCISE-COVERAGE's `23 pass / 0 fail` with the copies untracked; GUEST-GEN's self-test, which runs
+  the cold probe, `416 pass / 0 fail`; `cargo test -p xtask` `47 passed; 0 failed` (the index-readers ledger, and the
+  ignore-rule test over the 82 files `make sources` lists).
 
 - ID: `GEN-UNTRACK.10` — **derived indexes, navigation stubs, and the files the census could not classify**
   Status: `pending`
@@ -703,7 +724,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.9` | `active` | brief done (`SEMULITH-GU-0053`: 64 fixtures copy generated files, 60 byte copies and 4 golden snapshots); a, DEF-GEN's and EXERCISE-COVERAGE's 13 fragments pinned and written by a step, untracked in the commit that declares them |
+| 1 | `GEN-UNTRACK.9` | `active` | brief done (`SEMULITH-GU-0053`: 64 fixtures copy generated files); a done (`SEMULITH-GU-0054`: 13 fragment copies pinned, written by `make sources`, untracked); b, BOARD-VERDICT's 3 |
 | 2 | `GEN-UNTRACK.10` | `pending` | the derived indexes, the navigation stubs and the files the census could not classify |
 | 3 | `GEN-UNTRACK.11` | `pending` | the unpublished range inspected for generated blobs before the next push |
 
@@ -722,6 +743,31 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.9 slice a)
+
+- [x] **REPRODUCE / ISSUE** — at `bc1e34bc` the brief's census (`fixtures-census.tsv`) lists 13 tracked fixtures under
+  `scripts/fixtures/def-gen/definitions/riscv/` and `scripts/fixtures/exercise-coverage/definitions/riscv/` that are
+  byte copies of the generated definition fragments (`copy-of-generated`): generated bytes, tracked.
+- [x] **ROOT CAUSE (WHY + WHERE)** — XTASK.13 froze the fragments as copies before they were generated (`.7` made them
+  outputs of `make sources`), so the copies kept tracking what the live files no longer track; and
+  `probe_gc_parcel_guest.py` `check_cold` listed its frozen inputs with `git ls-files -z -- scripts schema` (`grep -n`
+  at `bc1e34bc`: line 176), so an untracked copy would leave its cold tree.
+- [x] **FIX** — `scripts/fixtures/generated-copies.tsv` (13 pinned rows); `scripts/write_fixture_copies.py`; the last
+  stage of `regenerate_sources.py`; `.gitignore` declares the 13, `git rm --cached` takes them out; the cold probe lists
+  through `index_corpus`; the index-readers ledger (the probe's row, the code listing `excluded`); the toolbox rows, the
+  book, the status files.
+- [x] **ADDRESSED (verified)** — `make sources` `13 generator invocation(s) run; 0 file(s) written, 82 already current`;
+  `FIXTURE-COPIES: 13 fixture(s) written, each equal to its pin`; pin altered → rc=1 `PIN
+  scripts/fixtures/def-gen/definitions/riscv/m.sexp: … review the change in the self-test's terms, then re-pin the row`
+  (`red-pin.txt`); the cold probe after untracking rc=0, HEAD's rc=1 `composes 'risc…', but … does not exist`
+  (`parcel-cold-head-red.txt`).
+- [x] **NO REGRESSION** — DEF-GEN `56 pass / 0 fail`, EXERCISE-COVERAGE `23 pass / 0 fail`; GENERATED-UNTRACKED `ok (0
+  generated path(s) still tracked …)`; the index-readers ledger emulated, `148 lines, 148 rows`, none unlisted or stale;
+  GUEST-GEN `416 pass / 0 fail`; `cargo test -p xtask` `47 passed; 0 failed`; the whole gate at the commit. None of the
+  paths this slice changes is pinned by the 44 dependency manifests on disk (`pins-staged.txt`).
+- [x] **LOCKSTEP** — the book (fixtures that copy generated files), the toolbox rows (`write_fixture_copies.py`,
+  `regenerate_sources.py`), leaf `.9`, `LIVE_STATUS.md`, `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.8 slice c)
 
@@ -1016,6 +1062,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-02`: GEN-UNTRACK.9 slice a done — the 13 fixture copies of the definition fragments are pinned in `scripts/fixtures/generated-copies.tsv`, written by the last stage of `make sources` only while each live file holds its pin, and untracked; the index-readers ledger caught GUEST-GEN's cold parcel probe listing them from Git's index, which now lists through `index_corpus`
 - `2026-12-02`: GEN-UNTRACK.9 brief done — 64 of the 364 tracked fixtures copy generated files (60 byte copies, 4 golden snapshots); each copy becomes a pinned row written by a step from its live file, each snapshot its expected digest, the capture copy an authored key list; slices a to e
 - `2026-12-02`: GEN-UNTRACK.8 done (slice c) — the eleven records are tracked outcomes: their five ignore patterns and ledger rows go; no generated path is tracked, and the repair ledger is empty (`GENERATED-UNTRACKED: ok (0 generated path(s) still tracked …)`)
 - `2026-12-02`: GEN-UNTRACK.8 slice b done — the three ABI objects leave tracking: `selections.py --regenerate` rebuilds them with the pinned clang and installs only builds equal to `SEL-ABI`'s pins (exit 3, nothing written, without it); where they are absent the record vouches and the credit reads `unavailable`, still crediting (`requirement_status.py` had credited a selection only when current); the ledger row goes
