@@ -71,6 +71,7 @@ Anything else runs the check: a driver, the engine, a manifest, a hook, a unit b
 
 - The gate runs the rule's controls, `scripts/probe_doctrine_skip.sh`, before it may skip anything, and refuses the commit at once when they fail.
 - The documents tracked data names are derived from the index at every commit, so a new selection naming a decision record needs no edit.
+  Since `GEN-UNTRACK.12` b (2026-12-02) the derivation also reads the data files the generation steps write, which are never tracked: a document only generated data names is an input too. When those files cannot be listed, or one is absent, every ledger entry counts as named, and nothing skips.
 - `scripts/probe_ledger_independence.sh` removes the ledger from the working tree, runs the six checks and restores it. Its control removes the named documents too, and PROFILE-CONSISTENCY must then fail.
 
 **What it does not see.** A script that starts reading a ledger document. Only the probe measures that, and it runs by hand until `XTASK.17`.

@@ -15,12 +15,14 @@ the step that writes it: a gate that skipped it would judge less and still pass.
 excerpts or the cases' files (`regenerate_excerpts.py`, `case_outcome.py --regenerate`), so this lists neither;
 GEN-UNTRACK.12's census measured what each reader's pathspecs meet among them.
 
-  python3 -B scripts/index_corpus.py [--steps-only] [--] <pathspec>...
+  python3 -B scripts/index_corpus.py [--steps-only | --named] [--] <pathspec>...
 
 prints each file once, in byte order, relative to the repository root; with no pathspec, every file. `--steps-only`
 lists the steps' files alone: SPINE-PAGES judges the generated pages so, and a self-test's fixture tree that stubs the
-two steps lists so, where Git would list the enclosing repository's index. Exit: 0 listed; 1 a listed file is absent
-(each named); 2 a list cannot be read.
+two steps lists so, where Git would list the enclosing repository's index. `--named` lists the names the steps give,
+present or not, and opens none of them: the xtask test over `doctrine/index_readers.tsv` asks it which generated files a
+reader's pathspecs meet, where `cargo test` runs with none generated (GEN-UNTRACK.12 b). Exit: 0 listed; 1 a listed
+file is absent (each named); 2 a list cannot be read.
 """
 from __future__ import annotations
 
@@ -87,6 +89,11 @@ def indexed(pathspecs: list[str] | tuple[str, ...], root: Path = ROOT) -> list[s
     return [p for p in done.stdout.decode().split("\0") if p]
 
 
+def named(pathspecs: list[str] | tuple[str, ...] = (), root: Path = ROOT) -> list[str]:
+    """The names the steps give under the pathspecs, each once, in byte order, whether written yet or not."""
+    return sorted(path for path in written(root) if meets(path, pathspecs))
+
+
 def files(pathspecs: list[str] | tuple[str, ...] = (), root: Path = ROOT, *, index: bool = True) -> list[str]:
     """The index's files and the steps' files under the pathspecs, each once, in byte order; Absent names any listed
     file not on disk, Refused a list that cannot be read."""
@@ -99,15 +106,18 @@ def files(pathspecs: list[str] | tuple[str, ...] = (), root: Path = ROOT, *, ind
 
 
 def main(argv: list[str]) -> int:
-    index = "--steps-only" not in argv
-    specs = [a for a in argv if a != "--steps-only"]
+    index = "--steps-only" not in argv and "--named" not in argv
+    specs = [a for a in argv if a not in ("--steps-only", "--named")]
     if specs[:1] == ["--"]:
         specs = specs[1:]
     if any(a.startswith("-") for a in specs):
         print(__doc__, file=sys.stderr)
         return 2
+    if "--steps-only" in argv and "--named" in argv:
+        print(__doc__, file=sys.stderr)
+        return 2
     try:
-        listed = files(specs, index=index)
+        listed = named(specs) if "--named" in argv else files(specs, index=index)
     except Absent as error:
         for line in error.lines:
             print(f"INDEX-CORPUS: {line}", file=sys.stderr)

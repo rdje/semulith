@@ -20,7 +20,15 @@ for f in docs/tasks/A.md docs/decisions/d.md docs/decisions/named.md docs/models
   echo "one" > "$f"
 done
 printf '(selection (object "docs/decisions/named.md"))\n(unit (book "docs/models/u/"))\n' > profiles/u/selections/s.sexp
+# The generation steps, stubbed: `make sources` writes one data file, never indexed; `make generated` no page. The
+# listing is the real one (GEN-UNTRACK.12 b).
+cp "$ROOT/scripts/index_corpus.py" scripts/index_corpus.py || exit 2
+printf 'print("profiles/u/generated.sexp")\n' > scripts/regenerate_sources.py
+printf '' > scripts/regenerate_pages.py
+printf '(generated)\n' > profiles/u/generated.sexp
+printf 'profiles/u/generated.sexp\n' > .gitignore
 git add -A || exit 2
+[ -z "$(git ls-files profiles/u/generated.sexp)" ] || { echo "probe_doctrine_skip: the generated file is indexed" >&2; exit 2; }
 
 pass=0; fail=0
 arm() { # label, expected exit status, command…
@@ -32,7 +40,7 @@ same() { [ "$1" = "$2" ]; }
 named="$(doctrine_named_documents)"
 only() { staged="$1" doctrine_only_ledger "${2-$named}"; }  # a staged set, one path per line; the named documents
 
-# 1. The documents the tracked data names are derived, never listed.
+# 1. The documents the data names are derived, never listed: the generated file is listed and names none.
 arm "the named documents are the two the data names"            0 same "$named" $'docs/decisions/named.md\ndocs/models/u/'
 
 # 2. Which staged sets may skip. The founding case first: a driver alone.
@@ -78,7 +86,16 @@ renamed="$(doctrine_named_documents)"
 arm "RED data naming one more decision makes it an input"       1 only "docs/decisions/d.md" "$renamed"
 arm "RED and its bytes join the key"                            1 same "$(doctrine_inputs_key "$named")" "$(doctrine_inputs_key "$renamed")"
 
-want=37
+# 5. Data the generation steps write is never indexed, and may name a document too (GEN-UNTRACK.12 b).
+arm "GREEN generated data naming nothing leaves the ledger"     0 only "docs/tasks/A.md" "$(doctrine_named_documents)"
+printf '(object "docs/tasks/A.md")\n' > profiles/u/generated.sexp
+arm "RED a document only generated data names is not ledger"    1 only "docs/tasks/A.md" "$(doctrine_named_documents)"
+rm profiles/u/generated.sexp
+arm "RED a generated file absent: nothing is ledger"            1 only "docs/tasks/A.md" "$(doctrine_named_documents)"
+printf '(generated)\n' > profiles/u/generated.sexp; printf 'import sys\nsys.exit(3)\n' > scripts/regenerate_pages.py
+arm "RED a step that cannot list: nothing is ledger"            1 only "docs/tasks/A.md" "$(doctrine_named_documents)"
+
+want=41
 [ $((pass+fail)) -eq "$want" ] || { echo "probe_doctrine_skip HARNESS: $((pass+fail)) arm(s) ran, $want declared" >&2; exit 2; }
 echo "probe_doctrine_skip: $pass pass / $fail fail"
 [ "$fail" -eq 0 ]

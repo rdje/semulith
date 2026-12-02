@@ -13,8 +13,9 @@
 # that run. Everything else runs the check: xtask/, crates/, the manifests, the hooks, a unit book, a document nobody
 # listed, a directory added next year. Nothing has to list code, and a wrong omission costs time, never soundness.
 #
-# A ledger document that tracked data names is not ledger: a dossier that reads or pins a document makes it an input.
-# That set is derived from the index at every commit, so a new selection naming a decision record needs no edit here.
+# A ledger document that data names is not ledger: a dossier that reads or pins a document makes it an input. That
+# set is derived at every commit from the index and from the data the generation steps write (GEN-UNTRACK.12 b), so
+# a new selection naming a decision record needs no edit here.
 #
 # The measurement the ledger rests on: with every documentation file absent from the working tree, CONTRACT-FREEZE,
 # DEF-GEN, ARTIFACT-COHORT, RECORD-SCHEMA and GUEST-GEN pass, and PROFILE-CONSISTENCY passes with its four present.
@@ -34,10 +35,21 @@ doctrine_skips() {
   esac
 }
 
-# -> the documents tracked data names, one per line: every quoted docs/ path in an indexed file of the data families
+# -> the documents data names, one per line: every quoted docs/ path in an indexed file of the data families, and in
+# each file of theirs the generation steps write, which is never indexed (`scripts/index_corpus.py --steps-only`,
+# GEN-UNTRACK.12 b). When those files cannot be listed, or one is absent, every ledger entry is printed: nothing is
+# then ledger, and every check runs.
 doctrine_named_documents() {
-  git grep --cached -h -o -E '"docs/[A-Za-z0-9_./-]+"' -- profiles evidence schema definitions materials 2>/dev/null \
-    | tr -d '"' | LC_ALL=C sort -u
+  local top generated
+  {
+    git grep --cached -h -o -E '"docs/[A-Za-z0-9_./-]+"' -- profiles evidence schema definitions materials 2>/dev/null
+    if top="$(git rev-parse --show-toplevel 2>/dev/null)" && [ -n "$top" ] \
+      && generated="$(cd "$top" && python3 -B scripts/index_corpus.py --steps-only -- profiles evidence schema definitions materials 2>/dev/null)"; then
+      [ -z "$generated" ] || (cd "$top" && printf '%s\n' "$generated" | tr '\n' '\0' | xargs -0 grep -h -o -E '"docs/[A-Za-z0-9_./-]+"' -- 2>/dev/null)
+    else
+      printf '%s\n' $DOCTRINE_LEDGER
+    fi
+  } | tr -d '"' | LC_ALL=C sort -u
 }
 
 # path, entry -> exit 0 when the entry (a directory with its slash, or one file) covers the path

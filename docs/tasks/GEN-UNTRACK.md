@@ -549,8 +549,8 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   the result. A range that carries them is the director's call, not a silent push.
 
 - ID: `GEN-UNTRACK.12` — **a gate that lists its files from Git's index sees what `make sources` writes, or says why not**
-  Status: `active` (raised by `.8` a, `SEMULITH-GU-0047`; census `SEMULITH-GU-0048`; a `SEMULITH-GU-0049`; next b,
-  before `.8` b)
+  Status: `done` (raised by `.8` a, `SEMULITH-GU-0047`; census `SEMULITH-GU-0048`; a `SEMULITH-GU-0049`; b
+  `SEMULITH-GU-0050`)
   Goal: untracking an output shrinks, silently, every gate that lists its files from the index (`git ls-files`,
   `ls-tree`, `git grep`, `git show :path`): its count drops and it stays green. `.8` a found two, CITATION-QUOTES and
   DOSSIER-SCHEMA (blind to the board's generated documents since `.6` e2), and fixed both. The generated files on disk
@@ -617,13 +617,35 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   (13), PROSE-SPACING 174 documents (143), 509 Markdown documents for the quotes (476), 657 for the links (624);
   SPINE-PAGES 33 pages (the 32 and the board's `map.md`); 1815 arms (11 new), 45 doctrines; `cargo test -p xtask` 43 (4
   new).
+  Slice b (`SEMULITH-GU-0050`, evidence `target/gen-untrack/gu0050`), done `2026-12-02`, and with it `.12`. Design,
+  settled and recorded here before its code: the scan is the census's, its file set (tracked code under the six roots
+  less `*.sexp`, `*.md`, `*.txt`: 559 files) and its pattern with the `show ":path"` forms folded in, 123 lines in 46
+  files at `6743956f`. `doctrine/index_readers.tsv` holds one row per line, keyed by its trimmed text, not its number
+  (numbers drift; identical lines counted): file, text, class (covered, spine, excluded, none, history, ungated,
+  fixture, text), the pathspecs the reader judges, and the disposition (the listing it joins, or the reason). An xtask
+  test fails on a site line with no row, a row whose line is gone, a `none` row whose pathspecs meet a file the steps
+  name, a covered row whose file lacks its listing, and a spine row SPINE-PAGES does not run. It needs no generated
+  file, since `rust.yml` runs `cargo test` without them: `index_corpus.py --named` lists the steps' names without the
+  absent check (on a clone with nothing generated `--pages` names 32 and `--list` 69). The skip key's data scan
+  (`doctrine_skip.sh` `doctrine_named_documents`, census: no gap today, 0 `docs/` paths in the 64 generated data files)
+  also reads the files the steps write; when they cannot be listed, every ledger entry counts as named, so nothing
+  skips. Callers of `index_corpus` are not scanned: joining the shared listing is the good path. Result:
+  `doctrine/index_readers.tsv`, 148 rows in 48 files (covered 5, spine 3, excluded 10, none 10, history 25, ungated 31,
+  fixture 15, text 49): the census's 123 lines carried with their class (by number where a file is unchanged since
+  `e741062d`, by text where `SEMULITH-GU-0049` touched it), the probe's new guard, and the test's own 24 (its listing of
+  code, `none`; its pattern, messages and controls, `text`). The test module `xtask/src/index_readers.rs` holds four
+  tests (the pattern, the judges' controls, the lines, the rows): `cargo test -p xtask` 47 (4 new). The skip key names
+  the same 10 documents as before, none from generated data; its probe has 41 controls (37 and 4). Declared limits: a
+  line the census called `ungated` that a gate later runs is not caught by a line ledger (a census re-measures it), and
+  files neither step names (retained excerpts, case files) are outside `--named`. Measuring "nothing generated" needs a
+  scratch clone: a `git archive` export under `target/` has no `.git`, so the map generator's `--print-map-path` finds
+  this repository and `--pages` exits 2.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.12` | `active` | census done (`SEMULITH-GU-0048`: 58 sites in 49 files, seven gaps); a done (`SEMULITH-GU-0049`: the seven judge the generated files through `scripts/index_corpus.py`, the spine's two through SPINE-PAGES); b next, the ledger and its xtask test; before `.8` b, since every further untracking would shrink an index-listing gate unseen |
-| 2 | `GEN-UNTRACK.8` | `active` | a done (`SEMULITH-GU-0047`: the 42 owned expectations via `make sources`, untracked); then b, the three ABI objects; c last, the eleven records reclassified as tracked outcomes (brief `SEMULITH-GU-0046`) |
+| 1 | `GEN-UNTRACK.8` | `active` | a done (`SEMULITH-GU-0047`: the 42 owned expectations via `make sources`, untracked); then b, the three ABI objects; c last, the eleven records reclassified as tracked outcomes (brief `SEMULITH-GU-0046`) |
 
 ## Decisions
 
@@ -640,6 +662,38 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.12 slice b)
+
+- [x] **REPRODUCE / ISSUE** — after slice a nothing held the readers: a new line reading the index, or an untracking
+  whose files a `none` reader's pathspecs meet, would pass unseen, and the census marked the skip key's data scan "no
+  gap today; guarded in b". At `6743956f`, `xargs grep -nE "$(cat pattern.txt)" < code.txt` (`sites.txt`) finds 123
+  lines in 46 files, and nothing compares them with anything.
+- [x] **ROOT CAUSE (WHY + WHERE)** — the census (`SEMULITH-GU-0048`) was a measurement, not a gate; and
+  `doctrine_skip.sh` `doctrine_named_documents` reads data with `git grep --cached` alone, so a document only generated
+  data names would count as ledger. Today it names none: `index_corpus.py --steps-only -- profiles evidence schema
+  definitions materials` lists 64 files, and `grep -h -o` over them finds 0 `docs/` paths.
+- [x] **FIX** — `doctrine/index_readers.tsv` (148 rows, one per site line, keyed by text); `xtask/src/index_readers.rs`,
+  four tests (the census pattern; the judges' RED and GREEN controls; every line a row and every row a line; each row's
+  claim: a `none` row's pathspecs meet no file the steps name, a covered row's file holds its listing, a spine row's
+  script is one SPINE-PAGES runs, an excluded row says why); `index_corpus.py --named`; the skip key also reads the data
+  the steps write, every ledger entry named when it cannot (4 probe arms); the book, the decision record, the toolbox
+  row.
+- [x] **ADDRESSED (verified)** — `cargo test -p xtask index_readers` `4 passed; 0 failed`. On the real tree
+  (`red-real.txt`, each file restored identical): a row deleted → `UNLISTED scripts/check_gap_claims.sh:153`; a line
+  added → `UNLISTED scripts/index_corpus.py:134: # a new reader: git ls-files`; a `none` row given `*.md` → `MEETS …
+  meet 33 file(s) the generation steps write`; a covered row given a listing its file lacks → `COVERED
+  xtask/src/check_dossier_schema.rs`; each rc=101. With the module unstaged the scan missed it: 24 `STALE`
+  (`red-unstaged-module.log`). The probe against HEAD's skip key: `38 pass / 3 fail`, the three new RED arms
+  (`probe-red.txt`); with the guard `41 pass / 0 fail`, and `doctrine_named_documents` prints HEAD's 10 documents.
+- [x] **NO REGRESSION** — `cargo clippy -p xtask --all-targets -- -D warnings` rc=0, `cargo fmt --all -- --check` rc=0,
+  `cargo test -p xtask` `47 passed; 0 failed` (43 and the 4 new); DERIVED-COUNTS `ok (5 derived count claim(s)
+  re-derived)`; on a scratch clone of `6743956f` with nothing generated, `regenerate_pages.py --pages` rc=0 (32) and
+  `regenerate_sources.py --list` rc=0 (69), status clean; the whole gate at the commit. None of the paths this slice
+  changes is pinned by the 44 dependency manifests on disk (`pins-staged.txt`).
+- [x] **LOCKSTEP** — the book (generated artifacts: slice b; the doctrine chapter's skip rule, 41 controls),
+  `decision_docs-only-gate-path.md`, the toolbox row (`index_corpus.py`), leaf `.12`, `LIVE_STATUS.md`,
+  `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.12 slice a)
 
@@ -838,6 +892,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-02`: GEN-UNTRACK.12 done (slice b) — `doctrine/index_readers.tsv` lists the 148 lines of gate code that read Git's index, by text, each with its class; an xtask test fails on a line with no row, a row whose line is gone, and a row whose claim fails (a `none` reader meeting a file the steps name, via `index_corpus.py --named`, so `cargo test` needs nothing generated); the skip key reads the generated data too, and nothing skips when it cannot
 - `2026-12-02`: GEN-UNTRACK.12 slice a done — the seven gates that list their files from Git's index judge the generated files too, through one listing (`scripts/index_corpus.py`: the index and every file `make sources` and `make generated` name, an absent one refused by name): UNIT-COMPOSITION 3 compositions (2), SEMANTICS 14 checks (13), PROSE-SPACING 174 documents (143), the quotes' Markdown pass 509 (476), the links 657 (624); the two spine scripts stay unmodified, judged through a scratch index by the new SPINE-PAGES (33 pages); each reader has a RED control
 - `2026-12-01`: GEN-UNTRACK.12 census done — 58 sites in 49 files read the index; four already see the generated files, eight exclude them by design, seven have gaps (UNIT-COMPOSITION and SEMANTICS miss netboard's encoding since `.6` e2; five Markdown readers miss the 33 generated pages since `.4`); each gap measured clean with its gate's own code; plan a (restore), b (ledger and xtask test)
 - `2026-12-01`: GEN-UNTRACK.8 slice a done — `make sources` writes the 42 owned expectations and they are untracked; untracking them found CITATION-QUOTES and DOSSIER-SCHEMA listing only the index (the latter blind to the board's documents since `.6` e2), both fixed and locked; `.12` raised for the class

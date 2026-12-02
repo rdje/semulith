@@ -769,14 +769,19 @@ SEMANTICS: ok (14 check(s) — pairs, refinement rule, citations)
 From the real index they read 143, 624, 2 and 13. The pages hold no table arity defect in 416 rows, no attributed
 quote and no historical link.
 
-Slice a restored the seven (`SEMULITH-GU-0049`). They share one listing, `scripts/index_corpus.py`: Git's index
-joined to every file the two generation steps name (`regenerate_sources.py --list`, and `regenerate_pages.py --pages`,
-which names each page, a unit's materials by the names its generator gives them), matched as Git matches a pathspec.
-A listed file that is absent is refused by name, with the step that writes it. TABLE-ARITY and LIVE-DOC-CURRENCY
-belong to the neutral spine that `update_scaffold.sh` re-syncs, so their scripts stay unmodified: the project doctrine
-SPINE-PAGES runs them over a scratch index that lists only the generated pages. Slice b adds a ledger of every
-reader and an xtask test. The test fails on a new reader nobody listed, and on a reader whose pathspec meets a
-generated file it neither reads nor excludes.
+Slice a restored the seven (`SEMULITH-GU-0049`). They share one listing, `scripts/index_corpus.py`: Git's index joined
+to every file the two generation steps name (`regenerate_sources.py --list`, and `regenerate_pages.py --pages`, which
+names each page, a unit's materials by the names its generator gives them), matched as Git matches a pathspec. A listed
+file that is absent is refused by name, with the step that writes it. TABLE-ARITY and LIVE-DOC-CURRENCY belong to the
+neutral spine that `update_scaffold.sh` re-syncs, so their scripts stay unmodified: the project doctrine SPINE-PAGES
+runs them over a scratch index that lists only the generated pages.
+
+Slice b holds the readers to a ledger, `doctrine/index_readers.tsv` (`SEMULITH-GU-0050`). It has one row for each line
+of gate code that reads the index, keyed by the line's text rather than its number, with its class and what it does
+about generated files. An xtask test fails on a line with no row, on a row whose line is gone, and on a reader declared
+to meet no generated file whose pathspecs now meet one. It needs no generated file, because CI runs `cargo test` without
+them: `index_corpus.py --named` gives the names the steps would write. The commit gate's skip rule reads the same data.
+A document that only generated data names is an input, and when the generated files cannot be listed, nothing skips.
 
 ## What changes for a reader
 

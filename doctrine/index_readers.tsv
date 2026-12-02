@@ -1,0 +1,163 @@
+# doctrine/index_readers.tsv — every line of gate code that reads Git's index, and what it does about generated files.
+# DATA ONLY (GEN-UNTRACK.12 b). Generated files are never tracked, so a reader that lists its files from the index
+# alone stops judging each one the day it leaves the index, and still passes. One row per line the scan finds: in the
+# tracked files under scripts/ xtask/src/ .githooks/ .github/ knowledge-map/scripts/ and the Makefile, less *.sexp,
+# *.md and *.txt, a line naming ls-files, ls-tree, "grep", 'grep', git grep or cat-file, or a `show ":path"` form.
+# A row is its file and the line's trimmed text, never its number; identical lines are counted.
+# class: covered  — reads the index and the files the generation steps write; via: what its file must contain;
+#        spine    — a neutral spine script SPINE-PAGES runs over the generated pages; via: the script it runs;
+#        excluded — leaves generated files out by design; the disposition says why;
+#        none     — its pathspecs meet no file the steps name (index_corpus.py --named);
+#        history  — a revision's tree or a staged entry; ungated — no gate, hook, workflow or Makefile runs it;
+#        fixture  — a fake Git in a probe; text — the pattern in prose, a comment, a message or a plain grep.
+# The xtask test index_readers fails on a line with no row, a row whose line is gone, a none row whose pathspecs meet
+# a file the steps name, a covered row whose file lacks its via, and a spine row SPINE-PAGES does not run.
+#file	text	class	pathspecs	via	disposition
+scripts/artifact_cleanup.py	for command in (["ls-files", "--cached", "--full-name", "-z"],	excluded	—	—	the question is what is tracked (never remove a tracked path)
+scripts/artifact_cleanup.py	["ls-tree", "-r", "--name-only", "-z", "HEAD"]):	excluded	—	—	the question is what is tracked (never remove a tracked path)
+scripts/artifact_task_history_preservation.py	arguments = (['ls-files', '--stage', '-z', '--', *paths] if staged else	history	—	—	staged or revision
+scripts/artifact_task_history_preservation.py	['ls-tree', '-rz', '--full-tree', revision, '--', *paths])	history	—	—	staged or revision
+scripts/artifact_task_history_preservation.py	raw_sizes = git_read(root, 'cat-file', '--batch-check', data=requests)	history	—	—	staged or revision
+scripts/artifact_task_history_preservation.py	stream = git_read(root, 'cat-file', '--batch', data=requests)	history	—	—	staged or revision
+scripts/check_doctrines.project.sh	# and only while every tracked byte outside the ledger (each blob id `git ls-files -s` lists, as the commit will	text	—	—	a comment
+scripts/check_gap_claims.sh	CENSUS_RE='git grep|grep -r|grep -c|grep -l|grep -o|grep -n|grep -w|git ls-files|git log -s|git log --grep|git log --oneline|rg -|--dump-|--report-|--self-test|--lint|scripts/check_|make |comm -|wc -l|sort -u|uniq -c|sed -n|git show|git diff|cargo |a search of|searched (the|all|every)|census:'	text	—	—	census vocabulary and fixtures
+scripts/check_gap_claims.sh	echo "         git grep -n '<symbol>' -- src scripts | wc -l   # -> 0"	text	—	—	census vocabulary and fixtures
+scripts/check_gap_claims.sh	echo "       Any enumerating command counts: git grep / grep -r / git ls-files / git log -S /"	text	—	—	census vocabulary and fixtures
+scripts/check_gap_claims.sh	printf '### `.9` — a leaf that measures its own claim\n- **THE GAP** — nothing reads the `@sample` annotation.\n- **CENSUS** — `git grep -c '"'"'@sample'"'"' -- src scripts` returns 0 over 2 paths.\n' > "$work/green.md"; printf '2\n3\n' > "$work/green.nums"	text	—	—	census vocabulary and fixtures
+scripts/check_gap_claims.sh	printf '### `.8` — an earlier leaf\n- **CENSUS** — `git grep -c '"'"'@sample'"'"' -- src` returns 0.\n\n### `.9` — the leaf making the claim\n- **THE GAP** — nothing reads the `@sample` annotation.\n' > "$work/other.md"; printf '5\n' > "$work/other.nums"	text	—	—	census vocabulary and fixtures
+scripts/check_gap_claims.sh	for f in $(git ls-files 'docs/tasks/*.md'); do	none	docs/tasks/*.md	—	task leaves
+scripts/check_gap_claims.sh	git show ":$file" > "$WORK/staged.md" 2>/dev/null || continue	history	—	—	judges a commit's staged change
+scripts/check_live_doc_currency.sh	# run, over the CLOSED population `git ls-files '*.md'`; nothing is assumed about which files are	text	—	—	comment
+scripts/check_live_doc_currency.sh	done < <(git ls-files '*.md' 2>/dev/null)	spine	*.md	scripts/check_live_doc_currency.sh	neutral spine, unmodified: SPINE-PAGES runs it over a scratch index of the generated pages (.12 a)
+scripts/check_live_doc_currency.sh	echo "LIVE-DOC-CURRENCY: ok ($(git ls-files '*.md' | wc -l | tr -d ' ') tracked .md files, none self-reports a currency date)"	spine	*.md	scripts/check_live_doc_currency.sh	its count, over the same listing
+scripts/check_table_arity.sh	for f in $(git ls-files '*.md'); do n="$(count_defects < "$f")"; [ "$n" -gt 0 ] && { printf '  %-60s %s\n' "$f" "$n"; total=$((total + n)); }; done	spine	*.md	scripts/check_table_arity.sh	neutral spine, unmodified: SPINE-PAGES runs --all over a scratch index of the generated pages (.12 a)
+scripts/check_table_arity.sh	now="$(git show ":$f" 2>/dev/null | count_defects)"	history	—	—	the staged ratchet: a generated page is never staged
+scripts/check_table_arity.sh	git show ":$f" | arity_defects | while IFS=$'\t' read -r ln have want text; do echo "    line $ln: $have cell(s), header has $want: $text"; done	history	—	—	the staged ratchet: a generated page is never staged
+scripts/check_task_acceptance.sh	DEFAULT_SIG='error\[E[0-9]{4}\]|could not compile|clippy::[a-z_]{3,}|panicked at|assertion (failed|`)|test result: (ok|FAILED)|running [0-9]+ tests?|cargo (test|build|bench|flamegraph)|flamegraph|self-time|call-graph|/usr/bin/sample|\bspindump\b|\bperf (record|stat)\b|\bvalgrind\b|git (ls-files|log -S|log --all -S|rev-list|fsck|reflog|diff-tree|merge-base|cat-file|show )|\bshellcheck\b|bash -n |sh -n |make -n |make --dry-run|\bE2BIG\b|\bENOSPC\b|\bEACCES\b|\bARG_MAX\b|exit(ed)?[ =:](code )?[0-9]+|\brc=[0-9]+|PIPESTATUS|[0-9]+ (pass|passed|ok)[ ,/]+[0-9]+ (fail|failed)|version [0-9]{4,}|[0-9]+\.[0-9]+\.[0-9]+'	text	—	—	evidence vocabulary
+scripts/check_task_acceptance.sh	# of enumerating commands as a valid census, and prints `git grep -n '<symbol>' … | wc -l` in its	text	—	—	evidence vocabulary
+scripts/check_task_acceptance.sh	# own failure hint. This check's defaults did not recognise `git grep`, `grep -c` or `wc -l` at	text	—	—	evidence vocabulary
+scripts/collect_containment_graph.py	raw = Q.git("ls-tree", "-rz", "--full-tree", resolved)	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/collect_containment_graph.py	["git", "--no-optional-locks", "-C", str(ROOT), "cat-file", "--batch"],	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/collect_containment_graph.py	raw = Q.git("ls-files", "--stage", "-z")	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/compare_readers.py	out = subprocess.run(["git", "-C", str(REPO), "ls-files", "*.sexp"],	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/doctrine_skip.sh	git grep --cached -h -o -E '"docs/[A-Za-z0-9_./-]+"' -- profiles evidence schema definitions materials 2>/dev/null	covered	profiles evidence schema definitions materials	index_corpus.py --steps-only	the skip key's named documents: the index, and the data the steps write; unlisted → nothing is ledger (.12 b)
+scripts/doctrine_skip.sh	# `git ls-files -s` line: mode, blob id, path); nothing when it cannot be computed, and every check then runs	text	—	—	comment
+scripts/doctrine_skip.sh	listing="$(git ls-files -s 2>/dev/null | awk -v ledger="$DOCTRINE_LEDGER" -v named="$named" '	excluded	—	—	the skip key is the commit's content (blob ids)
+scripts/gate_report.py	files = [f for f in subprocess.run(["git", "ls-files", str(d.relative_to(ROOT))],	excluded	—	—	the dossier digest is an identity over sources (reports already excluded)
+scripts/gate_report.py	tracked = set(subprocess.run(["git", "ls-files"], capture_output=True, text=True, cwd=ROOT,	covered	—	regenerate_sources	the gate records' _tracked joins regenerate_sources.covered() (.7 b)
+scripts/gate_report.py	names = sorted(n for n in git("ls-tree", "-r", "--name-only", commit, "--", path).decode().splitlines()	history	—	—	ls-tree of a commit
+scripts/gen_fragments.py	`target/refs/riscv-opcodes` — untracked and network-acquired — so `git ls-files | grep -c	text	—	—	docstring
+scripts/history_predecessor.py	inventory = run_git(root, 'ls-files', '--stage', '-z')	history	—	—	staged or revision
+scripts/history_predecessor.py	inventory = run_git(root, 'ls-tree', '-rz', '--full-tree', revision)	history	—	—	staged or revision
+scripts/history_predecessor.py	sizes = run_git(root, 'cat-file', '--batch-check', input=requests).splitlines()	history	—	—	staged or revision
+scripts/history_predecessor.py	stream = run_git(root, 'cat-file', '--batch', input=requests)	history	—	—	staged or revision
+scripts/hosted_matrix.py	if _git(root, "cat-file", "-e", f"{head}^{{commit}}").returncode != 0:	history	—	—	cat-file of a commit
+scripts/index_corpus.py	lists its documents with `git ls-files` alone stops judging each one the day it leaves the index, and still passes. This	text	—	—	docstring
+scripts/index_corpus.py	done = subprocess.run(["git", "ls-files", "-z", "--", *pathspecs], cwd=root, capture_output=True)	covered	—	written(	the shared listing: Git's index joined to every file the two steps name (.12 a)
+scripts/index_corpus.py	raise Refused(f"git ls-files exited {done.returncode}: {done.stderr.decode(errors='replace').strip()[:300]}")	text	—	—	the listing's refusal
+scripts/probe_artifact_cleanup.py	"head-inventory": ('''for command in (["ls-files", "--cached", "--full-name", "-z"],	fixture	—	—	a fake Git in a probe
+scripts/probe_artifact_cleanup.py	["ls-tree", "-r", "--name-only", "-z", "HEAD"]):''',	fixture	—	—	a fake Git in a probe
+scripts/probe_artifact_cleanup.py	'''for command in (["ls-files", "--cached", "--full-name", "-z"],):'''),	fixture	—	—	a fake Git in a probe
+scripts/probe_artifact_cleanup.py	elif 'ls-files' in args:sys.stdout.buffer.write((root/'fixture-index').read_bytes())	fixture	—	—	a fake Git in a probe
+scripts/probe_artifact_cleanup.py	elif 'ls-tree' in args:sys.stdout.buffer.write((root/'fixture-head').read_bytes())	fixture	—	—	a fake Git in a probe
+scripts/probe_div_capture_inputs.py	listing = git("ls-tree", "-r", "-l", tree).decode().splitlines()	history	—	—	ls-tree of a tree
+scripts/probe_doctrine_skip.sh	[ -z "$(git ls-files profiles/u/generated.sexp)" ] || { echo "probe_doctrine_skip: the generated file is indexed" >&2; exit 2; }	excluded	—	—	the probe's guard: the scratch repository's generated file is not indexed (.12 b)
+scripts/probe_gc_parcel_guest.py	['git', 'ls-files', '-z', '--', 'scripts', 'schema'], cwd=REPO).decode().split('\0')	none	scripts schema	—	the parcel guest's script and schema inputs
+scripts/probe_ledger_independence.sh	done < <(git ls-files)	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/probe_legacy_artifact_cleanup.py	if command == ["git", "ls-files", "-z"]: return b""	fixture	—	—	a fake Git in a probe
+scripts/probe_task_history_preservation.py	if arguments[0] in {'ls-tree', 'ls-files'}:	fixture	—	—	a fake Git in a probe
+scripts/probe_task_history_preservation.py	staged = arguments[0] == 'ls-files'	fixture	—	—	a fake Git in a probe
+scripts/probe_task_history_preservation.py	if arguments == ('cat-file', '--batch-check'):	fixture	—	—	a fake Git in a probe
+scripts/probe_task_history_preservation.py	if arguments == ('cat-file', '--batch'):	fixture	—	—	a fake Git in a probe
+scripts/probe_task_history_preservation.py	with self.assertRaisesRegex(self.guard.Refused, 'Git read failed.*ls-tree'):	fixture	—	—	a fake Git in a probe
+scripts/probe_task_history_preservation.py	self.original_read(self.root, 'ls-tree', 'HEAD')	fixture	—	—	a fake Git in a probe
+scripts/probe_task_history_preservation.py	self.original_read(self.root, 'ls-tree', 'HEAD')	fixture	—	—	a fake Git in a probe
+scripts/probe_task_history_preservation.py	self.assertEqual(self.original_read(self.root, 'cat-file', '--batch', data=b'oid\n'), b'wire\n')	fixture	—	—	a fake Git in a probe
+scripts/probe_task_history_preservation.py	'cat-file', '--batch'])	fixture	—	—	a fake Git in a probe
+scripts/probe_temporary_locality.py	paths = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode().split('\0')	none	*.sh .githooks	—	the whole index, kept to shell and hooks
+scripts/qualification_history_preservation.py	args = (['ls-files', '--stage', '-z', '--', *paths] if staged else	history	—	—	staged or revision
+scripts/qualification_history_preservation.py	['ls-tree', '-rz', '--full-tree', revision, '--', *paths])	history	—	—	staged or revision
+scripts/qualification_history_preservation.py	sizes = git_read(root, 'cat-file', '--batch-check', data=requests)	history	—	—	staged or revision
+scripts/qualification_history_preservation.py	wire = git_read(root, 'cat-file', '--batch', data=requests)	history	—	—	staged or revision
+scripts/qualification_history_preservation.py	raw_tree = git_read(root, 'ls-tree', '-rz', '--full-tree', A.SOURCE)	history	—	—	staged or revision
+scripts/qualify_book_includes.py	rows = C.Q.tree_rows(C.Q.git('ls-tree', '-rz', '--full-tree', source['revision']))	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/qualify_book_includes.py	'cat-file', '--batch'], input=requests, capture_output=True))	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/qualify_book_index.py	rows = C.Q.tree_rows(C.Q.git('ls-tree', '-rz', '--full-tree', SOURCE))	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/qualify_book_index.py	'cat-file', '--batch'], input=b''.join(r[2].encode() + b'\n' for r in selected.values()),	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/qualify_containment_inventory_inputs.py	raw = git("ls-tree", "-rz", "--full-tree", SOURCE)	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/qualify_orientation_indexes.py	expected_calls = 1 if working else {'sed': 1, 'ls': 2, 'sort': 2, 'grep': 59}[fault[0]]	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/qualify_orientation_indexes.py	rows = C.Q.tree_rows(C.Q.git('ls-tree', '-rz', '--full-tree', SOURCE))	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/qualify_orientation_indexes.py	'cat-file', '--batch'], input=b''.join(r[2].encode() + b'\n' for r in selected.values()),	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/qualify_orientation_indexes.py	observe('grep-failed', 'memory', 2, ('grep', 42))	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/qualify_query_consumers.py	rows = C.Q.tree_rows(C.Q.git('ls-tree', '-rz', '--full-tree', revision))	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/qualify_query_consumers.py	['git', '--no-optional-locks', '-C', str(ROOT), 'cat-file', '--batch'],	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/qualify_query_consumers.py	all_h = C.Q.tree_rows(C.Q.git('ls-tree', '-rz', '--full-tree', h['capture']))	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/qualify_query_consumers.py	all_rows = C.Q.tree_rows(C.Q.git('ls-tree', '-rz', '--full-tree', SOURCE))	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/qualify_task_claim_inputs.py	raw = Q.git("ls-tree", "-rz", "--full-tree", SOURCE)	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/qualify_task_claim_inputs.py	["git", "--no-optional-locks", "-C", str(Q.ROOT), "cat-file", "--batch"],	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)
+scripts/task_archive_gate_probe.py	READS = {'diff', 'diff-index', 'diff-files', 'ls-files', 'ls-tree', 'show',	ungated	—	—	runs in no gate, hook, workflow or Makefile (census); fakes Git too
+scripts/task_archive_gate_probe.py	'status', 'grep', 'cat-file', 'check-attr', 'check-ignore', 'rev-parse'}	ungated	—	—	runs in no gate, hook, workflow or Makefile (census); fakes Git too
+scripts/task_archive_gate_probe.py	result, index = self.invoke(['show', ':receipt.md'])	ungated	—	—	runs in no gate, hook, workflow or Makefile (census); fakes Git too
+scripts/task_archive_gate_probe.py	result, _ = self.invoke([*prefix, 'show', ':receipt.md'])	ungated	—	—	runs in no gate, hook, workflow or Makefile (census); fakes Git too
+scripts/task_archive_gate_probe.py	result, _ = self.invoke(['show', ':receipt.md'], mode)	ungated	—	—	runs in no gate, hook, workflow or Makefile (census); fakes Git too
+scripts/task_archive_gate_probe.py	result, _ = self.invoke(['--unknown-probe-option', 'show', ':receipt.md'])	ungated	—	—	runs in no gate, hook, workflow or Makefile (census); fakes Git too
+scripts/task_archive_gate_probe.py	result, _ = self.invoke(['show', ':missing'])	ungated	—	—	runs in no gate, hook, workflow or Makefile (census); fakes Git too
+scripts/task_archive_gate_probe.py	files = raw_git(backend, ['ls-files', '--stage', '-z']).split(b'\0')	ungated	—	—	runs in no gate, hook, workflow or Makefile (census); fakes Git too
+scripts/task_archive_gate_probe.py	entries = raw_git(backend, ['ls-files', '--stage', '-z'], environment=environment)	ungated	—	—	runs in no gate, hook, workflow or Makefile (census); fakes Git too
+scripts/task_archive_gate_probe.py	result = subprocess.run([str(wrapper), 'show', ':' + logical], cwd=ROOT,	ungated	—	—	runs in no gate, hook, workflow or Makefile (census); fakes Git too
+scripts/task_archive_gate_probe.py	require(raw_git(backend, ['ls-files', '--stage', '-z'], environment={	ungated	—	—	runs in no gate, hook, workflow or Makefile (census); fakes Git too
+scripts/task_history_preservation.py	arguments = (['ls-files', '--stage', '-z', '--', ARCHIVE] if staged else	history	—	—	staged or revision archive
+scripts/task_history_preservation.py	['ls-tree', '-rz', '--full-tree', revision, '--', ARCHIVE])	history	—	—	staged or revision archive
+scripts/task_history_preservation.py	sizes = git_read(root, 'cat-file', '--batch-check', data=requests)	history	—	—	staged or revision archive
+scripts/task_history_preservation.py	stream = git_read(root, 'cat-file', '--batch', data=requests)	history	—	—	staged or revision archive
+xtask/src/check_artifact_cleanup.rs	.args(["ls-files", "--error-unmatch", "--"])	excluded	—	—	is-tracked test
+xtask/src/check_derived_counts.rs	Command::new("grep")	text	—	—	plain grep over files
+xtask/src/check_derived_counts.rs	let mut child = Command::new("grep")	text	—	—	plain grep over files
+xtask/src/check_dossier_schema.rs	out = subprocess.run(["git", "ls-files", "--", "profiles/*/*.sexp"],	covered	profiles/*/*.sexp	regenerate_sources.py	the index and regenerate_sources.py --list (.8 a); captures excluded, local and pinned in outcome.sexp
+xtask/src/check_exercise_coverage.rs	.args(["ls-files", "--", "profiles/*/profile.sexp"])	none	profiles/*/profile.sexp	—	unit profiles
+xtask/src/check_extraction.rs	.args(["ls-files", "--", "profiles/*/profile.sexp"])	none	profiles/*/profile.sexp	—	unit profiles
+xtask/src/check_generated_untracked.rs	//! ignore (`git ls-files -ci --exclude-per-directory=.gitignore`, never `--exclude-standard`, so a host's global	text	—	—	doc comment
+xtask/src/check_generated_untracked.rs	"ls-files",	excluded	—	—	the question is the index
+xtask/src/check_interaction_matrix.rs	.args(["ls-files", "--", "profiles/*/profile.sexp"])	none	profiles/*/profile.sexp	—	unit profiles
+xtask/src/check_push_record.rs	let (index_ok, index) = git(root, &["show", &format!(":{LEDGER}")]);	history	—	—	staged ledger
+xtask/src/check_readme_routes.rs	result = subprocess.run(['git', '-C', str(base), 'ls-files', '-z', '--', dest],	excluded	—	—	a family budget bounds committed documents; single-file routes (KNOWLEDGE_MAP.md) read the disk
+xtask/src/check_readme_routes.rs	let read_grep = real.which("grep").display().to_string();	text	—	—	the grep binary
+xtask/src/check_scope_coverage.rs	.args(["ls-files", "--", "materials/units.sexp"])	none	materials/units.sexp	—	the unit registry
+xtask/src/check_seam_integrity.rs	const BOX_COUNT: &str = r####"git ls-files docs/tasks | grep -E '\.md$' | grep -v TEMPLATE | xargs grep -hcE '^[[:space:]]*-[[:space:]]*\[[xX]\]' 2>/dev/null | paste -sd+ - | bc 2>/dev/null || echo '?'"####;	none	docs/tasks	—	task leaves (the box count)
+xtask/src/check_seam_integrity.rs	run_in(cwd, "grep", &["-qE", re], Some(text)).0 == 0	text	—	—	grep over text
+xtask/src/check_seam_integrity.rs	let (_, out, _) = run_in(cwd, "grep", &[flag, re], Some(&format!("{lines}\n")));	text	—	—	grep over text
+xtask/src/check_seam_integrity.rs	let (_, listed, _) = run_in(cwd, "git", &["ls-files", dir], None);	none	docs/tasks	—	task leaves
+xtask/src/check_seam_integrity.rs	let (_, tracked, _) = run_in(root, "git", &["ls-files"], None);	excluded	—	—	R3/R4 classify what a commit can stage; a generated file is never staged
+xtask/src/check_source_format.rs	.args(["ls-files", "--"])	excluded	—	—	an output is not a source of truth (.7 c)
+xtask/src/check_spine_pages.rs	//! LIVE-DOC-CURRENCY and TABLE-ARITY list their documents with `git ls-files '*.md'`, and the pages the generation	text	—	—	doc comment
+xtask/src/check_task_history.rs	"ls-tree",	history	—	—	ls-tree of a revision
+xtask/src/harness.rs	/// Every `.sexp` file a corpus test reads: the ones Git's index lists (`git ls-files -z '*.sexp'`) and the regenerated	text	—	—	doc comment of the corpus below
+xtask/src/harness.rs	.args(["ls-files", "-z", "*.sexp"])	covered	*.sexp	regenerate_sources.py	the test corpus: the index and regenerate_sources.py --list (.7 c); case files and captures excluded, local bytes pinned in outcome.sexp
+xtask/src/harness.rs	.expect("git ls-files");	text	—	—	the corpus listing's message
+xtask/src/harness.rs	assert!(listed.status.success(), "git ls-files failed");	text	—	—	the corpus listing's message
+xtask/src/harness.rs	/// For each pathspec: the index's files `index_corpus.meets` keeps, against the files `git ls-files` lists.	text	—	—	doc comment of the pathspec test
+xtask/src/harness.rs	/// `index_corpus.meets` keeps exactly what `git ls-files -- <pathspec>` lists.	text	—	—	doc comment of the pathspec test
+xtask/src/index_readers.rs	/// Where gate code lives: the census's roots (`git ls-files -- <root>`).	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	/// Whether a line reads Git's index, as the census's pattern decides: it names `ls-files`, `ls-tree`, `"grep"`,	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	/// `'grep'`, `git grep` or `cat-file`, or it shows a path from the index (`shows_a_path`).	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	"ls-files", "ls-tree", "\"grep\"", "'grep'", "git grep", "cat-file",	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	/// backtracking: `git show ":$f"`, `"show", &format!(":{LEDGER}")`, `'show', ':receipt.md'`. Each optional part is	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	.args(["ls-files", "-z", "--"])	none	scripts xtask/src .githooks .github knowledge-map/scripts Makefile	—	the scanned code files: code is never generated (.12 b)
+xtask/src/index_readers.rs	.expect("git ls-files runs");	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	"git ls-files under the roots failed"	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	r#"git ls-files '*.md'"#,	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	r#".args(["ls-tree", "-r", "HEAD"])"#,	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	r#"Command::new("grep")"#,	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	r#"['grep', '-c']"#,	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	r#"git grep --cached -h"#,	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	r#"git cat-file -p"#,	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	r#"git show ":$f" | count"#,	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	r#"git(root, &["show", &format!(":{LEDGER}")])"#,	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	r#"self.invoke(['show', ':receipt.md'])"#,	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	r#"[str(wrapper), 'show', ':' + logical]"#,	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	r#"run(["git", "show", f":{path}"])"#,	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	r#"{"show": 1}"#,	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	let base = vec![row("a.py", "git ls-files", "text", NONE, NONE, "prose")];	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	assert!(judge_lines(&[site("a.py", "git ls-files")], &base).is_empty());	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	&[site("a.py", "git ls-files"), site("b.py", "ls-tree")],	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/index_readers.rs	&[site("a.py", "git ls-files"), site("a.py", "git ls-files")],	text	—	—	the scan's own pattern, messages and controls (.12 b)

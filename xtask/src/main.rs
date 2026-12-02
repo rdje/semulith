@@ -216,6 +216,8 @@ mod commit_unit;
 mod composition;
 mod disjoint;
 mod harness;
+#[cfg(test)]
+mod index_readers;
 mod records;
 mod schema;
 mod sexp;

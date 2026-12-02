@@ -32,20 +32,20 @@ Everything else runs the check: a script, the engine, a driver under `xtask/`, a
 | `docs/models/rv64gc-lab-v0/src/retired-cases.md` | run: a probe opens this page |
 | `docs/decisions/reference_fp-model-layer-acceptance.md` | run: a selection reads this record |
 
-The last row is not a list anyone keeps. A decision record is ledger unless a tracked dossier file names it, and the gate derives those names at every commit.
+The last row is not a list anyone keeps. A decision record is ledger unless a dossier file names it, and the gate derives those names at every commit. It reads the tracked dossier files, and the data files the generation steps write, which are never tracked. If it cannot list those, nothing counts as ledger and every check runs (`GEN-UNTRACK.12` b).
 
 Until 2026-11-10 the rule was the other way round. Each check declared the paths it read, and skipped when nothing staged lay inside them. That is sound only while the list is complete. It was not: the checks' own drivers had moved into `xtask/`, which no list named, so a commit changing only a driver skipped that driver's check. Eleven commits could have. Every check passes unskipped on the tree, so nothing wrong landed (`decision_docs-only-gate-path.md`).
 
 Three things hold the rule:
 
 ```sh
-bash scripts/probe_doctrine_skip.sh                                   # its 37 controls; the gate runs them first
+bash scripts/probe_doctrine_skip.sh                                   # its 41 controls; the gate runs them first
 bash scripts/probe_ledger_independence.sh                             # removes the ledger, runs the six, restores it
 bash scripts/probe_ledger_independence.sh --no-named --only PROFILE-CONSISTENCY   # the control: must fail
 ```
 
 ```text
-probe_doctrine_skip: 37 pass / 0 fail
+probe_doctrine_skip: 41 pass / 0 fail
 probe_ledger_independence: 379 ledger file(s) absent; 1 check(s)
   CONTRACT-FREEZE rc=0 38s :: CONTRACT-FREEZE: ok (1 versioned unit(s), 4 version(s), 0 finding(s))
 probe_ledger_independence: ok (1 check(s) pass without the ledger)
