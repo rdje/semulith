@@ -569,7 +569,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   takes no new row. The decision was the director's to overrule before this slice; none came.
 
 - ID: `GEN-UNTRACK.9` — **self-test fixtures that are copies of generated files**
-  Status: `active` (brief `SEMULITH-GU-0053`, a `SEMULITH-GU-0054`; next b)
+  Status: `active` (brief `SEMULITH-GU-0053`, a `SEMULITH-GU-0054`, b `SEMULITH-GU-0055`; next c)
   Goal: the fixture files under `scripts/fixtures/` that are generator outputs or frozen copies of
   them are produced at self-test time from tracked fixture inputs.
   Brief (`SEMULITH-GU-0053`, evidence `target/gen-untrack/gu0053`, `fixtures-census.tsv`), `2026-12-02`. Census: `git
@@ -613,6 +613,14 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   pass / 0 fail`, EXERCISE-COVERAGE's `23 pass / 0 fail` with the copies untracked; GUEST-GEN's self-test, which runs
   the cold probe, `416 pass / 0 fail`; `cargo test -p xtask` `47 passed; 0 failed` (the index-readers ledger, and the
   ignore-rule test over the 82 files `make sources` lists).
+  Slice b (`SEMULITH-GU-0055`, evidence `target/gen-untrack/gu0055`), done `2026-12-02`, by slice a's design: the three
+  copies of the board's generated documents in BOARD-VERDICT's frozen board (`contract-obligations.sexp`,
+  `requirements.sexp`, `sources.sexp`, each equal to `profiles/netboard-lab-v0/`'s) become three pinned rows, declared
+  in `.gitignore` and untracked; the copy stage runs after the boards' stage, so each live file is current. No ledger
+  row's pathspecs meet them, and their three readers (BOARD-GEN, BOARD-VERDICT, PLATFORM-GEN) read the frozen board from
+  the disk. Result: `--list` names 85 files; `make sources` 85 current; a pin altered (`requirements.sexp`) stops it at
+  the last stage naming the row (`red-pin.txt`); BOARD-GEN `12 pass / 0 fail`, BOARD-VERDICT `6 pass / 0 fail`,
+  PLATFORM-GEN `15 pass / 0 fail` with the copies untracked.
 
 - ID: `GEN-UNTRACK.10` — **derived indexes, navigation stubs, and the files the census could not classify**
   Status: `pending`
@@ -724,7 +732,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.9` | `active` | brief done (`SEMULITH-GU-0053`: 64 fixtures copy generated files); a done (`SEMULITH-GU-0054`: 13 fragment copies pinned, written by `make sources`, untracked); b, BOARD-VERDICT's 3 |
+| 1 | `GEN-UNTRACK.9` | `active` | brief done (`SEMULITH-GU-0053`: 64 fixtures copy generated files); a, b done (`SEMULITH-GU-0054`, `SEMULITH-GU-0055`: 16 copies pinned, written by `make sources`, untracked); c, GUEST-GEN's 28 |
 | 2 | `GEN-UNTRACK.10` | `pending` | the derived indexes, the navigation stubs and the files the census could not classify |
 | 3 | `GEN-UNTRACK.11` | `pending` | the unpublished range inspected for generated blobs before the next push |
 
@@ -743,6 +751,25 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.9 slice b)
+
+- [x] **REPRODUCE / ISSUE** — the brief's census (`fixtures-census.tsv`) lists
+  `scripts/fixtures/board-verdict/{contract-obligations,requirements,sources}.sexp` as `copy-of-generated`: byte copies
+  of netboard's generated board documents, tracked; `git ls-files scripts/fixtures/board-verdict | wc -l` was 4 at
+  `275407ae`, these 3 and the authored `board.sexp`.
+- [x] **ROOT CAUSE (WHY + WHERE)** — XTASK.13 froze the board's documents for its self-tests before `.6` e2 made them
+  outputs of `make sources` (`gen_board.py`), so the copies kept tracking what the live files no longer track.
+- [x] **FIX** — three rows in `scripts/fixtures/generated-copies.tsv`; `.gitignore` declares the three; `git rm
+  --cached` takes them out; the leaf, the book, the status files.
+- [x] **ADDRESSED (verified)** — `make sources` `13 generator invocation(s) run; 0 file(s) written, 85 already current`;
+  a pin altered → rc=1 `PIN scripts/fixtures/board-verdict/requirements.sexp: … review the change in the self-test's
+  terms, then re-pin the row` (`red-pin.txt`), restored; GENERATED-UNTRACKED `ok (0 generated path(s) still tracked …)`.
+- [x] **NO REGRESSION** — BOARD-GEN `12 pass / 0 fail`, BOARD-VERDICT `6 pass / 0 fail`, PLATFORM-GEN `15 pass / 0 fail`
+  (`selftest-*.log`); no index-readers row meets the three (`index_corpus.meets`, every `none` row); the whole gate at
+  the commit. None of the paths this slice changes is pinned by the 44 dependency manifests on disk (`pins-staged.txt`).
+- [x] **LOCKSTEP** — the book (fixtures that copy generated files), leaf `.9`, `LIVE_STATUS.md`, `docs/TASK_TREE.md`,
+  MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.9 slice a)
 
@@ -1062,6 +1089,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-02`: GEN-UNTRACK.9 slice b done — BOARD-VERDICT's three copies of the board's generated documents are pinned rows, written by `make sources`, and untracked; the three board doctrines' self-tests pass
 - `2026-12-02`: GEN-UNTRACK.9 slice a done — the 13 fixture copies of the definition fragments are pinned in `scripts/fixtures/generated-copies.tsv`, written by the last stage of `make sources` only while each live file holds its pin, and untracked; the index-readers ledger caught GUEST-GEN's cold parcel probe listing them from Git's index, which now lists through `index_corpus`
 - `2026-12-02`: GEN-UNTRACK.9 brief done — 64 of the 364 tracked fixtures copy generated files (60 byte copies, 4 golden snapshots); each copy becomes a pinned row written by a step from its live file, each snapshot its expected digest, the capture copy an authored key list; slices a to e
 - `2026-12-02`: GEN-UNTRACK.8 done (slice c) — the eleven records are tracked outcomes: their five ignore patterns and ledger rows go; no generated path is tracked, and the repair ledger is empty (`GENERATED-UNTRACKED: ok (0 generated path(s) still tracked …)`)

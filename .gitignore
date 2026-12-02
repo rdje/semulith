@@ -135,6 +135,9 @@ __pycache__/
 /profiles/*/selections/*.o
 # Self-test fixtures that copy generated files (GEN-UNTRACK.9): scripts/write_fixture_copies.py, the last stage of
 # `make sources`, writes each from its live file while it holds its pin in scripts/fixtures/generated-copies.tsv.
+/scripts/fixtures/board-verdict/contract-obligations.sexp
+/scripts/fixtures/board-verdict/requirements.sexp
+/scripts/fixtures/board-verdict/sources.sexp
 /scripts/fixtures/def-gen/definitions/riscv/a.sexp
 /scripts/fixtures/def-gen/definitions/riscv/c.sexp
 /scripts/fixtures/def-gen/definitions/riscv/d.sexp

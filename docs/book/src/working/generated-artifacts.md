@@ -777,6 +777,7 @@ Slice a did this for the 13 copies of the definition fragments in DEF-GEN's and 
 sources`, writes it from its live file. A pin that no longer holds stops the step and names the row. The index-readers
 ledger caught what the change would have broken: GUEST-GEN's cold probe copied those fixtures into its cold tree from
 Git's index, and now lists through `index_corpus`.
+Slice b pinned BOARD-VERDICT's three copies of the board's generated documents the same way.
 
 ## Gates that read Git's index
 

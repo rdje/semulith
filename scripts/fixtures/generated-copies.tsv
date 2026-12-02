@@ -4,6 +4,9 @@
 # file only while the live digest equals the pin, and refuses by name otherwise: review the change in the
 # self-test's terms, then re-pin. The fixtures are generated, so `.gitignore` declares each path and none is tracked.
 #fixture	live	sha256
+scripts/fixtures/board-verdict/contract-obligations.sexp	profiles/netboard-lab-v0/contract-obligations.sexp	a4fbbc23a7b53cbc8ed0f802e136bebc1c569e45dd73aabd1e202612d35ca514
+scripts/fixtures/board-verdict/requirements.sexp	profiles/netboard-lab-v0/requirements.sexp	23ab5a06152a1c4abab9b1af7a4519d918d3b6ab3a5aa759a78807bb5241d741
+scripts/fixtures/board-verdict/sources.sexp	profiles/netboard-lab-v0/sources.sexp	9c302cc44504dd290fdecbad89f3064eb4c43dddcafa32542eef52f485ee9abc
 scripts/fixtures/def-gen/definitions/riscv/a.sexp	definitions/riscv/a.sexp	f5e99591cadc1500bbc8333c95cd0c4548aae0d7aa007dfb9fd6bdfeb56ebe1b
 scripts/fixtures/def-gen/definitions/riscv/c.sexp	definitions/riscv/c.sexp	eb9bf4ff15e699f345f68f05934fd8dc14c5f67b06b84f0c4254562f02c50223
 scripts/fixtures/def-gen/definitions/riscv/d.sexp	definitions/riscv/d.sexp	c0cdc058273c25ac636adb33761aac51956a534c161f17db51e5b34ebe6f0dc0
