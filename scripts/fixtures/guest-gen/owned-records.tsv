@@ -1,0 +1,47 @@
+# scripts/fixtures/guest-gen/owned-records.tsv — GUEST-GEN's frozen owned records (GEN-UNTRACK.9 c).
+# DATA ONLY. One row per record: its path and the sha256 of its reviewed bytes. scripts/write_frozen_owned.py derives
+# each from its frozen guest source with the pinned deriver under DEF-GEN's frozen encoding (as the author probes
+# point it) and installs it only when its digest equals the pin. The records are generated, so never tracked.
+#record	sha256
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/a-lrsc-fault.expected.sexp	e55a2d3a42792f6888db0c6596921aaa80db88c0745b154bcdab79058929b396
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/a-lrsc-illegal.expected.sexp	9d6ba69c58493af745aa19708e5bbfb19e3bacb9da06a083aa112012e77743a1
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/a-lrsc-loop.expected.sexp	5390db0a0d62cb14d42c8973cdd457e262e79a9d75b08643192f3cbd0e4f2614
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/a-lrsc-pair.expected.sexp	c50202389aea5627e2156463d63ad1854d40d4c47e9304f9298bc40efd6cb3b4
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/d-arith.expected.sexp	5e783a854eb8468c85c180ac81a9f784f47ff6a931799d5c5d1f14c627b32a69
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/d-class.expected.sexp	ec4b346da9556607cf28661afcf3ebbad68c8c4905fed85d068b9d4f580b2f7b
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/d-compare.expected.sexp	616809b95863c9c03e0d7a8950496e4486efbb10cb5c9e025f7fae7f894a6146
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/d-convert.expected.sexp	60db79dfa7cae9cb24babdeedba849dd27f7360ddf01c10501f1f46d9c8d7805
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/d-f2f.expected.sexp	bb9373b8499d57e0fa968959f01dccc460bf29bae715a4c89e8c7263ec2d735e
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/d-fs-off.expected.sexp	2276b645e9510b17182e943e9911ff8a0ea5df578e60dd1184a8fc7ce1a45e26
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/d-fused.expected.sexp	2ba03fed0f32e482a4aed9f256d212a3179e46bafe0ed3a611113c5c1ddfab92
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/d-minmax.expected.sexp	d34aeae80329077f2f232a45590dba2669dc1902a43afedaa712accf18df56b8
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/d-move.expected.sexp	335bcd987dfb82706abf4528101634bb50cc414c3f8e32cbac88ba9971ad750a
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/d-rounding.expected.sexp	b0d753ce7f2b4166301ee36338958afa6bbd2aa66a8df55383b0cf31ea2f5750
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/d-sgnj.expected.sexp	9bb4954eed12703cd7e3652b914e3bd93555b1ae591578f9b7ab4bef40efc2b4
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/env-irq-sources.expected.sexp	7dff27419ec46de06070fa802e367ddeb959531e1878e92158770f4c18dd7663
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/f-arith.expected.sexp	0fb468bd7eff35ec2b04ec482e4e984bd13bc1127edd2dddf935fbf2876cc3ee
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/f-class.expected.sexp	0a0cbe74ea5ace60f6bf5db1464849c50fa0c76e72474fa9339283f7b47c6f74
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/f-compare.expected.sexp	805e24203839c2ba5f4d4119a3f74ca55d8ac328fc0fc431c4eaaba82374a666
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/f-convert.expected.sexp	680e3a8d2933041c9b1073c0e5940b7b12dc1d995f4509912a6ecf5bbd5609ba
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/f-dirty.expected.sexp	4b81f6d989ef07ba3eee98b28ec94632a49638c391d8bc655aa56dc56d87bb84
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/f-fs-off.expected.sexp	189b213222b6bcad55b9a8e5a672529cde0ba4e5ae177a364c5104cfe4863a2d
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/f-fused.expected.sexp	8269afe0812c48a659961bfa8e44e968e2561c37ba54c63afecd6c10c513a5c6
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/f-minmax.expected.sexp	fb8b0f66dc283da8d878337dd145751f19c8584f49ce279ad55c0d373436d773
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/f-move-box.expected.sexp	b5fbb6147e1466e99da82671b5b122c9630e1275a14c3def8f89367bff11b5fd
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/f-rounding.expected.sexp	fffebe586797674e5d0588a613fcca14962e5df2d78b8a074badd60730e7c2fc
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/f-sgnj.expected.sexp	eb789c949358ba975e9b661ddfedf049722e2eaa482bcdf91ce39d38cb6d7aa6
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/fp-fcsr-view.expected.sexp	99c98b9a6f4153d10850a781cfdf1e46ca288bc1411669c023cc99d7d211a57f
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/fp-fs-off.expected.sexp	de8da79b7726a6d820216303b525927adb6aa3508c2b55a59c307f65489b7e4c
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/inj-atomics.expected.sexp	957d14b9d4dcf52adb59b0c92bb296bd9c057dc2c295d7ce2921c239f9ed838c
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/inj-carrier.expected.sexp	b4d93d86af2a73aff6e104cb8dd838f78a69ef2d0f1c0d19a730df94967ec78b
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/inj-fp.expected.sexp	00c85d6f775f2c88d53f6e6d55735539e50fe930c7fcdbfd2bdcf6b5f405a521
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/inj-walk-l0.expected.sexp	f56cfee0979bba3a455a2c34ecdc56acb96eabf4a7f5b7bb271597eb7ddda3f2
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/inj-walk-l1.expected.sexp	a285e3de86b2fc15e89f8874bcbde52d7193a6bfa19c7e17b9ce0703ff821d40
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/inj-walk-l2.expected.sexp	cfb306c6970ff67fc1d5f26f3d0b533d8610ad08cea278f3e6ed3ecac668f54e
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/m-alias.expected.sexp	e0c1676f7f33b064bc03d13d2d8179ead869f144f7f09b22e2993e0a189d0232
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/m-div.expected.sexp	87a5b54c50e147017a2dc60d69869d36679067026d7f449d75db6a344199907e
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/m-mul.expected.sexp	45a7074909170ac6b73e2d71ca4e1f207178a71b23008d8c454e5d657af02375
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/m-word.expected.sexp	10acab3a667569655976b75602c3193a25acdde40fb10eecebfb32050168d77f
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/mm-csr-ro-counters.expected.sexp	8a492ac94f77bf93081cb2f62a1dc601fc21773cd1eabb170557578a6167f54b
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/mm-csr-ro-write.expected.sexp	8d707eaf4267e5d1be1ea030d8ea1d609a34b27d87c5db6ab6cec25228450822
+scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/prio-sv39.expected.sexp	01506fb2af71b9cb9c58cb5a70ae9fab7913595e8ae8c565c905ea1f9c4d8940

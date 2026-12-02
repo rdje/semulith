@@ -779,6 +779,12 @@ ledger caught what the change would have broken: GUEST-GEN's cold probe copied t
 Git's index, and now lists through `index_corpus`.
 Slice b pinned BOARD-VERDICT's three copies of the board's generated documents the same way.
 
+Slice c corrected the brief's count. GUEST-GEN's frozen owned corpus holds 42 expectation records beside their frozen
+guest sources, and the pinned deriver, pointed at that tree, reproduces all 42. 28 equal today's live records; the other
+14 were frozen as copies of the live records as they then were, and their sources have drifted since, so no byte match
+saw them. The class is 78, not 64. `scripts/write_frozen_owned.py`, a stage of `make sources`, now derives the 42 from
+their frozen sources and holds each to its pin.
+
 ## Gates that read Git's index
 
 A gate that lists its files from Git's index stops seeing a file once the file is untracked. Its count drops, and it

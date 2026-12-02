@@ -40,6 +40,9 @@ obligations, so it runs in a second stage after the boards' artifacts are instal
 Last, the self-test fixtures that copy generated files (GEN-UNTRACK.9): scripts/write_fixture_copies.py writes each row of
 scripts/fixtures/generated-copies.tsv from its live file, which an earlier stage wrote, only while the live digest equals
 the row's pin, and refuses by name otherwise. A refusal leaves every earlier stage installed and names the row.
+After them, GUEST-GEN's frozen owned records (GEN-UNTRACK.9 c): scripts/write_frozen_owned.py derives each from its frozen
+guest source with the pinned deriver under DEF-GEN's frozen encoding, which composes the fragment copies just installed,
+and writes it only when its digest equals its pin in scripts/fixtures/guest-gen/owned-records.tsv.
 
 Each generator writes into a scratch directory under target/tmp, and a file is installed (by rename, so a reader never
 sees half of one) only when it is missing or its bytes differ. A current file keeps its modification time, so cargo,
@@ -76,6 +79,7 @@ OWNED_GENERATOR = "scripts/gen_owned_expectations.py"
 BOARD_GENERATOR = "scripts/gen_board.py"
 PLATFORM_GENERATOR = "scripts/gen_platform.py"
 COPIES_WRITER = "scripts/write_fixture_copies.py"
+OWNED_WRITER = "scripts/write_frozen_owned.py"
 
 # The crates' files: (the generator and its fixed arguments, then each output as (the flag that names it, its path)), in
 # `--list` order. scripts/gate_report.py counts these as held where they are present (`_tracked`): the gate records cover
@@ -157,9 +161,19 @@ def fixture_copies() -> list[str]:
     return [row["fixture"] for row in write_fixture_copies.rows(ROOT)]
 
 
-def stages(scratch: Path) -> tuple[list[Job], list[Job], list[Job], list[Job], list[Job]]:
+def frozen_owned_records() -> list[str]:
+    """GUEST-GEN's frozen owned records, read from their manifest through their writer: the one list of them."""
+    scripts = str(ROOT / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import write_frozen_owned  # noqa: E402 — rows() reads the manifest
+    return [record for record, _ in write_frozen_owned.rows(ROOT)]
+
+
+def stages(scratch: Path) -> tuple[list[Job], list[Job], list[Job], list[Job], list[Job], list[Job]]:
     """The fragments' stage, the owned expectations' stage, the first (the crates' files, then each board's artifacts),
-    the second (each board's platform export) and the fixture copies' stage, which copies outputs of the others."""
+    the second (each board's platform export), the fixture copies' stage, which copies outputs of the others, and the
+    frozen owned records' stage, which reads the copies."""
     out = scratch / "fragments"
     zero = [Job(["python3", "-B", FRAGMENT_GENERATOR], [FRAGMENT_GENERATOR, "--out-dir", str(out)],
                 [(out / path, ROOT / path) for path in fragments()])]
@@ -188,7 +202,10 @@ def stages(scratch: Path) -> tuple[list[Job], list[Job], list[Job], list[Job], l
     out = scratch / "copies"
     copies = [Job(["python3", "-B", COPIES_WRITER], [COPIES_WRITER, "--out-dir", str(out)],
                   [(out / path, ROOT / path) for path in fixture_copies()])]
-    return zero, owned, first, second, copies
+    out = scratch / "frozen-owned"
+    frozen = [Job(["python3", "-B", OWNED_WRITER], [OWNED_WRITER, "--out-dir", str(out)],
+                  [(out / path, ROOT / path) for path in frozen_owned_records()])]
+    return zero, owned, first, second, copies, frozen
 
 
 def generate(jobs: list[Job]) -> Job | None:
@@ -217,15 +234,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list", action="store_true", help="print each file and the command that writes it")
     args = parser.parse_args(argv)
     if args.list:
-        zero, owned, first, second, copies = stages(ROOT / "target/tmp/regenerate-sources.list")
-        for job in zero + owned + first + second + copies:
+        zero, owned, first, second, copies, frozen = stages(ROOT / "target/tmp/regenerate-sources.list")
+        for job in zero + owned + first + second + copies + frozen:
             for _, path in job.outputs:
                 print(f"{path.relative_to(ROOT).as_posix()}\t{' '.join(job.shown)}")
         return 0
     (ROOT / "target/tmp").mkdir(parents=True, exist_ok=True)
     scratch = Path(tempfile.mkdtemp(prefix="regenerate-sources.", dir=ROOT / "target/tmp"))
     try:
-        zero, owned, first, second, copies = stages(scratch)
+        zero, owned, first, second, copies, frozen = stages(scratch)
         # The fragments come first: the profiles' encodings compose them, and the first stage reads them where they
         # are installed. Generated whole before any is installed, so a failure leaves every file as it was.
         if generate(zero) is not None:
@@ -259,10 +276,16 @@ def main(argv: list[str] | None = None) -> int:
                   "copies are not, and the refusal above names each row", file=sys.stderr)
             return 1
         written += sum(install(temporary, path) for job in copies for temporary, path in job.outputs)
+        # Last, the frozen owned records: their deriver reads DEF-GEN's frozen encoding, which composes the copies.
+        if generate(frozen) is not None:
+            print(f"REGENERATE-SOURCES: every other generated file is installed ({written} file(s) written); the frozen "
+                  "owned records are not, and the refusal above names each", file=sys.stderr)
+            return 1
+        written += sum(install(temporary, path) for job in frozen for temporary, path in job.outputs)
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
-    files = sum(len(job.outputs) for job in zero + owned + first + second + copies)
-    print(f"REGENERATE-SOURCES: {len(zero) + len(owned) + len(first) + len(second) + len(copies)} generator invocation(s) run; {written} file(s) written, "
+    files = sum(len(job.outputs) for job in zero + owned + first + second + copies + frozen)
+    print(f"REGENERATE-SOURCES: {len(zero) + len(owned) + len(first) + len(second) + len(copies) + len(frozen)} generator invocation(s) run; {written} file(s) written, "
           f"{files - written} already current")
     return 0
 

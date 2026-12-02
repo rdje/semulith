@@ -569,7 +569,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   takes no new row. The decision was the director's to overrule before this slice; none came.
 
 - ID: `GEN-UNTRACK.9` — **self-test fixtures that are copies of generated files**
-  Status: `active` (brief `SEMULITH-GU-0053`, a `SEMULITH-GU-0054`, b `SEMULITH-GU-0055`; next c)
+  Status: `active` (brief `SEMULITH-GU-0053`, a `SEMULITH-GU-0054`, b `SEMULITH-GU-0055`, c `SEMULITH-GU-0056`; next d)
   Goal: the fixture files under `scripts/fixtures/` that are generator outputs or frozen copies of
   them are produced at self-test time from tracked fixture inputs.
   Brief (`SEMULITH-GU-0053`, evidence `target/gen-untrack/gu0053`, `fixtures-census.tsv`), `2026-12-02`. Census: `git
@@ -621,6 +621,26 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   the disk. Result: `--list` names 85 files; `make sources` 85 current; a pin altered (`requirements.sexp`) stops it at
   the last stage naming the row (`red-pin.txt`); BOARD-GEN `12 pass / 0 fail`, BOARD-VERDICT `6 pass / 0 fail`,
   PLATFORM-GEN `15 pass / 0 fail` with the copies untracked.
+  Slice c (`SEMULITH-GU-0056`, evidence `target/gen-untrack/gu0056`), done `2026-12-02`. Design, settled and recorded
+  here before its code, with a correction to the brief's count (`target/gen-untrack/gu0053/plan.md`,
+  `historical-copies.tsv`): preparing c found that GUEST-GEN's frozen owned corpus (`scripts/fixtures/guest-gen/owned/`,
+  the author probes' tree) holds 42 expectation records beside 42 frozen guest sources, and the pinned deriver, pointed
+  at that tree (`frozen_owned.rooted`), reproduces all 42 byte for byte. 28 equal today's live records (the census's
+  copies); the other 14 were frozen at `8aa34ba0` as copies of the live records as they then were, and their sources
+  have since drifted, so no byte match saw them. Comparing every other fixture with each generated path of its name at
+  the fixture's last change finds those 14 and no other: the class is 78 (60 copies of today's generated files, 14 of a
+  generated file as it was, 4 snapshots), not 64. Slice c covers the corpus's 42 records together: a stage after the
+  copy stage (the deriver reads DEF-GEN's frozen encoding, which composes the fragment copies) derives each from its
+  frozen source with the pinned deriver and installs it only when its digest equals its pin
+  (`scripts/fixtures/guest-gen/owned-records.tsv`), refusing by name otherwise; when every record already holds its pin
+  it derives nothing. The 42 are declared in `.gitignore` and untracked. d keeps the capture runtime's 16 and e the 4
+  snapshots: 13 + 3 + 42 + 16 + 4 = 78. Result: `scripts/write_frozen_owned.py` and its 42-row manifest; `make sources`
+  runs 14 invocations and lists 127 files (85 and the 42), all current; the 42 records are declared and untracked, the
+  42 frozen sources stay tracked; GENERATED-UNTRACKED `ok (0 generated path(s) still tracked …)`. With one record absent
+  the step derives all 42 in 0.3 s, each equal to its pin; a pin altered (`m-mul`) is refused by name and nothing
+  written (`red-pin.txt`). No index-readers row meets the records. GUEST-GEN's self-test, whose author probes judge the
+  frozen corpus, `416 pass / 0 fail` with the 42 untracked; `cargo test -p xtask` `47 passed; 0 failed` (the ignore-rule
+  test over the 127 files `make sources` lists).
 
 - ID: `GEN-UNTRACK.10` — **derived indexes, navigation stubs, and the files the census could not classify**
   Status: `pending`
@@ -732,7 +752,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.9` | `active` | brief done (`SEMULITH-GU-0053`: 64 fixtures copy generated files); a, b done (`SEMULITH-GU-0054`, `SEMULITH-GU-0055`: 16 copies pinned, written by `make sources`, untracked); c, GUEST-GEN's 28 |
+| 1 | `GEN-UNTRACK.9` | `active` | brief done (`SEMULITH-GU-0053`: 64 fixtures copy generated files); a to c done (`SEMULITH-GU-0054` to `SEMULITH-GU-0056`: 16 copies and the owned corpus's 42 records pinned, written by `make sources`, untracked; the class is 78); d, the capture runtime's 16 |
 | 2 | `GEN-UNTRACK.10` | `pending` | the derived indexes, the navigation stubs and the files the census could not classify |
 | 3 | `GEN-UNTRACK.11` | `pending` | the unpublished range inspected for generated blobs before the next push |
 
@@ -751,6 +771,30 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.9 slice c)
+
+- [x] **REPRODUCE / ISSUE** — at `9b4ab607`, `git ls-files scripts/fixtures/guest-gen/owned` lists 84 files, 42 of them
+  `.expected.sexp`; with `frozen_owned.rooted`, `check_owned_guest(<frozen .s>, Assembler(frozen encoding))` gives `42
+  equal, 0 differ` (`plan.md`): the deriver's output, tracked. The brief's census counted 28 of them.
+- [x] **ROOT CAUSE (WHY + WHERE)** — XTASK.13 b4 and b5 froze the records with their sources (14 at `8aa34ba0`, as the
+  live records then were: `git log -1 --format=%h -- …/d-fs-off.expected.sexp` = `8aa34ba0`); the brief's rule saw only
+  a byte copy of today's generated file or a generator header, and the 14's sources had drifted: comparing at the
+  fixture's last change (`historical-copies.tsv`) finds them, and no other (`grep -c . historical-copies.tsv` = 14).
+- [x] **FIX** — `scripts/write_frozen_owned.py` and `scripts/fixtures/guest-gen/owned-records.tsv` (42 pins); the last
+  stage of `regenerate_sources.py`; `.gitignore` declares the records, `git rm --cached` takes the 42 out; the corrected
+  count (78) in the leaf, the book and the CHANGELOG.
+- [x] **ADDRESSED (verified)** — fast path `FROZEN-OWNED: 42 record(s) written, already held their pins`; one record
+  absent → `42 record(s) written, derived from their frozen sources, each equal to its pin`, `diff -r` against the
+  pinned bytes empty; a pin altered → rc=1 `PIN …/m-mul.expected.sexp: … review the change in the author probes' terms,
+  then re-pin the row`, nothing written (`red-pin.txt`); `make sources` `14 generator invocation(s) run; 0 file(s)
+  written, 127 already current`.
+- [x] **NO REGRESSION** — GENERATED-UNTRACKED `ok (0 generated path(s) still tracked …)`; `git ls-files
+  scripts/fixtures/guest-gen/owned | wc -l` = 42, the frozen sources; no index-readers `none` row meets the 42
+  (`index_corpus.named`); GUEST-GEN `416 pass / 0 fail`; `cargo test -p xtask` `47 passed; 0 failed`; the whole gate at
+  the commit. None of the paths this slice changes is pinned by the 44 dependency manifests on disk (`pins-staged.txt`).
+- [x] **LOCKSTEP** — the book (fixtures that copy generated files: the corrected count, slice c), leaf `.9`, the toolbox
+  row (`write_frozen_owned.py`), `LIVE_STATUS.md`, `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.9 slice b)
 
@@ -1089,6 +1133,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-02`: GEN-UNTRACK.9 slice c done — GUEST-GEN's frozen owned corpus's 42 records are derived by `make sources` from their frozen sources with the pinned deriver, each held to its pin, and untracked; the brief's count corrected from 64 to 78 (14 records were frozen copies of generated files as they then were)
 - `2026-12-02`: GEN-UNTRACK.9 slice b done — BOARD-VERDICT's three copies of the board's generated documents are pinned rows, written by `make sources`, and untracked; the three board doctrines' self-tests pass
 - `2026-12-02`: GEN-UNTRACK.9 slice a done — the 13 fixture copies of the definition fragments are pinned in `scripts/fixtures/generated-copies.tsv`, written by the last stage of `make sources` only while each live file holds its pin, and untracked; the index-readers ledger caught GUEST-GEN's cold parcel probe listing them from Git's index, which now lists through `index_corpus`
 - `2026-12-02`: GEN-UNTRACK.9 brief done — 64 of the 364 tracked fixtures copy generated files (60 byte copies, 4 golden snapshots); each copy becomes a pinned row written by a step from its live file, each snapshot its expected digest, the capture copy an authored key list; slices a to e

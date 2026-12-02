@@ -151,3 +151,6 @@ __pycache__/
 /scripts/fixtures/exercise-coverage/definitions/riscv/rv64i.sexp
 /scripts/fixtures/exercise-coverage/definitions/riscv/zicntr.sexp
 /scripts/fixtures/exercise-coverage/definitions/riscv/zicsr.sexp
+# GUEST-GEN's frozen owned records (GEN-UNTRACK.9 c): scripts/write_frozen_owned.py derives each from its frozen guest
+# source and holds it to its pin in scripts/fixtures/guest-gen/owned-records.tsv; the .s sources beside them stay tracked.
+/scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/*.expected.sexp
