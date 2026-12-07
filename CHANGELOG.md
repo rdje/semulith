@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0437 (leaf P4-SYSTEM.23 b brief) — what grows with the CSR set, and the window that grows it
+
+The set the pinned architecture requires is 38: `mvendorid`, `marchid`, `mimpid` and `mconfigptr` read 0 and trap on a write, `senvcfg` holds a writable FIOM, and so does `menvcfg`. The brief maps each place that moves: the state table and the profile, the generated engine tables and `privilege.rs`, two hand-written counts, the expectations author and its reserved list, OB-CSR-SET in frozen contract v0, and the CSR-SET case, whose declaration names all 33. The window follows `.20`'s: b1 retires the 42 credits the change lapses, b2 changes the model under contract v5, b3 adds a tracked probe that holds the engine and Sail to each access, then c to f declare, capture, re-issue and re-measure. The closed `.22` f records move verbatim to `docs/tasks/archive/P4-SYSTEM-44.md`.
+
 ## SEMULITH-GU-0063 (leaf GEN-UNTRACK.13 brief) — one regeneration step for a fresh clone, and the empty repair ledger retired: the census and the plan
 
 A fresh clone regenerates in six steps that are written twice, as a Makefile comment and as six commands in CI's doctrines workflow, and no target chains them. The repair ledger, empty since `.8` c, is read by GENERATED-UNTRACKED alone and named in four documents. Slice a adds `make regenerate`, which CI then uses, verified end to end on a fresh clone. Slice b lets GENERATED-UNTRACKED judge the tracked files by the ignore rules alone and removes the ledger; then the tree closes. `.9`'s closed checklists move verbatim to `docs/tasks/archive/GEN-UNTRACK-6.md`.
