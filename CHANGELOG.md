@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-AC-0107 (leaf ARTIFACT-CLEANUP.50) — the recurring cleanup: 5 orphan sessions and 6 approved outputs removed
+
+Run at 2026-12-07T10:24–10:35Z on a clean tree with `handoff: OK`, in `target/artifact-cleanup/AC0107` (mode 700), 118 h after the last run because this session was suspended from 2026-12-02 to 2026-12-07. The orphan act removed 5 orphan incremental session directories (1,448 files, 419,772,965 B), residue 0: superseded `xtask` sessions under `target/debug` and the wasm target. The guarded core removed the 6 approved outputs (15,781,928 B), residue 0; 13 unrecorded candidates (62,643,272 B) are kept. Against AC0106, 42 of its 43 unrecorded are gone and 12 are new, under no new root; the scratch repositories under `target/` are the same 4 known keepers. The one-entry record is overwritten, and `.51` is next, due 24 h after this run.
+
 ## SEMULITH-GU-0058 (leaf GEN-UNTRACK.9 slice e) — the four golden snapshots are regenerated from their frozen inputs and pinned, and the class closes: 78 fixtures, none tracked
 
 STATE-GEN's `state_rv64gc.rs`, GUEST-GEN's `guests_rv64gc.rs`, DEF-GEN's `definition_rv64gc.rs` and BOOK-INDEX's `index.md` are each the generator's output on its family's frozen inputs, and today's generators reproduce all four byte for byte with the arguments their self-tests use. `scripts/write_fixture_snapshots.py` runs the four commands into scratch and installs a snapshot only when its digest equals its pin in `scripts/fixtures/generated-snapshots.tsv`, as a job in the last stage of `make sources`; when all four hold their pins it runs nothing. The four are declared in `.gitignore` and untracked, and leaf `.9` is done: GEN-UNTRACK 10 of 12, `.10` next. The leaf file had passed its 131,072-byte ceiling, so `.7`'s four closed checklists moved verbatim to `docs/tasks/archive/GEN-UNTRACK-4.md`.
