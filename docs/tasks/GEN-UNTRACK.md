@@ -676,7 +676,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   class the brief opened is closed: 78 fixtures, none tracked.
 
 - ID: `GEN-UNTRACK.10` — **derived indexes, navigation stubs, and the files the census could not classify**
-  Status: `active` (brief `SEMULITH-GU-0059`, a `SEMULITH-GU-0060`; next b)
+  Status: `done` (`2026-12-07`, b `SEMULITH-GU-0061`; brief `SEMULITH-GU-0059`, a `SEMULITH-GU-0060`)
   Goal: the four history descriptors, the 16 navigation stubs, and the 13 unclassified files
   (among them `profiles/rv64i-lab-v0/baseline.sexp`, the upstream issue evidence and
   `docs/push-approvals.md`) are each settled as authored or generated, and handled. It also settles the evidence a
@@ -732,6 +732,31 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   that reason. TASK-HISTORY-LINKS reads `ok (8 historical links in 662 live documents, …)`. TASK-HISTORY's self-test `52
   pass / 0 fail` (the rebuilt `xtask` pins 42); `check_task_history.sh` rc=0, every part `ok`; `cargo test -p xtask` `47
   passed; 0 failed` (`heavy.log`).
+  Slice b (`SEMULITH-GU-0061`, evidence `target/gen-untrack/gu0061`), done `2026-12-07`, and with it `.10`. Design,
+  settled and recorded here before its code: the P4 seal's 12 stubs (`task_history_archive.PATHS`). The reader pins the
+  descriptor's digest in code (`INDEX_SHA256`), the descriptor pins the object, and `load_terminal` requires each stub
+  to equal `navigation_stub` of its manifest entry, so each stub is fully determined by pinned inputs. (1) The reader's
+  authentication moves into `authenticated(root, previous)`, which returns the rows and members without reading the
+  stubs. `load_terminal` is that plus the stub check, and `derive_stubs(root)` returns each derived stub. No guard is
+  duplicated. (2) `write_history_stubs.py` adds the P4 seal: 16 stubs in all, listed from both readers' constants. (3)
+  TASK-PRESERVATION holds every published `docs/tasks/archive/` file exact in the index and the working tree. For the 12
+  (`GENERATED`, imported from the reader), a published stub may be absent from the index; if present it must be exact,
+  and the working tree must still hold its published bytes. Every other published file is held as before. Once the
+  untracking commit lands, HEAD no longer holds them, and the reader alone verifies them on disk. Re-tracking one is
+  refused by GENERATED-UNTRACKED. (4) The 12 are declared in `.gitignore` and untracked in the same commit. Controls in
+  `probe_task_history_preservation.py`: a stub leaving the index passes; a stub leaving it with other working bytes is
+  refused; a stub altered in the index is refused; `GENERATED` equals the reader's `PATHS`. TASK-HISTORY's self-test
+  pins the probe's new count. Result: the writer derives all 16, each equal to the tracked file (`writer.txt`); `make
+  sources` lists 147 files (135 and the 12); the 12 are declared and untracked, GENERATED-UNTRACKED still `ok (0
+  generated path(s) still tracked …)`. TASK-PRESERVATION reads `ok (87 published files / 2375989 bytes; index/working
+  exact)` as the stubs leave the index (`gate-untracked.txt`). With one stub deleted the reader refuses, and `make
+  sources` writes it again, byte for byte the published page (`red-absent.txt`). The probe: `48 tests / 0 failures / 0
+  errors`, normal and `-O` (43 and 5 new controls). Its `index` mutation seam followed the changed line. A new
+  `generated` mutation, which drops the exemption, fails 3 tests, and all ten mutations fail (`probe.txt`); no gate runs
+  them. TASK-HISTORY's self-test pins 48. Emulated in Python before the slot, its 52 arms pass. In the slot:
+  TASK-HISTORY's self-test `52 pass / 0 fail` with the rebuilt `xtask`; `check_task_history.sh` rc=0, every part `ok`;
+  `cargo test -p xtask` `47 passed; 0 failed` (`heavy.log`). The class the census left undeclared is closed: the 16
+  stubs are generated and none is tracked.
 
 - ID: `GEN-UNTRACK.11` — **the unpublished range is inspected before any push**
   Status: `pending`
@@ -835,8 +860,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.10` | `active` | brief done (`SEMULITH-GU-0059`); a done (`SEMULITH-GU-0060`: the qualification seal's 4 stubs written by `make sources`, untracked); b, the P4 seal's 12 stubs (TASK-PRESERVATION) |
-| 2 | `GEN-UNTRACK.11` | `pending` | the unpublished range inspected for generated blobs before the next push |
+| 1 | `GEN-UNTRACK.11` | `pending` | the unpublished range inspected for generated blobs before the next push |
 
 ## Decisions
 
@@ -853,6 +877,30 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.10 slice b)
+
+- [x] **REPRODUCE / ISSUE** — the P4 seal's 12 stubs are tracked although generated: `python3
+  scripts/task_history_archive.py --list | wc -l` = 12, the seal's `PATHS`, each tracked at HEAD, and the brief's census
+  ruled all 16 stubs generated (`gu0059/census.tsv`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — LC0006 sealed P4 history and kept each stub at its former path; TASK-PRESERVATION
+  (`task_history_preservation.py`, `check`) required every published `docs/tasks/archive/` file in the index, so no stub
+  could leave it (`grep -c 'GENERATED' scripts/task_history_preservation.py` = 3 after the fix).
+- [x] **FIX** — `authenticated` and `derive_stubs` in the P4 reader (`load_terminal` = authenticated + the stub check);
+  the writer's second seal; TASK-PRESERVATION's `GENERATED` exemption from the index view only; `.gitignore` declares
+  the 12, `git rm --cached`; 5 probe controls, the `index` mutation seam moved and a `generated` mutation;
+  TASK-HISTORY's pinned count 43 → 48.
+- [x] **ADDRESSED (verified)** — `HISTORY-STUBS: 16 stub(s) written, …` with 16 of 16 `cmp`-equal (`writer.txt`);
+  `TASK-PRESERVATION: ok (87 published files …)` with the 12 untracked; a stub deleted → `TASK-HISTORY: REFUSED` rc=1,
+  then `make sources` `1 file(s) written, 146 already current`, equal to the published bytes (`red-absent.txt`).
+- [x] **NO REGRESSION** — `TASK-PRESERVATION-PROBE: 48 tests / 0 failures / 0 errors`, normal and `-O`; each of the ten
+  mutations fails at least one test; `QUALIFICATION-HISTORY-PROBE: 42 tests / 0 failures / 0 errors` (`probe.txt`); the
+  self-test's 52 arms emulated, 0 miss; TASK-HISTORY-LINKS and GENERATED-UNTRACKED `ok`; `none` ledger rows meeting
+  named files: 0. TASK-HISTORY `--self-test: 52 pass / 0 fail`; `check_task_history.sh` rc=0; `cargo test -p xtask`
+  `test result: ok. 47 passed; 0 failed` (`heavy.log`). None of the paths this slice changes is pinned by the 44
+  dependency manifests on disk (`pins-staged.txt`).
+- [x] **LOCKSTEP** — the decision record (outcome), the book, the toolbox row (both seals), leaf `.10` done,
+  `LIVE_STATUS.md`, `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.10 slice a)
 
@@ -1019,6 +1067,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-07`: GEN-UNTRACK.10 done (slice b) — the P4 seal's 12 navigation stubs are written by `make sources` and untracked; TASK-PRESERVATION lets a generated stub leave the index; the 16 stubs are generated, none tracked
 - `2026-12-07`: GEN-UNTRACK.10 a — the qualification seal's 4 navigation stubs are written by `make sources` from the authenticated seal and untracked; QUALIFICATION-PRESERVATION lets a generated stub leave the index
 - `2026-12-07`: GEN-UNTRACK.10 brief — the 13 unclassified re-derived and settled (4 seal descriptors and 9 records stay tracked), the 16 navigation stubs ruled generated; slices a (4) and b (12) amend the two preservation gates
 - `2026-12-07`: GEN-UNTRACK.9 done (slice e) — the four golden snapshots are regenerated by `make sources` from their families' frozen inputs, each held to its pin, and untracked; the class is closed, 78 fixtures, none tracked

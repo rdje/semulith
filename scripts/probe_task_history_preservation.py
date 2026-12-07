@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 NAME = 'docs/tasks/archive/P4-SYSTEM-18.md'
 OTHER = 'docs/tasks/archive/P0-PROFILE.md'
 BODY = b'# retained history\n3196 links/normal+print\n'
+STUB = 'docs/tasks/archive/P4-SYSTEM-12.md'  # one of the P4 seal's generated navigation stubs (GEN-UNTRACK.10 b)
+STUB_BODY = b'# Sealed P4 task history - P4-SYSTEM-12.md\n'
 
 
 def oid(body):
@@ -131,6 +133,46 @@ class Preservation(unittest.TestCase):
 
         with mock.patch(__name__ + '.oid', sha256_oid):
             self.assertEqual(self.check(), (2, len(BODY) + len(self.previous[OTHER][1])))
+
+    # GEN-UNTRACK.10 b: the P4 seal's navigation stubs are generated; a published one may leave the index.
+    def add_stub(self):
+        path = self.root / STUB
+        path.write_bytes(STUB_BODY)
+        path.chmod(0o644)
+        self.backend.previous[STUB] = ('100644', STUB_BODY)
+        self.backend.proposed[STUB] = ('100644', STUB_BODY)
+
+    def stub_changed(self, view):
+        with self.assertRaisesRegex(self.guard.Changed, view + ':.*' + STUB):
+            self.check()
+
+    def test_generated_is_the_seals_paths(self):
+        import task_history_archive
+        self.assertEqual(self.guard.GENERATED, frozenset(task_history_archive.PATHS))
+        self.assertIn(STUB, self.guard.GENERATED)
+        self.assertNotIn(NAME, self.guard.GENERATED)
+
+    def test_generated_stub_leaves_the_index(self):
+        self.add_stub()
+        del self.backend.proposed[STUB]
+        self.assertEqual(self.check()[0], 3)
+
+    def test_generated_stub_leaving_with_other_working_bytes(self):
+        self.add_stub()
+        del self.backend.proposed[STUB]
+        (self.root / STUB).write_bytes(STUB_BODY + b'\n')
+        self.stub_changed('working')
+
+    def test_generated_stub_leaving_and_absent_from_working(self):
+        self.add_stub()
+        del self.backend.proposed[STUB]
+        (self.root / STUB).unlink()
+        self.stub_changed('working')
+
+    def test_generated_stub_altered_in_the_index(self):
+        self.add_stub()
+        self.backend.proposed[STUB] = ('100644', STUB_BODY + b'\n')
+        self.stub_changed('index')
 
     def test_altered_index_with_original_working_file(self):
         self.backend.proposed[NAME] = ('100644', BODY.replace(b'3196', b'3197'))
@@ -346,7 +388,10 @@ class Preservation(unittest.TestCase):
 
 
 MUTATIONS = {
-    'index': ("verify(previous, proposed, 'index')", '# omitted index comparison'),
+    'index': ("verify({name: identity for name, identity in previous.items()\n"
+              "            if name not in GENERATED or name in proposed}, proposed, 'index')",
+              '# omitted index comparison'),
+    'generated': ('if name not in GENERATED or name in proposed', 'if True'),
     'working': ("counts = verify(previous, working_snapshot(root, previous), 'working')",
                 'counts = (len(previous), sum(len(body) for _, body in previous.values()))'),
     'mode': ('if current.get(name) != identity:',

@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0061 (leaf GEN-UNTRACK.10 slice b) — the P4 seal's 12 navigation stubs are written by `make sources` and leave tracking, and leaf `.10` closes
+
+The P4 reader's authentication moves into `authenticated`, and `derive_stubs` returns each stub without reading the stubs on disk; `load_terminal` still requires every stub, equal to its derivation. `scripts/write_history_stubs.py` now writes both seals' 16 stubs. TASK-PRESERVATION holds every published `docs/tasks/archive/` file exact, as before, except that one of the 12 generated stubs may leave the index while the working tree holds its published bytes. The 12 are declared and untracked. Five probe controls and a new mutation cover the exemption (48 tests, normal and `-O`; all ten mutations fail). With slice a, none of the 16 stubs is tracked, and GEN-UNTRACK stands at 11 of 12, `.11` next.
+
 ## SEMULITH-GU-0060 (leaf GEN-UNTRACK.10 slice a) — the qualification seal's 4 navigation stubs are written by `make sources` from the authenticated seal and leave tracking
 
 The qualification seal's descriptor pins each stub's bytes, and its reader re-derives every stub, so the stubs are generated. The reader gains `derive_stubs`, which authenticates the descriptor and the object without reading the stubs. `scripts/write_history_stubs.py` installs them as a job of `make sources`. QUALIFICATION-PRESERVATION keeps the descriptor, the front door and the object exact in every view, and now lets a stub leave the index; a stub may never re-enter it with bytes HEAD did not hold, and the reader still requires every stub on disk, equal to its pin. The 4 are declared in `.gitignore` and untracked. Ten probe controls cover it (42 tests, normal and `-O`). Three index-readers ledger rows whose pathspecs now meet the stubs become `excluded`: a stub holds no claim and no acceptance box.

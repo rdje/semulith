@@ -54,3 +54,11 @@ generated, and what does a `verified` upstream issue carry?
   qualification seal's 4 stubs, and slice b covers the P4 seal's 12.
 - A record keeps its form: verdicts, digests, identities and the command that re-runs it. A file that copies output (a
   trace, a dump, a log, an image) is a capture, and stays local.
+
+## Outcome: the 16 stubs are generated (2026-12-07, `GEN-UNTRACK.10` a and b)
+
+Slices a (`SEMULITH-GU-0060`) and b (`SEMULITH-GU-0061`) untracked the 16 stubs. `scripts/write_history_stubs.py` writes
+them as a job of `make sources`, each derived by its seal's own reader from the authenticated descriptor and object.
+QUALIFICATION-PRESERVATION and TASK-PRESERVATION let a published stub leave the index, while the readers still require
+every stub on disk, equal to its derivation. Nothing else changed: the descriptors, the sealed objects and the records
+stay tracked. No one overruled the call before it landed.

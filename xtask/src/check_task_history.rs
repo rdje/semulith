@@ -141,8 +141,8 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
     tally.arm("links-green", 0, "incoming history path/anchor resolves");
     tally.arm("links-anchor", 1, "unretained history link anchor");
     tally.arm("links-include", 1, "sealed narrative used as live include");
-    tally.arm("ordinary-normal", 0, "43 tests / 0 failures / 0 errors");
-    tally.arm("ordinary-optimized", 0, "43 tests / 0 failures / 0 errors");
+    tally.arm("ordinary-normal", 0, "48 tests / 0 failures / 0 errors");
+    tally.arm("ordinary-optimized", 0, "48 tests / 0 failures / 0 errors");
     tally.arm(
         "qualification-normal",
         0,

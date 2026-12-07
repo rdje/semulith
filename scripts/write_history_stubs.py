@@ -7,8 +7,8 @@ so it is generated: never tracked (docs/decisions/decision_history-seals-stay-th
 authenticates each seal's descriptor and object, derives every stub with the seal's own reader, and writes it; a seal
 that fails to authenticate, or a stub whose derivation misses its pin, is refused by name and nothing is written.
 
-Slice a covers the qualification seal (`qualification_history_archive.py`, 4 stubs); slice b adds the P4 task-history
-seal. It is a job of `make sources` (`scripts/regenerate_sources.py`); the readers keep verifying the stubs on disk.
+Two seals: the qualification seal (`qualification_history_archive.py`, 4 stubs, slice a) and the P4 task-history seal
+(`task_history_archive.py`, 12 stubs, slice b). It is a job of `make sources` (`scripts/regenerate_sources.py`); the readers keep verifying the stubs on disk.
 
   python3 -B scripts/write_history_stubs.py --out-dir DIR    write every stub under DIR, at its path
   python3 -B scripts/write_history_stubs.py --list           print each stub's path
@@ -24,21 +24,24 @@ import sys
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-import qualification_history_archive  # noqa: E402 — the seal's own reader derives its stubs
+import qualification_history_archive  # noqa: E402 — each seal's own reader derives its stubs
+import task_history_archive  # noqa: E402
 
-# Each seal: (its reader, the call that derives its stubs from the root).
-SEALS = [("qualification", qualification_history_archive, qualification_history_archive.derive_stubs)]
+# Each seal: (its name, its reader, the stubs' paths from the reader's constants, the call that derives them).
+SEALS = [("qualification", qualification_history_archive, qualification_history_archive.RETIRED,
+          qualification_history_archive.derive_stubs),
+         ("task-history", task_history_archive, task_history_archive.PATHS, task_history_archive.derive_stubs)]
 
 
 def paths() -> list[str]:
     """Every stub's path, from the readers' own constants: listing needs no seal to authenticate."""
-    return sorted(name for _, reader, _ in SEALS for name in reader.RETIRED)
+    return sorted(name for _, _, names, _ in SEALS for name in names)
 
 
 def derive(root: Path = ROOT) -> dict[str, bytes]:
     """Every stub, derived from its authenticated seal; raises the reader's refusal naming the seal."""
     stubs: dict[str, bytes] = {}
-    for name, reader, derive_stubs in SEALS:
+    for name, reader, _, derive_stubs in SEALS:
         try:
             for path, body in derive_stubs(root).items():
                 stubs[path] = body

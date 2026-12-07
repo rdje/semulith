@@ -224,8 +224,8 @@ def terminal_files(root):
     return found
 
 
-def load_terminal(root, previous=None):
-    root = root.resolve()
+def authenticated(root, previous=None):
+    """The descriptor, the object's rows and the originals, authenticated; the navigation stubs are not read."""
     encoded = read_file(root, INDEX, MAX_INDEX_BYTES)
     row = parse_descriptor(encoded)
     require(digest(encoded) == INDEX_SHA256, 'approved descriptor identity differs')
@@ -234,10 +234,27 @@ def load_terminal(root, previous=None):
     read_file(root, FRONT, MAX_FRONT_BYTES)
     require(terminal_files(root) == {INDEX, FRONT, row['object']}, 'finite terminal coverage differs')
     rows, members = inspect_object(read_file(root, row['object'], MAX_OBJECT_BYTES), row)
+    return row, rows, members
+
+
+def load_terminal(root, previous=None):
+    """The authenticated terminal, with every navigation stub on disk equal to its derivation.
+
+    The stubs are generated (GEN-UNTRACK.10 b): `make sources` writes them (`scripts/write_history_stubs.py`)."""
+    root = root.resolve()
+    row, rows, members = authenticated(root, previous)
     for entry in rows:
         require(read_file(root, entry['path'], MAX_FRONT_BYTES) == navigation_stub(entry, row),
                 f'navigation stub differs: {entry["path"]}')
     return row, rows, members
+
+
+def derive_stubs(root):
+    """Each navigation stub, derived from the authenticated descriptor and object; the stubs on disk are not read."""
+    row, rows, _ = authenticated(Path(root).resolve())
+    stubs = {entry['path']: navigation_stub(entry, row) for entry in rows}
+    require(set(stubs) == set(PATHS), 'navigation stub coverage differs')
+    return stubs
 
 
 def main():

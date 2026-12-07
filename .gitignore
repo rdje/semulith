@@ -183,3 +183,16 @@ __pycache__/
 /docs/tasks/artifacts/live-containment/graph-census.md
 /docs/tasks/artifacts/live-containment/include-readers.md
 /docs/tasks/artifacts/live-containment/orientation-indexes.md
+# The P4 task-history seal's 12 stubs (GEN-UNTRACK.10 b), written by the same step.
+/docs/tasks/archive/P4-SYSTEM.md
+/docs/tasks/archive/P4-SYSTEM-2.md
+/docs/tasks/archive/P4-SYSTEM-3.md
+/docs/tasks/archive/P4-SYSTEM-4.md
+/docs/tasks/archive/P4-SYSTEM-5.md
+/docs/tasks/archive/P4-SYSTEM-6.md
+/docs/tasks/archive/P4-SYSTEM-7.md
+/docs/tasks/archive/P4-SYSTEM-8.md
+/docs/tasks/archive/P4-SYSTEM-9.md
+/docs/tasks/archive/P4-SYSTEM-10.md
+/docs/tasks/archive/P4-SYSTEM-11.md
+/docs/tasks/archive/P4-SYSTEM-12.md

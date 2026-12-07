@@ -4,6 +4,10 @@
 HEAD is the publishing baseline. New files may be added; first-publication
 correctness and historical truth remain separate obligations. This does not
 extend the finite sealed-history reader or authorize an archive transition.
+
+The P4 seal's navigation stubs (`GENERATED`) are generated (GEN-UNTRACK.10 b):
+a published stub may be absent from the index, while the working view still
+holds its published bytes; if present in the index it stays exact.
 """
 from __future__ import annotations
 
@@ -15,8 +19,11 @@ import re
 import stat
 import subprocess
 
+import task_history_archive
+
 ROOT = Path(__file__).resolve().parent.parent
 ARCHIVE = 'docs/tasks/archive/'
+GENERATED = frozenset(task_history_archive.PATHS)
 MAX_FILES = 96
 MAX_BYTES = 3 * 1024 * 1024
 MAX_FILE = 128 * 1024
@@ -184,7 +191,8 @@ def check(root):
     head = current_head(root)
     previous = git_snapshot(root, head)
     proposed = git_snapshot(root, ':')
-    verify(previous, proposed, 'index')
+    verify({name: identity for name, identity in previous.items()
+            if name not in GENERATED or name in proposed}, proposed, 'index')
     counts = verify(previous, working_snapshot(root, previous), 'working')
     require(current_head(root) == head, 'published HEAD changed during check')
     return counts
