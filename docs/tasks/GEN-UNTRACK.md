@@ -676,7 +676,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   class the brief opened is closed: 78 fixtures, none tracked.
 
 - ID: `GEN-UNTRACK.10` — **derived indexes, navigation stubs, and the files the census could not classify**
-  Status: `active` (brief `SEMULITH-GU-0059`; next a)
+  Status: `active` (brief `SEMULITH-GU-0059`, a `SEMULITH-GU-0060`; next b)
   Goal: the four history descriptors, the 16 navigation stubs, and the 13 unclassified files
   (among them `profiles/rv64i-lab-v0/baseline.sexp`, the upstream issue evidence and
   `docs/push-approvals.md`) are each settled as authored or generated, and handled. It also settles the evidence a
@@ -704,6 +704,34 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   seal's 4 (QUALIFICATION-PRESERVATION); b, the P4 seal's 12 (TASK-PRESERVATION). The leaf file had reached 124,914 of
   its 131,072 bytes, so `.8`'s and `.12`'s closed checklists move verbatim to `archive/GEN-UNTRACK-5.md` (19,171 bytes,
   digest in its table), one pointer left.
+  Slice a (`SEMULITH-GU-0060`, evidence `target/gen-untrack/gu0060`), done `2026-12-07`. Design, settled and recorded
+  here before its code: the qualification seal's 4 stubs. The descriptor already pins each stub's bytes (`stub_sha256`),
+  and `validate_view` re-derives each with `navigation_stub`, so the stub is fully determined by the immutable
+  descriptor and object. (1) The reader gains `derive_stubs(root)`: it authenticates the descriptor (its pinned digest)
+  and the object as `validate_view` does, but without reading the stubs, and returns each derived stub, each equal to
+  its `stub_sha256`. (2) `scripts/write_history_stubs.py --out-dir DIR | --list` writes them; it is a job in the last
+  stage of `make sources`, so `--list` names them and `index_corpus`, the ignore-rule test and TASK-HISTORY-LINKS see
+  them. (3) `validate_view` takes `stubs_required`: the working view (`load_terminal`) still requires all 4, each equal
+  to its derivation, while an index or HEAD view may omit any of them, and any it holds must still equal its derivation.
+  (4) QUALIFICATION-PRESERVATION, once published, keeps the descriptor, front door and object exact across HEAD, index
+  and working views as now. A stub may leave the index, but may not enter it with bytes HEAD did not hold. The working
+  stubs are judged by the reader against the pins. Its Git-reading lines keep their text, so the index-readers ledger
+  rows stand. (5) The 4 paths are declared in `.gitignore` and untracked in the same commit. Controls in
+  `probe_qualification_history.py`: untracked with the stubs written passes; a working stub altered is refused; a stub
+  re-staged with other bytes is refused; the descriptor changed is still refused; the writer refuses a stub whose
+  derivation misses its pin. Result: `scripts/write_history_stubs.py` writes the 4, each equal to the tracked file
+  (`writer.txt`); `make sources` runs 16 invocations and lists 135 files (131 and the 4), all current; the 4 are
+  declared and untracked, GENERATED-UNTRACKED still `ok (0 generated path(s) still tracked …)`.
+  QUALIFICATION-PRESERVATION reads `ok (published index/working exact)` as the stubs leave the index
+  (`gate-untracked.txt`). With one stub deleted the reader refuses, and `make sources` writes it again, byte for byte
+  the published page (`red-absent.txt`). The probe: `42 tests / 0 failures / 0 errors`, normal and `-O` (32 and 10 new
+  controls), and TASK-HISTORY's self-test pins the new count. The reader's two descriptor checks move into one
+  `descriptor_row`, because the probe's guard-omission control needs each guard in one statement. The index-readers
+  ledger found three `none` rows whose pathspecs now meet the stubs: GAP-CLAIM-CENSUS's `docs/tasks/*.md` and
+  SEAM-INTEGRITY's two `docs/tasks` reads. A stub holds no claim and no acceptance box, so they become `excluded` with
+  that reason. TASK-HISTORY-LINKS reads `ok (8 historical links in 662 live documents, …)`. TASK-HISTORY's self-test `52
+  pass / 0 fail` (the rebuilt `xtask` pins 42); `check_task_history.sh` rc=0, every part `ok`; `cargo test -p xtask` `47
+  passed; 0 failed` (`heavy.log`).
 
 - ID: `GEN-UNTRACK.11` — **the unpublished range is inspected before any push**
   Status: `pending`
@@ -807,7 +835,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.10` | `active` | brief done (`SEMULITH-GU-0059`: the 13 settled as seal records and run records, kept; the 16 navigation stubs generated); a, the qualification seal's 4 stubs |
+| 1 | `GEN-UNTRACK.10` | `active` | brief done (`SEMULITH-GU-0059`); a done (`SEMULITH-GU-0060`: the qualification seal's 4 stubs written by `make sources`, untracked); b, the P4 seal's 12 stubs (TASK-PRESERVATION) |
 | 2 | `GEN-UNTRACK.11` | `pending` | the unpublished range inspected for generated blobs before the next push |
 
 ## Decisions
@@ -825,6 +853,33 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.10 slice a)
+
+- [x] **REPRODUCE / ISSUE** — the 4 stubs are tracked although generated: `git ls-files
+  docs/tasks/artifacts/live-containment` listed them at HEAD, and the brief's census (`gu0059/census.tsv`, `awk -F'\t'
+  '$4=="stub"' … | grep -c .` = 16) ruled all 16 generated.
+- [x] **ROOT CAUSE (WHY + WHERE)** — LC0041 kept each stub tracked at its former path, and QUALIFICATION-PRESERVATION
+  (`qualification_history_preservation.py`, `judge`) required `proposed == previous` over the stub paths, so no stub
+  could leave the index (`grep -c 'A.RETIRED' scripts/qualification_history_preservation.py`: 2 at HEAD, the paths it
+  reads; 4 after the fix, where `judge` sets the stubs apart).
+- [x] **FIX** — `derive_stubs` and `descriptor_row` in the reader; `validate_view(stubs_required=False)` for index and
+  HEAD views; the gate compares the core exactly and lets a stub leave the index but never re-enter it with other bytes;
+  `scripts/write_history_stubs.py`, a job of `make sources`; `.gitignore` declares the 4, `git rm --cached`; 10 probe
+  controls; TASK-HISTORY's pinned count 32 → 42; three ledger rows `none` → `excluded`.
+- [x] **ADDRESSED (verified)** — `HISTORY-STUBS: 4 stub(s) written, …` with 4 of 4 `cmp`-equal (`writer.txt`);
+  `QUALIFICATION-PRESERVATION: ok (published index/working exact)` with the stubs untracked; a stub deleted →
+  `QUALIFICATION-HISTORY: REFUSED` rc=1, then `make sources` `1 file(s) written, 134 already current`, equal to the
+  published bytes (`red-absent.txt`).
+- [x] **NO REGRESSION** — `QUALIFICATION-HISTORY-PROBE: 42 tests / 0 failures / 0 errors`, normal and `-O`
+  (`probe.txt`); TASK-HISTORY-LINKS `ok (8 historical links in 662 live documents, …)`; GENERATED-UNTRACKED `ok (0
+  generated path(s) still tracked …)`; the ledger's `none` rows meeting named files: 0. TASK-HISTORY `--self-test: 52
+  pass / 0 fail`; `check_task_history.sh` rc=0 (TASK-HISTORY, TASK-PRESERVATION, QUALIFICATION-PRESERVATION,
+  CLEANUP-TASK-PRESERVATION, TASK-HISTORY-LINKS); `cargo test -p xtask` `test result: ok. 47 passed; 0 failed`
+  (`heavy.log`). None of the paths this slice changes is pinned by the 44 dependency manifests on disk
+  (`pins-staged.txt`).
+- [x] **LOCKSTEP** — the decision record's slice plan, the book (`working/generated-artifacts.md`), the toolbox row
+  (`write_history_stubs.py`), leaf `.10`, `LIVE_STATUS.md`, `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.9 slice e)
 
@@ -964,6 +1019,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-07`: GEN-UNTRACK.10 a — the qualification seal's 4 navigation stubs are written by `make sources` from the authenticated seal and untracked; QUALIFICATION-PRESERVATION lets a generated stub leave the index
 - `2026-12-07`: GEN-UNTRACK.10 brief — the 13 unclassified re-derived and settled (4 seal descriptors and 9 records stay tracked), the 16 navigation stubs ruled generated; slices a (4) and b (12) amend the two preservation gates
 - `2026-12-07`: GEN-UNTRACK.9 done (slice e) — the four golden snapshots are regenerated by `make sources` from their families' frozen inputs, each held to its pin, and untracked; the class is closed, 78 fixtures, none tracked
 - `2026-12-02`: GEN-UNTRACK.9 slice d done — the capture-retention probe's 15 runtime copies of generated files are pinned rows of step `generated`, written by `make generated` after the excerpts and the cases, and untracked; its copy of a captured receipt is replaced by the three key sets it compares

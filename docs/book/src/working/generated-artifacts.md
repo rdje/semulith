@@ -27,7 +27,9 @@ byte-exact to its generator, and its evidence kept every capture's bytes. The ce
 
 The census left 13 tracked files unclassified. `GEN-UNTRACK.10` settled them on 2026-12-07: four history descriptors,
 the benchmark record, the push-approval record and seven upstream re-run captures are records, and stay tracked. The
-16 navigation stubs of the two history seals are generated, and leave tracking in `.10` a and b. The first seven rows are already declared in
+16 navigation stubs of the two history seals are generated, and leave tracking in `.10` a and b. Slice a moved the
+qualification seal's 4: `make sources` writes each from the authenticated seal (`scripts/write_history_stubs.py`), and
+QUALIFICATION-PRESERVATION lets a stub leave the index while the reader still checks every stub on disk against its pin. The first seven rows are already declared in
 `.gitignore`: 1,055 files. Run this command to list
 the tracked files that the declared rules match:
 

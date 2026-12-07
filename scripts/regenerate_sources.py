@@ -45,6 +45,8 @@ guest source with the pinned deriver under DEF-GEN's frozen encoding, which comp
 and writes it only when its digest equals its pin in scripts/fixtures/guest-gen/owned-records.tsv. In the same stage, the
 golden snapshots four generator self-tests compare with (GEN-UNTRACK.9 e): scripts/write_fixture_snapshots.py runs each
 generator on its family's frozen inputs and writes the snapshot only when its digest equals its pin.
+The history seals' navigation stubs (GEN-UNTRACK.10): scripts/write_history_stubs.py derives each from its authenticated
+seal with the seal's own reader and writes it only when it equals the pin the seal's descriptor holds.
 
 Each generator writes into a scratch directory under target/tmp, and a file is installed (by rename, so a reader never
 sees half of one) only when it is missing or its bytes differ. A current file keeps its modification time, so cargo,
@@ -83,6 +85,7 @@ PLATFORM_GENERATOR = "scripts/gen_platform.py"
 COPIES_WRITER = "scripts/write_fixture_copies.py"
 OWNED_WRITER = "scripts/write_frozen_owned.py"
 SNAPSHOT_WRITER = "scripts/write_fixture_snapshots.py"
+STUB_WRITER = "scripts/write_history_stubs.py"
 
 # The crates' files: (the generator and its fixed arguments, then each output as (the flag that names it, its path)), in
 # `--list` order. scripts/gate_report.py counts these as held where they are present (`_tracked`): the gate records cover
@@ -182,13 +185,26 @@ def fixture_snapshots() -> list[str]:
     return [snapshot for snapshot, _ in write_fixture_snapshots.rows(ROOT)]
 
 
+def history_stubs() -> list[str]:
+    """The history seals' navigation stubs, read from their writer: the one list of them (GEN-UNTRACK.10)."""
+    scripts = str(ROOT / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import write_history_stubs  # noqa: E402 — paths() reads the seals' readers' constants
+    return write_history_stubs.paths()
+
+
 def stages(scratch: Path) -> tuple[list[Job], list[Job], list[Job], list[Job], list[Job], list[Job]]:
-    """The fragments' stage, the owned expectations' stage, the first (the crates' files, then each board's artifacts),
-    the second (each board's platform export), the fixture copies' stage, which copies outputs of the others, and the
-    frozen owned records' stage, which reads the copies."""
+    """The fragments' stage (with the history seals' navigation stubs, GEN-UNTRACK.10), the owned expectations'
+    stage, the first (the crates' files, then each board's artifacts), the second (each board's platform export),
+    the fixture copies' stage, which copies outputs of the others, and the frozen owned records' stage, which reads
+    the copies."""
     out = scratch / "fragments"
     zero = [Job(["python3", "-B", FRAGMENT_GENERATOR], [FRAGMENT_GENERATOR, "--out-dir", str(out)],
                 [(out / path, ROOT / path) for path in fragments()])]
+    out = scratch / "history-stubs"
+    zero.append(Job(["python3", "-B", STUB_WRITER], [STUB_WRITER, "--out-dir", str(out)],
+                    [(out / path, ROOT / path) for path in history_stubs()]))
     out = scratch / "owned"
     owned = [Job(["python3", "-B", OWNED_GENERATOR], [OWNED_GENERATOR, "--out-dir", str(out)],
                  [(out / path, ROOT / path) for path in owned_expectations()])]

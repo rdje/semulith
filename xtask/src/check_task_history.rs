@@ -146,12 +146,12 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
     tally.arm(
         "qualification-normal",
         0,
-        "32 tests / 0 failures / 0 errors",
+        "42 tests / 0 failures / 0 errors",
     );
     tally.arm(
         "qualification-optimized",
         0,
-        "32 tests / 0 failures / 0 errors",
+        "42 tests / 0 failures / 0 errors",
     );
     tally.arm("cleanup-normal", 0, "45 tests / 0 failures / 0 errors");
     tally.arm("cleanup-optimized", 0, "45 tests / 0 failures / 0 errors");

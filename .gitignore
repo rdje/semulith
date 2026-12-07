@@ -177,3 +177,9 @@ __pycache__/
 /scripts/fixtures/guest-gen/rv64gc/guests_rv64gc.rs
 /scripts/fixtures/def-gen/crates/semulith-core/src/definition_rv64gc.rs
 /scripts/fixtures/book-index/book/src/index.md
+# The history seals' navigation stubs (GEN-UNTRACK.10 a): scripts/write_history_stubs.py derives each from its
+# authenticated seal; the seal's descriptor pins its bytes.
+/docs/tasks/artifacts/live-containment/book-index-consumer.md
+/docs/tasks/artifacts/live-containment/graph-census.md
+/docs/tasks/artifacts/live-containment/include-readers.md
+/docs/tasks/artifacts/live-containment/orientation-indexes.md

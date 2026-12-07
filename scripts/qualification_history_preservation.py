@@ -103,12 +103,19 @@ def source_check(row, members, source, tree_digest):
 
 
 def judge(previous, proposed, working, wiring_previous, wiring_proposed, wiring_working):
-    """Both independent views must pass; first publication must be atomic."""
+    """Both independent views must pass; first publication must be atomic.
+
+    Once published, the descriptor, front door and object stay exact in every view. The navigation stubs are generated
+    (GEN-UNTRACK.10 a): the working view holds each, equal to its derivation and its pin (`validate_view`); a stub may
+    leave the index, but may not enter it with bytes HEAD did not hold."""
     row, members = A.validate_view(working)
     if A.INDEX in previous:
-        A.validate_view(previous)
-        require(proposed == previous, 'published qualification index changed')
-        require(working == previous, 'published qualification working view changed')
+        A.validate_view(previous, stubs_required=False)
+        core = lambda view: {name: value for name, value in view.items() if name not in A.RETIRED}
+        require(core(proposed) == core(previous)
+                and all(proposed[name] == previous.get(name) for name in A.RETIRED if name in proposed),
+                'published qualification index changed')
+        require(core(working) == core(previous), 'published qualification working view changed')
         return row, members, False
     changed = proposed != previous or wiring_proposed != wiring_previous
     if changed:

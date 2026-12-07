@@ -167,6 +167,63 @@ class Controls(unittest.TestCase):
         self.assertEqual(A.validate_view(changed)[1], self.originals)
         self.refuse(lambda: self.judge(working=changed), 'working view changed')
 
+    # GEN-UNTRACK.10 a: the four navigation stubs are generated, written by `make sources`, and untracked.
+    def stubless(self, view):
+        return {name: value for name, value in view.items() if name not in A.RETIRED}
+
+    def test_stubs_untracked_after_publication(self):
+        self.assertFalse(self.judge(previous=self.stubless(self.files), proposed=self.stubless(self.files))[2])
+
+    def test_stubs_leave_the_index(self):
+        self.assertFalse(self.judge(proposed=self.stubless(self.files))[2])
+
+    def test_untracked_working_stub_altered(self):
+        changed = dict(self.files)
+        changed[A.RETIRED[0]] = ('100644', self.files[A.RETIRED[0]][1] + b'\n')
+        self.refuse(lambda: self.judge(previous=self.stubless(self.files), proposed=self.stubless(self.files),
+                                       working=changed), 'navigation differs')
+
+    def test_untracked_working_stub_absent(self):
+        missing = dict(self.files)
+        missing.pop(A.RETIRED[1])
+        self.refuse(lambda: self.judge(previous=self.stubless(self.files), proposed=self.stubless(self.files),
+                                       working=missing), 'view coverage')
+
+    def test_stub_reenters_the_index(self):
+        returning = dict(self.stubless(self.files), **{A.RETIRED[2]: self.files[A.RETIRED[2]]})
+        self.refuse(lambda: self.judge(previous=self.stubless(self.files), proposed=returning), 'index changed')
+
+    def test_stub_restaged_with_other_bytes(self):
+        changed = dict(self.files)
+        changed[A.RETIRED[3]] = ('100644', b'changed')
+        self.refuse(lambda: self.judge(proposed=changed), 'index changed')
+
+    def test_head_stub_other_bytes(self):
+        changed = dict(self.files)
+        changed[A.RETIRED[0]] = ('100644', b'changed')
+        self.refuse(lambda: self.judge(previous=changed, proposed=changed), 'navigation differs')
+
+    def test_untracked_descriptor_still_exact(self):
+        changed = copy.deepcopy(self.row)
+        changed['recorded_on'] = '2026-10-15'
+        proposed = dict(self.stubless(self.files), **{A.INDEX: ('100644', encode(changed))})
+        self.refuse(lambda: self.judge(previous=self.stubless(self.files), proposed=proposed), 'index changed')
+
+    def test_derive_stubs_without_the_stubs(self):
+        root = self.fixture()
+        for name in A.RETIRED:
+            (root / name).unlink()
+        derived = A.derive_stubs(root)
+        self.assertEqual(derived, {name: self.files[name][1] for name in A.RETIRED})
+        # The working view still requires every stub: the reader refuses until `make sources` writes them.
+        with self.assertRaises((A.ArchiveRefused, OSError)):
+            A.load_terminal(root)
+
+    def test_derive_stubs_refuses_a_missed_pin(self):
+        root = self.fixture()
+        with patch.object(A, 'navigation_stub', lambda entry, row: b'not the pinned page\n'):
+            self.refuse(lambda: A.derive_stubs(root), 'navigation pin differs')
+
     def test_source_provenance_bytes_modes_and_tree(self):
         source = {n: ('100644', b) for n, b in self.originals.items()}
         digest = self.row['source_tree_sha256']

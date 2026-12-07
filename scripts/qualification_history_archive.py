@@ -225,22 +225,51 @@ def terminal_files(root):
     return found
 
 
-def validate_view(files):
-    """Authenticate either filesystem or staged byte/mode inputs, without Git."""
-    require(INDEX in files and files[INDEX][0] == '100644', 'qualification descriptor unavailable or mode differs')
-    encoded = files[INDEX][1]
+def descriptor_row(mode, encoded):
+    """The descriptor's row, after its Git mode and its captured identity: the one place both are judged."""
+    require(mode == '100644', 'qualification descriptor unavailable or mode differs')
     row = parse_descriptor(encoded)
     require(digest(encoded) == INDEX_SHA256, 'captured qualification descriptor identity differs')
-    require(set(files) == {INDEX, FRONT, row['object'], *RETIRED}, 'qualification view coverage differs')
+    return row
+
+
+def validate_view(files, stubs_required=True):
+    """Authenticate either filesystem or staged byte/mode inputs, without Git.
+
+    The navigation stubs are generated (GEN-UNTRACK.10 a): a working view holds all of them, written by `make sources`;
+    an index or HEAD view (`stubs_required=False`) may hold none or some. Every stub a view holds equals its derivation
+    and its pin."""
+    require(INDEX in files, 'qualification descriptor unavailable')
+    row = descriptor_row(*files[INDEX])
+    stubs = RETIRED if stubs_required else tuple(name for name in RETIRED if name in files)
+    require(set(files) == {INDEX, FRONT, row['object'], *stubs}, 'qualification view coverage differs')
     require(all(mode == '100644' for mode, body in files.values()), 'qualification view Git mode differs')
     require(len(files[FRONT][1]) <= MAX_FRONT_BYTES, 'qualification front door exceeds bound')
     members = inspect_object(files[row['object']][1], row)
     for entry in row['members']:
-        if entry['original_path'] in RETIRED:
+        if entry['original_path'] in stubs:
             expected = navigation_stub(entry, row)
             require(files[entry['original_path']][1] == expected and digest(expected) == entry['stub_sha256'],
                     'qualification navigation differs: ' + entry['original_path'])
     return row, members
+
+
+def derive_stubs(root):
+    """Each navigation stub, derived from the authenticated descriptor and object; the stubs on disk are not read.
+
+    The writer of `make sources` (`scripts/write_history_stubs.py`) installs these; each equals its pin."""
+    root = owned_root(root)
+    row = descriptor_row(*read_file(root, INDEX, MAX_INDEX_BYTES))
+    inspect_object(read_file(root, row['object'], MAX_OBJECT_BYTES)[1], row)
+    stubs = {}
+    for entry in row['members']:
+        if entry['original_path'] in RETIRED:
+            body = navigation_stub(entry, row)
+            require(digest(body) == entry['stub_sha256'],
+                    'qualification navigation pin differs: ' + entry['original_path'])
+            stubs[entry['original_path']] = body
+    require(set(stubs) == set(RETIRED), 'qualification navigation coverage differs')
+    return stubs
 
 
 def load_terminal(root):
