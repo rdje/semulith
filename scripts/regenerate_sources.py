@@ -42,7 +42,9 @@ scripts/fixtures/generated-copies.tsv from its live file, which an earlier stage
 the row's pin, and refuses by name otherwise. A refusal leaves every earlier stage installed and names the row.
 After them, GUEST-GEN's frozen owned records (GEN-UNTRACK.9 c): scripts/write_frozen_owned.py derives each from its frozen
 guest source with the pinned deriver under DEF-GEN's frozen encoding, which composes the fragment copies just installed,
-and writes it only when its digest equals its pin in scripts/fixtures/guest-gen/owned-records.tsv.
+and writes it only when its digest equals its pin in scripts/fixtures/guest-gen/owned-records.tsv. In the same stage, the
+golden snapshots four generator self-tests compare with (GEN-UNTRACK.9 e): scripts/write_fixture_snapshots.py runs each
+generator on its family's frozen inputs and writes the snapshot only when its digest equals its pin.
 
 Each generator writes into a scratch directory under target/tmp, and a file is installed (by rename, so a reader never
 sees half of one) only when it is missing or its bytes differ. A current file keeps its modification time, so cargo,
@@ -80,6 +82,7 @@ BOARD_GENERATOR = "scripts/gen_board.py"
 PLATFORM_GENERATOR = "scripts/gen_platform.py"
 COPIES_WRITER = "scripts/write_fixture_copies.py"
 OWNED_WRITER = "scripts/write_frozen_owned.py"
+SNAPSHOT_WRITER = "scripts/write_fixture_snapshots.py"
 
 # The crates' files: (the generator and its fixed arguments, then each output as (the flag that names it, its path)), in
 # `--list` order. scripts/gate_report.py counts these as held where they are present (`_tracked`): the gate records cover
@@ -170,6 +173,15 @@ def frozen_owned_records() -> list[str]:
     return [record for record, _ in write_frozen_owned.rows(ROOT)]
 
 
+def fixture_snapshots() -> list[str]:
+    """The golden snapshots, read from their manifest through their writer: the one list of them."""
+    scripts = str(ROOT / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import write_fixture_snapshots  # noqa: E402 — rows() reads the manifest
+    return [snapshot for snapshot, _ in write_fixture_snapshots.rows(ROOT)]
+
+
 def stages(scratch: Path) -> tuple[list[Job], list[Job], list[Job], list[Job], list[Job], list[Job]]:
     """The fragments' stage, the owned expectations' stage, the first (the crates' files, then each board's artifacts),
     the second (each board's platform export), the fixture copies' stage, which copies outputs of the others, and the
@@ -205,6 +217,9 @@ def stages(scratch: Path) -> tuple[list[Job], list[Job], list[Job], list[Job], l
     out = scratch / "frozen-owned"
     frozen = [Job(["python3", "-B", OWNED_WRITER], [OWNED_WRITER, "--out-dir", str(out)],
                   [(out / path, ROOT / path) for path in frozen_owned_records()])]
+    out = scratch / "snapshots"
+    frozen.append(Job(["python3", "-B", SNAPSHOT_WRITER], [SNAPSHOT_WRITER, "--out-dir", str(out)],
+                      [(out / path, ROOT / path) for path in fixture_snapshots()]))
     return zero, owned, first, second, copies, frozen
 
 

@@ -171,3 +171,9 @@ __pycache__/
 # GUEST-GEN's frozen owned records (GEN-UNTRACK.9 c): scripts/write_frozen_owned.py derives each from its frozen guest
 # source and holds it to its pin in scripts/fixtures/guest-gen/owned-records.tsv; the .s sources beside them stay tracked.
 /scripts/fixtures/guest-gen/owned/profiles/rv64gc-lab-v0/guests/*.expected.sexp
+# The golden snapshots four generator self-tests compare with (GEN-UNTRACK.9 e): scripts/write_fixture_snapshots.py
+# regenerates each from its family's frozen inputs and holds it to its pin in scripts/fixtures/generated-snapshots.tsv.
+/scripts/fixtures/state-gen/rv64gc/state_rv64gc.rs
+/scripts/fixtures/guest-gen/rv64gc/guests_rv64gc.rs
+/scripts/fixtures/def-gen/crates/semulith-core/src/definition_rv64gc.rs
+/scripts/fixtures/book-index/book/src/index.md

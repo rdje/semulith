@@ -1,0 +1,9 @@
+# scripts/fixtures/generated-snapshots.tsv — the golden snapshots four generator self-tests compare with (GEN-UNTRACK.9 e).
+# DATA ONLY. One row per snapshot: its path and the sha256 of its reviewed bytes. scripts/write_fixture_snapshots.py
+# regenerates each from the family's frozen inputs (its command table) and installs it only when its digest equals the
+# pin. The snapshots are generated, so never tracked.
+#snapshot	sha256
+scripts/fixtures/state-gen/rv64gc/state_rv64gc.rs	b1521268a2e08eaa984bb5d9535b4d24da2d328605e5f9b3e143c4bb69f681e4
+scripts/fixtures/guest-gen/rv64gc/guests_rv64gc.rs	ec518364d764a2c499102b2e811149fdc4d1d6a6d1ddb8c65ce0829cfd4cedc6
+scripts/fixtures/def-gen/crates/semulith-core/src/definition_rv64gc.rs	b944e941d13804545e5e5ca4ca1242384dbdc3d94d6c2d205febdc74618a6271
+scripts/fixtures/book-index/book/src/index.md	1535cff7534d069a892a79f4cae6f387a04978077f5bbea24ecded3f36e384a8
