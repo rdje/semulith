@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0063 (leaf GEN-UNTRACK.13 brief) — one regeneration step for a fresh clone, and the empty repair ledger retired: the census and the plan
+
+A fresh clone regenerates in six steps that are written twice, as a Makefile comment and as six commands in CI's doctrines workflow, and no target chains them. The repair ledger, empty since `.8` c, is read by GENERATED-UNTRACKED alone and named in four documents. Slice a adds `make regenerate`, which CI then uses, verified end to end on a fresh clone. Slice b lets GENERATED-UNTRACKED judge the tracked files by the ignore rules alone and removes the ledger; then the tree closes. `.9`'s closed checklists move verbatim to `docs/tasks/archive/GEN-UNTRACK-6.md`.
+
 ## SEMULITH-GU-0062 (leaf GEN-UNTRACK.11) — the pre-push boundary lists the generated blobs a range would publish, and refuses them without the director's acceptance
 
 Untracking a file does not remove the blobs its earlier commits hold, and a push publishes every blob in its range. `scripts/push_range_inspect.py` lists each blob a range adds at a path the ignore rules declare generated, writes the record to `target/push/range-generated.tsv` and prints its sha256. `scripts/pre_push.sh` now asks it right after the cadence gate, and refuses a carrying range unless `SEMULITH_PUSH_GENERATED_ACCEPTED` equals the record's digest, on the director's word alone (four new self-test arms, 19 in all). Today's unpublished range, 103 commits, carries 104 generated blobs (601,767 bytes) in 20 commits, mostly the book index and the materials pages from before `.4`: an open question for the director. The tree's own acceptance is not yet met, so `.13` is added: one regeneration step for a fresh clone, and the empty repair ledger retired.
