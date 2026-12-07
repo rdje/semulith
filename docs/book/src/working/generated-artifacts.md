@@ -25,8 +25,9 @@ byte-exact to its generator, and its evidence kept every capture's bytes. The ce
 | Campaign, hosted-matrix, portability and selection records, ABI objects | 14 | `GEN-UNTRACK.8` |
 | Still to be declared: 42 owned rv64gc guest expectations, 75 self-test fixtures that are generated or copy generated files, 16 history navigation stubs | 133 | `GEN-UNTRACK.8` to `.10` |
 
-Another 13 tracked files are not yet classified, among them four history descriptors and a
-benchmark record; `GEN-UNTRACK.10` settles each. The first seven rows are already declared in
+The census left 13 tracked files unclassified. `GEN-UNTRACK.10` settled them on 2026-12-07: four history descriptors,
+the benchmark record, the push-approval record and seven upstream re-run captures are records, and stay tracked. The
+16 navigation stubs of the two history seals are generated, and leave tracking in `.10` a and b. The first seven rows are already declared in
 `.gitignore`: 1,055 files. Run this command to list
 the tracked files that the declared rules match:
 
