@@ -30,7 +30,12 @@ the benchmark record, the push-approval record and seven upstream re-run capture
 16 navigation stubs of the two history seals are generated, and leave tracking in `.10` a and b. Slice a moved the
 qualification seal's 4: `make sources` writes each from the authenticated seal (`scripts/write_history_stubs.py`), and
 QUALIFICATION-PRESERVATION lets a stub leave the index while the reader still checks every stub on disk against its pin.
-Slice b did the same for the P4 seal's 12, with TASK-PRESERVATION; none of the 16 stubs is tracked now. The first seven rows are already declared in
+Slice b did the same for the P4 seal's 12, with TASK-PRESERVATION; none of the 16 stubs is tracked now.
+
+Untracking a file does not remove the blobs older commits hold, and a push publishes them. Since `GEN-UNTRACK.11` the
+pre-push boundary lists every blob the range adds at a declared-generated path (`scripts/push_range_inspect.py`, the
+record in `target/push/range-generated.tsv`) and refuses the push unless the director accepts that record by its
+digest. The range unpublished on 2026-12-07 carries 104 such blobs (601,767 bytes), which is the director's call. The first seven rows are already declared in
 `.gitignore`: 1,055 files. Run this command to list
 the tracked files that the declared rules match:
 

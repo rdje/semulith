@@ -7,6 +7,10 @@
 #
 #   1. CADENCE — `check_push_cadence.sh --gate`, unchanged, and FIRST: a push the cadence
 #      refuses never burns the suite. The cadence number lives in that script alone.
+#   1b. THE RANGE'S GENERATED BLOBS (GEN-UNTRACK.11) — `push_range_inspect.py` lists every blob the
+#      range adds at a path the ignore rules declare generated, into target/push/range-generated.tsv.
+#      A range that carries any is REFUSED unless SEMULITH_PUSH_GENERATED_ACCEPTED equals that
+#      record's sha256: the director's acceptance of exactly that list (never an agent's own call).
 #   2. THE NAMED SUITE — `make ci` (membership named in the Makefile, in this script's
 #      output, and in the green record): check + gate + bench + smoke-bench + book. It runs
 #      on BOTH paths — a cadence push and a director-approved exceptional push alike; an
@@ -45,6 +49,26 @@ run_boundary() { # $1 = repo root
     return "$rc"
   fi
   printf '%s\n' "$out"
+  # 1b. the range's generated blobs (GEN-UNTRACK.11), before the suite: untracking a file does not
+  # remove the blobs earlier commits hold, and a push publishes them all.
+  local digest
+  out="$(cd "$root" && python3 -B "$HERE/push_range_inspect.py" 2>&1)"; rc=$?
+  if [ "$rc" -eq 1 ]; then
+    digest="$(printf '%s' "$out" | grep -oE 'sha256 [0-9a-f]{64}' | head -1 | cut -d' ' -f2)"
+    if [ -z "$digest" ] || [ "${SEMULITH_PUSH_GENERATED_ACCEPTED:-}" != "$digest" ]; then
+      printf 'pre-push: REFUSED — %s\n' "$out" >&2
+      echo "  The range would publish generated blobs (rows in target/push/range-generated.tsv). That is the" >&2
+      echo "  director's call: rewrite the unpublished range, or accept exactly this record by its digest" >&2
+      echo "  (SEMULITH_PUSH_GENERATED_ACCEPTED). ⛔ An agent may not supply that on its own judgement." >&2
+      return 1
+    fi
+    echo "pre-push: the director accepted this range's generated blobs (record sha256 $digest)."
+  elif [ "$rc" -ne 0 ]; then
+    printf 'pre-push: REFUSED — the range cannot be judged: %s\n' "$out" >&2
+    return 2
+  else
+    printf '%s\n' "$out"
+  fi
   # 2. the named suite, on both paths.
   local record_dir="$root/target/push"
   local log="$record_dir/last-green.log"
@@ -228,6 +252,24 @@ EOF
   else
     echo "  FAIL  the record was overwritten by a red run"; fail=$((fail+1))
   fi
+
+  # GEN-UNTRACK.11: a range that adds a declared-generated file is refused unless the director accepted
+  # exactly its record; the GREEN arms above already ran a clean range through the same step.
+  suite_ok
+  printf '/gen.out\n' > "$tmp/work/.gitignore"
+  printf 'generated\n' > "$tmp/work/gen.out"
+  git -C "$tmp/work" add .gitignore && git -C "$tmp/work" add -f gen.out
+  git -C "$tmp/work" commit -q -m "a generated output, force-added"
+  ledger "$(git -C "$tmp/work" rev-parse HEAD)" "self-test"
+  BODY="SEMULITH_PUSH_APPROVED='self-test' bash '$PP'"
+  arm "RED   a range carrying a generated blob is refused, even approved" 1 "carries 1 generated blob(s)"
+  arm "RED   … and names the record and the director's call" 1 "target/push/range-generated.tsv"
+  BODY="SEMULITH_PUSH_APPROVED='self-test' SEMULITH_PUSH_GENERATED_ACCEPTED=0000000000000000000000000000000000000000000000000000000000000000 bash '$PP'"
+  arm "RED   another record's digest does not accept this one" 1 "director's call"
+  local accepted
+  accepted="$(cd "$tmp/work" && python3 -B "$HERE/push_range_inspect.py" | grep -oE 'sha256 [0-9a-f]{64}' | cut -d' ' -f2)"
+  BODY="SEMULITH_PUSH_APPROVED='self-test' SEMULITH_PUSH_GENERATED_ACCEPTED=$accepted bash '$PP'"
+  arm "GREEN the director accepted exactly this record — the step passes" 0 "the director accepted this range's generated blobs"
 
   rm -rf "$tmp"
   echo "PRE-PUSH self-test: $pass pass / $fail fail"

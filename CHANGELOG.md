@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0062 (leaf GEN-UNTRACK.11) — the pre-push boundary lists the generated blobs a range would publish, and refuses them without the director's acceptance
+
+Untracking a file does not remove the blobs its earlier commits hold, and a push publishes every blob in its range. `scripts/push_range_inspect.py` lists each blob a range adds at a path the ignore rules declare generated, writes the record to `target/push/range-generated.tsv` and prints its sha256. `scripts/pre_push.sh` now asks it right after the cadence gate, and refuses a carrying range unless `SEMULITH_PUSH_GENERATED_ACCEPTED` equals the record's digest, on the director's word alone (four new self-test arms, 19 in all). Today's unpublished range, 103 commits, carries 104 generated blobs (601,767 bytes) in 20 commits, mostly the book index and the materials pages from before `.4`: an open question for the director. The tree's own acceptance is not yet met, so `.13` is added: one regeneration step for a fresh clone, and the empty repair ledger retired.
+
 ## SEMULITH-GU-0061 (leaf GEN-UNTRACK.10 slice b) — the P4 seal's 12 navigation stubs are written by `make sources` and leave tracking, and leaf `.10` closes
 
 The P4 reader's authentication moves into `authenticated`, and `derive_stubs` returns each stub without reading the stubs on disk; `load_terminal` still requires every stub, equal to its derivation. `scripts/write_history_stubs.py` now writes both seals' 16 stubs. TASK-PRESERVATION holds every published `docs/tasks/archive/` file exact, as before, except that one of the 12 generated stubs may leave the index while the working tree holds its published bytes. The 12 are declared and untracked. Five probe controls and a new mutation cover the exemption (48 tests, normal and `-O`; all ten mutations fail). With slice a, none of the 16 stubs is tracked, and GEN-UNTRACK stands at 11 of 12, `.11` next.

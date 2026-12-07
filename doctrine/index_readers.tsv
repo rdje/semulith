@@ -75,6 +75,7 @@ scripts/probe_task_history_preservation.py	self.original_read(self.root, 'ls-tre
 scripts/probe_task_history_preservation.py	self.assertEqual(self.original_read(self.root, 'cat-file', '--batch', data=b'oid\n'), b'wire\n')	fixture	—	—	a fake Git in a probe
 scripts/probe_task_history_preservation.py	'cat-file', '--batch'])	fixture	—	—	a fake Git in a probe
 scripts/probe_temporary_locality.py	paths = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode().split('\0')	none	*.sh .githooks	—	the whole index, kept to shell and hooks
+scripts/push_range_inspect.py	out = git("cat-file", "--batch-check", data="".join(f"{b}\n" for b in sorted(blobs)).encode()).decode()	history	—	—	sizes the blobs of the commits a push would publish (GEN-UNTRACK.11), by revision, never the index
 scripts/qualification_history_preservation.py	args = (['ls-files', '--stage', '-z', '--', *paths] if staged else	history	—	—	staged or revision
 scripts/qualification_history_preservation.py	['ls-tree', '-rz', '--full-tree', revision, '--', *paths])	history	—	—	staged or revision
 scripts/qualification_history_preservation.py	sizes = git_read(root, 'cat-file', '--batch-check', data=requests)	history	—	—	staged or revision
