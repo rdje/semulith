@@ -34,28 +34,32 @@ class Fixture(B.Fixture):
             frozenset({"REQ-GC-M"}),
             frozenset({"OB-GC-M"}),
         )
-        self.experiment.update(program="m-div.s", instructions=27)
-        self.graph["property"][0].update(
-            id="signed-quotient",
-            requirement_id="REQ-GC-M",
-            obligation_ids=["OB-GC-M"],
-            statement=P.STATEMENT,
-            gpr_witness=dict(step_n=2, register="x7"),
-        )
-        self.graph["control_run"][0]["property_ids"] = ["signed-quotient"]
+        # The default case's program, claims and control (rv64gc-m-forms-v9 since P4-SYSTEM.23 c moved the default off the
+        # retired one-claim rv64gc-signed-div-truncation-v2): one graph property per declared claim, in the case's order.
+        case = self.case = E.G.reviewed_case(E.G.CASE_ID)
+        self.experiment.update(program=case.program, instructions=case.instructions)
+        template = self.graph["property"][0]
+        self.graph["property"] = [
+            dict(deepcopy(template), id=item.property_id, requirement_id=case.requirement_id,
+                 obligation_ids=list(case.obligation_ids), statement=item.statement,
+                 gpr_witness=dict(step_n=item.witness.step_n, register=item.witness.register))
+            for item in case.properties
+        ]
+        self.graph["control_run"][0]["property_ids"] = [case.control_property_id]
         for run in self.runs.values():
-            run["argv"][4] = "27"
-        self.source = (ROOT / "profiles/rv64gc-lab-v0/guests/m-div.s").read_bytes()
+            run["argv"][4] = str(case.instructions)
+        self.source = (ROOT / "profiles/rv64gc-lab-v0/guests" / case.program).read_bytes()
         self.image = B.G.build_guest_image(
-            self.source, program="m-div.s", entry=self.entry
+            self.source, program=case.program, entry=self.entry
         ).image
         self.write(self.inputs["guest-source"], self.source)
         self.write(self.inputs["guest-image"], self.image)
         self.base = E.D.load_expectations(
-            ROOT / "profiles/rv64gc-lab-v0/guests/m-div.expected.sexp"
+            ROOT / "profiles/rv64gc-lab-v0/guests" / (Path(case.program).stem + ".expected.sexp")
         )
         self.control = deepcopy(self.base)
-        self.control["step"][2]["writes"]["x7"] = "0xfffffffffffffffc"
+        witness = case.control().witness
+        self.control["step"][witness.step_n]["writes"][witness.register] = f"0x{case.control_value:016x}"
         self.write(self.inputs["expectation"], B.PC.encode(self.base))
         self.write(self.inputs["mutant-expectation"], B.PC.encode(self.control))
         lines = []
@@ -204,10 +208,12 @@ class PropertyEvaluationTests(unittest.TestCase):
         self.assertEqual(checked.comparison.disposition, "satisfied")
         self.assertEqual(checked.source_values.disposition, "matched")
         self.assertEqual(checked.expected_author.disposition, "matched")
-        self.assertEqual(
+        control = self.f.case.control()
+        self.assertIn(
+            E.G.ObservedProperty(control.property_id, control.witness, control.expected_value),
             checked.source_property.facts.observed,
-            (E.G.ObservedProperty("signed-quotient", E.G.C.GprWitness(2, "x7"), (1 << 64) - 3),),
         )
+        self.assertEqual(len(checked.source_property.facts.observed), len(self.f.case.properties))
         self.assertFalse((self.f.root / ".materials").exists())
         pin = next(
             item.pin
@@ -359,11 +365,13 @@ class PropertyEvaluationTests(unittest.TestCase):
         context = call.call_args.args[0]
         self.assertEqual(
             (context.profile_id, context.experiment_id, context.program),
-            ("rv64gc-lab-v0", self.f.experiment["id"], "m-div.s"),
+            ("rv64gc-lab-v0", self.f.experiment["id"], self.f.case.program),
         )
-        self.assertEqual(len(context.claims), 1)
-        self.assertEqual(context.claims[0].statement, self.f.graph["property"][0]["statement"])
-        self.assertEqual(context.claims[0].witness, E.G.C.GprWitness(2, "x7"))
+        self.assertEqual(len(context.claims), len(self.f.case.properties))
+        first = self.f.graph["property"][0]
+        claim = next(item for item in context.claims if item.property_id == first["id"])
+        self.assertEqual(claim.statement, first["statement"])
+        self.assertEqual(claim.witness, E.G.C.GprWitness(first["gpr_witness"]["step_n"], first["gpr_witness"]["register"]))
         self.assertEqual(context.control_property_id, self.f.graph["control_run"][0]["property_ids"][0])
         self.assertIsNot(context.authority, self.f.authority)
         self.assertIs(call.call_args.kwargs["manifest"], checked.manifest.plan)
@@ -554,8 +562,8 @@ class PropertyEvaluationTests(unittest.TestCase):
         self.assertEqual(checked.expected_author.disposition, "matched")
 
     def test_the_caller_names_the_case_and_an_unknown_case_refuses_before_reads(self):
-        """The retained case is only a default: the m-forms case refuses this record's claims by name."""
-        checked = self.outcome("refused", "property claim", finding="refused", case_id=E.G.M_FORMS_CASE_ID)
+        """The default case is only a default: another declared case refuses this record's claims by name."""
+        checked = self.outcome("refused", "property claim", finding="refused", case_id="rv64gc-csr-set-v5")
         self.assertEqual(checked.source_values.disposition, "matched")
         with mock.patch.object(
             E.M, "read_dependency_manifest", side_effect=AssertionError("artifact I/O")
@@ -570,8 +578,10 @@ class PropertyEvaluationTests(unittest.TestCase):
         self.f.graph["property"].append(extra)
         checked = self.outcome("refused", "property claim", finding="refused")
         self.assertEqual(checked.source_values.disposition, "matched")
-        self.f.graph["property"] = [self.f.graph["property"][0]] + [
-            dict(extra, id=f"p{n}", gpr_witness=dict(step_n=n % 27, register=f"x{8 + n // 27}"))
+        kept = next(item for item in self.f.graph["property"] if item["id"] == self.f.case.control_property_id)  # the control's own
+        self.f.graph["property"] = [kept] + [
+            dict(extra, id=f"p{n}", gpr_witness=dict(step_n=n % self.f.case.instructions,
+                                                    register=f"x{20 + n // self.f.case.instructions}"))  # none is property[0]'s
             for n in range(96)
         ]
         self.outcome("refused", "relations: method requires 1..96 property", finding=None)

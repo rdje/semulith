@@ -40,8 +40,9 @@ SEAMS = {
 }
 # The cases whose capture declared a planned record and a dependency manifest; a declared case without them
 # is named here when it lands, never skipped silently.
-# Sorted. The 23 superseded directories left the tree at P4-SYSTEM.14 a49-4, each listed with its last commit in the book's retired-cases page.
-PLANNED = ("rv64gc-alu-imm-v3", "rv64gc-alu-reg-v3", "rv64gc-atomic-misalign-v2", "rv64gc-atomics-v2", "rv64gc-c-forms-v2", "rv64gc-composition-v2", "rv64gc-counters-v3", "rv64gc-csr-access-v3", "rv64gc-csr-set-v5", "rv64gc-d-forms-v2", "rv64gc-ecall-ebreak-v3", "rv64gc-endian-v2", "rv64gc-ext-closure-v2", "rv64gc-f-forms-v2", "rv64gc-fault-priority-v2", "rv64gc-fence-v2", "rv64gc-fencei-v3", "rv64gc-ialign-16-v3", "rv64gc-jalr-lsb-v3", "rv64gc-load-ext-v3", "rv64gc-load-x0-v3", "rv64gc-lui-auipc-v3", "rv64gc-m-forms-v3", "rv64gc-m-forms-v8", "rv64gc-no-delay-slots-v3", "rv64gc-no-h-v2", "rv64gc-no-pmp-v2", "rv64gc-partial-progress-v2", "rv64gc-priv-forms-v2", "rv64gc-priv-insns-v2", "rv64gc-priv-modes-v2", "rv64gc-priv-revision-v2", "rv64gc-reservation-v2", "rv64gc-rvwmo-v2", "rv64gc-sc-deterministic-v2", "rv64gc-shamt-v3", "rv64gc-signed-div-truncation-v2", "rv64gc-sstc-v3", "rv64gc-sv39-v2", "rv64gc-svade-v2", "rv64gc-walk-implicit-v2", "rv64gc-wsuffix-v3", "rv64gc-xlen-forms-v5", "rv64gc-zicntr-v4")
+# Sorted. The 23 superseded directories left the tree at P4-SYSTEM.14 a49-4, each listed with its last commit in the book's retired-cases page;
+# P4-SYSTEM.23 c declared the 41 successors and retired 40 predecessors and the two legacy cases the same way.
+PLANNED = ("rv64gc-alu-imm-v4", "rv64gc-alu-reg-v4", "rv64gc-atomic-misalign-v3", "rv64gc-atomics-v3", "rv64gc-c-forms-v3", "rv64gc-composition-v3", "rv64gc-counters-v4", "rv64gc-csr-access-v4", "rv64gc-csr-set-v5", "rv64gc-d-forms-v3", "rv64gc-ecall-ebreak-v4", "rv64gc-endian-v3", "rv64gc-ext-closure-v3", "rv64gc-f-forms-v3", "rv64gc-fault-priority-v3", "rv64gc-fence-v3", "rv64gc-fencei-v4", "rv64gc-ialign-16-v4", "rv64gc-jalr-lsb-v4", "rv64gc-load-ext-v4", "rv64gc-load-x0-v4", "rv64gc-lui-auipc-v4", "rv64gc-m-forms-v8", "rv64gc-m-forms-v9", "rv64gc-no-delay-slots-v4", "rv64gc-no-h-v3", "rv64gc-no-pmp-v3", "rv64gc-partial-progress-v3", "rv64gc-priv-forms-v3", "rv64gc-priv-insns-v3", "rv64gc-priv-modes-v3", "rv64gc-priv-revision-v3", "rv64gc-reservation-v3", "rv64gc-rvwmo-v3", "rv64gc-sc-deterministic-v3", "rv64gc-shamt-v4", "rv64gc-sstc-v4", "rv64gc-sv39-v3", "rv64gc-svade-v3", "rv64gc-walk-implicit-v3", "rv64gc-wsuffix-v4", "rv64gc-xlen-forms-v6", "rv64gc-zicntr-v5")
 MUTATION = None
 
 
@@ -172,7 +173,7 @@ class CaseTests(unittest.TestCase):
 
     def test_an_invalid_declaration_is_refused(self):
         text = (ROOT / self.K.case_path(P.CASE_ID)).read_text()
-        bad = text.replace('(source_sha256 "a7cbbe', '(source_sha256 "NOTHEX', 1)
+        bad = text.replace('(source_sha256 "232b4d', '(source_sha256 "NOTHEX', 1)
         self.assertNotEqual(bad, text)
         self.refused(lambda: self.K.read_document(bad, "invalid"), "source_sha256")
 
@@ -213,7 +214,7 @@ class CaseTests(unittest.TestCase):
 
     def test_a_control_naming_no_property_is_refused(self):
         text = (ROOT / self.K.case_path(P.CASE_ID)).read_text()
-        bad = text.replace('(control (property_id "signed-quotient")', '(control (property_id "no-such-property")', 1)
+        bad = text.replace('(control (property_id "form-div")', '(control (property_id "no-such-property")', 1)
         self.assertNotEqual(bad, text)
         self.refused(lambda: self.K.read_document(bad, "control"), "the control names no declared property")
 

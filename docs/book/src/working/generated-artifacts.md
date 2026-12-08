@@ -132,6 +132,9 @@ A file's replay was measured when its record was written, not assumed:
 | `reference-binary` | its class's command needs the pinned Sail binary, so it was not run | 42 cases' observations and results, and every effect and walk capture |
 | `unavailable` | its command does not reproduce it, or refuses | the two legacy cases' (`rv64gc-signed-div-truncation-v2`, `rv64gc-m-forms-v3`) `reference-config.json`, declarations, observations and results |
 
+The two legacy cases left the tree at `P4-SYSTEM.23` c (2026-12-08), and with them every `unavailable` row: their
+records read back from history ([cases retired from the tree](../../../models/rv64gc-lab-v0/book/retired-cases.html)).
+
 The check re-derives every record at every commit (PROFILE-CONSISTENCY runs it through
 `scripts/probe_case_outcome.py`). Where a file's bytes are present, its size and digest must match,
 and the record's verdicts must re-derive from the receipt and the traces. Where they are absent, the

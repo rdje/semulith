@@ -8,6 +8,7 @@ are absent here and its outcome record lists them."""
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 import hashlib
 import json
 from pathlib import Path
@@ -15,6 +16,7 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 
 import capture_div as A
@@ -125,7 +127,7 @@ try:
   original=A.D.references_to_form
   def malformed(document):
    form=original(document)
-   for exp in A.S.children(form,'experiment'):exp.append([A.S.Symbol('instructions'),27])
+   for exp in A.S.children(form,'experiment'):exp.append([A.S.Symbol('instructions'),A.S.field(exp,'instructions')])  # a duplicate equal to the case's own count
    return form
   with patch.object(A.D,'references_to_form',malformed):declaration()
   result=dict(status='pending')
@@ -179,6 +181,11 @@ NEUTRAL_PROSE = frozenset((
 
 
 REGENERATE = "python3 -B scripts/case_outcome.py --regenerate"
+# P4-SYSTEM.23 c moved the default case off the retired rv64gc-signed-div-truncation-v2, a captured case whose declaration
+# predated control ids, to rv64gc-m-forms-v9, declared in that commit and captured at slice d. Until d sets this False the
+# default has no capture to hold intact, and its declaration, being current, prepares (the refusal of a declaration without
+# a control is held on a copy instead).
+UNCAPTURED_DEFAULT = True
 
 
 def recorded_replays(case_id: str) -> dict:
@@ -274,7 +281,9 @@ def synthesize_reference(runtime: Path, *, exit_code=0, case_id=A.P.CASE_ID) -> 
     named case's guest, so the copy is a current, self-consistent package whose three runs need
     no Sail. Shared with probe_div_method, whose deep arms run against such a synthetic current
     capture of the retained case (a42ax)."""
-    case = A.P.reviewed_case(case_id)
+    # The named case's declaration as the copy holds it, so a frozen copy's own case serves (its live directory may have left).
+    declared = A.P.Case.read_case(case_id, runtime)
+    case = SimpleNamespace(program=declared["program"], instructions=declared["instructions"])
     source = (runtime / A.Review.guest_path(case)).read_bytes()
     derived = Author.derive_snapshot(source, program=case.program, instructions=case.instructions)
     lines = []
@@ -347,7 +356,7 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(result["writes"], [])
         self.assertEqual(result["frozen"], [True] * 5)
         self.assertEqual(result["raw_issues"], [])
-        self.assertEqual(result["witnesses"], dict(step_n=2, register="x7"))
+        self.assertEqual(result["witnesses"], dict(step_n=7, register="x10"))  # the default case's first claim, form-mul
         self.assertTrue(result["roots"])
         self.assertTrue(all(0 < size <= 65536 for size in result["declarations"].values()))
         self.assertFalse((self.runtime / ".git").exists())
@@ -367,9 +376,24 @@ class CommandTests(unittest.TestCase):
         skip_if_absent(self, "planned-experiment.sexp", "dependencies.sexp", "authorities.sexp")
 
         with patch.object(subprocess, "Popen", side_effect=AssertionError("unexpected declaration process")):
-            with self.assertRaisesRegex(A.AuthorityError, "declares no control id/statement"):
-                A.prepare_capture()
-        moved = moved_inputs(ROOT)
+            if UNCAPTURED_DEFAULT:
+                # A declaration without a control id/statement is history, refused by name before any process (D1). The
+                # current default declares its control, so a copy of its case without one stands in for the retired history.
+                case = A.P.reviewed_case(A.P.CASE_ID)
+                with patch.object(A.P, "reviewed_case", return_value=replace(case, control_id=None, control_statement=None)):
+                    with self.assertRaisesRegex(A.AuthorityError, "declares no control id/statement"):
+                        A.prepare_capture()
+            else:
+                with self.assertRaisesRegex(A.AuthorityError, "declares no control id/statement"):
+                    A.prepare_capture()
+        moved, shed, grown = moved_inputs(ROOT), SHED, GROWN
+        if UNCAPTURED_DEFAULT:
+            # The default was declared in the window and its pins are current on the real tree, so what moved is what the copy
+            # changed (a control's producer), measured against the tracked manifest; and nothing was shed or grown since.
+            pins = manifest_pins((ROOT / A.PREFIX / "dependencies.sexp").read_bytes())
+            moved = [path for path, pin in pins.items() if not (self.runtime / path).is_file()
+                     or hashlib.sha256((self.runtime / path).read_bytes()).hexdigest() != pin]
+            shed, grown = (), ()
         regenerated = {name: text.encode() for name, text in self.inspect("declarations").items()}
         for name, payload in regenerated.items():
             with self.subTest(name=name):
@@ -386,9 +410,9 @@ class CommandTests(unittest.TestCase):
             current = manifest_pins(regenerated["dependencies.sexp"])
             # Nothing the capture pinned is dropped but the report generator (a43e-1); the children added after it are exactly
             # the ones a44-2b added (the declaration, its schema and its reader) and the measure's own module, never in its manifest.
-            self.assertEqual(sorted(set(tracked) - set(current)), sorted(SHED))
-            self.assertEqual(sorted(set(current) - set(tracked)), sorted(GROWN))
-            self.assertEqual(sorted(path for path in tracked if path in current and tracked[path] != current[path]), sorted(set(moved) - set(SHED)))
+            self.assertEqual(sorted(set(tracked) - set(current)), sorted(shed))
+            self.assertEqual(sorted(set(current) - set(tracked)), sorted(grown))
+            self.assertEqual(sorted(path for path in tracked if path in current and tracked[path] != current[path]), sorted(set(moved) - set(shed)))
 
     def test_planned_record_carries_the_declared_control_and_no_producer_case_prose(self):
         """D3 (P4-SYSTEM.14 a43b-2a): a declaration whose control id and statement are unique tokens plans a record
@@ -409,6 +433,11 @@ class CommandTests(unittest.TestCase):
     def test_actual_canonical_capture_is_intact_and_history_is_not_prepared(self):
         from unittest.mock import patch
 
+        if UNCAPTURED_DEFAULT:
+            # Declared and uncaptured: no result is present, and no outcome record lists one to vouch for it.
+            self.assertFalse((ROOT / A.PREFIX / "verification.json").exists())
+            self.assertIsNone(Outcome.read(ROOT, A.P.CASE_ID))
+            return
         skip_if_absent(self, "verification.json")
 
         with patch.object(subprocess, "Popen", side_effect=AssertionError("unexpected retained-check process")):

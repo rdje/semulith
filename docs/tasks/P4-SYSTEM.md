@@ -543,13 +543,21 @@ This gate authorises the planned next engineering stage: board implementation.
   Gate controls: two through Sail's published keys (`vendorid` 1; `medeleg` bit 0 not delegatable), two through the
   list. `writable_fiom` false is no control: Sail refuses it with Sv39, b1's rule. The engine-side RED is b1's parent,
   built once from `b11ec8d0` in a heavy slot. Where the pinned Sail is absent (hosted CI), every arm reads its skip.
+  Slice c design, settled `2026-12-08` before its code (evidence `target/p4-system-23/c`, `plan.md`): every declaration
+  pins `matched_gpr_property.py`, `capture_div.py` and `review_div_capture.py`, so the tools' defaults move first and the
+  declarations follow. `CASE_ID` and `M_FORMS_CASE_ID` name `rv64gc-m-forms-v9`, the credited M case's successor, and the
+  two legacy cases retire, as decided (`decision_legacy-cases-retire-with-the-next-recapture.md`). The 41 are declared one
+  id on under contract v5, the authority read fresh, the prepared pins re-derived, overlays and alternatives following;
+  `rv64gc-csr-set-v5` is declared again in place. 40 predecessors leave with their effect and walk files, listed from
+  `de59798e`; `rv64gc-m-forms-v8`, the method and policy reviews' captured default, stays until its successor is captured,
+  as `.20` f1 kept `rv64gc-m-forms-v7`. The probes are restated for the window.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `P4-SYSTEM.22` | `active` | version 2. Brief, a and b done 2026-11-16 (`SEMULITH-P4-0427` to `0429`): 55 privileged files apply by header, and the clone holds its 26 suites. Slices c to e done (`SEMULITH-P4-0430` to `0432`): Zcd, Zifencei, Zicsr and Zicntr pass three-way. f brief done (`SEMULITH-P4-0433`): the privileged boot hides a trap, and f splits into f1 to f4. f1 done (`SEMULITH-P4-0434`): the runner and the report read privileged files, and `--all` runs only what applies. f2 done (`SEMULITH-P4-0435`): every trap, absorbed ones included, is compared with Sail's. Next is `.23`; f3 and f4 after it |
-| 2 | `P4-SYSTEM.23` | `active` | the CSR set reaches its pinned architecture's minimum (five registers and `menvcfg.FIOM`). Slice a done (`SEMULITH-P4-0436`); b brief done (`SEMULITH-P4-0437`); b1 done (`SEMULITH-P4-0438`): the set is 38 under contract v5, the 42 credits retired, the CSR-SET case renewed as v5. b3 done (`SEMULITH-P4-0439`): the engine is held to Sail on every CSR access, 13 residuals named. Next c: the other 41 declared, the two legacy cases retired |
+| 2 | `P4-SYSTEM.23` | `active` | the CSR set reaches its pinned architecture's minimum (five registers and `menvcfg.FIOM`). Slice a done (`SEMULITH-P4-0436`); b brief done (`SEMULITH-P4-0437`); b1 done (`SEMULITH-P4-0438`): the set is 38 under contract v5, the 42 credits retired, the CSR-SET case renewed as v5. b3 done (`SEMULITH-P4-0439`): the engine is held to Sail on every CSR access, 13 residuals named. c done (`SEMULITH-P4-0440`): the other 41 declared one id on, 40 predecessors and the two legacy cases retired. Next d: capture all 42 once |
 
 ## Decisions
 
@@ -647,6 +655,30 @@ Existing byte/property/collection APIs do not qualify experiments. Source0192–
 
 [Record](archive/P4-SYSTEM-31.md#a45-1).
 
+### .23 c / SEMULITH-P4-0440: the other 41 cases declared one id on, and 40 predecessors and the two legacy cases leave (completed)
+
+Feature, per the design above (evidence `target/p4-system-23/c`). **Declared:** the 41 one id on under
+`rv64gc-lab-env-v5` (`renew.out`): the authority moved in none, the prepared pins in none, and the 15 overlays and
+alternatives follow their cases; `rv64gc-csr-set-v5`'s three declarations are written again, since the defaults' files
+are pinned. **Retired:** 40 predecessors and the two legacy cases, 7,686,576 B, and the 40 reference files named for
+them, 193,715 B, each on `retired-cases.md` (64 earlier holders re-pointed; the read-back test reads 110 cases and 102
+files); their 40 G-TRACE rows left with them, saved for slice e. The window holds 43 cases, 42 declared. **Probes
+restated** (14), as `.20` f1 did: the default fixtures move to `rv64gc-m-forms-v9`, a 25-claim case where the legacy one had
+one claim, so five PROFILE-CONSISTENCY pins move with reasons (`context-copy` 7 to 49, `actual-statement` 2 to 13,
+`actual-program` 1 to 14, `context-freeze` 7 to 17: a mutated value now fails every binding that reads it;
+`declared-ignored` 10 to 3: no effect is retained until f). **Found and fixed:** the retention probe's frozen runtime
+copied four generated files from the legacy case's directory, so `make generated` refused once it left; the four are now
+built from tracked sources and held to the reviewed bytes (all four equal), and their copy rows leave. The command probe's
+`bad-raw` control appended the legacy count `(instructions 27)`, which for the new default is a conflicting field refused
+elsewhere, so the `planned-schema` seam went unseen; it duplicates the case's own count now (HEAD's probe, run in a
+scratch worktree, named that test as the seam's one failure). **Found, owned by d:** a fresh clone rebuilds a case's
+prepared inputs only through its outcome record, so between a declaration and its capture (b1 to d here, `.20` f1 to f2
+before) a declared case's inputs are absent there and the input probes refuse; d's captures close it for this window, and
+d teaches the regeneration step to write a declared case's inputs from its pins. **Rehearsed** on a clone of the staged
+tree (`rehearse.sh`): 42 of 42 captured in 139 s; every trace, stream, guest and expectation of the 41 equals its
+predecessor's at `de59798e` (each stderr with its id renamed), and the declarations, receipts and results differ by the id
+and the moved inputs' digests.
+
 ### .23 b3 / SEMULITH-P4-0439: the engine is held to Sail on every CSR access, and the 13 places they may differ are named (completed)
 
 Feature, per the design above (evidence `target/p4-system-23/b3`). **Before:** no tracked check compared the engine with
@@ -663,33 +695,7 @@ closed `.23` a record and rows and `.14` a20's record move verbatim to archive p
 
 ### .23 b1 / SEMULITH-P4-0438: the CSR set is the pinned minimum of 38, under contract version 5, and the CSR-SET case moves with it (completed)
 
-Feature 4 of the next five, after XTASK-0101 (evidence target/p4-system-23/b1, `plan.md`). **The model.** `state.sexp` gains
-`mvendorid`, `marchid`, `mimpid` and `mconfigptr`, each with `mhartid`'s read-only-zero field, and `senvcfg` with a writable
-FIOM. `menvcfg`'s `wpri_62_0` splits into `wpri_62_1` and FIOM. The profile's list and `D-CSR-SET` read 38: 31 storage owners
-behind 38 names. `make sources` regenerates `state_rv64gc.rs` (`CSR_COUNT` 31, 38 elements, 146 fields), and STATE-GEN is `ok`.
-`gen_state.py`'s header derives its count, and the frozen fixture's four snapshots hold their pins. `privilege.rs` does not
-change: the tables express every access, and a write to 0xF11 to 0xF15 traps by the address's read-only bits. **Contract
-version 5** supersedes OB-CSR-SET with OB-CSR-SET-V5 and OB-GC-ENV-RESET with OB-GC-ENV-RESET-V5 (31 owners), and
-REQ-D-CSR-SET names the successor. The registry's checks follow as `CHK-CSR-SET-V5-*` and `CHK-GC-ENV-RESET-V5-*`, and the
-reset boundary's table gains the five owners. **The author** gains the five, the `menvcfg` STCE-and-FIOM rule and the
-`senvcfg` rule. It reproduces all 42 owned guests byte for byte (`--check-owned`). The counter-author probe's masks follow, and
-GUEST-GEN gains a RED arm for `senvcfg`. **The credits.** Every case pins the state table, so 42 credits lapse (`manifest
-input profiles/rv64gc-lab-v0/state.sexp: SHA256 differs`). They are removed in this commit and their requirements recorded
-`planned`; they are recoverable at `b11ec8d0`. `gate.sexp` restates G-OBLIGATIONS and opens G-STATE, G-TRACE and G-PORTABILITY (whose three records cover the engine
-and the guest table by digest), each owned by `.23`, and the report reads 6 of 10 axes open. The report's self-test
-allows exactly the window's credit axes as unowned in its stripped copy (58 of 58). **The CSR-SET case moves in the same commit.** Under v5 the old case
-binds a superseded obligation, a REQUIREMENT-STATUS finding 53 times. `csr-set.s` grows to the 38: the five reads, FIOM set
-and read back in `menvcfg` and `senvcfg`, and a refused `csrrw` on each read-only identity register. That makes 213 steps
-and 8 traps. Three judges agree before it is declared: the author (213 steps, 426 fetches), the lab fixture (`every_guest_matches_its_expectations` `ok`), and the pinned
-Sail on the case's prepared configuration, `AGREE 213 declared steps`. `rv64gc-csr-set-v5` is declared on contract v5 with
-68 properties: the 53 carried by alignment, each value held to the derivation, and 15 new. Three of the predecessor's
-statements said "its reset value" for a CSR the program had already written, and the successor says what each reads. Its
-prepared inputs verify four `equal`, and its 3 declarations are written. `rv64gc-csr-set-v4` leaves, listed on
-`retired-cases.md` from `de59798e`, the last commit that tracked its whole capture (23 files, 266,403 B). Its three
-reference files (15,926 B) go with it, and its G-TRACE row and its method row leave too. **Probes restated for the window**,
-as `.20` f1 did: the effect, walk and overlay fixtures move to the successor; the policy probe reads its declaration until d
-(`CSR_UNCAPTURED`); the status, dossier, case, property, method and input predictions follow. The statement trace names the 15 new witnesses (46 of 46). CSR-AUTHOR-ENGINE reads `120 write cases over 28 CSRs and 144 reserved accesses, 0 differ`, its two RED arms 6 and 144, all three pinned in PROFILE-CONSISTENCY. The author probe's reserved example moves from `mvendorid` to `mcountinhibit`, and it now also checks that `mvendorid` reads 0. `cargo test` caught two more pins the set moves: the reset boundary's cases (128 to 133) and the contract-scope check's names (the 38, under `CHK-CSR-SET-V5`). PROFILE-CONSISTENCY's derived-status arm reads the lapse count, 2, as in `.20`'s window. The book's P4
-page, `ENVIRONMENT.md`, `DOSSIER.md`, three model pages and the decision record (its addendum) say so.
+[Record](archive/P4-SYSTEM-46.md#23-b1).
 
 ### .23 a / SEMULITH-P4-0436: the report holds the CSR set open, and growing it lapses 42 of the 46 credits (completed)
 
@@ -1471,12 +1477,13 @@ Rows a44-2b–a43a-2f: [retained verbatim](archive/P4-SYSTEM-24.md#acceptance-ro
 Rows a43a-3–a43b-2c: [retained verbatim](archive/P4-SYSTEM-25.md#acceptance-rows-a43a-3-to-a43b-2c).
 Rows a43b-2d–a43b-2e: [retained verbatim](archive/P4-SYSTEM-26.md#acceptance-rows-a43b-2d-to-a43b-2e).
 Rows a45-1–a45-1: [retained verbatim](archive/P4-SYSTEM-31.md#acceptance-rows-a45-1-to-a45-1).
-- [x] `.23` b1 **ROOT CAUSE** — the set sat below its pinned minimum: at b11ec8d0 `git show HEAD:profiles/rv64gc-lab-v0/state.sexp | grep -c '^  (csr (id '` = 33, with no `mvendorid`, `marchid`, `mimpid`, `mconfigptr` or `senvcfg` row and FIOM inside `menvcfg`'s `wpri_62_0`; under contract v5, `requirement_status.py` read `case rv64gc-csr-set-v4 binds OB-CSR-SET to REQ-D-CSR-SET, which does not name it` 53 times (reqstatus.out, first run), so the case could not stay.
-- [x] `.23` b1 **ADDRESSED** — `grep -c '^  (csr (id ' profiles/rv64gc-lab-v0/state.sexp` = 38; `STATE-GEN: ok (… sha256 c4d95c04975300a3)`; `REQUIREMENT-STATUS: ok (… 42 planned, 4 implemented, 2 not-applicable; 44 case(s), 0 credited, 1 declared, 4 of 4 credit record(s) current; 0 drift, 0 finding(s))`; `RECORD-SCHEMA: ok (42 record file(s) …)`; Sail on `rv64gc-csr-set-v5`'s prepared configuration `AGREE 213 declared steps`; `prepare_div_inputs.py --verify` four `equal`; `cargo test -p semulith-verify every_guest_matches_its_expectations` → `ok. 1 passed`; `CSR-AUTHOR-ENGINE: 120 write cases over 28 CSRs and 144 reserved accesses, 0 differ`; `STATEMENT-TRACE: rv64gc-lab-v0: 46 of 46`; `GC-CONTRACT-SCOPE: CHK-CSR-SET-V5-NEG holds (3 violating copies refused)`.
-- [x] `.23` b1 **NO REGRESSION** — `derive_rv64gc_expectations.py --check-owned` → `42 guest(s) byte-identical` rc=0; `CREDIT-RECORDS: rv64gc-lab-v0: 4 credit(s), 4 current, 0 lapsed`; `DIV-POLICY-PROBE: 86 tests / 0 failures`, `DIV-CAPTURE-INPUTS: 80 tests / 0 failures`, `DIV-METHOD: 24 tests / 0 failures`, `REQUIREMENT-STATUS-PROBE: 29 tests / 0 failures`, `CONFIG-EFFECT: 14 tests / 0 failures`, `MATCHED-GPR-PROPERTY: 36 tests / 0 failures`, `MATCHED-GPR-CASE: 11 tests / 0 failures`, `REFERENCE-OVERLAY: 32 tests / 0 failures`, `WALK-TRACE: 16 tests / 0 failures`, `DOSSIER-QUALIFICATION-PROBE: 6 tests / 0 failures`; `cargo test --workspace --exclude xtask --no-fail-fast` rc=0 (`301 passed` in semulith-verify); `cargo test -p xtask` `47 passed; 0 failed`; `GUEST-GEN --self-test: 417 pass / 0 fail`; `CONTRACT-FREEZE: ok (1 versioned unit(s), 6 version(s), 0 finding(s))`; `PROFILE-CONSISTENCY: ok (5 profile dossier(s) internally consistent)`.
+Rows .23 b1: [retained verbatim](archive/P4-SYSTEM-46.md#acceptance-rows-23-b1).
 - [x] `.23` b3 **ROOT CAUSE** — nothing tracked held the engine to the pinned Sail per CSR access: `git grep -l 'reference_binary\|run_rv64gc_sail' -- xtask scripts/probe_*.py` named no probe that runs both on a CSR, and the `.22` f brief's measurement that found the missing five was a scratch script. On b1's parent engine the probe reads `40 differ`.
 - [x] `.23` b3 **ADDRESSED** — `python3 -B scripts/probe_csr_engine_sail.py` rc=0 → `CSR-ENGINE-SAIL: 144 guests over 48 CSRs from M, S and U, 1296 accesses: 0 differ, 72 named residual (13 residuals)`; the four controls rc=1 with 5, 2, 9 and 1 differ; absent Sail → `144 skipped (absent here)` rc=0.
 - [x] `.23` b3 **NO REGRESSION** — the probe through its own engine build `0 differ` (`green-default.out`); `cargo test -p xtask` `47 passed; 0 failed`; `DERIVED-COUNTS` arms 1816 -> 1818; `CSR-AUTHOR-ENGINE: 120 write cases over 28 CSRs and 144 reserved accesses, 0 differ`; no tracked guest, state or case input moved (`git diff --stat` names none under `profiles/rv64gc-lab-v0/guests`, `state.sexp` or `evidence/`).
+- [x] `.23` c **ROOT CAUSE** — b1 moved the state table every case pins: `grep -c 9e679b9f3cc652a3 dependencies.sexp` is 1 in each predecessor's manifest (the table at `b11ec8d0`) and 0 in each successor's, which pins `c4d95c04975300a3`; and the tools' defaults named two cases no credit names (`git show 8234ccc1:scripts/matched_gpr_property.py`, `CASE_ID` and `M_FORMS_CASE_ID`).
+- [x] `.23` c **ADDRESSED** — `REQUIREMENT-STATUS: ok (… 43 case(s), 0 credited, 42 declared, 4 of 4 credit record(s) current; 0 drift, 0 finding(s))`; each successor's manifest pins `state.sexp` at `c4d95c04975300a3`; `RECORD-SCHEMA: ok`; `STATEMENT-TRACE: … 46 of 46`; `CREDIT-RECORDS: … 4 current`; `DIV-CAPTURE-INPUTS: 80 tests / 0 failures / 0 errors` (110 cases and 102 files read back from history); `FIXTURE-COPIES: 11 fixture(s) written, each equal to its pin`.
+- [x] `.23` c **NO REGRESSION** — the restated probes rc=0 and every mutation arm of the eleven checked against its pin, 0 miss (`MATCHED-GPR-PROPERTY` 38, `DIV-POLICY-PROBE` 55, `DIV-METHOD` 17, `DIV-COMMAND` 9, `MATCHED-GPR-PROPERTY-EVALUATION` 16, `MATCHED-GPR-UNIT-EVALUATION` 26 …, in normal and `-O`); `gate_report --self-test: 58 pass / 0 fail`; GS 6 of 10 open, as before.
 Rows .23 a: [retained verbatim](archive/P4-SYSTEM-45.md#acceptance-rows-23-a).
 Rows .22 f2–.22 f1: [retained verbatim](archive/P4-SYSTEM-44.md#acceptance-rows-22-f2-to-22-f1).
 Rows .22 e–.22 c: [retained verbatim](archive/P4-SYSTEM-43.md#acceptance-rows-22-e-to-22-c).

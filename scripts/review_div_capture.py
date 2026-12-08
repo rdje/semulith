@@ -87,7 +87,7 @@ AUTHORITY_PATHS = frozenset(
     ]
     + ["crates/semulith-verify/src/contract_checks_rv64gc.rs"]
 )
-GUEST = "profiles/rv64gc-lab-v0/guests/m-div.s"  # the retained case's guest; guest_path() for any case
+GUEST = "profiles/rv64gc-lab-v0/guests/m-forms.s"  # the default case's guest; guest_path() for any case
 CASE_SCHEMA = "schema/matched-case.sexp"  # validates every case's declaration; declaration_paths() for any case
 PRIMARY = "profiles/rv64gc-lab-v0/retained/div-statement.html"  # the M cases' excerpt; a case's own are its required inputs
 RETAINED_INPUTS = 8  # a case's normative-source excerpts, at most

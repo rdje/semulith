@@ -13,7 +13,7 @@ use semulith_verify::guests_rv64gc::GUESTS;
 /// The tracked `svade-forms` guest as an ELF the laboratory's loader reads: one `PT_LOAD` segment at
 /// the entry, then the section header table the loader requires, in the compact layout of the loader's
 /// own round-trip fixture (`semulith_verify::elf`'s tests), not `scripts/riscv_asm.py`'s padded one.
-/// Its program bytes and entry equal those of `evidence/rv64gc-svade-v2/guest.elf`, and they are all
+/// Its program bytes and entry equal those of `evidence/rv64gc-svade-v3/guest.elf`, and they are all
 /// the loader hands to `run`. Written under Cargo's scratch directory for integration tests, inside the
 /// target directory on the repository's volume, one file per test, since the tests run in parallel.
 fn svade_guest(test: &str) -> PathBuf {

@@ -17,7 +17,7 @@ first walk on. The order and the number of reads may differ, because TLB replace
 Existing names refuse reuse, and so does the case's outcome record (scripts/case_outcome.py), so this measures exactly once, like a
 capture, even where the retained bytes are absent.
 
-  python3 -B scripts/measure_walk_trace.py --case rv64gc-walk-implicit-v2
+  python3 -B scripts/measure_walk_trace.py --case rv64gc-walk-implicit-v3
 
 Exit: 0 retained; 1 the comparison does not hold, nothing retained; 2 refused, nothing retained.
 """

@@ -8168,7 +8168,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             ("derived-links", "1"),
             ("requirement-meaning", "6"),
             ("obligation-meaning", "4"),
-            ("context-copy", "7"),
+            ("context-copy", "49"), // 7 on the one-claim legacy default; 49 on its 25-claim successor (P4-SYSTEM.23 c)
             ("claim-copy", "6"),
             ("source-fact-copy", "1"),
             ("authority-fact-copy", "1"),
@@ -8219,15 +8219,17 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         for (mutation, losses) in [
             ("author-prerequisite", "1"),
             ("obligation-bound", "1"),
-            ("actual-statement", "2"),
+            // P4-SYSTEM.23 c: the default case has 25 claims, not the legacy one, so a literal in place of each claim's own
+            // statement or program, or an unfrozen context, now fails every binding that reads it.
+            ("actual-statement", "13"),
             ("actual-requirement", "1"),
             ("actual-obligations", "1"),
-            ("actual-program", "1"),
+            ("actual-program", "14"),
             ("property-order", "1"),
             ("property-finding", "17"),
             ("property-status", "6"),
             ("unsupported-credit", "2"),
-            ("context-freeze", "7"),
+            ("context-freeze", "17"),
             ("property-result-shape", "18"),
             ("property-fact-binding", "19"),
             ("actual-context-binding", "1"),
@@ -8515,8 +8517,10 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         tally.score(&format!("GREEN config effect {mode}"), prober.probe(repo, argv.clone()), 0, "CONFIG-EFFECT: 14 tests / 0 failures / 0 errors; synthetic configuration-effect controls, no capture credit");
         // GEN-UNTRACK.3 e1: a pin that counts real arms reads otherwise where the captures are absent (a fresh clone,
         // hosted CI), since those arms skip: (mutation, failures, errors, skipped), chosen by `host_reading`.
-        // `declared-ignored` there: its three synthetic arms, and all twelve real effects skipped.
-        let absent = [("declared-ignored", "3", "0", "12")];
+        // Until P4-SYSTEM.23 c, `declared-ignored` there read its three synthetic arms and all twelve real effects skipped.
+        // P4-SYSTEM.23 c retired every retained effect with its case until slice f measures the successors', so no real arm
+        // runs or skips: `declared-ignored` reads its three synthetic arms on every host.
+        let absent: [(&str, &str, &str, &str); 0] = [];
         for (mutation, failures, errors) in [
             ("reuse", "0", "2"),
             ("recorded", "1", "0"), // GEN-UNTRACK.3 a: an outcome record refuses, its bytes absent
@@ -8529,8 +8533,9 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             ("profile-config", "3", "0"),
             ("binary-pin", "1", "0"),
             // Three synthetic arms, and one per real retained effect against a declared alternative that is current: seven
-            // since P4-SYSTEM.20 f2 measured the successors' effects (two before the window's f1, none between f1 and f2).
-            ("declared-ignored", "10", "0"),
+            // since P4-SYSTEM.20 f2 measured the successors' effects (two before the window's f1, none between f1 and f2), and
+            // none since P4-SYSTEM.23 c retired them with their cases, until slice f measures the successors'.
+            ("declared-ignored", "3", "0"),
             ("declared-refusal", "0", "1"),
         ] {
             let mut mutated = argv.clone();

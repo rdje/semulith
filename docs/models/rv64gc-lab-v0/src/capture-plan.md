@@ -1,5 +1,11 @@
 # Predeclaring the first division capture
 
+> **The two legacy cases left at `P4-SYSTEM.23` c (2026-12-08).** `rv64gc-signed-div-truncation-v2` and
+> `rv64gc-m-forms-v3`, which this page describes, were the tools' default case and fixture until the CSR set's window moved
+> `scripts/matched_gpr_property.py`; they retired then ([cases retired from the tree](retired-cases.md)) and read back
+> from history. The default is now `rv64gc-m-forms-v9`, declared in that commit and captured at slice d. The measurements
+> below stay as what was measured; the commands that run today name the current case.
+
 The first canonical case is `rv64gc-signed-div-truncation-v2`, owned by
 `scripts/matched_gpr_property.py`. It runs `m-div.s` for 27 boundaries. The finite
 claim is the x7 change at boundary 2: signed `-7 / 2` produces `-3`. The negative
@@ -556,7 +562,7 @@ full policy remains next.
 
 ### The m-forms declaration (a42au)
 
-`scripts/capture_div.py --declare --case rv64gc-m-forms-v3` emits the three native declarations of
+`scripts/capture_div.py --declare --case rv64gc-m-forms-v3` (today `--case rv64gc-m-forms-v9`) emitted the three native declarations of
 the second reviewed case from the same producers: `planned-experiment.sexp` (16,915 B: 25
 properties, the control naming `form-div`, 33 boundaries, twelve zero-placeholder
 observations), `dependencies.sexp` (14,488 B: the same 64 children) and `authorities.sexp`

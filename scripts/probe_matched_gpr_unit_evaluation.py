@@ -179,8 +179,10 @@ class CombinedTests(unittest.TestCase):
 
     def test_raw_schema_precedes_mapping_and_processes(self):
         raw = self.f.combined_arguments()["planned_experiment"]
-        for value in [raw.replace(b"(instructions 27)", b"(instructions 27) (instructions 27)", 1),
-                      raw.replace(b"(instructions 27)", b'(instructions "27")', 1)]:
+        field = b"(instructions %d)" % self.f.case.instructions   # the default case's own count (P4-SYSTEM.23 c: 33)
+        self.assertIn(field, raw)
+        for value in [raw.replace(field, field + b" " + field, 1),
+                      raw.replace(field, b'(instructions "%d")' % self.f.case.instructions, 1)]:
             with patch.object(U.D, "references_to_doc", side_effect=AssertionError("mapped invalid raw record")), \
                     patch.object(U, "capture_unit", side_effect=AssertionError("collection")):
                 result = self.run_unit("refused", planned_experiment=value)
@@ -255,8 +257,8 @@ class CombinedTests(unittest.TestCase):
                 self.assertIsNone(result.collection)
 
     def test_the_capture_names_the_case_it_binds(self):
-        """The retained case is the default; naming the m-forms case over this record collects, then refuses by name."""
-        result = self.run_unit("refused", case_id=U.Property.M_FORMS_CASE_ID)
+        """The default case is only a default; naming another declared case over this record collects, then refuses by name."""
+        result = self.run_unit("refused", case_id="rv64gc-csr-set-v5")
         self.assertIn("property claim", result.reason)
         self.assertEqual(result.collection.disposition, "recorded")
         self.assertEqual(result.evaluation.source_values.disposition, "matched")

@@ -358,7 +358,7 @@ class OutcomeTests(unittest.TestCase):
 
     def test_the_real_tools_derive_what_the_records_name(self):
         """Host-independent: the prepared inputs the live tool derives from tracked sources equal what each record names."""
-        case = "rv64gc-sv39-v2"
+        case = "rv64gc-m-forms-v8"  # the one captured case while P4-SYSTEM.23 c to d hold the others uncaptured (was sv39-v2)
         record = Live.read(ROOT, case)
         derived = Live.offline_bytes(ROOT, case, "prepared")
         for entry in (e for e in record["files"] if e["cls"] == "prepared"):

@@ -22,8 +22,10 @@ import records_sexp as Records
 
 ROOT = Path(__file__).resolve().parent.parent
 GUESTS = ROOT / "profiles/rv64gc-lab-v0/guests"
+# The default case's control claim (rv64gc-m-forms-v9 since P4-SYSTEM.23 c moved the default off the retired
+# rv64gc-signed-div-truncation-v2, whose one claim this was, as a signed-DIV witness at boundary 2 in x7).
 STATEMENT = (
-    "For signed DIV with x5 = -7 and x6 = 2, the x7 change at boundary 2 "
+    "For DIV with x5 = -7 and x6 = 2, the x15 change at boundary 12 "
     "is -3 (rounding toward zero)."
 )
 M64 = (1 << 64) - 1
@@ -277,8 +279,10 @@ class PropertyTests(unittest.TestCase):
         return checked
 
     def claim(self, **changes):
-        """The retained case's one claim with a change; the context carries it alone."""
-        return replace(self.f.context, claims=(replace(self.f.context.claims[0], **changes),))
+        """The default case's claims with its control claim changed; the others ride along unchanged."""
+        control = self.f.context.control_property_id
+        return replace(self.f.context, claims=tuple(
+            replace(item, **changes) if item.property_id == control else item for item in self.f.context.claims))
 
     def test_canonical_source_witness_has_independently_reviewed_meaning(self):
         checked = self.outcome()
@@ -289,22 +293,23 @@ class PropertyTests(unittest.TestCase):
             (case.requirement_id, case.obligation_ids), ("REQ-GC-M", ("OB-GC-M",))
         )
         self.assertEqual(
-            (case.contract_id, case.contract_version), ("rv64gc-lab-env-v2", "2")
+            (case.contract_id, case.contract_version), ("rv64gc-lab-env-v5", "5")
         )
         self.assertEqual(
             (case.source_id, case.source_locator, case.category, case.risk),
-            ("RVI-M", "11.1.2", "defined", "medium"),
+            ("RVI-M", "11.1.1 and 11.1.2 (Table 1)", "defined", "medium"),
         )
-        self.assertEqual(case.coverage, "one signed-DIV quotient witness")
-        self.assertEqual((control.witness.step_n, control.witness.register), (2, "x7"))
+        self.assertEqual(case.coverage, "thirteen M forms and twelve Table 1 cells, one finite witness each")
+        self.assertEqual((control.witness.step_n, control.witness.register), (12, "x15"))
         self.assertEqual(
             (control.expected_value, case.control_value), ((1 << 64) - 3, (1 << 64) - 4)
         )
-        self.assertEqual(
-            checked.facts.observed,
-            (G.ObservedProperty("signed-quotient", G.C.GprWitness(2, "x7"), (1 << 64) - 3),),
+        self.assertIn(
+            G.ObservedProperty("form-div", G.C.GprWitness(12, "x15"), (1 << 64) - 3), checked.facts.observed
         )
-        self.assertEqual(case.properties, (control,))
+        self.assertEqual(len(checked.facts.observed), len(case.properties))
+        self.assertEqual(len(case.properties), 25)
+        self.assertIn(control, case.properties)
 
     def test_raw_fixture_is_valid_in_the_selected_canonical_scope(self):
         scope = V.Scope(
@@ -321,7 +326,7 @@ class PropertyTests(unittest.TestCase):
     def test_v2_separates_retained_input_from_original_publication_authority(self):
         checked = self.outcome()
         case = checked.facts.case
-        self.assertEqual(case.case_id, "rv64gc-signed-div-truncation-v2")
+        self.assertEqual(case.case_id, G.CASE_ID)
         self.assertEqual(case.authority.source_id, "RVI-M")
         self.assertEqual(
             case.authority.source_sha256,
@@ -368,13 +373,13 @@ class PropertyTests(unittest.TestCase):
         )
         self.assertEqual(steps[1].instruction_bits, (2 << 20) | (6 << 7) | 0x13)
         self.assertEqual(
-            steps[2].instruction_bits,
-            (1 << 25) | (6 << 20) | (5 << 15) | (4 << 12) | (7 << 7) | 0x33,
+            steps[12].instruction_bits,
+            (1 << 25) | (6 << 20) | (5 << 15) | (4 << 12) | (15 << 7) | 0x33,
         )
         quotient = -(7 // 2)
         remainder = -7 - 2 * quotient
         self.assertEqual((quotient, remainder), (-3, -1))
-        self.assertEqual(steps[2].writes, ((7, quotient & ((1 << 64) - 1)),))
+        self.assertEqual(steps[12].writes, ((15, quotient & ((1 << 64) - 1)),))
 
     def test_a_delivery_boundary_is_reviewed_only_when_bare(self):
         """The typed event binding (P4-SYSTEM.14 a43e-1): no word, no length, no fetch, no write, and the row agrees."""
@@ -394,10 +399,10 @@ class PropertyTests(unittest.TestCase):
 
     def test_m_forms_case_declares_every_form_and_every_table1_cell(self):
         case = G.reviewed_case(G.M_FORMS_CASE_ID)
-        # The declared cases: v2 and v3, which the tools name by default, and version 1's 42 successors (P4-SYSTEM.20 f1 to f3).
-        # The superseded directories left at a49-4, at f1 and, the last two, at f3.
-        self.assertEqual(G.reviewed_case_ids(), tuple(sorted((G.CASE_ID, G.M_FORMS_CASE_ID, "rv64gc-alu-imm-v3", "rv64gc-alu-reg-v3", "rv64gc-atomic-misalign-v2", "rv64gc-atomics-v2", "rv64gc-c-forms-v2", "rv64gc-composition-v2", "rv64gc-counters-v3", "rv64gc-csr-access-v3", "rv64gc-csr-set-v5", "rv64gc-d-forms-v2", "rv64gc-ecall-ebreak-v3", "rv64gc-endian-v2", "rv64gc-ext-closure-v2", "rv64gc-f-forms-v2", "rv64gc-fault-priority-v2", "rv64gc-fence-v2", "rv64gc-fencei-v3", "rv64gc-ialign-16-v3", "rv64gc-jalr-lsb-v3", "rv64gc-load-ext-v3", "rv64gc-load-x0-v3", "rv64gc-lui-auipc-v3", "rv64gc-m-forms-v8", "rv64gc-no-delay-slots-v3", "rv64gc-no-h-v2", "rv64gc-no-pmp-v2", "rv64gc-partial-progress-v2", "rv64gc-priv-forms-v2", "rv64gc-priv-insns-v2", "rv64gc-priv-modes-v2", "rv64gc-priv-revision-v2", "rv64gc-reservation-v2", "rv64gc-rvwmo-v2", "rv64gc-sc-deterministic-v2", "rv64gc-shamt-v3", "rv64gc-sstc-v3", "rv64gc-sv39-v2", "rv64gc-svade-v2", "rv64gc-walk-implicit-v2", "rv64gc-wsuffix-v3", "rv64gc-xlen-forms-v5", "rv64gc-zicntr-v4"))))
-        self.assertEqual(case.case_id, "rv64gc-m-forms-v3")
+        # The declared cases since P4-SYSTEM.23 c: the 41 renewed one id on, rv64gc-csr-set-v5 (b1), and rv64gc-m-forms-v8, the
+        # review tools' captured default until its successor is captured. The two legacy cases and 40 predecessors left at c.
+        self.assertEqual(G.reviewed_case_ids(), ("rv64gc-alu-imm-v4", "rv64gc-alu-reg-v4", "rv64gc-atomic-misalign-v3", "rv64gc-atomics-v3", "rv64gc-c-forms-v3", "rv64gc-composition-v3", "rv64gc-counters-v4", "rv64gc-csr-access-v4", "rv64gc-csr-set-v5", "rv64gc-d-forms-v3", "rv64gc-ecall-ebreak-v4", "rv64gc-endian-v3", "rv64gc-ext-closure-v3", "rv64gc-f-forms-v3", "rv64gc-fault-priority-v3", "rv64gc-fence-v3", "rv64gc-fencei-v4", "rv64gc-ialign-16-v4", "rv64gc-jalr-lsb-v4", "rv64gc-load-ext-v4", "rv64gc-load-x0-v4", "rv64gc-lui-auipc-v4", "rv64gc-m-forms-v8", "rv64gc-m-forms-v9", "rv64gc-no-delay-slots-v4", "rv64gc-no-h-v3", "rv64gc-no-pmp-v3", "rv64gc-partial-progress-v3", "rv64gc-priv-forms-v3", "rv64gc-priv-insns-v3", "rv64gc-priv-modes-v3", "rv64gc-priv-revision-v3", "rv64gc-reservation-v3", "rv64gc-rvwmo-v3", "rv64gc-sc-deterministic-v3", "rv64gc-shamt-v4", "rv64gc-sstc-v4", "rv64gc-sv39-v3", "rv64gc-svade-v3", "rv64gc-walk-implicit-v3", "rv64gc-wsuffix-v4", "rv64gc-xlen-forms-v6", "rv64gc-zicntr-v5"))
+        self.assertEqual(case.case_id, "rv64gc-m-forms-v9")
         self.assertEqual((case.program, case.instructions), ("m-forms.s", 33))
         source = (GUESTS / case.program).read_bytes()
         self.assertEqual(
@@ -434,9 +439,10 @@ class PropertyTests(unittest.TestCase):
             ("form-div", G.C.GprWitness(12, "x15"), (1 << 64) - 3, (1 << 64) - 4),
         )
         self.assertEqual([row[0] for row in case.reviewed_steps], list(range(33)))
+        predecessor = G.reviewed_case("rv64gc-m-forms-v8")   # the same requirement, declared at P4-SYSTEM.20 f1
         self.assertEqual((case.requirement_id, case.obligation_ids, case.authority),
-                         ("REQ-GC-M", ("OB-GC-M",), G.reviewed_case(G.CASE_ID).authority))
-        self.assertEqual(case.required_inputs, G.reviewed_case(G.CASE_ID).required_inputs)
+                         ("REQ-GC-M", ("OB-GC-M",), predecessor.authority))
+        self.assertEqual(case.required_inputs, predecessor.required_inputs)
         self.refuses(lambda: G.reviewed_case("rv64gc-m-forms-v2"))
 
     def test_m_forms_words_and_values_are_independently_derived(self):
@@ -491,7 +497,7 @@ class PropertyTests(unittest.TestCase):
     def test_a_passed_case_must_be_the_selected_case(self):
         """A caller passes the case it selected (the evaluation does); another case or a non-case refuses."""
         self.outcome(case=self.f.case)
-        self.outcome("refused", "reviewed case differs from the selected case", case=self.m_template.case)
+        self.outcome("refused", "reviewed case differs from the selected case", case=G.reviewed_case("rv64gc-m-forms-v8"))
         self.outcome("refused", "reviewed case differs from the selected case", case=object())
 
     def test_each_predeclared_value_is_held_to_the_derivation_beyond_the_reviewed_words(self):
@@ -689,7 +695,8 @@ class PropertyTests(unittest.TestCase):
         self.refuses(lambda: self.freeze(experiment_id="other"))
 
     def test_context_claim_obligation_and_witness_domains_are_bounded_and_plain(self):
-        one = self.f.context.claims[0]
+        # The control claim, so that each set below lacks nothing but what it tests (the control check passes).
+        one = next(item for item in self.f.context.claims if item.property_id == self.f.context.control_property_id)
         for index, claims in enumerate([
             (),
             [one],
@@ -724,23 +731,27 @@ class PropertyTests(unittest.TestCase):
 
     def test_context_copy_survives_caller_changes(self):
         frozen = self.freeze()
+        # The control claim, by id: the frozen context orders its claims by property id.
+        control = self.f.context.control_property_id
+        given = next(item for item in self.f.context.claims if item.property_id == control)
+        kept = next(item for item in frozen.claims if item.property_id == control)
         self.assertIsNot(frozen, self.f.context)
         self.assertIsNot(frozen.claims, self.f.context.claims)
-        self.assertIsNot(frozen.claims[0], self.f.context.claims[0])
-        self.assertIsNot(frozen.claims[0].witness, self.f.context.claims[0].witness)
+        self.assertIsNot(kept, given)
+        self.assertIsNot(kept.witness, given.witness)
         self.assertIsNot(frozen.authority, self.f.context.authority)
-        object.__setattr__(self.f.context.claims[0].witness, "step_n", 0)
-        object.__setattr__(self.f.context.claims[0], "statement", "changed")
+        object.__setattr__(given.witness, "step_n", 0)
+        object.__setattr__(given, "statement", "changed")
         object.__setattr__(
             self.f.context.authority, "requirement_semantic_sha256", "a" * 64
         )
         self.assertEqual(
             (
-                frozen.claims[0].witness.step_n,
-                frozen.claims[0].statement,
+                kept.witness.step_n,
+                kept.statement,
                 frozen.authority.requirement_semantic_sha256,
             ),
-            (2, STATEMENT, self.template.context.authority.requirement_semantic_sha256),
+            (12, STATEMENT, self.template.context.authority.requirement_semantic_sha256),
         )
         frozen = self.freeze(self.m_template.context)
         self.assertEqual(
@@ -761,7 +772,7 @@ class PropertyTests(unittest.TestCase):
             replace(
                 self.f.context,
                 claims=(
-                    self.f.context.claims[0],
+                    *self.f.context.claims,
                     replace(self.f.context.claims[0], property_id="remainder", witness=G.C.GprWitness(3, "x8")),
                 ),
             ),
@@ -819,16 +830,17 @@ class PropertyTests(unittest.TestCase):
         )
 
     def test_same_size_source_comment_change_requires_new_review(self):
-        source = (GUESTS / "m-div.s").read_bytes()
+        case = self.f.case
+        source = (GUESTS / case.program).read_bytes()
         changed = source.replace(b"dividend", b"numerand", 1)
         self.assertNotEqual(changed, source)
         self.assertEqual(len(changed), len(source))
         values = G.C.compare_source_expectation(
             source=changed,
-            baseline_expectation=(GUESTS / "m-div.expected.sexp").read_bytes(),
-            program="m-div.s",
-            instructions=27,
-            witness=G.C.GprWitness(2, "x7"),
+            baseline_expectation=(GUESTS / (Path(case.program).stem + ".expected.sexp")).read_bytes(),
+            program=case.program,
+            instructions=case.instructions,
+            witness=case.control().witness,
         )
         self.assertEqual(values.disposition, "matched", values.reason)
         sha = values.facts.derivation.source_sha256
@@ -940,8 +952,8 @@ class PropertyTests(unittest.TestCase):
 
     def test_unknown_case_and_unsupported_source_have_no_facts_or_credit(self):
         self.outcome("unsupported", case_id="future-case")
-        self.outcome("refused", case_id=G.M_FORMS_CASE_ID)
-        self.outcome("refused", fixture=self.m_template, case_id=G.CASE_ID)
+        self.outcome("refused", case_id="rv64gc-csr-set-v5")   # another declared case, another program
+        self.outcome("refused", fixture=self.m_template, case_id="rv64gc-alu-imm-v4")
         self.outcome(
             "unsupported",
             source_values=G.C.SourceExpectationCheck("unsupported", "scope"),

@@ -43,7 +43,10 @@ MUTATION_TESTS = {
     "id-any": "test_an_uncredited_case_does_not_qualify",
 }
 UNIT = "rv64gc-lab-v0"
-CASE = "rv64gc-m-forms-v3"  # the mirror's case: the frozen credit CR-GC-M-1 names it
+CASE = "rv64gc-m-forms-v3"  # the mirror's case: the frozen credit CR-GC-M-1 names it (it left the tree at P4-SYSTEM.23 c)
+# The declaration the mirror's capture takes its program and step count from: CASE's successor runs the same m-forms.s for the
+# same 33 steps, and CASE's own declaration left the tree with it (decision_legacy-cases-retire-with-the-next-recapture.md).
+DECLARED = "rv64gc-m-forms-v9"
 LIVE_CASE = "rv64gc-m-forms-v8"  # the M case the live catalogue credits (CR-GC-M-6, P4-SYSTEM.20 f3)
 FROZEN_CREDITS = HERE / "fixtures" / "dossier-qualification" / "credits.sexp"
 
@@ -80,7 +83,8 @@ def build_capture(case: Path) -> None:
     """A complete synthetic capture of CASE: one property binding the frozen record's requirement and obligations, a measured
     record that restates the planned one, a receipt that is complete and grants nothing, and a manifest pinning the planned record.
     The program and step count are the case's tracked declaration's."""
-    declaration = next(f for f in S.read_file(ROOT / "evidence" / CASE / "case.sexp") if isinstance(f, list) and f and str(f[0]) == "case")
+    declaration = next(f for f in S.read_file(ROOT / "evidence" / DECLARED / "case.sexp") if isinstance(f, list) and f and str(f[0]) == "case")
+    assert (S.field(declaration, "program"), S.field(declaration, "instructions")) == ("m-forms.s", 33), DECLARED
     requirement, obligations = frozen_binding()
     bound = " ".join(f'(obligation_ids "{o}")' for o in obligations)
     record = (f'(experiment (id "{CASE}") (program "{S.field(declaration, "program")}") (instructions {S.field(declaration, "instructions")})\n'
@@ -147,14 +151,12 @@ class DossierQualificationTests(unittest.TestCase):
         references = next(f for f in S.read_file(ROOT / "profiles" / UNIT / "references.sexp")
                           if isinstance(f, list) and f and str(f[0]) == "references")
         self.assertEqual([e for e in S.children(references, "experiment") if S.children(e, "verification")], [])
-        for case in (LIVE_CASE, "rv64gc-xlen-forms-v5", "rv64gc-zicntr-v4", "rv64gc-sstc-v3", "rv64gc-alu-imm-v3", "rv64gc-alu-reg-v3", "rv64gc-lui-auipc-v3", "rv64gc-jalr-lsb-v3", "rv64gc-no-delay-slots-v3", "rv64gc-shamt-v3", "rv64gc-wsuffix-v3", "rv64gc-load-ext-v3", "rv64gc-load-x0-v3", "rv64gc-ecall-ebreak-v3", "rv64gc-csr-access-v3", "rv64gc-counters-v3", "rv64gc-fencei-v3", "rv64gc-ialign-16-v3", "rv64gc-atomics-v2", "rv64gc-c-forms-v2", "rv64gc-f-forms-v2", "rv64gc-d-forms-v2", "rv64gc-svade-v2", "rv64gc-atomic-misalign-v2", "rv64gc-fault-priority-v2", "rv64gc-priv-modes-v2", "rv64gc-sv39-v2", "rv64gc-reservation-v2", "rv64gc-sc-deterministic-v2", "rv64gc-composition-v2", "rv64gc-ext-closure-v2", "rv64gc-priv-revision-v2", "rv64gc-rvwmo-v2", "rv64gc-priv-insns-v2", "rv64gc-priv-forms-v2", "rv64gc-no-h-v2", "rv64gc-no-pmp-v2", "rv64gc-endian-v2", "rv64gc-fence-v2", "rv64gc-walk-implicit-v2", "rv64gc-partial-progress-v2"):
+        # P4-SYSTEM.23 c: the 41 successors are declared and uncaptured, with no measured record yet; their predecessors and the
+        # two legacy cases left the tree, and LIVE_CASE, the review tools' captured default, stays until its successor is captured.
+        for case in (LIVE_CASE,):
             with self.subTest(case=case):
                 self.skip_if_absent(case)
                 self.assertEqual(self.qualification(measured(case), ROOT), ["no credit record names the case " + case], case)
-        for case in ("rv64gc-signed-div-truncation-v2", CASE):
-            with self.subTest(case=case):
-                self.skip_if_absent(case)
-                self.assertEqual(self.qualification(measured(case), ROOT), ["no credit record names the case " + case])
 
     def skip_if_absent(self, case):
         """A measured record is a capture: absent here and listed by the case's outcome record, it is skipped by name; absent and

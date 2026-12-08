@@ -37,6 +37,16 @@ FIRST_TOP_KEYS = sorted(["authentication", "canonical_capture_attempted", "case_
                          "findings", "format_version", "limitations", "measured_experiment", "policy_disposition",
                          "profile_id", "qualification", "reason", "record", "runs", "source_declaration_commit"])
 COMMIT = "4af5a68bbec9f1bf0922ec3787f829e029c15f29"  # a 40-hex object id; recorded by the receipt, never verified
+# The frozen runtime's one case, named here: until P4-SYSTEM.23 c it was the tools' default, and the live code's default is now
+# rv64gc-m-forms-v9, which the frozen copy (from 40518d3b) does not hold. The controls judge the tool on this frozen case.
+FIXTURE_CASE = "rv64gc-signed-div-truncation-v2"
+# Its four prepared inputs, built from tracked sources by the live preparer (the configuration without the key P4-SYSTEM.20
+# slice d added) and held to the bytes the frozen copy was reviewed with. Until P4-SYSTEM.23 c they were copies of the
+# case's live files (scripts/fixtures/generated-copies.tsv), which left the tree with it.
+BUILT = {"guest.elf": "38a327660cb1c699e15694fe98d0467e909726555688074d558768300138e153",
+         "reference-config.json": "666d937305f503aa2754784186945f033ade43601f9c9d0073a9ffeefeb43ed2",
+         "baseline.expected.sexp": "87a5b54c50e147017a2dc60d69869d36679067026d7f449d75db6a344199907e",
+         "control.expected.sexp": "3f8d591db326a6a83a47921b7743297edc758eb602fa70660b770d37a07c758e"}
 # Each seam replaces one load-bearing predicate in the copied tool; at least one control must then fail.
 SEAMS = {
     # GEN-UNTRACK.3 a: an outcome record marks the case captured, whether or not its bytes are present.
@@ -58,12 +68,11 @@ CHILD = r'''
 from pathlib import Path
 from unittest.mock import patch
 import hashlib, json, os, subprocess, sys
-runtime = Path(sys.argv[1]); mode = sys.argv[2]; commit = sys.argv[3]
+runtime = Path(sys.argv[1]); mode = sys.argv[2]; commit = sys.argv[3]; case = sys.argv[4]
 sys.path.insert(0, str(runtime / "scripts"))
 import capture_div as A
 import retain_div_capture as T
 
-case = A.P.CASE_ID
 directory = runtime / A.prefix(case)
 for name, payload in A.declaration_files(A.prepare_capture(case)):
     (directory / name).write_bytes(payload)
@@ -181,6 +190,17 @@ class RetentionTests(unittest.TestCase):
         cls.code = sorted(set((FIXTURE / "code.txt").read_text().split()) | {TOOL})
         if not cls.data or not cls.code:
             raise RuntimeError(f"the frozen runtime copy is empty: {FIXTURE}")
+        import prepare_div_inputs as Prep
+        frozen_case = FIXTURE / "runtime" / A.prefix(FIXTURE_CASE) / "case.sexp.frozen"
+        case = A.P._declared_case(A.P.Case.read_document(frozen_case.read_text(), "frozen"))
+        cls.built = {}
+        for item in Prep.curate(ROOT, case):
+            payload = Prep.before_slice_d_bytes(item.payload) if item.name == "reference-config.json" else item.payload
+            if hashlib.sha256(payload).hexdigest() != BUILT[item.name]:
+                raise RuntimeError(f"{FIXTURE_CASE}/{item.name} built from tracked sources differs from its reviewed bytes")
+            cls.built[A.prefix(FIXTURE_CASE) + "/" + item.name] = payload
+        if sorted(Path(name).name for name in cls.built) != sorted(BUILT):
+            raise RuntimeError("the preparer built another set of inputs than the frozen case's four")
 
     def setUp(self):
         base = ROOT / "target/div-retention-controls"
@@ -194,6 +214,10 @@ class RetentionTests(unittest.TestCase):
             path = self.runtime / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, path)
+        for relative, payload in self.built.items():
+            path = self.runtime / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(payload)
         if MUTATION:
             path = self.runtime / TOOL
             source = path.read_text()
@@ -203,10 +227,10 @@ class RetentionTests(unittest.TestCase):
             path.write_text(source.replace(before, after, 1))
 
     def child(self, mode, *, exit_code=0):
-        Command.declare_control(self.runtime)  # a43b-2b, D1: a planned case declares its control
-        Command.synthesize_reference(self.runtime, exit_code=exit_code)
+        Command.declare_control(self.runtime, FIXTURE_CASE)  # a43b-2b, D1: a planned case declares its control
+        Command.synthesize_reference(self.runtime, exit_code=exit_code, case_id=FIXTURE_CASE)
         result = subprocess.run([sys.executable, *(["-O"] if sys.flags.optimize else []), "-B", "-c", CHILD,
-                                 str(self.runtime), mode, COMMIT], cwd=ROOT, capture_output=True, text=True, timeout=300)
+                                 str(self.runtime), mode, COMMIT, FIXTURE_CASE], cwd=ROOT, capture_output=True, text=True, timeout=300)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return json.loads(result.stdout.splitlines()[-1])
 
@@ -219,7 +243,7 @@ class RetentionTests(unittest.TestCase):
             self.assertTrue(any(Path(item).name == "sail_riscv_sim" for item in argv), argv)
         receipt = result["receipt"]
         self.assertEqual((receipt["format_version"], receipt["case_id"], receipt["profile_id"]),
-                         (T.FORMAT, A.P.CASE_ID, A.PROFILE))
+                         (T.FORMAT, FIXTURE_CASE, A.PROFILE))
         self.assertIs(receipt["qualification"], False)
         self.assertEqual((receipt["source_declaration_commit"], receipt["complete_canonical_capture"]), (COMMIT, True))
         self.assertEqual([run["kind"] for run in receipt["runs"]], ["baseline", "repeat", "control"])
@@ -243,8 +267,9 @@ class RetentionTests(unittest.TestCase):
         self.assertEqual([run["comparison"]["verdict"] for run in receipt["comparison"]["runs"]], ["AGREE", "AGREE", "DIVERGE"])
         self.assertEqual(receipt["measured_experiment"]["sha256"], result["measured"]["sha256"])
         self.assertEqual(receipt["measured_experiment"]["byte_size"], result["measured"]["byte_size"])
-        self.assertEqual(receipt["measured_experiment"]["object"], A.PREFIX + "/measured-experiment.sexp")
-        self.assertTrue(receipt["limitations"][0].startswith(A.P.reviewed_case(A.P.CASE_ID).coverage))
+        self.assertEqual(receipt["measured_experiment"]["object"], A.prefix(FIXTURE_CASE) + "/measured-experiment.sexp")
+        frozen = (FIXTURE / "runtime" / A.prefix(FIXTURE_CASE) / "case.sexp.frozen").read_text()
+        self.assertTrue(receipt["limitations"][0].startswith(A.P.Case.read_document(frozen, "frozen")["coverage"]))
         self.assertLessEqual(receipt["charged_read_bytes"], receipt["combined_limit"])
         self.assertEqual([p["path"].rsplit("/", 1)[1] for p in result["publications"]], ["measured-experiment.sexp", "verification.json"])
         self.assertEqual(result["publications"][1]["sha256"], result["receipt_sha256"])

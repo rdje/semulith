@@ -41,45 +41,24 @@ FAMILY_FILES = 1101  # fifty cases of 22 slots each and the index: the tenth re-
 # Git tracks two slots a case, which the routes registry bounds (decision_evidence-family-two-cases.md, its last addendum)
 FAMILY_BYTES = 660 * 1024 * 1024  # fifty cases at most 691,408,896 B with the index
 # The three cases the per-case controls read for their own reference configuration (P4-SYSTEM.14 a49-1).
-CSR_SET, ZICNTR, SSTC = "rv64gc-csr-set-v5", "rv64gc-zicntr-v4", "rv64gc-sstc-v3"
+CSR_SET, ZICNTR, SSTC = "rv64gc-csr-set-v5", "rv64gc-zicntr-v5", "rv64gc-sstc-v4"
 # Batch II-b, the defined remainder (P4-SYSTEM.14 a48-1).
-BATCH_II_B = ("rv64gc-atomics-v2", "rv64gc-c-forms-v2", "rv64gc-f-forms-v2", "rv64gc-d-forms-v2")
+BATCH_II_B = ("rv64gc-atomics-v3", "rv64gc-c-forms-v3", "rv64gc-f-forms-v3", "rv64gc-d-forms-v3")
 # The window that carries fetch faults re-issued the 19 credited cases under new ids (P4-SYSTEM.14 a49-1); each has its successor now.
-RENEWED = ("rv64gc-m-forms-v8", "rv64gc-xlen-forms-v5", "rv64gc-csr-set-v5", "rv64gc-zicntr-v4", "rv64gc-sstc-v3", "rv64gc-alu-imm-v3", "rv64gc-alu-reg-v3", "rv64gc-lui-auipc-v3", "rv64gc-jalr-lsb-v3", "rv64gc-no-delay-slots-v3", "rv64gc-shamt-v3", "rv64gc-wsuffix-v3", "rv64gc-load-ext-v3", "rv64gc-load-x0-v3", "rv64gc-ecall-ebreak-v3", "rv64gc-csr-access-v3", "rv64gc-counters-v3", "rv64gc-fencei-v3", "rv64gc-ialign-16-v3")
+RENEWED = ("rv64gc-m-forms-v8", "rv64gc-xlen-forms-v6", "rv64gc-csr-set-v5", "rv64gc-zicntr-v5", "rv64gc-sstc-v4", "rv64gc-alu-imm-v4", "rv64gc-alu-reg-v4", "rv64gc-lui-auipc-v4", "rv64gc-jalr-lsb-v4", "rv64gc-no-delay-slots-v4", "rv64gc-shamt-v4", "rv64gc-wsuffix-v4", "rv64gc-load-ext-v4", "rv64gc-load-x0-v4", "rv64gc-ecall-ebreak-v4", "rv64gc-csr-access-v4", "rv64gc-counters-v4", "rv64gc-fencei-v4", "rv64gc-ialign-16-v4")
 # The seven with a real switch (P4-SYSTEM.14 a50-2).
-SWITCHES = ("rv64gc-svade-v2", "rv64gc-atomic-misalign-v2", "rv64gc-fault-priority-v2", "rv64gc-priv-modes-v2", "rv64gc-sv39-v2", "rv64gc-reservation-v2", "rv64gc-sc-deterministic-v2")
+SWITCHES = ("rv64gc-svade-v3", "rv64gc-atomic-misalign-v3", "rv64gc-fault-priority-v3", "rv64gc-priv-modes-v3", "rv64gc-sv39-v3", "rv64gc-reservation-v3", "rv64gc-sc-deterministic-v3")
 # The six `defined` of the last 17 (P4-SYSTEM.14 a51-1).
-LAST_DEFINED = ("rv64gc-composition-v2", "rv64gc-ext-closure-v2", "rv64gc-priv-revision-v2", "rv64gc-rvwmo-v2", "rv64gc-priv-insns-v2", "rv64gc-priv-forms-v2")
+LAST_DEFINED = ("rv64gc-composition-v3", "rv64gc-ext-closure-v3", "rv64gc-priv-revision-v3", "rv64gc-rvwmo-v3", "rv64gc-priv-insns-v3", "rv64gc-priv-forms-v3")
 # The two with a switch of the last 17 (P4-SYSTEM.14 a51-4).
-LAST_SWITCHES = ("rv64gc-no-h-v2", "rv64gc-no-pmp-v2")
+LAST_SWITCHES = ("rv64gc-no-h-v3", "rv64gc-no-pmp-v3")
 # The four with no switch of the last 17 (P4-SYSTEM.14 a51-8).
-NO_SWITCH = ("rv64gc-endian-v2", "rv64gc-fence-v2", "rv64gc-walk-implicit-v2", "rv64gc-partial-progress-v2")
+NO_SWITCH = ("rv64gc-endian-v3", "rv64gc-fence-v3", "rv64gc-walk-implicit-v3", "rv64gc-partial-progress-v3")
 # Version 1's window (P4-SYSTEM.20 f1 to f3): the groups name the 42 successors; their predecessors left the tree.
-CASES = (P.CASE_ID, P.M_FORMS_CASE_ID, *BATCH_II_B, *RENEWED, *SWITCHES, *LAST_DEFINED, *LAST_SWITCHES, *NO_SWITCH)  # the superseded directories left at P4-SYSTEM.14 a49-4 and P4-SYSTEM.20 f1 and f3
-OWN_CONFIGURATION = (CSR_SET, ZICNTR, SSTC, "rv64gc-counters-v3", "rv64gc-atomic-misalign-v2", "rv64gc-fault-priority-v2", "rv64gc-reservation-v2", "rv64gc-sc-deterministic-v2", "rv64gc-composition-v2", "rv64gc-priv-insns-v2", "rv64gc-priv-forms-v2")
+CASES = (P.CASE_ID, *BATCH_II_B, *RENEWED, *SWITCHES, *LAST_DEFINED, *LAST_SWITCHES, *NO_SWITCH)  # the superseded directories left at P4-SYSTEM.14 a49-4 and P4-SYSTEM.20 f1 and f3
+OWN_CONFIGURATION = (CSR_SET, ZICNTR, SSTC, "rv64gc-counters-v4", "rv64gc-atomic-misalign-v3", "rv64gc-fault-priority-v3", "rv64gc-reservation-v3", "rv64gc-sc-deterministic-v3", "rv64gc-composition-v3", "rv64gc-priv-insns-v3", "rv64gc-priv-forms-v3")
 # The pins this probe states on its own; a test holds them equal to the capture command's table.
-PREPARED = {
-    P.CASE_ID: {
-        "guest.elf": ("guest-image", 4416,
-                      "38a327660cb1c699e15694fe98d0467e909726555688074d558768300138e153"),
-        "reference-config.json": ("reference-config", 7609,
-                                  "666d937305f503aa2754784186945f033ade43601f9c9d0073a9ffeefeb43ed2"),
-        "baseline.expected.sexp": ("expectation", 5847,
-                                   "87a5b54c50e147017a2dc60d69869d36679067026d7f449d75db6a344199907e"),
-        "control.expected.sexp": ("expectation", 5443,
-                                  "3f8d591db326a6a83a47921b7743297edc758eb602fa70660b770d37a07c758e"),
-    },
-    P.M_FORMS_CASE_ID: {
-        "guest.elf": ("guest-image", 4440,
-                      "208865142e1569636925a5cea6abff6fc4495f317d5d8e79a06e48d3b0f061b1"),
-        "reference-config.json": ("reference-config", 7609,
-                                  "666d937305f503aa2754784186945f033ade43601f9c9d0073a9ffeefeb43ed2"),
-        "baseline.expected.sexp": ("expectation", 7937,
-                                   "561b5da3cf87ea4825fca4e1a001a9c7d26321e491d86515c571f47b0019f44f"),
-        "control.expected.sexp": ("expectation", 7440,
-                                  "ba99e4eca2e784d8389859e35cf04590c180162807311361eef70add589f4ba0"),
-    },
-}
+PREPARED = {}
 PREPARED["rv64gc-m-forms-v8"] = {
     "guest.elf": ("guest-image", 4440,
         "208865142e1569636925a5cea6abff6fc4495f317d5d8e79a06e48d3b0f061b1"),
@@ -90,7 +69,8 @@ PREPARED["rv64gc-m-forms-v8"] = {
     "control.expected.sexp": ("expectation", 7440,
         "ba99e4eca2e784d8389859e35cf04590c180162807311361eef70add589f4ba0"),
 }
-PREPARED["rv64gc-xlen-forms-v5"] = {
+PREPARED[P.CASE_ID] = dict(PREPARED["rv64gc-m-forms-v8"])  # the default case: its predecessor's pins (P4-SYSTEM.23 c moved none)
+PREPARED["rv64gc-xlen-forms-v6"] = {
     "guest.elf": ("guest-image", 4408,
         "89228f06141a273369da1607a3130b790b2ae722613f7e6b1edd48e92e57f5e0"),
     "reference-config.json": ("reference-config", 7669,
@@ -110,7 +90,7 @@ PREPARED["rv64gc-csr-set-v5"] = {  # the 38-CSR program (P4-SYSTEM.23 b1)
     "control.expected.sexp": ("expectation", 45179,
         "03da6f7daa376deb55c3690a8458c777519d53dde69661f878f20d010432a5d4"),
 }
-PREPARED["rv64gc-zicntr-v4"] = {
+PREPARED["rv64gc-zicntr-v5"] = {
     "guest.elf": ("guest-image", 4960,
         "41f2cbc25ecdd0c5b5dbf8296f1957802a0cecb7e5c7da1d16567f1a04a04090"),
     "reference-config.json": ("reference-config", 8808,
@@ -120,7 +100,7 @@ PREPARED["rv64gc-zicntr-v4"] = {
     "control.expected.sexp": ("expectation", 48335,
         "0df59ca83c31079227d425b70a0e5d5666c0a13c500869abdc7a43b03b780c5f"),
 }
-PREPARED["rv64gc-sstc-v3"] = {
+PREPARED["rv64gc-sstc-v4"] = {
     "guest.elf": ("guest-image", 5080,
         "e4b9a6c82738df70d30e59850a94c10f5e8390ebdd56c05181a74d1d0e491af9"),
     "reference-config.json": ("reference-config", 8808,
@@ -130,7 +110,7 @@ PREPARED["rv64gc-sstc-v3"] = {
     "control.expected.sexp": ("expectation", 51552,
         "2dd7e190cc69431d698fa6d4b3f57e6e28d7e5c309b70208fc0083b76d6bbac6"),
 }
-PREPARED["rv64gc-alu-imm-v3"] = {
+PREPARED["rv64gc-alu-imm-v4"] = {
     "guest.elf": ("guest-image", 4384,
         "57b272f57b150c920591f5204da5743e06f5d1ed31f545162aad6405ba2cd9db"),
     "reference-config.json": ("reference-config", 7669,
@@ -140,7 +120,7 @@ PREPARED["rv64gc-alu-imm-v3"] = {
     "control.expected.sexp": ("expectation", 4562,
         "762fda139eba49a6e39b3a0b28bd9c07312eb3e7a49d11d858858110205f75e9"),
 }
-PREPARED["rv64gc-alu-reg-v3"] = {
+PREPARED["rv64gc-alu-reg-v4"] = {
     "guest.elf": ("guest-image", 4384,
         "69da28692b0480a098c69c4d60f7ad9b9abbbe8c72615c3e191e5d777b820c06"),
     "reference-config.json": ("reference-config", 7669,
@@ -150,7 +130,7 @@ PREPARED["rv64gc-alu-reg-v3"] = {
     "control.expected.sexp": ("expectation", 3852,
         "a154b3c901de3111d36dc1246a006397c351d37652e88e72c4f96cb9b6a3c15e"),
 }
-PREPARED["rv64gc-lui-auipc-v3"] = {
+PREPARED["rv64gc-lui-auipc-v4"] = {
     "guest.elf": ("guest-image", 4352,
         "bbe166bf5ac9f0a76c6f6067ab67beed31f1914b5f368776ee3bd3d004b4b744"),
     "reference-config.json": ("reference-config", 7669,
@@ -160,7 +140,7 @@ PREPARED["rv64gc-lui-auipc-v3"] = {
     "control.expected.sexp": ("expectation", 2616,
         "a3ae72f57e97051ef706611f77a758b558a3c1df7c746f1c703bad978380878b"),
 }
-PREPARED["rv64gc-jalr-lsb-v3"] = {
+PREPARED["rv64gc-jalr-lsb-v4"] = {
     "guest.elf": ("guest-image", 4416,
         "0d830b676e5361da3c94402a01b7e670a72f8f4078f8c11020c2d74a0e69c558"),
     "reference-config.json": ("reference-config", 7669,
@@ -170,7 +150,7 @@ PREPARED["rv64gc-jalr-lsb-v3"] = {
     "control.expected.sexp": ("expectation", 3949,
         "e333fffd1df790ffd26ae758ceed71f8fefe89d253234808714edaefc23127b1"),
 }
-PREPARED["rv64gc-no-delay-slots-v3"] = {
+PREPARED["rv64gc-no-delay-slots-v4"] = {
     "guest.elf": ("guest-image", 4424,
         "2fec987f5539f5c9000bce8e341583f6e159d6e8bd6f575de991e4c72afdc379"),
     "reference-config.json": ("reference-config", 7669,
@@ -180,7 +160,7 @@ PREPARED["rv64gc-no-delay-slots-v3"] = {
     "control.expected.sexp": ("expectation", 4425,
         "9d1fbbabda9ea2920106b47c05b78a4a8fa0e94baf601fb54b335f1c3bfc81d7"),
 }
-PREPARED["rv64gc-shamt-v3"] = {
+PREPARED["rv64gc-shamt-v4"] = {
     "guest.elf": ("guest-image", 4392,
         "1366f75906e44d5fee1f73c8b790d23885c1ad1f6472d7a9f38a67f851fef02a"),
     "reference-config.json": ("reference-config", 7669,
@@ -190,7 +170,7 @@ PREPARED["rv64gc-shamt-v3"] = {
     "control.expected.sexp": ("expectation", 5049,
         "4af588ed3f48aa80a07b951496bc2d274f4a42c3df6b0308826ca0541a06626d"),
 }
-PREPARED["rv64gc-wsuffix-v3"] = {
+PREPARED["rv64gc-wsuffix-v4"] = {
     "guest.elf": ("guest-image", 4376,
         "9988499616f9410bcc274f27252593d605578ecddad4b049239ab355643b5df7"),
     "reference-config.json": ("reference-config", 7669,
@@ -200,7 +180,7 @@ PREPARED["rv64gc-wsuffix-v3"] = {
     "control.expected.sexp": ("expectation", 4324,
         "e2ecc2831e600059031b9e7bc784e7916ce6ac72dc8bb8a9337dbdec120122eb"),
 }
-PREPARED["rv64gc-load-ext-v3"] = {
+PREPARED["rv64gc-load-ext-v4"] = {
     "guest.elf": ("guest-image", 4440,
         "2f23f23d967dcad3430b910087b3a1689969eac70def5448e994b843fa9d8fde"),
     "reference-config.json": ("reference-config", 7669,
@@ -210,7 +190,7 @@ PREPARED["rv64gc-load-ext-v3"] = {
     "control.expected.sexp": ("expectation", 6305,
         "da6d28c4ca6cf4ca06560f80396a992f594387bc708648e109a45305bc960a29"),
 }
-PREPARED["rv64gc-load-x0-v3"] = {
+PREPARED["rv64gc-load-x0-v4"] = {
     "guest.elf": ("guest-image", 4448,
         "2b80ee55661ebb6857d76d4475c1589adacf55d1b666e46653bfeb1b920aef7a"),
     "reference-config.json": ("reference-config", 7669,
@@ -220,7 +200,7 @@ PREPARED["rv64gc-load-x0-v3"] = {
     "control.expected.sexp": ("expectation", 14318,
         "d01ae7f16c7cb2e4b37678123c2eece30330ea57e83ad51bbea1ff0b2ca6a327"),
 }
-PREPARED["rv64gc-ecall-ebreak-v3"] = {
+PREPARED["rv64gc-ecall-ebreak-v4"] = {
     "guest.elf": ("guest-image", 4568,
         "88b1230a4c5b406a440c8b95e3b44e08fbc9c2f51efd0b915a642c7adfa8d25b"),
     "reference-config.json": ("reference-config", 7669,
@@ -230,7 +210,7 @@ PREPARED["rv64gc-ecall-ebreak-v3"] = {
     "control.expected.sexp": ("expectation", 21391,
         "19242549f01e003a460691b1412bb2870c043768dc278fe15865823e0005d37c"),
 }
-PREPARED["rv64gc-csr-access-v3"] = {
+PREPARED["rv64gc-csr-access-v4"] = {
     "guest.elf": ("guest-image", 4552,
         "d5485858470b7c3f0d2e8a9368c9416b4163ff000b830b11fb941ee99853ceba"),
     "reference-config.json": ("reference-config", 7669,
@@ -240,7 +220,7 @@ PREPARED["rv64gc-csr-access-v3"] = {
     "control.expected.sexp": ("expectation", 15685,
         "4d99d2bc734b63da089366c198cfa1a248ede18d8a9728227f831de07fff2587"),
 }
-PREPARED["rv64gc-counters-v3"] = {
+PREPARED["rv64gc-counters-v4"] = {
     "guest.elf": ("guest-image", 4560,
         "ff52584f79389225bfc528def5635ba3db7b76499f0ee78fc4a809102e704602"),
     "reference-config.json": ("reference-config", 8808,
@@ -250,7 +230,7 @@ PREPARED["rv64gc-counters-v3"] = {
     "control.expected.sexp": ("expectation", 14297,
         "e840252a625e580dae3eb0a0b9dc3344216bddae4e68153d6fe83b4916120b92"),
 }
-PREPARED["rv64gc-fencei-v3"] = {
+PREPARED["rv64gc-fencei-v4"] = {
     "guest.elf": ("guest-image", 4384,
         "645e77468a89229cbc88e049725da326be3c525cc9244aded970817d53e1b4fa"),
     "reference-config.json": ("reference-config", 7669,
@@ -260,7 +240,7 @@ PREPARED["rv64gc-fencei-v3"] = {
     "control.expected.sexp": ("expectation", 3783,
         "605794b243ae788245069b45f3ccfebca1b0dd7085649be638b5a1ae91ad44f5"),
 }
-PREPARED["rv64gc-ialign-16-v3"] = {
+PREPARED["rv64gc-ialign-16-v4"] = {
     "guest.elf": ("guest-image", 4360,
         "33b461325bf7fad33f52382213b0528f0e75fba67a701477520afcbd859b709b"),
     "reference-config.json": ("reference-config", 7669,
@@ -270,7 +250,7 @@ PREPARED["rv64gc-ialign-16-v3"] = {
     "control.expected.sexp": ("expectation", 2527,
         "5b1257b4f5d14fc95104fc922b479b5cc2c9d902c1288faa5716830cc9a399a8"),
 }
-PREPARED["rv64gc-atomics-v2"] = {
+PREPARED["rv64gc-atomics-v3"] = {
     "guest.elf": ("guest-image", 5280,
         "a152841108b6b539ce542abd2093aa78107c5a0f350f18b46bfe62bd7a7fc588"),
     "reference-config.json": ("reference-config", 7669,
@@ -280,7 +260,7 @@ PREPARED["rv64gc-atomics-v2"] = {
     "control.expected.sexp": ("expectation", 44162,
         "a34c4e9d1ea3eb0bca137787f36e99a12dc3fa500e325db5e0f7f53c90913fa2"),
 }
-PREPARED["rv64gc-c-forms-v2"] = {
+PREPARED["rv64gc-c-forms-v3"] = {
     "guest.elf": ("guest-image", 5032,
         "ed231938317e7689bd597eaf1e2ed739bc40fdbef7afd143b10658bf69f4df3c"),
     "reference-config.json": ("reference-config", 7669,
@@ -290,7 +270,7 @@ PREPARED["rv64gc-c-forms-v2"] = {
     "control.expected.sexp": ("expectation", 44993,
         "cb9dbdc747a573802702b256ff0b10a1e19c6d850e17a480fefb9f852d11b8b7"),
 }
-PREPARED["rv64gc-f-forms-v2"] = {
+PREPARED["rv64gc-f-forms-v3"] = {
     "guest.elf": ("guest-image", 5552,
         "ded5e6517050e4b02ba472135bd57b83f4a7fe3e28d029c4afedb9481a49d365"),
     "reference-config.json": ("reference-config", 7669,
@@ -300,7 +280,7 @@ PREPARED["rv64gc-f-forms-v2"] = {
     "control.expected.sexp": ("expectation", 59737,
         "ad1405329c6198c2c49bddfe32fc71c2247126aac250f434f366bb3e2119fc00"),
 }
-PREPARED["rv64gc-d-forms-v2"] = {
+PREPARED["rv64gc-d-forms-v3"] = {
     "guest.elf": ("guest-image", 5632,
         "d820714ee4db5f9fe4e75983fba506c3d81d5a98b99e36b10f4aab548ee493a4"),
     "reference-config.json": ("reference-config", 7669,
@@ -310,7 +290,7 @@ PREPARED["rv64gc-d-forms-v2"] = {
     "control.expected.sexp": ("expectation", 61609,
         "be9d0eafc629e9d9e9554c2ec12862fdfa02faa247b4f74835e5ac846a828757"),
 }
-PREPARED["rv64gc-svade-v2"] = {
+PREPARED["rv64gc-svade-v3"] = {
     "guest.elf": ("guest-image", 4816,
         "2d09c17ab89312e22b2de884f1ef4566660fe8fca936f6deb1c8004ebf1183d5"),
     "reference-config.json": ("reference-config", 7669,
@@ -320,7 +300,7 @@ PREPARED["rv64gc-svade-v2"] = {
     "control.expected.sexp": ("expectation", 25116,
         "221f025692c6b9d8160e5d6683561ca587befdf3ee4b17deda5434157d100d57"),
 }
-PREPARED["rv64gc-atomic-misalign-v2"] = {
+PREPARED["rv64gc-atomic-misalign-v3"] = {
     "guest.elf": ("guest-image", 4864,
         "c3e59e94c95f17cd8cc7b7deb40f79ea1708e83501aebceddde0f57f98ef2ee2"),
     "reference-config.json": ("reference-config", 7669,
@@ -330,7 +310,7 @@ PREPARED["rv64gc-atomic-misalign-v2"] = {
     "control.expected.sexp": ("expectation", 33490,
         "1921ec87cc197b0733fee937b37e23f233c35a0c3c00c81ad799df1018d3e3c4"),
 }
-PREPARED["rv64gc-fault-priority-v2"] = {
+PREPARED["rv64gc-fault-priority-v3"] = {
     "guest.elf": ("guest-image", 5072,
         "03c7e6057bd749dbe1f34e268fbe07c21364eae9c14d1bfc10355d61fd8d6d33"),
     "reference-config.json": ("reference-config", 7669,
@@ -340,7 +320,7 @@ PREPARED["rv64gc-fault-priority-v2"] = {
     "control.expected.sexp": ("expectation", 49312,
         "bb136b5381a20952d6e5b365c0d80e30ea9751d0c7f00fdade5594dc731126b2"),
 }
-PREPARED["rv64gc-priv-modes-v2"] = {
+PREPARED["rv64gc-priv-modes-v3"] = {
     "guest.elf": ("guest-image", 4680,
         "09b0687414532d8e1e5b87065e73bedf2f5f0d951bd54d019796552649155e62"),
     "reference-config.json": ("reference-config", 7669,
@@ -350,7 +330,7 @@ PREPARED["rv64gc-priv-modes-v2"] = {
     "control.expected.sexp": ("expectation", 19537,
         "1aef6285148b26f538763063073bda2ad6fbfad86401284e6e2564cd1f5db563"),
 }
-PREPARED["rv64gc-sv39-v2"] = {
+PREPARED["rv64gc-sv39-v3"] = {
     "guest.elf": ("guest-image", 4848,
         "ee1ee892a452ed0dbaf0f4d80446c5876df7e1c7220c61a5e89966b107d8cbf2"),
     "reference-config.json": ("reference-config", 7669,
@@ -360,7 +340,7 @@ PREPARED["rv64gc-sv39-v2"] = {
     "control.expected.sexp": ("expectation", 25063,
         "10a209260c197205acbe7f577af1b78e1acaaa6485223346be80473230fca110"),
 }
-PREPARED["rv64gc-reservation-v2"] = {
+PREPARED["rv64gc-reservation-v3"] = {
     "guest.elf": ("guest-image", 5048,
         "e6f5de4e3ea9e00d4c2aa6ddd1127944f6870d526e7041beb359f0496b161a4a"),
     "reference-config.json": ("reference-config", 7742,
@@ -370,7 +350,7 @@ PREPARED["rv64gc-reservation-v2"] = {
     "control.expected.sexp": ("expectation", 32968,
         "d0b11f67e1b81bfe463648f5021cfee0566eebce861ae3f1e2ada1640c29b2fd"),
 }
-PREPARED["rv64gc-sc-deterministic-v2"] = {
+PREPARED["rv64gc-sc-deterministic-v3"] = {
     "guest.elf": ("guest-image", 4928,
         "5c613b81f9e07e632a896fcc13979947d0c1032998c1354432693121a7b9131f"),
     "reference-config.json": ("reference-config", 7742,
@@ -380,7 +360,7 @@ PREPARED["rv64gc-sc-deterministic-v2"] = {
     "control.expected.sexp": ("expectation", 28394,
         "d0443cb9520c903f554c64ce46a4733defdc26a9f5a01390ad6335de51dc043c"),
 }
-PREPARED["rv64gc-composition-v2"] = {
+PREPARED["rv64gc-composition-v3"] = {
     "guest.elf": ("guest-image", 4488,
         "d77057e80b94b7da188e44ee0b11421e2c7e13da3f4b74f6cee2be7df10064d9"),
     "reference-config.json": ("reference-config", 8808,
@@ -390,7 +370,7 @@ PREPARED["rv64gc-composition-v2"] = {
     "control.expected.sexp": ("expectation", 7423,
         "091615d6764e216e9464f94dd381fd835804f4783eb66c09df90efaba008ab16"),
 }
-PREPARED["rv64gc-ext-closure-v2"] = {
+PREPARED["rv64gc-ext-closure-v3"] = {
     "guest.elf": ("guest-image", 4568,
         "8232f09dc24845b12ef813cc3dad9b9529914d43c631bdfc55d31614398d98e0"),
     "reference-config.json": ("reference-config", 7669,
@@ -400,7 +380,7 @@ PREPARED["rv64gc-ext-closure-v2"] = {
     "control.expected.sexp": ("expectation", 11400,
         "94c918e65f53eae709b91669334562b9d76dfeb600526eb1a15889085c8bb84b"),
 }
-PREPARED["rv64gc-priv-revision-v2"] = {
+PREPARED["rv64gc-priv-revision-v3"] = {
     "guest.elf": ("guest-image", 4480,
         "4d6664434d1b6a17bf324d0f52397687bf3ab4c452a2a5ff75bfe1d0e3f58ea8"),
     "reference-config.json": ("reference-config", 7669,
@@ -410,7 +390,7 @@ PREPARED["rv64gc-priv-revision-v2"] = {
     "control.expected.sexp": ("expectation", 6485,
         "ba254e77397fe0499e1578c29fec55ed41050a041638c939cc3ba4b721d6354f"),
 }
-PREPARED["rv64gc-rvwmo-v2"] = {
+PREPARED["rv64gc-rvwmo-v3"] = {
     "guest.elf": ("guest-image", 4456,
         "74e09c06908c1191bdb66d3747f0ab423a6e411ceace680584e2cedd0dd06662"),
     "reference-config.json": ("reference-config", 7669,
@@ -420,7 +400,7 @@ PREPARED["rv64gc-rvwmo-v2"] = {
     "control.expected.sexp": ("expectation", 6192,
         "c155c73aeaa209a6d99f7f63727bdc0799b9e35fed02c6562fae3dc6a93d8780"),
 }
-PREPARED["rv64gc-priv-insns-v2"] = {
+PREPARED["rv64gc-priv-insns-v3"] = {
     "guest.elf": ("guest-image", 4440,
         "25e66194e234aa84da37f1a2c202457bc281adb37928c934870ef929480aaa38"),
     "reference-config.json": ("reference-config", 7670,
@@ -430,7 +410,7 @@ PREPARED["rv64gc-priv-insns-v2"] = {
     "control.expected.sexp": ("expectation", 5105,
         "d3dd624ffedbf143eb7f930c4c4b325fe61f98626cf36c97f01094106a95fdf7"),
 }
-PREPARED["rv64gc-priv-forms-v2"] = {
+PREPARED["rv64gc-priv-forms-v3"] = {
     "guest.elf": ("guest-image", 5512,
         "c55becbc34b5799d63c68fefc582309ae3860b7fb061d632eb718e95b2c07e0b"),
     "reference-config.json": ("reference-config", 7670,
@@ -440,7 +420,7 @@ PREPARED["rv64gc-priv-forms-v2"] = {
     "control.expected.sexp": ("expectation", 59472,
         "fcea08045620f2f47c8037b7b75ab3a682dfcb5688427df8e4349149ddf1e081"),
 }
-PREPARED["rv64gc-no-h-v2"] = {
+PREPARED["rv64gc-no-h-v3"] = {
     "guest.elf": ("guest-image", 4408,
         "04ca2a8c244b321a2a09d0565df288fc76bef12950ca8dd2a9960e6292a50791"),
     "reference-config.json": ("reference-config", 7669,
@@ -450,7 +430,7 @@ PREPARED["rv64gc-no-h-v2"] = {
     "control.expected.sexp": ("expectation", 4050,
         "3260b574a9024338106941db17f477405f5e3f9ac40f8e5f867d255d91f6a9cb"),
 }
-PREPARED["rv64gc-no-pmp-v2"] = {
+PREPARED["rv64gc-no-pmp-v3"] = {
     "guest.elf": ("guest-image", 4480,
         "5a52d533c794ed2046c4713ca0fbdda20b42390900f029cf3962bd6423a6cdeb"),
     "reference-config.json": ("reference-config", 7669,
@@ -460,7 +440,7 @@ PREPARED["rv64gc-no-pmp-v2"] = {
     "control.expected.sexp": ("expectation", 7207,
         "f2a58246da5ed823f08b94dee837336491497da6e776dc4cbbd928cb640addea"),
 }
-PREPARED["rv64gc-endian-v2"] = {
+PREPARED["rv64gc-endian-v3"] = {
     "guest.elf": ("guest-image", 4488,
         "f9dcaf6a1848c5e517be55413fa95edc43cef45156b676281d4b359424c4b629"),
     "reference-config.json": ("reference-config", 7669,
@@ -470,7 +450,7 @@ PREPARED["rv64gc-endian-v2"] = {
     "control.expected.sexp": ("expectation", 8117,
         "9afc4cfa97321bce3cccac957cd5d2a2987c1dd573d47feff490a4a29d01b8ce"),
 }
-PREPARED["rv64gc-fence-v2"] = {
+PREPARED["rv64gc-fence-v3"] = {
     "guest.elf": ("guest-image", 4488,
         "f06d3accbaa6df6e8c9ed0f52eb00fb9132657d2dd6fc3cc7e76c727556f2102"),
     "reference-config.json": ("reference-config", 7669,
@@ -480,7 +460,7 @@ PREPARED["rv64gc-fence-v2"] = {
     "control.expected.sexp": ("expectation", 8152,
         "23dc6b945ea11e445ad5b70fa15e70576ff32673ebf09fb2ce9c8445e43c7799"),
 }
-PREPARED["rv64gc-walk-implicit-v2"] = {
+PREPARED["rv64gc-walk-implicit-v3"] = {
     "guest.elf": ("guest-image", 4704,
         "f3d5dcdca7523ec3098c45a19715a669326df0a28e03ba5fcc35bd409d2d1676"),
     "reference-config.json": ("reference-config", 7669,
@@ -490,7 +470,7 @@ PREPARED["rv64gc-walk-implicit-v2"] = {
     "control.expected.sexp": ("expectation", 17079,
         "915e2d17dd9fcc8cc3e1dbef9656e25b18a626fed11eba9bd1e07d0e3610f68f"),
 }
-PREPARED["rv64gc-partial-progress-v2"] = {
+PREPARED["rv64gc-partial-progress-v3"] = {
     "guest.elf": ("guest-image", 4896,
         "16e4724d2ce69dfcf4bf7c811b8932d760c67d79e421e3b9e41e175840063100"),
     "reference-config.json": ("reference-config", 7669,
@@ -500,16 +480,16 @@ PREPARED["rv64gc-partial-progress-v2"] = {
     "control.expected.sexp": ("expectation", 30022,
         "1ee8f98ec2c7bd5a774030b3ee02dfed9b3af7fb429e53cf6f55661f367e4167"),
 }
-TOTALS = {P.CASE_ID: 23315, P.M_FORMS_CASE_ID: 27426, "rv64gc-m-forms-v8": 27486, "rv64gc-xlen-forms-v5": 24725, "rv64gc-csr-set-v5": 105712, "rv64gc-zicntr-v4": 112484, "rv64gc-sstc-v3": 119190, "rv64gc-alu-imm-v3": 21610, "rv64gc-alu-reg-v3": 20184, "rv64gc-lui-auipc-v3": 17629, "rv64gc-jalr-lsb-v3": 20367, "rv64gc-no-delay-slots-v3": 21389, "rv64gc-shamt-v3": 22599, "rv64gc-wsuffix-v3": 21095, "rv64gc-load-ext-v3": 25214, "rv64gc-load-x0-v3": 41461, "rv64gc-ecall-ebreak-v3": 56030, "rv64gc-csr-access-v3": 44385, "rv64gc-counters-v3": 42786, "rv64gc-fencei-v3": 20045, "rv64gc-ialign-16-v3": 17440, "rv64gc-atomics-v2": 103059, "rv64gc-c-forms-v2": 104476, "rv64gc-f-forms-v2": 135006, "rv64gc-d-forms-v2": 138884,
-          "rv64gc-svade-v2": 63836, "rv64gc-atomic-misalign-v2": 80918, "rv64gc-fault-priority-v2": 113311, "rv64gc-priv-modes-v2": 52351, "rv64gc-sv39-v2": 63745, "rv64gc-reservation-v2": 80197, "rv64gc-sc-deterministic-v2": 70740,
-          "rv64gc-composition-v2": 28683, "rv64gc-ext-closure-v2": 35733, "rv64gc-priv-revision-v2": 25654, "rv64gc-rvwmo-v2": 25020, "rv64gc-priv-insns-v2": 22829, "rv64gc-priv-forms-v2": 134505,
-          "rv64gc-no-h-v2": 20577, "rv64gc-no-pmp-v2": 27118,
-          "rv64gc-endian-v2": 28957, "rv64gc-fence-v2": 29019, "rv64gc-walk-implicit-v2": 47437, "rv64gc-partial-progress-v2": 73930}
-BUDGETS = {P.CASE_ID: (27, 54), P.M_FORMS_CASE_ID: (33, 66), "rv64gc-m-forms-v8": (33, 66), "rv64gc-xlen-forms-v5": (25, 50), "rv64gc-csr-set-v5": (213, 426), "rv64gc-zicntr-v4": (292, 584), "rv64gc-sstc-v3": (315, 622), "rv64gc-alu-imm-v3": (19, 38), "rv64gc-alu-reg-v3": (18, 36), "rv64gc-lui-auipc-v3": (10, 20), "rv64gc-jalr-lsb-v3": (16, 32), "rv64gc-no-delay-slots-v3": (21, 42), "rv64gc-shamt-v3": (21, 42), "rv64gc-wsuffix-v3": (17, 34), "rv64gc-load-ext-v3": (32, 64), "rv64gc-load-x0-v3": (68, 136), "rv64gc-ecall-ebreak-v3": (116, 232), "rv64gc-csr-access-v3": (81, 162), "rv64gc-counters-v3": (84, 168), "rv64gc-fencei-v3": (18, 36), "rv64gc-ialign-16-v3": (11, 20), "rv64gc-atomics-v2": (246, 492), "rv64gc-c-forms-v2": (251, 424), "rv64gc-f-forms-v2": (338, 676), "rv64gc-d-forms-v2": (350, 700),
-           "rv64gc-svade-v2": (137, 271), "rv64gc-atomic-misalign-v2": (180, 359), "rv64gc-fault-priority-v2": (271, 535), "rv64gc-priv-modes-v2": (109, 217), "rv64gc-sv39-v2": (135, 269), "rv64gc-reservation-v2": (190, 379), "rv64gc-sc-deterministic-v2": (159, 317),
-           "rv64gc-composition-v2": (41, 80), "rv64gc-ext-closure-v2": (64, 123), "rv64gc-priv-revision-v2": (36, 71), "rv64gc-rvwmo-v2": (33, 65), "rv64gc-priv-insns-v2": (30, 59), "rv64gc-priv-forms-v2": (345, 689),
-           "rv64gc-no-h-v2": (21, 41), "rv64gc-no-pmp-v2": (40, 79),
-           "rv64gc-endian-v2": (42, 83), "rv64gc-fence-v2": (41, 81), "rv64gc-walk-implicit-v2": (95, 189), "rv64gc-partial-progress-v2": (163, 325)}
+TOTALS = {P.CASE_ID: 27486, "rv64gc-m-forms-v8": 27486, "rv64gc-xlen-forms-v6": 24725, "rv64gc-csr-set-v5": 105712, "rv64gc-zicntr-v5": 112484, "rv64gc-sstc-v4": 119190, "rv64gc-alu-imm-v4": 21610, "rv64gc-alu-reg-v4": 20184, "rv64gc-lui-auipc-v4": 17629, "rv64gc-jalr-lsb-v4": 20367, "rv64gc-no-delay-slots-v4": 21389, "rv64gc-shamt-v4": 22599, "rv64gc-wsuffix-v4": 21095, "rv64gc-load-ext-v4": 25214, "rv64gc-load-x0-v4": 41461, "rv64gc-ecall-ebreak-v4": 56030, "rv64gc-csr-access-v4": 44385, "rv64gc-counters-v4": 42786, "rv64gc-fencei-v4": 20045, "rv64gc-ialign-16-v4": 17440, "rv64gc-atomics-v3": 103059, "rv64gc-c-forms-v3": 104476, "rv64gc-f-forms-v3": 135006, "rv64gc-d-forms-v3": 138884,
+          "rv64gc-svade-v3": 63836, "rv64gc-atomic-misalign-v3": 80918, "rv64gc-fault-priority-v3": 113311, "rv64gc-priv-modes-v3": 52351, "rv64gc-sv39-v3": 63745, "rv64gc-reservation-v3": 80197, "rv64gc-sc-deterministic-v3": 70740,
+          "rv64gc-composition-v3": 28683, "rv64gc-ext-closure-v3": 35733, "rv64gc-priv-revision-v3": 25654, "rv64gc-rvwmo-v3": 25020, "rv64gc-priv-insns-v3": 22829, "rv64gc-priv-forms-v3": 134505,
+          "rv64gc-no-h-v3": 20577, "rv64gc-no-pmp-v3": 27118,
+          "rv64gc-endian-v3": 28957, "rv64gc-fence-v3": 29019, "rv64gc-walk-implicit-v3": 47437, "rv64gc-partial-progress-v3": 73930}
+BUDGETS = {P.CASE_ID: (33, 66), "rv64gc-m-forms-v8": (33, 66), "rv64gc-xlen-forms-v6": (25, 50), "rv64gc-csr-set-v5": (213, 426), "rv64gc-zicntr-v5": (292, 584), "rv64gc-sstc-v4": (315, 622), "rv64gc-alu-imm-v4": (19, 38), "rv64gc-alu-reg-v4": (18, 36), "rv64gc-lui-auipc-v4": (10, 20), "rv64gc-jalr-lsb-v4": (16, 32), "rv64gc-no-delay-slots-v4": (21, 42), "rv64gc-shamt-v4": (21, 42), "rv64gc-wsuffix-v4": (17, 34), "rv64gc-load-ext-v4": (32, 64), "rv64gc-load-x0-v4": (68, 136), "rv64gc-ecall-ebreak-v4": (116, 232), "rv64gc-csr-access-v4": (81, 162), "rv64gc-counters-v4": (84, 168), "rv64gc-fencei-v4": (18, 36), "rv64gc-ialign-16-v4": (11, 20), "rv64gc-atomics-v3": (246, 492), "rv64gc-c-forms-v3": (251, 424), "rv64gc-f-forms-v3": (338, 676), "rv64gc-d-forms-v3": (350, 700),
+           "rv64gc-svade-v3": (137, 271), "rv64gc-atomic-misalign-v3": (180, 359), "rv64gc-fault-priority-v3": (271, 535), "rv64gc-priv-modes-v3": (109, 217), "rv64gc-sv39-v3": (135, 269), "rv64gc-reservation-v3": (190, 379), "rv64gc-sc-deterministic-v3": (159, 317),
+           "rv64gc-composition-v3": (41, 80), "rv64gc-ext-closure-v3": (64, 123), "rv64gc-priv-revision-v3": (36, 71), "rv64gc-rvwmo-v3": (33, 65), "rv64gc-priv-insns-v3": (30, 59), "rv64gc-priv-forms-v3": (345, 689),
+           "rv64gc-no-h-v3": (21, 41), "rv64gc-no-pmp-v3": (40, 79),
+           "rv64gc-endian-v3": (42, 83), "rv64gc-fence-v3": (41, 81), "rv64gc-walk-implicit-v3": (95, 189), "rv64gc-partial-progress-v3": (163, 325)}
 
 
 def bounded_bytes(path):
@@ -558,7 +538,7 @@ def prepared_bytes(root, case_id):
 
 REGENERATE = "python3 -B scripts/case_outcome.py --regenerate"
 # The family arms' subject and the case they remove: two regenerable cases, so the arms run on a fresh clone (GEN-UNTRACK.3 c4).
-LAYOUT_SUBJECT, LAYOUT_REMOVED = "rv64gc-m-forms-v8", "rv64gc-xlen-forms-v5"
+LAYOUT_SUBJECT, LAYOUT_REMOVED = "rv64gc-m-forms-v8", "rv64gc-xlen-forms-v6"
 
 
 def recorded_replays(case_id):
@@ -652,9 +632,9 @@ def check_retention_layout(root):
     return tuple(path.relative_to(directory).as_posix() for path in members), total
 
 
-# The cases whose retained configuration predates slice d: the two the tools name, which stay until a window moves
-# scripts/matched_gpr_property.py.
-PREPARED_BEFORE_SLICE_D = frozenset({P.CASE_ID, P.M_FORMS_CASE_ID})
+# The cases whose retained configuration predates slice d: the two the tools named, which left at P4-SYSTEM.23 c with the
+# window that moved scripts/matched_gpr_property.py's defaults (decision_legacy-cases-retire-with-the-next-recapture.md).
+PREPARED_BEFORE_SLICE_D = frozenset()
 
 
 before_slice_d, before_slice_d_bytes = Prep.before_slice_d, Prep.before_slice_d_bytes  # one owner since GEN-UNTRACK.3 c5
@@ -843,7 +823,8 @@ class RetainedCaseInputTests(CaseInputTests):
 
 
 class MFormsCaseInputTests(CaseInputTests):
-    CASE_ID = P.M_FORMS_CASE_ID
+    """The default case's captured predecessor, the review tools' default until slice d captures its successor."""
+    CASE_ID = "rv64gc-m-forms-v8"
 
 
 class CsrSetCaseInputTests(CaseInputTests):
@@ -889,18 +870,21 @@ class FamilyTests(unittest.TestCase):
         self.assertLessEqual(max(Collector.TRACE_BYTES, Collector.STREAM_BYTES,
                                  F.DOCUMENT_BYTES, INPUT_BYTES), 4 * 1024 * 1024)
         members, total = check_retention_layout(ROOT)
-        # The 42 successors captured at P4-SYSTEM.20 f2 and the two the tools name, each with its outcome record: every declared slot
-        # is present, or absent here and listed by its case's outcome record (GEN-UNTRACK.3 c4). This host holds all 1 + 44 * 23.
+        # Every declared slot is present, or absent here and listed by its case's outcome record (GEN-UNTRACK.3 c4), or one of the
+        # window's uncaptured slots below.
         present = set(members)
         vouched = {path.removeprefix("evidence/") for case_id in CASES for path in recorded_replays(case_id)
                    if path.startswith(prefix(case_id) + "/")}
-        # P4-SYSTEM.23 b1 declared the CSR-SET successor: until slice d captures it, its 15 capture slots (three runs' trace,
-        # streams and receipt, the two results and the outcome record) are absent and no outcome vouches for them.
-        uncaptured = {f"{CSR_SET}/{run}.{kind}" for run in ("baseline", "repeat", "control")
+        # P4-SYSTEM.23 b1 declared the CSR-SET successor and slice c the other 41, one id on: until slice d captures them, each
+        # one's 15 capture slots (three runs' trace, streams and receipt, the two results and the outcome record) are absent and no
+        # outcome vouches for them. rv64gc-m-forms-v8, the review tools' captured default, keeps all 23 until it leaves at d.
+        waiting = [case_id for case_id in CASES if case_id != "rv64gc-m-forms-v8"]
+        uncaptured = {f"{case_id}/{run}.{kind}" for case_id in waiting for run in ("baseline", "repeat", "control")
                       for kind in ("trace", "stdout", "stderr", "receipt.sexp")}
-        uncaptured |= {f"{CSR_SET}/{name}" for name in ("measured-experiment.sexp", "verification.json", "outcome.sexp")}
+        uncaptured |= {f"{case_id}/{name}" for case_id in waiting
+                       for name in ("measured-experiment.sexp", "verification.json", "outcome.sexp")}
         self.assertEqual(present | vouched, set(limits) - uncaptured)
-        self.assertEqual((len(limits), len(uncaptured), len(present | vouched)), (1 + 44 * 23, 15, 1 + 43 * 23 + 8))
+        self.assertEqual((len(limits), len(uncaptured), len(present | vouched)), (1 + 43 * 23, 42 * 15, 1 + 23 + 42 * 8))
         self.assertEqual(set(P.reviewed_case_ids()), set(CASES))
 
     def test_every_retired_case_reads_back_from_history(self):
@@ -912,7 +896,7 @@ class FamilyTests(unittest.TestCase):
             self.skipTest("no full history to read back from")
         page = (ROOT / "docs/models/rv64gc-lab-v0/src/retired-cases.md").read_text()
         cases = re.findall(r"^\| `(rv64gc-[a-z0-9-]+)` \| `REQ-[A-Z0-9-]+` \| `(rv64gc-[a-z0-9-]+)` \| ([0-9,]+) \| `([0-9a-f]{8})` \| `([0-9a-f]{40})` \| `([0-9a-f]{64})` \|$", page, re.M)
-        self.assertEqual(len(cases), 68)
+        self.assertEqual(len(cases), 110)
         for case, holder, size, commit, tree, measured in cases:
             with self.subTest(case=case):
                 self.assertFalse((ROOT / "evidence" / case).exists())
@@ -925,7 +909,7 @@ class FamilyTests(unittest.TestCase):
                                  (22, int(size.replace(",", ""))))
                 self.assertEqual(hashlib.sha256(git("show", f"{commit}:evidence/{case}/measured-experiment.sexp")).hexdigest(), measured)
         files = re.findall(r"^\| `(profiles/[^`]+)` \| ([0-9,]+) \| `([0-9a-f]{8})` \| `([0-9a-f]{64})` \|$", page, re.M)
-        self.assertEqual(len(files), 62)
+        self.assertEqual(len(files), 102)
         for path, size, commit, digest in files:
             with self.subTest(path=path):
                 self.assertFalse((ROOT / path).exists())

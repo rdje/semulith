@@ -39,3 +39,14 @@ answers: Should the regeneration step learn to rebuild the two legacy cases' con
 - Do not add a per-case transform to `case_outcome.py --regenerate`, and do not edit an outcome record's `replay` by hand.
 - When planning `P4-SYSTEM.23` b, include the defaults' move and the two retirements in its window, and re-derive the
   evidence family cap with the case count it leaves.
+
+## Addendum: carried out at `P4-SYSTEM.23` c (2026-12-08, `SEMULITH-P4-0440`)
+
+Both names now read `rv64gc-m-forms-v9`, the credited M case's successor, declared in that commit, and the two cases left
+the tree with 40 predecessors, listed on `retired-cases.md` from `de59798e`. Moving the defaults first cost no credit: the
+window had lapsed all 42 already, and every declaration was made after the move. One dependency the plan did not list: the
+capture-retention probe's frozen runtime copied the signed-division case's four prepared inputs from its live directory
+(`scripts/fixtures/generated-copies.tsv`), so `make generated` would have refused once it left. The probe now builds
+them from tracked sources with the live preparer and holds them to the reviewed bytes, which all four equal. The 30
+skipped arms and `probe_div_command.py`'s scratch build ended with the cases, as point 2 expected.
+

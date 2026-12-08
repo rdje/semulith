@@ -26,10 +26,11 @@ import matched_gpr_relations as R
 import records_sexp as Records
 
 
-# The first captured case: the default the capture tools select when no case is named.
-CASE_ID = "rv64gc-signed-div-truncation-v2"
-# The M case declared in P4-SYSTEM.14 a42at, captured and retained since a42ax.
-M_FORMS_CASE_ID = "rv64gc-m-forms-v3"
+# The default the capture tools select when no case is named: the credited M case. P4-SYSTEM.23 c moved it, and the
+# M-forms id beside it, off the two legacy cases (rv64gc-signed-div-truncation-v2, rv64gc-m-forms-v3), which retired
+# there (decision_legacy-cases-retire-with-the-next-recapture.md).
+CASE_ID = "rv64gc-m-forms-v9"
+M_FORMS_CASE_ID = CASE_ID
 MAX_PROPERTIES = R.MAX_PROPERTIES
 _ENTRY = 0x80000000
 _PLACEHOLDER_LIMITATION = (
