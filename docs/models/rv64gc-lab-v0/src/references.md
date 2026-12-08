@@ -837,3 +837,39 @@ configuration it was captured with, so no credit lapses; the next capture of eac
 twelve retained configuration effects compared their case with the override, or with an alternative over it, so they
 now name a configuration that no longer exists; a retained effect is never measured again under its name, so they
 stay, and the probe predicts them stale until slice f captures their cases again.
+
+## Each CSR access, on the engine and Sail (`P4-SYSTEM.23` slice b3)
+
+The author probe holds the expectations author to the engine; nothing held the engine to the pinned reference CSR by
+CSR until the set grew to 38 (`decision_the-csr-set-meets-its-pinned-minimum.md`). `scripts/probe_csr_engine_sail.py`
+does. Each of the 38, and each of the author probe's ten reserved CSRs, gets one guest per mode, M, S and U: the reset
+value read, then zero, all ones and the two alternating patterns written and each read back. Every access runs under a
+handler that records `mcause` and `mtval` and returns by `mret` to the mode the trap came from. Both producers run the
+image under the profile's matched configuration, and each trace is read as one outcome per access: a trap with its
+cause and value, a write that completed, or the value a read returned. A trap on one side therefore cannot shift the
+rest of the comparison.
+
+An access may differ only where the probe names it, with the latitude that allows it, and a named access that agrees
+fails as stale:
+
+| Residual | Accesses | Why the two may differ |
+| --- | --- | --- |
+| `mstatus` | M, read-back of `0x55…` | MPP is WARL and 2 is reserved: the engine keeps the old value, Sail writes U |
+| `mie` | M, read-back of all ones and `0xAA…` | the matched configuration has no machine interrupt source and holds MSIE, MTIE and MEIE read-only zero |
+| `mcause`, `scause` | M (and S for `scause`), three read-backs | the Exception Code is WLRL, guaranteed to hold only supported codes |
+| `mcounteren`, `scounteren` | M (and S for `scounteren`), three read-backs | `HPM3` to `HPM31` are WARL: read-only zero here, writable under Sail's default |
+| `mcycle`, `minstret`, `cycle`, `time`, `instret` | M | Zicntr is disabled in the matched configuration; the counters case's overlay holds them |
+| `mcountinhibit`, `tselect` | M, every access | optional; Sail implements both and the laboratory's set leaves both out |
+
+```text
+CSR-ENGINE-SAIL: 144 guests over 48 CSRs from M, S and U, 1296 accesses: 0 differ, 72 named residual (13 residuals)
+```
+
+`PROFILE-CONSISTENCY` runs it at every commit, with four controls. Two change the reference through its published
+configuration keys, `platform.vendorid` 1 and `medeleg`'s bit 0 withdrawn from delegation, and the probe must name the
+five `mvendorid` reads and the two `medeleg` read-backs. Two change the list, one residual dropped and one stale one
+added. Setting `writable_fiom` false is no control: the reference refuses it while Sv39 is supported, the rule
+`P4-SYSTEM.23` b1 applied to `menvcfg` and `senvcfg`. Pointed at b1's parent engine, the probe names exactly the
+accesses b1 changed, `40 differ`: the four identity registers' 20 reads, `senvcfg`'s nine accesses in M and in S, and
+`menvcfg`'s two FIOM read-backs. The pinned binary is a host acquisition, so where it is absent, in a fresh clone or hosted CI, which acquires
+only the encoding tables, every arm reads `144 skipped (absent here)`, never a pass.

@@ -66,6 +66,10 @@ The open question above is settled. **The contract needs a new version.** OB-CSR
 
 **Its credit is retired with the other 41.** Every case pins the state table, so the change lapsed all 42 case-backed credits. They are removed and their requirements read planned, as `P4-SYSTEM.20` slice a did. Slices c to e declare the other 41 again, capture all 42 once and re-issue the credits.
 
+## Addendum: the engine held to Sail on each access, at `.23` b3 (2026-12-08, `SEMULITH-P4-0439`)
+
+Point 2's residuals are now named where a check reads them. `scripts/probe_csr_engine_sail.py` runs the engine and the pinned Sail under the profile's matched configuration on every access of the 38 and of ten reserved CSRs, read and written from M, S and U (1296 accesses), at every commit where the binary is present. **Measured:** the two producers differ on 13 CSRs beyond the five b1 fixed, and none of them is a defect. Two differ by WARL choices: `mstatus.MPP`'s reserved 2, where the engine keeps the old value and Sail writes U, and the counter-enables' HPM bits, read-only zero here and writable under Sail's default. `mcause` and `scause` differ on WLRL codes the hart never raises. `mie`'s M-level enables are read-only zero in the matched configuration, which has no machine interrupt source. The five counters differ because that configuration disables Zicntr. The last two are the optional `mcountinhibit` and `tselect` this record already named. The probe names each with its latitude and fails on any other difference, and on a named one that agrees. **Sail enforces b1's FIOM rule:** a configuration with `writable_fiom` false is refused, "FIOM may only be read-only zero when satp.MODE is always Bare", while Sv39 is supported. The reference row in `references.sexp` names the residuals.
+
 ## How to apply
 
 A CSR set, or any closed list the laboratory commits to, is checked against its pinned chapter's "must" sentences before it is called a minimum. A measuring guest ends in a self-loop, so "no trap" cannot read as a trap.

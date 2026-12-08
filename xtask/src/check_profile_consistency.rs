@@ -9004,6 +9004,76 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         1,
         "CSR-AUTHOR-ENGINE: 120 write cases over 28 CSRs and 144 reserved accesses, 144 differ",
     );
+    // P4-SYSTEM.23 slice b3 (decision_the-csr-set-meets-its-pinned-minimum.md): the engine and the pinned Sail, under the
+    // profile's matched configuration, on every access of the 38 and of the ten reserved CSRs, read and written from M, S
+    // and U. An access may differ only where the probe's residual list names it, and a named access that agrees is stale.
+    // Two controls inject a difference through Sail's published configuration keys, two through the list itself; each is
+    // held to its count and to one access it must name. Where the pinned Sail binary is absent (a fresh clone, hosted CI)
+    // every arm reads its skip, rc 0: a skip is never a pass (`GEN-UNTRACK.3` e1's reading of an absent input).
+    let argv: Vec<String> = vec![
+        "-B".to_owned(),
+        "scripts/probe_csr_engine_sail.py".to_owned(),
+    ];
+    let where_ = "CSR-ENGINE-SAIL: 144 guests over 48 CSRs from M, S and U";
+    for (mutation, expected, counts, names) in [
+        ("", 0, "0 differ, 72 named residual (13 residuals)", ""),
+        (
+            "sail-vendorid",
+            1,
+            "5 differ, 72 named residual (13 residuals)",
+            "  mvendorid M reset read: engine reads 0x0, Sail reads 0x1",
+        ),
+        (
+            "sail-medeleg",
+            1,
+            "2 differ, 72 named residual (13 residuals)",
+            "  medeleg M read-back ones: engine reads 0xb3ff, Sail reads 0xb3fe",
+        ),
+        (
+            "residual-dropped",
+            1,
+            "9 differ, 63 named residual (12 residuals)",
+            "  mcountinhibit M write ones: engine trap cause 2 tval 0x32011073, Sail done",
+        ),
+        (
+            "residual-stale",
+            1,
+            "1 differ, 72 named residual (14 residuals)",
+            "  mhartid M reset read: named residual, but both reads 0x0 (stale)",
+        ),
+    ] {
+        let mut asked = argv.clone();
+        if !mutation.is_empty() {
+            asked.extend(["--mutation".to_owned(), mutation.to_owned()]);
+        }
+        let answer = prober.probe(repo, asked);
+        let name = if mutation.is_empty() {
+            "GREEN the engine and Sail agree on every CSR access, or the access is a named residual"
+                .to_owned()
+        } else {
+            format!("RED engine and Sail control {mutation} is named")
+        };
+        // The same arms on every host, so the self-test's count does not depend on where it runs.
+        let (expected, summary, access) = if answer.1.contains(" skipped (absent here)") {
+            let skip = format!("{where_}; 144 skipped (absent here)");
+            (0, skip.clone(), skip)
+        } else {
+            (
+                expected,
+                format!("{where_}, 1296 accesses: {counts}"),
+                names.to_owned(),
+            )
+        };
+        if !names.is_empty() {
+            tally.score(
+                &format!("{name}: the access"),
+                answer.clone(),
+                expected,
+                &access,
+            );
+        }
+        tally.score(&name, answer, expected, &summary);
+    }
     // The prefetch's two sides name one file: a difference would cost every arm its record, silently (`XTASK.14`).
     let sample: Vec<String> = ["-B", "scripts/probe x.py", "--mutation", "a,b%c"]
         .iter()

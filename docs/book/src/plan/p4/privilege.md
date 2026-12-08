@@ -52,6 +52,12 @@ and computed fields are explicit metadata; instruction accesses use the same
 permission and legalization machinery in every mode. The selected satp MODE
 rule additionally ignores an entire unsupported write, after permission checks,
 as the prerequisite above explains. No state is silently added by a view.
+Each access of the 38, and of ten CSRs outside the set, is held to the pinned
+Sail from M, S and U at every commit where that binary is present
+(`scripts/probe_csr_engine_sail.py`). Thirteen differences are named there with
+the latitude each takes: WARL and WLRL choices, the matched configuration's
+missing machine interrupt source and Zicntr, and the optional `mcountinhibit`
+and `tselect`. Any other difference fails the commit.
 
 The executor interprets generated privilege effects over that metadata. Trap
 delivery records cause/value/EPC, applies delegation and the privilege stack,
