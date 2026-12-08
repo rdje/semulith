@@ -823,7 +823,8 @@ class RetainedCaseInputTests(CaseInputTests):
 
 
 class MFormsCaseInputTests(CaseInputTests):
-    """The default case's captured predecessor, the review tools' default until slice d captures its successor."""
+    """The default case's captured predecessor, which the method and policy reviews read until P4-SYSTEM.23 e moves them to its
+    successor and it leaves."""
     CASE_ID = "rv64gc-m-forms-v8"
 
 
@@ -870,21 +871,15 @@ class FamilyTests(unittest.TestCase):
         self.assertLessEqual(max(Collector.TRACE_BYTES, Collector.STREAM_BYTES,
                                  F.DOCUMENT_BYTES, INPUT_BYTES), 4 * 1024 * 1024)
         members, total = check_retention_layout(ROOT)
-        # Every declared slot is present, or absent here and listed by its case's outcome record (GEN-UNTRACK.3 c4), or one of the
-        # window's uncaptured slots below.
+        # The 42 successors captured at P4-SYSTEM.23 d and rv64gc-m-forms-v8, the reviews' captured default until slice e, each
+        # with its outcome record: every declared slot is present, or absent here and listed by its case's outcome record
+        # (GEN-UNTRACK.3 c4). This host holds all 1 + 43 * 23. (Between that window's b1 and d, the declared successors' 15
+        # capture slots each were absent and vouched for by nothing.)
         present = set(members)
         vouched = {path.removeprefix("evidence/") for case_id in CASES for path in recorded_replays(case_id)
                    if path.startswith(prefix(case_id) + "/")}
-        # P4-SYSTEM.23 b1 declared the CSR-SET successor and slice c the other 41, one id on: until slice d captures them, each
-        # one's 15 capture slots (three runs' trace, streams and receipt, the two results and the outcome record) are absent and no
-        # outcome vouches for them. rv64gc-m-forms-v8, the review tools' captured default, keeps all 23 until it leaves at d.
-        waiting = [case_id for case_id in CASES if case_id != "rv64gc-m-forms-v8"]
-        uncaptured = {f"{case_id}/{run}.{kind}" for case_id in waiting for run in ("baseline", "repeat", "control")
-                      for kind in ("trace", "stdout", "stderr", "receipt.sexp")}
-        uncaptured |= {f"{case_id}/{name}" for case_id in waiting
-                       for name in ("measured-experiment.sexp", "verification.json", "outcome.sexp")}
-        self.assertEqual(present | vouched, set(limits) - uncaptured)
-        self.assertEqual((len(limits), len(uncaptured), len(present | vouched)), (1 + 43 * 23, 42 * 15, 1 + 23 + 42 * 8))
+        self.assertEqual(present | vouched, set(limits))
+        self.assertEqual(len(limits), 1 + 43 * 23)
         self.assertEqual(set(P.reviewed_case_ids()), set(CASES))
 
     def test_every_retired_case_reads_back_from_history(self):

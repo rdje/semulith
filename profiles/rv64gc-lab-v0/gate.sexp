@@ -40,8 +40,8 @@
   (test (file "crates/semulith-verify/src/m_vectors/tests.rs") (fn "every_generated_vector_holds_through_the_engine"))
   (statement "The generated M vectors: every M instruction over edge and seeded operands, the expected rd from scripts/gen_m_vectors.py's exact-integer reference (RVI-M §11.1, Table 1 by name), run through the engine's decode, guard and operators (P4-SYSTEM.11); the table gated by M-VECTORS."))
 ;; G-TRACE lists every credited case, its record read from evidence/, with no dossier copy (decision_dossier-copies-retire-at-the-next-window.md; P4-SYSTEM.14 a49-3).
-;; In the CSR set's window (P4-SYSTEM.23 slice c) it lists the M case, kept until slice d; the 40 others left with their cases,
-;; and slice e restores them under their successors (the 38-CSR successor joins at e too).
+;; In the CSR set's window (P4-SYSTEM.23 slice c) it lists the M case, kept until slice e; the 40 others left with their cases,
+;; and slice e restores them under their successors, which d captured (the 38-CSR successor joins at e too).
 ;; Version 1's window (P4-SYSTEM.20 f3) restored each row under its case's successor and its re-issued credit.
 (evidence (axis G-TRACE) (kind experiment) (experiment "rv64gc-m-forms-v8")
   (statement "The M case: 33 instructions, 25 finite witnesses (the 13 M forms and the 12 Table 1 cells), a wrong-quotient control observed diverging at step 12. Its measured record and matched-gpr-v1 verification graph are read from evidence/rv64gc-m-forms-v8/: baseline, byte-identical repeat, every input and observation pinned. Evidence only while CR-GC-M-6 (REQ-GC-M) is current (P4-SYSTEM.14 a49-3). Finite evidence, not proof."))
@@ -112,8 +112,8 @@
 (open (axis G-OBLIGATIONS) (owner "P4-SYSTEM.23")
   (statement "42 requirements read planned: their credits were retired at P4-SYSTEM.23 b1, when the CSR set grew to its pinned minimum of 38 (contract version 5), because every case pins state.sexp. Slices c to e declare, capture and re-issue them; the four with nothing to run stand implemented (decision_the-csr-set-meets-its-pinned-minimum.md)."))
 (open (axis G-STATE) (owner "P4-SYSTEM.23")
-  (statement "The four state requirements read planned: their credits were retired with the 38 others at P4-SYSTEM.23 b1. Slice e re-issues them after c declares and d captures their cases again."))
+  (statement "The four state requirements read planned: their credits were retired with the 38 others at P4-SYSTEM.23 b1. Slice c declared and d captured their cases again, and e re-issues them."))
 (open (axis G-PORTABILITY) (owner "P4-SYSTEM.23")
   (statement "The three portability records cover crates/semulith-core/src and the generated guest table by digest, and P4-SYSTEM.23 b1 moved both: the state module grew to 38 CSRs and the CSR-SET guest to 213 steps. Slice f measures the native x86-64 and AArch64 runs and the Miri plan again on the grown set."))
 (open (axis G-TRACE) (owner "P4-SYSTEM.23")
-  (statement "No matched case is credited while P4-SYSTEM.23 moves the CSR set: b1 declared the CSR-SET successor rv64gc-csr-set-v5 and its predecessor left with its G-TRACE row; slice c declared the other 41 again under new ids, and 40 predecessors left with their rows, the M case's staying until its successor is captured; d captures all 42 once, and e re-issues their credits and restores the 41 rows under the successors."))
+  (statement "No matched case is credited while P4-SYSTEM.23 moves the CSR set: b1 declared the CSR-SET successor rv64gc-csr-set-v5 and its predecessor left with its G-TRACE row; slice c declared the other 41 again under new ids, and 40 predecessors left with their rows, the M case's staying until its successor is credited; d captured all 42 once, and e re-issues their credits, restores the 41 rows under the successors and moves the M case's to its successor."))

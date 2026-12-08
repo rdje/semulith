@@ -182,8 +182,9 @@ def control_text(case_id: str, step: int, register: str) -> str:
 
 
 CSR_CASE_ID = "rv64gc-csr-set-v5"  # the first implementation-defined case (a43b-3g), re-captured as v2 (a43e-5), v3 (a49-3) and v4 (P4-SYSTEM.20 f2);
-# v5 is the 38-CSR program, declared at P4-SYSTEM.23 b1. Until slice d captures it, `--every-retained` reviews no capture of it:
-# the real-tree arm reads its declaration only, and its measured detail below rejoins when d sets this False.
+# v5 is the 38-CSR program, declared at P4-SYSTEM.23 b1 and captured at d. Until the method review gives its capture a row (slice
+# e, the commit after the capture's, as P4-SYSTEM.20 f3 did), `--every-retained` reviews no capture of it, and its measured
+# detail below rejoins when e sets this False.
 CSR_UNCAPTURED = True
 ZICNTR_CASE_ID = "rv64gc-zicntr-v4"  # the second, on the same configuration (a43c-5), re-captured as v2 (a43e-5), v3 (a49-3) and v4 (P4-SYSTEM.20 f2)
 SSTC_CASE_ID = "rv64gc-sstc-v3"  # the third, and the first with a delivered interrupt (a43e-5), re-captured as v2 (a49-3) and v3 (P4-SYSTEM.20 f2)
@@ -199,9 +200,9 @@ LAST_SWITCHES = {"rv64gc-no-h-v2": ("REQ-D-NO-H", "OB-NO-H", "low", "its declare
 NO_SWITCH = {"rv64gc-endian-v2": ("REQ-D-ENDIAN", "OB-ENDIAN", "medium", "DS-ENDIAN", "byte-0"), "rv64gc-fence-v2": ("REQ-D-FENCE", "OB-FENCE", "medium", "DS-FENCE", "fence-fm-reserved"), "rv64gc-walk-implicit-v2": ("REQ-D-WALK-IMPLICIT", "OB-WALK-IMPLICIT", "high", "DS-WALK-IMPLICIT", "walk-three"), "rv64gc-partial-progress-v2": ("REQ-GC-PARTIAL-PROGRESS", "OB-GC-PARTIAL-PROGRESS", "high", "DS-PARTIAL-PROGRESS", "load-rd-kept")}
 READ_AFTER = {"rv64gc-no-delay-slots-v3": ["beq", "bge", "bgeu", "blt", "bltu", "bne"], "rv64gc-load-ext-v3": ["sb", "sd", "sh", "sw"], "rv64gc-load-x0-v3": ["lb", "lbu", "ld", "lh", "lhu", "lw", "lwu"], "rv64gc-ecall-ebreak-v3": ["ebreak", "ecall"], "rv64gc-fencei-v3": ["fence.i"], "rv64gc-c-forms-v2": ["c.beqz", "c.bnez", "c.ebreak", "c.fld", "c.fldsp", "c.fsd", "c.fsdsp", "c.j", "c.jr", "c.nop", "c.sd", "c.sdsp", "c.sw", "c.swsp"], "rv64gc-f-forms-v2": ["fadd.s", "fcvt.s.l", "fcvt.s.lu", "fcvt.s.w", "fcvt.s.wu", "fdiv.s", "flw", "fmadd.s", "fmax.s", "fmin.s", "fmsub.s", "fmul.s", "fmv.w.x", "fnmadd.s", "fnmsub.s", "fsgnj.s", "fsgnjn.s", "fsgnjx.s", "fsqrt.s", "fsub.s", "fsw"], "rv64gc-d-forms-v2": ["fadd.d", "fcvt.d.l", "fcvt.d.lu", "fcvt.d.s", "fcvt.d.w", "fcvt.d.wu", "fcvt.s.d", "fdiv.d", "fld", "fmadd.d", "fmax.d", "fmin.d", "fmsub.d", "fmul.d", "fmv.d.x", "fnmadd.d", "fnmsub.d", "fsd", "fsgnj.d", "fsgnjn.d", "fsgnjx.d", "fsqrt.d", "fsub.d"], "rv64gc-priv-insns-v2": ["mret", "sfence.vma", "sret", "wfi"], "rv64gc-priv-forms-v2": ["mret", "sfence.vma", "sret", "wfi"]}
 # P4-SYSTEM.23 slice c: the 38-CSR window superseded the captures the real-tree arm judges in detail, by the groups above, and
-# declared their successors one id on, uncaptured. Until slice d captures them and gives them rows, the method review retains
-# one: its default case, rv64gc-m-forms-v8, invalidated by the window's pinned moves (as P4-SYSTEM.20 f1 retained two). d moves
-# the groups to the successors and empties this.
+# declared their successors one id on, which slice d captured. Until the method review gives them rows (slice e, which names d's
+# commit), it retains one: its default case, rv64gc-m-forms-v8, invalidated by the window's pinned moves (as P4-SYSTEM.20 f1 and
+# f2 retained two). e moves the groups to the successors and empties this.
 WINDOW_RETAINED = ("rv64gc-m-forms-v8",)
 OVERRIDE = "profiles/rv64gc-lab-v0/reference/sail-rv64gc-lab-v0.override.sexp"
 BINARY = "b" * 64

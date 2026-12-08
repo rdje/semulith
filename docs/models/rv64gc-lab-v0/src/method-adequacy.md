@@ -5,8 +5,9 @@
 > slice b1 (2026-12-07) retired the 42 case-backed credits, declared `rv64gc-csr-set-v5` and retired
 > `rv64gc-csr-set-v4` ([cases retired from the tree](retired-cases.md)); slice c (2026-12-08) declared the other 41
 > again one id on and retired 40 predecessors and the two legacy cases, `rv64gc-m-forms-v8` staying until its
-> successor is captured; d captures each once, and e re-issues the credits and measures these examples again under the
-> successors. Until then a command naming a retired case refuses, and the cases still in the tree read stale.
+> successor is credited; slice d (2026-12-08) captured all 42 once, each of the 41's traces byte-identical to its
+> predecessor's, and e re-issues the credits and measures these examples again under the successors. Until then a
+> command naming a retired case refuses, and the cases still in the tree read stale or uncredited.
 
 The retained matched cases have a read-only method consumer. It composes the
 existing declaration, source review and authenticated evaluation owners, then

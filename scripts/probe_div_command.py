@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Copied DIV command controls; synthetic processes, no Sail or qualification.
 
-The copy is of the tools' default case, one of the two legacy cases. Its configuration is absent on a fresh clone and the
-regeneration step cannot rebuild it, so the copy builds it from tracked sources, checked against the case's pin
-(GEN-UNTRACK.3 c5). The two arms whose subject is that case's own retained declarations and capture skip by name where those
-are absent here and its outcome record lists them."""
+The copy is of the tools' default case, `rv64gc-m-forms-v9` since P4-SYSTEM.23 c, captured at d. A copy needs its prepared
+inputs, which the regeneration step rebuilds on a fresh clone; an absent one refuses, naming that step. (The legacy default
+before it held a configuration that step could not rebuild, so the copy built it from tracked sources, GEN-UNTRACK.3 c5.) The
+two arms whose subject is that case's own retained declarations and capture skip by name where those are absent here and its
+outcome record lists them."""
 from __future__ import annotations
 
 import argparse
@@ -22,7 +23,6 @@ import unittest
 import capture_div as A
 import case_outcome as Outcome
 import derive_rv64gc_expectations as Author
-import prepare_div_inputs as Prep
 
 ROOT = Path(__file__).resolve().parent.parent
 MUTATION = None
@@ -160,11 +160,6 @@ print(json.dumps(result))
 '''
 
 
-# The children the reviewed population gained after the default case's capture (P4-SYSTEM.14 a44-2b): the case's
-# declaration, the schema that validates it and the module that reads it.
-GROWN = ("evidence/" + A.P.CASE_ID + "/case.sexp", "schema/matched-case.sexp", "scripts/effective_contract.py", "scripts/matched_gpr_case.py")
-# The child the manifest shed: the contract measure left the report generator for its own module (a43e-1), so a report's edit lapses no evidence.
-SHED = ("scripts/gate_report.py",)
 # A copy of a historical case that a control plans must declare its control (P4-SYSTEM.14 a43b-2b, D1): the producer
 # refuses a declaration without the control's id and statement. These are the words it wrote for every case before the
 # literals left it, true for the signed-DIV and M cases alike (each control changes one quotient).
@@ -181,11 +176,6 @@ NEUTRAL_PROSE = frozenset((
 
 
 REGENERATE = "python3 -B scripts/case_outcome.py --regenerate"
-# P4-SYSTEM.23 c moved the default case off the retired rv64gc-signed-div-truncation-v2, a captured case whose declaration
-# predated control ids, to rv64gc-m-forms-v9, declared in that commit and captured at slice d. Until d sets this False the
-# default has no capture to hold intact, and its declaration, being current, prepares (the refusal of a declaration without
-# a control is held on a copy instead).
-UNCAPTURED_DEFAULT = True
 
 
 def recorded_replays(case_id: str) -> dict:
@@ -193,23 +183,13 @@ def recorded_replays(case_id: str) -> dict:
     return {entry["path"]: entry["replay"] for entry in (Outcome.read(ROOT, case_id) or {"files": []})["files"]}
 
 
-def built_input(relative: str) -> bytes:
-    """The default case's configuration, absent here, built from tracked sources: today's render without the key P4-SYSTEM.20
-    slice d added (`prepare_div_inputs.before_slice_d`), and only when it equals the case's pin. Any other absence refuses: one
-    the regeneration step rebuilds names it, and anything else is not this copy's to build."""
-    row = next((row for row in A.prepared_inputs(A.P.CASE_ID) if row[2] == relative), None)
+def refuse_absent_input(relative: str) -> None:
+    """An input of the copy absent here refuses: every one the default case's outcome record lists is `offline`, so the
+    regeneration step rebuilds it, and the copy builds none. An absence no record lists refuses as well."""
     replay = recorded_replays(A.P.CASE_ID).get(relative)
     if replay is None:
         raise FileNotFoundError(f"{relative} is absent here and no outcome record lists it")
-    if replay == "offline":
-        raise FileNotFoundError(f"{relative} is absent here: `{REGENERATE}` rebuilds it")
-    if row is None or not relative.endswith("/reference-config.json"):
-        raise FileNotFoundError(f"{relative} is absent here (recorded replay: {replay}), and this copy builds only the configuration")
-    curated = {item.name: item.payload for item in Prep.curate(ROOT, A.P.reviewed_case(A.P.CASE_ID))}
-    data = Prep.before_slice_d_bytes(curated["reference-config.json"])
-    if (len(data), hashlib.sha256(data).hexdigest()) != (row[3], row[4]):
-        raise ValueError(f"{relative}: the configuration built from tracked sources differs from the case's pin")
-    return data
+    raise FileNotFoundError(f"{relative} is absent here (recorded replay: {replay}): `{REGENERATE}` rebuilds what is offline")
 
 
 def skip_if_absent(test: unittest.TestCase, *names: str) -> None:
@@ -326,7 +306,7 @@ class CommandTests(unittest.TestCase):
             if (ROOT / relative).is_file():
                 shutil.copy2(ROOT / relative, path)
             else:
-                path.write_bytes(built_input(relative))
+                refuse_absent_input(relative)
         declare_control(self.runtime)
         if MUTATION:
             path = self.runtime / "scripts/capture_div.py"
@@ -366,34 +346,25 @@ class CommandTests(unittest.TestCase):
                          sorted(["case.sexp", *(Path(row[2]).name for row in A.prepared_inputs(A.P.CASE_ID)[:4])]))
 
     def test_retained_native_declarations_match_the_current_actual_package(self):
-        """The real tree's declaration of the case is history since a43b-2b (D1): its preparation is refused by
-        name before any process. The copy declaring the control regenerates the declarations — every pin current:
-        each tracked declaration equals its regeneration; a pinned input moved: the regenerated manifest differs
-        from the tracked one in exactly the moved inputs, the tracked manifest pin reports mismatch, and no
-        declaration is silently borrowed (a42as)."""
+        """A declaration naming no control id/statement is history since a43b-2b (D1): its preparation is refused by name
+        before any process, held on the default case without one. The copy regenerates the declarations — every pin
+        current: each retained declaration equals its regeneration; a pinned input moved: the regenerated manifest differs
+        from the retained one in exactly the moved inputs, the retained manifest pin reports mismatch, and no declaration is
+        silently borrowed (a42as). The default was the legacy signed-DIV case, itself history, until P4-SYSTEM.23 c; it is
+        rv64gc-m-forms-v9, captured at d, so what moved is measured on the copy (whose control the setup may rewrite) against
+        the retained manifest, and the regenerated manifest names exactly the retained one's inputs."""
         from unittest.mock import patch
 
         skip_if_absent(self, "planned-experiment.sexp", "dependencies.sexp", "authorities.sexp")
 
         with patch.object(subprocess, "Popen", side_effect=AssertionError("unexpected declaration process")):
-            if UNCAPTURED_DEFAULT:
-                # A declaration without a control id/statement is history, refused by name before any process (D1). The
-                # current default declares its control, so a copy of its case without one stands in for the retired history.
-                case = A.P.reviewed_case(A.P.CASE_ID)
-                with patch.object(A.P, "reviewed_case", return_value=replace(case, control_id=None, control_statement=None)):
-                    with self.assertRaisesRegex(A.AuthorityError, "declares no control id/statement"):
-                        A.prepare_capture()
-            else:
+            case = A.P.reviewed_case(A.P.CASE_ID)
+            with patch.object(A.P, "reviewed_case", return_value=replace(case, control_id=None, control_statement=None)):
                 with self.assertRaisesRegex(A.AuthorityError, "declares no control id/statement"):
                     A.prepare_capture()
-        moved, shed, grown = moved_inputs(ROOT), SHED, GROWN
-        if UNCAPTURED_DEFAULT:
-            # The default was declared in the window and its pins are current on the real tree, so what moved is what the copy
-            # changed (a control's producer), measured against the tracked manifest; and nothing was shed or grown since.
-            pins = manifest_pins((ROOT / A.PREFIX / "dependencies.sexp").read_bytes())
-            moved = [path for path, pin in pins.items() if not (self.runtime / path).is_file()
-                     or hashlib.sha256((self.runtime / path).read_bytes()).hexdigest() != pin]
-            shed, grown = (), ()
+        pins = manifest_pins((ROOT / A.PREFIX / "dependencies.sexp").read_bytes())
+        moved = [path for path, pin in pins.items() if not (self.runtime / path).is_file()
+                 or hashlib.sha256((self.runtime / path).read_bytes()).hexdigest() != pin]
         regenerated = {name: text.encode() for name, text in self.inspect("declarations").items()}
         for name, payload in regenerated.items():
             with self.subTest(name=name):
@@ -408,11 +379,8 @@ class CommandTests(unittest.TestCase):
         if moved:
             tracked = manifest_pins((ROOT / A.PREFIX / "dependencies.sexp").read_bytes())
             current = manifest_pins(regenerated["dependencies.sexp"])
-            # Nothing the capture pinned is dropped but the report generator (a43e-1); the children added after it are exactly
-            # the ones a44-2b added (the declaration, its schema and its reader) and the measure's own module, never in its manifest.
-            self.assertEqual(sorted(set(tracked) - set(current)), sorted(shed))
-            self.assertEqual(sorted(set(current) - set(tracked)), sorted(grown))
-            self.assertEqual(sorted(path for path in tracked if path in current and tracked[path] != current[path]), sorted(set(moved) - set(shed)))
+            self.assertEqual((sorted(set(tracked) - set(current)), sorted(set(current) - set(tracked))), ([], []))
+            self.assertEqual(sorted(path for path in tracked if tracked[path] != current[path]), sorted(moved))
 
     def test_planned_record_carries_the_declared_control_and_no_producer_case_prose(self):
         """D3 (P4-SYSTEM.14 a43b-2a): a declaration whose control id and statement are unique tokens plans a record
@@ -430,14 +398,9 @@ class CommandTests(unittest.TestCase):
         foreign = sorted({atom for atom in string_atoms(forms) if " " in atom} - declared - NEUTRAL_PROSE)
         self.assertEqual(foreign, [], "prose the producer wrote that the case does not declare")
 
-    def test_actual_canonical_capture_is_intact_and_history_is_not_prepared(self):
+    def test_actual_canonical_capture_is_intact_and_its_declaration_prepares(self):
         from unittest.mock import patch
 
-        if UNCAPTURED_DEFAULT:
-            # Declared and uncaptured: no result is present, and no outcome record lists one to vouch for it.
-            self.assertFalse((ROOT / A.PREFIX / "verification.json").exists())
-            self.assertIsNone(Outcome.read(ROOT, A.P.CASE_ID))
-            return
         skip_if_absent(self, "verification.json")
 
         with patch.object(subprocess, "Popen", side_effect=AssertionError("unexpected retained-check process")):
@@ -471,12 +434,10 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(measured.pin.disposition, "matched", measured.pin.reason)
             forms = [form for form in A.S.parse(measured.data.decode()) if form[0] != "comment"]
             self.assertEqual(len(forms), 1)
-            # Every retained output above is intact. The case is history: pinned inputs moved since its capture
-            # (a42as), and since a43b-2b (D1) its declaration names no control id/statement, so no current inventory
-            # can be prepared to evaluate it against — refused by name, before any process.
-            self.assertTrue(moved_inputs(ROOT))
-            with self.assertRaisesRegex(A.AuthorityError, "declares no control id/statement"):
-                A.prepare_capture()
+            # Every retained output above is intact. The case's declaration names its control, so its inventory prepares,
+            # before any process; whether its pins still hold is the declarations arm's prediction (a42as). Until
+            # P4-SYSTEM.23 c the default was history, a declaration naming no control, refused by name here.
+            self.assertEqual(A.prepare_capture().authorities.case_id, A.P.CASE_ID)
 
     def test_three_fresh_synthetic_processes_offline_evaluation_and_preserved_reuse(self):
         self.synthetic_reference()

@@ -54,12 +54,23 @@ MUTATIONS = {
     "effect-rederive": ('            if derive_effect(root, item) != record["config_effect"]:\n', "            if False:\n"),
     "walk-rederive": ('            if derive_walk(root, item) != record["walk_comparison"]:\n', "            if False:\n"),
     # GEN-UNTRACK.3 b1: the regeneration step.
-    "regenerate-digest": ("            _require((hashlib.sha256(payload).hexdigest(), len(payload)) == (entry[\"sha256\"], entry[\"byte_size\"]),\n",
-                          "            _require(True,\n"),
+    "regenerate-digest": ('            if (hashlib.sha256(payload).hexdigest(), len(payload)) != (entry["sha256"], entry["byte_size"]):\n',
+                          "            if False:\n"),
     "regenerate-offline": ('if entry["cls"] == cls and entry["replay"] == "offline" and not _present(root, entry["path"])]',
                            'if entry["cls"] == cls and not _present(root, entry["path"])]'),
     "regenerate-present": ('if entry["cls"] == cls and entry["replay"] == "offline" and not _present(root, entry["path"])]',
                            'if entry["cls"] == cls and entry["replay"] == "offline"]'),
+    # P4-SYSTEM.23 d: a declared case's inputs from its pins.
+    "regenerate-declared": ('else (pinned(root, case_id), "its declaration\'s pin")', 'else ([], "its declaration\'s pin")'),
+    "regenerate-pin": ('entries.append(dict(cls="prepared", path=base + str(name), sha256=digest,',
+                       'entries.append(dict(cls="prepared", path=base + str(name), sha256=None,'),
+    "regenerate-unpinned": ('            if entry["sha256"] is None:\n                continue', '            if False:\n                continue'),
+    # P4-SYSTEM.23 d: a recorded case no credit names whose rebuilt class differs is named stale, and the rest goes on.
+    "stale-credited": (" and not credited(root, case_id), reason)", ", reason)"),
+    "stale-declared": ("stale is not None and record is not None and", "stale is not None and"),
+    "stale-stops": ("            break  # the classes after it", "            continue  # the classes after it"),
+    "credit-read": ("return any(str(named[1]) == case_id", "return any(False and str(named[1]) == case_id"),
+    "pins-read": ('            raise OutcomeRefused(f"{case_id}: its declaration pins no name, size and digest', '            return []\n            raise OutcomeRefused(f"{case_id}: its declaration pins no name, size and digest'),
 }
 
 
@@ -112,16 +123,20 @@ class OutcomeTests(unittest.TestCase):
     def tearDown(self):
         self.td.cleanup()
 
-    def build(self, *, effect=False, walk=False, captured=True, legacy=False):
-        """A stand-in case: its declaration, the four prepared inputs, the three declarations and, when captured, the rest."""
+    def build(self, *, effect=False, walk=False, captured=True, legacy=False, pins=False):
+        """A stand-in case: its declaration, the four prepared inputs, the three declarations and, when captured, the rest.
+        With `pins`, the declaration pins each prepared input's size and digest, as a reviewed declaration does."""
         self.case.mkdir(parents=True)
-        prepared = ("guest.elf", "reference-config.json", "baseline.expected.sexp", "control.expected.sexp")
-        (self.case / "case.sexp").write_text(f'(case (id "{CASE}") (profile_id "{PROFILE}")'
-                                             + "".join(f' (prepared (name "{name}"))' for name in prepared) + ")\n")
         (self.case / "guest.elf").write_bytes(b"\x7fELF stand-in guest")
         (self.case / "reference-config.json").write_text("{}\n")
         shutil.copy(EXPECTATION, self.case / "baseline.expected.sexp")
         (self.case / "control.expected.sexp").write_text(";; stand-in control expectation\n")
+        def pin(name):
+            data = (self.case / name).read_bytes()
+            return f' (byte_size {len(data)}) (sha256 "{Live.hashlib.sha256(data).hexdigest()}")' if pins else ""
+        prepared = ("guest.elf", "reference-config.json", "baseline.expected.sexp", "control.expected.sexp")
+        (self.case / "case.sexp").write_text(f'(case (id "{CASE}") (profile_id "{PROFILE}")'
+                                             + "".join(f' (prepared (name "{name}"){pin(name)})' for name in prepared) + ")\n")
         for name in Live.DECLARED:
             (self.case / name).write_text(f";; stand-in {name}\n")
         if not captured:
@@ -351,17 +366,87 @@ class OutcomeTests(unittest.TestCase):
         self.assertEqual((M.regenerate(self.root, CASE, derive=derive), derived), ([], []))
         self.assertFalse((self.case / "reference-config.json").exists())
 
-    def test_regenerate_needs_a_record(self):
-        self.build()
-        with self.assertRaisesRegex(M.OutcomeRefused, "holds no outcome record"):
-            M.regenerate(self.root, CASE, derive=lambda root, case_id, cls: {})
+    # P4-SYSTEM.23 d: a case declared and not yet captured holds no record, and a fresh clone rebuilds its inputs from its
+    # declaration's pins, then its declarations, which nothing pins before their capture.
+    def test_a_declared_case_is_rebuilt_from_its_pins(self):
+        self.build(captured=False, pins=True)
+        stash, derived = self.stash(), []
+        for path in self.produced():
+            path.unlink()
+        def derive(root, case_id, cls):
+            derived.append(cls)
+            return stash[cls]
+        written = M.regenerate(self.root, CASE, derive=derive)
+        self.assertEqual((len(written), derived), (7, ["prepared", "declared"]))
+        self.assertEqual(self.stash(), stash)
+        self.assertFalse(self.record().exists())
 
-    def test_the_real_tools_derive_what_the_records_name(self):
-        """Host-independent: the prepared inputs the live tool derives from tracked sources equal what each record names."""
-        case = "rv64gc-m-forms-v8"  # the one captured case while P4-SYSTEM.23 c to d hold the others uncaptured (was sv39-v2)
+    def test_a_declared_input_that_differs_from_its_pin_writes_nothing_of_its_class(self):
+        self.build(captured=False, pins=True)
+        stash = self.stash()
+        for path in self.produced():
+            path.unlink()
+        stash["prepared"]["guest.elf"] = b"\x7fELF another guest"
+        with self.assertRaisesRegex(M.OutcomeRefused, "guest.elf: the regenerated bytes differ from its declaration's pin"):
+            M.regenerate(self.root, CASE, derive=lambda root, case_id, cls: stash[cls], stale=[])  # never stale: no record
+        self.assertEqual(self.produced(), [])
+
+    def stale_setup(self, cls, name):
+        """A recorded stand-in with nothing produced on disk, whose deriver gives other bytes for one file: a moved pin."""
+        self.build()
+        self.write()
+        stash, derived = self.stash(), []
+        for path in self.produced():
+            path.unlink()
+        stash[cls][name] = b";; other bytes: a pinned input moved since the capture\n"
+        def derive(root, case_id, which):
+            derived.append(which)
+            return stash[which]
+        return derive, derived
+
+    def test_an_uncredited_case_whose_class_differs_is_named_stale_and_the_rest_goes_on(self):
+        derive, derived = self.stale_setup("declared", "dependencies.sexp")
+        stale = []
+        written = M.regenerate(self.root, CASE, derive=derive, stale=stale)
+        self.assertEqual((len(written), derived), (4, ["prepared", "declared"]))
+        self.assertEqual(len(stale), 1)
+        self.assertIn(f"{CASE}: evidence/{CASE}/dependencies.sexp: the regenerated bytes differ from the record", stale[0])
+        self.assertFalse(any((self.case / name).exists() for name in Live.DECLARED))
+
+    def test_a_stale_class_stops_the_classes_derived_from_it(self):
+        derive, derived = self.stale_setup("prepared", "guest.elf")
+        stale = []
+        self.assertEqual((M.regenerate(self.root, CASE, derive=derive, stale=stale), derived), ([], ["prepared"]))
+        self.assertEqual(len(stale), 1)
+        self.assertEqual(self.produced(), [])
+
+    def test_a_credited_case_whose_class_differs_is_refused(self):
+        derive, _ = self.stale_setup("declared", "dependencies.sexp")
+        (self.root / "profiles" / PROFILE / "credits.sexp").write_text(f'(credit (id "CR-STAND-IN-1") (case_id "{CASE}"))\n')
+        with self.assertRaisesRegex(M.OutcomeRefused, "dependencies.sexp: the regenerated bytes differ from the record"):
+            M.regenerate(self.root, CASE, derive=derive, stale=[])
+        self.assertFalse(any((self.case / name).exists() for name in Live.DECLARED))
+
+    def test_a_declaration_without_pins_rebuilds_nothing(self):
+        self.build(captured=False)
+        for path in self.produced():
+            path.unlink()
+        with self.assertRaisesRegex(M.OutcomeRefused, "pins no name, size and digest"):
+            M.regenerate(self.root, CASE, derive=lambda root, case_id, cls: {})
+        self.assertEqual(self.produced(), [])
+
+    def test_the_real_tools_derive_what_the_records_and_pins_name(self):
+        """Host-independent: the prepared inputs the live tool derives from tracked sources equal what the case's record
+        names, and what its declaration pins (what a fresh clone holds them to before the case is captured)."""
+        case = "rv64gc-m-forms-v9"  # the default case, captured at P4-SYSTEM.23 d (m-forms-v8 between that window's c and d)
         record = Live.read(ROOT, case)
         derived = Live.offline_bytes(ROOT, case, "prepared")
+        pins = [e for e in Live.pinned(ROOT, case) if e["cls"] == "prepared"]
+        self.assertEqual(len(pins), 4)
         for entry in (e for e in record["files"] if e["cls"] == "prepared"):
+            payload = derived[Path(entry["path"]).name]
+            self.assertEqual((Live.hashlib.sha256(payload).hexdigest(), len(payload)), (entry["sha256"], entry["byte_size"]))
+        for entry in pins:
             payload = derived[Path(entry["path"]).name]
             self.assertEqual((Live.hashlib.sha256(payload).hexdigest(), len(payload)), (entry["sha256"], entry["byte_size"]))
 

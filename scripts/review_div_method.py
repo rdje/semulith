@@ -56,7 +56,8 @@ RETAINED_CAPTURES = {
     RETAINED_CASE_ID: RetainedCapture(SOURCE_DECLARATION_COMMIT, RETAINED_CAPTURE_COMMIT, MEASURED_SHA256, MEASURED_BYTES),
     # Version 1's window (P4-SYSTEM.20 f1, f2) declared and captured the 42 successors these rows named. P4-SYSTEM.23 b1 retired
     # rv64gc-csr-set-v4 and slice c the other 40, listed on retired-cases.md, in the commit that declared their successors one id
-    # on; the successors gain rows once captured (P4-SYSTEM.23 d), when this default moves to rv64gc-m-forms-v9 and v8 leaves too.
+    # on. Slice d captured the successors; each gains its row in the next commit, which names d's (slice e, as P4-SYSTEM.20 f3
+    # did), when this default moves to rv64gc-m-forms-v9 and v8 leaves too.
 }
 
 

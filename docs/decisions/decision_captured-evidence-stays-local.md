@@ -69,3 +69,28 @@ Point 4 applied to a frozen control fixture (ruling 5, `decision_doctrine-contro
 Point 1 is done. The 951 files left the index by `git rm --cached`, and each stayed on this volume byte for byte (951
 digests compared before and after). Git now tracks 89 files under `evidence/`: each case's `case.sexp` and
 `outcome.sexp`, and the index. Point 6's remedy gets the tree `CAPTURE-REPLAY`, proposed with a brief first, opened by the next unit.
+
+## Addendum (2026-12-08, `P4-SYSTEM.23` d, `SEMULITH-P4-0441`): a declared case regenerates from its pins, and a stale one is named
+
+The regeneration step rebuilt only recorded cases. A case declared and not yet captured holds no record, so on a clone
+made between its declaration and its capture its prepared inputs and declarations were absent and nothing rebuilt them:
+on a scratch clone of `P4-SYSTEM.23` c's tree (42 declared, none captured) the step rebuilt 0 files, and the input probe
+read 68 errors. The same step now covers that case.
+
+- **Its prepared inputs are held to its declaration.** `case.sexp` pins each by size and digest; each is rebuilt by its
+  own tool and must equal its pin before any of its class is written, as a recorded file must equal its record.
+- **Its declarations follow, unpinned.** Nothing pins them before their capture. They are written as the tool derives
+  them, and the capture derives them again and refuses any difference (`retain_div_capture.py`'s preflight), so the
+  step grants nothing the capture does not check.
+- **A stale recorded case is named, not fatal.** A window that moves what every case pins (b1's state table) leaves each
+  recorded case's declarations rebuilding to other bytes, and the first one stopped the whole step: on a fresh clone of
+  b1's or b3's commit it wrote 4 of some 300 files. Nothing of a differing class is written, and the classes derived from
+  it are not attempted. A credit naming the case still refuses, as the credit itself would lapse on a host holding the
+  bytes. When no credit names it, the step prints it `STALE` and goes on, as that host reads the case invalidated, not
+  failed. On d's tree without its bytes: 298 files in 43 cases, `rv64gc-m-forms-v8` stale.
+- **What still refuses it there.** The policy review's `--every-retained`, the method probe and the case probe treat an
+  absent declaration that its record calls `offline` as the step's to rebuild, and refuse the stale case by name. It
+  leaves the tree at `P4-SYSTEM.23` e, and no push falls between b1 and e; reading it as invalidated on such a clone is
+  `GEN-UNTRACK.13`'s, whose slice a verifies a fresh clone end to end.
+- **No new step.** A fresh clone still runs `case_outcome.py --regenerate` once; it now names how many files it wrote in
+  recorded and in declared cases, and how many classes it left stale.

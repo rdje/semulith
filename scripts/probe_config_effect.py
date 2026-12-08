@@ -33,11 +33,20 @@ REGENERATE = "python3 -B scripts/case_outcome.py --regenerate"
 STEP, REGISTER, OBSERVED, EXPECTED = 34, "x20", [], 34
 # Every retained effect and the first difference it must show: case, step, register, observed, expected. Version 1's window
 # (P4-SYSTEM.20) measured all twelve again under the successors' names at f2, each trace byte-identical to its predecessor's.
-# P4-SYSTEM.23 b1 retired rv64gc-csr-set-v4 with its effect; its successor (CASE, declared, uncaptured) is the stand-in's
-# fixture, and its own effect, (CASE, STEP, REGISTER, OBSERVED, EXPECTED), rejoins when slice d measures it. Slice c retired the
-# other eleven with their cases, listed on retired-cases.md; their successors are declared and uncaptured, and slice f measures
-# each effect again under the successor's name. Until then no effect is retained, and none may be present unjudged.
-RETAINED = ()
+# The CSR set's window (P4-SYSTEM.23) measured them again at d, when it captured the successors: eleven traces byte-identical
+# to their predecessors', and CASE's, whose guest b1 grew to the 38 CSRs, with the same first difference.
+RETAINED = ((CASE, STEP, REGISTER, OBSERVED, EXPECTED),
+            ("rv64gc-zicntr-v5", 6, "x5", [], 6),
+            ("rv64gc-sstc-v4", 8, "x5", [], 8),
+            ("rv64gc-svade-v3", 93, "x22", [], 13),
+            ("rv64gc-atomic-misalign-v3", 24, "x30", [("x30", 4)], 5),
+            ("rv64gc-fault-priority-v3", 159, "x22", [("x22", 13)], 4),
+            ("rv64gc-priv-modes-v3", 5, "x5", [("x5", 9223372036855828781)], 9223372036856090925),
+            ("rv64gc-sv39-v3", 17, "x5", [("x5", 10376293541462147075)], 0),
+            ("rv64gc-reservation-v3", 23, "x15", [("x15", 0)], 1),
+            ("rv64gc-sc-deterministic-v3", 21, "x15", [("x15", 0)], 1),
+            ("rv64gc-no-h-v3", 5, "x5", [("x5", 9223372036856091053)], 9223372036856090925),
+            ("rv64gc-no-pmp-v3", 22, "x7", [], 66))
 MUTATIONS = {
     "reuse": ("if record_path.exists() or trace_path.exists():", "if False:"),
     "recorded": ("    if Outcome.recorded(root, case_id):\n", "    if False:\n"),  # GEN-UNTRACK.3 a: the never-rerun guard

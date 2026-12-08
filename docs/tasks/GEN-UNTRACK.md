@@ -908,6 +908,14 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   arms go, the file is removed, and `CLAUDE.md`, `COMMIT.md`, the decision record and the book drop it. Then the tree
   closes. The leaf file had reached 126,798 of its 131,072 bytes, so `.9`'s five closed checklists move verbatim to
   `archive/GEN-UNTRACK-6.md`.
+  **Found for slice a (`P4-SYSTEM.23` d, `SEMULITH-P4-0441`, 2026-12-08).** From `P4-SYSTEM.23` b1 the step stopped at
+  the first recorded case whose pins the window moved (4 of some 300 files on a fresh clone of b1's or b3's commit), and
+  rebuilt no case declared and not yet captured. d fixed both in `case_outcome.py`: a declared case from its pins, and an
+  uncredited stale case named `STALE` and passed. Three consumers still refuse that stale case on a fresh clone, since
+  they read an absent `offline` declaration as the step's to rebuild: `review_div_policy.py --every-retained` (exit 2),
+  `probe_div_method.py` and `probe_matched_gpr_case.py`. None remains once `rv64gc-m-forms-v8` leaves at `.23` e, and no
+  push falls between b1 and e; before slice a's fresh-clone verification is run in a later window, each reads such a
+  case as invalidated, as a host holding its bytes does.
 
 ## Current Frontier
 

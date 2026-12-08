@@ -400,7 +400,8 @@ class PropertyTests(unittest.TestCase):
     def test_m_forms_case_declares_every_form_and_every_table1_cell(self):
         case = G.reviewed_case(G.M_FORMS_CASE_ID)
         # The declared cases since P4-SYSTEM.23 c: the 41 renewed one id on, rv64gc-csr-set-v5 (b1), and rv64gc-m-forms-v8, the
-        # review tools' captured default until its successor is captured. The two legacy cases and 40 predecessors left at c.
+        # review tools' captured default until slice e credits its successor, which d captured. The two legacy cases and 40
+        # predecessors left at c.
         self.assertEqual(G.reviewed_case_ids(), ("rv64gc-alu-imm-v4", "rv64gc-alu-reg-v4", "rv64gc-atomic-misalign-v3", "rv64gc-atomics-v3", "rv64gc-c-forms-v3", "rv64gc-composition-v3", "rv64gc-counters-v4", "rv64gc-csr-access-v4", "rv64gc-csr-set-v5", "rv64gc-d-forms-v3", "rv64gc-ecall-ebreak-v4", "rv64gc-endian-v3", "rv64gc-ext-closure-v3", "rv64gc-f-forms-v3", "rv64gc-fault-priority-v3", "rv64gc-fence-v3", "rv64gc-fencei-v4", "rv64gc-ialign-16-v4", "rv64gc-jalr-lsb-v4", "rv64gc-load-ext-v4", "rv64gc-load-x0-v4", "rv64gc-lui-auipc-v4", "rv64gc-m-forms-v8", "rv64gc-m-forms-v9", "rv64gc-no-delay-slots-v4", "rv64gc-no-h-v3", "rv64gc-no-pmp-v3", "rv64gc-partial-progress-v3", "rv64gc-priv-forms-v3", "rv64gc-priv-insns-v3", "rv64gc-priv-modes-v3", "rv64gc-priv-revision-v3", "rv64gc-reservation-v3", "rv64gc-rvwmo-v3", "rv64gc-sc-deterministic-v3", "rv64gc-shamt-v4", "rv64gc-sstc-v4", "rv64gc-sv39-v3", "rv64gc-svade-v3", "rv64gc-walk-implicit-v3", "rv64gc-wsuffix-v4", "rv64gc-xlen-forms-v6", "rv64gc-zicntr-v5"))
         self.assertEqual(case.case_id, "rv64gc-m-forms-v9")
         self.assertEqual((case.program, case.instructions), ("m-forms.s", 33))

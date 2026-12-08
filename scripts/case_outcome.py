@@ -17,8 +17,11 @@ command that produced each class of file, and whether a replay regenerates each 
           record that does not re-derive are findings. `--replay` also measures each file's replay again.
   --regenerate [--case ID ...]
           the one regeneration step a clone without the captured bytes needs: every absent file a record calls
-          `offline` is rebuilt by its class's tool, must equal its record, and is created exclusively. A present
-          file is never touched, and nothing is written for a class whose rebuilt bytes differ.
+          `offline` is rebuilt by its class's tool, must equal its record, and is created exclusively. A case declared
+          and not yet captured holds no record: its prepared inputs are rebuilt the same way and must equal the pins
+          in its declaration, then its declarations, which its capture derives again and holds to that. A present
+          file is never touched, and nothing is written for a class whose rebuilt bytes differ: that refuses, but in
+          a recorded case no credit names, which is named STALE (its pinned inputs moved since its capture).
 
 A record marks its case as captured: `retain_div_capture.py`, `capture_guarded.py`, `measure_config_effect.py` and
 `measure_walk_trace.py` ask `recorded()` and capture nothing for a case that holds one, its bytes present or not. So the
@@ -113,11 +116,9 @@ def _relative(root: Path, path: Path) -> str:
     return path.relative_to(root).as_posix()
 
 
-def inventory(root: Path, case_id: str) -> Inventory:
-    """The case's classes and paths, from its reviewed declaration and the reference tools' own naming."""
-    root = Path(root)
-    Effect, Walk = _reference_tools()
-    case_path = root / "evidence" / case_id / CASE_FILE
+def _case_form(root: Path, case_id: str) -> list:
+    """The case's one reviewed declaration form, naming this case."""
+    case_path = Path(root) / "evidence" / case_id / CASE_FILE
     _require(case_path.is_file() and not case_path.is_symlink(), f"{case_id}: no reviewed declaration at evidence/{case_id}/{CASE_FILE}")
     try:
         forms = S.parse(case_path.read_text("utf-8"), str(case_path))
@@ -127,6 +128,14 @@ def inventory(root: Path, case_id: str) -> Inventory:
     _require(len(cases) == 1, f"{case_id}: its declaration holds {len(cases)} case forms, not one")
     form = cases[0]
     _require(str(S.field(form, "id", case_id)) == case_id, f"{case_id}: its declaration names another case")
+    return form
+
+
+def inventory(root: Path, case_id: str) -> Inventory:
+    """The case's classes and paths, from its reviewed declaration and the reference tools' own naming."""
+    root = Path(root)
+    Effect, Walk = _reference_tools()
+    form = _case_form(root, case_id)
     profile_id = str(S.field(form, "profile_id", case_id))
     _require(profile_id == Effect.Prep.PROFILE, f"{case_id}: profile {profile_id} is not the one the reference tools serve")
     prepared = tuple(str(S.field(item, "name", case_id)) for item in S.children(form, "prepared"))
@@ -433,26 +442,76 @@ def offline_bytes(root: Path, case_id: str, cls: str) -> dict:
         raise OutcomeRefused(f"{case_id}: its {cls} tool refuses: {type(error).__name__}: {error}") from error
 
 
-def regenerate(root: Path, case_id: str, *, derive: Callable[[Path, str, str], dict] = offline_bytes) -> list[str]:
-    """Rebuild each absent file of the case whose recorded replay is `offline`, through its class's tool.
+def pinned(root: Path, case_id: str) -> list[dict]:
+    """A case declared and not yet captured, in a record's entry shape: its prepared inputs at the size and digest its
+    declaration pins, then its declarations. Nothing pins those before their capture, so their digest is None: the
+    capture derives them again and refuses any difference (`retain_div_capture.preflight`)."""
+    form = _case_form(Path(root), case_id)
+    base = f"evidence/{case_id}/"
+    entries = []
+    for item in S.children(form, "prepared"):
+        try:
+            name, size, digest = (S.field(item, key, case_id) for key in ("name", "byte_size", "sha256"))
+        except S.SexpError as error:
+            raise OutcomeRefused(f"{case_id}: its declaration pins no name, size and digest for a prepared input: {error}") from error
+        _require(type(size) is int and isinstance(digest, str) and len(digest) == 64,
+                 f"{case_id}: its declaration pins no size and digest for {name}")
+        entries.append(dict(cls="prepared", path=base + str(name), sha256=digest, byte_size=size, replay="offline"))
+    _require(entries, f"{case_id}: its declaration pins no prepared input")
+    return entries + [dict(cls="declared", path=base + name, sha256=None, byte_size=None, replay="offline")
+                      for name in DECLARED]
 
-    Every rebuilt file must equal its record, size and digest, before any of its class is written; each is then created
-    exclusively. A present file is never read for this, nor touched. Returns the repository paths written."""
+
+def credited(root: Path, case_id: str) -> bool:
+    """Whether a credit of the case's profile names the case (`profiles/<profile>/credits.sexp`; none there, none named)."""
+    form = _case_form(Path(root), case_id)
+    catalogue = Path(root) / "profiles" / str(S.field(form, "profile_id", case_id)) / "credits.sexp"
+    if not catalogue.is_file():
+        return False
+    try:
+        forms = S.parse(catalogue.read_text("utf-8"), str(catalogue))
+    except (S.SexpError, UnicodeError, OSError) as error:
+        raise OutcomeRefused(f"{_relative(Path(root), catalogue)}: does not read: {error}") from error
+    return any(str(named[1]) == case_id for credit in forms if isinstance(credit, list) and credit and str(credit[0]) == "credit"
+               for named in S.children(credit, "case_id") if len(named) == 2)
+
+
+def regenerate(root: Path, case_id: str, *, derive: Callable[[Path, str, str], dict] = offline_bytes,
+               stale: list | None = None) -> list[str]:
+    """Rebuild each absent file of the case whose replay is `offline`, through its class's tool.
+
+    A recorded case's files are the ones its record calls `offline`, each held to the record. A case declared and not yet
+    captured holds no record: its prepared inputs are held to its declaration's pins, and its declarations follow them
+    (`pinned`). Every pinned file must equal its pin, size and digest, before any of its class is written; each is then
+    created exclusively. A present file is never read for this, nor touched. Returns the repository paths written.
+
+    A class whose rebuilt bytes differ is never written, and refuses. With a `stale` list, a recorded case that no credit
+    names is the one exception (P4-SYSTEM.23 d): its class is named there and the rest goes on. Its pinned inputs moved
+    since its capture, as every case's do in a window that moves what they pin; nothing rests on it, and a host holding its
+    bytes reads it invalidated, not failed."""
     root = Path(root)
     record = read(root, case_id)
-    _require(record is not None, f"{case_id}: holds no outcome record, so nothing says what to regenerate")
+    entries, pin = (record["files"], "the record") if record is not None else (pinned(root, case_id), "its declaration's pin")
     written = []
     for cls in REGENERATED:
-        wanted = [entry for entry in record["files"]
+        wanted = [entry for entry in entries
                   if entry["cls"] == cls and entry["replay"] == "offline" and not _present(root, entry["path"])]
         if not wanted:
             continue
         payloads = derive(root, case_id, cls)
+        differs = []
         for entry in wanted:
             payload = payloads.get(entry["path"].rsplit("/", 1)[1])
             _require(isinstance(payload, bytes), f"{entry['path']}: its {cls} tool derives no such file")
-            _require((hashlib.sha256(payload).hexdigest(), len(payload)) == (entry["sha256"], entry["byte_size"]),
-                     f"{entry['path']}: the regenerated bytes differ from the record; nothing of its class was written")
+            if entry["sha256"] is None:
+                continue  # a declaration of a case not yet captured: its capture holds it to its regeneration
+            if (hashlib.sha256(payload).hexdigest(), len(payload)) != (entry["sha256"], entry["byte_size"]):
+                differs.append(entry["path"])
+        if differs:
+            reason = f"{differs[0]}: the regenerated bytes differ from {pin}; nothing of its class was written"
+            _require(stale is not None and record is not None and not credited(root, case_id), reason)
+            stale.append(f"{case_id}: {reason}, nor of a class after it; no credit names the case, so it is stale here, not refused")
+            break  # the classes after it are derived from it (REGENERATED's order)
         for entry in wanted:
             with (root / entry["path"]).open("xb") as stream:
                 stream.write(payloads[entry["path"].rsplit("/", 1)[1]])
@@ -601,7 +660,8 @@ def main(argv: list[str] | None = None) -> int:
     action.add_argument("--write", action="store_true", help="create each named case's record from its local bytes")
     action.add_argument("--check", action="store_true", help="check every case's record, or each named case's")
     action.add_argument("--regenerate", action="store_true",
-                        help="rebuild every absent file a record calls offline, for every recorded case or each named one")
+                        help="rebuild every absent file a record calls offline, and a declared case's inputs from its pins, "
+                             "for every case or each named one")
     parser.add_argument("--case", action="append", default=[], help="a case id; repeat for each")
     parser.add_argument("--all", action="store_true", help="with --write: every case that holds a complete capture and no record")
     parser.add_argument("--replay", action="store_true", help="with --check: measure each file's replay again")
@@ -621,13 +681,20 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{case}: wrote evidence/{case}/{RECORD} ({len(text.encode('utf-8'))} bytes)")
             return 0
         if args.regenerate:
-            cases = args.case or [case for case in case_ids(root) if recorded(root, case)]
-            written = {case: regenerate(root, case) for case in cases}
+            cases = args.case or case_ids(root)
+            kinds = {case: "recorded" if recorded(root, case) else "declared" for case in cases}
+            stale = []
+            written = {case: regenerate(root, case, stale=stale) for case in cases}
             for case, paths in written.items():
                 if paths:
                     print(f"{case}: regenerated {len(paths)} file(s)")
-            print(f"CASE-OUTCOME: regenerated {sum(map(len, written.values()))} file(s) in "
-                  f"{sum(1 for paths in written.values() if paths)} of {len(cases)} recorded case(s); every one equals its record")
+            for line in stale:
+                print(f"STALE {line}")
+            def tally(kind):
+                of = [paths for case, paths in written.items() if kinds[case] == kind]
+                return f"{sum(map(len, of))} file(s) in {sum(1 for paths in of if paths)} of {len(of)} {kind} case(s)"
+            print(f"CASE-OUTCOME: regenerated {tally('recorded')}, every one equal to its record; {tally('declared')}, "
+                  f"every prepared input equal to its declaration's pin; {len(stale)} class(es) stale in uncredited case(s)")
             return 0
         reports, summary = check(root, args.case or None, replay=measure_replay if args.replay else None)
     except OutcomeRefused as refused:

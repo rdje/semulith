@@ -8517,10 +8517,9 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         tally.score(&format!("GREEN config effect {mode}"), prober.probe(repo, argv.clone()), 0, "CONFIG-EFFECT: 14 tests / 0 failures / 0 errors; synthetic configuration-effect controls, no capture credit");
         // GEN-UNTRACK.3 e1: a pin that counts real arms reads otherwise where the captures are absent (a fresh clone,
         // hosted CI), since those arms skip: (mutation, failures, errors, skipped), chosen by `host_reading`.
-        // Until P4-SYSTEM.23 c, `declared-ignored` there read its three synthetic arms and all twelve real effects skipped.
-        // P4-SYSTEM.23 c retired every retained effect with its case until slice f measures the successors', so no real arm
-        // runs or skips: `declared-ignored` reads its three synthetic arms on every host.
-        let absent: [(&str, &str, &str, &str); 0] = [];
+        // `declared-ignored` there: its three synthetic arms, and all twelve real effects skipped (none ran or skipped between
+        // P4-SYSTEM.23 c, which retired them with their cases, and d, which measured the successors').
+        let absent = [("declared-ignored", "3", "0", "12")];
         for (mutation, failures, errors) in [
             ("reuse", "0", "2"),
             ("recorded", "1", "0"), // GEN-UNTRACK.3 a: an outcome record refuses, its bytes absent
@@ -8534,8 +8533,8 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             ("binary-pin", "1", "0"),
             // Three synthetic arms, and one per real retained effect against a declared alternative that is current: seven
             // since P4-SYSTEM.20 f2 measured the successors' effects (two before the window's f1, none between f1 and f2), and
-            // none since P4-SYSTEM.23 c retired them with their cases, until slice f measures the successors'.
-            ("declared-ignored", "3", "0"),
+            // again since P4-SYSTEM.23 d measured the next successors' (none between that window's c and d).
+            ("declared-ignored", "10", "0"),
             ("declared-refusal", "0", "1"),
         ] {
             let mut mutated = argv.clone();
@@ -8629,7 +8628,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         if optimized {
             argv.insert(1, "-O".to_owned());
         }
-        tally.score(&format!("GREEN case outcome {mode}"), prober.probe(repo, argv.clone()), 0, "CASE-OUTCOME-CONTROLS: 27 tests / 0 failures / 0 errors; stand-in cases built from tracked sources, no capture credit");
+        tally.score(&format!("GREEN case outcome {mode}"), prober.probe(repo, argv.clone()), 0, "CASE-OUTCOME-CONTROLS: 32 tests / 0 failures / 0 errors; stand-in cases built from tracked sources, no capture credit");
         for (mutation, failures, errors) in [
             ("write-once", "1", "0"),
             ("exclusive", "1", "0"),
@@ -8645,14 +8644,25 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             ("receipt-rederive", "1", "0"),
             ("effect-rederive", "1", "0"),
             ("walk-rederive", "1", "0"),
-            // GEN-UNTRACK.3 b1: the regeneration step.
-            ("regenerate-digest", "1", "0"),
+            // GEN-UNTRACK.3 b1: the regeneration step. P4-SYSTEM.23 d: `regenerate-digest` also fails the declared case's
+            // differing input, held to its declaration's pin, and the three stale controls, whose class must differ.
+            ("regenerate-digest", "5", "0"),
             ("regenerate-offline", "1", "0"),
             ("regenerate-present", "0", "2"),
+            // P4-SYSTEM.23 d: a case declared and not yet captured, rebuilt from its declaration's pins.
+            ("regenerate-declared", "3", "0"),
+            ("regenerate-pin", "1", "0"),
+            ("regenerate-unpinned", "0", "1"),
+            ("pins-read", "1", "0"),
+            // P4-SYSTEM.23 d: a recorded case no credit names whose rebuilt class differs is named stale; the rest goes on.
+            ("stale-credited", "1", "0"),
+            ("stale-declared", "1", "0"),
+            ("stale-stops", "1", "0"),
+            ("credit-read", "1", "0"),
         ] {
             let mut mutated = argv.clone();
             mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);
-            tally.score(&format!("RED case outcome {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("CASE-OUTCOME-CONTROLS: 27 tests / {failures} failures / {errors} errors; stand-in cases built from tracked sources, no capture credit"));
+            tally.score(&format!("RED case outcome {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("CASE-OUTCOME-CONTROLS: 32 tests / {failures} failures / {errors} errors; stand-in cases built from tracked sources, no capture credit"));
         }
     }
     // P4-SYSTEM.14 a51-11: a selection's record and a credit with no case, on a frozen fixture tree. GEN-UNTRACK.8 b: a

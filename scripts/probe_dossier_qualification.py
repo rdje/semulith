@@ -142,8 +142,8 @@ class DossierQualificationTests(unittest.TestCase):
     def test_the_real_tree_predicts_the_live_catalogue(self):
         """P4-SYSTEM.23 b1 grew the CSR set to 38 and retired the 42 case-backed credits by removal, as P4-SYSTEM.20 slice a did:
         every case pins the state table. So on the real tree no captured case's measured record qualifies: no live record names
-        any of them, nor the two the tools name. The CSR-SET successor is declared and uncaptured, so it has no measured record
-        yet. Slice e re-issues the credits, and this prediction flips back; the catalogue that credited them stands at b11ec8d0. The dossier holds no copy of any of them, by the ruling
+        any of them, nor the tools' default. Slice c declared the successors and slice d captured them, each with a measured
+        record no live record names. Slice e re-issues the credits, and this prediction flips back; the catalogue that credited them stands at b11ec8d0. The dossier holds no copy of any of them, by the ruling
         (decision_dossier-copies-retire-at-the-next-window.md): G-TRACE reads each from evidence/."""
         def measured(case):
             return [f for f in S.read_file(ROOT / "evidence" / case / "measured-experiment.sexp")
@@ -151,9 +151,10 @@ class DossierQualificationTests(unittest.TestCase):
         references = next(f for f in S.read_file(ROOT / "profiles" / UNIT / "references.sexp")
                           if isinstance(f, list) and f and str(f[0]) == "references")
         self.assertEqual([e for e in S.children(references, "experiment") if S.children(e, "verification")], [])
-        # P4-SYSTEM.23 c: the 41 successors are declared and uncaptured, with no measured record yet; their predecessors and the
-        # two legacy cases left the tree, and LIVE_CASE, the review tools' captured default, stays until its successor is captured.
-        for case in (LIVE_CASE,):
+        # P4-SYSTEM.23 c declared the 41 successors, their predecessors and the two legacy cases leaving the tree; slice d captured
+        # them and the CSR-SET successor b1 declared. Each holds a measured record and no credit until slice e re-issues them; LIVE_CASE,
+        # the review tools' captured default, stays until then.
+        for case in (LIVE_CASE, "rv64gc-m-forms-v9", "rv64gc-xlen-forms-v6", "rv64gc-csr-set-v5", "rv64gc-zicntr-v5", "rv64gc-sstc-v4", "rv64gc-alu-imm-v4", "rv64gc-alu-reg-v4", "rv64gc-lui-auipc-v4", "rv64gc-jalr-lsb-v4", "rv64gc-no-delay-slots-v4", "rv64gc-shamt-v4", "rv64gc-wsuffix-v4", "rv64gc-load-ext-v4", "rv64gc-load-x0-v4", "rv64gc-ecall-ebreak-v4", "rv64gc-csr-access-v4", "rv64gc-counters-v4", "rv64gc-fencei-v4", "rv64gc-ialign-16-v4", "rv64gc-atomics-v3", "rv64gc-c-forms-v3", "rv64gc-f-forms-v3", "rv64gc-d-forms-v3", "rv64gc-svade-v3", "rv64gc-atomic-misalign-v3", "rv64gc-fault-priority-v3", "rv64gc-priv-modes-v3", "rv64gc-sv39-v3", "rv64gc-reservation-v3", "rv64gc-sc-deterministic-v3", "rv64gc-composition-v3", "rv64gc-ext-closure-v3", "rv64gc-priv-revision-v3", "rv64gc-rvwmo-v3", "rv64gc-priv-insns-v3", "rv64gc-priv-forms-v3", "rv64gc-no-h-v3", "rv64gc-no-pmp-v3", "rv64gc-endian-v3", "rv64gc-fence-v3", "rv64gc-walk-implicit-v3", "rv64gc-partial-progress-v3"):
             with self.subTest(case=case):
                 self.skip_if_absent(case)
                 self.assertEqual(self.qualification(measured(case), ROOT), ["no credit record names the case " + case], case)
