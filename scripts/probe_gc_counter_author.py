@@ -122,7 +122,8 @@ def terminal_control(root, positive):
 
 
 def check(author, root, *, positive=sstc_positive):
-    for name, mask in (('mcounteren', 7), ('scounteren', 7), ('menvcfg', 1 << 63)):
+    # menvcfg holds STCE and FIOM, senvcfg FIOM alone (P4-SYSTEM.23 b1: the pinned minimum requires FIOM writable).
+    for name, mask in (('mcounteren', 7), ('scounteren', 7), ('menvcfg', (1 << 63) | 1), ('senvcfg', 1)):
         hart = author.Hart()
         for value in (0xffffffffffffffff, 0, 2):
             author.csr_write_value(hart, name, value)
@@ -254,10 +255,11 @@ def main():
         'stip-source': ('if not (self.csr["menvcfg"] >> 63) & 1:', 'if False:'),
         'stip-fallback-write': ('writable = 0x202 if (h.csr["menvcfg"] >> 63) & 1 else 0x222', 'writable = 0x202'),
         'stip-enabled-write': ('writable = 0x202 if (h.csr["menvcfg"] >> 63) & 1 else 0x222', 'writable = 0x222'),
-        'stip-retention': ('h.csr[name] = (old & ~(1 << 63)) | (v & (1 << 63))',
-                           'h.csr[name] = (old & ~(1 << 63)) | (v & (1 << 63)); h.csr["mip"] &= ~32'),
+        'stip-retention': ('h.csr[name] = (old & ~keep) | (v & keep)',
+                           'h.csr[name] = (old & ~keep) | (v & keep); h.csr["mip"] &= ~32'),
         'enable-mask': ('(old & ~0xffffffff) | (v & 7)', 'v'),
-        'stce-mask': ('(old & ~(1 << 63)) | (v & (1 << 63))', 'v'),
+        'stce-mask': ('keep = (1 << 63) | 1 ', 'keep = (1 << 64) - 1 '),
+        'fiom-mask': ('h.csr[name] = (old & ~1) | (v & 1)', 'h.csr[name] = v'),
         'timer-tm': ('if not tm or not stce:', 'if not stce:'),
         'timer-stce': ('if not tm or not stce:', 'if not tm:'),
         'counter-enable': ('if h.mode != 3 and not open_s and not open_u:', 'if False:'),

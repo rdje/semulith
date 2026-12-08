@@ -1,5 +1,12 @@
 # Policy legs measured
 
+> **`P4-SYSTEM.23`'s window.** The outputs on this page were measured before the CSR set grew to the pinned
+> minimum of 38; the catalogue that credited them stands at commit `b11ec8d0`. Every case pins the state table, so
+> slice b1 (2026-12-07) retired the 42 case-backed credits, declared `rv64gc-csr-set-v5` and retired
+> `rv64gc-csr-set-v4` ([cases retired from the tree](retired-cases.md)); slice c declares the other 41 again, d
+> captures each once, and e re-issues the credits and measures these examples again under the successors. Until
+> then a command naming a retired case refuses, and the cases still in the tree read stale.
+
 The evidence policy names, for a requirement's source-semantic category and risk, what a
 credited disposition needs. `scripts/review_div_policy.py` reads those requirements as ten
 legs and measures each one against the retained bytes of every case the finite method review

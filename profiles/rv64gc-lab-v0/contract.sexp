@@ -107,5 +107,12 @@
   (supersede (record "OB-GC-ENV-DATA-ACCESS") (by "OB-GC-ENV-DATA-ACCESS-V4") (why "v2 stated a map of main memory alone, with no MMIO or side-effecting read; a board's devices contradict it, and an atomic read crossing as a plain Load could not be refused before it read"))
   (supersede (record "OB-GC-ENV-EVENT-DELIVERY") (by "OB-GC-ENV-EVENT-DELIVERY-V4") (why "v2 enumerates the request kinds an event may never interrupt; the boundary gained AtomicLoad, so the list and the fixture that attempts delivery during every kind gain it too")))
 
+(contract (id "rv64gc-lab-env-v5") (version "5") (profile_ids "rv64gc-lab-v0") (extends "rv64gc-lab-env-v4") (status frozen)
+  (statement "Version 5 (P4-SYSTEM.23 slice b1, 2026-12-07): the CSR set reaches its pinned architecture's minimum of 38. mvendorid, marchid and mimpid must be readable in any implementation and mconfigptr must be implemented; each reads 0 and a write to one traps. senvcfg holds a writable FIOM, its other bits WPRI, and so does menvcfg, whose FIOM may be read-only zero only without S-mode or with satp.MODE always Bare. The cold state gains the five owners: 31 CSR storage owners behind 38 names, seven views unchanged.")
+  (member (id "OB-CSR-SET-V5") (sha256 "7cbe68e00624d0a469e5bc9a4b88d4d990119087e4632fd1ad0b792e46915f37"))
+  (member (id "OB-GC-ENV-RESET-V5") (sha256 "ea66c7ab82a8840081e6d36d0dfdbd94aba1ec2a084967dc36e16ecf431d4ad3"))
+  (supersede (record "OB-CSR-SET") (by "OB-CSR-SET-V5") (why "v0 committed a minimum of 33 that omits four registers the architecture requires to be readable or implemented, and senvcfg, which a hart with S-mode has; the state table made menvcfg.FIOM WPRI where it must be writable"))
+  (supersede (record "OB-GC-ENV-RESET") (by "OB-GC-ENV-RESET-V5") (why "the reset reconstructs every CSR storage owner, and the set gains five: 26 became 31")))
+
 (registry (path "crates/semulith-verify/src/contract_checks_rv64gc.rs")
   (statement "The checks this unit's contract declares, realized: each entry binds one check id, under its obligation, to tracked guests, a named typed-boundary fixture or a scope predicate. The registry tests run every guest under the corpus comparison rule, every direct fixture with its typed violation controls, and every scope check through its tracked predicate/violating copies (P4-SYSTEM.13 b2); scope evidence validates declarations, never instruction execution."))

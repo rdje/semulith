@@ -26,8 +26,12 @@ const IMAGE: [u8; 4] = [0x13, 0x03, 0x70, 0x00];
 // CSR identity is by architectural address, independent of generated storage order.
 // mcause=0 is the laboratory's declared power-on cause; misa/mstatus are the
 // only nonzero raw owners. Cold STCE=0 selects zero software mip.STIP.
-const RAW: [(&str, u16, u64); 26] = [
+const RAW: [(&str, u16, u64); 31] = [
+    ("mvendorid", 0xf11, 0),
+    ("marchid", 0xf12, 0),
+    ("mimpid", 0xf13, 0),
     ("mhartid", 0xf14, 0),
+    ("mconfigptr", 0xf15, 0),
     ("misa", 0x301, 0x8000_0000_0014_112d),
     ("mstatus", 0x300, 0x0000_000a_0000_0000),
     ("mtvec", 0x305, 0),
@@ -49,6 +53,7 @@ const RAW: [(&str, u16, u64); 26] = [
     ("scause", 0x142, 0),
     ("stval", 0x143, 0),
     ("scounteren", 0x106, 0),
+    ("senvcfg", 0x10a, 0),
     ("satp", 0x180, 0),
     ("stimecmp", 0x14d, 0),
     ("fflags", 0x001, 0),
@@ -80,7 +85,7 @@ fn cold_state(
     memory: &FlatMemory,
 ) -> Result<(), ContractViolation> {
     require(
-        INTEGER_COUNT == 32 && FP_COUNT == 32 && CSR_COUNT == 26 && CSR_ELEMENTS.len() == 33,
+        INTEGER_COUNT == 32 && FP_COUNT == 32 && CSR_COUNT == 31 && CSR_ELEMENTS.len() == 38,
         "owner inventory",
         None,
     )?;
@@ -366,9 +371,10 @@ mod tests {
     fn disabling_cold_state_auditing_loses_every_bad_reset_case() {
         positive().unwrap();
         let cases = cases();
+        // 133 since P4-SYSTEM.23 b1: five CSR owners joined (mvendorid, marchid, mimpid, mconfigptr, senvcfg).
         assert_eq!(
             cases.len(),
-            128,
+            133,
             "every register/CSR and retained owner stays represented"
         );
         for case in cases {

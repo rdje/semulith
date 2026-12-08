@@ -31,7 +31,7 @@ overlay beside the profile override, `reference/<case-id>.overlay.sexp`. The
 CSR-SET case's, with its `reason` shortened here:
 
 ```lisp
-(overlay (case_id "rv64gc-csr-set-v4")
+(overlay (case_id "rv64gc-csr-set-v5")
   (reason "The profile selects Zicntr, so ...")
   (extension "Zicntr")                       ; the profile selects it
   (clint (base 0x2000000) (size 0xC000))     ; Sail's only source of time, in its own device region
@@ -50,7 +50,7 @@ overlay can also turn off the override's `wfi_is_nop`, so the reference's own `w
 what an overlay does before declaring a case on it:
 
 ```console
-$ python3 -B scripts/census_reference_config.py --case rv64gc-csr-set-v4
+$ python3 -B scripts/census_reference_config.py --case rv64gc-csr-set-v5
 210 guests
  183  profile AGREE -> case AGREE
   11  profile DIVERGE -> case DIVERGE
@@ -77,7 +77,7 @@ The overlay also gives the policy's `implementation-defined` row its observed ef
 The same guest under the profile override traps at its first counter read:
 `DIVERGE step 34 (csrrs x20, mcycle, x0): Sail {}, expectations {'x20': 34}`. A
 configuration without an observed effect would be insufficient; this one has one.
-That run is retained beside the overlay, measured exactly once per case (a43b-3f on the first, then a49-2 and `P4-SYSTEM.20` f2 on its re-captures, each byte-identical):
+That run is retained beside the overlay, measured exactly once per case (a43b-3f on the first, then a49-2 and `P4-SYSTEM.20` f2 on its re-captures, each byte-identical). The last record shown here is `rv64gc-csr-set-v4`'s, listed on the [retired-cases](retired-cases.md) page since `P4-SYSTEM.23` b1; slice d measures its successor's once that case is captured:
 
 ```text
 $ python3 -B scripts/measure_config_effect.py --case rv64gc-csr-set-v4
@@ -802,19 +802,21 @@ is reserved:
 
 | The access | The author |
 | --- | --- |
-| a CSR address `state.sexp` does not declare (the closed set of 33, `D-CSR-SET`) | illegal-instruction, `xtval` the word, no register or CSR effect |
+| a CSR address `state.sexp` does not declare (the closed set of 38 since `P4-SYSTEM.23` b1, `D-CSR-SET`) | illegal-instruction, `xtval` the word, no register or CSR effect |
 | a SYSTEM-opcode word no row of the encoding decodes | the same |
 | an instruction the profile has whose semantics the author does not model, such as a write to `mcycle` | refuses, as before |
 
-The probe's second family holds this: each of the twenty, and every `funct7 << 25 | 0x73` the encoding does not decode,
-run under a handler on both producers (146 accesses), with a control that restores the refusal:
+The probe's second family holds this: each of the eighteen (`senvcfg` and `mconfigptr` joined the state table at
+`P4-SYSTEM.23` b1), and every `funct7 << 25 | 0x73` the encoding does not decode, run under a handler on both producers
+(144 accesses), with a control that restores the refusal:
 
 ```text
-CSR-AUTHOR-ENGINE: 100 write cases over 23 CSRs and 146 reserved accesses, 0 differ
+CSR-AUTHOR-ENGINE: 120 write cases over 28 CSRs and 144 reserved accesses, 0 differ
 ```
 
-The reference writes `mtval` 0, not the word, for four of the CSRs (`mcountinhibit`, `tselect`, `senvcfg`, `mconfigptr`),
-so a case that witnesses one of them must select it. No tracked guest's observations moved.
+Under the profile override the reference implements `mcountinhibit` and `tselect`: an earlier reading that it trapped on
+them, and on `senvcfg` and `mconfigptr`, measured a guest falling off its image
+(`decision_the-csr-set-meets-its-pinned-minimum.md`), so a case that witnesses one of the two must select it. No tracked guest's observations moved.
 
 ### The misaligned AMO is the override's (`P4-SYSTEM.20` slice d)
 

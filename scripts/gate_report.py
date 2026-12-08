@@ -1721,16 +1721,25 @@ def _selftest() -> int:
         def verdict_of(report, axis):
             return row(report, axis).rstrip(" |").rsplit("**", 2)[-2]
 
+        def unowned_axes(report):
+            line = next((l for l in report.splitlines() if l.startswith("**Unowned open axes: ")), "")
+            return set(re.findall(r"`(G-[A-Z]+)`", line.split("**")[1])) if line else set()
+
         try:
             rep0 = gs("green")
         except Exception as e:                      # noqa: BLE001 — every GS arm then misses
             rep0 = ""
             missed.append(f"the baseline CPU-SYSTEM report itself failed: {e}")
 
+        # P4-SYSTEM.23 b1: a window that retires the case credits opens the axes they close by measurement, and the copy
+        # strips every open item, so those axes read unowned here. The two ownership arms allow exactly them, and only the
+        # credit axes; with the credits current the set is empty and both arms are as strict as before.
+        window_open = unowned_axes(rep0) & {"G-STATE", "G-TRACE", "G-OBLIGATIONS"}
+
         def green():
             rows = [a for a in GS_AXES if f"| `{a}` | " in rep0]
             assert rows == list(GS_AXES), f"the axis rows {rows}"
-            assert "**Verdict: `" in rep0 and "Unowned" not in rep0, "a verdict line, every open axis owned"
+            assert "**Verdict: `" in rep0 and unowned_axes(rep0) == window_open, "a verdict line, every open axis owned"
         arm("GREEN the real manifest: all ten axes reported, a verdict, every open axis owned", green)
         arm("RED a test function that does not exist is not evidence (-1 regression kind)",
             lambda: (lambda r: (assert_eq(kinds(r, "G-REGRESSION"), kinds(rep0, "G-REGRESSION") - 1),
@@ -1813,8 +1822,8 @@ def _selftest() -> int:
                                 has(r, "**no** — the record states nothing it covers")))(
                 gs("covers-absent", {"gate.sexp": lambda s: re.sub(r'\(covers \(path "[^"]+"\) \(sha256 "[0-9a-f]{64}"\)\)\s*', "", s)})))
         arm("RED an open axis with no declared owner reads unowned",
-            lambda: has(gs("unowned", {"gate.sexp": lambda s: s[:s.index('(open (axis G-RELEASE)')]}),
-                        "**Unowned open axes: `G-RELEASE`**"))
+            lambda: assert_eq(unowned_axes(gs("unowned", {"gate.sexp": lambda s: s[:s.index('(open (axis G-RELEASE)')]})),
+                              window_open | {"G-RELEASE"}))
         # ---- the release decision (P4-SYSTEM.18 slice c): held to the unit, the version, the dossier and the report ----
         scratch_digest = hashlib.sha256().hexdigest()  # a scratch unit tracks no file, so its dossier digest is the empty one
 

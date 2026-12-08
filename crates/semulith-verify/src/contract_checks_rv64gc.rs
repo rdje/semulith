@@ -418,13 +418,13 @@ pub static CHECKS: &[ContractCheck] = &[
         ]),
     },
     ContractCheck {
-        id: "CHK-GC-ENV-RESET-POS",
-        obligation: "OB-GC-ENV-RESET",
+        id: "CHK-GC-ENV-RESET-V5-POS",
+        obligation: "OB-GC-ENV-RESET-V5",
         evidence: Evidence::Boundary(crate::contract_boundary_rv64gc::BoundaryCheck::ResetPositive),
     },
     ContractCheck {
-        id: "CHK-GC-ENV-RESET-NEG",
-        obligation: "OB-GC-ENV-RESET",
+        id: "CHK-GC-ENV-RESET-V5-NEG",
+        obligation: "OB-GC-ENV-RESET-V5",
         evidence: Evidence::Boundary(crate::contract_boundary_rv64gc::BoundaryCheck::ResetNegative),
     },
     ContractCheck {
@@ -588,13 +588,13 @@ pub static CHECKS: &[ContractCheck] = &[
         evidence: Evidence::Scope,
     },
     ContractCheck {
-        id: "CHK-CSR-SET-POS",
-        obligation: "OB-CSR-SET",
+        id: "CHK-CSR-SET-V5-POS",
+        obligation: "OB-CSR-SET-V5",
         evidence: Evidence::Scope,
     },
     ContractCheck {
-        id: "CHK-CSR-SET-NEG",
-        obligation: "OB-CSR-SET",
+        id: "CHK-CSR-SET-V5-NEG",
+        obligation: "OB-CSR-SET-V5",
         evidence: Evidence::Scope,
     },
     ContractCheck {

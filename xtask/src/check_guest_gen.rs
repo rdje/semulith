@@ -3460,12 +3460,23 @@ fn self_test(repo: &Path, report: &mut Report) -> bool {
         "CSR enable legalization",
     );
     tally.arm(
-        "RED menvcfg writes only STCE",
+        "RED menvcfg writes only STCE and FIOM",
         probe(
             repo,
             false,
             "scripts/probe_gc_counter_author.py",
             &["--mutation", "stce-mask"],
+        ),
+        1,
+        "CSR enable legalization",
+    );
+    tally.arm(
+        "RED senvcfg writes only FIOM",
+        probe(
+            repo,
+            false,
+            "scripts/probe_gc_counter_author.py",
+            &["--mutation", "fiom-mask"],
         ),
         1,
         "CSR enable legalization",

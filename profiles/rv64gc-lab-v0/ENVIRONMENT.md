@@ -110,7 +110,7 @@ negative controls and platform limits: `docs/book/src/plan/p4/c.md`.
 | Event delivery | **in scope — between steps** | `OB-GC-ENV-EVENT-DELIVERY-V4` (v4): pending/wake before fetch; typed guard rejects in-request attempts during every request kind, `AtomicLoad` included; no external source added |
 | Data reads | **in scope — once per explicit read** | `OB-GC-READ-ONCE` (v4): at most one `Load` per load, one `AtomicLoad` per LR or AMO, none for anything else; realized by a census over every step of the tracked corpus |
 | Ordering | **in scope — synchronous one-hart realization** | `OB-GC-ENV-ORDERING` (v2): latest preceding stores, consecutive AMO suboperations, coherent parcels; direct typed pair, no exhaustive weak-outcome claim |
-| Reset | **in scope — full cold state** | `OB-GC-ENV-RESET` (v2): complete owner/view and image witnesses before fetch; no warm reset |
+| Reset | **in scope — full cold state** | `OB-GC-ENV-RESET-V5` (v5; v2's `OB-GC-ENV-RESET` with 31 CSR owners): complete owner/view and image witnesses before fetch; no warm reset |
 
 ## The four frozen v1 assumptions — historical statements
 

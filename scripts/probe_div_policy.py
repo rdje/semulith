@@ -181,7 +181,10 @@ def control_text(case_id: str, step: int, register: str) -> str:
     return f"the step and registers it diverged at are the absent receipt's; witness step {step} {register}"
 
 
-CSR_CASE_ID = "rv64gc-csr-set-v4"  # the first implementation-defined case (a43b-3g), re-captured as v2 (a43e-5), v3 (a49-3) and v4 (P4-SYSTEM.20 f2)
+CSR_CASE_ID = "rv64gc-csr-set-v5"  # the first implementation-defined case (a43b-3g), re-captured as v2 (a43e-5), v3 (a49-3) and v4 (P4-SYSTEM.20 f2);
+# v5 is the 38-CSR program, declared at P4-SYSTEM.23 b1. Until slice d captures it, `--every-retained` reviews no capture of it:
+# the real-tree arm reads its declaration only, and its measured detail below rejoins when d sets this False.
+CSR_UNCAPTURED = True
 ZICNTR_CASE_ID = "rv64gc-zicntr-v4"  # the second, on the same configuration (a43c-5), re-captured as v2 (a43e-5), v3 (a49-3) and v4 (P4-SYSTEM.20 f2)
 SSTC_CASE_ID = "rv64gc-sstc-v3"  # the third, and the first with a delivered interrupt (a43e-5), re-captured as v2 (a49-3) and v3 (P4-SYSTEM.20 f2)
 # G-OBLIGATIONS' Batches I, II-a and II-b, re-issued or credited at a49-3: the requirement each case binds, and the forms that write no GPR, so a later read predeclares them.
@@ -1104,7 +1107,7 @@ class PolicyTests(unittest.TestCase):
         done = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "review_div_policy.py"), "--every-retained", "--json"],
                               capture_output=True, text=True, cwd=str(ROOT))
         tables = json.loads(done.stdout)
-        self.assertEqual([t["case_id"] for t in tables], [self.M.CASE_ID, XLEN_CASE_ID, CSR_CASE_ID, ZICNTR_CASE_ID, SSTC_CASE_ID, *BATCH_I, *SWITCHES, *LAST_DEFINED, *LAST_SWITCHES, *NO_SWITCH])
+        self.assertEqual([t["case_id"] for t in tables], [self.M.CASE_ID, XLEN_CASE_ID, *([] if CSR_UNCAPTURED else [CSR_CASE_ID]), ZICNTR_CASE_ID, SSTC_CASE_ID, *BATCH_I, *SWITCHES, *LAST_DEFINED, *LAST_SWITCHES, *NO_SWITCH])
         moved = {t["case_id"]: moved_inputs(ROOT, t["case_id"]) for t in tables}
         catalogue = ROOT / "profiles" / "rv64gc-lab-v0" / "credits.sexp"
         forms = self.M.S.parse(catalogue.read_text()) if catalogue.is_file() else []
@@ -1152,7 +1155,10 @@ class PolicyTests(unittest.TestCase):
                     self.assertIsNone(t["invalidated_by"])
                     self.assertEqual(self.M.summary(t), (0, "DIV-POLICY: satisfied — 11 of 11 legs satisfied; " + (
                         "credited by " + ", ".join(ids) if ids else "no qualification credit")))
-        table, xlen, csr, zicntr, sstc, *batch = tables
+        if CSR_UNCAPTURED:
+            (table, xlen, zicntr, sstc, *batch), csr = tables, None
+        else:
+            table, xlen, csr, zicntr, sstc, *batch = tables
         no_switch = batch[-len(NO_SWITCH):]; batch = batch[:-len(NO_SWITCH)]
         for t in no_switch:
             requirement, obligation, risk, disposition, control = NO_SWITCH[t["case_id"]]
@@ -1200,19 +1206,21 @@ class PolicyTests(unittest.TestCase):
         self.assertTrue(self.legs_text(xlen, "feature-rules").startswith("OB-XLEN: none applies: "))
         self.assertEqual((xlen["requirement_id"], xlen["obligation_ids"], xlen["category"], xlen["risk"]),
                          ("REQ-D-XLEN", ["OB-XLEN"], "defined", "low"))
-        self.assertEqual((csr["requirement_id"], csr["obligation_ids"], csr["category"], csr["risk"]),
-                         ("REQ-D-CSR-SET", ["OB-CSR-SET"], "implementation-defined", "high"))
-        self.assertIn(effect_text(CSR_CASE_ID, "the profile override", "step 34 (csrrs x20, mcycle, x0): Sail {}, expectations {'x20': 34}"),
-                      self.legs_text(csr, "matched-reference-comparison"))
-        self.assertIn("coverage is vacuous, its 53 predeclared witnesses", self.legs_text(csr, "form-coverage"))
-        self.assertIn("independent-exact-expectation", self.legs_text(csr, "risk-method"))
-        self.assertIn(control_text(CSR_CASE_ID, 130, "x28"), self.legs_text(csr, "discriminating-control"))
-        # The feature disposition names properties; each is one this case declares.
+        if csr is not None:
+            self.assertEqual((csr["requirement_id"], csr["obligation_ids"], csr["category"], csr["risk"]),
+                             ("REQ-D-CSR-SET", ["OB-CSR-SET-V5"], "implementation-defined", "high"))
+            self.assertIn(effect_text(CSR_CASE_ID, "the profile override", "step 34 (csrrs x20, mcycle, x0): Sail {}, expectations {'x20': 34}"),
+                          self.legs_text(csr, "matched-reference-comparison"))
+            self.assertIn("coverage is vacuous, its 68 predeclared witnesses", self.legs_text(csr, "form-coverage"))
+            self.assertIn("independent-exact-expectation", self.legs_text(csr, "risk-method"))
+            self.assertIn(control_text(CSR_CASE_ID, 186, "x28"), self.legs_text(csr, "discriminating-control"))
+        # The feature disposition names properties; each is one this case declares (its declaration, captured or not).
         declared = {str(self.M._one(p, "id")) for p in self.M.S.children(self.M.S.children(self.M._one_form(
             ROOT / "evidence" / CSR_CASE_ID / "planned-experiment.sexp", "experiment"), "verification")[0], "property")}
-        words = {word.strip("(),.;:") for word in self.M.FEATURE_DISPOSITIONS["OB-CSR-SET"].split()}
-        cited = {word for word in words if word.startswith(("s-", "u-", "refused-", "alias-", "csr-", "mhartid-", "fs-"))}
-        self.assertEqual(len(cited), 20, sorted(cited))
+        self.assertEqual(len(declared), 68)
+        words = {word.strip("(),.;:") for word in self.M.FEATURE_DISPOSITIONS["OB-CSR-SET-V5"].split()}
+        cited = {word for word in words if word.startswith(("s-", "u-", "refused-", "alias-", "csr-", "mhartid-", "fs-", "fiom-"))}
+        self.assertEqual(len(cited), 30, sorted(cited))
         self.assertEqual(cited - declared, set())
         self.assertEqual((zicntr["requirement_id"], zicntr["obligation_ids"], zicntr["category"], zicntr["risk"]),
                          ("REQ-D-ZICNTR", ["OB-ZICNTR"], "implementation-defined", "high"))

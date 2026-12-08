@@ -74,9 +74,14 @@ def check(author):
     else:
         raise AssertionError('unmodeled CSR write did not refuse by name')
     # P4-SYSTEM.20 slice b2: a CSR the state table does not declare is reserved, so the access traps with the word.
+    # mvendorid was the example until P4-SYSTEM.23 b1 declared it; mcountinhibit (0x320) stays outside the set.
     hart = author.Hart()
-    author.execute(hart, 0xF1102273)  # CSRRS x4,mvendorid,x0
-    assert (hart.csr['mcause'], hart.csr['mtval'], hart.x[4]) == (2, 0xF1102273, 0), 'undeclared CSR did not trap'
+    author.execute(hart, 0x32002273)  # CSRRS x4,mcountinhibit,x0
+    assert (hart.csr['mcause'], hart.csr['mtval'], hart.x[4]) == (2, 0x32002273, 0), 'undeclared CSR did not trap'
+    # ... and mvendorid, declared since b1, reads 0 without a trap.
+    hart = author.Hart()
+    _, record = author.execute(hart, 0xF1102273)  # CSRRS x4,mvendorid,x0
+    assert (hart.csr['mcause'], record['writes']) == (0, {4: 0}), 'a declared identity CSR trapped or did not read 0'
     # A 1-GiB leaf keeps this permission fixture independent of the instruction engine.
     hart = author.Hart()
     hart.mode = author.S

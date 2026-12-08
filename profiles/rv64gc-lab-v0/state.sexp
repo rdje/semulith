@@ -26,7 +26,7 @@
 (state
   (profile_id "rv64gc-lab-v0")
   (xlen 64)
-  (note "Architectural state of the resolved rv64gc-lab-v0 selection (P4-SYSTEM.1): the RV64I integer file and pc; the current privilege mode (M/S/U, D-PRIV-MODES); the f0-f31 floating-point file at FLEN=64 (P4-SYSTEM.7 slice b); and the 33 CSRs of D-CSR-SET with their per-field WPRI/WARL/WLRL tables. Bound canonical state; complete inventory re-answered at P4-SYSTEM.13 slice b1. TLB, reservation and wait state are declared by their census candidates below.")
+  (note "Architectural state of the resolved rv64gc-lab-v0 selection (P4-SYSTEM.1): the RV64I integer file and pc; the current privilege mode (M/S/U, D-PRIV-MODES); the f0-f31 floating-point file at FLEN=64 (P4-SYSTEM.7 slice b); and the 38 CSRs of D-CSR-SET with their per-field WPRI/WARL/WLRL tables. Bound canonical state; complete inventory re-answered at P4-SYSTEM.13 slice b1. TLB, reservation and wait state are declared by their census candidates below.")
   (integer_registers
     (count 32) (width_bits 64) (ids "x0..x31") (authority architecture)
     (source "RVI-RV32I §1.1.1; RVI-RV64I §3.1.1")
@@ -57,8 +57,32 @@
               (statement "The f-file's reset content is architecturally UNSPECIFIED; the laboratory resets it to 0 — unobservable as such (FS resets Off, so the file is unreadable until software enables FP, and NaN-boxing is the write-side discipline of the instructions that fill it, not the file's). The file is census-hidden state: observations are through the x-registers alone (the leaf's decision 8 — fmv/fclass/compares/stores, fflags/frm via Zicsr).")))
 
   ;; ==========================================================================================
-  ;; the 33 CSRs of D-CSR-SET (profile.sexp's state block), machine level first
+  ;; the 38 CSRs of D-CSR-SET (profile.sexp's state block), machine level first
   ;; ==========================================================================================
+
+  (csr (id "mvendorid") (address 3857) (width_bits 64) (authority architecture)
+       (source "RVP-MACHINE §2.1.1.2")
+       (field (id "value") (bit_hi 63) (bit_lo 0) (discipline warl)
+              (legalize (read-only 0)) (reset "0") (reset_authority laboratory)
+              (authority laboratory) (source "RVP-MACHINE §2.1.1.2; P4-SYSTEM.23"))
+       (reset (value "0") (authority laboratory) (source "RVP-MACHINE §2.1.1.2")
+              (statement "A 32-bit read-only register that must be readable in any implementation; the laboratory reads 0 (a non-commercial implementation), so its width is unobservable.")))
+
+  (csr (id "marchid") (address 3858) (width_bits 64) (authority architecture)
+       (source "RVP-MACHINE §2.1.1.3")
+       (field (id "value") (bit_hi 63) (bit_lo 0) (discipline warl)
+              (legalize (read-only 0)) (reset "0") (reset_authority laboratory)
+              (authority laboratory) (source "RVP-MACHINE §2.1.1.3; P4-SYSTEM.23"))
+       (reset (value "0") (authority laboratory) (source "RVP-MACHINE §2.1.1.3")
+              (statement "An MXLEN-bit read-only register that must be readable in any implementation; the laboratory reads 0 (not implemented).")))
+
+  (csr (id "mimpid") (address 3859) (width_bits 64) (authority architecture)
+       (source "RVP-MACHINE §2.1.1.4")
+       (field (id "value") (bit_hi 63) (bit_lo 0) (discipline warl)
+              (legalize (read-only 0)) (reset "0") (reset_authority laboratory)
+              (authority laboratory) (source "RVP-MACHINE §2.1.1.4; P4-SYSTEM.23"))
+       (reset (value "0") (authority laboratory) (source "RVP-MACHINE §2.1.1.4")
+              (statement "Must be readable in any implementation; the laboratory reads 0 (not implemented).")))
 
   (csr (id "mhartid") (address 3860) (width_bits 64) (authority architecture)
        (source "RVP-MACHINE §2.1.1.5")
@@ -67,6 +91,14 @@
               (authority laboratory) (source "RVP-MACHINE §2.1.1.5; the profile's harts field"))
        (reset (value "0") (authority architecture) (source "RVP-MACHINE §2.1.1.5")
               (statement "The mhartid register is read-only; the hart id of the single hart is 0.")))
+
+  (csr (id "mconfigptr") (address 3861) (width_bits 64) (authority architecture)
+       (source "RVP-MACHINE §2.1.1.17")
+       (field (id "value") (bit_hi 63) (bit_lo 0) (discipline warl)
+              (legalize (read-only 0)) (reset "0") (reset_authority laboratory)
+              (authority laboratory) (source "RVP-MACHINE §2.1.1.17; P4-SYSTEM.23"))
+       (reset (value "0") (authority laboratory) (source "RVP-MACHINE §2.1.1.17")
+              (statement "An MXLEN-bit read-only register that must be implemented; the laboratory reads 0, no configuration data structure.")))
 
   (csr (id "misa") (address 769) (width_bits 64) (authority architecture)
        (source "RVP-MACHINE §2.1.1.1")
@@ -371,9 +403,12 @@
        (field (id "STCE") (bit_hi 63) (bit_lo 63) (discipline warl)
               (legalize (one-of 0 1)) (reset "0") (reset_authority laboratory)
               (authority architecture) (source "RVP-MACHINE §2.1.1.18; RVP-SSTC 12.1"))
-       (field (id "wpri_62_0") (bit_hi 62) (bit_lo 0) (discipline wpri)
+       (field (id "wpri_62_1") (bit_hi 62) (bit_lo 1) (discipline wpri)
               (reset "0") (reset_authority laboratory)
               (authority laboratory) (source "RVP-MACHINE §2.1.1.18; D-GC-COMPOSITION"))
+       (field (id "FIOM") (bit_hi 0) (bit_lo 0) (discipline warl)
+              (legalize (one-of 0 1)) (reset "0") (reset_authority laboratory)
+              (authority architecture) (source "RVP-MACHINE §2.1.1.18 (S-mode and satp.MODE Sv39 present, so not read-only zero); P4-SYSTEM.23"))
        (reset (value "0") (authority laboratory) (source "RVP-MACHINE §2.1.1.18; §2.1.4 (UNSPECIFIED)")
               (statement "stimecmp starts gated off: an S-mode kernel sees the M-mode timer contract until M-mode software sets STCE.")))
 
@@ -582,6 +617,17 @@
        (reset (value "0") (authority laboratory) (source "RVP-SUPERVISOR §11.1.1.5; RVP-MACHINE §2.1.4 (UNSPECIFIED)")
               (statement "U-mode counter access starts gated off, as mcounteren; U sees a counter exactly when M and S both allow it.")))
 
+  (csr (id "senvcfg") (address 266) (width_bits 64) (authority architecture)
+       (source "RVP-SUPERVISOR §11.1.1.10")
+       (field (id "wpri_63_1") (bit_hi 63) (bit_lo 1) (discipline wpri)
+              (reset "0") (reset_authority laboratory)
+              (authority laboratory) (source "RVP-SUPERVISOR §11.1.1.10; D-GC-COMPOSITION (the extensions those bits serve are absent)"))
+       (field (id "FIOM") (bit_hi 0) (bit_lo 0) (discipline warl)
+              (legalize (one-of 0 1)) (reset "0") (reset_authority laboratory)
+              (authority architecture) (source "RVP-SUPERVISOR §11.1.1.10 (satp.MODE Sv39 present, so not read-only zero); P4-SYSTEM.23"))
+       (reset (value "0") (authority laboratory) (source "RVP-SUPERVISOR §11.1.1.10; RVP-MACHINE §2.1.4 (UNSPECIFIED)")
+              (statement "U-mode FENCE semantics start unmodified; FIOM is writable and has no effect a single hart over sequentially consistent memory can observe.")))
+
   (csr (id "satp") (address 384) (width_bits 64) (authority architecture)
        (source "RVP-SUPERVISOR §11.1.1.11")
        (field (id "MODE") (bit_hi 63) (bit_lo 60) (discipline warl)
@@ -649,7 +695,7 @@
   (hidden_state_census
     (question "Is there any state, not listed above, that can influence a future supported observation? (SEM-08, catalog C02 — re-earned for the privileged state)")
     (answer "No - for the complete selected single-hart laboratory profile: all twelve candidates below are answered. The consequence enumerates every state owner; a new extension or environment contract must reopen this census.")
-      (candidates (checked (candidate "the 33 CSRs of D-CSR-SET") (present true)
+      (candidates (checked (candidate "the 38 CSRs of D-CSR-SET") (present true)
                (why "declared above, each with its per-field discipline table; the privilege stack (xIE/xPIE/xPP) is mstatus FIELDS, architected state, not hidden state")))
       (candidates (checked (candidate "the current privilege mode") (present true)
                (why "declared as hart state above — it changes on trap delivery and xret and is readable nowhere as a register; without it the mode-matrix corpus could observe nothing")))
@@ -673,4 +719,4 @@
                (why "answered by P4-SYSTEM.3 slice (d): a minimal fully-specified TLB — 4 entries, fully-associative, FIFO replacement, ASID-tagged at ASIDLEN 16, keyed by 4 KiB page, G-bit entries retained across per-ASID and per-address+ASID fences (authority laboratory; the cache is a pure function of the hart's own history, so cold-reset re-execution stays trace-identical and a cold-restored cache is always a legal state)")))
       (candidates (checked (candidate "hart wait state (ACTIVE/WAITING)") (present true)
                (why "answered by P4-SYSTEM.5 slice (c): one hart-state bit — ACTIVE or WAITING (selected laboratory state under RVP-MACHINE §2.1.3.3), cold-ACTIVE at reset. A legal WFI ENTERS waiting (the nop latitude recorded-not-taken — taking it would leave the leaf's acceptance untestable); while WAITING a step retires nothing, issues no fetch, advances the virtual-time domain one tick, and the step's head evaluates the wake — resume on a locally-enabled pending interrupt at any privilege level, regardless of the global enables and of mideleg (RVP-MACHINE §2.1.3.3's musts); on resume the taken-rule decides trap (xepc = the WFI's pc + 4) or pc + 4 continuation. The bit is a pure function of the hart's own history — changed only by the hart's own WFI/wake — so cold-reset re-execution stays trace-identical (the TLB/reservation determinism argument)")))
-    (consequence "Complete state for future observations in this selected laboratory profile consists of x0-x31 (x0 constant), pc, current privilege mode, f0-f31 at FLEN=64, the 26 CSR storage owners behind 33 CSR names, main-memory bytes, the four-entry TLB with its FIFO replacement position, the physical-address/width/valid reservation, and the ACTIVE/WAITING hart state. CSR views carry no independent storage: sstatus/sie/sip share mstatus/mie/mip, cycle and time share mcycle, instret shares minstret, and fcsr composes fflags/frm. Virtual time, pending bits and stimecmp are already in those owners; no external timer/controller/device state is supplied. There is no instruction-cache, pending partial commit, PMP, H or V state in scope. Cold reset reconstructs each declared owner; an exact continuation must retain the current TLB replacement position, reservation and wait state as well as registers and memory. This is a state inventory, not a claim that snapshot/replay serialization is implemented; P4-SYSTEM.16 owns that implementation and its harness witnesses. A new extension or environment contract reopens the census.")))
+    (consequence "Complete state for future observations in this selected laboratory profile consists of x0-x31 (x0 constant), pc, current privilege mode, f0-f31 at FLEN=64, the 31 CSR storage owners behind 38 CSR names, main-memory bytes, the four-entry TLB with its FIFO replacement position, the physical-address/width/valid reservation, and the ACTIVE/WAITING hart state. CSR views carry no independent storage: sstatus/sie/sip share mstatus/mie/mip, cycle and time share mcycle, instret shares minstret, and fcsr composes fflags/frm. Virtual time, pending bits and stimecmp are already in those owners; no external timer/controller/device state is supplied. There is no instruction-cache, pending partial commit, PMP, H or V state in scope. Cold reset reconstructs each declared owner; an exact continuation must retain the current TLB replacement position, reservation and wait state as well as registers and memory. This is a state inventory, not a claim that snapshot/replay serialization is implemented; P4-SYSTEM.16 owns that implementation and its harness witnesses. A new extension or environment contract reopens the census.")))

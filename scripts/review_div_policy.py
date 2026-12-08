@@ -107,14 +107,18 @@ FEATURE_DISPOSITIONS = {
                "handler's CSRRS of mtval are the route that observes the address, not a claimed trap, CSR or "
                "protection behaviour (the fault's selection is REQ-D-FAULT-PRIORITY's, mtval's presence "
                "REQ-D-CSR-SET's, the read REQ-GC-CSR-ACCESS's) (P4-SYSTEM.14 a43a-2f, 2026-10-29)",
-    "OB-CSR-SET": "the privilege and CSR rule applies, and the case's properties cover it: legal and refused modes (s-reads-sstatus, "
-                  "s-reads-sscratch, u-reads-fflags; refused-csrrw-cause, refused-csrrs-cause, s-refused-cause, u-refused-cause), "
-                  "aliases (alias-sie-mie, csr-sip-alias, alias-sip-clear, alias-sstatus-mstatus, alias-fcsr, fs-dirty-sd) and "
+    "OB-CSR-SET-V5": "the privilege and CSR rule applies, and the case's properties cover it: legal and refused modes (s-reads-sstatus, "
+                  "s-reads-sscratch, u-reads-fflags; refused-csrrw-cause, refused-csrrs-cause, refused-mvendorid-cause, "
+                  "refused-marchid-cause, refused-mimpid-cause, refused-mconfigptr-cause, s-refused-cause, u-refused-cause), "
+                  "aliases (alias-sie-mie, csr-sip-alias, alias-sip-clear, alias-sstatus-mstatus, alias-fcsr, fs-dirty-sd), FIOM "
+                  "written and read back in menvcfg and in senvcfg, each its own register (fiom-menvcfg, fiom-senvcfg), and "
                   "preserved state read back after every refusal, so a forbidden write commits neither its destination nor its rd "
                   "(mhartid-kept, s-refused-mscratch-kept, u-refused-sscratch-kept, refused-csrrw-rd-kept, refused-csrrs-rd-kept, "
+                  "refused-mvendorid-rd-kept, refused-marchid-rd-kept, refused-mimpid-rd-kept, refused-mconfigptr-rd-kept, "
                   "s-refused-rd-kept, u-refused-rd-kept). The counter and floating-point rules stay with their own requirements: "
                   "each counter and fflags, frm and fcsr are witnessed as members of the set, not their scheduling or numerics "
-                  "(REQ-D-ZICNTR; the F and D cases) (P4-SYSTEM.14 a43b-3g, 2026-11-04)",
+                  "(REQ-D-ZICNTR; the F and D cases) (P4-SYSTEM.14 a43b-3g, 2026-11-04; the pinned minimum of 38, P4-SYSTEM.23 b1, "
+                  "2026-12-07)",
     "OB-ZICNTR": "the counter rule and the privilege and CSR rule apply, and the case's properties cover them. The counter rule: the schedule "
                  "is the step boundary itself, a guest count and never host time, and each value is recorded at its declared boundary (m-reads-cycle, "
                  "m-reads-time, m-reads-instret, m-reads-mcycle, m-reads-minstret, instret-progress, cycle-progress); the suppression "

@@ -40,7 +40,8 @@ UNIT = ROOT / "profiles/rv64gc-lab-v0"
 ENGINE = ROOT / "target/debug/semulith"
 LOCK = ROOT / "target/tmp/csr-author-engine.lock"
 CSRS = ("medeleg mideleg mtvec stvec mepc sepc mcause scause mtval stval mscratch sscratch mie sie mip sip "
-        "mcounteren scounteren menvcfg stimecmp fflags frm fcsr").split()
+        "mcounteren scounteren menvcfg senvcfg stimecmp fflags frm fcsr "
+        "mvendorid marchid mimpid mconfigptr").split()  # P4-SYSTEM.23: senvcfg and the four read-only-zero registers
 FP = {"fflags", "frm", "fcsr"}
 SENTINEL = 0x5A5
 
@@ -84,10 +85,12 @@ def cases() -> list[tuple[str, tuple[int, ...]]]:
     return out
 
 
-# The reserved family: CSRs outside the state table (the measured twelve) and SYSTEM words outside the encoding.
+# The reserved family: CSRs outside the state table (the measured twelve less senvcfg and mconfigptr, which joined the
+# state table at P4-SYSTEM.23 b1)
+# and SYSTEM words outside the encoding.
 RESERVED_CSRS = {"hstatus": 0x600, "hedeleg": 0x602, "hgatp": 0x680, "vsstatus": 0x200, "pmpcfg0": 0x3A0,
-                 "pmpaddr0": 0x3B0, "mcountinhibit": 0x320, "tselect": 0x7A0, "mseccfg": 0x747, "senvcfg": 0x10A,
-                 "mconfigptr": 0xF15, "unnamed-0x7c0": 0x7C0}
+                 "pmpaddr0": 0x3B0, "mcountinhibit": 0x320, "tselect": 0x7A0, "mseccfg": 0x747,
+                 "unnamed-0x7c0": 0x7C0}
 NAMED_WORDS = {"hfence.vvma": 0x22000073, "hfence.gvma": 0x62000073, "hlv.b": 0x60004073, "sinval.vma": 0x16000073,
                "sfence.w.inval": 0x18000073, "dret": 0x7B200073, "wrs.nto": 0x00D00073, "mnret": 0x70200073}
 # Bound at import, before any mutation: which words are reserved is the encoding's answer, never the mutated author's.

@@ -46,7 +46,7 @@ These published diagrams ground the constants; they do not prove the engine's
 execution behavior. The worked access, trap and return observations provide
 that finite check.
 
-The state definition owns M/S/U mode, 33 CSR names with 26 underlying storage
+The state definition owns M/S/U mode, 38 CSR names with 31 underlying storage
 owners, resets and field disciplines. Views share their owners. WPRI/WARL/WLRL
 and computed fields are explicit metadata; instruction accesses use the same
 permission and legalization machinery in every mode. The selected satp MODE

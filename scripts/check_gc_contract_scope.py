@@ -28,15 +28,16 @@ PROFILE_EXTENSIONS = {"M", "A", "F", "D", "C", "Zicntr", "Zicsr", "Zifencei", "S
 # Sstc/Svade are CSR/walk policy; the nine encoding fragments include system.
 FRAGMENTS = {"riscv/zicsr", "riscv/zicntr", "riscv/system", "riscv/a", "riscv/zifencei",
              "riscv/f", "riscv/d", "riscv/m", "riscv/c"}
-# D-CSR-SET's committed scope, sourced by RVP-CSR, RVI-F, RVI-ZICNTR and RVP-SSTC.
+# D-CSR-SET's scope, the pinned architecture's minimum of 38 since P4-SYSTEM.23 b1 (contract v5,
+# OB-CSR-SET-V5), sourced by RVP-CSR, RVP-MACHINE, RVP-SUPERVISOR, RVI-F, RVI-ZICNTR and RVP-SSTC.
 # These are independent expectations; comparing two equally shortened declarations
 # must not pass. CSR field behavior is evidenced by execution, not this scope check.
-CSR_NAMES = set("mhartid misa mstatus mtvec medeleg mideleg mie mip mscratch mepc mcause mtval "
-                "menvcfg mcounteren mcycle minstret sstatus stvec sscratch sepc scause stval "
-                "sie sip scounteren satp stimecmp cycle time instret fflags frm fcsr".split())
+CSR_NAMES = set("mvendorid marchid mimpid mhartid mconfigptr misa mstatus mtvec medeleg mideleg mie mip "
+                "mscratch mepc mcause mtval menvcfg mcounteren mcycle minstret sstatus stvec sscratch sepc "
+                "scause stval sie sip scounteren senvcfg satp stimecmp cycle time instret fflags frm fcsr".split())
 CSR_VIEWS = {"sstatus": "mstatus", "sie": "mie", "sip": "mip", "cycle": "mcycle",
              "time": "mcycle", "instret": "minstret", "fcsr": "fflags, frm"}
-STRUCTURED = {"EXT-CLOSURE", "PRIV-REVISION", "CSR-SET", "NO-PMP", "NO-H", "SCOPE-CENSUS",
+STRUCTURED = {"EXT-CLOSURE", "PRIV-REVISION", "CSR-SET-V5", "NO-PMP", "NO-H", "SCOPE-CENSUS",
               "ABI", "SBI", "RVWMO", "PRIV-INSNS", "GC-FP-QUALIFIED-V3", "GC-DEFINITION-V3"}
 # Rehashed from the public pinned v20260120 pages at P4-SYSTEM.13 b3. The check
 # binds the declaration to these identities; artifact-byte verification remains
@@ -141,7 +142,7 @@ def structured(key: str, data: dict) -> str | None:
                 return "PRIVILEGE-REVISION"
             if S.field(source, "sha256") != PRIVILEGE_PINS[ident]:
                 return "SOURCE-PIN"
-    elif key == "CSR-SET":
+    elif key == "CSR-SET-V5":
         selected = values(S.children(profile, "state")[0], "csrs")
         if (len(names) != len(CSR_NAMES) or set(names) != CSR_NAMES
                 or set(selected) != CSR_NAMES or len(selected) != len(CSR_NAMES)):
@@ -293,7 +294,7 @@ def structured_fixtures(key: str, original: dict) -> list[tuple[str, dict, str]]
                     named(d["sources"], "source", ident), "chapter_version", "1.12"))
         add("different valid pin", "SOURCE-PIN", lambda d: set_field(
             named(d["sources"], "source", "RVP-MACHINE"), "sha256", "0" * 64))
-    elif key == "CSR-SET":
+    elif key == "CSR-SET-V5":
         def shortened(d):
             state, p = d["state"], d["profile"]
             state.remove(named(state, "csr", "fcsr"))

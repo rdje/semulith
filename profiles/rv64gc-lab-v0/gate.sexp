@@ -45,8 +45,6 @@
   (statement "The M case: 33 instructions, 25 finite witnesses (the 13 M forms and the 12 Table 1 cells), a wrong-quotient control observed diverging at step 12. Its measured record and matched-gpr-v1 verification graph are read from evidence/rv64gc-m-forms-v8/: baseline, byte-identical repeat, every input and observation pinned. Evidence only while CR-GC-M-6 (REQ-GC-M) is current (P4-SYSTEM.14 a49-3). Finite evidence, not proof."))
 (evidence (axis G-TRACE) (kind experiment) (experiment "rv64gc-xlen-forms-v5")
   (statement "The XLEN case, the first for a state requirement: 25 instructions, 17 finite witnesses, a control expecting the address truncated to 32 bits observed diverging at step 24. Its measured record and matched-gpr-v1 verification graph are read from evidence/rv64gc-xlen-forms-v5/: baseline, byte-identical repeat, every input and observation pinned. Evidence only while CR-D-XLEN-5 (REQ-D-XLEN) is current (P4-SYSTEM.14 a49-3). Finite evidence, not proof."))
-(evidence (axis G-TRACE) (kind experiment) (experiment "rv64gc-csr-set-v4")
-  (statement "The CSR-SET case, the first implementation-defined one and on its own reference configuration: 157 steps, 53 finite witnesses, a control expecting a refused write committed observed diverging at step 130. Its measured record and matched-gpr-v1 verification graph are read from evidence/rv64gc-csr-set-v4/: baseline, byte-identical repeat, every input and observation pinned. Evidence only while CR-D-CSR-SET-4 (REQ-D-CSR-SET) is current (P4-SYSTEM.14 a49-3). Finite evidence, not proof."))
 (evidence (axis G-TRACE) (kind experiment) (experiment "rv64gc-zicntr-v4")
   (statement "The ZICNTR case, on the same configuration: 292 steps, 44 finite witnesses, a control expecting a refused read to have committed observed diverging at step 109. Its measured record and matched-gpr-v1 verification graph are read from evidence/rv64gc-zicntr-v4/: baseline, byte-identical repeat, every input and observation pinned. Evidence only while CR-D-ZICNTR-4 (REQ-D-ZICNTR) is current (P4-SYSTEM.14 a49-3). Finite evidence, not proof."))
 (evidence (axis G-TRACE) (kind experiment) (experiment "rv64gc-sstc-v3")
@@ -190,4 +188,10 @@
 ;; P4-SYSTEM.23 (decision_the-csr-set-meets-its-pinned-minimum.md): the profile's CSR set is below its pinned architecture's
 ;; minimum, so the requirement it is credited against states less than the architecture requires.
 (open (axis G-OBLIGATIONS) (owner "P4-SYSTEM.23")
-  (statement "REQ-D-CSR-SET's committed set of 33 omits mvendorid, marchid, mimpid, mconfigptr and senvcfg, which the pinned privileged chapters require, and holds menvcfg.FIOM at zero where they require it writable (decision_the-csr-set-meets-its-pinned-minimum.md)."))
+  (statement "42 requirements read planned: their credits were retired at P4-SYSTEM.23 b1, when the CSR set grew to its pinned minimum of 38 (contract version 5), because every case pins state.sexp. Slices c to e declare, capture and re-issue them; the four with nothing to run stand implemented (decision_the-csr-set-meets-its-pinned-minimum.md)."))
+(open (axis G-STATE) (owner "P4-SYSTEM.23")
+  (statement "The four state requirements read planned: their credits were retired with the 38 others at P4-SYSTEM.23 b1. Slice e re-issues them after c declares and d captures their cases again."))
+(open (axis G-PORTABILITY) (owner "P4-SYSTEM.23")
+  (statement "The three portability records cover crates/semulith-core/src and the generated guest table by digest, and P4-SYSTEM.23 b1 moved both: the state module grew to 38 CSRs and the CSR-SET guest to 213 steps. Slice f measures the native x86-64 and AArch64 runs and the Miri plan again on the grown set."))
+(open (axis G-TRACE) (owner "P4-SYSTEM.23")
+  (statement "No matched case is credited while P4-SYSTEM.23 moves the CSR set: b1 declared the CSR-SET successor rv64gc-csr-set-v5 and its predecessor left with its G-TRACE row; slice c declares the other 41 again under new ids, d captures all 42 once, and e re-issues their credits and restores the row under the successor."))

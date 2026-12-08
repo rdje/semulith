@@ -156,13 +156,16 @@ fn every_check_bound_through_the_scope_slice_is_realized() {
     // v3 restated four guarantees for their requirements: each check moved to its successor with its
     // evidence (P4-SYSTEM.14 a43e-2), so the four superseded records declare what nothing runs any more.
     // v4 superseded two assumptions for device regions and the atomic read the same way (P4-SYSTEM.20 e).
-    const RESTATED: [&str; 6] = [
+    // v5 superseded the CSR set and the reset assumption for the pinned minimum of 38 (P4-SYSTEM.23 b1).
+    const RESTATED: [&str; 8] = [
         "OB-GC-FP-QUALIFIED-V2",
         "OB-GC-DEFINITION-V2",
         "OB-GC-ECALL-EBREAK-V1",
         "OB-GC-PRIV-INSNS-V1",
         "OB-GC-ENV-DATA-ACCESS",
         "OB-GC-ENV-EVENT-DELIVERY",
+        "OB-CSR-SET",
+        "OB-GC-ENV-RESET",
     ];
     let declared = declared_checks(|l| {
         if RESTATED
@@ -202,7 +205,6 @@ fn every_check_bound_through_the_scope_slice_is_realized() {
             || l.starts_with("(obligation (id \"OB-GC-CSR-ACCESS\")")
             || l.starts_with("(obligation (id \"OB-GC-F\")")
             || l.starts_with("(obligation (id \"OB-GC-D\")")
-            || l.starts_with("(obligation (id \"OB-CSR-SET\")")
             || l.starts_with("(obligation (id \"OB-NO-PMP\")")
             || l.starts_with("(obligation (id \"OB-NO-H\")")
             || l.starts_with("(obligation (id \"OB-SCOPE-CENSUS\")")

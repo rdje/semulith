@@ -56,8 +56,15 @@ So `D-CSR-SET`'s "committed minimum of 33" is below the minimum its own pinned a
 
 ## What this does not settle
 
-- Whether OB-CSR-SET needs a new contract version, and what happens to the CSR-SET case and its credit. `.23`'s slices measure that first.
 - Whether `mcountinhibit` should join the set because Linux uses it. The architecture leaves it optional; a later boot leaf can make that call with a reason.
+
+## Addendum: settled at `.23` b1 (2026-12-07, `SEMULITH-P4-0438`)
+
+The open question above is settled. **The contract needs a new version.** OB-CSR-SET's statement names the 33, and OB-GC-ENV-RESET counts 26 storage owners; both are members of frozen versions. Contract version 5 supersedes them with OB-CSR-SET-V5 (the 38) and OB-GC-ENV-RESET-V5 (31 owners), and REQ-D-CSR-SET names the successor: RECORD-SCHEMA's rule 16 refuses a requirement that names a superseded obligation (`decision_requirements-bound-to-the-effective-contract.md`).
+
+**The CSR-SET case moves in the same commit.** Once v5 is in effect, REQUIREMENT-STATUS reported `case rv64gc-csr-set-v4 binds OB-CSR-SET to REQ-D-CSR-SET, which does not name it`, 53 times, so the case could not stay until slice c. Retiring it with no successor would have left the review tools and probes with no CSR-SET fixture. b1 therefore grows `csr-set.s` to the 38. The additions are the five reads, FIOM written and read back in `menvcfg` and `senvcfg`, and a refused `csrrw` on each read-only identity register: 213 steps and 68 properties, 15 of them new. The program is judged by the spec-side author and by the pinned Sail (`AGREE 213 declared steps`) before it is declared. b1 declares `rv64gc-csr-set-v5` on contract v5, and `rv64gc-csr-set-v4` leaves, listed on `retired-cases.md` from `de59798e`, the last commit that tracked its whole capture. Three of the predecessor's statements said "its reset value" for a CSR the program had already written (`mtvec`, `mstatus`, `sstatus`), and the successor says what each reads.
+
+**Its credit is retired with the other 41.** Every case pins the state table, so the change lapsed all 42 case-backed credits. They are removed and their requirements read planned, as `P4-SYSTEM.20` slice a did. Slices c to e declare the other 41 again, capture all 42 once and re-issue the credits.
 
 ## How to apply
 

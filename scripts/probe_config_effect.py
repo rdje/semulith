@@ -27,14 +27,15 @@ import check_sexp_schema as K
 import measure_config_effect as M
 
 ROOT = Path(__file__).resolve().parent.parent
-CASE = "rv64gc-csr-set-v4"
+CASE = "rv64gc-csr-set-v5"
 CASE_DIR = ROOT / "evidence" / CASE
 REGENERATE = "python3 -B scripts/case_outcome.py --regenerate"
 STEP, REGISTER, OBSERVED, EXPECTED = 34, "x20", [], 34
 # Every retained effect and the first difference it must show: case, step, register, observed, expected. Version 1's window
 # (P4-SYSTEM.20) measured all twelve again under the successors' names at f2, each trace byte-identical to its predecessor's.
-RETAINED = ((CASE, STEP, REGISTER, OBSERVED, EXPECTED),
-            ("rv64gc-zicntr-v4", 6, "x5", [], 6),
+# P4-SYSTEM.23 b1 retired rv64gc-csr-set-v4 with its effect; its successor (CASE, declared, uncaptured) is the stand-in's
+# fixture, and its own effect, (CASE, STEP, REGISTER, OBSERVED, EXPECTED), rejoins when slice d measures it.
+RETAINED = (("rv64gc-zicntr-v4", 6, "x5", [], 6),
             ("rv64gc-sstc-v3", 8, "x5", [], 8),
             ("rv64gc-svade-v2", 93, "x22", [], 13),
             ("rv64gc-atomic-misalign-v2", 24, "x30", [("x30", 4)], 5),
@@ -153,7 +154,7 @@ class EffectTests(unittest.TestCase):
         binary = self.binary()
         code, detail = M.measure(self.root, CASE, binary)
         self.assertEqual(code, 0, detail)
-        self.assertIn("step 130", detail)
+        self.assertIn("step 186", detail)  # the control's step in the 38-CSR program (P4-SYSTEM.23 b1)
         record, trace = M.effect_paths(self.root, CASE)
         self.assertEqual(trace.read_bytes(), self.trace.read_bytes())
         constructs, operators = K.load_schema(ROOT / "schema" / "config-effect.sexp")
@@ -177,7 +178,7 @@ class EffectTests(unittest.TestCase):
         M.measure(self.root, CASE, self.binary())
         self.assertEqual(self.seen.read_bytes(), M.profile_config(self.root))
         self.assertNotEqual(self.seen.read_bytes(), (CASE_DIR / "reference-config.json").read_bytes())
-        self.assertIn(f"--inst-limit 157", self.ran.read_text())
+        self.assertIn(f"--inst-limit 213", self.ran.read_text())
 
     def declare(self, switches):
         (self.root / M.Prep.alternative_path(CASE)).write_text(f'(alternative (case_id "{CASE}") (reason "Selects otherwise."){switches})\n')

@@ -144,7 +144,7 @@ class Hart:
                     "mstatus": 0xA00000000, "medeleg": 0, "satp": 0, "sepc": 0, "scause": 0,
                     "stval": 0, "sscratch": 0, "mcounteren": 0, "scounteren": 0,
                     "mie": 0, "mip": 0, "mideleg": 0, "stimecmp": 0,
-                    "fflags": 0, "frm": 0, "misa": MISA, "menvcfg": 0}   # fcsr is a composed VIEW
+                    "fflags": 0, "frm": 0, "misa": MISA, "menvcfg": 0, "senvcfg": 0}   # fcsr is a composed VIEW
         self.time = 0            # the declared virtual-time domain (one tick per step)
         self.instret = 0         # the GENUINE retirement count (never for a trapped,
                                  # delivered or halted step — the engine's !frame.trapped)
@@ -628,7 +628,10 @@ def csr_write_value(h, name, v):
         # Only CY/TM/IR are implemented; HPM is read-only zero, high WPRI retains.
         h.csr[name] = (old & ~0xffffffff) | (v & 7)
     elif name == "menvcfg":
-        h.csr[name] = (old & ~(1 << 63)) | (v & (1 << 63))  # STCE; other bits WPRI
+        keep = (1 << 63) | 1                                # STCE and FIOM (P4-SYSTEM.23); other bits WPRI
+        h.csr[name] = (old & ~keep) | (v & keep)
+    elif name == "senvcfg":
+        h.csr[name] = (old & ~1) | (v & 1)                  # FIOM (P4-SYSTEM.23); other bits WPRI
     elif name == "mstatus":
         new = (old & ~MSTATUS_W) | (v & MSTATUS_W)
         if (v >> 11) & 0b11 == 2:                       # MPP OneOf(0,1,3): keep the old field
@@ -1303,7 +1306,9 @@ def execute(h: Hart, word: int, *, length=4, raw=None) -> tuple[int, dict]:
                 0x306: "mcounteren", 0x106: "scounteren", 0x30A: "menvcfg",
                 0xC00: "cycle", 0xC01: "time", 0xC02: "instret",
                 0xB00: "mcycle", 0xB02: "minstret",
-                0x001: "fflags", 0x002: "frm", 0x003: "fcsr", 0xF14: "mhartid"}.get(csr)
+                0x001: "fflags", 0x002: "frm", 0x003: "fcsr", 0xF14: "mhartid",
+                0xF11: "mvendorid", 0xF12: "marchid", 0xF13: "mimpid", 0xF15: "mconfigptr",
+                0x10A: "senvcfg"}.get(csr)
         if f3 in (1, 2, 3, 5, 6, 7):  # csrrw / csrrs / csrrc and the immediate forms (P4-SYSTEM.8 a)
             if name is None:
                 if csr not in declared_csrs(h.state or default_state()):

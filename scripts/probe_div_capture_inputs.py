@@ -41,11 +41,11 @@ FAMILY_FILES = 1101  # fifty cases of 22 slots each and the index: the tenth re-
 # Git tracks two slots a case, which the routes registry bounds (decision_evidence-family-two-cases.md, its last addendum)
 FAMILY_BYTES = 660 * 1024 * 1024  # fifty cases at most 691,408,896 B with the index
 # The three cases the per-case controls read for their own reference configuration (P4-SYSTEM.14 a49-1).
-CSR_SET, ZICNTR, SSTC = "rv64gc-csr-set-v4", "rv64gc-zicntr-v4", "rv64gc-sstc-v3"
+CSR_SET, ZICNTR, SSTC = "rv64gc-csr-set-v5", "rv64gc-zicntr-v4", "rv64gc-sstc-v3"
 # Batch II-b, the defined remainder (P4-SYSTEM.14 a48-1).
 BATCH_II_B = ("rv64gc-atomics-v2", "rv64gc-c-forms-v2", "rv64gc-f-forms-v2", "rv64gc-d-forms-v2")
 # The window that carries fetch faults re-issued the 19 credited cases under new ids (P4-SYSTEM.14 a49-1); each has its successor now.
-RENEWED = ("rv64gc-m-forms-v8", "rv64gc-xlen-forms-v5", "rv64gc-csr-set-v4", "rv64gc-zicntr-v4", "rv64gc-sstc-v3", "rv64gc-alu-imm-v3", "rv64gc-alu-reg-v3", "rv64gc-lui-auipc-v3", "rv64gc-jalr-lsb-v3", "rv64gc-no-delay-slots-v3", "rv64gc-shamt-v3", "rv64gc-wsuffix-v3", "rv64gc-load-ext-v3", "rv64gc-load-x0-v3", "rv64gc-ecall-ebreak-v3", "rv64gc-csr-access-v3", "rv64gc-counters-v3", "rv64gc-fencei-v3", "rv64gc-ialign-16-v3")
+RENEWED = ("rv64gc-m-forms-v8", "rv64gc-xlen-forms-v5", "rv64gc-csr-set-v5", "rv64gc-zicntr-v4", "rv64gc-sstc-v3", "rv64gc-alu-imm-v3", "rv64gc-alu-reg-v3", "rv64gc-lui-auipc-v3", "rv64gc-jalr-lsb-v3", "rv64gc-no-delay-slots-v3", "rv64gc-shamt-v3", "rv64gc-wsuffix-v3", "rv64gc-load-ext-v3", "rv64gc-load-x0-v3", "rv64gc-ecall-ebreak-v3", "rv64gc-csr-access-v3", "rv64gc-counters-v3", "rv64gc-fencei-v3", "rv64gc-ialign-16-v3")
 # The seven with a real switch (P4-SYSTEM.14 a50-2).
 SWITCHES = ("rv64gc-svade-v2", "rv64gc-atomic-misalign-v2", "rv64gc-fault-priority-v2", "rv64gc-priv-modes-v2", "rv64gc-sv39-v2", "rv64gc-reservation-v2", "rv64gc-sc-deterministic-v2")
 # The six `defined` of the last 17 (P4-SYSTEM.14 a51-1).
@@ -100,15 +100,15 @@ PREPARED["rv64gc-xlen-forms-v5"] = {
     "control.expected.sexp": ("expectation", 6100,
         "010b17f6a1b7bca1633c65d44a5b3c8f1ad8a9fb7d36cd1caa5e778507603510"),
 }
-PREPARED["rv64gc-csr-set-v4"] = {
-    "guest.elf": ("guest-image", 4856,
-        "a07daaefb204f47559c60adf8f2942515b6c56e8fdb757aad786c26042d1c7d4"),
+PREPARED["rv64gc-csr-set-v5"] = {  # the 38-CSR program (P4-SYSTEM.23 b1)
+    "guest.elf": ("guest-image", 4968,
+        "16c68731e806997b01535477ed0cbeac131ee560490186aea17a87ee406255bc"),
     "reference-config.json": ("reference-config", 8808,
         "d0896b9a4fad56e1f2e019605786443b53dadc9868f7666115302c1852a08492"),
-    "baseline.expected.sexp": ("expectation", 34930,
-        "92b53fad0ae9903d2a3a8f41941d5c46ab32083183b556bb34d24ef3553cb212"),
-    "control.expected.sexp": ("expectation", 33688,
-        "a8fb15bdc41fc8cb4d7e0bf4d5650df00a6bedf41d5286e6ab116571e6a01825"),
+    "baseline.expected.sexp": ("expectation", 46757,
+        "854107a247204d38a90fa07a56f8a84a5fb0e5cdab624229bc0fb86c444e0c10"),
+    "control.expected.sexp": ("expectation", 45179,
+        "03da6f7daa376deb55c3690a8458c777519d53dde69661f878f20d010432a5d4"),
 }
 PREPARED["rv64gc-zicntr-v4"] = {
     "guest.elf": ("guest-image", 4960,
@@ -500,12 +500,12 @@ PREPARED["rv64gc-partial-progress-v2"] = {
     "control.expected.sexp": ("expectation", 30022,
         "1ee8f98ec2c7bd5a774030b3ee02dfed9b3af7fb429e53cf6f55661f367e4167"),
 }
-TOTALS = {P.CASE_ID: 23315, P.M_FORMS_CASE_ID: 27426, "rv64gc-m-forms-v8": 27486, "rv64gc-xlen-forms-v5": 24725, "rv64gc-csr-set-v4": 82282, "rv64gc-zicntr-v4": 112484, "rv64gc-sstc-v3": 119190, "rv64gc-alu-imm-v3": 21610, "rv64gc-alu-reg-v3": 20184, "rv64gc-lui-auipc-v3": 17629, "rv64gc-jalr-lsb-v3": 20367, "rv64gc-no-delay-slots-v3": 21389, "rv64gc-shamt-v3": 22599, "rv64gc-wsuffix-v3": 21095, "rv64gc-load-ext-v3": 25214, "rv64gc-load-x0-v3": 41461, "rv64gc-ecall-ebreak-v3": 56030, "rv64gc-csr-access-v3": 44385, "rv64gc-counters-v3": 42786, "rv64gc-fencei-v3": 20045, "rv64gc-ialign-16-v3": 17440, "rv64gc-atomics-v2": 103059, "rv64gc-c-forms-v2": 104476, "rv64gc-f-forms-v2": 135006, "rv64gc-d-forms-v2": 138884,
+TOTALS = {P.CASE_ID: 23315, P.M_FORMS_CASE_ID: 27426, "rv64gc-m-forms-v8": 27486, "rv64gc-xlen-forms-v5": 24725, "rv64gc-csr-set-v5": 105712, "rv64gc-zicntr-v4": 112484, "rv64gc-sstc-v3": 119190, "rv64gc-alu-imm-v3": 21610, "rv64gc-alu-reg-v3": 20184, "rv64gc-lui-auipc-v3": 17629, "rv64gc-jalr-lsb-v3": 20367, "rv64gc-no-delay-slots-v3": 21389, "rv64gc-shamt-v3": 22599, "rv64gc-wsuffix-v3": 21095, "rv64gc-load-ext-v3": 25214, "rv64gc-load-x0-v3": 41461, "rv64gc-ecall-ebreak-v3": 56030, "rv64gc-csr-access-v3": 44385, "rv64gc-counters-v3": 42786, "rv64gc-fencei-v3": 20045, "rv64gc-ialign-16-v3": 17440, "rv64gc-atomics-v2": 103059, "rv64gc-c-forms-v2": 104476, "rv64gc-f-forms-v2": 135006, "rv64gc-d-forms-v2": 138884,
           "rv64gc-svade-v2": 63836, "rv64gc-atomic-misalign-v2": 80918, "rv64gc-fault-priority-v2": 113311, "rv64gc-priv-modes-v2": 52351, "rv64gc-sv39-v2": 63745, "rv64gc-reservation-v2": 80197, "rv64gc-sc-deterministic-v2": 70740,
           "rv64gc-composition-v2": 28683, "rv64gc-ext-closure-v2": 35733, "rv64gc-priv-revision-v2": 25654, "rv64gc-rvwmo-v2": 25020, "rv64gc-priv-insns-v2": 22829, "rv64gc-priv-forms-v2": 134505,
           "rv64gc-no-h-v2": 20577, "rv64gc-no-pmp-v2": 27118,
           "rv64gc-endian-v2": 28957, "rv64gc-fence-v2": 29019, "rv64gc-walk-implicit-v2": 47437, "rv64gc-partial-progress-v2": 73930}
-BUDGETS = {P.CASE_ID: (27, 54), P.M_FORMS_CASE_ID: (33, 66), "rv64gc-m-forms-v8": (33, 66), "rv64gc-xlen-forms-v5": (25, 50), "rv64gc-csr-set-v4": (157, 314), "rv64gc-zicntr-v4": (292, 584), "rv64gc-sstc-v3": (315, 622), "rv64gc-alu-imm-v3": (19, 38), "rv64gc-alu-reg-v3": (18, 36), "rv64gc-lui-auipc-v3": (10, 20), "rv64gc-jalr-lsb-v3": (16, 32), "rv64gc-no-delay-slots-v3": (21, 42), "rv64gc-shamt-v3": (21, 42), "rv64gc-wsuffix-v3": (17, 34), "rv64gc-load-ext-v3": (32, 64), "rv64gc-load-x0-v3": (68, 136), "rv64gc-ecall-ebreak-v3": (116, 232), "rv64gc-csr-access-v3": (81, 162), "rv64gc-counters-v3": (84, 168), "rv64gc-fencei-v3": (18, 36), "rv64gc-ialign-16-v3": (11, 20), "rv64gc-atomics-v2": (246, 492), "rv64gc-c-forms-v2": (251, 424), "rv64gc-f-forms-v2": (338, 676), "rv64gc-d-forms-v2": (350, 700),
+BUDGETS = {P.CASE_ID: (27, 54), P.M_FORMS_CASE_ID: (33, 66), "rv64gc-m-forms-v8": (33, 66), "rv64gc-xlen-forms-v5": (25, 50), "rv64gc-csr-set-v5": (213, 426), "rv64gc-zicntr-v4": (292, 584), "rv64gc-sstc-v3": (315, 622), "rv64gc-alu-imm-v3": (19, 38), "rv64gc-alu-reg-v3": (18, 36), "rv64gc-lui-auipc-v3": (10, 20), "rv64gc-jalr-lsb-v3": (16, 32), "rv64gc-no-delay-slots-v3": (21, 42), "rv64gc-shamt-v3": (21, 42), "rv64gc-wsuffix-v3": (17, 34), "rv64gc-load-ext-v3": (32, 64), "rv64gc-load-x0-v3": (68, 136), "rv64gc-ecall-ebreak-v3": (116, 232), "rv64gc-csr-access-v3": (81, 162), "rv64gc-counters-v3": (84, 168), "rv64gc-fencei-v3": (18, 36), "rv64gc-ialign-16-v3": (11, 20), "rv64gc-atomics-v2": (246, 492), "rv64gc-c-forms-v2": (251, 424), "rv64gc-f-forms-v2": (338, 676), "rv64gc-d-forms-v2": (350, 700),
            "rv64gc-svade-v2": (137, 271), "rv64gc-atomic-misalign-v2": (180, 359), "rv64gc-fault-priority-v2": (271, 535), "rv64gc-priv-modes-v2": (109, 217), "rv64gc-sv39-v2": (135, 269), "rv64gc-reservation-v2": (190, 379), "rv64gc-sc-deterministic-v2": (159, 317),
            "rv64gc-composition-v2": (41, 80), "rv64gc-ext-closure-v2": (64, 123), "rv64gc-priv-revision-v2": (36, 71), "rv64gc-rvwmo-v2": (33, 65), "rv64gc-priv-insns-v2": (30, 59), "rv64gc-priv-forms-v2": (345, 689),
            "rv64gc-no-h-v2": (21, 41), "rv64gc-no-pmp-v2": (40, 79),
@@ -894,8 +894,13 @@ class FamilyTests(unittest.TestCase):
         present = set(members)
         vouched = {path.removeprefix("evidence/") for case_id in CASES for path in recorded_replays(case_id)
                    if path.startswith(prefix(case_id) + "/")}
-        self.assertEqual(present | vouched, set(limits))
-        self.assertEqual(len(limits), 1 + 44 * 23)
+        # P4-SYSTEM.23 b1 declared the CSR-SET successor: until slice d captures it, its 15 capture slots (three runs' trace,
+        # streams and receipt, the two results and the outcome record) are absent and no outcome vouches for them.
+        uncaptured = {f"{CSR_SET}/{run}.{kind}" for run in ("baseline", "repeat", "control")
+                      for kind in ("trace", "stdout", "stderr", "receipt.sexp")}
+        uncaptured |= {f"{CSR_SET}/{name}" for name in ("measured-experiment.sexp", "verification.json", "outcome.sexp")}
+        self.assertEqual(present | vouched, set(limits) - uncaptured)
+        self.assertEqual((len(limits), len(uncaptured), len(present | vouched)), (1 + 44 * 23, 15, 1 + 43 * 23 + 8))
         self.assertEqual(set(P.reviewed_case_ids()), set(CASES))
 
     def test_every_retired_case_reads_back_from_history(self):
@@ -907,17 +912,20 @@ class FamilyTests(unittest.TestCase):
             self.skipTest("no full history to read back from")
         page = (ROOT / "docs/models/rv64gc-lab-v0/src/retired-cases.md").read_text()
         cases = re.findall(r"^\| `(rv64gc-[a-z0-9-]+)` \| `REQ-[A-Z0-9-]+` \| `(rv64gc-[a-z0-9-]+)` \| ([0-9,]+) \| `([0-9a-f]{8})` \| `([0-9a-f]{40})` \| `([0-9a-f]{64})` \|$", page, re.M)
-        self.assertEqual(len(cases), 67)
+        self.assertEqual(len(cases), 68)
         for case, holder, size, commit, tree, measured in cases:
             with self.subTest(case=case):
                 self.assertFalse((ROOT / "evidence" / case).exists())
                 self.assertTrue((ROOT / "evidence" / holder / "case.sexp").is_file())
                 self.assertEqual(git("rev-parse", f"{commit}:evidence/{case}").decode().strip(), tree)
                 listing = git("ls-tree", "-r", "-l", tree).decode().splitlines()
-                self.assertEqual((len(listing), sum(int(line.split()[3]) for line in listing)), (22, int(size.replace(",", ""))))
+                # 22 slots, and the outcome record where the last commit that tracked the capture held one (P4-SYSTEM.23 b1)
+                names = [line.split("\t")[1] for line in listing]
+                self.assertEqual((len(listing) - names.count("outcome.sexp"), sum(int(line.split()[3]) for line in listing)),
+                                 (22, int(size.replace(",", ""))))
                 self.assertEqual(hashlib.sha256(git("show", f"{commit}:evidence/{case}/measured-experiment.sexp")).hexdigest(), measured)
         files = re.findall(r"^\| `(profiles/[^`]+)` \| ([0-9,]+) \| `([0-9a-f]{8})` \| `([0-9a-f]{64})` \|$", page, re.M)
-        self.assertEqual(len(files), 59)
+        self.assertEqual(len(files), 62)
         for path, size, commit, digest in files:
             with self.subTest(path=path):
                 self.assertFalse((ROOT / path).exists())

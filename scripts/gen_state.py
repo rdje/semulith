@@ -361,7 +361,7 @@ def emit(doc: dict, named: list[dict], regs: list[dict], census: dict,
 
 # ---------------------------------------------------------------------------------------
 # rv64gc-lab-v0 (P4-SYSTEM.2 slice c1): the privileged-state branch — same integer file,
-# plus the current privilege mode and the 33 CSRs with their field tables.
+# plus the current privilege mode and the CSRs of D-CSR-SET with their field tables.
 # ---------------------------------------------------------------------------------------
 MODE_CODES = {"u": 0, "s": 1, "m": 3}
 
@@ -548,7 +548,7 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
     a("//!")
     a("//! Architectural state of `rv64gc-lab-v0`: 32 × 64-bit integer registers (x0")
     a("//! hardwired), the program counter, the current privilege mode, the 32 × 64-bit")
-    a("//! floating-point file (FLEN=64 — P4-SYSTEM.7 slice b), and the 33 CSRs of")
+    a(f"//! floating-point file (FLEN=64 — P4-SYSTEM.7 slice b), and the {len(csrs)} CSRs of")
     a("//! D-CSR-SET with their per-field WPRI/WARL/WLRL tables as DATA — legalization is")
     a("//! applied by the engine at lowering (P4-SYSTEM.2 slices c2/d), never by hand here.")
     a("")

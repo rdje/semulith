@@ -59,9 +59,8 @@ RETAINED_CAPTURES = {
     "rv64gc-xlen-forms-v5": RetainedCapture(
         "8a50b9c566be47bd697e1969fa53ebf76d2d981b", "5c3d6737c7a73e0d90eac498c6b9e46cf6b0c990",
         "440c4d698f53597e2ca5220254841043767a497a2a5a6747ce21c10bc017dac9", 14980),
-    "rv64gc-csr-set-v4": RetainedCapture(
-        "8a50b9c566be47bd697e1969fa53ebf76d2d981b", "5c3d6737c7a73e0d90eac498c6b9e46cf6b0c990",
-        "dc628b5fa0c8db6a7833c6cf39fba1f1b6633f01c5554b3c3129251a5541d71d", 27347),
+    # rv64gc-csr-set-v4 left at P4-SYSTEM.23 b1 (contract v5 superseded its obligation), listed on retired-cases.md; its
+    # successor rv64gc-csr-set-v5 gains a row once captured (P4-SYSTEM.23 d).
     "rv64gc-zicntr-v4": RetainedCapture(
         "8a50b9c566be47bd697e1969fa53ebf76d2d981b", "5c3d6737c7a73e0d90eac498c6b9e46cf6b0c990",
         "b9cc6cfed9391c71bdb5939a18f7482eef90a789cc7493abbd9ee454e28bfe55", 24163),

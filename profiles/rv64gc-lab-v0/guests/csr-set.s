@@ -1,5 +1,5 @@
 auipc x1, 0                  #: the handler's base: this instruction's own address. | RVI-RV32I §1.1.4
-addi x1, x1, 516             #: the handler sits right after the main body. | RVI-RV32I §1.1.4
+addi x1, x1, 628             #: the handler sits right after the main body. | RVI-RV32I §1.1.4
 csrrw x0, mtvec, x1          #: direct-mode mtvec = the handler; no GPR written. | RVP-MACHINE §2.1.1.7
 lui x31, 0x2                 #: bit 13: mstatus.FS = Initial, so the FP CSRs are accessible. | RVP-MACHINE §2.1.1.6.7
 csrrs x0, mstatus, x31       #: set FS; no GPR written. | RVI-ZICSR §5.1.1
@@ -69,6 +69,22 @@ addi x14, x0, -1             #: a sentinel the read of frm must replace (a reset
 csrrs x14, frm, x0           #: frm is implemented: its value replaces the sentinel; rs1 = x0 writes nothing. | RVI-ZICSR §5.1.1; RVP-CSR §1.1.1; RVI-F §20.1.2
 addi x15, x0, -1             #: a sentinel the read of fcsr must replace (a reset value of 0 is then an observed change). | RVI-RV32I §1.1.4
 csrrs x15, fcsr, x0          #: fcsr is implemented: its value replaces the sentinel; rs1 = x0 writes nothing. | RVI-ZICSR §5.1.1; RVP-CSR §1.1.1; RVI-F §20.1.2
+addi x16, x0, -1             #: a sentinel the read of mvendorid must replace (the set grew to 38 at P4-SYSTEM.23). | RVI-RV32I §1.1.4
+csrrs x16, mvendorid, x0     #: mvendorid is implemented and reads 0, the laboratory's value for a non-commercial implementation: the value replaces the sentinel; rs1 = x0 writes nothing. | RVI-ZICSR §5.1.1; RVP-CSR §1.1.1; RVP-MACHINE §2.1.1.2
+addi x17, x0, -1             #: a sentinel the read of marchid must replace (the set grew to 38 at P4-SYSTEM.23). | RVI-RV32I §1.1.4
+csrrs x17, marchid, x0       #: marchid is implemented and reads 0, the value of a field that is not implemented: the value replaces the sentinel; rs1 = x0 writes nothing. | RVI-ZICSR §5.1.1; RVP-CSR §1.1.1; RVP-MACHINE §2.1.1.3
+addi x18, x0, -1             #: a sentinel the read of mimpid must replace (the set grew to 38 at P4-SYSTEM.23). | RVI-RV32I §1.1.4
+csrrs x18, mimpid, x0        #: mimpid is implemented and reads 0, the value of a field that is not implemented: the value replaces the sentinel; rs1 = x0 writes nothing. | RVI-ZICSR §5.1.1; RVP-CSR §1.1.1; RVP-MACHINE §2.1.1.4
+addi x19, x0, -1             #: a sentinel the read of mconfigptr must replace (the set grew to 38 at P4-SYSTEM.23). | RVI-RV32I §1.1.4
+csrrs x19, mconfigptr, x0    #: mconfigptr is implemented and reads 0, no configuration data structure exists: the value replaces the sentinel; rs1 = x0 writes nothing. | RVI-ZICSR §5.1.1; RVP-CSR §1.1.1; RVP-MACHINE §2.1.1.17
+csrrsi x0, menvcfg, 1        #: menvcfg.FIOM <- 1: on a hart with S-mode the bit is writable, not read-only zero. | RVI-ZICSR §5.1.1; RVP-MACHINE §2.1.1.18
+addi x20, x0, -1             #: sentinel. | RVI-RV32I §1.1.4
+csrrs x20, menvcfg, x0       #: menvcfg reads its FIOM back, 1, above a reset value of 0: the write held. | RVI-ZICSR §5.1.1; RVP-MACHINE §2.1.1.18
+addi x21, x0, -1             #: a sentinel the read of senvcfg must replace. | RVI-RV32I §1.1.4
+csrrs x21, senvcfg, x0       #: senvcfg is implemented and reads its reset value, 0: its own register, which menvcfg's FIOM did not reach. | RVI-ZICSR §5.1.1; RVP-CSR §1.1.1; RVP-SUPERVISOR §11.1.1.10
+csrrsi x0, senvcfg, 1        #: senvcfg.FIOM <- 1, written in M (a CSR is accessible at all higher levels). | RVP-CSR §1.1.1; RVP-SUPERVISOR §11.1.1.10
+addi x22, x0, -1             #: sentinel. | RVI-RV32I §1.1.4
+csrrs x22, senvcfg, x0       #: senvcfg reads its FIOM back, 1: the bit is writable. | RVI-ZICSR §5.1.1; RVP-SUPERVISOR §11.1.1.10
 csrrsi x0, mideleg, 2        #: delegate the supervisor software interrupt so sie's and sip's SSI bits are visible (undelegated bits read as zero). | RVP-MACHINE §2.1.1.8
 csrrsi x0, sie, 2            #: write mie.SSIE THROUGH the sie view. | RVP-SUPERVISOR §11.1.1.3
 addi x11, x0, -1             #: sentinel. | RVI-RV32I §1.1.4
@@ -98,6 +114,18 @@ csrrs x5, mhartid, x6        #: CSRRS with rs1 != x0 is a write attempt too: ill
 addi x16, x5, 1              #: x5 still holds its sentinel: 7 + 1 = 8, so the refused CSRRS committed nothing either. | RVP-CSR §1.1.1 (boundary: a read-only CSR refuses CSRRS with rs1 != x0)
 addi x17, x0, -1             #: sentinel. | RVI-RV32I §1.1.4
 csrrs x17, mhartid, x0       #: mhartid kept its value, 0, through both attempts, and CSRRS with rs1 = x0 is legal on it. | RVI-ZICSR §5.1.1; RVP-CSR §1.1.1; RVP-MACHINE §2.1.1.5 (boundary: a read-only CSR reads with rs1 = x0)
+addi x30, x0, -1             #: re-arm the cause sentinel. | RVI-RV32I §1.1.4
+csrrw x5, mvendorid, x6      #: CSRRW always writes, and mvendorid is read-only (csr[11:10] = 11): illegal-instruction, rd untouched. | RVI-ZICSR §5.1.1; RVP-CSR §1.1.1; RVP-MACHINE §2.1.1.2
+addi x16, x5, 2              #: x5 still holds its sentinel: 7 + 2 = 9, so the refused write to mvendorid committed nothing. | RVP-CSR §1.1.1 (boundary: a read-only identity CSR refuses CSRRW)
+addi x30, x0, -1             #: re-arm the cause sentinel. | RVI-RV32I §1.1.4
+csrrw x5, marchid, x6        #: CSRRW always writes, and marchid is read-only (csr[11:10] = 11): illegal-instruction, rd untouched. | RVI-ZICSR §5.1.1; RVP-CSR §1.1.1; RVP-MACHINE §2.1.1.3
+addi x16, x5, 3              #: x5 still holds its sentinel: 7 + 3 = 10, so the refused write to marchid committed nothing. | RVP-CSR §1.1.1 (boundary: a read-only identity CSR refuses CSRRW)
+addi x30, x0, -1             #: re-arm the cause sentinel. | RVI-RV32I §1.1.4
+csrrw x5, mimpid, x6         #: CSRRW always writes, and mimpid is read-only (csr[11:10] = 11): illegal-instruction, rd untouched. | RVI-ZICSR §5.1.1; RVP-CSR §1.1.1; RVP-MACHINE §2.1.1.4
+addi x16, x5, 4              #: x5 still holds its sentinel: 7 + 4 = 11, so the refused write to mimpid committed nothing. | RVP-CSR §1.1.1 (boundary: a read-only identity CSR refuses CSRRW)
+addi x30, x0, -1             #: re-arm the cause sentinel. | RVI-RV32I §1.1.4
+csrrw x5, mconfigptr, x6     #: CSRRW always writes, and mconfigptr is read-only (csr[11:10] = 11): illegal-instruction, rd untouched. | RVI-ZICSR §5.1.1; RVP-CSR §1.1.1; RVP-MACHINE §2.1.1.17
+addi x16, x5, 5              #: x5 still holds its sentinel: 7 + 5 = 12, so the refused write to mconfigptr committed nothing. | RVP-CSR §1.1.1 (boundary: a read-only identity CSR refuses CSRRW)
 csrrwi x0, mscratch, 5       #: mscratch <- 5, legal in M: the value S's refused write must not replace. | RVP-MACHINE §2.1.1.13
 csrrwi x0, sscratch, 3       #: sscratch <- 3, legal in M (a CSR is accessible at all higher levels): the value U's refused write must not replace. | RVP-CSR §1.1.1; RVP-SUPERVISOR §11.1.1.6
 addi x3, x0, 1               #: 1 … | RVI-RV32I §1.1.4

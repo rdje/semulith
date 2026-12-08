@@ -412,7 +412,7 @@ class MethodTests(unittest.TestCase):
         # cases, slice d's key in the prepared configuration. The groups below are their predecessors'.
         authenticated = {"rv64gc-m-forms-v8": (88, 1028858, 40438),
                          "rv64gc-xlen-forms-v5": (88, 1023844, 35646),
-                         "rv64gc-csr-set-v4": (88, 1153981, 141763),
+                         # rv64gc-csr-set-v4 left at P4-SYSTEM.23 b1; its successor's row joins once slice d captures it.
                          "rv64gc-zicntr-v4": (88, 1228967, 207186),
                          "rv64gc-sstc-v3": (88, 1238021, 216358),
                          "rv64gc-alu-imm-v3": (88, 1017716, 29555),

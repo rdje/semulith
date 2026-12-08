@@ -8164,7 +8164,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             ("claim-values", "3"),
             ("authority-node-bound", "1"),
             ("authority-depth-bound", "1"),
-            ("derived-status", "37"), // 37 while REQ-GC-M is implemented on the real tree; 2 during a lapse (a43b-2, a43e-1, P4-SYSTEM.20 a to f2)
+            ("derived-status", "2"), // 37 while REQ-GC-M is implemented on the real tree; 2 during a lapse (a43b-2, a43e-1, P4-SYSTEM.20 a to f2, P4-SYSTEM.23 b1 to e)
             ("derived-links", "1"),
             ("requirement-meaning", "6"),
             ("obligation-meaning", "4"),
@@ -8985,7 +8985,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         "GREEN the author keeps what the engine keeps, every CSR it writes, and traps what the profile leaves out",
         prober.probe(repo, argv.clone()),
         0,
-        "CSR-AUTHOR-ENGINE: 100 write cases over 23 CSRs and 146 reserved accesses, 0 differ",
+        "CSR-AUTHOR-ENGINE: 120 write cases over 28 CSRs and 144 reserved accesses, 0 differ",
     );
     let mut mutated = argv.clone();
     mutated.extend(["--mutation".to_owned(), "tvec-mode-bit0".to_owned()]);
@@ -8993,7 +8993,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         "RED the author's pre-b1 tvec rule is named",
         prober.probe(repo, mutated),
         1,
-        "CSR-AUTHOR-ENGINE: 100 write cases over 23 CSRs and 146 reserved accesses, 6 differ",
+        "CSR-AUTHOR-ENGINE: 120 write cases over 28 CSRs and 144 reserved accesses, 6 differ",
     );
     // P4-SYSTEM.20 slice b2: the author's pre-b2 refusal of what the profile leaves out, which every reserved case names.
     let mut mutated = argv.clone();
@@ -9002,7 +9002,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         "RED the author's pre-b2 refusal of a reserved access is named",
         prober.probe(repo, mutated),
         1,
-        "CSR-AUTHOR-ENGINE: 100 write cases over 23 CSRs and 146 reserved accesses, 146 differ",
+        "CSR-AUTHOR-ENGINE: 120 write cases over 28 CSRs and 144 reserved accesses, 144 differ",
     );
     // The prefetch's two sides name one file: a difference would cost every arm its record, silently (`XTASK.14`).
     let sample: Vec<String> = ["-B", "scripts/probe x.py", "--mutation", "a,b%c"]

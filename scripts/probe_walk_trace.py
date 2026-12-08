@@ -18,7 +18,7 @@ import unittest
 import measure_walk_trace as M
 
 ROOT = Path(__file__).resolve().parent.parent
-CASE = "rv64gc-csr-set-v4"
+CASE = "rv64gc-csr-set-v5"
 CASE_DIR = ROOT / "evidence" / CASE
 MUTATIONS = {
     "no-walk": ('    if not steps:\n        return False, "the reference\'s trace shows no walk"\n', "    if not steps:\n        return True, \"\"\n"),
