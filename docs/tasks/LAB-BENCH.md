@@ -145,12 +145,29 @@ the CLI demo (`semulith demo`) and the browser bench (`bench/index.html` over th
   its `ecall` to M, reviewed and re-pinned; `svade-v3` now shows its four page faults handled in S, each followed by an
   `sret`. Release run of `svade-v3` for 2,000,000 steps, five each: medians 3.835 s before and 3.89 s after, the ranges
   overlapping (3.79-4.05, 3.86-4.14). Next: slice c, the summary and the timeline export.
+  Slice c (`2026-12-09`, `SEMULITH-LB-0006`; on clean 9012569b; evidence target/lab-bench/lb0006): the stream read
+  back. `semulith-verify::events::summary` reads a `semulith-events-v1` stream (refusing anything else by its line) and
+  gives two views: `summary`, who talked to whom (`from -> to: kind`, the count, the first and last step), the steps
+  each mode retired and the hart's own events with their causes named as the privileged specification names them;
+  and `chrome_trace`, the Chrome Trace Event Format written by hand (a track for the hart's mode, one for its own
+  events, one per participant the header names; a step one microsecond), which Perfetto and `chrome://tracing` open
+  with nothing fetched. `semulith events summary|chrome-trace FILE` prints them. **Measured:** `sv39-straddle`'s
+  summary reviewed and pinned; three guests' traces parse, put every event on a named track, and their mode slices
+  cover every retired step once; the CLI prints the library's summary byte for byte. `svade-v3` reads at a glance: 271
+  parcel fetches, 9 stores, 6 loads and 17 walk reads to `memory`, 77 steps in M and 60 in S, an `mret` into S, then
+  four page faults handled in S, each with its `sret`. Next: slice d, the bench's runtime view.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `LAB-BENCH.2` | `active` | the user asked on `2026-12-09`; brief, slices a and b done (`SEMULITH-LB-0003` to `0005`: the event stream, the hart's own events); slice c next: the summary and the timeline export |
+| 1 | `LAB-BENCH.2` | `active` | the user asked on `2026-12-09`; brief, slices a to c done (`SEMULITH-LB-0003` to `0006`: the stream, the hart's events, the summary and timeline); slice d next: the bench's runtime view |
+
+## Acceptance Checklist (leaf LAB-BENCH.2 c)
+
+- [x] **ROOT CAUSE** — a recorded stream could only be read back by hand: at 9012569b `git show HEAD:crates/semulith-cli/src/main.rs | grep -c '"events" =>'` → 0; the counts slice a and b reported were computed by ad-hoc scripts.
+- [x] **ADDRESSED** — `cargo test -p semulith-verify --lib` → `314 passed; 0 failed` once the reviewed `sv39-straddle` summary was pinned (`target/lab-bench/lb0006/verify-test.out`, `summary-test.out`): refusals by line, the cause table, the pinned summary, three guests' Chrome traces on named tracks with mode slices covering every retired step once; `cargo test -p semulith-cli` → `17 passed; 0 failed` (the CLI prints the library's summary byte for byte; a non-stream refuses).
+- [x] **NO REGRESSION** — `cargo clippy --all-targets --all-features -- -D warnings` `rc=0`; `bash scripts/check_wasm_build.sh` → `PORT-WEB: ok`; `cargo fmt --all -- --check` `rc=0`; the runner and the core untouched.
 
 ## Acceptance Checklist (leaf LAB-BENCH.2 b)
 
@@ -217,6 +234,7 @@ the CLI demo (`semulith demo`) and the browser bench (`bench/index.html` over th
 | `2026-09-28` | `LAB-BENCH.1` | `cargo test -p semulith-verify report` | 5 passed / 0 failed (clean runs, mutant divergence steps, the census arm, JSON round-trip, named errors) |
 | `2026-09-28` | `LAB-BENCH.1` | `node scripts/smoke_bench.js` (after `make bench`) | 8 arms ok — clean × 4 guests, zext-addi @1, jal-no-link @7, jalr-odd-bit @10, phantom-load 7-vs-0 census |
 | `2026-09-28` | `LAB-BENCH.1` | `make check`, wasm workspace build, `make gate` | 158 tests green / rc=0 / 23 doctrines green |
+| `2026-12-09` | `LAB-BENCH.2` c | `cargo test -p semulith-verify --lib`, `-p semulith-cli`, clippy, wasm | 314 / 17 passed / rc=0 / PORT-WEB ok |
 | `2026-12-09` | `LAB-BENCH.2` b | `cargo test -p semulith-core`, `-p semulith-verify --lib`, `-p semulith-cli`, clippy, wasm, GUEST-GEN, release timing | 179 / 310 passed / rc=0 / rc=0 / PORT-WEB ok / rc=0 / medians 3.835 s and 3.89 s |
 | `2026-12-09` | `LAB-BENCH.2` a | `cargo test -p semulith-verify --lib`, `cargo test -p semulith-cli`, clippy, `check_wasm_build.sh` | 308 passed / all suites rc=0 / rc=0 / PORT-WEB ok |
 
@@ -228,9 +246,12 @@ the CLI demo (`semulith demo`) and the browser bench (`bench/index.html` over th
 | `LAB-BENCH.2` | `SEMULITH-LB-0003 (leaf LAB-BENCH.2 brief): …` | the leaf re-scoped on the user's request: the engine seen at runtime, live |
 | `LAB-BENCH.2` a | `SEMULITH-LB-0004 (leaf LAB-BENCH.2 slice a): …` | the event stream: `semulith-verify::events`, `run --events` |
 | `LAB-BENCH.2` b | `SEMULITH-LB-0005 (leaf LAB-BENCH.2 slice b): …` | the hart's own events: `HartObserver`, `step_observed_over` |
+| `LAB-BENCH.2` c | `SEMULITH-LB-0006 (leaf LAB-BENCH.2 slice c): …` | the stream read back: `events summary`, `events chrome-trace` |
 
 ## Changelog
 
+- `2026-12-09`: Leaf `.2` slice c done — the stream read back: `semulith events summary` (who talked to whom, modes,
+  the hart's events by cause) and `semulith events chrome-trace` (a timeline Perfetto opens).
 - `2026-12-09`: Leaf `.2` slice b done — the hart's own events: traps, interrupts, xRETs, waits and wakes reported
   from inside the step through a no-op-by-default observer, and written into the stream; consistent with the trace over
   the corpus.

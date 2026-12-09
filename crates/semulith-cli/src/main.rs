@@ -187,7 +187,8 @@ use semulith_verify::snapshot::Snapshot;
 const USAGE: &str = "semulith — the laboratory control surface\n\
                      usage: semulith check-examples [--root DIR]\n\
                      \x20       semulith run <elf> [--profile NAME] [--steps N] [--base ADDR] [--size BYTES] [--trace-stores] [--trace-walks] [--events FILE]\n\
-                     \x20       semulith demo [--profile NAME] [--guest NAME] [--mutate NAME] [--json]\n\
+                     \x20       semulith events summary <file.jsonl> · semulith events chrome-trace <file.jsonl>\n\
+\x20       semulith demo [--profile NAME] [--guest NAME] [--mutate NAME] [--json]\n\
                      \x20       semulith bundle --guest NAME [--mutate NAME] [--profile NAME]\n\
                      \x20       semulith replay <file.json> [--profile NAME]\n\
                      \x20       semulith snapshot <elf> --at N [--steps N] [--base ADDR] [--size BYTES]\n\
@@ -271,9 +272,41 @@ fn main() -> ExitCode {
         Some("resume") => resume_cmd(&args[1..]),
         Some("reduce") => reduce_cmd(&args[1..]),
         Some("bench") => bench_cmd(&args[1..]),
+        Some("events") => events_cmd(&args[1..]),
         _ => {
             eprint!("{USAGE}");
             ExitCode::from(2)
+        }
+    }
+}
+
+/// `semulith events summary FILE` / `semulith events chrome-trace FILE` (`LAB-BENCH.2` slice c): read a
+/// `run --events` stream back — who talked to whom, or the same stream as a Chrome trace for Perfetto or
+/// `chrome://tracing`. Exit codes: 0 printed; 1 the file is not a stream (the line named); 2 usage or unreadable.
+fn events_cmd(args: &[String]) -> ExitCode {
+    let (Some(action), Some(path), None) = (args.first(), args.get(1), args.get(2)) else {
+        return usage("events: summary|chrome-trace <file.jsonl>");
+    };
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) => {
+            eprintln!("events: cannot read {path}: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    let result = match action.as_str() {
+        "summary" => semulith_verify::events::summary::summary(&text),
+        "chrome-trace" => semulith_verify::events::summary::chrome_trace(&text),
+        _ => return usage(&format!("events: unknown action {action}")),
+    };
+    match result {
+        Ok(out) => {
+            print!("{out}");
+            ExitCode::from(0)
+        }
+        Err(why) => {
+            eprintln!("events: {path}: refused — {why}");
+            ExitCode::from(1)
         }
     }
 }

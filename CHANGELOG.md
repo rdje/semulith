@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-LB-0006 (leaf LAB-BENCH.2 slice c) — a recorded run read back: the summary and the timeline
+
+`semulith events summary FILE` reads a `--events` stream back as who talked to whom (with counts and the first and last step), the steps each privilege mode retired and the hart's own events with their causes named; `semulith events chrome-trace FILE` writes the same stream as a timeline Perfetto or `chrome://tracing` opens locally, with tracks for the hart's mode, its traps and returns, and each memory region. One guest's summary is reviewed and pinned. Evidence: `target/lab-bench/lb0006`.
+
 ## SEMULITH-LB-0005 (leaf LAB-BENCH.2 slice b) — the hart's own events in the stream
 
 The engine reports what no boundary crossing shows: every trap, interrupt, return from a trap, WFI wait and wake, with its cause, the modes before and after and where the pc went, through an observer that does nothing unless a run asks for events, so the existing step path keeps its callers and its speed (release medians 3.835 s and 3.89 s, ranges overlapping). `semulith run --events` now shows, for example, `svade-v3`'s four page faults handled in supervisor mode, each followed by the return that retries the access. Over the 210 guests every reported transfer agrees with the trace. Evidence: `target/lab-bench/lb0005`.

@@ -139,3 +139,52 @@ fn events_are_refused_by_name_where_they_cannot_be_kept() {
     assert_eq!(failed.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&failed.stderr).contains("cannot write the event stream"));
 }
+
+#[test]
+fn the_stream_reads_back_as_a_summary_and_a_chrome_trace() {
+    let work = Workspace::new("readback");
+    let guest = semulith_verify::run_rv64gc::guest("svade-forms");
+    let program = work.0.join("guest.elf");
+    std::fs::write(&program, elf(guest.image, guest.entry)).unwrap();
+    let stream = work.0.join("events.jsonl");
+    let steps = format!("--steps={}", guest.executed_steps);
+    let base = format!("--base={}", guest.entry);
+    let events = format!("--events={}", stream.display());
+    let run = cli(&[
+        "run",
+        program.to_str().unwrap(),
+        "--profile=rv64gc-lab-v0",
+        &steps,
+        &base,
+        "--size=65536",
+        &events,
+    ]);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let written = std::fs::read_to_string(&stream).unwrap();
+    let summary = cli(&["events", "summary", stream.to_str().unwrap()]);
+    assert!(
+        summary.status.success(),
+        "{}",
+        String::from_utf8_lossy(&summary.stderr)
+    );
+    assert_eq!(
+        String::from_utf8(summary.stdout).unwrap(),
+        semulith_verify::events::summary::summary(&written).unwrap()
+    );
+    let trace = cli(&["events", "chrome-trace", stream.to_str().unwrap()]);
+    assert!(
+        trace.status.success(),
+        "{}",
+        String::from_utf8_lossy(&trace.stderr)
+    );
+    assert!(semulith_verify::json::parse(&String::from_utf8(trace.stdout).unwrap()).is_ok());
+    let not_a_stream = work.0.join("guest.elf");
+    let refused = cli(&["events", "summary", not_a_stream.to_str().unwrap()]);
+    assert!(refused.status.code() == Some(1) || refused.status.code() == Some(2));
+    let usage = cli(&["events", "teleport", stream.to_str().unwrap()]);
+    assert_eq!(usage.status.code(), Some(2));
+}

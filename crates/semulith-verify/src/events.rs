@@ -401,5 +401,7 @@ pub fn render(profile: &str, guest: &str, regions: &[Region], events: &[Event]) 
     out
 }
 
+pub mod summary;
+
 #[cfg(test)]
 mod tests;
