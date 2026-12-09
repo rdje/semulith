@@ -188,3 +188,53 @@ fn the_stream_reads_back_as_a_summary_and_a_chrome_trace() {
     let usage = cli(&["events", "teleport", stream.to_str().unwrap()]);
     assert_eq!(usage.status.code(), Some(2));
 }
+
+#[test]
+fn an_elf_session_streams_what_the_cli_writes_for_the_same_elf() {
+    // The bench's runtime view runs an uploaded ELF in `Session::elf`: the CLI with the session's
+    // laboratory (16 MiB at 0x80000000) writes the same stream, header included, for the same steps.
+    use semulith_verify::session::{Session, ELF_BASE, ELF_REGION_BYTES};
+    let work = Workspace::new("session");
+    for name in ["sv39-straddle", "svade-forms", "smoke-trap"] {
+        let guest = semulith_verify::run_rv64gc::guest(name);
+        assert_eq!(
+            guest.entry, ELF_BASE,
+            "{name}: linked where an ELF session begins"
+        );
+        let program = work.0.join("guest.elf");
+        let bytes = elf(guest.image, guest.entry);
+        std::fs::write(&program, &bytes).unwrap();
+        let stream = work.0.join("events.jsonl");
+        let steps = format!("--steps={}", guest.executed_steps);
+        let size = format!("--size={ELF_REGION_BYTES}");
+        let events = format!("--events={}", stream.display());
+        let path = program.to_str().unwrap();
+        let run = cli(&[
+            "run",
+            path,
+            "--profile=rv64gc-lab-v0",
+            &steps,
+            &size,
+            &events,
+        ]);
+        assert!(
+            run.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        let mut session = Session::elf(path, &bytes).unwrap();
+        let mut stepped = session.header();
+        stepped.push('\n');
+        let mut done = 0;
+        while done < guest.executed_steps {
+            let n = 9.min(guest.executed_steps - done);
+            stepped.push_str(&session.step(n));
+            done += n;
+        }
+        assert_eq!(
+            std::fs::read_to_string(&stream).unwrap(),
+            stepped,
+            "{name}: the session's stream is not the CLI's"
+        );
+    }
+}

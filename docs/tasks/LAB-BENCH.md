@@ -75,8 +75,8 @@ the CLI demo (`semulith demo`) and the browser bench (`bench/index.html` over th
   wasm build honest).
 
 - ID: `LAB-BENCH.2` — **the engine seen at runtime, live: the event stream, its summary, and the bench's runtime view**
-  Status: `active` (brief `2026-12-09`, `SEMULITH-LB-0003`; asked by the user on `2026-12-09`, the feedback round this
-  leaf waited for)
+  Status: `done` (`2026-12-09`, `SEMULITH-LB-0003` to `0007`; asked by the user on `2026-12-09`, the feedback round
+  this leaf waited for)
   Goal: a person, or an agent, sees what the engine does while it runs: which participant talks to which (the hart in its
   privilege mode, the memory regions the platform declares, the page tables, the trap path, the virtual timer, and each
   device once a board implements it), step by step, live in the browser and replayable from a file. Not a hand-drawn
@@ -156,12 +156,42 @@ the CLI demo (`semulith demo`) and the browser bench (`bench/index.html` over th
   cover every retired step once; the CLI prints the library's summary byte for byte. `svade-v3` reads at a glance: 271
   parcel fetches, 9 stores, 6 loads and 17 walk reads to `memory`, 77 steps in M and 60 in S, an `mret` into S, then
   four page faults handled in S, each with its `sret`. Next: slice d, the bench's runtime view.
+  Slice d (`2026-12-09`, `SEMULITH-LB-0007`; on clean 54ded1e1; evidence target/lab-bench/lb0007): the runtime view,
+  live. `semulith-verify::session` steps one rv64gc program a few steps at a time and hands out its `semulith-events-v1`
+  lines numbered as one whole run numbers them: a tracked guest (its 64 KiB laboratory, declared step count and fault
+  injection) or any ELF64 executable, placed in a 16 MiB laboratory at `0x80000000` and run for at most the CLI's
+  default 1,000,000 steps, a segment outside refused by name. The wasm module exports it std-only (`bench_gc_open`,
+  `bench_gc_input` with `bench_gc_open_elf`, `bench_gc_step`, `bench_gc_registers`), its replies in one reused buffer,
+  not leaked, since a session is stepped thousands of times. `bench/runtime.html` draws the topology from the stream's
+  header (the hart, each region of the map, the traps and returns), lights the edges each step crosses, colours the hart
+  by its mode, and keeps the counts, the log and the registers as it steps (step, play, pause, speed); a recorded stream
+  replays the same way. **Measured:** every tracked guest's session, stepped 1, 7 or all steps a call, is its observed
+  run's stream byte for byte (210 guests); an ELF of a guest's image runs in the ELF laboratory as the guest's session
+  does, line for line (188 of the 210 guests; the other 22 inject a fault or reach outside their 64 KiB); the CLI writes
+  the session's stream, header included, for three such ELFs; in node the module streams `sv39-straddle`'s reviewed
+  bytes stepped 7 at a time, refuses a truncated ELF by name and runs a `j .` loop at its entry; in headless Chrome over
+  a local server (`target/lab-bench/lb0007/browser.js`) the page opened `svade-forms`, lit the memory edge step by step,
+  named its four page faults by cause and reached step 137 (M 77, S 60), opened a `j .` ELF through its own file input,
+  and replayed `sv39-straddle`'s recorded stream (168 events, M 49, S 3), its console clean. The page names a cause
+  through the engine's own table (`bench_gc_cause_name`), as the summary does. Leaf `.2` done.
+
+- ID: `LAB-BENCH.3` — **a device on the runtime view**
+  Status: `proposed` (`2026-12-09`)
+  Goal: when a board's first device model runs in the engine (`P5-BOARD`), its region joins the header's map and its
+  own events (a register read or written, an interrupt raised) join the stream, so the runtime view shows it with no
+  change to the page. Scheduled when that device lands, or when a feedback round asks for it sooner.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `LAB-BENCH.2` | `active` | the user asked on `2026-12-09`; brief, slices a to c done (`SEMULITH-LB-0003` to `0006`: the stream, the hart's events, the summary and timeline); slice d next: the bench's runtime view |
+| 1 | `LAB-BENCH.3` | `proposed` | a device on the runtime view: scheduled when `P5-BOARD`'s first device model runs in the engine, or a feedback round asks |
+
+## Acceptance Checklist (leaf LAB-BENCH.2 d)
+
+- [x] **ROOT CAUSE** — nothing stepped the engine where a person could watch it: at 54ded1e1 `git show HEAD:crates/semulith-verify/src/wasm.rs | grep -c bench_gc_` → 0 and `git ls-files bench/runtime.html | wc -l` → 0; a stream existed only after `semulith run --events` had finished.
+- [x] **ADDRESSED** — `cargo test -p semulith-verify --lib` → `319 passed; 0 failed` (`target/lab-bench/lb0007/verify-test.out`): the session in chunks of 1, 7 and all is each guest's observed stream, it stops at its limit, an ELF of a guest's image runs as the guest does, refusals name why; `cargo test -p semulith-cli` → `18 passed; 0 failed` (the CLI writes the ELF session's stream); `node scripts/smoke_bench.js` → `smoke_bench: ok (55 arms …)`; `node target/lab-bench/lb0007/browser.js` (headless Chrome) → `rc=0`, `svade-forms` at step 137 with M 77 and S 60, a `j .` ELF opened through the page's file input, a 168-event replay, console empty (`browser.json`).
+- [x] **NO REGRESSION** — `cargo clippy --all-targets --all-features -- -D warnings` `rc=0`; `bash scripts/check_wasm_build.sh` → `PORT-WEB: ok`; `cargo fmt --all -- --check` `rc=0`; `bash scripts/check_guest_gen.sh` `rc=0`; the smoke's earlier 53 arms unchanged (clean 49, 3 trace-level mutants, the census arm); the two new ones are the runtime session and the ELF session.
 
 ## Acceptance Checklist (leaf LAB-BENCH.2 c)
 
@@ -234,6 +264,7 @@ the CLI demo (`semulith demo`) and the browser bench (`bench/index.html` over th
 | `2026-09-28` | `LAB-BENCH.1` | `cargo test -p semulith-verify report` | 5 passed / 0 failed (clean runs, mutant divergence steps, the census arm, JSON round-trip, named errors) |
 | `2026-09-28` | `LAB-BENCH.1` | `node scripts/smoke_bench.js` (after `make bench`) | 8 arms ok — clean × 4 guests, zext-addi @1, jal-no-link @7, jalr-odd-bit @10, phantom-load 7-vs-0 census |
 | `2026-09-28` | `LAB-BENCH.1` | `make check`, wasm workspace build, `make gate` | 158 tests green / rc=0 / 23 doctrines green |
+| `2026-12-09` | `LAB-BENCH.2` d | `cargo test -p semulith-verify --lib`, `-p semulith-cli`, `node scripts/smoke_bench.js`, clippy, wasm, GUEST-GEN | 319 / 18 passed / 55 arms ok / rc=0 / PORT-WEB ok / rc=0 |
 | `2026-12-09` | `LAB-BENCH.2` c | `cargo test -p semulith-verify --lib`, `-p semulith-cli`, clippy, wasm | 314 / 17 passed / rc=0 / PORT-WEB ok |
 | `2026-12-09` | `LAB-BENCH.2` b | `cargo test -p semulith-core`, `-p semulith-verify --lib`, `-p semulith-cli`, clippy, wasm, GUEST-GEN, release timing | 179 / 310 passed / rc=0 / rc=0 / PORT-WEB ok / rc=0 / medians 3.835 s and 3.89 s |
 | `2026-12-09` | `LAB-BENCH.2` a | `cargo test -p semulith-verify --lib`, `cargo test -p semulith-cli`, clippy, `check_wasm_build.sh` | 308 passed / all suites rc=0 / rc=0 / PORT-WEB ok |
@@ -247,9 +278,13 @@ the CLI demo (`semulith demo`) and the browser bench (`bench/index.html` over th
 | `LAB-BENCH.2` a | `SEMULITH-LB-0004 (leaf LAB-BENCH.2 slice a): …` | the event stream: `semulith-verify::events`, `run --events` |
 | `LAB-BENCH.2` b | `SEMULITH-LB-0005 (leaf LAB-BENCH.2 slice b): …` | the hart's own events: `HartObserver`, `step_observed_over` |
 | `LAB-BENCH.2` c | `SEMULITH-LB-0006 (leaf LAB-BENCH.2 slice c): …` | the stream read back: `events summary`, `events chrome-trace` |
+| `LAB-BENCH.2` d | `SEMULITH-LB-0007 (leaf LAB-BENCH.2 slice d): …` | the runtime view: `semulith-verify::session`, `bench/runtime.html` |
 
 ## Changelog
 
+- `2026-12-09`: Leaf `.2` slice d done, and the leaf — the runtime view: the bench page steps a tracked guest or an
+  ELF of one's own in the engine itself and draws who talks to whom as it happens, or replays a recorded stream.
+  `.3` (a device on the view) is proposed.
 - `2026-12-09`: Leaf `.2` slice c done — the stream read back: `semulith events summary` (who talked to whom, modes,
   the hart's events by cause) and `semulith events chrome-trace` (a timeline Perfetto opens).
 - `2026-12-09`: Leaf `.2` slice b done — the hart's own events: traps, interrupts, xRETs, waits and wakes reported

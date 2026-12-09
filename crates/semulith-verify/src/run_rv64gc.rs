@@ -136,7 +136,8 @@ pub const GUEST_REGION_BYTES: usize = 0x10000;
 
 /// A tracked guest's laboratory: its image at the declared entry in the one region, under the
 /// fetch alignment the profile declares (2 bytes, IALIGN=16 with C).
-fn guest_env(guest: &Guest) -> FlatMemory {
+#[must_use]
+pub fn guest_env(guest: &Guest) -> FlatMemory {
     let mut env = FlatMemory::with_fetch_align(guest.entry, GUEST_REGION_BYTES, 2);
     env.load_image(0, guest.image);
     env
@@ -244,6 +245,19 @@ pub fn run_guest_watched(guest: &Guest, watch: &mut dyn Watch) -> Trace {
         INSNS,
         Some(watch),
     )
+}
+
+/// Continue a laboratory from its current CPU state for `budget` steps while `watch` sees
+/// everything it does, under the guest's own fault injection (`LAB-BENCH.2` d: the bench's
+/// stepping session). Steps are numbered from 0 for each call; the caller offsets them.
+pub fn run_from_watched(
+    env: &mut FlatMemory,
+    state: &mut ArchitecturalState,
+    budget: usize,
+    refusals: &[Refusal],
+    watch: &mut dyn Watch,
+) -> Trace {
+    run_watched_over(env, state, budget, refusals, INSNS, Some(watch))
 }
 
 /// The one run loop. With a watch, its decorator is the outermost environment, so the watch

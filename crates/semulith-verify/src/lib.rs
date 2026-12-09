@@ -25,6 +25,8 @@
 //! exports the bench's `extern "C"` surface (both demo surfaces run the same engine
 //! the commit gate tests). [`events`] (`LAB-BENCH.2`) is the runtime event stream: every boundary crossing
 //! and every retired step as `semulith-events-v1` lines, recorded by a forwarding observer.
+//! [`session`] steps one rv64gc program a few steps at a time, handing out those lines; the bench's
+//! runtime view drives it.
 
 pub mod bench;
 pub mod contract_boundary_rv64gc;
@@ -50,6 +52,7 @@ pub mod report;
 pub mod run;
 pub mod run_rv64gc;
 pub mod schema;
+pub mod session;
 pub mod sha256;
 pub mod snapshot;
 pub mod snapshot_rv64gc;
