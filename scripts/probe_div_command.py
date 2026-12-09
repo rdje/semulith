@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
 """Copied DIV command controls; synthetic processes, no Sail or qualification.
 
-The copy is of the tools' default case, `rv64gc-m-forms-v9` since P4-SYSTEM.23 c, captured at d. A copy needs its prepared
-inputs, which the regeneration step rebuilds on a fresh clone; an absent one refuses, naming that step. (The legacy default
-before it held a configuration that step could not rebuild, so the copy built it from tracked sources, GEN-UNTRACK.3 c5.) The
-two arms whose subject is that case's own retained declarations and capture skip by name where those are absent here and its
-outcome record lists them."""
+The synthetic controls run on a frozen copy, not on the live tree (XTASK.13 slice o): the data of
+`scripts/fixtures/profile-consistency/div-capture-retention/` (slice n made it; probe_div_capture_retention shares it), whose
+one case is `rv64gc-signed-div-truncation-v2`, frozen from 40518d3b, and the code under test copied live (`code.txt`). The
+case's four prepared inputs are built inside the copy by its own preparer, from the copy's guest source, definitions, state
+and configuration, and held to the bytes the copy was reviewed with; the synthetic reference authors its trace inside the
+copy too. A damaged or moved live file therefore fails the real judgement by name instead of making these controls refuse.
+
+Two arms are the live tree's on purpose, each a prediction about the tools' default case, `rv64gc-m-forms-v9` since
+P4-SYSTEM.23 c, captured at d: its retained declarations against their regeneration (a42as), and its retained capture. The
+first copies that case's reviewed files from the live tree, and an absent prepared input refuses, naming the regeneration
+step that rebuilds it on a fresh clone. Both skip by name where the case's retained files are absent here and its outcome
+record lists them."""
 from __future__ import annotations
 
 import argparse
@@ -17,15 +24,26 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 import unittest
 
 import capture_div as A
 import case_outcome as Outcome
-import derive_rv64gc_expectations as Author
 
 ROOT = Path(__file__).resolve().parent.parent
 MUTATION = None
+# The frozen copy the synthetic controls run on (XTASK.13 slice n made it, slice o shares it): `runtime/` holds the data
+# the method review authenticates, `build/` what only the preparer reads besides; `code.txt` names the live modules copied.
+FIXTURE = ROOT / "scripts/fixtures/profile-consistency/div-capture-retention"
+# Its one case, named: until P4-SYSTEM.23 c the tools' default, which the frozen copy (from 40518d3b) holds and the live
+# tree no longer does. The controls judge the tool on this case, not on today's default.
+FIXTURE_CASE = "rv64gc-signed-div-truncation-v2"
+# Its four prepared inputs as the copy's own preparer builds them (the configuration without the key P4-SYSTEM.20 slice d
+# added), held to the bytes the copy was reviewed with.
+BUILT = {"guest.elf": "38a327660cb1c699e15694fe98d0467e909726555688074d558768300138e153",
+         "reference-config.json": "666d937305f503aa2754784186945f033ade43601f9c9d0073a9ffeefeb43ed2",
+         "baseline.expected.sexp": "87a5b54c50e147017a2dc60d69869d36679067026d7f449d75db6a344199907e",
+         "control.expected.sexp": "3f8d591db326a6a83a47921b7743297edc758eb602fa70660b770d37a07c758e"}
+PREPARER = "scripts/prepare_div_inputs.py"
 SEAMS = {
     "native-declarations": ('require(_read_pinned(binding, len(payload)) == payload, "native predeclaration differs")',
                             'require(True, "native predeclaration differs")'),
@@ -48,21 +66,21 @@ from dataclasses import FrozenInstanceError
 from pathlib import Path
 from unittest.mock import patch
 import hashlib,json,subprocess,sys
-runtime=Path(sys.argv[1]);mode=sys.argv[2];sys.path.insert(0,str(runtime/'scripts'))
+runtime=Path(sys.argv[1]);mode=sys.argv[2];case=sys.argv[3];sys.path.insert(0,str(runtime/'scripts'))
 import capture_div as A
 
 def declaration():
- return A.prepare_capture()
+ return A.prepare_capture(case)
 
 def publish(d):
  for name,payload in A.declaration_files(d):
-  with (runtime/A.PREFIX/name).open('xb') as stream:stream.write(payload)
+  with (runtime/A.prefix(case)/name).open('xb') as stream:stream.write(payload)
 
 def deny(*args,**kwargs):raise RuntimeError('unexpected reference process')
 
 try:
  if mode=='integration':
-  d=declaration();publish(d);r=A.capture();evaluation=r.evaluation
+  d=declaration();publish(d);r=A.capture(case);evaluation=r.evaluation
   findings={name:None if evaluation is None or getattr(evaluation,name) is None else getattr(evaluation,name).disposition
             for name in ('input_review','impact','expected_author','source_property','source_values','source_image')}
   result=dict(status=r.disposition,collection=None if r.collection is None else r.collection.disposition,
@@ -71,9 +89,9 @@ try:
               measured=isinstance(r.experiment,bytes),charge=0<r.charged_read_bytes<=134217728,
               reuse=None,preserved=None,offline=None)
   if r.disposition=='pending':
-   files={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (runtime/A.PREFIX).iterdir()}
-   again=A.capture();result['reuse']=again.disposition
-   result['preserved']=files=={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (runtime/A.PREFIX).iterdir()}
+   files={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (runtime/A.prefix(case)).iterdir()}
+   again=A.capture(case);result['reuse']=again.disposition
+   result['preserved']=files=={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (runtime/A.prefix(case)).iterdir()}
    # Offline checking uses the real public evaluator without the executable.
    binary=runtime/dict(d.authorities.reference.fields)['binary'];binary.unlink()
    raw=next(form for form in A.S.parse(r.experiment.decode()) if form[0]=='experiment')
@@ -81,7 +99,7 @@ try:
     checked=A.Unit.Evaluation.evaluate_retained_unit(runtime,raw_experiment=raw,
       scope=d.authorities.scope,current_candidate=dict(d.authorities.reference.fields),
       reviewed_inputs=d.inventory,author_review=d.author,impact_review=d.impact,
-      property_authority=d.authorities.property_authority)
+      property_authority=d.authorities.property_authority,case_id=case)
    result['offline']=checked.disposition
  elif mode=='audit':
   writes=[];opened=Path.open
@@ -90,7 +108,7 @@ try:
    if any(flag in access for flag in 'wax+'):writes.append(str(path))
    return opened(path,*args,**kwargs)
   with patch.object(subprocess,'Popen',deny),patch.object(Path,'open',traced):d=declaration()
-  documents=dict(A.declaration_files(d));manifest=A.F.parse_dependencies(d.dependencies,path=A.PREFIX+'/dependencies.sexp')
+  documents=dict(A.declaration_files(d));manifest=A.F.parse_dependencies(d.dependencies,path=A.prefix(case)+'/dependencies.sexp')
   raw=next(form for form in A.S.parse(d.planned_experiment.decode()) if form[0]=='experiment')
   mapped=A.D.references_to_doc([A.S.Symbol('references'),raw])['experiment'][0]
   native=A.Unit.Evaluation.B.bind_relations(mapped,dict(d.authorities.reference.fields))
@@ -108,12 +126,12 @@ try:
     witnesses=mapped['verification']['property'][0]['gpr_witness'],
     roots=(A.ROOT==runtime and A.Review.ROOT==runtime and A.V.ROOT==runtime))
  elif mode.startswith(('missing:','changed:')):
-  operation,name=mode.split(':',1);d=declaration();publish(d);path=runtime/A.PREFIX/name
+  operation,name=mode.split(':',1);d=declaration();publish(d);path=runtime/A.prefix(case)/name
   if operation=='missing':path.unlink()
   else:path.write_bytes(path.read_bytes()+b'\n')
   # A reached delegate is reported, so an omitted guard is an assertion failure.
   with patch.object(A.Unit,'capture_and_evaluate',return_value=A.Unit.UnitEvaluation('pending','injected')):
-   result=dict(status=A.capture().disposition)
+   result=dict(status=A.capture(case).disposition)
  elif mode=='drift':
   original=A.review_authorities;calls=0
   def change(*args,**kwargs):
@@ -132,11 +150,11 @@ try:
   with patch.object(A.D,'references_to_form',malformed):declaration()
   result=dict(status='pending')
  elif mode=='existing-output':
-  d=declaration();publish(d);p=runtime/A.PREFIX/'baseline.trace';p.write_bytes(b'old historical bytes')
-  with patch.object(subprocess,'Popen',deny):r=A.capture()
+  d=declaration();publish(d);p=runtime/A.prefix(case)/'baseline.trace';p.write_bytes(b'old historical bytes')
+  with patch.object(subprocess,'Popen',deny):r=A.capture(case)
   result=dict(status=r.disposition,runs=0 if r.collection is None else len(r.collection.runs),old=p.read_bytes().decode())
  elif mode=='failed-cli':
-  with patch.object(sys,'argv',['capture_div.py','--capture']),patch.object(A,'capture',return_value=A.Unit.UnitEvaluation('failed','synthetic failure')):
+  with patch.object(sys,'argv',['capture_div.py','--capture','--case',case]),patch.object(A,'capture',return_value=A.Unit.UnitEvaluation('failed','synthetic failure')):
    code=A.main()
   print(json.dumps(dict(exit=code)));sys.exit(0)
  elif mode=='unavailable-kind':
@@ -203,13 +221,27 @@ def skip_if_absent(test: unittest.TestCase, *names: str) -> None:
         test.skipTest("; ".join(f"{path} absent here (recorded replay: {replays[path]})" for path in absent))
 
 
+DECLARE = r'''
+import sys
+from pathlib import Path
+runtime = Path(sys.argv[1]); case_id, control_id, statement = sys.argv[2:5]
+sys.path.insert(0, str(runtime / "scripts"))
+import matched_gpr_case as Case
+relative = Case.case_path(case_id)
+path = runtime / relative
+declaration = Case.read_document(path.read_text(), relative)
+declaration["control"] = {**declaration["control"], "id": control_id, "statement": statement}
+path.write_text(Case.render(declaration))
+'''
+
+
 def declare_control(runtime: Path, case_id: str = A.P.CASE_ID, control=HISTORICAL_CONTROL) -> None:
-    """Write a control id and statement (by default the historical ones) into a runtime copy's declaration."""
-    relative = A.P.Case.case_path(case_id)
-    path = runtime / relative
-    declaration = A.P.Case.read_document(path.read_text(), relative)
-    declaration["control"] = {**declaration["control"], "id": control[0], "statement": control[1]}
-    path.write_text(A.P.Case.render(declaration))
+    """Write a control id and statement (by default the historical ones) into a runtime copy's declaration. The copy's
+    own case reader does it, against the copy's own schema (XTASK.13 slice o), so no live file is read."""
+    result = subprocess.run([sys.executable, "-B", "-c", DECLARE, str(runtime), case_id, *control], cwd=runtime,
+                            capture_output=True, text=True, timeout=120)
+    if result.returncode != 0:
+        raise RuntimeError(f"the copy's case reader refused {case_id}: {result.stderr.strip()[-1000:]}")
 
 
 def string_atoms(form):
@@ -254,23 +286,105 @@ def reference_candidate(runtime: Path):
     return path, forms, candidate
 
 
+def frozen_files(part: str) -> list[str]:
+    """Every file of one part of the frozen copy, at the path it is served at (its `.frozen` suffix dropped). The suffix
+    keeps RECORD-SCHEMA, which finds catalogues by basename anywhere in the tree, from judging a frozen copy as a record."""
+    files = [p.relative_to(FIXTURE / part).as_posix() for p in (FIXTURE / part).rglob("*") if p.is_file()]
+    if not files or any(not name.endswith(".frozen") for name in files):
+        raise RuntimeError(f"the frozen copy's {part}/ is empty or holds a file without its .frozen suffix: {FIXTURE}")
+    return sorted(name[:-len(".frozen")] for name in files)
+
+
+def copy_frozen(root: Path, *code: str, parts=("runtime",)) -> None:
+    """A root of the frozen data (the named parts) and the live code: `code.txt`'s modules and any named beside them."""
+    modules = sorted(set((FIXTURE / "code.txt").read_text().split()) | set(code))
+    copies = [(FIXTURE / part / (relative + ".frozen"), relative) for part in parts for relative in frozen_files(part)]
+    copies += [(ROOT / relative, relative) for relative in modules]
+    for source, relative in copies:
+        path = root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, path)
+
+
+BUILD = r'''
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1]); case_id = sys.argv[2]
+sys.path.insert(0, str(root / "scripts"))
+import capture_div as A
+import prepare_div_inputs as Prep
+case = A.P._declared_case(A.P.Case.read_document((root / A.P.Case.case_path(case_id)).read_text(), "frozen"))
+print(json.dumps({item.name: (Prep.before_slice_d_bytes(item.payload) if item.name == "reference-config.json"
+                              else item.payload).hex() for item in Prep.curate(root, case)}))
+'''
+
+
+def built_inputs(scratch: Path) -> dict[str, bytes]:
+    """The frozen case's four prepared inputs (path -> bytes), built by the copy's own preparer in a root of the frozen
+    data and the live code (its guest source, definitions, state and configuration, never the live tree's), and held to
+    the reviewed bytes: a difference refuses by name. From P4-SYSTEM.23 c to XTASK.13 slice o the live preparer built them
+    from the live tree, so a damaged live definition or state refused every control again."""
+    root = scratch / "build"
+    copy_frozen(root, PREPARER, parts=("runtime", "build"))
+    result = subprocess.run([sys.executable, "-B", "-c", BUILD, str(root), FIXTURE_CASE], cwd=root,
+                            capture_output=True, text=True, timeout=300)
+    if result.returncode != 0:
+        raise RuntimeError(f"the frozen copy's preparer refused {FIXTURE_CASE}: {result.stderr.strip()[-1000:]}")
+    built = {name: bytes.fromhex(payload) for name, payload in json.loads(result.stdout.splitlines()[-1]).items()}
+    if sorted(built) != sorted(BUILT):
+        raise RuntimeError("the preparer built another set of inputs than the frozen case's four")
+    for name, payload in built.items():
+        if hashlib.sha256(payload).hexdigest() != BUILT[name]:
+            raise RuntimeError(f"{FIXTURE_CASE}/{name} built inside the frozen copy differs from its reviewed bytes")
+    return {A.prefix(FIXTURE_CASE) + "/" + name: payload for name, payload in built.items()}
+
+
+AUTHOR = r'''
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+runtime = Path(sys.argv[1]); case_id = sys.argv[2]
+sys.path.insert(0, str(runtime / "scripts"))
+import capture_div as A
+import derive_rv64gc_expectations as Author
+# The named case's declaration as the copy holds it, so a frozen copy's own case serves (its live directory may have left).
+declared = A.P.Case.read_case(case_id, runtime)
+case = SimpleNamespace(program=declared["program"], instructions=declared["instructions"])
+derived = Author.derive_snapshot((runtime / A.Review.guest_path(case)).read_bytes(), program=case.program,
+                                 instructions=case.instructions)
+lines = []
+for step in derived.steps:
+    lines.append(f"[{step.n}] [M]: 0x{step.pc:016x} (0x{step.instruction_bits:08x}) synthetic fixture")
+    lines.extend(f"x{reg} <- 0x{value:016x}" for reg, value in step.writes)
+sys.stdout.write("\n".join(lines) + "\n")
+'''
+
+
+def mutate(runtime: Path) -> None:
+    """Apply the selected seam to a runtime's copy of the command, once."""
+    if MUTATION:
+        path = runtime / "scripts/capture_div.py"
+        source = path.read_text()
+        before, after = SEAMS[MUTATION]
+        if source.count(before) != 1:
+            raise RuntimeError("command omission target must be singular")
+        path.write_text(source.replace(before, after, 1))
+
+
 def synthesize_reference(runtime: Path, *, exit_code=0, case_id=A.P.CASE_ID) -> None:
     """Change only owned fixture identities in a runtime copy; a child imports them fresh.
 
     The pinned reference binary becomes a script that writes the author-derived trace of the
     named case's guest, so the copy is a current, self-consistent package whose three runs need
-    no Sail. Shared with probe_div_method, whose deep arms run against such a synthetic current
-    capture of the retained case (a42ax)."""
-    # The named case's declaration as the copy holds it, so a frozen copy's own case serves (its live directory may have left).
-    declared = A.P.Case.read_case(case_id, runtime)
-    case = SimpleNamespace(program=declared["program"], instructions=declared["instructions"])
-    source = (runtime / A.Review.guest_path(case)).read_bytes()
-    derived = Author.derive_snapshot(source, program=case.program, instructions=case.instructions)
-    lines = []
-    for step in derived.steps:
-        lines.append(f"[{step.n}] [M]: 0x{step.pc:016x} (0x{step.instruction_bits:08x}) synthetic fixture")
-        lines.extend(f"x{reg} <- 0x{value:016x}" for reg, value in step.writes)
-    trace = ("\n".join(lines) + "\n").encode()
+    no Sail. The trace is authored inside the copy, by its own author and assembler over its own
+    definitions and declaration (XTASK.13 slice o), so no live file is read. Shared with
+    probe_div_method, whose deep arms run against such a synthetic current capture of the
+    retained case (a42ax), and with probe_div_capture_retention."""
+    authored = subprocess.run([sys.executable, "-B", "-c", AUTHOR, str(runtime), case_id], cwd=runtime,
+                              capture_output=True, text=True, timeout=300)
+    if authored.returncode != 0:
+        raise RuntimeError(f"the copy's author refused {case_id}: {authored.stderr.strip()[-1000:]}")
+    trace = authored.stdout.encode()
     path, forms, candidate = reference_candidate(runtime)
     old = A.S.field(candidate, "binary_sha256")
     binary = runtime / A.S.field(candidate, "binary")
@@ -289,36 +403,49 @@ def synthesize_reference(runtime: Path, *, exit_code=0, case_id=A.P.CASE_ID) -> 
 
 
 class CommandTests(unittest.TestCase):
+    PREFIX = A.prefix(FIXTURE_CASE)
+
     @classmethod
     def setUpClass(cls):
-        review = A.Review.review()
-        cls.paths = {row["path"] for row in review["files"]} | {row[2] for row in A.prepared_inputs(A.P.CASE_ID)}
-
-    def setUp(self):
         base = ROOT / "target/div-command-controls"
         base.mkdir(parents=True, exist_ok=True)
-        temporary = TemporaryDirectory(dir=base)
+        cls.scratch = TemporaryDirectory(dir=base)
+        cls.built = built_inputs(Path(cls.scratch.name))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.scratch.cleanup()
+
+    def setUp(self):
+        temporary = TemporaryDirectory(dir=ROOT / "target/div-command-controls")
         self.addCleanup(temporary.cleanup)
         self.runtime = Path(temporary.name) / "runtime"
-        for relative in sorted(self.paths):
-            path = self.runtime / relative
+        # Data from the frozen copy, code from the live tree: the controls judge the tool, not today's dossier.
+        copy_frozen(self.runtime)
+        for relative, payload in self.built.items():
+            (self.runtime / relative).write_bytes(payload)
+        declare_control(self.runtime, FIXTURE_CASE)
+        mutate(self.runtime)
+
+    def live_copy(self) -> Path:
+        """The tools' default case's reviewed files, copied from the live tree: the runtime of the deliberate real-tree
+        arm. An absent prepared input refuses, naming the step that rebuilds it."""
+        runtime = self.runtime.parent / "live"
+        paths = {row["path"] for row in A.Review.review()["files"]} | {row[2] for row in A.prepared_inputs(A.P.CASE_ID)}
+        for relative in sorted(paths):
+            path = runtime / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             if (ROOT / relative).is_file():
                 shutil.copy2(ROOT / relative, path)
             else:
                 refuse_absent_input(relative)
-        declare_control(self.runtime)
-        if MUTATION:
-            path = self.runtime / "scripts/capture_div.py"
-            source = path.read_text()
-            before, after = SEAMS[MUTATION]
-            if source.count(before) != 1:
-                raise RuntimeError("command omission target must be singular")
-            path.write_text(source.replace(before, after, 1))
+        declare_control(runtime)
+        mutate(runtime)
+        return runtime
 
-    def inspect(self, mode="audit"):
+    def inspect(self, mode="audit", *, runtime=None, case=FIXTURE_CASE):
         result = subprocess.run([sys.executable, *(["-O"] if sys.flags.optimize else []),
-                                 "-B", "-c", CHILD, str(self.runtime), mode], cwd=ROOT,
+                                 "-B", "-c", CHILD, str(runtime or self.runtime), mode, case], cwd=ROOT,
                                 capture_output=True, text=True, timeout=120)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return json.loads(result.stdout.splitlines()[-1])
@@ -327,23 +454,29 @@ class CommandTests(unittest.TestCase):
         return reference_candidate(self.runtime)
 
     def synthetic_reference(self, *, exit_code=0):
-        synthesize_reference(self.runtime, exit_code=exit_code)
+        synthesize_reference(self.runtime, exit_code=exit_code, case_id=FIXTURE_CASE)
 
-    def test_exact_real_declaration_inventory_and_readonly_copy(self):
+    def first_input(self) -> Path:
+        """The frozen case's first prepared input in this runtime: its declaration's first `prepared` row, read as plain
+        data (the case reader would validate it against the live schema)."""
+        forms = A.S.parse((self.runtime / A.P.Case.case_path(FIXTURE_CASE)).read_text())
+        case = next(form for form in forms if isinstance(form, list) and form and str(form[0]) == "case")
+        return self.runtime / self.PREFIX / str(A.S.field(A.S.children(case, "prepared")[0], "name"))
+
+    def test_exact_declaration_inventory_and_readonly_copy(self):
         result = self.inspect()
         self.assertEqual((result["status"], result["children"], result["inputs"]), ("pending", 67, 76))
         self.assertTrue(result["exact_inventory"])
         self.assertEqual(result["writes"], [])
         self.assertEqual(result["frozen"], [True] * 5)
         self.assertEqual(result["raw_issues"], [])
-        self.assertEqual(result["witnesses"], dict(step_n=7, register="x10"))  # the default case's first claim, form-mul
+        self.assertEqual(result["witnesses"], dict(step_n=2, register="x7"))  # the frozen case's one claim, signed-quotient
         self.assertTrue(result["roots"])
         self.assertTrue(all(0 < size <= 65536 for size in result["declarations"].values()))
         self.assertFalse((self.runtime / ".git").exists())
         self.assertFalse((self.runtime / ".materials").exists())
         # The four prepared inputs and the case's declaration; nothing is written beside them.
-        self.assertEqual(sorted(path.name for path in (self.runtime / A.PREFIX).iterdir()),
-                         sorted(["case.sexp", *(Path(row[2]).name for row in A.prepared_inputs(A.P.CASE_ID)[:4])]))
+        self.assertEqual(sorted(path.name for path in (self.runtime / self.PREFIX).iterdir()), sorted(["case.sexp", *BUILT]))
 
     def test_retained_native_declarations_match_the_current_actual_package(self):
         """A declaration naming no control id/statement is history since a43b-2b (D1): its preparation is refused by name
@@ -351,8 +484,9 @@ class CommandTests(unittest.TestCase):
         current: each retained declaration equals its regeneration; a pinned input moved: the regenerated manifest differs
         from the retained one in exactly the moved inputs, the retained manifest pin reports mismatch, and no declaration is
         silently borrowed (a42as). The default was the legacy signed-DIV case, itself history, until P4-SYSTEM.23 c; it is
-        rv64gc-m-forms-v9, captured at d, so what moved is measured on the copy (whose control the setup may rewrite) against
-        the retained manifest, and the regenerated manifest names exactly the retained one's inputs."""
+        rv64gc-m-forms-v9, captured at d, so what moved is measured on a live copy of it (whose control the copy may
+        rewrite) against the retained manifest, and the regenerated manifest names exactly the retained one's inputs. This
+        arm is the live tree's on purpose (XTASK.13 slice o): its subject is the retained package."""
         from unittest.mock import patch
 
         skip_if_absent(self, "planned-experiment.sexp", "dependencies.sexp", "authorities.sexp")
@@ -362,10 +496,12 @@ class CommandTests(unittest.TestCase):
             with patch.object(A.P, "reviewed_case", return_value=replace(case, control_id=None, control_statement=None)):
                 with self.assertRaisesRegex(A.AuthorityError, "declares no control id/statement"):
                     A.prepare_capture()
+        live = self.live_copy()
         pins = manifest_pins((ROOT / A.PREFIX / "dependencies.sexp").read_bytes())
-        moved = [path for path, pin in pins.items() if not (self.runtime / path).is_file()
-                 or hashlib.sha256((self.runtime / path).read_bytes()).hexdigest() != pin]
-        regenerated = {name: text.encode() for name, text in self.inspect("declarations").items()}
+        moved = [path for path, pin in pins.items() if not (live / path).is_file()
+                 or hashlib.sha256((live / path).read_bytes()).hexdigest() != pin]
+        regenerated = {name: text.encode() for name, text in
+                       self.inspect("declarations", runtime=live, case=A.P.CASE_ID).items()}
         for name, payload in regenerated.items():
             with self.subTest(name=name):
                 record = dict(id=name, role="declaration", path=A.PREFIX + "/" + name,
@@ -387,14 +523,14 @@ class CommandTests(unittest.TestCase):
         carrying exactly those tokens, and every prose string of the record comes from the case file or the
         producer's reviewed neutral set — a case-specific literal in the producer fails here by name."""
         token = ("token-a43b-control", "Token a43b: the declared control target, not a producer literal.")
-        declare_control(self.runtime, control=token)
+        declare_control(self.runtime, FIXTURE_CASE, control=token)
         planned = self.inspect("declarations")["planned-experiment.sexp"]
         forms = A.S.parse(planned)
         experiment = next(form for form in forms if isinstance(form, list) and form[0] == "experiment")
         graph = A.S.children(experiment, "verification")[0]
         self.assertEqual(([A.S.field(item, "id") for item in A.S.children(graph, "control_run")],
                           A.S.field(experiment, "control")), ([token[0]], token[1]))
-        declared = set(string_atoms(A.S.parse((self.runtime / A.P.Case.case_path(A.P.CASE_ID)).read_text())))
+        declared = set(string_atoms(A.S.parse((self.runtime / A.P.Case.case_path(FIXTURE_CASE)).read_text())))
         foreign = sorted({atom for atom in string_atoms(forms) if " " in atom} - declared - NEUTRAL_PROSE)
         self.assertEqual(foreign, [], "prose the producer wrote that the case does not declare")
 
@@ -452,9 +588,9 @@ class CommandTests(unittest.TestCase):
         result = self.inspect("integration")
         self.assertEqual((result["status"], result["collection"], result["evaluation"], result["pids"]),
                          ("failed", "failed", None, 1))
-        receipt = self.runtime / A.PREFIX / "baseline.receipt.sexp"
+        receipt = self.runtime / self.PREFIX / "baseline.receipt.sexp"
         self.assertTrue(receipt.is_file())
-        self.assertFalse((self.runtime / A.PREFIX / "repeat.trace").exists())
+        self.assertFalse((self.runtime / self.PREFIX / "repeat.trace").exists())
 
     def test_each_missing_native_declaration_stops_before_delegate(self):
         for name in ("planned-experiment.sexp", "dependencies.sexp", "authorities.sexp"):
@@ -476,7 +612,7 @@ class CommandTests(unittest.TestCase):
 
     def clear_declarations(self):
         for name in ("planned-experiment.sexp", "dependencies.sexp", "authorities.sexp"):
-            path = self.runtime / A.PREFIX / name
+            path = self.runtime / self.PREFIX / name
             if path.exists():
                 path.unlink()
 
@@ -488,7 +624,7 @@ class CommandTests(unittest.TestCase):
             observed = []
 
             def injected(case, mode):
-                paths = [case.runtime / A.PREFIX / name for name in (
+                paths = [case.runtime / case.PREFIX / name for name in (
                     "planned-experiment.sexp", "dependencies.sexp", "authorities.sexp")]
                 observed.append(not any(path.exists() for path in paths))
                 for path in paths:
@@ -503,22 +639,22 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(observed, [True] * 3)
 
     def test_missing_prepared_input_is_unavailable(self):
-        (self.runtime / A.prepared_inputs(A.P.CASE_ID)[0][2]).unlink()
+        self.first_input().unlink()
         self.assertEqual(self.inspect("prepare")["status"], "unavailable")
         result = self.inspect("unavailable-kind")
         self.assertEqual((result["status"], result["kind"]), ("unavailable", "CaptureUnavailable"))
         self.assertIn("permission denied", result["reason"])
 
     def test_changed_prepared_input_refuses(self):
-        (self.runtime / A.prepared_inputs(A.P.CASE_ID)[0][2]).write_bytes(b"changed")
+        self.first_input().write_bytes(b"changed")
         self.assertEqual(self.inspect("prepare")["status"], "refused")
 
     def test_oversized_prepared_input_refuses(self):
-        (self.runtime / A.prepared_inputs(A.P.CASE_ID)[0][2]).write_bytes(b"x" * 65537)
+        self.first_input().write_bytes(b"x" * 65537)
         self.assertEqual(self.inspect("prepare")["status"], "refused")
 
     def test_linked_prepared_input_refuses_even_with_correct_bytes(self):
-        path = self.runtime / A.prepared_inputs(A.P.CASE_ID)[0][2]
+        path = self.first_input()
         payload = path.read_bytes()
         path.unlink()
         target = path.with_name("owned-copy")
@@ -553,12 +689,12 @@ class CommandTests(unittest.TestCase):
     def test_cli_declaration_is_readonly_and_capture_is_unavailable(self):
         command = [sys.executable, *(["-O"] if sys.flags.optimize else []), "-B",
                    str(self.runtime / "scripts/capture_div.py")]
-        result = subprocess.run([*command, "--declare"], cwd=ROOT, capture_output=True, text=True, timeout=120)
+        result = subprocess.run([*command, "--declare", "--case", FIXTURE_CASE], cwd=ROOT, capture_output=True, text=True, timeout=120)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         declared = json.loads(result.stdout)
         self.assertEqual((declared["canonical_capture"], declared["qualification"]), (False, False))
         self.assertEqual(len(declared["files"]), 3)
-        result = subprocess.run([*command, "--capture"], cwd=ROOT, capture_output=True, text=True, timeout=120)
+        result = subprocess.run([*command, "--capture", "--case", FIXTURE_CASE], cwd=ROOT, capture_output=True, text=True, timeout=120)
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
         self.assertEqual(json.loads(result.stdout)["disposition"], "unavailable")
 

@@ -134,8 +134,11 @@ python3 scripts/probe_div_command.py
 python3 -O scripts/probe_div_command.py
 ```
 
-Each mode runs 19 tests. The other command controls continue to use explicitly
-synthetic processes; these two commands never rerun canonical Sail.
+Each mode runs 20 tests (19 until a43b-2b). The actual-capture check reads the
+default case's retained capture, `rv64gc-m-forms-v9`'s since `P4-SYSTEM.23` c. The
+other command controls run on a frozen copy of this case (`XTASK.13` slice o) and
+continue to use explicitly synthetic processes; these two commands never rerun
+canonical Sail.
 
 ## Preserve history and finish the policy work
 

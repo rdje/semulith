@@ -2,19 +2,21 @@
 """Copied capture-retention controls; synthetic processes, no Sail or qualification.
 
 The runtime each control runs in is built from a frozen copy, not from the live tree (XTASK.13 slice n): the data the method
-review authenticates and the case's prepared inputs are `runtime/` under
-`scripts/fixtures/profile-consistency/div-capture-retention/`, frozen from 40518d3b, and the first receipt the shape test reads
-was `first-receipt.json` beside it, now three key sets stated below (GEN-UNTRACK.9 d). Each frozen file carries `.frozen` after its name, which the copy drops: RECORD-SCHEMA
-finds catalogues by basename anywhere in the tree, and would judge a frozen `schema/requirements.sexp` as a record (slice i
-met the same). The code is the tool under test and its modules, copied live; `code.txt` lists the review's modules. A damaged or moved live file therefore fails the real
-judgement by name, PROFILE-CONSISTENCY's policy review, instead of making these controls refuse."""
+review authenticates is `runtime/` under `scripts/fixtures/profile-consistency/div-capture-retention/`, frozen from
+40518d3b, and the first receipt the shape test reads was `first-receipt.json` beside it, now three key sets stated below
+(GEN-UNTRACK.9 d). Each frozen file carries `.frozen` after its name, which the copy drops: RECORD-SCHEMA finds catalogues
+by basename anywhere in the tree, and would judge a frozen `schema/requirements.sexp` as a record (slice i met the same).
+The code is the tool under test and its modules, copied live; `code.txt` lists the review's modules. The case's four
+prepared inputs are built inside the copy by its own preparer (`build/` holds what only the preparer reads) and held to the
+reviewed bytes; probe_div_command owns that builder and shares it (XTASK.13 slice o). From P4-SYSTEM.23 c until slice o the
+live preparer built them from the live tree, so a damaged live definition or state refused every control again. A damaged
+or moved live file therefore fails the real judgement by name, PROFILE-CONSISTENCY's policy review, instead of making these
+controls refuse."""
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -27,7 +29,6 @@ import retain_div_capture as T
 ROOT = Path(__file__).resolve().parent.parent
 MUTATION = None
 TOOL = "scripts/retain_div_capture.py"
-FIXTURE = ROOT / "scripts/fixtures/profile-consistency/div-capture-retention"
 # The div case's first receipt's shape (its verification.json, at 2093163a): the keys of the first output of its first
 # run, of its measured experiment, and at its top, in the order the receipt writes the first two.
 FIRST_OUTPUT_KEYS = ["role", "observation_id", "object", "byte_size", "sha256"]
@@ -37,16 +38,8 @@ FIRST_TOP_KEYS = sorted(["authentication", "canonical_capture_attempted", "case_
                          "findings", "format_version", "limitations", "measured_experiment", "policy_disposition",
                          "profile_id", "qualification", "reason", "record", "runs", "source_declaration_commit"])
 COMMIT = "4af5a68bbec9f1bf0922ec3787f829e029c15f29"  # a 40-hex object id; recorded by the receipt, never verified
-# The frozen runtime's one case, named here: until P4-SYSTEM.23 c it was the tools' default, and the live code's default is now
-# rv64gc-m-forms-v9, which the frozen copy (from 40518d3b) does not hold. The controls judge the tool on this frozen case.
-FIXTURE_CASE = "rv64gc-signed-div-truncation-v2"
-# Its four prepared inputs, built from tracked sources by the live preparer (the configuration without the key P4-SYSTEM.20
-# slice d added) and held to the bytes the frozen copy was reviewed with. Until P4-SYSTEM.23 c they were copies of the
-# case's live files (scripts/fixtures/generated-copies.tsv), which left the tree with it.
-BUILT = {"guest.elf": "38a327660cb1c699e15694fe98d0467e909726555688074d558768300138e153",
-         "reference-config.json": "666d937305f503aa2754784186945f033ade43601f9c9d0073a9ffeefeb43ed2",
-         "baseline.expected.sexp": "87a5b54c50e147017a2dc60d69869d36679067026d7f449d75db6a344199907e",
-         "control.expected.sexp": "3f8d591db326a6a83a47921b7743297edc758eb602fa70660b770d37a07c758e"}
+# The frozen runtime's one case, its four built inputs and their pins are probe_div_command's, which builds them (slice o).
+FIXTURE_CASE = Command.FIXTURE_CASE
 # Each seam replaces one load-bearing predicate in the copied tool; at least one control must then fail.
 SEAMS = {
     # GEN-UNTRACK.3 a: an outcome record marks the case captured, whether or not its bytes are present.
@@ -182,42 +175,23 @@ RETAINED = STAGED + 12 + 2
 class RetentionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        # Data from the frozen copy, code from the live tree: the controls judge the tool, not today's dossier.
-        frozen = [p.relative_to(FIXTURE / "runtime").as_posix() for p in (FIXTURE / "runtime").rglob("*") if p.is_file()]
-        if any(not name.endswith(".frozen") for name in frozen):
-            raise RuntimeError(f"a frozen runtime file without its .frozen suffix under {FIXTURE}")
-        cls.data = sorted(name[:-len(".frozen")] for name in frozen)
-        cls.code = sorted(set((FIXTURE / "code.txt").read_text().split()) | {TOOL})
-        if not cls.data or not cls.code:
-            raise RuntimeError(f"the frozen runtime copy is empty: {FIXTURE}")
-        import prepare_div_inputs as Prep
-        frozen_case = FIXTURE / "runtime" / A.prefix(FIXTURE_CASE) / "case.sexp.frozen"
-        case = A.P._declared_case(A.P.Case.read_document(frozen_case.read_text(), "frozen"))
-        cls.built = {}
-        for item in Prep.curate(ROOT, case):
-            payload = Prep.before_slice_d_bytes(item.payload) if item.name == "reference-config.json" else item.payload
-            if hashlib.sha256(payload).hexdigest() != BUILT[item.name]:
-                raise RuntimeError(f"{FIXTURE_CASE}/{item.name} built from tracked sources differs from its reviewed bytes")
-            cls.built[A.prefix(FIXTURE_CASE) + "/" + item.name] = payload
-        if sorted(Path(name).name for name in cls.built) != sorted(BUILT):
-            raise RuntimeError("the preparer built another set of inputs than the frozen case's four")
-
-    def setUp(self):
         base = ROOT / "target/div-retention-controls"
         base.mkdir(parents=True, exist_ok=True)
-        temporary = TemporaryDirectory(dir=base)
+        cls.scratch = TemporaryDirectory(dir=base)
+        cls.built = Command.built_inputs(Path(cls.scratch.name))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.scratch.cleanup()
+
+    def setUp(self):
+        temporary = TemporaryDirectory(dir=ROOT / "target/div-retention-controls")
         self.addCleanup(temporary.cleanup)
         self.runtime = Path(temporary.name) / "runtime"
-        copies = [(FIXTURE / "runtime" / (relative + ".frozen"), relative) for relative in self.data]
-        copies += [(ROOT / relative, relative) for relative in self.code]
-        for source, relative in copies:
-            path = self.runtime / relative
-            path.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, path)
+        # Data from the frozen copy, code from the live tree: the controls judge the tool, not today's dossier.
+        Command.copy_frozen(self.runtime, TOOL)
         for relative, payload in self.built.items():
-            path = self.runtime / relative
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(payload)
+            (self.runtime / relative).write_bytes(payload)
         if MUTATION:
             path = self.runtime / TOOL
             source = path.read_text()
@@ -268,8 +242,10 @@ class RetentionTests(unittest.TestCase):
         self.assertEqual(receipt["measured_experiment"]["sha256"], result["measured"]["sha256"])
         self.assertEqual(receipt["measured_experiment"]["byte_size"], result["measured"]["byte_size"])
         self.assertEqual(receipt["measured_experiment"]["object"], A.prefix(FIXTURE_CASE) + "/measured-experiment.sexp")
-        frozen = (FIXTURE / "runtime" / A.prefix(FIXTURE_CASE) / "case.sexp.frozen").read_text()
-        self.assertTrue(receipt["limitations"][0].startswith(A.P.Case.read_document(frozen, "frozen")["coverage"]))
+        # The frozen declaration's coverage, read as plain data: the case reader would validate it against the live schema.
+        frozen = A.S.parse((Command.FIXTURE / "runtime" / A.prefix(FIXTURE_CASE) / "case.sexp.frozen").read_text())
+        coverage = str(A.S.field(next(form for form in frozen if isinstance(form, list) and form and str(form[0]) == "case"), "coverage"))
+        self.assertTrue(receipt["limitations"][0].startswith(coverage))
         self.assertLessEqual(receipt["charged_read_bytes"], receipt["combined_limit"])
         self.assertEqual([p["path"].rsplit("/", 1)[1] for p in result["publications"]], ["measured-experiment.sexp", "verification.json"])
         self.assertEqual(result["publications"][1]["sha256"], result["receipt_sha256"])

@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-XTASK-0108 (leaf XTASK.13 slice o) — the command probe judges a frozen copy, which builds its own inputs
+
+`probe_div_command.py`'s 18 synthetic controls ran on a live copy of the default case and read 50 live files; they now run on the frozen copy slice n made, with the live code, and the copy's own preparer, author and case reader build its inputs, its synthetic trace and its declared control. The retention probe, which since P4-SYSTEM.23 c refused whole on a damaged live definition or state, uses the same builder and passes every damaged state measured. Two arms stay on the live tree by design, as predictions about the default case's retained package. Evidence: `target/xtask/xt0108`.
+
 ## SEMULITH-P4-0442 (leaf P4-SYSTEM.23 e) — the 42 credits re-issued, and the last predecessor leaves
 
 The 42 case credits the CSR set's growth lapsed are re-issued, each one id on and naming the case captured again at slice d; the CSR-SET credit binds the version 5 obligation and states the 68 witnesses its case holds. Every requirement the profile includes derives implemented again (46, and 2 not applicable), the 42 trace rows return under the new ids, and the report holds three axes open, as before the window: regression and release for version 2, and portability until slice f measures the moved engine again. The method review's default is the new M case, and the last predecessor leaves the tree. The probes return to their credited predictions, and the book's examples are measured again on the successors. Three corrections: the claim-scope page had named two open axes since the window opened, five book commands named cases that had left the tree, and two sentences still described the retired legacy cases. Evidence: `target/p4-system-23/e`.

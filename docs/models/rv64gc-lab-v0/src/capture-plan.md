@@ -505,8 +505,12 @@ python3 scripts/probe_div_command.py
 python3 -O scripts/probe_div_command.py
 ```
 
-Each mode runs 19 tests with zero failures/errors, including actual native-file
-currentness and process-free retained-capture evaluation. Controls cover missing/changed
+Each mode runs 20 tests with zero failures/errors (19 until a43b-2b added the literal
+guard), including actual native-file currentness and process-free retained-capture
+evaluation, the two that read the default case's retained files on purpose. Since
+`XTASK.13` slice o the other 18 run on a frozen copy of this page's case as it stood at
+40518d3b, with the live code; the copy's own preparer builds its four inputs, so a
+damaged live file fails the real judgement by name. Controls cover missing/changed
 native documents, prepared pins/sizes/links/Git boundaries, selected identity,
 authority drift, raw-schema-before-mapping, immutable facts, output reuse,
 failed-process preservation and CLI exit status. Injected assertion failures also
