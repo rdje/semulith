@@ -55,11 +55,12 @@ outcome record but not its receipt. A credit whose results are absent here reads
 its case's declarations are present and current (`GEN-UNTRACK.3` b1). A captured case whose receipt is absent reads
 `unavailable` too, never `declared`, because its outcome record says it was captured (`GEN-UNTRACK.3` c2b). It binds
 through its planned record, or, where that is absent as well, through its declaration (`case.sexp`), which names the same
-requirement and obligations. The two legacy cases' planned records cannot be rebuilt, so on a fresh clone they bind this
-way. The summary counts such cases:
+requirement and obligations. Since the two legacy cases left (`P4-SYSTEM.23` c), every planned record rebuilds offline,
+so a case binds through its declaration only on a clone that has not run the regeneration step. The summary counts such
+cases (a fresh clone of `P4-SYSTEM.23` e's commit):
 
 ```text
-44 case(s), 42 credited, 0 declared, 44 captured with no receipt here, 4 of 46 credit record(s) current, 42 unavailable here
+42 case(s), 42 credited, 0 declared, 42 captured with no receipt here, 4 of 46 credit record(s) current, 42 unavailable here
 ```
 
 Since a45-1 an included requirement may not name a superseded obligation (RECORD-SCHEMA's `SUPERSEDED OBLIGATION`): eight once did, and no credit could have closed them. One, `REQ-D-RESOLUTION-ROUTE`, is `not-applicable`, a stage that ended (`decision_requirements-bound-to-the-effective-contract.md`).
@@ -69,6 +70,7 @@ catalogue does not hold, is a finding: supersession preserves the old record and
 edge and credits no successor by name.
 
 **Today 46 requirements derive `implemented` and two `not-applicable`, none is `planned`, and all four state requirements are among the 46.**
+The CSR set's window retired the 42 case-backed records on 2026-12-07 (`P4-SYSTEM.23` b1, when the state table every case pins grew to the pinned minimum of 38) and credited them again on 2026-12-09 (e): the CSR-SET case declared anew over the 38 (b1), the other 41 one id on (c), each captured once (d), the 41's traces byte-identical to their predecessors', each record one id on (`decision_the-csr-set-meets-its-pinned-minimum.md`).
 Version 1's window retired the 42 case-backed records on 2026-11-13 (`P4-SYSTEM.20` slice a, when the version label left `profile.sexp`, which every case pins) and credited them again on 2026-11-14 (f3): each case declared and captured once more under a new id (f1, f2), every trace byte-identical to its predecessor's, each record one id on (`decision_a-predecessor-leaves-when-its-successor-is-declared.md`).
 The window that carries fetch faults retired all 19 earlier records on 2026-11-06 (`P4-SYSTEM.14` a49-1; `decision_the-window-that-carries-fetch-faults.md`), and credited them again the same day (a49-3): each case re-captured once, the 17 with unchanged guests byte-identical, under an eleventh leg that reads a requirement's every clause.
 The window that opens SSTC retired all four earlier records on 2026-11-05 (`P4-SYSTEM.14` a43e-1; `decision_sstc-delivery-needs-the-pinned-window.md`), and it closed the same day (a43e-5):
@@ -201,7 +203,7 @@ Without `tail` it prints all 42, one per case-backed credit. A credited case wit
 The tool the seven with a switch need landed at a50-1: [a case may declare what selects otherwise](references.md#when-the-override-is-the-selection). The seven's cases were declared at a50-2, captured once each at a50-3 (`decision_seven-with-a-switch.md`) and credited at a50-4 (`decision_seven-credited-implemented.md`). When this route was set, 42 were `planned`; Batches I, II-a and II-b and the seven have since credited twenty-five, which left 17. [How each of those closes](#how-the-last-17-close-p4-system14-a51-0-2026-11-07) was called at a51-0, `REQ-D-SBI` left the CPU's scope, and all sixteen are credited, so none remain. `G-OBLIGATIONS` stays open on them, and each already has its two contract checks realized. What is missing is the matched comparison and a credit. Run the corpus against the pinned Sail yourself, with nothing retained:
 
 ```text
-$ python3 -B scripts/census_reference_config.py --case rv64gc-sstc-v3 --out target/reference-config-census/sstc
+$ python3 -B scripts/census_reference_config.py --case rv64gc-sstc-v4 --out target/reference-config-census/sstc
 210 guests
  183  profile AGREE -> case AGREE
 ```

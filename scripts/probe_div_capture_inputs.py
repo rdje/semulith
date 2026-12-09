@@ -45,7 +45,7 @@ CSR_SET, ZICNTR, SSTC = "rv64gc-csr-set-v5", "rv64gc-zicntr-v5", "rv64gc-sstc-v4
 # Batch II-b, the defined remainder (P4-SYSTEM.14 a48-1).
 BATCH_II_B = ("rv64gc-atomics-v3", "rv64gc-c-forms-v3", "rv64gc-f-forms-v3", "rv64gc-d-forms-v3")
 # The window that carries fetch faults re-issued the 19 credited cases under new ids (P4-SYSTEM.14 a49-1); each has its successor now.
-RENEWED = ("rv64gc-m-forms-v8", "rv64gc-xlen-forms-v6", "rv64gc-csr-set-v5", "rv64gc-zicntr-v5", "rv64gc-sstc-v4", "rv64gc-alu-imm-v4", "rv64gc-alu-reg-v4", "rv64gc-lui-auipc-v4", "rv64gc-jalr-lsb-v4", "rv64gc-no-delay-slots-v4", "rv64gc-shamt-v4", "rv64gc-wsuffix-v4", "rv64gc-load-ext-v4", "rv64gc-load-x0-v4", "rv64gc-ecall-ebreak-v4", "rv64gc-csr-access-v4", "rv64gc-counters-v4", "rv64gc-fencei-v4", "rv64gc-ialign-16-v4")
+RENEWED = ("rv64gc-xlen-forms-v6", "rv64gc-csr-set-v5", "rv64gc-zicntr-v5", "rv64gc-sstc-v4", "rv64gc-alu-imm-v4", "rv64gc-alu-reg-v4", "rv64gc-lui-auipc-v4", "rv64gc-jalr-lsb-v4", "rv64gc-no-delay-slots-v4", "rv64gc-shamt-v4", "rv64gc-wsuffix-v4", "rv64gc-load-ext-v4", "rv64gc-load-x0-v4", "rv64gc-ecall-ebreak-v4", "rv64gc-csr-access-v4", "rv64gc-counters-v4", "rv64gc-fencei-v4", "rv64gc-ialign-16-v4")
 # The seven with a real switch (P4-SYSTEM.14 a50-2).
 SWITCHES = ("rv64gc-svade-v3", "rv64gc-atomic-misalign-v3", "rv64gc-fault-priority-v3", "rv64gc-priv-modes-v3", "rv64gc-sv39-v3", "rv64gc-reservation-v3", "rv64gc-sc-deterministic-v3")
 # The six `defined` of the last 17 (P4-SYSTEM.14 a51-1).
@@ -59,7 +59,7 @@ CASES = (P.CASE_ID, *BATCH_II_B, *RENEWED, *SWITCHES, *LAST_DEFINED, *LAST_SWITC
 OWN_CONFIGURATION = (CSR_SET, ZICNTR, SSTC, "rv64gc-counters-v4", "rv64gc-atomic-misalign-v3", "rv64gc-fault-priority-v3", "rv64gc-reservation-v3", "rv64gc-sc-deterministic-v3", "rv64gc-composition-v3", "rv64gc-priv-insns-v3", "rv64gc-priv-forms-v3")
 # The pins this probe states on its own; a test holds them equal to the capture command's table.
 PREPARED = {}
-PREPARED["rv64gc-m-forms-v8"] = {
+PREPARED[P.CASE_ID] = {  # the default case (P4-SYSTEM.23 c moved none of its predecessor's pins)
     "guest.elf": ("guest-image", 4440,
         "208865142e1569636925a5cea6abff6fc4495f317d5d8e79a06e48d3b0f061b1"),
     "reference-config.json": ("reference-config", 7669,
@@ -69,7 +69,6 @@ PREPARED["rv64gc-m-forms-v8"] = {
     "control.expected.sexp": ("expectation", 7440,
         "ba99e4eca2e784d8389859e35cf04590c180162807311361eef70add589f4ba0"),
 }
-PREPARED[P.CASE_ID] = dict(PREPARED["rv64gc-m-forms-v8"])  # the default case: its predecessor's pins (P4-SYSTEM.23 c moved none)
 PREPARED["rv64gc-xlen-forms-v6"] = {
     "guest.elf": ("guest-image", 4408,
         "89228f06141a273369da1607a3130b790b2ae722613f7e6b1edd48e92e57f5e0"),
@@ -480,12 +479,12 @@ PREPARED["rv64gc-partial-progress-v3"] = {
     "control.expected.sexp": ("expectation", 30022,
         "1ee8f98ec2c7bd5a774030b3ee02dfed9b3af7fb429e53cf6f55661f367e4167"),
 }
-TOTALS = {P.CASE_ID: 27486, "rv64gc-m-forms-v8": 27486, "rv64gc-xlen-forms-v6": 24725, "rv64gc-csr-set-v5": 105712, "rv64gc-zicntr-v5": 112484, "rv64gc-sstc-v4": 119190, "rv64gc-alu-imm-v4": 21610, "rv64gc-alu-reg-v4": 20184, "rv64gc-lui-auipc-v4": 17629, "rv64gc-jalr-lsb-v4": 20367, "rv64gc-no-delay-slots-v4": 21389, "rv64gc-shamt-v4": 22599, "rv64gc-wsuffix-v4": 21095, "rv64gc-load-ext-v4": 25214, "rv64gc-load-x0-v4": 41461, "rv64gc-ecall-ebreak-v4": 56030, "rv64gc-csr-access-v4": 44385, "rv64gc-counters-v4": 42786, "rv64gc-fencei-v4": 20045, "rv64gc-ialign-16-v4": 17440, "rv64gc-atomics-v3": 103059, "rv64gc-c-forms-v3": 104476, "rv64gc-f-forms-v3": 135006, "rv64gc-d-forms-v3": 138884,
+TOTALS = {P.CASE_ID: 27486, "rv64gc-xlen-forms-v6": 24725, "rv64gc-csr-set-v5": 105712, "rv64gc-zicntr-v5": 112484, "rv64gc-sstc-v4": 119190, "rv64gc-alu-imm-v4": 21610, "rv64gc-alu-reg-v4": 20184, "rv64gc-lui-auipc-v4": 17629, "rv64gc-jalr-lsb-v4": 20367, "rv64gc-no-delay-slots-v4": 21389, "rv64gc-shamt-v4": 22599, "rv64gc-wsuffix-v4": 21095, "rv64gc-load-ext-v4": 25214, "rv64gc-load-x0-v4": 41461, "rv64gc-ecall-ebreak-v4": 56030, "rv64gc-csr-access-v4": 44385, "rv64gc-counters-v4": 42786, "rv64gc-fencei-v4": 20045, "rv64gc-ialign-16-v4": 17440, "rv64gc-atomics-v3": 103059, "rv64gc-c-forms-v3": 104476, "rv64gc-f-forms-v3": 135006, "rv64gc-d-forms-v3": 138884,
           "rv64gc-svade-v3": 63836, "rv64gc-atomic-misalign-v3": 80918, "rv64gc-fault-priority-v3": 113311, "rv64gc-priv-modes-v3": 52351, "rv64gc-sv39-v3": 63745, "rv64gc-reservation-v3": 80197, "rv64gc-sc-deterministic-v3": 70740,
           "rv64gc-composition-v3": 28683, "rv64gc-ext-closure-v3": 35733, "rv64gc-priv-revision-v3": 25654, "rv64gc-rvwmo-v3": 25020, "rv64gc-priv-insns-v3": 22829, "rv64gc-priv-forms-v3": 134505,
           "rv64gc-no-h-v3": 20577, "rv64gc-no-pmp-v3": 27118,
           "rv64gc-endian-v3": 28957, "rv64gc-fence-v3": 29019, "rv64gc-walk-implicit-v3": 47437, "rv64gc-partial-progress-v3": 73930}
-BUDGETS = {P.CASE_ID: (33, 66), "rv64gc-m-forms-v8": (33, 66), "rv64gc-xlen-forms-v6": (25, 50), "rv64gc-csr-set-v5": (213, 426), "rv64gc-zicntr-v5": (292, 584), "rv64gc-sstc-v4": (315, 622), "rv64gc-alu-imm-v4": (19, 38), "rv64gc-alu-reg-v4": (18, 36), "rv64gc-lui-auipc-v4": (10, 20), "rv64gc-jalr-lsb-v4": (16, 32), "rv64gc-no-delay-slots-v4": (21, 42), "rv64gc-shamt-v4": (21, 42), "rv64gc-wsuffix-v4": (17, 34), "rv64gc-load-ext-v4": (32, 64), "rv64gc-load-x0-v4": (68, 136), "rv64gc-ecall-ebreak-v4": (116, 232), "rv64gc-csr-access-v4": (81, 162), "rv64gc-counters-v4": (84, 168), "rv64gc-fencei-v4": (18, 36), "rv64gc-ialign-16-v4": (11, 20), "rv64gc-atomics-v3": (246, 492), "rv64gc-c-forms-v3": (251, 424), "rv64gc-f-forms-v3": (338, 676), "rv64gc-d-forms-v3": (350, 700),
+BUDGETS = {P.CASE_ID: (33, 66), "rv64gc-xlen-forms-v6": (25, 50), "rv64gc-csr-set-v5": (213, 426), "rv64gc-zicntr-v5": (292, 584), "rv64gc-sstc-v4": (315, 622), "rv64gc-alu-imm-v4": (19, 38), "rv64gc-alu-reg-v4": (18, 36), "rv64gc-lui-auipc-v4": (10, 20), "rv64gc-jalr-lsb-v4": (16, 32), "rv64gc-no-delay-slots-v4": (21, 42), "rv64gc-shamt-v4": (21, 42), "rv64gc-wsuffix-v4": (17, 34), "rv64gc-load-ext-v4": (32, 64), "rv64gc-load-x0-v4": (68, 136), "rv64gc-ecall-ebreak-v4": (116, 232), "rv64gc-csr-access-v4": (81, 162), "rv64gc-counters-v4": (84, 168), "rv64gc-fencei-v4": (18, 36), "rv64gc-ialign-16-v4": (11, 20), "rv64gc-atomics-v3": (246, 492), "rv64gc-c-forms-v3": (251, 424), "rv64gc-f-forms-v3": (338, 676), "rv64gc-d-forms-v3": (350, 700),
            "rv64gc-svade-v3": (137, 271), "rv64gc-atomic-misalign-v3": (180, 359), "rv64gc-fault-priority-v3": (271, 535), "rv64gc-priv-modes-v3": (109, 217), "rv64gc-sv39-v3": (135, 269), "rv64gc-reservation-v3": (190, 379), "rv64gc-sc-deterministic-v3": (159, 317),
            "rv64gc-composition-v3": (41, 80), "rv64gc-ext-closure-v3": (64, 123), "rv64gc-priv-revision-v3": (36, 71), "rv64gc-rvwmo-v3": (33, 65), "rv64gc-priv-insns-v3": (30, 59), "rv64gc-priv-forms-v3": (345, 689),
            "rv64gc-no-h-v3": (21, 41), "rv64gc-no-pmp-v3": (40, 79),
@@ -538,7 +537,7 @@ def prepared_bytes(root, case_id):
 
 REGENERATE = "python3 -B scripts/case_outcome.py --regenerate"
 # The family arms' subject and the case they remove: two regenerable cases, so the arms run on a fresh clone (GEN-UNTRACK.3 c4).
-LAYOUT_SUBJECT, LAYOUT_REMOVED = "rv64gc-m-forms-v8", "rv64gc-xlen-forms-v6"
+LAYOUT_SUBJECT, LAYOUT_REMOVED = P.CASE_ID, "rv64gc-xlen-forms-v6"
 
 
 def recorded_replays(case_id):
@@ -823,9 +822,8 @@ class RetainedCaseInputTests(CaseInputTests):
 
 
 class MFormsCaseInputTests(CaseInputTests):
-    """The default case's captured predecessor, which the method and policy reviews read until P4-SYSTEM.23 e moves them to its
-    successor and it leaves."""
-    CASE_ID = "rv64gc-m-forms-v8"
+    """The M case, which `M_FORMS_CASE_ID` names: since P4-SYSTEM.23 c it is the default case too."""
+    CASE_ID = P.M_FORMS_CASE_ID
 
 
 class CsrSetCaseInputTests(CaseInputTests):
@@ -871,15 +869,14 @@ class FamilyTests(unittest.TestCase):
         self.assertLessEqual(max(Collector.TRACE_BYTES, Collector.STREAM_BYTES,
                                  F.DOCUMENT_BYTES, INPUT_BYTES), 4 * 1024 * 1024)
         members, total = check_retention_layout(ROOT)
-        # The 42 successors captured at P4-SYSTEM.23 d and rv64gc-m-forms-v8, the reviews' captured default until slice e, each
-        # with its outcome record: every declared slot is present, or absent here and listed by its case's outcome record
-        # (GEN-UNTRACK.3 c4). This host holds all 1 + 43 * 23. (Between that window's b1 and d, the declared successors' 15
-        # capture slots each were absent and vouched for by nothing.)
+        # The 42 successors captured at P4-SYSTEM.23 d, each with its outcome record: every declared slot is present, or absent here
+        # and listed by its case's outcome record (GEN-UNTRACK.3 c4). This host holds all 1 + 42 * 23. (Between that window's b1
+        # and d, the declared successors' 15 capture slots each were absent and vouched for by nothing.)
         present = set(members)
         vouched = {path.removeprefix("evidence/") for case_id in CASES for path in recorded_replays(case_id)
                    if path.startswith(prefix(case_id) + "/")}
         self.assertEqual(present | vouched, set(limits))
-        self.assertEqual(len(limits), 1 + 43 * 23)
+        self.assertEqual(len(limits), 1 + 42 * 23)
         self.assertEqual(set(P.reviewed_case_ids()), set(CASES))
 
     def test_every_retired_case_reads_back_from_history(self):
@@ -891,7 +888,7 @@ class FamilyTests(unittest.TestCase):
             self.skipTest("no full history to read back from")
         page = (ROOT / "docs/models/rv64gc-lab-v0/src/retired-cases.md").read_text()
         cases = re.findall(r"^\| `(rv64gc-[a-z0-9-]+)` \| `REQ-[A-Z0-9-]+` \| `(rv64gc-[a-z0-9-]+)` \| ([0-9,]+) \| `([0-9a-f]{8})` \| `([0-9a-f]{40})` \| `([0-9a-f]{64})` \|$", page, re.M)
-        self.assertEqual(len(cases), 110)
+        self.assertEqual(len(cases), 111)
         for case, holder, size, commit, tree, measured in cases:
             with self.subTest(case=case):
                 self.assertFalse((ROOT / "evidence" / case).exists())

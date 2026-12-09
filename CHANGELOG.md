@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0442 (leaf P4-SYSTEM.23 e) — the 42 credits re-issued, and the last predecessor leaves
+
+The 42 case credits the CSR set's growth lapsed are re-issued, each one id on and naming the case captured again at slice d; the CSR-SET credit binds the version 5 obligation and states the 68 witnesses its case holds. Every requirement the profile includes derives implemented again (46, and 2 not applicable), the 42 trace rows return under the new ids, and the report holds three axes open, as before the window: regression and release for version 2, and portability until slice f measures the moved engine again. The method review's default is the new M case, and the last predecessor leaves the tree. The probes return to their credited predictions, and the book's examples are measured again on the successors. Three corrections: the claim-scope page had named two open axes since the window opened, five book commands named cases that had left the tree, and two sentences still described the retired legacy cases. Evidence: `target/p4-system-23/e`.
+
 ## SEMULITH-P4-0441 (leaf P4-SYSTEM.23 d) — the 42 captured once each, and a declared case regenerates from its pins
 
 The 42 cases declared under contract version 5 are captured once each from c's commit, through the guarded capture: every baseline and repeat agrees with the pinned Sail, every control diverges at its predeclared witness, and every capture is complete. The 41 renewed cases' traces, streams, guests, expectations and configurations are byte-identical to their predecessors' in history; what differs is the declarations, receipts, results and records, which name the new id. The 12 configuration effects and the page-table walk are measured again under the successors' names: eleven effect traces and the walk equal their predecessors', and the CSR-SET case's, whose guest grew to the 38 CSRs, shows the same first difference. Each case's outcome record is written last. The regeneration step a fresh clone runs rebuilt only recorded cases, so a clone made between a declaration and its capture held none of a declared case's inputs: it now rebuilds a declared case's prepared inputs, each held to the pin in its declaration, then its declarations, which the capture derives again. Rehearsing that found a second gap, there since b1: the step stopped at the first recorded case whose pins the window had moved, after 4 files of some 300. A differing class is still never written and a credited case still refuses, but an uncredited one is now named stale and the rest goes on, as a host holding its bytes reads it invalidated; the three consumers that still refuse such a case on a fresh clone are recorded for `GEN-UNTRACK.13` (eight new controls). The probes leave the capture window, and comments written at c that placed the M case's exit at d now name e, where the method review's rows, which name this commit, are written. Evidence: `target/p4-system-23/d`.
@@ -235,36 +239,4 @@ Run at 24 h 21 min in a fresh work directory: the orphan act found no orphan dir
 ## SEMULITH-GU-0024 (leaf GEN-UNTRACK.4 slice d) — the knowledge map leaves tracking; the pre-commit hook regenerates it and stages nothing
 
 `KNOWLEDGE_MAP.md` is untracked (−1; 1023 generated paths remain, 29 ledger rows). The pre-commit hook keeps regenerating it before the enforcer, so local readers and KNOWLEDGE-MAP see a current map, but no longer runs `git add` on it. Untracking changes none of the map's bytes. On a scratch clone with the slice applied, the map check refuses before `make generated`, naming it, and passes after, with the map equal to this host's.
-
-## SEMULITH-XTASK-0102 (leaf XTASK.21) — a probe whose engine build fails says how it failed
-
-`probe_csr_author_engine.py` printed only the build's stderr when `cargo build` failed, so a build killed by a signal refused PROFILE-CONSISTENCY's self-test with an empty reason (the first chain of `SEMULITH-GU-0023`; both arms passed on rerun). The refusal now names the signal, the exit code, or the absent binary, before any stderr; three controls drive each shape through the real `main()`, and the gate's pins hold. Maintenance: it counts as neither a feature nor an XTASK turn.
-
-## SEMULITH-GU-0023 (leaf GEN-UNTRACK.4 slice c) — the five gate reports leave tracking, and the cross-architecture report attributes the declared reports
-
-The four profile gate reports and BREADTH are untracked (−5; 1024 generated paths remain, 30 ledger rows). Measured first: untracked, BREADTH would have claimed that neither RISC-V unit has a gate report, since its axis 3 read reports from the tracked files only; it now reads the reports the generation step declares too. The runtime-root probe copies the new import. Here and on a scratch clone with the slice applied, all five regenerate byte-identical to the tracked versions.
-
-## SEMULITH-GU-0022 (leaf GEN-UNTRACK.4 slice b) — the book index and the 25 materials pages leave tracking; CI writes them before the gate
-
-The 26 generated pages are untracked (their working copies stay, ignored) and their two ledger rows go: 1029 generated paths remain tracked, owned by 32 rows. The doctrines workflow runs `case_outcome.py --regenerate` and `make generated` before `make gate`, since a fresh checkout holds none of them. On a scratch clone with the slice applied, the two steps restore all 26 pages, `git status` stays empty, every check's generator core agrees, and all seven books build.
-
-## SEMULITH-GU-0021 (leaf GEN-UNTRACK.4 slice a3) — the materials, index and knowledge-map checks name an absent page as absent, and name the generation step
-
-`gen_model_book.py --check` reports absent fragments apart from stale ones, and MATERIALS-BILL files them as `ABSENT`, not `DRIFT`; `gen_book_index.py --check` reports an absent index as `ABSENT`, which BOOK-INDEX reads as a defect naming `make generated` (it would have read an unknown line as unjudgeable); KNOWLEDGE-MAP names the step. Each was exercised here with its page deleted, then restored by `make generated`. The 25 materials fragments re-pin the generator's digest. Slice a closes: on a host without the generated pages, every check now refuses by name.
-
-## SEMULITH-GU-0020 (leaf GEN-UNTRACK.4 slice a2) — GATE-REPORT judges the reports the generation step declares, so an absent one refuses instead of passing as `ok (0 …)`
-
-`xtask/src/check_gate_report.rs` reads the declared reports from `scripts/regenerate_pages.py --reports` (profile, gate, path) instead of the `G?-REPORT.md` files present: a declared report absent here refuses, naming `make generated`, and a present report nothing declares refuses, since a fresh clone would never have it. The self-test generates each declared report from its generator and gains two presence controls. On this host the check reads `ok (5 …)` as before; with one report deleted it now refuses `ABSENT`, where it would have read `ok (4 …)`.
-
-## SEMULITH-GU-0019 (leaf GEN-UNTRACK.4 slice a1) — `make generated` writes every generated page, and the books refuse a missing page instead of rendering it empty
-
-`scripts/regenerate_pages.py` (`make generated`, which `make book` now runs first) runs each generated page's own generator in the order the pages read one another: the book index, the six units' materials pages, the four profile gate reports, then the cross-architecture report that reads one of them, then the knowledge map. On this host it rewrites every tracked page byte for byte. The seven `book.toml` set `create-missing = false`. On a scratch clone with the pages deleted, the main book now refuses to build, and the step restores all 32 pages identical to HEAD. Found on the way: the index generator refused to write its own absent index, so a fresh clone could never generate it; fixed.
-
-## SEMULITH-GU-0018 (leaf GEN-UNTRACK.4 brief) — untracking the generated book and report pages exposes two silent passes; one generation step, absence-aware checks, the shard freeze on Git
-
-Measured on a scratch clone with the 33 generated pages untracked: four checks refuse loudly, the materials check calls absence drift, and two pass silently. GATE-REPORT reads `ok (0 generated report(s) …)`, and `mdbook build` writes an empty `index.md`, since no `book.toml` sets `create-missing`. Design: `make generated` before the book and the gate, `create-missing = false`, checks that judge declared pages and name the step, the hook stops staging the knowledge map, and SHARD-FREEZE re-anchors on each shard's Git blob so the manifest can leave tracking; sub-slices a to e.
-
-## SEMULITH-GU-0017 (leaf GEN-UNTRACK.3 slice d) — the CLI tests write the guest they run from the image the verify crate embeds, so `cargo test` reads no capture
-
-The two `semulith-cli` tests that ran the binary on `evidence/rv64gc-svade-v2/guest.elf` now write that guest themselves, from the `svade-forms` image `semulith_verify::guests_rv64gc` embeds (equal to the ELF's payload, 510 B at `0x80000000`), as an ELF the loader reads, under Cargo's integration-test scratch directory. A fresh clone runs `cargo test` without the regeneration step. Slices a to d of `GEN-UNTRACK.3` are done; e follows `.4`.
 

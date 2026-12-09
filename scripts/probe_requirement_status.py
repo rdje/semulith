@@ -432,10 +432,11 @@ class StatusTests(unittest.TestCase):
             self.assertEqual((t["drift"], t["findings"]), ([], []), t["profile"])
         self.assertEqual(self.M.report(tables)[0], 0)
         gc = next(t for t in tables if t["profile"] == "rv64gc-lab-v0")
-        # Version 1's window (P4-SYSTEM.20): slice a retired the 42 case-backed credits when the version label left profile.sexp;
-        # f1 and f2 declared and captured each case again under a new id, every trace byte-identical, and f3 re-issued each credit.
-        # Only the M requirement still holds two cases no record names, the tools' defaults, and they read pending. This arm is the
-        # manifest's prediction of the real tree, as it was at a49-3 and at the release (194437d6).
+        # Version 1's window (P4-SYSTEM.20) and the CSR set's (P4-SYSTEM.23) each retired the 42 case-backed credits when what
+        # every case pins moved (the version label at .20 a, the state table at .23 b1), declared and captured every case again
+        # under a new id, each renewed trace byte-identical, and re-issued every credit (.20 f3, .23 e). Since .23 c no case
+        # outside a credit stays (the two legacy cases the tools once named left), so every requirement reads implemented with
+        # nothing uncredited. This arm is the manifest's prediction of the real tree, as it was at a49-3 and at the release (194437d6).
         # GEN-UNTRACK.3 c2b: where a case's receipt is absent here, its outcome record vouching, it reads `unavailable`, and a credit
         # naming it is unavailable here. Predicted from presence and the tracked catalogue; a host with every receipt reads as before.
         absent = {path.parent.name for path in (ROOT / "evidence").glob("*/outcome.sexp") if not (path.parent / "verification.json").is_file()}
@@ -449,23 +450,12 @@ class StatusTests(unittest.TestCase):
         naming_absent += sum(1 for form in catalogue if isinstance(form, list) and form and str(form[0]) == "credit"
                              and self.M._one(form, "selection") in vouched)
         done = ("implemented", "implemented", "every obligation credited (1)")
-        for rid in ("REQ-D-ABI", "REQ-D-FP-DEFER", "REQ-D-ROUTE-FLIP", "REQ-D-SCOPE-CENSUS"):
+        for rid in ("REQ-GC-M", "REQ-D-XLEN", "REQ-D-ABI", "REQ-D-FP-DEFER", "REQ-D-ROUTE-FLIP", "REQ-D-SCOPE-CENSUS", "REQ-D-ENDIAN", "REQ-D-FENCE", "REQ-D-WALK-IMPLICIT", "REQ-GC-PARTIAL-PROGRESS", "REQ-D-NO-H", "REQ-D-NO-PMP", "REQ-D-EXT-CLOSURE", "REQ-D-GC-COMPOSITION", "REQ-D-PRIV-INSNS", "REQ-D-PRIV-REVISION", "REQ-D-RVWMO", "REQ-GC-PRIV-INSNS", "REQ-D-ATOMIC-MISALIGN", "REQ-D-FAULT-PRIORITY", "REQ-D-PRIV-MODES", "REQ-D-RESERVATION", "REQ-D-SC-DETERMINISTIC", "REQ-D-SV39", "REQ-D-SVADE", "REQ-D-CSR-SET", "REQ-D-ZICNTR", "REQ-D-SSTC", "REQ-D-ALU-IMM", "REQ-D-ALU-REG", "REQ-D-LUI-AUIPC", "REQ-D-JALR-LSB", "REQ-D-NO-DELAY-SLOTS", "REQ-D-SHAMT", "REQ-D-WSUFFIX", "REQ-D-LOAD-EXT", "REQ-D-LOAD-X0", "REQ-D-ECALL-EBREAK", "REQ-GC-COUNTERS", "REQ-D-IALIGN-16", "REQ-GC-CSR-ACCESS", "REQ-GC-FENCEI", "REQ-GC-ATOMICS", "REQ-GC-C", "REQ-GC-F", "REQ-GC-D"):
             row = next(r for r in gc["rows"] if r["id"] == rid)
-            self.assertEqual((row["recorded"], row["derived"], row["why"], row["uncredited"]), (*done, []), rid)
-        # P4-SYSTEM.23 b1: the CSR set grew to 38 in the state table, which every case pins, so the 42 case-backed credits were
-        # retired by removal and each of their requirements reads planned with its cases pending, as P4-SYSTEM.20 slice a read;
-        # the CSR-SET successor is declared and uncaptured. Slice e re-issues them; the catalogue that credited them stands at b11ec8d0.
-        # P4-SYSTEM.23 c: the other 41 are declared one id on, their predecessors and the two legacy cases gone, but for
-        # rv64gc-m-forms-v8, the review tools' captured default, pending beside its successor. Slice d captured the 42, so every
-        # case reads pending (unavailable where its receipt is absent here) until slice e re-issues the credits.
-        waiting = ("planned", "planned", "no credited implementation or evidence")
-        for rid, cases in (("REQ-GC-M", ["rv64gc-m-forms-v8", "rv64gc-m-forms-v9"]), ("REQ-D-XLEN", ["rv64gc-xlen-forms-v6"]), ("REQ-D-ENDIAN", ["rv64gc-endian-v3"]), ("REQ-D-FENCE", ["rv64gc-fence-v3"]), ("REQ-D-WALK-IMPLICIT", ["rv64gc-walk-implicit-v3"]), ("REQ-GC-PARTIAL-PROGRESS", ["rv64gc-partial-progress-v3"]), ("REQ-D-NO-H", ["rv64gc-no-h-v3"]), ("REQ-D-NO-PMP", ["rv64gc-no-pmp-v3"]), ("REQ-D-EXT-CLOSURE", ["rv64gc-ext-closure-v3"]), ("REQ-D-GC-COMPOSITION", ["rv64gc-composition-v3"]), ("REQ-D-PRIV-INSNS", ["rv64gc-priv-insns-v3"]), ("REQ-D-PRIV-REVISION", ["rv64gc-priv-revision-v3"]), ("REQ-D-RVWMO", ["rv64gc-rvwmo-v3"]), ("REQ-GC-PRIV-INSNS", ["rv64gc-priv-forms-v3"]), ("REQ-D-ATOMIC-MISALIGN", ["rv64gc-atomic-misalign-v3"]), ("REQ-D-FAULT-PRIORITY", ["rv64gc-fault-priority-v3"]), ("REQ-D-PRIV-MODES", ["rv64gc-priv-modes-v3"]), ("REQ-D-RESERVATION", ["rv64gc-reservation-v3"]), ("REQ-D-SC-DETERMINISTIC", ["rv64gc-sc-deterministic-v3"]), ("REQ-D-SV39", ["rv64gc-sv39-v3"]), ("REQ-D-SVADE", ["rv64gc-svade-v3"]), ("REQ-D-CSR-SET", ["rv64gc-csr-set-v5"]), ("REQ-D-ZICNTR", ["rv64gc-zicntr-v5"]), ("REQ-D-SSTC", ["rv64gc-sstc-v4"]), ("REQ-D-ALU-IMM", ["rv64gc-alu-imm-v4"]), ("REQ-D-ALU-REG", ["rv64gc-alu-reg-v4"]), ("REQ-D-LUI-AUIPC", ["rv64gc-lui-auipc-v4"]), ("REQ-D-JALR-LSB", ["rv64gc-jalr-lsb-v4"]), ("REQ-D-NO-DELAY-SLOTS", ["rv64gc-no-delay-slots-v4"]), ("REQ-D-SHAMT", ["rv64gc-shamt-v4"]), ("REQ-D-WSUFFIX", ["rv64gc-wsuffix-v4"]), ("REQ-D-LOAD-EXT", ["rv64gc-load-ext-v4"]), ("REQ-D-LOAD-X0", ["rv64gc-load-x0-v4"]), ("REQ-D-ECALL-EBREAK", ["rv64gc-ecall-ebreak-v4"]), ("REQ-GC-COUNTERS", ["rv64gc-counters-v4"]), ("REQ-D-IALIGN-16", ["rv64gc-ialign-16-v4"]), ("REQ-GC-CSR-ACCESS", ["rv64gc-csr-access-v4"]), ("REQ-GC-FENCEI", ["rv64gc-fencei-v4"]), ("REQ-GC-ATOMICS", ["rv64gc-atomics-v3"]), ("REQ-GC-C", ["rv64gc-c-forms-v3"]), ("REQ-GC-F", ["rv64gc-f-forms-v3"]), ("REQ-GC-D", ["rv64gc-d-forms-v3"])):
-            row = next(r for r in gc["rows"] if r["id"] == rid)
-            state = {case: ":unavailable" if case in absent else ":pending" for case in cases}
-            self.assertEqual((row["recorded"], row["derived"], row["why"], sorted(row["uncredited"])), (*waiting, sorted(case + state[case] for case in cases)), rid)
-        self.assertEqual(gc["derived"], {"planned": 42, "partial": 0, "implemented": 4, "not-applicable": 2})  # REQ-D-RESOLUTION-ROUTE, a stage that ended (a45-1)
+            self.assertEqual((row["recorded"], row["derived"], row["why"], sorted(row["uncredited"])), (*done, []), rid)
+        self.assertEqual(gc["derived"], {"planned": 0, "partial": 0, "implemented": 46, "not-applicable": 2})  # REQ-D-RESOLUTION-ROUTE, a stage that ended (a45-1)
         self.assertEqual((gc["cases"], gc["credited_cases"], gc["declared_cases"], gc["unavailable_cases"], gc["credits"],
-                          gc["current_credits"], gc["unavailable_credits"]), (43, 0, 0, len(absent), 4, 4 - naming_absent, naming_absent))
+                          gc["current_credits"], gc["unavailable_credits"]), (42, 42, 0, len(absent), 46, 46 - naming_absent, naming_absent))
 
 
 def main():

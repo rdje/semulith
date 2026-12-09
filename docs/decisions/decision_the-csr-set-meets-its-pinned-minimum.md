@@ -70,6 +70,14 @@ The open question above is settled. **The contract needs a new version.** OB-CSR
 
 Point 2's residuals are now named where a check reads them. `scripts/probe_csr_engine_sail.py` runs the engine and the pinned Sail under the profile's matched configuration on every access of the 38 and of ten reserved CSRs, read and written from M, S and U (1296 accesses), at every commit where the binary is present. **Measured:** the two producers differ on 13 CSRs beyond the five b1 fixed, and none of them is a defect. Two differ by WARL choices: `mstatus.MPP`'s reserved 2, where the engine keeps the old value and Sail writes U, and the counter-enables' HPM bits, read-only zero here and writable under Sail's default. `mcause` and `scause` differ on WLRL codes the hart never raises. `mie`'s M-level enables are read-only zero in the matched configuration, which has no machine interrupt source. The five counters differ because that configuration disables Zicntr. The last two are the optional `mcountinhibit` and `tselect` this record already named. The probe names each with its latitude and fails on any other difference, and on a named one that agrees. **Sail enforces b1's FIOM rule:** a configuration with `writable_fiom` false is refused, "FIOM may only be read-only zero when satp.MODE is always Bare", while Sv39 is supported. The reference row in `references.sexp` names the residuals.
 
+## Addendum: the credits re-issued, at `.23` e (2026-12-09, `SEMULITH-P4-0442`)
+
+The 42 credits b1 retired are re-issued from their text at `b11ec8d0`, each one id on and naming the case captured at
+d. `CR-D-CSR-SET-5` binds `OB-CSR-SET-V5` and states what its case witnesses: 68 properties, each of the 38 CSRs once,
+both FIOM bits, four alias pairs, FS Dirty with SD, and the refused writes and accesses in M, S and U. The report's
+G-STATE, G-TRACE and G-OBLIGATIONS close. G-PORTABILITY stays open: the three portability records cover the engine b1
+moved, and slice f measures them again.
+
 ## How to apply
 
 A CSR set, or any closed list the laboratory commits to, is checked against its pinned chapter's "must" sentences before it is called a minimum. A measuring guest ends in a self-loop, so "no trap" cannot read as a trap.

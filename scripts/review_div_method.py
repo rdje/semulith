@@ -33,11 +33,12 @@ SOURCE_MODULES = frozenset((*(A.Review.REVIEWED_MODULES - {"retain_div_statement
 # more as v5, its control declared (declared 7b1a8f44, captured 2988d6a2; traces byte-identical to v4's); P4-SYSTEM.14 a43e-5: as v6
 # in the window that opens SSTC (declared 18a09566, captured 178f9c6c; traces byte-identical to v5's). P4-SYSTEM.14 a49-3: as v7, in the window that carries fetch faults
 # (declared 3b24bd52, captured 57544407; traces byte-identical to v6's). P4-SYSTEM.20 f2: as v8, in version 1's window
-# (declared 8a50b9c5, captured 5c3d6737; traces byte-identical to v7's). Earlier versions are retained history, reviewed by nothing. The default case keeps its named pins (the method probe's synthetic copy re-pins them).
-RETAINED_CASE_ID = "rv64gc-m-forms-v8"
-SOURCE_DECLARATION_COMMIT = "8a50b9c566be47bd697e1969fa53ebf76d2d981b"
-RETAINED_CAPTURE_COMMIT = "5c3d6737c7a73e0d90eac498c6b9e46cf6b0c990"
-MEASURED_SHA256 = "beb996a107d1181011dd34676403da0c299d3280529394cc499a2fb4c452f4ae"
+# (declared 8a50b9c5, captured 5c3d6737; traces byte-identical to v7's). P4-SYSTEM.23 d: as v9, in the CSR set's window
+# (declared d79080c1, captured 9964e697; traces byte-identical to v8's). Earlier versions are retained history, reviewed by nothing. The default case keeps its named pins (the method probe's synthetic copy re-pins them).
+RETAINED_CASE_ID = "rv64gc-m-forms-v9"
+SOURCE_DECLARATION_COMMIT = "d79080c118f7bfcdea84093a7ea71163dfe89fe9"
+RETAINED_CAPTURE_COMMIT = "9964e697fe896f2af2d62e850c8ba337e94e7085"
+MEASURED_SHA256 = "041ee291058c8939732b68d22c6b3bcba339abe8f14ba53ee22758f94840215a"
 MEASURED_BYTES = 16943
 TOTAL_BYTES = A.Unit.Evaluation.Q.MAX_READ_BYTES
 
@@ -54,10 +55,132 @@ class RetainedCapture:
 # P4-SYSTEM.14 a43a-2f: one row per reviewed capture, each case's own pins; a case without a row is unsupported.
 RETAINED_CAPTURES = {
     RETAINED_CASE_ID: RetainedCapture(SOURCE_DECLARATION_COMMIT, RETAINED_CAPTURE_COMMIT, MEASURED_SHA256, MEASURED_BYTES),
-    # Version 1's window (P4-SYSTEM.20 f1, f2) declared and captured the 42 successors these rows named. P4-SYSTEM.23 b1 retired
-    # rv64gc-csr-set-v4 and slice c the other 40, listed on retired-cases.md, in the commit that declared their successors one id
-    # on. Slice d captured the successors; each gains its row in the next commit, which names d's (slice e, as P4-SYSTEM.20 f3
-    # did), when this default moves to rv64gc-m-forms-v9 and v8 leaves too.
+    # The CSR set's window (P4-SYSTEM.23 c, d): the 42 successors declared in d79080c1 and captured once in 9964e697, the
+    # 41 renewed ones' traces byte-identical to their predecessors'; the predecessors are listed on retired-cases.md. In the
+    # order their predecessors stood.
+    "rv64gc-xlen-forms-v6": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "4b92b5a9ec7457d1b5de1ab9822aecd06fb5cc8ae1b4aef6e96c6bc284dd5b49", 14980),
+    "rv64gc-csr-set-v5": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "bac2a63bdd21f64733c7ac7a977d539fdf813073d6997136c6da55ace9c0eb16", 32961),
+    "rv64gc-zicntr-v5": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "d1e5785a23f0aa9d4a6cb7da3699cb1edb601f3cc2b019d42c325f19e6a9e2e6", 24163),
+    "rv64gc-sstc-v4": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "c218d8dfed6b021bc90d2eda99d937248c318a0f16af19058d671eb3615048c1", 22241),
+    "rv64gc-alu-imm-v4": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "69737510261103b580a32ca4ca745e54adcacb33b498921b33b5df2dca4f1ba7", 13251),
+    "rv64gc-alu-reg-v4": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "21b2e09f9d51f9dee05c720a13a35db0199d43072fb7a12bb54cead87a654142", 12154),
+    "rv64gc-lui-auipc-v4": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "7e3da4e51148c425a71f976ef745cd4e5e354c727ee1ca9a7944eb4988f8029d", 12201),
+    "rv64gc-jalr-lsb-v4": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "81b981b802129586e501d7cd718430a244123ac0b426d7333deeb5b9b1260206", 12476),
+    "rv64gc-no-delay-slots-v4": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "e94958545c49058520beb1314c432ee1e7cc9ae1c88e0eb80828921607ec63bd", 13753),
+    "rv64gc-shamt-v4": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "d3facde5d3f0077596fba2785904a739e937b58422583a9cbbfefb58b13c66bb", 13497),
+    "rv64gc-wsuffix-v4": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "df78bb3e3cc699f22dd3e83cd8883f4ce0a30f35501e7f505fc1b4b4499e2e55", 12951),
+    "rv64gc-load-ext-v4": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "4275cf6e841b067876b3db1922467ad0912ccb439034ba88b63eaeb054fdc5a6", 12832),
+    "rv64gc-load-x0-v4": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "e7996e8d3637c65a492f737e8e7dc1864a668986932c17caa2cc0a540e609ad3", 14719),
+    "rv64gc-ecall-ebreak-v4": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "b2624771a9b44a98eb3705db2cbb96801c20b623300e8045720f6d6b1953bb82", 17655),
+    "rv64gc-csr-access-v4": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "4e289cd82dfcf3e173e5e2987ec102c28e1deda5ceedd6d13ed30e0ea58c5f38", 17178),
+    "rv64gc-counters-v4": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "91cd0f712f17037232bbf2a206c166156947b7484f2a0b8b749934f7cae0d5a0", 12150),
+    "rv64gc-fencei-v4": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "a2fd2ee9a8cb7924fc7c4e98df9ee848c3c2614a9934e942807f017a88575de2", 11052),
+    "rv64gc-ialign-16-v4": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "100eb2be30f02d25502a301ac87dd785d64ae82d18941b62f36db308d4a06a86", 11405),
+    "rv64gc-atomics-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "d67fdce4b8640e148c0d9a58a971423261664e97cc2cafb3467f6136c88d66b2", 27721),
+    "rv64gc-c-forms-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "dd60e7e304b3b11420a51480de908b0d9349fcd2757400adf2d33542c5bfef3a", 23555),
+    "rv64gc-f-forms-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "ab8692c09baf8b88d753ef79505b517ead999648e8abd970e2700c4737597f03", 33297),
+    "rv64gc-d-forms-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "8ee8d88d62963321826e3f835a8dbd1592e518bbb1919fb2099e62e7aeedbfd5", 34607),
+    "rv64gc-svade-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "b36ed2f916d881675d369bcb85f260791c59f8e1a05916db87091e90556a397f", 13822),
+    "rv64gc-atomic-misalign-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "c3a19679c7e030b40bf70e098bdaaa87196e1b7bc3cf6864a86228197c81e686", 17750),
+    "rv64gc-fault-priority-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "35da3efd843bcaee647f2108bcfd693f2fe3c6fa25650f0dc9d67ca5a0a412ee", 21562),
+    "rv64gc-priv-modes-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "7552e00e0f1dca75062aaac66cf038d1add617619794d0d8f11d4989bd219c9a", 13782),
+    "rv64gc-sv39-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "b54e12bf6c337a6f6a73a970c9080d6ec787e5a303a44229f4b8c89aa2171a9c", 12765),
+    "rv64gc-reservation-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "c8018a7a2d57b9d19dbea59dc4ba49663b18184b5214936ddde9aa1ea4ce0c69", 17095),
+    "rv64gc-sc-deterministic-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "7823d09a1c2748fed4aa22d971b9d79e82f0b55b93fde4615bc7f923795a9e35", 16274),
+    "rv64gc-composition-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "6dbddb530a345a22a0008dfec4101a1e8e0cfe9304ab4f7c3a207867d2cdbbbd", 12769),
+    "rv64gc-ext-closure-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "e5f0b34e797eb67c803a6c165fe00601f1cbc9d8e97b18f2dea0c5f02bbcc4fc", 12981),
+    "rv64gc-priv-revision-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "2aa03eddc5bbb2f46ac8dbe43ca1cb79b2322b030d3e61124e69e20a54f4f554", 11259),
+    "rv64gc-rvwmo-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "b90c75af58658a7f1a735999dc9dfb317020ffa3f58b5b3f89ec1305632e25f3", 12483),
+    "rv64gc-priv-insns-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "44c4e3c1ded1280143d34cc47161a48f48ff6e0f33e4f27377783a9bc0480994", 10682),
+    "rv64gc-priv-forms-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "dba67742940bc72e972071c56fb9c13ddf85f263997cbe7ba1560aedf7db743a", 16584),
+    "rv64gc-no-h-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "d0846acf1948ec56650879521c7a76483314ef552cf21980d803bf8a292940d0", 10785),
+    "rv64gc-no-pmp-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "19bcd23b243523d60dc46178b91c46fe77d71e52724870d4b110f213db1b371b", 10960),
+    "rv64gc-endian-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "865d818bcc5634fe9f4ec9e6990082a06144dc2dd1c46269ce711f9fdb4510be", 11568),
+    "rv64gc-fence-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "694b27816eed3815f8800efd11a4886b36e4d339fadc4a02ac1dea21d3657b3f", 12448),
+    "rv64gc-walk-implicit-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "97afb8ce418081bb6a6bda31e16078e535183bf7a05907dc813962983997ce40", 11507),
+    "rv64gc-partial-progress-v3": RetainedCapture(
+        "d79080c118f7bfcdea84093a7ea71163dfe89fe9", "9964e697fe896f2af2d62e850c8ba337e94e7085",
+        "8eb1c9a9d3fe02fe79db8c581dd109fa9e00dee173be115e33196de3098f9aaa", 15978),
 }
 
 

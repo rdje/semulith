@@ -399,10 +399,9 @@ class PropertyTests(unittest.TestCase):
 
     def test_m_forms_case_declares_every_form_and_every_table1_cell(self):
         case = G.reviewed_case(G.M_FORMS_CASE_ID)
-        # The declared cases since P4-SYSTEM.23 c: the 41 renewed one id on, rv64gc-csr-set-v5 (b1), and rv64gc-m-forms-v8, the
-        # review tools' captured default until slice e credits its successor, which d captured. The two legacy cases and 40
-        # predecessors left at c.
-        self.assertEqual(G.reviewed_case_ids(), ("rv64gc-alu-imm-v4", "rv64gc-alu-reg-v4", "rv64gc-atomic-misalign-v3", "rv64gc-atomics-v3", "rv64gc-c-forms-v3", "rv64gc-composition-v3", "rv64gc-counters-v4", "rv64gc-csr-access-v4", "rv64gc-csr-set-v5", "rv64gc-d-forms-v3", "rv64gc-ecall-ebreak-v4", "rv64gc-endian-v3", "rv64gc-ext-closure-v3", "rv64gc-f-forms-v3", "rv64gc-fault-priority-v3", "rv64gc-fence-v3", "rv64gc-fencei-v4", "rv64gc-ialign-16-v4", "rv64gc-jalr-lsb-v4", "rv64gc-load-ext-v4", "rv64gc-load-x0-v4", "rv64gc-lui-auipc-v4", "rv64gc-m-forms-v8", "rv64gc-m-forms-v9", "rv64gc-no-delay-slots-v4", "rv64gc-no-h-v3", "rv64gc-no-pmp-v3", "rv64gc-partial-progress-v3", "rv64gc-priv-forms-v3", "rv64gc-priv-insns-v3", "rv64gc-priv-modes-v3", "rv64gc-priv-revision-v3", "rv64gc-reservation-v3", "rv64gc-rvwmo-v3", "rv64gc-sc-deterministic-v3", "rv64gc-shamt-v4", "rv64gc-sstc-v4", "rv64gc-sv39-v3", "rv64gc-svade-v3", "rv64gc-walk-implicit-v3", "rv64gc-wsuffix-v4", "rv64gc-xlen-forms-v6", "rv64gc-zicntr-v5"))
+        # The declared cases since P4-SYSTEM.23 e: the 41 renewed one id on at c and rv64gc-csr-set-v5 (b1). The two legacy cases
+        # and 40 predecessors left at c, rv64gc-m-forms-v8, the review tools' captured default, at e.
+        self.assertEqual(G.reviewed_case_ids(), ("rv64gc-alu-imm-v4", "rv64gc-alu-reg-v4", "rv64gc-atomic-misalign-v3", "rv64gc-atomics-v3", "rv64gc-c-forms-v3", "rv64gc-composition-v3", "rv64gc-counters-v4", "rv64gc-csr-access-v4", "rv64gc-csr-set-v5", "rv64gc-d-forms-v3", "rv64gc-ecall-ebreak-v4", "rv64gc-endian-v3", "rv64gc-ext-closure-v3", "rv64gc-f-forms-v3", "rv64gc-fault-priority-v3", "rv64gc-fence-v3", "rv64gc-fencei-v4", "rv64gc-ialign-16-v4", "rv64gc-jalr-lsb-v4", "rv64gc-load-ext-v4", "rv64gc-load-x0-v4", "rv64gc-lui-auipc-v4", "rv64gc-m-forms-v9", "rv64gc-no-delay-slots-v4", "rv64gc-no-h-v3", "rv64gc-no-pmp-v3", "rv64gc-partial-progress-v3", "rv64gc-priv-forms-v3", "rv64gc-priv-insns-v3", "rv64gc-priv-modes-v3", "rv64gc-priv-revision-v3", "rv64gc-reservation-v3", "rv64gc-rvwmo-v3", "rv64gc-sc-deterministic-v3", "rv64gc-shamt-v4", "rv64gc-sstc-v4", "rv64gc-sv39-v3", "rv64gc-svade-v3", "rv64gc-walk-implicit-v3", "rv64gc-wsuffix-v4", "rv64gc-xlen-forms-v6", "rv64gc-zicntr-v5"))
         self.assertEqual(case.case_id, "rv64gc-m-forms-v9")
         self.assertEqual((case.program, case.instructions), ("m-forms.s", 33))
         source = (GUESTS / case.program).read_bytes()
@@ -440,10 +439,11 @@ class PropertyTests(unittest.TestCase):
             ("form-div", G.C.GprWitness(12, "x15"), (1 << 64) - 3, (1 << 64) - 4),
         )
         self.assertEqual([row[0] for row in case.reviewed_steps], list(range(33)))
-        predecessor = G.reviewed_case("rv64gc-m-forms-v8")   # the same requirement, declared at P4-SYSTEM.20 f1
-        self.assertEqual((case.requirement_id, case.obligation_ids, case.authority),
-                         ("REQ-GC-M", ("OB-GC-M",), predecessor.authority))
-        self.assertEqual(case.required_inputs, predecessor.required_inputs)
+        # Since P4-SYSTEM.23 e no other case answers REQ-GC-M to compare with: the authority the catalogue states.
+        self.assertEqual((case.requirement_id, case.obligation_ids, case.authority.requirement_id, case.authority.obligation_id,
+                          case.authority.source_id), ("REQ-GC-M", ("OB-GC-M",), "REQ-GC-M", "OB-GC-M", "RVI-M"))
+        self.assertEqual([(item.role, item.input_id, item.path) for item in case.required_inputs],
+                         [("normative-source", "RVI-M-DIV-STATEMENT", "profiles/rv64gc-lab-v0/retained/div-statement.html")])
         self.refuses(lambda: G.reviewed_case("rv64gc-m-forms-v2"))
 
     def test_m_forms_words_and_values_are_independently_derived(self):
@@ -498,7 +498,7 @@ class PropertyTests(unittest.TestCase):
     def test_a_passed_case_must_be_the_selected_case(self):
         """A caller passes the case it selected (the evaluation does); another case or a non-case refuses."""
         self.outcome(case=self.f.case)
-        self.outcome("refused", "reviewed case differs from the selected case", case=G.reviewed_case("rv64gc-m-forms-v8"))
+        self.outcome("refused", "reviewed case differs from the selected case", case=G.reviewed_case("rv64gc-alu-imm-v4"))
         self.outcome("refused", "reviewed case differs from the selected case", case=object())
 
     def test_each_predeclared_value_is_held_to_the_derivation_beyond_the_reviewed_words(self):

@@ -1,22 +1,14 @@
 # Checking the retained finite method
 
-> **`P4-SYSTEM.23`'s window.** The outputs on this page were measured before the CSR set grew to the pinned
-> minimum of 38; the catalogue that credited them stands at commit `b11ec8d0`. Every case pins the state table, so
-> slice b1 (2026-12-07) retired the 42 case-backed credits, declared `rv64gc-csr-set-v5` and retired
-> `rv64gc-csr-set-v4` ([cases retired from the tree](retired-cases.md)); slice c (2026-12-08) declared the other 41
-> again one id on and retired 40 predecessors and the two legacy cases, `rv64gc-m-forms-v8` staying until its
-> successor is credited; slice d (2026-12-08) captured all 42 once, each of the 41's traces byte-identical to its
-> predecessor's, and e re-issues the credits and measures these examples again under the successors. Until then a
-> command naming a retired case refuses, and the cases still in the tree read stale or uncredited.
-
 The retained matched cases have a read-only method consumer. It composes the
 existing declaration, source review and authenticated evaluation owners, then
 checks the supplied findings against the independently selected finite method.
 It reads every case it holds a reviewed capture for, the 42 current credits on a case: version 1's window captured
-each again under a new id (`P4-SYSTEM.20` f1 to f3, 2026-11-14). The M case's `rv64gc-m-forms-v8` is the default, and the XLEN case's
-is `rv64gc-xlen-forms-v5`. Earlier versions are history, reviewed by nothing, and most have
+each again under a new id (`P4-SYSTEM.20` f1 to f3, 2026-11-14), and so did `P4-SYSTEM.23`'s when the CSR set grew to the
+pinned minimum of 38 (c to e, 2026-12-08 and 09). The M case's `rv64gc-m-forms-v9` is the default, and the XLEN case's
+is `rv64gc-xlen-forms-v6`. Earlier versions are history, reviewed by nothing, and have
 [left the tree](retired-cases.md); v3 from a42ax and the first case,
-`rv64gc-signed-div-truncation-v2`, from a42ao, stay as the tools' fixture. For each the
+`rv64gc-signed-div-truncation-v2`, from a42ao, stayed as the tools' fixture until `P4-SYSTEM.23` c. For each the
 method result is `satisfied`, full policy is `pending` as the method sees it (the
 [policy legs](policy-adequacy.md) measure all eleven satisfied), and replay is
 `not-checked`. The M case is thirteen M forms and twelve Table 1 cells under one
@@ -37,8 +29,8 @@ The consumer selects each case's measured record by its reviewed identity:
 
 | Case | Measured record | Declared in | Captured in |
 | --- | --- | --- | --- |
-| `rv64gc-m-forms-v8` | 16,943 B, `beb996a1…` | `8a50b9c5` (`.20` f1) | `5c3d6737` (`.20` f2) |
-| `rv64gc-xlen-forms-v5` | 14,980 B, `440c4d69…` | `8a50b9c5` (`.20` f1) | `5c3d6737` (`.20` f2) |
+| `rv64gc-m-forms-v9` | 16,943 B, `041ee291…` | `d79080c1` (`.23` c) | `9964e697` (`.23` d) |
+| `rv64gc-xlen-forms-v6` | 14,980 B, `4b92b5a9…` | `d79080c1` (`.23` c) | `9964e697` (`.23` d) |
 
 v3's row was 16,942 B `fb22d5e5…`, declared in `4af5a68b` and retained in `e775705e`. Those labels
 are historical review facts, not a runtime Git check or independent execution attestation. The review
@@ -83,7 +75,7 @@ prepare it; the review then reads the capture's own dependency manifest through 
 measured record's pin and re-checks the pins of the declaration's route (the case
 file, then its schema): the first that moved makes the method `stale`, naming it —
 v4 and xlen-v1 read `stale: schema/matched-case.sexp: SHA256 differs` from 2026-11-02
-until their re-captures took the rows (a43b-2e; the window that opens SSTC moved the next four's pins at a43e-1, 2026-11-05, and since a43e-5 the rows name `rv64gc-m-forms-v6`, `rv64gc-xlen-forms-v3`, `rv64gc-csr-set-v2`, `rv64gc-zicntr-v2` and `rv64gc-sstc-v1`, since a46-4 Batch I's nine and since a47-3 Batch II-a's five, and since a49-3 the 23 re-issued or credited in the window that carries fetch faults, each `satisfied` over 88 authenticated files) — and a refusal with nothing moved stays `refused`. A later checker-source
+until their re-captures took the rows (a43b-2e; the window that opens SSTC moved the next four's pins at a43e-1, 2026-11-05, and since a43e-5 the rows name `rv64gc-m-forms-v6`, `rv64gc-xlen-forms-v3`, `rv64gc-csr-set-v2`, `rv64gc-zicntr-v2` and `rv64gc-sstc-v1`, since a46-4 Batch I's nine and since a47-3 Batch II-a's five, and since a49-3 the 23 re-issued or credited in the window that carries fetch faults, then all 42 again under new ids at `P4-SYSTEM.20` f3 and `P4-SYSTEM.23` e (2026-12-08), each `satisfied` over 88 authenticated files) — and a refusal with nothing moved stays `refused`. A later checker-source
 change refuses the method result while preserving earlier computed record,
 binding and evaluation findings. No result silently becomes policy credit.
 
@@ -132,7 +124,7 @@ Run from the repository root:
 ```bash
 PYTHONPATH=scripts python3 -B - <<'PY_METHOD'
 from review_div_method import review_method
-for case in ("rv64gc-m-forms-v8", "rv64gc-xlen-forms-v5"):
+for case in ("rv64gc-m-forms-v9", "rv64gc-xlen-forms-v6"):
     r = review_method(case_id=case)
     print(r.disposition, r.policy_disposition, r.replay_disposition, "|",
           r.record_disposition, r.capture_binding, r.evaluation_disposition, "|",
@@ -141,19 +133,20 @@ for case in ("rv64gc-m-forms-v8", "rv64gc-xlen-forms-v5"):
 PY_METHOD
 ```
 
-The output is `satisfied pending not-checked | valid matched pending | 88 1028858 40438 |
-1095618 134217728 39` for v8, the same with `88 1023844 35646 | 1086719` for the XLEN case, and
-`88 1153981 141763 | 1241564` for `rv64gc-csr-set-v4` and `88 1228967 207186 | 1310186` for `rv64gc-zicntr-v4`, whose 157 and 292 steps make the larger snapshots.
-Each authenticates 7,293 B more than its version-0 predecessor, or 7,233 B where the configuration did not move: the five pinned
-inputs version 1's window changed, and slice d's key in the prepared configuration.
+The output is `satisfied pending not-checked | valid matched pending | 88 1033065 40438 |
+1099825 134217728 39` for v9, the same with `88 1028051 35646 | 1090926` for the XLEN case, and
+`88 1212199 185752 | 1311013` for `rv64gc-csr-set-v5` and `88 1233174 207186 | 1314393` for `rv64gc-zicntr-v5`, whose 213 and 292 steps make the larger snapshots.
+Each authenticates 4,207 B more than its predecessor in version 1's window, its snapshot unchanged: the five pinned inputs
+`P4-SYSTEM.23` b1 and c moved (the state table 3,597 B, the expectations author 340, the profile 162, the property module
+107, the capture review 1). The CSR-SET case authenticates 58,218 B more and snapshots 43,989 B more, its guest grown to the 38.
 
 ```bash
 python3 -B scripts/review_div_method.py
-python3 -B scripts/review_div_method.py --max-read-bytes 1095618
-python3 -B scripts/review_div_method.py --case rv64gc-xlen-forms-v5 --max-read-bytes 1086719
+python3 -B scripts/review_div_method.py --max-read-bytes 1099825
+python3 -B scripts/review_div_method.py --case rv64gc-xlen-forms-v6 --max-read-bytes 1090926
 ```
 
-All emit derived JSON within 64 KiB and exit zero. One byte less (1,095,617; 1,086,718)
+All emit derived JSON within 64 KiB and exit zero. One byte less (1,099,824; 1,090,925)
 cannot satisfy the method (`refused files: artifact exceeds snapshot byte limit`,
 exit 1). Exit 2 means unavailable or unsupported; exit 1 means
 another unsatisfied disposition. These commands neither write historical

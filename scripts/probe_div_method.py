@@ -410,9 +410,55 @@ class MethodTests(unittest.TestCase):
         # Version 1's window re-captured all 42 under new ids (P4-SYSTEM.20 f1, f2) and re-issued their credits (f3). Each count
         # is its predecessor's but for the authenticated bytes: +7,233 B, the five pinned inputs slices a to d moved, and +60 B in 40
         # cases, slice d's key in the prepared configuration. The groups below are their predecessors'.
-        # P4-SYSTEM.23 c retired the other 40 rows' cases with the CSR set's window and declared their successors one id on; they
-        # rejoin, captured, at slice d (their counts above in history at 8234ccc1). The default case stays until then.
-        authenticated = {"rv64gc-m-forms-v8": (88, 1028858, 40438)}
+        # The CSR set's window did the same (P4-SYSTEM.23 c, d, e): each renewed case authenticates 4,207 B more than its
+        # predecessor, the pinned inputs b1 to c moved, with its snapshot unchanged; the CSR-SET case, whose guest grew to the 38,
+        # 58,218 B more, and 43,989 B more snapshot.
+        authenticated = {"rv64gc-m-forms-v9": (88, 1033065, 40438),
+                         "rv64gc-xlen-forms-v6": (88, 1028051, 35646),
+                         "rv64gc-csr-set-v5": (88, 1212199, 185752),
+                         "rv64gc-zicntr-v5": (88, 1233174, 207186),
+                         "rv64gc-sstc-v4": (88, 1242228, 216358),
+                         "rv64gc-alu-imm-v4": (88, 1021923, 29555),
+                         "rv64gc-alu-reg-v4": (88, 1018587, 27194),
+                         "rv64gc-lui-auipc-v4": (88, 1009258, 22161),
+                         "rv64gc-jalr-lsb-v4": (88, 1019401, 27996),
+                         "rv64gc-no-delay-slots-v4": (88, 1022986, 30489),
+                         "rv64gc-shamt-v4": (88, 1022615, 31315),
+                         "rv64gc-wsuffix-v4": (88, 1018900, 28414),
+                         "rv64gc-load-ext-v4": (88, 1027443, 36672),
+                         "rv64gc-load-x0-v4": (88, 1064769, 65957),
+                         "rv64gc-ecall-ebreak-v4": (88, 1096920, 94604),
+                         "rv64gc-csr-access-v4": (88, 1074007, 74103),
+                         "rv64gc-counters-v4": (88, 1064783, 70019),
+                         "rv64gc-fencei-v4": (88, 1012374, 26797),
+                         "rv64gc-ialign-16-v4": (88, 1007693, 22252),
+                         "rv64gc-atomics-v3": (88, 1213239, 187645),
+                         "rv64gc-c-forms-v3": (88, 1211728, 188474),
+                         "rv64gc-f-forms-v3": (88, 1289818, 249364),
+                         "rv64gc-d-forms-v3": (88, 1298769, 256669),
+                         # The seven with a switch (a50-4).
+                         "rv64gc-svade-v3": (88, 1113612, 111495),
+                         "rv64gc-atomic-misalign-v3": (88, 1155527, 145177),
+                         "rv64gc-fault-priority-v3": (88, 1225298, 207432),
+                         "rv64gc-priv-modes-v3": (88, 1089070, 90076),
+                         "rv64gc-sv39-v3": (88, 1113482, 111043),
+                         "rv64gc-reservation-v3": (88, 1155485, 145178),
+                         "rv64gc-sc-deterministic-v3": (88, 1133105, 125866),
+                         # The six `defined` of the last 17 (a51-3).
+                         "rv64gc-composition-v3": (88, 1032766, 42118),
+                         "rv64gc-ext-closure-v3": (88, 1050091, 57750),
+                         "rv64gc-priv-revision-v3": (88, 1027745, 38998),
+                         "rv64gc-rvwmo-v3": (88, 1025385, 37035),
+                         "rv64gc-priv-insns-v3": (88, 1022344, 33559),
+                         "rv64gc-priv-forms-v3": (88, 1276959, 252334),
+                         # The two with a switch of the last 17 (a51-6).
+                         "rv64gc-no-h-v3": (88, 1015807, 28573),
+                         "rv64gc-no-pmp-v3": (88, 1029286, 41165),
+                         # The four with no switch of the last 17 (a51-10).
+                         "rv64gc-endian-v3": (88, 1034766, 44359),
+                         "rv64gc-fence-v3": (88, 1034774, 44042),
+                         "rv64gc-walk-implicit-v3": (88, 1077347, 80585),
+                         "rv64gc-partial-progress-v3": (88, 1136183, 131597)}
         self.assertEqual(list(M.RETAINED_CAPTURES), list(authenticated))
         for case_id, counts in authenticated.items():
             with self.subTest(case=case_id):

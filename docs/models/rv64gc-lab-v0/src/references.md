@@ -158,15 +158,14 @@ The record names the case's guest (`e4b9a6c8…`), the case's configuration (`d0
 The effect above compares a case's own configuration with the profile override. For seven requirements the override already is the selection: `SVADE` says the hart faults instead of updating A and D, and the override says so too, so there is nothing to compare it with. So a case may declare the choice the profile did not make, `reference/<case-id>.alternative.sexp` (`P4-SYSTEM.14` a50-1, `decision_declared-alternative-configuration.md`):
 
 ```lisp
-(alternative (case_id "rv64gc-svade-v2")
-  (reason "The specification's other A/D scheme: the hart updates the bits itself.")
-  (extension_off "Svade"))
+(alternative (case_id "rv64gc-svade-v3")
+  (reason "The specification's other A and D scheme: the hart updates the bits itself and raises no fault.") (extension_off "Svade"))
 ```
 
 The vocabulary is closed (`schema/alternative.sexp`): extensions off and on, and the three misaligned checks, and how many PMP entries the hart implements (`pmp_count`, a51-4). A switch that changes nothing refuses. It selects no capture, so the case's own `reference-config.json`, the override and every other case stay exactly as they were; only `scripts/measure_config_effect.py` runs it. See what one does across the corpus before declaring a case on it:
 
 ```console
-$ python3 -B scripts/census_reference_config.py --case rv64gc-svade-v2 --alternative
+$ python3 -B scripts/census_reference_config.py --case rv64gc-svade-v3 --alternative
 210 guests
  182  case AGREE -> alternative AGREE
   19  case DIVERGE -> alternative DIVERGE
@@ -731,7 +730,7 @@ GPR values fail. The trace/expectation pair cannot supply its own source proof.
 The matched comparison is of GPRs, so it can't see a page-table read: the policy says "a successful final load alone cannot establish the absence of an extra access". But the pinned binary can print them (`--trace-ptw`, `--trace-mem`), and the engine records each as its own request kind, which `semulith run --trace-walks` prints:
 
 ```console
-$ target/debug/semulith run evidence/rv64gc-svade-v2/guest.elf --profile rv64gc-lab-v0 --steps 137 --trace-walks | grep -m1 '^ptw'
+$ target/debug/semulith run evidence/rv64gc-svade-v3/guest.elf --profile rv64gc-lab-v0 --steps 137 --trace-walks | grep -m1 '^ptw'
 ptw[0x0000000080003010] -> 0x00000000200000cf
 ```
 

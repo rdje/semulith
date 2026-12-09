@@ -916,6 +916,10 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   `probe_div_method.py` and `probe_matched_gpr_case.py`. None remains once `rv64gc-m-forms-v8` leaves at `.23` e, and no
   push falls between b1 and e; before slice a's fresh-clone verification is run in a later window, each reads such a
   case as invalidated, as a host holding its bytes does.
+  **At `.23` e (`SEMULITH-P4-0442`, 2026-12-09)** v8 left, and on a fresh clone of the staged tree the step rebuilt 294
+  files in 42 of 42 recorded cases, naming none `STALE`; the three consumers pass there: `review_div_policy.py
+  --every-retained` exit 0 (42 lines, each `unavailable` with no receipt here), `probe_div_method.py` 24 tests and
+  `probe_matched_gpr_case.py` 11 tests, 0 failures each (`target/p4-system-23/e/fresh-*.out`).
 
 ## Current Frontier
 

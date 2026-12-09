@@ -1,19 +1,10 @@
 # Policy legs measured
 
-> **`P4-SYSTEM.23`'s window.** The outputs on this page were measured before the CSR set grew to the pinned
-> minimum of 38; the catalogue that credited them stands at commit `b11ec8d0`. Every case pins the state table, so
-> slice b1 (2026-12-07) retired the 42 case-backed credits, declared `rv64gc-csr-set-v5` and retired
-> `rv64gc-csr-set-v4` ([cases retired from the tree](retired-cases.md)); slice c (2026-12-08) declared the other 41
-> again one id on and retired 40 predecessors and the two legacy cases, `rv64gc-m-forms-v8` staying until its
-> successor is credited; slice d (2026-12-08) captured all 42 once, each of the 41's traces byte-identical to its
-> predecessor's, and e re-issues the credits and measures these examples again under the successors. Until then a
-> command naming a retired case refuses, and the cases still in the tree read stale or uncredited.
-
 The evidence policy names, for a requirement's source-semantic category and risk, what a
 credited disposition needs. `scripts/review_div_policy.py` reads those requirements as ten
 legs and measures each one against the retained bytes of every case the finite method review
 holds a reviewed capture for — since a43e-5 (2026-11-05) `rv64gc-m-forms-v6`, `rv64gc-xlen-forms-v3`, `rv64gc-csr-set-v2`,
-`rv64gc-zicntr-v2` and `rv64gc-sstc-v1`, since a46-4 (2026-11-06) Batch I's nine and since a47-3 Batch II-a's five, each re-issued at a49-3 with Batch II-b's four and read by eleven legs, and all 42 captured and credited again under new ids in version 1's window (`P4-SYSTEM.20` f1 to f3, 2026-11-14); every earlier case is history below, and most have [left the tree](retired-cases.md) — on top of the finite method review. It opens only
+`rv64gc-zicntr-v2` and `rv64gc-sstc-v1`, since a46-4 (2026-11-06) Batch I's nine and since a47-3 Batch II-a's five, each re-issued at a49-3 with Batch II-b's four and read by eleven legs, and all 42 captured and credited again under new ids in version 1's window (`P4-SYSTEM.20` f1 to f3, 2026-11-14) and again when the CSR set grew to 38 (`P4-SYSTEM.23` c to e, 2026-12-08 and 09); every earlier case is history below, and most have [left the tree](retired-cases.md) — on top of the finite method review. It opens only
 bounded tracked files, launches no process and grants no credit: `credited` reports a separately
 owned record in `credits.sexp`, never the measurement. Both cases measured every leg satisfied and were
 credited — the M case by `CR-GC-M-2`, the XLEN case by `CR-D-XLEN-1` (a43a-3) — until the planned lapse that
@@ -163,12 +154,12 @@ A record without its trace, or a malformed one, refuses (exit 2): that pair cann
 
 ```text
 $ python3 -B scripts/review_div_policy.py --every-retained
-rv64gc-m-forms-v8: DIV-POLICY: satisfied — 11 of 11 legs satisfied; credited by CR-GC-M-6
-rv64gc-xlen-forms-v5: DIV-POLICY: satisfied — 11 of 11 legs satisfied; credited by CR-D-XLEN-5
-rv64gc-csr-set-v4: DIV-POLICY: satisfied — 11 of 11 legs satisfied; credited by CR-D-CSR-SET-4
-rv64gc-zicntr-v4: DIV-POLICY: satisfied — 11 of 11 legs satisfied; credited by CR-D-ZICNTR-4
-rv64gc-sstc-v3: DIV-POLICY: satisfied — 11 of 11 legs satisfied; credited by CR-D-SSTC-3
-rv64gc-alu-imm-v3: DIV-POLICY: satisfied — 11 of 11 legs satisfied; credited by CR-D-ALU-IMM-3
+rv64gc-m-forms-v9: DIV-POLICY: satisfied — 11 of 11 legs satisfied; credited by CR-GC-M-7
+rv64gc-xlen-forms-v6: DIV-POLICY: satisfied — 11 of 11 legs satisfied; credited by CR-D-XLEN-6
+rv64gc-csr-set-v5: DIV-POLICY: satisfied — 11 of 11 legs satisfied; credited by CR-D-CSR-SET-5
+rv64gc-zicntr-v5: DIV-POLICY: satisfied — 11 of 11 legs satisfied; credited by CR-D-ZICNTR-5
+rv64gc-sstc-v4: DIV-POLICY: satisfied — 11 of 11 legs satisfied; credited by CR-D-SSTC-4
+rv64gc-alu-imm-v4: DIV-POLICY: satisfied — 11 of 11 legs satisfied; credited by CR-D-ALU-IMM-4
 ```
 
 That is six of the 42 lines, one per retained capture; the other 36 read the same, each with its own credit.

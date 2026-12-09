@@ -58,6 +58,10 @@ measured the recorded rows again, and slice h accepted version 1 on 2026-11-15
 (`decision_release-rv64gc-lab-v0-version-1.md`). A census the same day found the Zcd, Zicsr,
 Zicntr and Zifencei arch-test suites, 13 files for instructions the profile decodes, never run,
 and version 2's window reopened the gate (`decision_the-applicable-arch-test-suites.md`).
+`P4-SYSTEM.23` found the CSR set below its pinned architecture's minimum (2026-11-16): it grew
+to 38 under contract version 5 (b1, 2026-12-07), which lapsed the 42 case credits, and slice e
+re-issued them on 2026-12-09 against the cases captured again; its slice f measures the
+portability records again on the grown engine (`decision_the-csr-set-meets-its-pinned-minimum.md`).
 
 The GC CLI now supports snapshots, replay bundles and finite divergence reduction;
 the architecture contract gives commands, bounds and refusal cases. The netboard's

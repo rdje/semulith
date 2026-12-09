@@ -22,7 +22,10 @@ apply. The others test the Sv32, Sv48 or Sv57 translation schemes, which this pr
 have, or are marked by the suite not to run. The gate asks for every *applicable* regression
 suite, but the report counted kinds of evidence, so it read green. The report now reads an axis
 open whenever the manifest declares an owned open item. The live tree is version 2's window: the
-report reads `incomplete`, with `G-REGRESSION` and `G-RELEASE` open and owned by `P4-SYSTEM.22`.
+report reads `incomplete`, with `G-REGRESSION` and `G-RELEASE` open and owned by `P4-SYSTEM.22`, and
+`G-PORTABILITY` owned by `P4-SYSTEM.23`. That leaf grew the CSR set to its pinned architecture's minimum
+of 38, which moved the engine the portability records cover; the 42 case credits the move lapsed were
+re-issued on 2026-12-09 against the cases captured again (`decision_the-csr-set-meets-its-pinned-minimum.md`).
 To read version 1's claim, check out `88a438c7`. It holds only within the gap named here.
 
 **Version 0 was accepted first, on 2026-11-10, and stays verifiable at commit `194437d6`,** with the
