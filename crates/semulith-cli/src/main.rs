@@ -13,7 +13,9 @@
 //!   `planned` fixture evidence); 1 — the bundle is rejected, every finding
 //!   named; 2 — the command could not run (usage, unreadable inputs).
 //! - `semulith run <elf> [--profile NAME] [--steps N] [--base ADDR] [--size BYTES]
-//!   [--trace-stores] [--trace-walks]` — (`--trace-walks`, rv64gc only, follows the step
+//!   [--trace-stores] [--trace-walks] [--events FILE]` — (`--events FILE`, rv64gc only, also writes the run's
+//!   event stream to FILE: every boundary crossing and every retired step, `semulith-events-v1`,
+//!   `LAB-BENCH.2` slice a; the printed trace is unchanged) — (`--trace-walks`, rv64gc only, follows the step
 //!   trace with every page-table read that crossed the boundary, `P4-SYSTEM.14` a51-7) —
 //!   execute a
 //!   freestanding guest under the laboratory environment (`P1-LAB.8`, T006). The profile
@@ -184,7 +186,7 @@ use semulith_verify::snapshot::Snapshot;
 
 const USAGE: &str = "semulith — the laboratory control surface\n\
                      usage: semulith check-examples [--root DIR]\n\
-                     \x20       semulith run <elf> [--profile NAME] [--steps N] [--base ADDR] [--size BYTES] [--trace-stores] [--trace-walks]\n\
+                     \x20       semulith run <elf> [--profile NAME] [--steps N] [--base ADDR] [--size BYTES] [--trace-stores] [--trace-walks] [--events FILE]\n\
                      \x20       semulith demo [--profile NAME] [--guest NAME] [--mutate NAME] [--json]\n\
                      \x20       semulith bundle --guest NAME [--mutate NAME] [--profile NAME]\n\
                      \x20       semulith replay <file.json> [--profile NAME]\n\
@@ -203,6 +205,7 @@ const VALUE_OPTIONS: &[&str] = &[
     "--at",
     "--base",
     "--evaluations",
+    "--events",
     "--guest",
     "--iterations",
     "--mutate",
@@ -372,6 +375,7 @@ fn run_guest(args: &[String]) -> ExitCode {
     let mut size = DEFAULT_SIZE;
     let mut trace_stores = false;
     let mut trace_walks = false;
+    let mut events_path: Option<String> = None;
     for arg in &args {
         if let Some(n) = arg.strip_prefix("--steps=") {
             steps = match n.parse() {
@@ -392,6 +396,8 @@ fn run_guest(args: &[String]) -> ExitCode {
             trace_stores = true;
         } else if arg == "--trace-walks" {
             trace_walks = true;
+        } else if let Some(v) = arg.strip_prefix("--events=") {
+            events_path = Some(v.to_owned());
         } else if arg.starts_with("--") {
             return usage(&format!("run: unknown option {arg}"));
         } else if elf_path.is_none() {
@@ -399,6 +405,9 @@ fn run_guest(args: &[String]) -> ExitCode {
         } else {
             return usage("run: more than one ELF operand");
         }
+    }
+    if events_path.is_some() && profile != Profile::Rv64gcLabV0 {
+        return usage("run: --events follows the rv64gc boundary (--profile rv64gc-lab-v0)");
     }
     let Some(elf_path) = elf_path else {
         return usage("run: an ELF operand is required");
@@ -437,7 +446,23 @@ fn run_guest(args: &[String]) -> ExitCode {
         );
     }
     if profile == Profile::Rv64gcLabV0 {
-        return run_guest_rv64gc(&mut env, image.entry, steps, trace_stores, trace_walks);
+        let events = events_path.map(|path| EventsOut {
+            path,
+            guest: elf_path.to_owned(),
+            region: semulith_verify::events::Region {
+                name: "memory",
+                base,
+                size,
+            },
+        });
+        return run_guest_rv64gc(
+            &mut env,
+            image.entry,
+            steps,
+            trace_stores,
+            trace_walks,
+            events,
+        );
     }
     let (trace, crossings) = semulith_verify::run::run(&mut env, image.entry, steps);
     let mut out = format_steps(&trace.steps, 0);
@@ -535,13 +560,34 @@ impl semulith_core::env::Environment for RecordStores<'_> {
     }
 }
 
+/// Where `run --events` writes the stream, and what its header names.
+struct EventsOut {
+    path: String,
+    guest: String,
+    region: semulith_verify::events::Region,
+}
+
+impl EventsOut {
+    /// Write the stream; a write that fails is the command's failure (2), named.
+    fn write(&self, events: &[semulith_verify::events::Event]) -> Result<(), ExitCode> {
+        let stream =
+            semulith_verify::events::render("rv64gc-lab-v0", &self.guest, &[self.region], events);
+        std::fs::write(&self.path, stream).map_err(|e| {
+            eprintln!("run: cannot write the event stream to {}: {e}", self.path);
+            ExitCode::from(2)
+        })
+    }
+}
+
 fn run_guest_rv64gc(
     env: &mut FlatMemory,
     entry: u64,
     steps: usize,
     trace_stores: bool,
     trace_walks: bool,
+    events_out: Option<EventsOut>,
 ) -> ExitCode {
+    use semulith_verify::run_rv64gc::Watch as _;
     let mut state = semulith_core::state_rv64gc::ArchitecturalState::zeroed_at(entry);
     let mut recording = RecordStores {
         inner: env,
@@ -549,10 +595,18 @@ fn run_guest_rv64gc(
         walks: Vec::new(),
     };
     let mut out = String::new();
+    let mut events = Vec::new();
     for n in 0..steps {
         let pc = state.pc();
         let before: Vec<u64> = (0..32).map(|i| state.read_x(i)).collect();
-        match semulith_core::exec_rv64gc::step(&mut state, &mut recording) {
+        let outcome = if events_out.is_some() {
+            let mut observe =
+                semulith_verify::run_rv64gc::Watched::new(&mut recording, n as u64, &mut events);
+            semulith_core::exec_rv64gc::step(&mut state, &mut observe)
+        } else {
+            semulith_core::exec_rv64gc::step(&mut state, &mut recording)
+        };
+        match outcome {
             semulith_core::exec_rv64gc::StepRv64gc::Executed => {}
             semulith_core::exec_rv64gc::StepRv64gc::ReservedDecode { at, word } => {
                 let handler =
@@ -561,8 +615,23 @@ fn run_guest_rv64gc(
             }
             semulith_core::exec_rv64gc::StepRv64gc::Failed(error) => {
                 eprintln!("run: model error: {error:?}");
+                if let Some(target) = &events_out {
+                    events.failed(n as u64, &format!("{error:?}"));
+                    if let Err(code) = target.write(&events) {
+                        return code;
+                    }
+                }
                 return ExitCode::from(1);
             }
+        }
+        if events_out.is_some() {
+            let writes: Vec<(u8, u64)> = (0..32u8)
+                .filter_map(|i| {
+                    let now = state.read_x(i);
+                    (now != before[i as usize]).then_some((i, now))
+                })
+                .collect();
+            events.retired(n as u64, pc, state.mode(), &writes);
         }
         out.push_str(&format!("[{n}] [{:?}]: 0x{pc:016x}\n", state.mode()));
         for i in 0..32u8 {
@@ -582,6 +651,11 @@ fn run_guest_rv64gc(
         // Every page-table read, in order: `scripts/measure_walk_trace.py` holds these to the reference's.
         for (addr, value) in &recording.walks {
             out.push_str(&format!("ptw[0x{addr:016x}] -> 0x{value:016x}\n"));
+        }
+    }
+    if let Some(target) = &events_out {
+        if let Err(code) = target.write(&events) {
+            return code;
         }
     }
     print!("{out}");

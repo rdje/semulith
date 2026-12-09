@@ -23,13 +23,15 @@
 //! harness — the workload mixes, the three ARCHITECTURE §6 modes, the RUST-02
 //! agreement check and the noise statistics (RUST-04); on the wasm target `wasm`
 //! exports the bench's `extern "C"` surface (both demo surfaces run the same engine
-//! the commit gate tests).
+//! the commit gate tests). [`events`] (`LAB-BENCH.2`) is the runtime event stream: every boundary crossing
+//! and every retired step as `semulith-events-v1` lines, recorded by a forwarding observer.
 
 pub mod bench;
 pub mod contract_boundary_rv64gc;
 pub mod contract_checks_rv64gc;
 pub mod contract_execution_rv64gc;
 pub mod elf;
+pub mod events;
 pub mod fixtures;
 pub mod graph;
 pub mod guests;

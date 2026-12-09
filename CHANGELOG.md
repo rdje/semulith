@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-LB-0004 (leaf LAB-BENCH.2 slice a) — the event stream: what the engine does, as data
+
+`semulith run <elf> --profile rv64gc-lab-v0 --events FILE` writes the run's event stream beside the unchanged trace: every request the hart makes of its environment (fetch, load, store, atomic read, store permission, page-table walk) with its answer and the region that answered, and every retired step with its pc, mode and register writes, as `semulith-events-v1` JSON Lines. The observer forwards every request untouched; over the 210 guests the observed run equals the unobserved one, and one guest's reviewed stream is pinned. Evidence: `target/lab-bench/lb0004`.
+
 ## SEMULITH-LB-0003 (leaf LAB-BENCH.2 brief) — the engine seen at runtime, live
 
 The user asked to see what the engine does while it runs, and who talks to whom, live. The bench tree's parked second leaf takes it, re-scoped and measured against the engine: one environment boundary every CPU crossing passes, the hart's traps and returns inside the step, no device model running yet, and no case pinning an engine source. Four slices follow: a versioned event stream from `semulith run`, the hart's own events through a no-op-by-default observer, a who-talked-to-whom summary with a timeline export, and the browser bench stepping the engine itself and drawing each step's events, with no server and no new dependency.

@@ -113,12 +113,37 @@ the CLI demo (`semulith demo`) and the browser bench (`bench/index.html` over th
     the page's topology generated from the platform's region map, the edges lighting as steps run (pause, step, speed),
     the register view at each step, and replay of an events file; the node smoke extended.
   Acceptance: each slice's checklist; the tree's four criteria keep holding (`PORT-WEB`, `make bench`, the smoke).
+  Slice a (`2026-12-09`, `SEMULITH-LB-0004`; on clean b9a52cad; evidence target/lab-bench/lb0004): the event stream.
+  The runner owns a `Watch` trait and its decorator `Watched` (it forwards every request untouched, then reports it
+  under its step); `semulith-verify::events` holds the model (`Crossing`, `Event`, `Region`), the recorder (`Watch`
+  for a `Vec<Event>`) and the writer
+  (`semulith-events-v1`: a header naming the format, profile, guest, participants and region map, then one line per
+  event, keys in a fixed order, 64-bit values as hex strings). The verify crate's one rv64gc run loop takes an optional
+  watch, its decorator outermost so it sees what the hart saw, refusals included; `events::run_guest_observed` and
+  `guest_regions` serve the tests and the bench. `semulith run <elf> --profile rv64gc-lab-v0 --events FILE` writes the
+  stream beside the unchanged trace; the rv64i profile refuses it by name. **Measured:** over the 210 guests the
+  observed run's trace equals the unobserved one, its fetch crossings are the fetch witness's own count, and it retires
+  exactly the trace's steps; `sv39-straddle`'s stream (167 lines) was reviewed by hand and pinned: 104 parcel fetches,
+  the guest's 4 page-table stores, then the straddling access's two three-level walks reading exactly the entries it
+  stored. The CLI's stream for four guests equals the library's line for line, and its printed trace is byte-identical
+  with and without the flag. **Found while testing:** the two CLI tests of one file run in one process, so a scratch
+  directory named by the process id alone collided (`File exists`); each test names its own. **The first chain refused**
+  (GUEST-GEN, 415 of 417): its C-image probe builds a crate of the runner, the fixtures and the model alone, so the
+  runner may name no other module, and its offset mutation wants `env.load_image(0, guest.image);` exactly once. The
+  runner now owns the trait and its decorator, the format stays in `events`, and both guest runs share one setup
+  (`guest_env`); `bash scripts/check_guest_gen.sh` passes. Next: slice b, the hart's own events.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `LAB-BENCH.2` | `active` | the user asked on `2026-12-09`; brief done (`SEMULITH-LB-0003`); slice a next: the event stream and `run --events` |
+| 1 | `LAB-BENCH.2` | `active` | the user asked on `2026-12-09`; brief and slice a done (`SEMULITH-LB-0003`, `0004`: the event stream); slice b next: the hart's own events |
+
+## Acceptance Checklist (leaf LAB-BENCH.2 a)
+
+- [x] **ROOT CAUSE** — nothing recorded what the engine does as data: at b9a52cad `git show HEAD:crates/semulith-cli/src/main.rs | grep -c -- '--events'` → 0 and `git ls-files crates/semulith-verify/src/events.rs | wc -l` → 0; the only crossing views were `run --trace-stores` and `--trace-walks`, two kinds out of seven, unstamped by step.
+- [x] **ADDRESSED** — `cargo test -p semulith-verify --lib` → `308 passed; 0 failed` (`target/lab-bench/lb0004/verify-test.out`): the stream's own arms, `every_observed_run_equals_the_unobserved_one` over the 210 guests, and `a_small_guests_stream_is_its_reviewed_bytes` (sha256 `8440e0652122feab9666a999b19a31f32c32e17d3e500d7fe5067e7a36340d87`); `cargo test -p semulith-cli --test events_rv64gc` → `2 passed; 0 failed` (the CLI's stream is the library's; rv64i and an unwritable path refuse by name).
+- [x] **NO REGRESSION** — `cargo test -p semulith-cli` all suites `rc=0` (`cli-test.out`); `cargo clippy --all-targets --all-features -- -D warnings` `rc=0`; `bash scripts/check_wasm_build.sh` → `PORT-WEB: ok` (`wasm.out`); `bash scripts/check_guest_gen.sh` `rc=0`, its self-test included (`guest-gen.out`); the printed trace byte-identical with and without `--events` for four guests.
 
 ## Acceptance Checklist (leaf LAB-BENCH.1)
 
@@ -173,6 +198,7 @@ the CLI demo (`semulith demo`) and the browser bench (`bench/index.html` over th
 | `2026-09-28` | `LAB-BENCH.1` | `cargo test -p semulith-verify report` | 5 passed / 0 failed (clean runs, mutant divergence steps, the census arm, JSON round-trip, named errors) |
 | `2026-09-28` | `LAB-BENCH.1` | `node scripts/smoke_bench.js` (after `make bench`) | 8 arms ok — clean × 4 guests, zext-addi @1, jal-no-link @7, jalr-odd-bit @10, phantom-load 7-vs-0 census |
 | `2026-09-28` | `LAB-BENCH.1` | `make check`, wasm workspace build, `make gate` | 158 tests green / rc=0 / 23 doctrines green |
+| `2026-12-09` | `LAB-BENCH.2` a | `cargo test -p semulith-verify --lib`, `cargo test -p semulith-cli`, clippy, `check_wasm_build.sh` | 308 passed / all suites rc=0 / rc=0 / PORT-WEB ok |
 
 ## Commit Log
 
@@ -180,9 +206,13 @@ the CLI demo (`semulith demo`) and the browser bench (`bench/index.html` over th
 | --- | --- | --- |
 | `LAB-BENCH.1` | `SEMILITH-LB-0001 (leaf LAB-BENCH.1): …` | `semulith demo`, the browser bench over std-only wasm, the headless smoke, `report` in verify |
 | `LAB-BENCH.2` | `SEMULITH-LB-0003 (leaf LAB-BENCH.2 brief): …` | the leaf re-scoped on the user's request: the engine seen at runtime, live |
+| `LAB-BENCH.2` a | `SEMULITH-LB-0004 (leaf LAB-BENCH.2 slice a): …` | the event stream: `semulith-verify::events`, `run --events` |
 
 ## Changelog
 
+- `2026-12-09`: Leaf `.2` slice a done — the event stream: every boundary crossing and every retired step as
+  `semulith-events-v1` lines, from a forwarding observer; `semulith run --events FILE`; observed equals unobserved over
+  the corpus.
 - `2026-12-09`: Leaf `.2` brief done — the user asked to see the engine at runtime, live; the leaf is re-scoped into
   four slices (the event stream, the hart's events, the summary, the bench's runtime view) and measured against the engine.
 - `2026-09-28`: Leaf `.1` done — the laboratory bench: `semulith demo` (trace + judgement,

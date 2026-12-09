@@ -131,9 +131,19 @@ pub fn run_guest_with_model(guest: &Guest, model: Model) -> Result<(Trace, FlatM
     Ok(run_guest_over(guest, model.table()?))
 }
 
-pub(crate) fn run_guest_over(guest: &Guest, table: &[InsnDef]) -> (Trace, FlatMemory) {
-    let mut env = FlatMemory::with_fetch_align(guest.entry, 0x10000, 2);
+/// The bytes of the one memory region a tracked guest's laboratory declares, at its entry.
+pub const GUEST_REGION_BYTES: usize = 0x10000;
+
+/// A tracked guest's laboratory: its image at the declared entry in the one region, under the
+/// fetch alignment the profile declares (2 bytes, IALIGN=16 with C).
+fn guest_env(guest: &Guest) -> FlatMemory {
+    let mut env = FlatMemory::with_fetch_align(guest.entry, GUEST_REGION_BYTES, 2);
     env.load_image(0, guest.image);
+    env
+}
+
+pub(crate) fn run_guest_over(guest: &Guest, table: &[InsnDef]) -> (Trace, FlatMemory) {
+    let mut env = guest_env(guest);
     let mut state = ArchitecturalState::zeroed_at(guest.entry);
     let trace = run_from_over(
         &mut env,
@@ -180,6 +190,69 @@ fn run_from_over(
     refusals: &[Refusal],
     table: &[InsnDef],
 ) -> Trace {
+    run_watched_over(env, state, budget, refusals, table, None)
+}
+
+/// What a watcher of the run loop sees (`LAB-BENCH.2`): each request the hart made, as the
+/// hart saw it (refusals included), and each step's end. The runner knows no event format;
+/// [`crate::events`] records one.
+pub trait Watch {
+    /// The hart made `request` during step `step` and got `response`.
+    fn crossing(&mut self, step: u64, request: Request, response: &Result<Response, BoundaryError>);
+    /// Step `step` completed: its incoming pc, the mode after it, its register changes.
+    fn retired(&mut self, step: u64, pc: u64, mode: privilege::PrivilegeMode, writes: &[(u8, u64)]);
+    /// Step `step` ended the run on a model error.
+    fn failed(&mut self, step: u64, error: &str);
+}
+
+/// The decorator that shows a [`Watch`] every crossing of one step: it forwards each request
+/// to the environment it wraps, untouched, then reports the request and its answer.
+pub struct Watched<'a, E, W: ?Sized> {
+    inner: &'a mut E,
+    step: u64,
+    watch: &'a mut W,
+}
+
+impl<'a, E: Environment, W: Watch + ?Sized> Watched<'a, E, W> {
+    /// Show `watch` the crossings of step `step` over `inner`.
+    pub fn new(inner: &'a mut E, step: u64, watch: &'a mut W) -> Self {
+        Self { inner, step, watch }
+    }
+}
+
+impl<E: Environment, W: Watch + ?Sized> Environment for Watched<'_, E, W> {
+    fn request(&mut self, request: Request) -> Result<Response, BoundaryError> {
+        let response = self.inner.request(request);
+        self.watch.crossing(self.step, request, &response);
+        response
+    }
+}
+
+/// Run one tracked guest as [`run_guest`] does while `watch` sees everything it does. The
+/// trace is the unwatched run's: the decorator forwards every request untouched.
+pub fn run_guest_watched(guest: &Guest, watch: &mut dyn Watch) -> Trace {
+    let mut env = guest_env(guest);
+    let mut state = ArchitecturalState::zeroed_at(guest.entry);
+    run_watched_over(
+        &mut env,
+        &mut state,
+        guest.executed_steps,
+        guest.refusals,
+        INSNS,
+        Some(watch),
+    )
+}
+
+/// The one run loop. With a watch, its decorator is the outermost environment, so the watch
+/// sees what the hart saw, refusals included, under the step it belongs to.
+fn run_watched_over(
+    env: &mut FlatMemory,
+    state: &mut ArchitecturalState,
+    budget: usize,
+    refusals: &[Refusal],
+    table: &[InsnDef],
+    mut watch: Option<&mut dyn Watch>,
+) -> Trace {
     let mut steps = Vec::new();
     let mut failed = None;
     let mut fetches = 0;
@@ -194,7 +267,13 @@ fn run_from_over(
             inner: &mut refusing,
             fetches: 0,
         };
-        let outcome = exec_rv64gc::step_over(state, &mut counting, table);
+        let step = steps.len() as u64;
+        let outcome = match watch.as_deref_mut() {
+            Some(w) => {
+                exec_rv64gc::step_over(state, &mut Watched::new(&mut counting, step, w), table)
+            }
+            None => exec_rv64gc::step_over(state, &mut counting, table),
+        };
         fetches += counting.fetches;
         match outcome {
             StepRv64gc::Executed => {}
@@ -205,7 +284,11 @@ fn run_from_over(
                 state.set_pc(handler);
             }
             StepRv64gc::Failed(error) => {
-                failed = Some(format!("{error:?}"));
+                let error = format!("{error:?}");
+                if let Some(w) = watch.as_deref_mut() {
+                    w.failed(step, &error);
+                }
+                failed = Some(error);
                 break;
             }
         }
@@ -215,6 +298,9 @@ fn run_from_over(
             if now != before[i as usize] {
                 writes.push((i, now));
             }
+        }
+        if let Some(w) = watch.as_deref_mut() {
+            w.retired(step, pc, state.mode(), &writes);
         }
         steps.push(Step {
             pc,
