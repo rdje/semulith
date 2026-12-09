@@ -132,12 +132,31 @@ the CLI demo (`semulith demo`) and the browser bench (`bench/index.html` over th
   runner may name no other module, and its offset mutation wants `env.load_image(0, guest.image);` exactly once. The
   runner now owns the trait and its decorator, the format stays in `events`, and both guest runs share one setup
   (`guest_env`); `bash scripts/check_guest_gen.sh` passes. Next: slice b, the hart's own events.
+  Slice b (`2026-12-09`, `SEMULITH-LB-0005`; on clean 47d3a7a9; evidence target/lab-bench/lb0005): the hart's own
+  events. `exec_rv64gc` gains `HartEvent` (trap, interrupt, xRET, wait, wake: cause, tval, xepc, the mode before and
+  after, the handler or the return target), the `HartObserver` it is reported to, and `step_observed_over`;
+  `step_over` passes `NoHartObserver`, so its 23 callers outside the file are untouched. The observer is
+  `&mut dyn`, like the frame's environment, reached at the six free `deliver` sites, the effect frame's `deliver`,
+  `xret`, the head-of-step interrupt and the WFI wait and wake. The run loops buffer a step's hart events and hand them
+  to the watch after its crossings and before its retirement, the reserved-decode conversion reporting its own trap;
+  the stream gains `trap`, `interrupt`, `xret`, `wait` and `wake` lines. **Measured:** over the corpus every step's last
+  transfer entered the mode its retirement records and the next step starts at its handler or target (traps 335,
+  interrupts 20, xRETs 365, waits 12, wakes 12); `sv39-straddle`'s pinned stream gains exactly its `mret` into S and
+  its `ecall` to M, reviewed and re-pinned; `svade-v3` now shows its four page faults handled in S, each followed by an
+  `sret`. Release run of `svade-v3` for 2,000,000 steps, five each: medians 3.835 s before and 3.89 s after, the ranges
+  overlapping (3.79-4.05, 3.86-4.14). Next: slice c, the summary and the timeline export.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `LAB-BENCH.2` | `active` | the user asked on `2026-12-09`; brief and slice a done (`SEMULITH-LB-0003`, `0004`: the event stream); slice b next: the hart's own events |
+| 1 | `LAB-BENCH.2` | `active` | the user asked on `2026-12-09`; brief, slices a and b done (`SEMULITH-LB-0003` to `0005`: the event stream, the hart's own events); slice c next: the summary and the timeline export |
+
+## Acceptance Checklist (leaf LAB-BENCH.2 b)
+
+- [x] **ROOT CAUSE** — traps, xRETs, interrupts and WFI happen inside `exec_rv64gc::step_over`, unseen outside: at 47d3a7a9 `git show HEAD:crates/semulith-core/src/exec_rv64gc.rs | grep -c HartObserver` → 0, and `grep -c '"event":"trap"' target/lab-bench/svade-v3.jsonl` → 0 for a guest that takes four page faults.
+- [x] **ADDRESSED** — `cargo test -p semulith-verify --lib` → `310 passed; 0 failed` (`target/lab-bench/lb0005/verify-test.out`): `every_hart_event_agrees_with_the_trace` over the 210 guests (trap 335, interrupt 20, xret 365, wait 12, wake 12), `each_hart_event_is_one_fixed_order_line`, and the re-pinned `sv39-straddle` stream (sha256 `dd10b10a3d7c4b510f265b6507d445f172b93217de82b1ff908cfe1f2a2229ca`, its two new lines reviewed).
+- [x] **NO REGRESSION** — `cargo test -p semulith-core` → `179 passed; 0 failed`; `cargo test -p semulith-cli` `rc=0`, 16 passed; clippy `rc=0`; `bash scripts/check_wasm_build.sh` → `PORT-WEB: ok`; `bash scripts/check_guest_gen.sh` `rc=0`; observed equals unobserved over the corpus still; release medians 3.835 s and 3.89 s, ranges overlapping (`measure.log`).
 
 ## Acceptance Checklist (leaf LAB-BENCH.2 a)
 
@@ -198,6 +217,7 @@ the CLI demo (`semulith demo`) and the browser bench (`bench/index.html` over th
 | `2026-09-28` | `LAB-BENCH.1` | `cargo test -p semulith-verify report` | 5 passed / 0 failed (clean runs, mutant divergence steps, the census arm, JSON round-trip, named errors) |
 | `2026-09-28` | `LAB-BENCH.1` | `node scripts/smoke_bench.js` (after `make bench`) | 8 arms ok — clean × 4 guests, zext-addi @1, jal-no-link @7, jalr-odd-bit @10, phantom-load 7-vs-0 census |
 | `2026-09-28` | `LAB-BENCH.1` | `make check`, wasm workspace build, `make gate` | 158 tests green / rc=0 / 23 doctrines green |
+| `2026-12-09` | `LAB-BENCH.2` b | `cargo test -p semulith-core`, `-p semulith-verify --lib`, `-p semulith-cli`, clippy, wasm, GUEST-GEN, release timing | 179 / 310 passed / rc=0 / rc=0 / PORT-WEB ok / rc=0 / medians 3.835 s and 3.89 s |
 | `2026-12-09` | `LAB-BENCH.2` a | `cargo test -p semulith-verify --lib`, `cargo test -p semulith-cli`, clippy, `check_wasm_build.sh` | 308 passed / all suites rc=0 / rc=0 / PORT-WEB ok |
 
 ## Commit Log
@@ -207,9 +227,13 @@ the CLI demo (`semulith demo`) and the browser bench (`bench/index.html` over th
 | `LAB-BENCH.1` | `SEMILITH-LB-0001 (leaf LAB-BENCH.1): …` | `semulith demo`, the browser bench over std-only wasm, the headless smoke, `report` in verify |
 | `LAB-BENCH.2` | `SEMULITH-LB-0003 (leaf LAB-BENCH.2 brief): …` | the leaf re-scoped on the user's request: the engine seen at runtime, live |
 | `LAB-BENCH.2` a | `SEMULITH-LB-0004 (leaf LAB-BENCH.2 slice a): …` | the event stream: `semulith-verify::events`, `run --events` |
+| `LAB-BENCH.2` b | `SEMULITH-LB-0005 (leaf LAB-BENCH.2 slice b): …` | the hart's own events: `HartObserver`, `step_observed_over` |
 
 ## Changelog
 
+- `2026-12-09`: Leaf `.2` slice b done — the hart's own events: traps, interrupts, xRETs, waits and wakes reported
+  from inside the step through a no-op-by-default observer, and written into the stream; consistent with the trace over
+  the corpus.
 - `2026-12-09`: Leaf `.2` slice a done — the event stream: every boundary crossing and every retired step as
   `semulith-events-v1` lines, from a forwarding observer; `semulith run --events FILE`; observed equals unobserved over
   the corpus.

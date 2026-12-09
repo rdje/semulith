@@ -381,6 +381,133 @@ const STREAM_KINDS: [(&str, usize); 7] = [
     ("store-permission", 0),
     ("walk", 6),
 ];
-/// The whole stream (167 lines): the guest's four page-table stores, then two three-level walks of the straddling
-/// access, reading exactly the entries it stored.
-const STREAM_SHA256: &str = "8440e0652122feab9666a999b19a31f32c32e17d3e500d7fe5067e7a36340d87";
+/// The whole stream (169 lines): the guest's four page-table stores, the `mret` into S at the straddling
+/// instruction (step 43), its two three-level walks reading exactly the entries the guest stored, and
+/// the `ecall` from S trapping to M at the handler the guest set (step 46).
+const STREAM_SHA256: &str = "dd10b10a3d7c4b510f265b6507d445f172b93217de82b1ff908cfe1f2a2229ca";
+
+#[test]
+fn each_hart_event_is_one_fixed_order_line() {
+    use semulith_core::exec_rv64gc::HartEvent;
+    let regions = [MEMORY];
+    let hart = |event| line(&Event::Hart { step: 9, event }, &regions);
+    assert_eq!(
+        hart(HartEvent::Trap {
+            cause: 8,
+            tval: 0,
+            epc: BASE + 4,
+            from: PrivilegeMode::U,
+            to: PrivilegeMode::S,
+            handler: BASE + 0x100,
+        }),
+        "{\"step\":9,\"event\":\"trap\",\"cause\":\"0x0000000000000008\",\"tval\":\"0x0000000000000000\",\
+         \"epc\":\"0x0000000080000004\",\"from\":\"U\",\"to\":\"S\",\"handler\":\"0x0000000080000100\"}"
+    );
+    assert_eq!(
+        hart(HartEvent::Interrupt {
+            cause: (1 << 63) | 7,
+            epc: BASE,
+            from: PrivilegeMode::S,
+            to: PrivilegeMode::M,
+            handler: BASE + 0x200,
+        }),
+        "{\"step\":9,\"event\":\"interrupt\",\"cause\":\"0x8000000000000007\",\"epc\":\"0x0000000080000000\",\
+         \"from\":\"S\",\"to\":\"M\",\"handler\":\"0x0000000080000200\"}"
+    );
+    assert_eq!(
+        hart(HartEvent::Xret {
+            from: PrivilegeMode::M,
+            to: PrivilegeMode::U,
+            target: BASE + 8,
+        }),
+        "{\"step\":9,\"event\":\"xret\",\"from\":\"M\",\"to\":\"U\",\"target\":\"0x0000000080000008\"}"
+    );
+    assert_eq!(
+        hart(HartEvent::Wait { pc: BASE + 12 }),
+        "{\"step\":9,\"event\":\"wait\",\"pc\":\"0x000000008000000c\"}"
+    );
+    assert_eq!(hart(HartEvent::Wake), "{\"step\":9,\"event\":\"wake\"}");
+}
+
+/// `LAB-BENCH.2` b: the hart's events agree with the trace they came from. A step's last
+/// transfer (trap, interrupt or xRET) entered the mode its retirement records, and the next
+/// step starts where the transfer went; every kind occurs somewhere in the corpus.
+#[test]
+fn every_hart_event_agrees_with_the_trace() {
+    use semulith_core::exec_rv64gc::HartEvent;
+    let mut kinds = [0usize; 5];
+    for g in GUESTS {
+        let (trace, events) = run_guest_observed(g);
+        let mut last: Option<(u64, PrivilegeMode, u64)> = None; // (step, entered mode, next pc)
+        for event in &events {
+            match event {
+                Event::Hart { step, event } => {
+                    let transfer = match *event {
+                        HartEvent::Trap { to, handler, .. } => {
+                            kinds[0] += 1;
+                            Some((to, handler))
+                        }
+                        HartEvent::Interrupt { to, handler, .. } => {
+                            kinds[1] += 1;
+                            Some((to, handler))
+                        }
+                        HartEvent::Xret { to, target, .. } => {
+                            kinds[2] += 1;
+                            Some((to, target))
+                        }
+                        HartEvent::Wait { .. } => {
+                            kinds[3] += 1;
+                            None
+                        }
+                        HartEvent::Wake => {
+                            kinds[4] += 1;
+                            None
+                        }
+                    };
+                    if let Some((to, next)) = transfer {
+                        last = Some((*step, to, next));
+                    }
+                }
+                Event::Retire { step, mode, .. } => {
+                    if let Some((at, to, _)) = last {
+                        if at == *step {
+                            assert_eq!(
+                                *mode, to,
+                                "{}: step {step} retired in another mode",
+                                g.name
+                            );
+                        }
+                    }
+                }
+                _ => {}
+            }
+            if let (Some((at, _, next)), Event::Retire { step, pc, .. }) = (last, event) {
+                if *step == at + 1 {
+                    assert_eq!(
+                        *pc, next,
+                        "{}: step {step} does not start where step {at} went",
+                        g.name
+                    );
+                    last = None;
+                }
+            }
+        }
+        assert_eq!(
+            events
+                .iter()
+                .filter(|e| matches!(e, Event::Retire { .. }))
+                .count(),
+            trace.steps.len(),
+            "{}",
+            g.name
+        );
+    }
+    eprintln!(
+        "hart events over the corpus: trap {}, interrupt {}, xret {}, wait {}, wake {}",
+        kinds[0], kinds[1], kinds[2], kinds[3], kinds[4]
+    );
+    assert!(
+        kinds.iter().all(|&n| n > 0),
+        "a kind never occurs: {kinds:?}"
+    );
+}

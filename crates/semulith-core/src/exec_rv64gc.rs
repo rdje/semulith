@@ -96,10 +96,92 @@ pub enum StepRv64gc {
     Failed(ModelError),
 }
 
+/// What the hart does that no boundary crossing shows (`LAB-BENCH.2` slice b): a trap
+/// delivered, an interrupt taken, an xRET, a WFI entering the wait, a waiting hart waking.
+/// Diagnostic only: a step's effects are the same whatever observes it
+/// (`docs/ARCHITECTURE.md` §3, "a no-op diagnostic observer").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HartEvent {
+    /// A synchronous exception delivered through `privilege::trap_deliver`.
+    Trap {
+        /// The exception code written to xcause.
+        cause: u64,
+        /// The value written to xtval.
+        tval: u64,
+        /// The faulting instruction's pc, written to xepc.
+        epc: u64,
+        /// The privilege mode before delivery.
+        from: privilege::PrivilegeMode,
+        /// The privilege mode delivery entered.
+        to: privilege::PrivilegeMode,
+        /// The handler the pc moved to.
+        handler: u64,
+    },
+    /// An interrupt taken between instructions, at the head of a step.
+    Interrupt {
+        /// The cause written to xcause, the interrupt bit set.
+        cause: u64,
+        /// The un-fetched pc, written to xepc.
+        epc: u64,
+        /// The privilege mode before delivery.
+        from: privilege::PrivilegeMode,
+        /// The privilege mode delivery entered.
+        to: privilege::PrivilegeMode,
+        /// The handler the pc moved to.
+        handler: u64,
+    },
+    /// An xRET returned from a trap.
+    Xret {
+        /// The privilege mode the xRET ran in.
+        from: privilege::PrivilegeMode,
+        /// The privilege mode it returned to.
+        to: privilege::PrivilegeMode,
+        /// The pc it returned to (the old xepc).
+        target: u64,
+    },
+    /// A legal WFI entered the wait.
+    Wait {
+        /// The WFI's pc.
+        pc: u64,
+    },
+    /// A waiting hart woke: an interrupt became pending.
+    Wake,
+}
+
+/// Where a step reports its [`HartEvent`]s, in the order it produces them. A
+/// `Vec<HartEvent>` collects them; [`NoHartObserver`] drops them.
+pub trait HartObserver {
+    /// One event of the step.
+    fn event(&mut self, event: HartEvent);
+}
+
+/// The observer that keeps nothing: what [`step`] and [`step_over`] pass.
+pub struct NoHartObserver;
+
+impl HartObserver for NoHartObserver {
+    #[inline(always)]
+    fn event(&mut self, _event: HartEvent) {}
+}
+
+impl HartObserver for Vec<HartEvent> {
+    fn event(&mut self, event: HartEvent) {
+        self.push(event);
+    }
+}
+
 /// Execute the instruction at the current pc — [`step_over`] over the generated
 /// rv64gc definition, the one execution path.
 pub fn step(state: &mut ArchitecturalState, env: &mut impl Environment) -> StepRv64gc {
     step_over(state, env, INSNS)
+}
+
+/// [`step`], reporting the hart's own events to `obs` (`LAB-BENCH.2` slice b).
+pub fn step_observed(
+    state: &mut ArchitecturalState,
+    env: &mut impl Environment,
+    obs: &mut dyn HartObserver,
+) -> StepRv64gc {
+    step_observed_over(state, env, INSNS, obs)
 }
 
 /// The WFI instruction word (the pinned `rv_system` table's row — its mask is all-ones,
@@ -114,6 +196,17 @@ pub fn step_over(
     state: &mut ArchitecturalState,
     env: &mut impl Environment,
     insns: &[InsnDef],
+) -> StepRv64gc {
+    step_observed_over(state, env, insns, &mut NoHartObserver)
+}
+
+/// [`step_over`], reporting the hart's own events to `obs` (`LAB-BENCH.2` slice b): the one
+/// execution path, observed or not.
+pub fn step_observed_over(
+    state: &mut ArchitecturalState,
+    env: &mut impl Environment,
+    insns: &[InsnDef],
+    obs: &mut dyn HartObserver,
 ) -> StepRv64gc {
     let parcel_fetch = insns.iter().any(|insn| insn.length == 2);
     let pc = state.pc();
@@ -132,13 +225,22 @@ pub fn step_over(
             return StepRv64gc::Executed;
         }
         state.hart_state().wake();
+        obs.event(HartEvent::Wake);
     }
     // P4-SYSTEM.5 decision 3: pending evaluation at the HEAD of every step — "bounded
     // amount of time" per-step by construction. An eligible interrupt is delivered
     // BETWEEN instructions (mepc/sepc the un-fetched pc); the delivery is a step
     // boundary (time ticks) that retires nothing (minstret does not move).
     if let Some(pend) = interrupts::pending(state) {
+        let (cause, from) = (pend.cause | (1u64 << 63), state.mode());
         let handler = interrupts::deliver(state, pend, pc);
+        obs.event(HartEvent::Interrupt {
+            cause,
+            epc: pc,
+            from,
+            to: state.mode(),
+            handler,
+        });
         state.set_pc(handler);
         timekeeping::advance(state, false);
         return StepRv64gc::Executed;
@@ -146,7 +248,7 @@ pub fn step_over(
     // C-enabled tables use exact parcels. Until C binds, retain the production corpus's
     // legacy fetch shape; its contract changes with the bind, never ahead of it.
     let word = if parcel_fetch {
-        match fetch_instruction(state, env, pc) {
+        match fetch_instruction(state, env, pc, obs) {
             Ok(word) => word,
             Err(outcome) => return outcome,
         }
@@ -160,7 +262,7 @@ pub fn step_over(
                 }
                 translation::Translate::PageFault { cause, tval }
                 | translation::Translate::AccessFault { cause, tval } => {
-                    deliver(state, cause, tval, pc);
+                    deliver(state, obs, cause, tval, pc);
                     timekeeping::advance(state, false);
                     return StepRv64gc::Executed;
                 }
@@ -177,14 +279,14 @@ pub fn step_over(
                 })),
                 Err(BoundaryError::Target(Failure::AccessFault)) => {
                     // the boundary's access fault at fetch, delivered (cause 1, tval = the VA)
-                    deliver(state, 1, va, pc);
+                    deliver(state, obs, 1, va, pc);
                     timekeeping::advance(state, false);
                     Err(StepRv64gc::Executed)
                 }
                 Err(BoundaryError::Target(Failure::Misaligned)) => {
                     // an odd pc — only a manipulated xepc/xTVEC produces one under IALIGN=16;
                     // the fetch-misaligned case, delivered (cause 0, tval = the VA)
-                    deliver(state, 0, va, pc);
+                    deliver(state, obs, 0, va, pc);
                     timekeeping::advance(state, false);
                     Err(StepRv64gc::Executed)
                 }
@@ -224,13 +326,14 @@ pub fn step_over(
     // (RVP-MACHINE §2.1.1.6.7), judged before any effect of the rule. The public
     // FS-Off guests observe this priority (P4.13 c29b). Delivery retires nothing.
     if touches_fp_state(insn.effect) && !privilege::fp_enabled(state) {
-        deliver(state, 2, u64::from(word), pc);
+        deliver(state, obs, 2, u64::from(word), pc);
         timekeeping::advance(state, false);
         return StepRv64gc::Executed;
     }
     let mut frame = Frame {
         state,
         env,
+        obs,
         pc,
         word,
         instruction_bits: u32::from(insn.length) * 8,
@@ -275,6 +378,7 @@ pub fn step_over(
     // nop latitude is recorded-not-taken). A trapped wfi waits for nothing.
     if word == WFI_WORD && !frame.trapped {
         frame.state.hart_state().enter();
+        frame.obs.event(HartEvent::Wait { pc });
     }
     if !frame.pc_written {
         frame.state.set_pc(pc.wrapping_add(u64::from(insn.length)));
@@ -294,13 +398,14 @@ fn fetch_instruction(
     state: &mut ArchitecturalState,
     env: &mut impl Environment,
     pc: u64,
+    obs: &mut dyn HartObserver,
 ) -> Result<u32, StepRv64gc> {
     let mut fetch = |va| {
         let pa = match translation::translate(state, env, va, translation::AccessKind::Fetch) {
             translation::Translate::Identity(pa) | translation::Translate::Physical(pa) => pa,
             translation::Translate::PageFault { cause, tval }
             | translation::Translate::AccessFault { cause, tval } => {
-                deliver(state, cause, tval, pc);
+                deliver(state, obs, cause, tval, pc);
                 timekeeping::advance(state, false);
                 return Err(StepRv64gc::Executed);
             }
@@ -316,7 +421,7 @@ fn fetch_instruction(
                     Failure::AccessFault => 1,
                     Failure::Misaligned => 0,
                 };
-                deliver(state, cause, va, pc);
+                deliver(state, obs, cause, va, pc);
                 timekeeping::advance(state, false);
                 Err(StepRv64gc::Executed)
             }
@@ -339,8 +444,23 @@ fn fetch_instruction(
 /// Deliver a trap through the privilege machinery (the one path): cause, tval, the
 /// faulting instruction's own pc; the hart's pc moves to the handler and the step's
 /// remaining effects end (`trapped`).
-fn deliver(state: &mut ArchitecturalState, cause: u64, tval: u64, pc: u64) -> bool {
+fn deliver(
+    state: &mut ArchitecturalState,
+    obs: &mut dyn HartObserver,
+    cause: u64,
+    tval: u64,
+    pc: u64,
+) -> bool {
+    let from = state.mode();
     let handler = privilege::trap_deliver(state, cause, tval, pc);
+    obs.event(HartEvent::Trap {
+        cause,
+        tval,
+        epc: pc,
+        from,
+        to: state.mode(),
+        handler,
+    });
     state.set_pc(handler);
     true
 }
@@ -384,6 +504,7 @@ fn access_width(width: u64) -> Result<AccessWidth, ModelError> {
 struct Frame<'a> {
     state: &'a mut ArchitecturalState,
     env: &'a mut dyn Environment,
+    obs: &'a mut dyn HartObserver,
     pc: u64,
     word: u32,
     instruction_bits: u32,
@@ -413,7 +534,16 @@ impl Frame<'_> {
     /// is recorded, and the step's remaining effects end.
     fn deliver(&mut self, cause: u64, tval: u64) {
         let pc = self.pc;
+        let from = self.state.mode();
         let handler = privilege::trap_deliver(self.state, cause, tval, pc);
+        self.obs.event(HartEvent::Trap {
+            cause,
+            tval,
+            epc: pc,
+            from,
+            to: self.state.mode(),
+            handler,
+        });
         self.state.set_pc(handler);
         self.pc_written = true;
         self.trapped = true;
@@ -727,7 +857,13 @@ impl Frame<'_> {
                 } else {
                     privilege::PrivilegeMode::S
                 };
+                let from = self.state.mode();
                 let pc = privilege::xret(self.state, level);
+                self.obs.event(HartEvent::Xret {
+                    from,
+                    to: self.state.mode(),
+                    target: pc,
+                });
                 self.state.set_pc(pc);
                 self.pc_written = true;
                 (0, 64)

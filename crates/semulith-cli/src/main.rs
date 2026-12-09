@@ -599,23 +599,36 @@ fn run_guest_rv64gc(
     for n in 0..steps {
         let pc = state.pc();
         let before: Vec<u64> = (0..32).map(|i| state.read_x(i)).collect();
+        let mut hart = Vec::new();
         let outcome = if events_out.is_some() {
             let mut observe =
                 semulith_verify::run_rv64gc::Watched::new(&mut recording, n as u64, &mut events);
-            semulith_core::exec_rv64gc::step(&mut state, &mut observe)
+            semulith_core::exec_rv64gc::step_observed(&mut state, &mut observe, &mut hart)
         } else {
             semulith_core::exec_rv64gc::step(&mut state, &mut recording)
         };
         match outcome {
             semulith_core::exec_rv64gc::StepRv64gc::Executed => {}
             semulith_core::exec_rv64gc::StepRv64gc::ReservedDecode { at, word } => {
+                let from = state.mode();
                 let handler =
                     semulith_core::privilege::trap_deliver(&mut state, 2, u64::from(word), at);
+                hart.push(semulith_core::exec_rv64gc::HartEvent::Trap {
+                    cause: 2,
+                    tval: u64::from(word),
+                    epc: at,
+                    from,
+                    to: state.mode(),
+                    handler,
+                });
                 state.set_pc(handler);
             }
             semulith_core::exec_rv64gc::StepRv64gc::Failed(error) => {
                 eprintln!("run: model error: {error:?}");
                 if let Some(target) = &events_out {
+                    for event in hart.drain(..) {
+                        events.hart(n as u64, event);
+                    }
                     events.failed(n as u64, &format!("{error:?}"));
                     if let Err(code) = target.write(&events) {
                         return code;
@@ -631,6 +644,9 @@ fn run_guest_rv64gc(
                     (now != before[i as usize]).then_some((i, now))
                 })
                 .collect();
+            for event in hart.drain(..) {
+                events.hart(n as u64, event);
+            }
             events.retired(n as u64, pc, state.mode(), &writes);
         }
         out.push_str(&format!("[{n}] [{:?}]: 0x{pc:016x}\n", state.mode()));

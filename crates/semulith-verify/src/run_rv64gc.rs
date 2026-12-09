@@ -203,6 +203,9 @@ pub trait Watch {
     fn retired(&mut self, step: u64, pc: u64, mode: privilege::PrivilegeMode, writes: &[(u8, u64)]);
     /// Step `step` ended the run on a model error.
     fn failed(&mut self, step: u64, error: &str);
+    /// The hart's own event during step `step`, after the step's crossings (slice b): a trap,
+    /// an interrupt, an xRET, a wait or a wake. Ignored unless a watch keeps it.
+    fn hart(&mut self, _step: u64, _event: exec_rv64gc::HartEvent) {}
 }
 
 /// The decorator that shows a [`Watch`] every crossing of one step: it forwards each request
@@ -268,10 +271,14 @@ fn run_watched_over(
             fetches: 0,
         };
         let step = steps.len() as u64;
+        let mut hart = Vec::new();
         let outcome = match watch.as_deref_mut() {
-            Some(w) => {
-                exec_rv64gc::step_over(state, &mut Watched::new(&mut counting, step, w), table)
-            }
+            Some(w) => exec_rv64gc::step_observed_over(
+                state,
+                &mut Watched::new(&mut counting, step, w),
+                table,
+                &mut hart,
+            ),
             None => exec_rv64gc::step_over(state, &mut counting, table),
         };
         fetches += counting.fetches;
@@ -280,12 +287,24 @@ fn run_watched_over(
             StepRv64gc::ReservedDecode { at, word } => {
                 // D-RESERVED-DECODE: the diagnostic policy's conversion, one layer up —
                 // the delivered illegal-instruction cause, tval the offending word.
+                let from = state.mode();
                 let handler = privilege::trap_deliver(state, 2, u64::from(word), at);
+                hart.push(exec_rv64gc::HartEvent::Trap {
+                    cause: 2,
+                    tval: u64::from(word),
+                    epc: at,
+                    from,
+                    to: state.mode(),
+                    handler,
+                });
                 state.set_pc(handler);
             }
             StepRv64gc::Failed(error) => {
                 let error = format!("{error:?}");
                 if let Some(w) = watch.as_deref_mut() {
+                    for event in hart.drain(..) {
+                        w.hart(step, event);
+                    }
                     w.failed(step, &error);
                 }
                 failed = Some(error);
@@ -300,6 +319,9 @@ fn run_watched_over(
             }
         }
         if let Some(w) = watch.as_deref_mut() {
+            for event in hart.drain(..) {
+                w.hart(step, event);
+            }
             w.retired(step, pc, state.mode(), &writes);
         }
         steps.push(Step {

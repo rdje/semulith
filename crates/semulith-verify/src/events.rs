@@ -23,6 +23,7 @@ use crate::guests_rv64gc::Guest;
 use crate::report::push_escaped;
 use crate::run_rv64gc::{run_guest_watched, Trace, Watch, GUEST_REGION_BYTES};
 use semulith_core::env::{AccessWidth, BoundaryError, Failure, Request, Response};
+use semulith_core::exec_rv64gc::HartEvent;
 use semulith_core::privilege::PrivilegeMode;
 
 /// The stream's format: its header's `format` value.
@@ -154,6 +155,14 @@ pub enum Event {
         /// `(register, new value)` for each register the step changed.
         writes: Vec<(u8, u64)>,
     },
+    /// The hart's own event (slice b): a trap, an interrupt, an xRET, a wait or a wake, after
+    /// the step's crossings and before its retirement.
+    Hart {
+        /// The step.
+        step: u64,
+        /// What the hart did.
+        event: HartEvent,
+    },
     /// The run ended on a model error (SEM-02: a harness finding, never a target observation).
     Failed {
         /// The step that failed.
@@ -237,6 +246,10 @@ impl Watch for Vec<Event> {
             step,
             error: error.to_owned(),
         });
+    }
+
+    fn hart(&mut self, step: u64, event: HartEvent) {
+        self.push(Event::Hart { step, event });
     }
 }
 
@@ -344,6 +357,29 @@ pub fn line(event: &Event, regions: &[Region]) -> String {
             out.push_str("]}");
             out
         }
+        Event::Hart { step, event } => match *event {
+            HartEvent::Trap { cause, tval, epc, from, to, handler } => format!(
+                "{{\"step\":{step},\"event\":\"trap\",\"cause\":{},\"tval\":{},\"epc\":{},\"from\":\"{from:?}\",\"to\":\"{to:?}\",\"handler\":{}}}",
+                hex(cause),
+                hex(tval),
+                hex(epc),
+                hex(handler)
+            ),
+            HartEvent::Interrupt { cause, epc, from, to, handler } => format!(
+                "{{\"step\":{step},\"event\":\"interrupt\",\"cause\":{},\"epc\":{},\"from\":\"{from:?}\",\"to\":\"{to:?}\",\"handler\":{}}}",
+                hex(cause),
+                hex(epc),
+                hex(handler)
+            ),
+            HartEvent::Xret { from, to, target } => format!(
+                "{{\"step\":{step},\"event\":\"xret\",\"from\":\"{from:?}\",\"to\":\"{to:?}\",\"target\":{}}}",
+                hex(target)
+            ),
+            HartEvent::Wait { pc } => {
+                format!("{{\"step\":{step},\"event\":\"wait\",\"pc\":{}}}", hex(pc))
+            }
+            HartEvent::Wake => format!("{{\"step\":{step},\"event\":\"wake\"}}"),
+        },
         Event::Failed { step, error } => {
             let mut out = format!("{{\"step\":{step},\"event\":\"failed\",\"error\":\"");
             push_escaped(&mut out, error);

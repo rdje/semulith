@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-LB-0005 (leaf LAB-BENCH.2 slice b) — the hart's own events in the stream
+
+The engine reports what no boundary crossing shows: every trap, interrupt, return from a trap, WFI wait and wake, with its cause, the modes before and after and where the pc went, through an observer that does nothing unless a run asks for events, so the existing step path keeps its callers and its speed (release medians 3.835 s and 3.89 s, ranges overlapping). `semulith run --events` now shows, for example, `svade-v3`'s four page faults handled in supervisor mode, each followed by the return that retries the access. Over the 210 guests every reported transfer agrees with the trace. Evidence: `target/lab-bench/lb0005`.
+
 ## SEMULITH-LB-0004 (leaf LAB-BENCH.2 slice a) — the event stream: what the engine does, as data
 
 `semulith run <elf> --profile rv64gc-lab-v0 --events FILE` writes the run's event stream beside the unchanged trace: every request the hart makes of its environment (fetch, load, store, atomic read, store permission, page-table walk) with its answer and the region that answered, and every retired step with its pc, mode and register writes, as `semulith-events-v1` JSON Lines. The observer forwards every request untouched; over the 210 guests the observed run equals the unobserved one, and one guest's reviewed stream is pinned. Evidence: `target/lab-bench/lb0004`.
