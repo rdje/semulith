@@ -74,18 +74,51 @@ the CLI demo (`semulith demo`) and the browser bench (`bench/index.html` over th
   crate's own `json` reader in-test. No new doctrine (no drift to refuse; PORT-WEB keeps the
   wasm build honest).
 
-- ID: `LAB-BENCH.2` — **stepping, register view, and the live experiment's traces**
-  Status: `proposed`
-  Goal: single-step through a guest with the architectural state visible at every step, and
-  offer the reference models' traces beside semulith's on the bench.
-  Acceptance: scheduled when a user-feedback round asks for it — the tree's non-goal is
-  building speculative surfaces ahead of feedback.
+- ID: `LAB-BENCH.2` — **the engine seen at runtime, live: the event stream, its summary, and the bench's runtime view**
+  Status: `active` (brief `2026-12-09`, `SEMULITH-LB-0003`; asked by the user on `2026-12-09`, the feedback round this
+  leaf waited for)
+  Goal: a person, or an agent, sees what the engine does while it runs: which participant talks to which (the hart in its
+  privilege mode, the memory regions the platform declares, the page tables, the trap path, the virtual timer, and each
+  device once a board implements it), step by step, live in the browser and replayable from a file. Not a hand-drawn
+  architecture picture: every topology fact is generated from the definitions.
+  Brief (read-only, at 24119f1d):
+  - The one seam: every CPU crossing goes through `Environment::request` via `request_checked`
+    (`crates/semulith-core/src/env.rs`): fetch, load, store, atomic load, store permission and the page-table walk's
+    access, with typed failures. The architecture names "a no-op diagnostic observer" beside it (`docs/ARCHITECTURE.md`
+    §3), and decorators over `Environment` are the house pattern (`RecordStores` behind `run --trace-stores` and
+    `--trace-walks`, `CountFetches`, `Counting`).
+  - Hart events happen inside `exec_rv64gc::step_over`: the head-of-step interrupt delivery, the two exception `deliver`
+    paths, `privilege::xret`, the WFI wait and wake. Nothing outside the core sees them as events today.
+  - No device model runs in the engine yet: the sifive-uart, lan9118 and netboard units are definitions and books
+    (`P5-BOARD`), and declared device regions exist in the contract tests. The first view is the hart, the laboratory
+    memory's regions, the page tables, traps and time; a device joins under the same region map when a board implements it.
+  - No case manifest pins an engine source (they pin definitions, profile files and scripts), so this leaf lapses no
+    credit. G-PORTABILITY's records measure `cargo test --all`, the guest digest and Miri over semulith-core: slices a and
+    b land before `P4-SYSTEM.23` f, which then measures the grown engine once.
+  - The tree's rules hold: no framework, no new Rust dependency, no server. Live means the bench page drives the engine
+    itself through the std-only wasm exports and draws each step's events; the CLI's stream serves agents, scripts and
+    replay. The `tracing` crate stays out of the engine (asked on `2026-12-09`): the stream is a deterministic, versioned
+    contract on a per-instruction path, and semulith-core depends on one pinned, vendored crate.
+  Slices:
+  - a. The event model `semulith-events-v1` (JSON Lines, step-stamped, deterministic, a header naming the profile, the
+    guest and the region map); crossings by an observing `Environment` decorator in semulith-verify, retirement from the
+    run loop; `semulith run <elf> --profile rv64gc-lab-v0 --events <file|->`. Holds: an observed run's architectural
+    trace equals the unobserved one over the corpus, and a small guest's stream equals a reviewed expectation.
+  - b. Trap, xRET, interrupt, wait and wake events through one generic observer on `step_over`, `step` passing a no-op
+    one, so the unobserved path compiles to today's code (`semulith bench` before and after; Miri over the core green).
+  - c. `semulith events summary <file>` (who talked to whom: participants by kind, counts, first and last step, the trap
+    flow) and `--chrome-trace` (the Chrome Trace Event Format, one track per participant, written by us, so Perfetto and
+    `chrome://tracing` show a run as a timeline).
+  - d. The bench's runtime view: wasm exports for a stepping rv64gc session (an ELF's bytes in, step N, the events out),
+    the page's topology generated from the platform's region map, the edges lighting as steps run (pause, step, speed),
+    the register view at each step, and replay of an events file; the node smoke extended.
+  Acceptance: each slice's checklist; the tree's four criteria keep holding (`PORT-WEB`, `make bench`, the smoke).
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `LAB-BENCH.2` | `proposed` | stepping, register view, and the live experiment's traces — scheduled when the next user-feedback round asks for it |
+| 1 | `LAB-BENCH.2` | `active` | the user asked on `2026-12-09`; brief done (`SEMULITH-LB-0003`); slice a next: the event stream and `run --events` |
 
 ## Acceptance Checklist (leaf LAB-BENCH.1)
 
@@ -146,9 +179,12 @@ the CLI demo (`semulith demo`) and the browser bench (`bench/index.html` over th
 | Leaf | Commit subject or reference | Notes |
 | --- | --- | --- |
 | `LAB-BENCH.1` | `SEMILITH-LB-0001 (leaf LAB-BENCH.1): …` | `semulith demo`, the browser bench over std-only wasm, the headless smoke, `report` in verify |
+| `LAB-BENCH.2` | `SEMULITH-LB-0003 (leaf LAB-BENCH.2 brief): …` | the leaf re-scoped on the user's request: the engine seen at runtime, live |
 
 ## Changelog
 
+- `2026-12-09`: Leaf `.2` brief done — the user asked to see the engine at runtime, live; the leaf is re-scoped into
+  four slices (the event stream, the hart's events, the summary, the bench's runtime view) and measured against the engine.
 - `2026-09-28`: Leaf `.1` done — the laboratory bench: `semulith demo` (trace + judgement,
   exit code = the detector's verdict) and `bench/index.html` (guest × mutation, divergences
   highlighted) over the same engine the gate tests; `scripts/smoke_bench.js` proves the page's
@@ -157,6 +193,9 @@ the CLI demo (`semulith demo`) and the browser bench (`bench/index.html` over th
 
 ## Decisions
 
+- `2026-12-09`: the runtime view is `LAB-BENCH.2`, not a new tree: it is this tree's human-facing surface. Live is
+  the bench page stepping the engine through the std-only wasm exports, so the no-server rule holds; the CLI's event
+  stream serves agents, scripts and replay; the `tracing` crate stays out of the engine.
 - `2026-09-28`: the bench is a **static page over std-only wasm exports**, not a framework
   app. RUST-01 makes every foreign dependency a recorded decision; `extern "C"` exports on the
   existing crates are not a dependency at all. The page re-implements nothing: the engine is

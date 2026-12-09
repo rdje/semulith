@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-LB-0003 (leaf LAB-BENCH.2 brief) — the engine seen at runtime, live
+
+The user asked to see what the engine does while it runs, and who talks to whom, live. The bench tree's parked second leaf takes it, re-scoped and measured against the engine: one environment boundary every CPU crossing passes, the hart's traps and returns inside the step, no device model running yet, and no case pinning an engine source. Four slices follow: a versioned event stream from `semulith run`, the hart's own events through a no-op-by-default observer, a who-talked-to-whom summary with a timeline export, and the browser bench stepping the engine itself and drawing each step's events, with no server and no new dependency.
+
 ## SEMULITH-XTASK-0108 (leaf XTASK.13 slice o) — the command probe judges a frozen copy, which builds its own inputs
 
 `probe_div_command.py`'s 18 synthetic controls ran on a live copy of the default case and read 50 live files; they now run on the frozen copy slice n made, with the live code, and the copy's own preparer, author and case reader build its inputs, its synthetic trace and its declared control. The retention probe, which since P4-SYSTEM.23 c refused whole on a damaged live definition or state, uses the same builder and passes every damaged state measured. Two arms stay on the live tree by design, as predictions about the default case's retained package. Evidence: `target/xtask/xt0108`.
