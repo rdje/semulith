@@ -286,40 +286,67 @@ print(json.dumps(result))
 '''
 
 
+# The method's two modules beyond the frozen copy's code.txt, and the template's population: the frozen runtime's 45
+# files, its 39 code modules and these two, and the four inputs its preparer builds (XTASK.13 slice p).
+METHOD_MODULES = ("scripts/matched_gpr_adequacy.py", "scripts/review_div_method.py")
+TEMPLATE_FILES = 90
+
+
+WITHDRAW = r'''
+import sys
+from pathlib import Path
+runtime = Path(sys.argv[1]); case_id = sys.argv[2]
+sys.path.insert(0, str(runtime / "scripts")); sys.dont_write_bytecode = True
+import matched_gpr_case as Case
+relative = Case.case_path(case_id)
+path = runtime / relative
+declaration = Case.read_document(path.read_text(), relative)
+declaration["control"] = {**declaration["control"], "id": None, "statement": None}
+path.write_text(Case.render(declaration))
+'''
+
+
+def withdraw_control(runtime: Path, case_id: str) -> None:
+    """Clear a runtime copy's control id and statement, the history the producer refuses to prepare. The copy's own case
+    reader does it, against the copy's own schema (XTASK.13 slice p), as `Command.declare_control` writes one."""
+    result = subprocess.run([sys.executable, "-B", "-c", WITHDRAW, str(runtime), case_id], cwd=runtime,
+                            capture_output=True, text=True, timeout=120)
+    if result.returncode != 0:
+        raise RuntimeError(f"the copy's case reader refused {case_id}: {result.stderr.strip()[-1000:]}")
+
+
+def pin(runtime: Path, before: str, after: str) -> None:
+    """Rewrite one singular line of the copy's method review."""
+    path = runtime / "scripts/review_div_method.py"
+    source = path.read_text()
+    if source.count(before) != 1:
+        raise RuntimeError("the method review's pin must be singular: " + before)
+    path.write_text(source.replace(before, after, 1))
+
+
 class MethodTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.case, cls.prefix = M.RETAINED_CASE_ID, A.prefix(M.RETAINED_CASE_ID)
-        # The case's outcome record (GEN-UNTRACK.3 a) is written after its capture and read by no step of the method,
-        # so it is no member of the method's runtime. A member is counted whether it is present or absent here and
-        # listed by that record (GEN-UNTRACK.3 c6): the capture's outputs are never copied, so their absence on a fresh
-        # clone changes nothing the deep arms read.
-        listed = {entry["path"] for entry in (Outcome.read(ROOT, cls.case) or {"files": []})["files"]
-                  if entry["path"].startswith(cls.prefix + "/")}
-        case_files = {p.relative_to(ROOT).as_posix() for p in (ROOT / cls.prefix).iterdir() if p.name != Outcome.RECORD} | listed
-        cls.paths = ({row["path"] for row in A.Review.review(cls.case)["files"]}
-                     | {row[2] for row in A.prepared_inputs(cls.case)}
-                     | case_files
-                     | {"scripts/matched_gpr_adequacy.py", "scripts/review_div_method.py"})
-        # 104 at a44-2a (+1: the case's declaration, evidence/<case>/case.sexp); 106 since a44-2b (+2: the
-        # declaration's schema and scripts/matched_gpr_case.py, both review children now).
-        if len(cls.paths) != 106:
-            raise RuntimeError("retained method runtime population changed")
-        # The deep arms exercise the method's logic against a CURRENT synthetic retained case built
-        # once from the live modules and prepared inputs, so every seam stays reachable whether or
-        # not the curated capture is still current; only the real-tree arm reads the curated one and
-        # predicts its outcome from the manifest (P4-SYSTEM.14 a42as). The copy's method pins the
-        # synthetic measured experiment the way the live one pins the curated capture.
+        # The deep arms exercise the method's logic against a CURRENT synthetic retained case: the frozen copy's case (slice
+        # n made the copy, slice o's builder builds its inputs inside it), its data frozen and its code live, so a damaged
+        # live dossier refuses no control (XTASK.13 slice p). Until then the template was the live default case's 106
+        # reviewed files. Only the real-tree arm reads the curated capture and predicts its outcome from the manifest
+        # (P4-SYSTEM.14 a42as). The copy's method takes the frozen case as its retained case and pins the synthetic
+        # measured experiment the way the live one pins the curated capture.
+        cls.case, cls.prefix = Command.FIXTURE_CASE, A.prefix(Command.FIXTURE_CASE)
         base = ROOT / "target/div-method-controls"
         base.mkdir(parents=True, exist_ok=True)
         cls.template_directory = TemporaryDirectory(dir=base)
-        cls.template = Path(cls.template_directory.name) / "runtime"
-        # The capture's outputs: the case directory less its prepared inputs and its declaration (inputs both).
-        outputs = case_files - {row[2] for row in A.prepared_inputs(cls.case)} - {A.Case.case_path(cls.case)}
-        for name in sorted(cls.paths - outputs):
-            target = cls.template / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ROOT / name, target)
+        scratch = Path(cls.template_directory.name)
+        built = Command.built_inputs(scratch)
+        cls.template = scratch / "runtime"
+        Command.copy_frozen(cls.template, *METHOD_MODULES)
+        for relative, payload in built.items():
+            (cls.template / relative).write_bytes(payload)
+        population = sum(1 for path in cls.template.rglob("*") if path.is_file())
+        if population != TEMPLATE_FILES:
+            raise RuntimeError(f"the method's frozen runtime holds {population} files, not {TEMPLATE_FILES}")
+        pin(cls.template, f'RETAINED_CASE_ID = "{M.RETAINED_CASE_ID}"', f'RETAINED_CASE_ID = "{cls.case}"')
         Command.declare_control(cls.template, cls.case)  # a43b-2b, D1: a planned case declares its control
         Command.synthesize_reference(cls.template, case_id=cls.case)
         done = subprocess.run([sys.executable, "-B", "-c", SYNTHESIZE, str(cls.template)], cwd=ROOT,
@@ -327,15 +354,9 @@ class MethodTests(unittest.TestCase):
         if done.returncode != 0 or json.loads(done.stdout.splitlines()[-1]).get("status") != "pending":
             raise RuntimeError("synthetic current capture failed: " + done.stdout + done.stderr)
         measured = (cls.template / cls.prefix / "measured-experiment.sexp").read_bytes()
-        path = cls.template / "scripts/review_div_method.py"
-        source = path.read_text()
-        for before, after in ((f'MEASURED_SHA256 = "{M.MEASURED_SHA256}"',
-                               f'MEASURED_SHA256 = "{hashlib.sha256(measured).hexdigest()}"'),
-                              (f"MEASURED_BYTES = {M.MEASURED_BYTES}", f"MEASURED_BYTES = {len(measured)}")):
-            if source.count(before) != 1:
-                raise RuntimeError("curated capture pin must be singular: " + before)
-            source = source.replace(before, after, 1)
-        path.write_text(source)
+        pin(cls.template, f'MEASURED_SHA256 = "{M.MEASURED_SHA256}"',
+            f'MEASURED_SHA256 = "{hashlib.sha256(measured).hexdigest()}"')
+        pin(cls.template, f"MEASURED_BYTES = {M.MEASURED_BYTES}", f"MEASURED_BYTES = {len(measured)}")
 
     @classmethod
     def tearDownClass(cls):
@@ -369,12 +390,9 @@ class MethodTests(unittest.TestCase):
         """A captured case whose declaration names no control id/statement is history the producer refuses to prepare
         (P4-SYSTEM.14 a43b-2b, D1): the review reads the capture's manifest through the measured record and stops
         `stale` at the first moved pin of the declaration route; a refusal with nothing moved stands."""
-        path = self.runtime / A.Case.case_path(self.case)
-        declaration = A.Case.read_document(path.read_text(), A.Case.case_path(self.case))
         r = self.inspect("refused-unmoved")
         self.assertEqual((r["disposition"], r["reason"]), ("refused", "synthetic refusal"), r)
-        declaration["control"] = {**declaration["control"], "id": None, "statement": None}
-        path.write_text(A.Case.render(declaration))
+        withdraw_control(self.runtime, self.case)
         measured = self.runtime / self.prefix / "measured-experiment.sexp"
         manifest = self.runtime / self.prefix / "dependencies.sexp"
         r = self.inspect()

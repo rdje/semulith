@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-XTASK-0109 (leaf XTASK.13 slice p) — the method probe judges a frozen copy
+
+`probe_div_method.py` built its controls from the live default case's 106 reviewed files, so any damaged live definition, profile file or schema refused the whole probe: 0 tests ran in each of six damaged clones. Its template is now the frozen copy the retention and command probes already use, its inputs built inside the copy and its method review pointed at the frozen case; the one control that edited a declaration does it inside the copy too. In the same damaged clones all 23 synthetic controls pass and only the real-tree arm, live by design, reports the damage. Live reads fell from 160 to 140, all of them that arm's; both probes' mutation arms match the driver's lines, plain and optimized.
+
 ## SEMULITH-P4-0443 (leaf P4-SYSTEM.23 slice f1) — the recorded runs measured again on the grown engine
 
 The CSR set's growth and the hart's new observer moved `crates/semulith-core/src`, so every recorded run that covers it had stopped counting as evidence. Run again on today's engine: the arch-test campaigns (318 of 318 files for rv64gc, 51 of 51 for rv64i), the four compiled workloads, and rv64gc's four portability legs (native arm64, x86-64 under Rosetta with a byte-identical manifest, Miri, big-endian powerpc64), 1 h 44 min in all, every one passing as before. The gate rows cover the grown engine again and rv64gc's `G-PORTABILITY` closes: 2 of 10 axes open, `G-REGRESSION` and `G-RELEASE`, both `.22`'s. rv64i's portability record is next (f2); the hosted matrix waits for a push.
