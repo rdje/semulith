@@ -78,7 +78,8 @@ re-derivable by the command named beside it.
   profiles/rv64i-lab-v0/act4`) made the report say so on 2026-11-10:
   `**no** — the record covers another crates/semulith-core/src: it was measured before this one`.
   The campaign was run again the same day, 51 pass and 17,017 signature slots agreeing, and
-  again on 2026-11-15 on the version-1 engine (`P4-SYSTEM.20` slice g), with the same result.
+  again on 2026-11-15 on the version-1 engine (`P4-SYSTEM.20` slice g) and on 2026-12-09 on the
+  grown engine (`P4-SYSTEM.23` slice f1), with the same result each time.
   Since `P4-SYSTEM.21` slice b the row also states the suites it requires, `tests/rv64i/I`, and
   excludes `tests/rv64i/Misalign` with its reason (generated for `MISALIGNED_LDST` true; this
   profile traps a misaligned data access, `D-MISALIGN-DATA`); the report holds the record to it.

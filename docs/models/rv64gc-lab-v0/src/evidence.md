@@ -33,6 +33,8 @@ Version 1's window moved the engine (`P4-SYSTEM.20` slice c), so every recorded 
 
 The digest is the one version 0's run gave, so the engine's observable behaviour over the 210 guests did not move. Miri passed 179 tests natively and 179 on big-endian powerpc64. The runners built with `rustc 1.95.0 (59807616e 2026-04-14)`, the same build as this host, because the toolchain is pinned (`decision_the-toolchain-is-pinned.md`). With the rows re-pinned to the new engine, the report held one axis open, `G-RELEASE`, until version 1's release decision closed it (`P4-SYSTEM.20` slice h).
 
+Version 2's window moved the engine again: `P4-SYSTEM.23` b1 grew the CSR set to 38 and the CSR-SET guest to 213 steps, and the hart's observer (`LAB-BENCH.2` b) joined the step. Slice f1 measured the local runs again on the night of 2026-12-09 to 10, with the same verdicts: the ACT4 suites 318 of 318, the workloads 4 of 4, and every portability leg green, the native `cargo test --all` passing 580 tests. The digest manifest moved, to `d9045306…`, because the grown guest's trace did; it is byte-identical under Rosetta. The hosted matrix was not run again, since it needs a push, so its rows still read **no**; `G-PORTABILITY` does not need them, and version 2's release decision will.
+
 ## The hosted run as a record
 
 The gate asks for native x86-64 and AArch64 fixtures that agree. This host is arm64 and reaches x86-64 only through Rosetta's translation, so the native x86-64 leg runs on the hosting service. The service keeps a run's logs for a limited time, so `scripts/hosted_matrix.py` freezes what a run showed into `hosted-matrix.sexp` (`decision_hosted-run-is-a-record.md`):
@@ -194,7 +196,7 @@ campaign that applies to the profile, and each one that applies by name and does
 ```
 
 The report holds the record to every `requires`: its sparse path listed and at least one test row of that suite run. The record
-of 2026-11-15 holds the seven suites it ran, so today the row reads:
+of 2026-12-09 holds the seven suites it ran, so today the row reads:
 
 ```text
 | `G-REGRESSION` | `external` | `profiles/rv64gc-lab-v0/act4.sexp` | **no** — the record holds no `tests/rv64i/Zcd`: a suite the row requires has not run |

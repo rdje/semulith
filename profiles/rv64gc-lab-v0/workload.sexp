@@ -7,7 +7,7 @@
 (workload-campaign
   (profile "rv64gc-lab-v0")
   (toolchain (compiler "Homebrew clang version 21.1.8") (linker "Homebrew LLD 21.1.8 (compatible with GNU linkers)"))
-  (run (date "2026-11-15") (workloads 4)
+  (run (date "2026-12-09") (workloads 4)
        (signature_slots 32)
        (verdicts "4 pass / 0 fail"))
   (evidence_note "Compiled, self-checking workloads judged against the Sail-derived signature — one semantics answering twice, never a second independent semantics (EVD-04); spike against sail is the control pair. Each expected constant is derived from the C abstract machine before any model runs (EVD-05); the instruction census is the ELF's fact, not the source's.")

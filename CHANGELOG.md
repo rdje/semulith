@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0443 (leaf P4-SYSTEM.23 slice f1) — the recorded runs measured again on the grown engine
+
+The CSR set's growth and the hart's new observer moved `crates/semulith-core/src`, so every recorded run that covers it had stopped counting as evidence. Run again on today's engine: the arch-test campaigns (318 of 318 files for rv64gc, 51 of 51 for rv64i), the four compiled workloads, and rv64gc's four portability legs (native arm64, x86-64 under Rosetta with a byte-identical manifest, Miri, big-endian powerpc64), 1 h 44 min in all, every one passing as before. The gate rows cover the grown engine again and rv64gc's `G-PORTABILITY` closes: 2 of 10 axes open, `G-REGRESSION` and `G-RELEASE`, both `.22`'s. rv64i's portability record is next (f2); the hosted matrix waits for a push.
+
 ## SEMULITH-AC-0109 (leaf ARTIFACT-CLEANUP.52) — the recurring cleanup: 6 approved outputs removed, no orphan session
 
 Run at 2026-12-09T22:05–22:14Z on a clean tree with `handoff: OK`, in `target/artifact-cleanup/AC0109` (mode 700), 25.5 h after the last run because it waited for a slot on the shared host. The orphan act found no orphan session directory. The guarded core removed the 6 approved outputs (16,180,103 B), residue 0, and kept 217 unrecorded candidates (1,100,692,427 B): 141 of AC0108's 160 are gone, 19 remain, and the 198 new ones are the day's Cargo sessions under roots AC0108 already held. The scratch repositories under `target/` are the 4 known keepers. `.53` is next, due 24 h after this run.
