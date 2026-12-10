@@ -75,8 +75,9 @@ Point 2's residuals are now named where a check reads them. `scripts/probe_csr_e
 The 42 credits b1 retired are re-issued from their text at `b11ec8d0`, each one id on and naming the case captured at
 d. `CR-D-CSR-SET-5` binds `OB-CSR-SET-V5` and states what its case witnesses: 68 properties, each of the 38 CSRs once,
 both FIOM bits, four alias pairs, FS Dirty with SD, and the refused writes and accesses in M, S and U. The report's
-G-STATE, G-TRACE and G-OBLIGATIONS close. G-PORTABILITY stays open: the three portability records cover the engine b1
-moved, and slice f measures them again.
+G-STATE, G-TRACE and G-OBLIGATIONS close. G-PORTABILITY stayed open, since the portability records cover the engine b1
+moved, until slice f measured every recorded run again on 2026-12-10: rv64gc's at f1, rv64i's at f2, each giving the same
+verdicts; both units' axes close, and the leaf with them. The hosted matrix is not re-run: it needs a push.
 
 ## How to apply
 

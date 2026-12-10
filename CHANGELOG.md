@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0444 (leaf P4-SYSTEM.23 slice f2) — rv64i's portability measured again, and the CSR-set leaf closes
+
+rv64i's four portability legs ran again on the grown engine (1 h 42 min): native arm64 and x86-64 under Rosetta with a byte-identical manifest over the 49 guests, Miri and big-endian powerpc64, all green. Its gate rows cover the grown engine again and its report reads `G-PORTABILITY` green. `P4-SYSTEM.23` closes: the CSR set is the pinned minimum of 38 under contract v5, the 42 cases credited again, and every recorded run the change lapsed measured again, the hosted matrix aside, which needs a push.
+
 ## SEMULITH-XTASK-0109 (leaf XTASK.13 slice p) — the method probe judges a frozen copy
 
 `probe_div_method.py` built its controls from the live default case's 106 reviewed files, so any damaged live definition, profile file or schema refused the whole probe: 0 tests ran in each of six damaged clones. Its template is now the frozen copy the retention and command probes already use, its inputs built inside the copy and its method review pointed at the frozen case; the one control that edited a declaration does it inside the copy too. In the same damaged clones all 23 synthetic controls pass and only the real-tree arm, live by design, reports the damage. Live reads fell from 160 to 140, all of them that arm's; both probes' mutation arms match the driver's lines, plain and optimized.

@@ -476,7 +476,8 @@ This gate authorises the planned next engineering stage: board implementation.
   Slice f2 (`2026-11-16`, `SEMULITH-P4-0435`): each ACT4 experiment also compares semulith's stores to `rvtest_trap_count` with Sail's. Every trap handler increments that counter, including for traps the signature never sees, and an ELF without it is refused. Under the f brief's candidate config, `I-add-00` and `Svbare_Svbare_Smode-00` now fail by name on the `senvcfg` trap; under the tracked M-mode config, one file of each of the 11 suites agrees. The closed `.22` c to e records moved verbatim to archive part 43.
 
 - ID: `P4-SYSTEM.23` — **the CSR set the pinned architecture requires**
-  Status: `active` (opened `2026-11-16` by `.22`'s f brief, `SEMULITH-P4-0433`; `decision_the-csr-set-meets-its-pinned-minimum.md`)
+  Status: `done` (`2026-12-10`, `SEMULITH-P4-0436` to `0444`; opened `2026-11-16` by `.22`'s f brief, `SEMULITH-P4-0433`;
+  `decision_the-csr-set-meets-its-pinned-minimum.md`)
   Defect: `D-CSR-SET`'s committed minimum of 33 omits `mvendorid`, `marchid` and `mimpid`, each of which "must be readable in any implementation", and `mconfigptr`, which "must be implemented". It also omits `senvcfg`, which a hart with S-mode has. And the state table makes `menvcfg.FIOM` WPRI, where the chapter allows read-only zero only without S-mode or with `satp.MODE` always Bare (`RVP-MACHINE` §2.1.1.2 to §2.1.1.4, §2.1.1.17, §2.1.1.18; `RVP-SUPERVISOR` §11.1.1.10). **Reproduce:** `python3 -B target/p4-system-22/f-brief/measure_csr_access.py`: the engine traps each read where Sail and spike answer. `measure_fiom.py`: after writing 1, `menvcfg` reads 0 on the engine and 1 on both references. **Impact:** a guest reading these registers traps on the lab where a conforming hart answers, and SBI 2.0's base extension, the P6 firmware contract (`D-SBI`), returns the three ID registers to the kernel. Under the ACT4 privileged config, the framework's boot takes a trap the reference does not, and the signature hides it.
   Goal: the set is 38. The four ID and configuration registers are read-only and read 0, and a write to one traps. `senvcfg` holds a writable FIOM, with its other bits WPRI, and so does `menvcfg`. The engine, the state table, the expectations author and the pinned reference agree on each access.
   Acceptance: a tracked probe holds the engine and Sail to each access, reads and writes, with a RED control (the engine's trap today). `mcountinhibit`, the 58 performance monitor registers and `tselect` stay out by the architecture's own optionality, and the reference row names Sail's `mcountinhibit` and `tselect` as residuals.
@@ -561,8 +562,8 @@ This gate authorises the planned next engineering stage: board implementation.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P4-SYSTEM.22` | `active` | version 2. Brief, a and b done 2026-11-16 (`SEMULITH-P4-0427` to `0429`): 55 privileged files apply by header, and the clone holds its 26 suites. Slices c to e done (`SEMULITH-P4-0430` to `0432`): Zcd, Zifencei, Zicsr and Zicntr pass three-way. f brief done (`SEMULITH-P4-0433`): the privileged boot hides a trap, and f splits into f1 to f4. f1 done (`SEMULITH-P4-0434`): the runner and the report read privileged files, and `--all` runs only what applies. f2 done (`SEMULITH-P4-0435`): every trap, absorbed ones included, is compared with Sail's. Next is `.23`; f3 and f4 after it |
-| 2 | `P4-SYSTEM.23` | `active` | the CSR set reaches its pinned architecture's minimum (five registers and `menvcfg.FIOM`). Slice a done (`SEMULITH-P4-0436`); b brief done (`SEMULITH-P4-0437`); b1 done (`SEMULITH-P4-0438`): the set is 38 under contract v5, the 42 credits retired, the CSR-SET case renewed as v5. b3 done (`SEMULITH-P4-0439`): the engine is held to Sail on every CSR access, 13 residuals named. c done (`SEMULITH-P4-0440`): the other 41 declared one id on, 40 predecessors and the two legacy cases retired. d done (`SEMULITH-P4-0441`): all 42 captured once; a declared case regenerates from its pins. e done (`SEMULITH-P4-0442`): the 42 credits re-issued, `rv64gc-m-forms-v8` retired, 3 of 10 axes open. f1 done (`SEMULITH-P4-0443`): the recorded runs measured again on the grown engine, rv64gc's portability axis closes, 2 of 10 open. Next f2: rv64i's portability record |
+| 1 | `P4-SYSTEM.22` | `active` | version 2. Brief, a and b done 2026-11-16 (`SEMULITH-P4-0427` to `0429`): 55 privileged files apply by header, and the clone holds its 26 suites. Slices c to e done (`SEMULITH-P4-0430` to `0432`): Zcd, Zifencei, Zicsr and Zicntr pass three-way. f brief done (`SEMULITH-P4-0433`): the privileged boot hides a trap, and f splits into f1 to f4. f1 done (`SEMULITH-P4-0434`): the runner and the report read privileged files, and `--all` runs only what applies. f2 done (`SEMULITH-P4-0435`): every trap, absorbed ones included, is compared with Sail's. `.23` done 2026-12-10; f3 and f4 next |
+| 2 | `P4-SYSTEM.23` | `active` | the CSR set reaches its pinned architecture's minimum (five registers and `menvcfg.FIOM`). Slice a done (`SEMULITH-P4-0436`); b brief done (`SEMULITH-P4-0437`); b1 done (`SEMULITH-P4-0438`): the set is 38 under contract v5, the 42 credits retired, the CSR-SET case renewed as v5. b3 done (`SEMULITH-P4-0439`): the engine is held to Sail on every CSR access, 13 residuals named. c done (`SEMULITH-P4-0440`): the other 41 declared one id on, 40 predecessors and the two legacy cases retired. d done (`SEMULITH-P4-0441`): all 42 captured once; a declared case regenerates from its pins. e done (`SEMULITH-P4-0442`): the 42 credits re-issued, `rv64gc-m-forms-v8` retired, 3 of 10 axes open. f1 and f2 done (`SEMULITH-P4-0443`, `0444`): the recorded runs measured again on the grown engine, both units' portability axes close, 2 of 10 open. The leaf is done |
 
 ## Decisions
 
@@ -660,6 +661,18 @@ Existing byte/property/collection APIs do not qualify experiments. Source0192–
 
 [Record](archive/P4-SYSTEM-31.md#a45-1).
 
+### .23 f2 / SEMULITH-P4-0444: rv64i's portability record measured again, and the leaf closes (completed)
+
+Feature 1 of 5 after XTASK-0109 (evidence `target/p4-system-23/f2`). **Measured again** on `bae03887`: rv64i's four legs
+in 1 h 42 min, native arm64 `cargo test --all` 580 passed, the manifest over the unit's 49 guests `3fbc498e…`
+(unchanged: the 49 guests' traces did not move), byte-identical under Rosetta, Miri and big-endian powerpc64 green. **The gate:** rv64i's three portability rows
+cover the grown engine by digest, their statements naming this slice; the hosted row keeps its digest (no hosted run).
+rv64i's GC report reads G-PORTABILITY green again, its two other open axes `G-CONTRACT` and `G-OBLIGATIONS` as before.
+The netboard's pin on rv64i's dossier digest moves again, deliberately, and the board's artifacts are regenerated.
+**The leaf closes:** the CSR set is the pinned minimum of 38 under contract v5, its 42 cases credited again, and every
+recorded run the move lapsed measured again on the grown engine, except the hosted matrix, which needs a push.
+**Room:** the closed `.23` e record and rows move verbatim to `archive/P4-SYSTEM-49.md`.
+
 ### .23 f1 / SEMULITH-P4-0443: the recorded runs measured again on the grown engine, and rv64gc's portability axis closes (completed)
 
 Feature 5 of 5 after XTASK-0108 (evidence `target/p4-system-23/f`, `plan.md`). **The finding:** b1 grew the state module
@@ -680,23 +693,7 @@ it is re-pinned deliberately and the board's artifacts regenerated, as `.20` g2 
 
 ### .23 e / SEMULITH-P4-0442: the 42 credits re-issued, and the last predecessor leaves (completed)
 
-Feature, per the design above (evidence `target/p4-system-23/e`). **The credits:** the 42 b1 retired, re-issued from
-their last text at `b11ec8d0`, each one id on and naming its successor; measured and receipt pins re-derived from d's
-captures, policy pins re-read. `CR-D-CSR-SET-5` binds `OB-CSR-SET-V5` and states its own limitation (68 witnesses: each
-of the 38 CSRs once, the FIOM bit in `menvcfg` and `senvcfg`, four alias pairs, FS Dirty with SD, the refused writes
-and accesses in M, S and U). REQUIREMENT-STATUS reads 46 implemented and 2 not applicable, 46 of 46 credit records
-current. **The reviews:** the method review's default is `rv64gc-m-forms-v9` with its own pins, its 42 rows naming c's
-and d's commits; `rv64gc-m-forms-v8`, the last predecessor, leaves, listed on retired-cases.md from `de59798e`. Equal to
-the rehearsal on the real tree: the 42 method reviews (each successor authenticates 4,207 B more than its predecessor,
-CSR-SET 58,218 B more), the read-limit boundaries, the policy review's 42 lines. **The gate:** the 42 G-TRACE rows
-return under the successors and the new ids, each statement checked against its case (only CSR-SET's moved: 213 steps,
-68 witnesses, the control at 186); G-STATE, G-TRACE and G-OBLIGATIONS close: 3 of 10 open. **The probes** return to
-their credited predictions, ported from `b11ec8d0`; PROFILE-CONSISTENCY's derived-status arm reads 37 again. **The
-book:** the window notes go and the examples are measured again on the successors, each output unchanged (SVADE's alternative census and its walk's first PTE read, SSTC's census, 210 guests each). **Found:** the claim-scope
-page named two open axes since `.23` a, when the report read 3 and from b1 6, and no check reads that sentence; at d
-five book commands still named cases that had left the tree (two method examples, the SVADE census and walk, the SSTC
-census), each measured again on its successor at e; two sentences c's callouts covered are true again. **Room:** the closed `.23` c and d records and rows move verbatim to `archive/P4-SYSTEM-48.md`,
-the CHANGELOG head's 8 oldest entries to `shard-0433`.
+[Record](archive/P4-SYSTEM-49.md#23-e).
 
 ### .23 d / SEMULITH-P4-0441: the 42 captured once each, and a declared case regenerates from its pins (completed)
 
@@ -1498,12 +1495,13 @@ Rows .23 b1: [retained verbatim](archive/P4-SYSTEM-46.md#acceptance-rows-23-b1).
 Rows .23 b3: [retained verbatim](archive/P4-SYSTEM-47.md#acceptance-rows-23-b3).
 Rows .23 c: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-c).
 Rows .23 d: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-d).
+- [x] `.23` f2 **ROOT CAUSE** — at `bae03887`: rv64i's GC report reads `G-PORTABILITY` not evidenced, its three portability rows `**no** — the record covers another `crates/semulith-core/src``, the rows pinning `350fe8bd3aaac5a64bccae737f5cc91a699c9329e2c3129c128db16d3da583ec` and `gate_report.py --covers` giving `d7146139d730a15c20dd1c88e996f1a1e0e5f7eae64ca69422301f1e9ca678b9`.
+- [x] `.23` f2 **ADDRESSED** — `portability: passed (native=green, x86-64=green (Rosetta translation; the manifest agrees byte-identically), miri=green, cross-endian=green)`, `cargo test --all` 580 passed, manifest `3fbc498e…` over 49 guests (`target/p4-system-23/f2/portability-rv64i.log`); GC `Open axes: G-CONTRACT, G-OBLIGATIONS`.
+- [x] `.23` f2 **NO REGRESSION** — the hosted row keeps its digest; the record's diff is its date, counts and digests (`git diff --stat profiles/`); `GATE-REPORT: ok`, `RECORD-SCHEMA: ok` in the staged prechecks and the commit gate.
 - [x] `.23` f1 **ROOT CAUSE** — at `dfd99368`: GS `Open axes (3 of 10): G-REGRESSION, G-PORTABILITY, G-RELEASE` and six rows `**no** — the record covers another `crates/semulith-core/src``; `python3 -B scripts/gate_report.py --covers crates/semulith-core/src` → `(sha256 "d7146139d730a15c20dd1c88e996f1a1e0e5f7eae64ca69422301f1e9ca678b9")` against the rows' `350fe8bd3aaac5a64bccae737f5cc91a699c9329e2c3129c128db16d3da583ec`, the guest table `80fa02b4d000db9b81fa0acf4f8446e78e8446db7e1dec619c05b3a5d35d9e9d` against `71cfe2a0…`.
 - [x] `.23` f1 **ADDRESSED** — `run_act4_campaign: recorded profiles/rv64gc-lab-v0/act4.sexp (318 test rows)`, `… rv64i-lab-v0/act4.sexp (51 test rows)`, `run_workload_campaign: recorded profiles/rv64gc-lab-v0/workload.sexp (4 workload rows)`, each `every verdict is pass and every signature agrees`; `portability: passed (native=green, x86-64=green (Rosetta translation; the manifest agrees byte-identically), miri=green, cross-endian=green)`, manifest `sha256 d90453069e267bfee5ef68bc54e660522af1786a054b4b9c65a4e42bb274164e` over 210 guests (target/p4-system-23/f/*.log); GS `Open axes (2 of 10): G-REGRESSION, G-RELEASE`.
 - [x] `.23` f1 **NO REGRESSION** — each record's diff is its date and, for ACT4, the runner's trap-count sentence (`git diff --stat profiles/`); the hosted-matrix rows and rv64i's portability rows keep their digests; `GATE-REPORT: ok`, `RECORD-SCHEMA: ok` in the staged prechecks and the commit gate.
-- [x] `.23` e **ROOT CAUSE** — at d's commit `9964e697`: `CREDIT-RECORDS: rv64gc-lab-v0: 4 credit(s), 4 current`; `REQUIREMENT-STATUS: ok (… 42 planned, 4 implemented, 2 not-applicable; 43 case(s), 0 credited, 0 declared, 4 of 4 credit record(s) current)`; GS `Open axes (6 of 10)`; claim-scope.md named 2 open; `STALE-COMMANDS: 5 live command(s) name an absent case` (`target/p4-system-23/e/red-*.out`).
-- [x] `.23` e **ADDRESSED** — `CREDIT-RECORDS: rv64gc-lab-v0: 46 credit(s), 46 current`; `REQUIREMENT-STATUS: ok (… 46 implemented, 2 not-applicable; 42 case(s), 42 credited, 0 declared, 46 of 46 credit record(s) current)`; GS `Open axes (3 of 10): G-REGRESSION, G-PORTABILITY, G-RELEASE`; `grep -c '11 of 11 legs satisfied; credited by' target/p4-system-23/e/policy-every-real.out` = 42; `STALE-COMMANDS: 0 live command(s) name an absent case`; a fresh clone of the staged tree: `46 implemented, 2 not-applicable; 42 case(s), 42 credited, 0 declared, 42 captured with no receipt here, 4 of 46 credit record(s) current, 42 unavailable here; 0 drift, 0 finding(s`, and the three GEN-UNTRACK.13 consumers `rc=0` (`target/p4-system-23/e/fresh-*.out`, `fresh-check.log`).
-- [x] `.23` e **NO REGRESSION** — `grep -vc 'rc=0' target/p4-system-23/e/probes-final.txt` = 0 over 18 probes; arms `grep -c MISS target/p4-system-23/e/arms.log` = 0; `cargo test -p xtask` `47 passed; 0 failed`.
+Rows .23 e: [retained verbatim](archive/P4-SYSTEM-49.md#acceptance-rows-23-e).
 Rows .23 a: [retained verbatim](archive/P4-SYSTEM-45.md#acceptance-rows-23-a).
 Rows .22 f2–.22 f1: [retained verbatim](archive/P4-SYSTEM-44.md#acceptance-rows-22-f2-to-22-f1).
 Rows .22 e–.22 c: [retained verbatim](archive/P4-SYSTEM-43.md#acceptance-rows-22-e-to-22-c).

@@ -20,7 +20,7 @@
     (version "0")
     ;; the dossier content digest recorded in profiles/rv64i-lab-v0/GC-REPORT.md
     ;; (GATE-REPORT-gated): unit id + version + digest is the pin, not the name.
-    (dossier-sha256 "533729dd83c3678879780f2e5855655241f4b79a3cc1e12a25d69fa8352e7d61")
+    (dossier-sha256 "52db01ef9805f6e7ea2f45b93f6db85836d8cd38fbbbbba88c441a5676a1b339")
     (contract "rv64i-lab-env-v0")
     (contract-version "0"))
 

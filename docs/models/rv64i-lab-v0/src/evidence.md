@@ -64,7 +64,7 @@ re-derivable by the command named beside it.
 - **Portability.** The workspace compiles for `wasm32-unknown-unknown` on every commit
   (`PORT-WEB`), and the browser bench runs the same engine headlessly (53 arms: 49 clean
   guests, 3 trace-level mutants, the census arm). The native matrix
-  (`profiles/rv64i-lab-v0/portability.sexp`, re-measured 2026-11-15 at `P4-SYSTEM.20` slice g, on the version-1 engine):
+  (`profiles/rv64i-lab-v0/portability.sexp`, re-measured 2026-12-10 at `P4-SYSTEM.23` slice f2, on the grown engine):
   aarch64 green (the test suite plus the digest manifest over the 49 guests, `3fbc498e…`),
   x86-64 green under Rosetta 2 translation with the same manifest, and Miri green for the
   host and for big-endian powerpc64. The native x86-64 leg is hosted run 43659032609
