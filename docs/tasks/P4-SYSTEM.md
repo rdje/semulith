@@ -474,6 +474,7 @@ This gate authorises the planned next engineering stage: board implementation.
   Slice f brief (`2026-11-16`, `SEMULITH-P4-0433`; `decision_the-csr-set-meets-its-pinned-minimum.md`): a candidate privileged config passes three files three-way, but the pass hides a trap. The framework's S-mode boot writes `senvcfg`, which the engine traps and Sail implements. The handler absorbs that trap outside the signature. Measuring each access found the profile's CSR set below its pinned architecture's minimum, which `.23` owns. **f is split:** f1, the runner and the report read privileged files (`tests/priv/<Suite>/`, the suite named before the first `_`, `${XLEN}` in MARCH, the record's `sparse_paths`); f2, the runner compares semulith's stores to `rvtest_trap_count` with Sail's, with a RED control; f3, after `.23`, the privileged config, each macro from a tracked fact, and every suite already run re-run under it in U-mode; f4, the 55 privileged files three-way. g and h follow, h after `.23`.
   Slice f1 (`2026-11-16`, `SEMULITH-P4-0434`): the runner and the report read privileged files. A file's suite is its stem up to the first `-` or `_`. A privileged suite lives under `tests/priv/`, `${XLEN}` in MARCH resolves to the unit's XLEN, and a record lists the suite's real path. `--all` and `--record` take each suite's applicable files from `probe_act4_applicability.py`, and `--list` prints them. All 55 privileged files are selected and build. 43 link only under the privileged config, which is f3's.
   Slice f2 (`2026-11-16`, `SEMULITH-P4-0435`): each ACT4 experiment also compares semulith's stores to `rvtest_trap_count` with Sail's. Every trap handler increments that counter, including for traps the signature never sees, and an ELF without it is refused. Under the f brief's candidate config, `I-add-00` and `Svbare_Svbare_Smode-00` now fail by name on the `senvcfg` trap; under the tracked M-mode config, one file of each of the 11 suites agrees. The closed `.22` c to e records moved verbatim to archive part 43.
+  Slice f3 (`2026-12-22`, `SEMULITH-P4-0445`): the framework's description of the device is generated. `scripts/gen_act4_config.py` gives each configuration macro one rule over a tracked fact, `make sources` writes `act4/rvtest_config.h` for both units, and the hand-written headers leave the tree. Every test now boots through the framework's own M-mode setup and, unless it asks for another mode, runs in U-mode. All 331 unprivileged files pass three-way and are recorded. Found for f4: the matched Sail override denies `satp`'s Bare mode, which the profile declares.
 
 - ID: `P4-SYSTEM.23` — **the CSR set the pinned architecture requires**
   Status: `done` (`2026-12-10`, `SEMULITH-P4-0436` to `0444`; opened `2026-11-16` by `.22`'s f brief, `SEMULITH-P4-0433`;
@@ -562,8 +563,7 @@ This gate authorises the planned next engineering stage: board implementation.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P4-SYSTEM.22` | `active` | version 2. Brief, a and b done 2026-11-16 (`SEMULITH-P4-0427` to `0429`): 55 privileged files apply by header, and the clone holds its 26 suites. Slices c to e done (`SEMULITH-P4-0430` to `0432`): Zcd, Zifencei, Zicsr and Zicntr pass three-way. f brief done (`SEMULITH-P4-0433`): the privileged boot hides a trap, and f splits into f1 to f4. f1 done (`SEMULITH-P4-0434`): the runner and the report read privileged files, and `--all` runs only what applies. f2 done (`SEMULITH-P4-0435`): every trap, absorbed ones included, is compared with Sail's. `.23` done 2026-12-10; f3 and f4 next |
-| 2 | `P4-SYSTEM.23` | `active` | the CSR set reaches its pinned architecture's minimum (five registers and `menvcfg.FIOM`). Slice a done (`SEMULITH-P4-0436`); b brief done (`SEMULITH-P4-0437`); b1 done (`SEMULITH-P4-0438`): the set is 38 under contract v5, the 42 credits retired, the CSR-SET case renewed as v5. b3 done (`SEMULITH-P4-0439`): the engine is held to Sail on every CSR access, 13 residuals named. c done (`SEMULITH-P4-0440`): the other 41 declared one id on, 40 predecessors and the two legacy cases retired. d done (`SEMULITH-P4-0441`): all 42 captured once; a declared case regenerates from its pins. e done (`SEMULITH-P4-0442`): the 42 credits re-issued, `rv64gc-m-forms-v8` retired, 3 of 10 axes open. f1 and f2 done (`SEMULITH-P4-0443`, `0444`): the recorded runs measured again on the grown engine, both units' portability axes close, 2 of 10 open. The leaf is done |
+| 1 | `P4-SYSTEM.22` | `active` | version 2. Brief, a and b done 2026-11-16 (`SEMULITH-P4-0427` to `0429`): 55 privileged files apply by header, and the clone holds its 26 suites. Slices c to e done (`SEMULITH-P4-0430` to `0432`): Zcd, Zifencei, Zicsr and Zicntr pass three-way. f brief done (`SEMULITH-P4-0433`): the privileged boot hides a trap, and f splits into f1 to f4. f1 done (`SEMULITH-P4-0434`): the runner and the report read privileged files, and `--all` runs only what applies. f2 done (`SEMULITH-P4-0435`): every trap, absorbed ones included, is compared with Sail's. `.23` done 2026-12-10. f3 done 2026-12-22 (`SEMULITH-P4-0445`): the configuration is generated from the unit's facts, and all 331 unprivileged files are recorded under it. f4 next |
 
 ## Decisions
 
@@ -661,35 +661,43 @@ Existing byte/property/collection APIs do not qualify experiments. Source0192–
 
 [Record](archive/P4-SYSTEM-31.md#a45-1).
 
+### .22 f3 / SEMULITH-P4-0445: the privileged configuration, generated from the unit's facts, and every unprivileged suite recorded under it (completed)
+
+Feature 2 of 5 after XTASK-0109 (evidence `target/p4-system-22/f3`). **The generator:** the framework compiles its boot, its
+trap handlers and its CSR paths from the macros `rvtest_config.h` defines, and an undefined one compiles a feature out.
+`scripts/gen_act4_config.py` holds one rule per macro, each reading `profile.sexp`, `state.sexp` or `sources.sexp` and
+writing its fact beside the value. `make sources` writes both units' headers, ignored by Git; the runner refuses a stale
+one, and refuses a macro the framework or a test asks about that has no rule (55 asked). **Why facts:** with
+`S_SUPPORTED` dropped by hand, `Svbare_Svbare_Smode-00` still passed on all three models, since all three ran the same
+weaker program. The campaign cannot see a wrong macro; the self-test pins both headers and what each fact moves, and the
+gate row's `act4/` digest covers the header. **The boot:** `RVMODEL_BOOT_TO_MMODE`, defined blank, bypassed the framework's
+own CSR setup; it goes. The `senvcfg` trap f2 named is gone since `.23`. **Measured:** 331 of 331 unprivileged files in the
+11 suites (318,162 slots), and rv64i's 51, each three-way with equal trap counts. **The runner** takes files in parallel
+(`--jobs`, 4 by default; 115 s for the 331), on one private copy of the engine: concurrent `cargo run`s kill each other
+(11 of 300 starts, `Killed: 9`; `docs/knowledge/two-cargo-runs-of-one-binary-race.md`). Its step budget is Sail's count plus
+10,000, no longer four times it: the 55 previewed files took 37 s instead of 92 with the same results, and a budget 2
+steps short is refused, never passed. **Found and fixed:** the CLI's
+counting allocator had no `alloc_zeroed`, so every run wrote its whole 2 GiB region (2,151 MB resident for a 1,000-step
+run); it now takes the system's lazy zeroed pages, the counts unchanged. In the workload campaign spike runs on in the halt
+loop to its limit of 10,000,000 instructions and writes a 1.36 GB trace per workload, which the shared reader took whole
+(stopped at 3,854 MB); it now reads line by line (973 MB for the campaign, the record moving only its date). Bounding
+spike by Sail's count would cut that to 79 MB and 9 s, but `SEL-ABI`, credited and taken once, pins
+`run_workload_campaign.py`, so that edit was measured and taken back. The hand-written headers left `UDB_MXLEN_64`
+undefined on 64-bit units, so failure diagnostics compiled their RV32 path. The workload's start file includes
+`act4/rvmodel_macros.h`, which its gate row did not cover: covered now, and the four workloads run again. **For f4,
+previewed over the 55 privileged files:** 47 pass as they stand. Two `satp_access` files fail because the matched Sail
+override says `Svbare` is not supported while `state.sexp` declares MODE 0, so Sail ignores each Bare write; with it
+declared both pass and nothing else moves. In the other 6 semulith equals Sail and only the control pair differs, in
+exactly the cause a misaligned atomic reports (spike 6 and 4, Sail 7 and 5: `D-ATOMIC-MISALIGN`'s latitude).
+**Room:** the closed `.23` f1 and f2 records and rows move verbatim to `archive/P4-SYSTEM-50.md`.
+
 ### .23 f2 / SEMULITH-P4-0444: rv64i's portability record measured again, and the leaf closes (completed)
 
-Feature 1 of 5 after XTASK-0109 (evidence `target/p4-system-23/f2`). **Measured again** on `bae03887`: rv64i's four legs
-in 1 h 42 min, native arm64 `cargo test --all` 580 passed, the manifest over the unit's 49 guests `3fbc498e…`
-(unchanged: the 49 guests' traces did not move), byte-identical under Rosetta, Miri and big-endian powerpc64 green. **The gate:** rv64i's three portability rows
-cover the grown engine by digest, their statements naming this slice; the hosted row keeps its digest (no hosted run).
-rv64i's GC report reads G-PORTABILITY green again, its two other open axes `G-CONTRACT` and `G-OBLIGATIONS` as before.
-The netboard's pin on rv64i's dossier digest moves again, deliberately, and the board's artifacts are regenerated.
-**The leaf closes:** the CSR set is the pinned minimum of 38 under contract v5, its 42 cases credited again, and every
-recorded run the move lapsed measured again on the grown engine, except the hosted matrix, which needs a push.
-**Room:** the closed `.23` e record and rows move verbatim to `archive/P4-SYSTEM-49.md`.
+[Record](archive/P4-SYSTEM-50.md#23-f2).
 
 ### .23 f1 / SEMULITH-P4-0443: the recorded runs measured again on the grown engine, and rv64gc's portability axis closes (completed)
 
-Feature 5 of 5 after XTASK-0108 (evidence `target/p4-system-23/f`, `plan.md`). **The finding:** b1 grew the state module
-and the CSR-SET guest, and `LAB-BENCH.2` b threaded the hart's observer through `exec_rv64gc`, so
-`crates/semulith-core/src` moved from `350fe8bd` to `d7146139` and the rv64gc guest table from `71cfe2a0` to `80fa02b4`:
-every record covering them read as measured before this engine (GS: ACT4, the workload and the three portability
-rows; GC: ACT4 and the portability rows). **Measured again** on `dfd99368`: ACT4 rv64gc 318 of 318 files (316,016
-slots), rv64i 51 of 51, the workload 4 of 4, each record moving its date; the ACT4 notes gain the runner's trap-count
-check written since (each file's stores to `rvtest_trap_count` equal Sail's). rv64gc's four legs in 1 h 44 min: native
-arm64 `cargo test --all` 580 passed, the manifest over the 210 guests `d9045306…` (the grown CSR-SET guest moved
-it from `0aaf081f…`), byte-identical under Rosetta, Miri and big-endian powerpc64 green. **The gate:** those six rows
-cover the grown engine by digest, their statements naming this slice; the open G-PORTABILITY item leaves: GS open 2 of
-10 (G-REGRESSION, `.22`'s; G-RELEASE). **Not re-run:** the hosted matrix, whose CI run needs a push, the director's call;
-G-PORTABILITY does not need it (any current row evidences a kind; the Rosetta leg evidences x86-64), G-RELEASE's native
-x86-64 leg does, and `.22` owns that. rv64i's portability record is f2's. **Found:** the netboard pins rv64i's
-dossier digest, which the ACT4 re-run moved (`b7803c7b` to `533729dd`), so `gen_platform.py` refused the stale pin;
-it is re-pinned deliberately and the board's artifacts regenerated, as `.20` g2 did.
+[Record](archive/P4-SYSTEM-50.md#23-f1).
 
 ### .23 e / SEMULITH-P4-0442: the 42 credits re-issued, and the last predecessor leaves (completed)
 
@@ -1495,12 +1503,11 @@ Rows .23 b1: [retained verbatim](archive/P4-SYSTEM-46.md#acceptance-rows-23-b1).
 Rows .23 b3: [retained verbatim](archive/P4-SYSTEM-47.md#acceptance-rows-23-b3).
 Rows .23 c: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-c).
 Rows .23 d: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-d).
-- [x] `.23` f2 **ROOT CAUSE** — at `bae03887`: rv64i's GC report reads `G-PORTABILITY` not evidenced, its three portability rows `**no** — the record covers another `crates/semulith-core/src``, the rows pinning `350fe8bd3aaac5a64bccae737f5cc91a699c9329e2c3129c128db16d3da583ec` and `gate_report.py --covers` giving `d7146139d730a15c20dd1c88e996f1a1e0e5f7eae64ca69422301f1e9ca678b9`.
-- [x] `.23` f2 **ADDRESSED** — `portability: passed (native=green, x86-64=green (Rosetta translation; the manifest agrees byte-identically), miri=green, cross-endian=green)`, `cargo test --all` 580 passed, manifest `3fbc498e…` over 49 guests (`target/p4-system-23/f2/portability-rv64i.log`); GC `Open axes: G-CONTRACT, G-OBLIGATIONS`.
-- [x] `.23` f2 **NO REGRESSION** — the hosted row keeps its digest; the record's diff is its date, counts and digests (`git diff --stat profiles/`); `GATE-REPORT: ok`, `RECORD-SCHEMA: ok` in the staged prechecks and the commit gate.
-- [x] `.23` f1 **ROOT CAUSE** — at `dfd99368`: GS `Open axes (3 of 10): G-REGRESSION, G-PORTABILITY, G-RELEASE` and six rows `**no** — the record covers another `crates/semulith-core/src``; `python3 -B scripts/gate_report.py --covers crates/semulith-core/src` → `(sha256 "d7146139d730a15c20dd1c88e996f1a1e0e5f7eae64ca69422301f1e9ca678b9")` against the rows' `350fe8bd3aaac5a64bccae737f5cc91a699c9329e2c3129c128db16d3da583ec`, the guest table `80fa02b4d000db9b81fa0acf4f8446e78e8446db7e1dec619c05b3a5d35d9e9d` against `71cfe2a0…`.
-- [x] `.23` f1 **ADDRESSED** — `run_act4_campaign: recorded profiles/rv64gc-lab-v0/act4.sexp (318 test rows)`, `… rv64i-lab-v0/act4.sexp (51 test rows)`, `run_workload_campaign: recorded profiles/rv64gc-lab-v0/workload.sexp (4 workload rows)`, each `every verdict is pass and every signature agrees`; `portability: passed (native=green, x86-64=green (Rosetta translation; the manifest agrees byte-identically), miri=green, cross-endian=green)`, manifest `sha256 d90453069e267bfee5ef68bc54e660522af1786a054b4b9c65a4e42bb274164e` over 210 guests (target/p4-system-23/f/*.log); GS `Open axes (2 of 10): G-REGRESSION, G-RELEASE`.
-- [x] `.23` f1 **NO REGRESSION** — each record's diff is its date and, for ACT4, the runner's trap-count sentence (`git diff --stat profiles/`); the hosted-matrix rows and rv64i's portability rows keep their digests; `GATE-REPORT: ok`, `RECORD-SCHEMA: ok` in the staged prechecks and the commit gate.
+- [x] `.22` f3 **ROOT CAUSE** — at `0c58269b`: `grep -c 'S_SUPPORTED 1' profiles/rv64gc-lab-v0/act4/rvtest_config.h` → 0 and `RVMODEL_BOOT_TO_MMODE` defined blank, so the privileged suites could not link; the record held 7 of the 11 suites its row requires (`**no** — the record holds no `tests/rv64i/Zcd``).
+- [x] `.22` f3 **ADDRESSED** — `gen_act4_config --self-test: 23 pass / 0 fail`; `run_act4_campaign: recorded profiles/rv64gc-lab-v0/act4.sexp (331 test rows)` and `… rv64i-lab-v0/act4.sexp (51 test rows)`; GS `Open axes (2 of 10)`; a hand-edited header → `REFUSED … is not what rv64gc-lab-v0's facts say now`, rc=2; a rule removed → `REFUSED … no rule for UDB_TIME_CSR_IMPLEMENTED`, rc=2.
+- [x] `.22` f3 **NO REGRESSION** — `run_act4_campaign --self-test: 24 pass / 0 fail`; one and three jobs give byte-identical output (`target/p4-system-22/f3/wip/j1.out`, `j3.out`); the workload campaign 4 of 4; `cargo test -p semulith-verify` green with the allocation pins (114 steps, 114 allocations) unchanged.
+Rows .23 f2: [retained verbatim](archive/P4-SYSTEM-50.md#acceptance-rows-23-f2).
+Rows .23 f1: [retained verbatim](archive/P4-SYSTEM-50.md#acceptance-rows-23-f1).
 Rows .23 e: [retained verbatim](archive/P4-SYSTEM-49.md#acceptance-rows-23-e).
 Rows .23 a: [retained verbatim](archive/P4-SYSTEM-45.md#acceptance-rows-23-a).
 Rows .22 f2–.22 f1: [retained verbatim](archive/P4-SYSTEM-44.md#acceptance-rows-22-f2-to-22-f1).

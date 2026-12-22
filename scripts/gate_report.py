@@ -780,8 +780,8 @@ def _one(form: list, name: str):
 
 def _tracked() -> set[str]:
     """Every file the tree holds as source: what git tracks, plus the generated files the gate records cover by path,
-    which `make sources` writes byte for byte: the crates' sources (`GEN-UNTRACK.5`) and the definition fragments, 11
-    rows' `definitions` (`GEN-UNTRACK.7` b). One that is absent (a clone before the step) is not held, so a record
+    which `make sources` writes byte for byte: the crates' sources (`GEN-UNTRACK.5`), the definition fragments, 11
+    rows' `definitions` (`GEN-UNTRACK.7` b), and the arch-test configuration headers, in each ACT4 row's `act4/`. One that is absent (a clone before the step) is not held, so a record
     covering it reads as moved."""
     tracked = set(subprocess.run(["git", "ls-files"], capture_output=True, text=True, cwd=ROOT,
                                  check=True).stdout.split())

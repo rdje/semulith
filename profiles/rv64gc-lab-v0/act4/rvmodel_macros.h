@@ -15,8 +15,9 @@
  *      sail_macros.h forms are the ones emitted.
  *   2. The laboratory declares NO devices and NO interrupt sources
  *      (D-PLATFORM). The interrupt macros exist only because check_defines.h
- *      requires the names; no I-suite test executes them (measured: the
- *      interrupt machinery compiles out without STANDARD_SM_SUPPORTED). Their
+ *      requires the names, the supervisor pair since the unit's configuration
+ *      declares S-mode (P4-SYSTEM.22 slice f3). None of the 386 test files that
+ *      apply to this unit names an interrupt macro (measured). Their
  *      target address is 0x80000000 by the suite's own convention — a store
  *      there would corrupt the test image, so any execution is a loud,
  *      detectable failure rather than a silent one.
@@ -40,12 +41,11 @@
         .balign 8; .global fromhost; fromhost: .dword 0;     \
         .popsection
 
-/* No boot work: the laboratory's reset state IS the declared entry state
- * (D-ENTRY-STATE), and with no Zicsr there is no CSR initialization to do.
- * RVMODEL_BOOT_TO_MMODE defined blank bypasses the suite's default CSR setup,
- * exactly as the suite intends for targets without machine-mode CSRs. */
+/* No work of the laboratory's own before the framework's boot: the reset state
+ * IS the declared entry state (D-ENTRY-STATE). RVMODEL_BOOT_TO_MMODE stays
+ * undefined, so the framework's own M-mode CSR setup and trap handlers run;
+ * defined blank, it bypassed them until P4-SYSTEM.22 slice f3. */
 #define RVMODEL_BOOT
-#define RVMODEL_BOOT_TO_MMODE
 
 /* Termination: HTIF. 1 = pass, 3 = fail; the store loop repeats the verdict
  * until the harness's step budget stops the run. */
@@ -80,7 +80,7 @@
   j 1b                      ;\
 3:
 
-/* Required names only — see fact (2) above. Never executed by the I suite. */
+/* Required names only — see fact (2) above. */
 #define RVMODEL_INTERRUPT_LATENCY 10
 #define RVMODEL_TIMER_INT_SOON_DELAY 5000
 #define RVMODEL_SET_MEXT_INT(_R1, _R2) \
@@ -95,6 +95,14 @@
   li _R2, 0x80000000                  ;\
   sw _R1, 0(_R2)                      ;
 #define RVMODEL_CLR_MSW_INT(_R1, _R2)  \
+  li _R2, 0x80000000                  ;\
+  sw zero, 0(_R2)                     ;
+
+#define RVMODEL_SET_SEXT_INT(_R1, _R2) \
+  li _R1, 1                           ;\
+  li _R2, 0x80000000                  ;\
+  sw _R1, 0(_R2)                      ;
+#define RVMODEL_CLR_SEXT_INT(_R1, _R2) \
   li _R2, 0x80000000                  ;\
   sw zero, 0(_R2)                     ;
 

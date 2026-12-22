@@ -50,7 +50,7 @@ So 13 files test instructions the profile decodes, and the campaign never ran th
 
 ## What this does not settle
 
-- Whether the 13 run green. Nothing has run them yet. `profiles/rv64gc-lab-v0/act4/rvtest_config.h` leaves the Zicsr and Zicntr machinery undeclared on purpose, so the DUT pieces may have to grow.
+- Whether the 13 run green. Answered by `.22` c to e, then f3 (2026-12-22, `SEMULITH-P4-0445`): all 13 pass three-way and are recorded, under a configuration header generated from the unit's facts.
 - Which of the 179 privileged files apply.
 - The scalar unit. `rv64i-lab-v0` composes no extension, so I is its only applicable `tests/rv64i` suite. It has no privileged modes to test.
 

@@ -22,7 +22,12 @@ Then nine files the crates compile or read are written by five generators, in ei
   crates/semulith-core/src/fp/tests/vectors.rs, fixtures.txt       scripts/gen_fp_vectors.py
   crates/semulith-verify/src/m_vectors/vectors.txt                 scripts/gen_m_vectors.py
 
-Each invocation passes the arguments its doctrine driver passes (DEF-GEN, STATE-GEN, GUEST-GEN, FP-VECTORS,
+With them, each arch-test unit's description of itself to the framework, which scripts/run_act4_campaign.py compiles the
+tests under (P4-SYSTEM.22 slice f3); no crate reads it, and no doctrine compares it: the runner refuses a stale one.
+
+  profiles/<unit>/act4/rvtest_config.h                             scripts/gen_act4_config.py
+
+Each of the crates' invocations passes the arguments its doctrine driver passes (DEF-GEN, STATE-GEN, GUEST-GEN, FP-VECTORS,
 M-VECTORS), so a file written here is the file the doctrine compares with its generator: an invocation that drifted
 from its driver is refused there. None of them reads another's output.
 
@@ -87,9 +92,9 @@ OWNED_WRITER = "scripts/write_frozen_owned.py"
 SNAPSHOT_WRITER = "scripts/write_fixture_snapshots.py"
 STUB_WRITER = "scripts/write_history_stubs.py"
 
-# The crates' files: (the generator and its fixed arguments, then each output as (the flag that names it, its path)), in
-# `--list` order. scripts/gate_report.py counts these as held where they are present (`_tracked`): the gate records cover
-# two of them by path.
+# The crates' files and the arch-test configuration headers: (the generator and its fixed arguments, then each output as
+# (the flag that names it, its path)), in `--list` order. scripts/gate_report.py counts these as held where they are
+# present (`_tracked`): the gate records cover two of the crates' files by path, and each header with its act4/ folder.
 SOURCES: tuple[tuple[tuple[str, ...], tuple[tuple[str, str], ...]], ...] = (
     (("scripts/gen_definition.py", "--encoding", f"{RV64I}/encoding.sexp", "--state", f"{RV64I}/state.sexp"),
      (("--out", f"{CORE}/definition.rs"),)),
@@ -108,6 +113,8 @@ SOURCES: tuple[tuple[tuple[str, ...], tuple[tuple[str, str], ...]], ...] = (
      (("--out", f"{CORE}/fp/tests/vectors.rs"), ("--fixtures-out", f"{CORE}/fp/tests/fixtures.txt"))),
     (("scripts/gen_m_vectors.py",),
      (("--out", f"{VERIFY}/m_vectors/vectors.txt"),)),
+    *((("scripts/gen_act4_config.py", "--profile", Path(unit).name), (("--out", f"{unit}/act4/rvtest_config.h"),))
+      for unit in (RV64I, RV64GC)),
 )
 
 
@@ -139,7 +146,7 @@ def owned_expectations() -> list[str]:
 
 def covered() -> list[str]:
     """The generated files the gate records cover by path (scripts/gate_report.py `_tracked` counts each one present):
-    the crates' sources and the definition fragments."""
+    the crates' sources, the arch-test configuration headers and the definition fragments."""
     return [path for _, outputs in SOURCES for _, path in outputs] + fragments()
 
 

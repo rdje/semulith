@@ -47,5 +47,12 @@ the race is between the check's own children.
 - **Census the pools inside checks too**: every script a check's pool runs, and the modules they import,
   for a cargo call that writes a binary (`cargo tree` writes none).
 
+## And in checks started by hand (2026-12-22, `P4-SYSTEM.22` f3)
+
+Two of 19 prechecks started together from a shell died with signal 9, and so did one file of a parallel arch-test run
+whose workers each called `cargo run`. Measured: 11 of 300 parallel `cargo run` starts killed at four at a time, 0 of
+1,500 starts of the same binary itself. A macOS memory-kill report of the same minute named an unrelated process: check
+this race before blaming memory. To run several cargo-backed checks at once, build once and start the built binary.
+
 Evidence: `docs/tasks/XTASK.md` `XTASK.8` slice b; target/xtask/xt0017 (chain.log 03:15Z, race/ 36 runs,
 red_pool.sh `LANE-SERIAL`); `XTASK.22`, target/xtask/xt0103 (stress-before.txt, stress-after.txt).

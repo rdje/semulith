@@ -1028,14 +1028,28 @@ pub mod alloc {
         static THREAD_BYTES: Cell<usize> = const { Cell::new(0) };
     }
 
+    impl Counting {
+        fn count(size: usize) {
+            ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
+            BYTES.fetch_add(size, Ordering::Relaxed);
+            THREAD_ALLOCATIONS.with(|c| c.set(c.get() + 1));
+            THREAD_BYTES.with(|c| c.set(c.get() + size));
+        }
+    }
+
     unsafe impl GlobalAlloc for Counting {
         unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-            ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
-            BYTES.fetch_add(layout.size(), Ordering::Relaxed);
-            THREAD_ALLOCATIONS.with(|c| c.set(c.get() + 1));
-            THREAD_BYTES.with(|c| c.set(c.get() + layout.size()));
+            Self::count(layout.size());
             // SAFETY: delegates to the system allocator with the caller's layout.
             unsafe { System.alloc(layout) }
+        }
+
+        /// The trait's default is `alloc` followed by writing every byte, which makes the CLI's 2 GiB region resident
+        /// whatever the guest touches (measured: 2,151 MB for a 1,000-step run). The system's zeroed pages are lazy.
+        unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+            Self::count(layout.size());
+            // SAFETY: delegates to the system allocator with the caller's layout.
+            unsafe { System.alloc_zeroed(layout) }
         }
 
         unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {

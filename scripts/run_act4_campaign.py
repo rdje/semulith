@@ -4,8 +4,9 @@ RV64I suite against semulith, with Sail-derived expectations and spike as the co
 
 Per test file (`tests/rv64i/I/I-*.S` of the pinned sparse clone): assemble + link with
 the pinned toolchain (clang 21.1.8 + ld.lld, the `build_c_guest.sh` discovery) against
-the laboratory's own DUT-side pieces (`profiles/rv64i-lab-v0/act4/`), run the
-SIGNATURE-mode ELF on all three models, and extract from each store trace:
+the laboratory's own DUT-side pieces (`profiles/<unit>/act4/`; `make sources` writes
+the configuration header among them from the unit's tracked facts, by
+`gen_act4_config.py`, P4-SYSTEM.22 slice f3), run the SIGNATURE-mode ELF on all three models, and extract from each store trace:
 
   - the SIGNATURE — the ordered stores into `[begin_signature, end_signature)`; each
     8-byte slot is one RVTEST_SIGUPD result word. sail-riscv 0.14's signature IS the
@@ -34,6 +35,8 @@ usage: run_act4_campaign.py [I-add-00 ...]   (default: I-add-00 — the slice-(b
        run_act4_campaign.py --suites I,M,Zaamo,Zalrsc,Zca,F,D,Zcd,Zifencei …  (P4-SYSTEM.15 slices b, c and
                                               P4-SYSTEM.22 slice c: the suites of the same pin to run;
                                               default I; --record needs each complete)
+       run_act4_campaign.py --jobs N …        (P4-SYSTEM.22 slice f3: how many files run at once, default 4; each
+                                              file is its own build and three runs, and its output prints whole)
        run_act4_campaign.py --list           (P4-SYSTEM.22 slice f1: print the files --all would run for the
                                               selected suites, one per line, and run nothing)
 
@@ -45,16 +48,24 @@ translation schemes the unit does not have.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import re
 import subprocess
 import sys
+import tempfile
+import time
+from collections.abc import Iterable, Iterator
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import dossier_sexp as D
+import gen_act4_config as Config
 import prepare_div_inputs as P
 import probe_act4_applicability as Applicability
+import probe_csr_author_engine as EngineCopy
 import riscv_toolchain as T
 
 ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"],
@@ -73,6 +84,14 @@ DUT = ROOT / f"profiles/{PROFILE}/act4"
 SAIL = ROOT / "target/refs/sail-riscv-Mac-arm64/bin/sail_riscv_sim"
 SPIKE = ROOT / "target/refs/spike-build/spike"
 OUT = ROOT / "target/refs/guests/act4"
+DEFAULT_JOBS = 4
+# Each suite's Sail configuration, written once by the parent before any file runs: a worker that wrote its own could
+# truncate the one another worker's Sail is reading (P4-SYSTEM.22 slice f3).
+SAIL_CONFIGS: dict[str, Path] = {}
+# The engine a campaign runs: a private copy, because every `cargo run` replaces the binary under any other one that is
+# starting (docs/knowledge/two-cargo-runs-of-one-binary-race.md; 11 of 300 parallel starts were killed, none of 1,500 of
+# the binary itself). None, as for the workload campaign's one run at a time: `cargo run`.
+ENGINE: Path | None = None
 # The suites of the pinned commit this campaign may run, with their file counts at the pin (the census
 # fetch_act4.sh verifies). An unprivileged suite's files are `<Suite>-<mnemonic>-<nn>.S` under tests/rv64i/<Suite>/;
 # a privileged suite's are `<Suite>_<what>-<nn>.S` under tests/priv/<Suite>/ (P4-SYSTEM.22 slice f1). No suite's
@@ -191,6 +210,19 @@ def toolchain() -> tuple[str, list[str], str]:
     return tools.clang, list(tools.lld), tools.nm
 
 
+def require_config(names: list[str]) -> None:
+    """The unit's rvtest_config.h is current, and its generator has a rule for every configuration macro the framework's
+    headers and these files ask about: an unknown macro would read as an absent feature on all three models."""
+    files = [suite_dir(suite_of(n)) / f"{n}.S" for n in names]
+    if absent := [f for f in files if not f.is_file()]:
+        raise Refusal(f"{absent[0]} is not in the sparse clone")
+    try:
+        Config.require_current(ROOT, PROFILE, DUT / Config.NAME)
+        Config.census([*Config.headers(ACT4), *files])
+    except Config.Refusal as error:
+        raise Refusal(f"{PROFILE}: {error}") from error
+
+
 def build(clang: str, lld: list[str], name: str) -> Path:
     src = suite_dir(suite_of(name)) / f"{name}.S"
     if not src.is_file():
@@ -275,9 +307,11 @@ def counter_mismatch(a: list[tuple[int, int]], b: list[tuple[int, int]], names: 
             f"at store #{i} {first} — a trap the framework absorbs outside the signature differs")
 
 
-def stores(text: str, pattern: re.Pattern[str], who: str) -> list[tuple[int, int]]:
+def stores(lines: Iterable[str], pattern: re.Pattern[str], who: str) -> list[tuple[int, int]]:
+    """Every store crossing, in order. The lines are read one at a time: a workload's spike trace is 1.36 GB, since spike runs
+    on in the halt loop to its instruction limit, and read whole it took more than 3.8 GB (P4-SYSTEM.22 slice f3)."""
     out = [(int(m.group(1), 16), int(m.group(2), 16))
-           for line in text.splitlines() if (m := pattern.match(line.strip()))]
+           for line in lines if (m := pattern.match(line.strip()))]
     if not out:
         raise Refusal(f"{who}: no store crossings parsed — an unparseable trace is "
                       f"never an empty match")
@@ -333,20 +367,22 @@ def run_model(model: str, elf: Path, budget: int | None, suite: str | None = Non
     if model == "semulith":
         assert budget is not None
         proc = subprocess.run(
-            ["cargo", "run", "--quiet", "-p", "semulith-cli", "--", "run", str(elf),
+            [*([str(ENGINE)] if ENGINE else ["cargo", "run", "--quiet", "-p", "semulith-cli", "--"]), "run", str(elf),
              f"--profile={PROFILE}", f"--steps={budget}", "--trace-stores"],
             capture_output=True, text=True, check=False)
         if proc.returncode != 0:
             raise Refusal(f"semulith run failed (rc={proc.returncode}):\n{proc.stderr}")
-        return stores(proc.stdout, _SEMULITH_STORE, model)
+        return stores(proc.stdout.splitlines(), _SEMULITH_STORE, model)
     if model == "sail":
         subprocess.run(
             [str(SAIL), "--config-override",
-             str(sail_config(PROFILE, suite) if suite else D.materialize_sail_override(ROOT, PROFILE)),
+             str((SAIL_CONFIGS.get(suite) or sail_config(PROFILE, suite)) if suite
+                 else D.materialize_sail_override(ROOT, PROFILE)),
              "--inst-limit", str(budget or 10_000_000),
              "--trace-instr", "--trace-mem", "--trace-output", str(trace), str(elf)],
             capture_output=True, text=True, check=False)
-        return stores(trace.read_text(), _SAIL_STORE, model)
+        with trace.open() as lines:
+            return stores(lines, _SAIL_STORE, model)
     if model == "spike":
         subprocess.run(
             [str(SPIKE), f"--isa={spike_isa(PROFILE, suite) if suite else PROFILES[PROFILE]['spike_isa']}",
@@ -354,7 +390,8 @@ def run_model(model: str, elf: Path, budget: int | None, suite: str | None = Non
              f"--log={trace}",
              f"--instructions={(budget or 10_000_000) + 5}", str(elf)],
             capture_output=True, text=True, check=False)
-        return stores(trace.read_text(), _SPIKE_STORE, model)
+        with trace.open() as lines:
+            return stores(lines, _SPIKE_STORE, model)
     raise AssertionError(model)
 
 
@@ -388,7 +425,8 @@ def experiment(clang: str, lld: list[str], nm: str, name: str) -> dict:
     # sail first, WITH instruction tracing: its executed step count sets semulith's
     # budget (sail and spike self-terminate on the HTIF verdict; semulith's halt is a
     # store loop stopped only by the budget — a fixed budget would spin it into a
-    # giant trace). The margin covers the halt loop and any scheduling asymmetry.
+    # giant trace). The margin covers the halt loop. A budget too short cannot pass:
+    # the run ends before it stores a verdict, and is refused by name (measured 2 short).
     sail_trace = OUT / f"{elf.stem}.sail.trace"
     suite = suite_of(name)
     sail_st = run_model("sail", elf, None, suite)
@@ -398,7 +436,7 @@ def experiment(clang: str, lld: list[str], nm: str, name: str) -> dict:
     if sail_steps == 0:
         raise Refusal(f"{name}: sail executed no instruction — an unparseable trace "
                       f"is never an empty match")
-    budget = 4 * sail_steps + 10_000
+    budget = sail_steps + 10_000
     semulith_st = run_model("semulith", elf, budget, suite)
     say(True, f"{name}: budgets", f"sail executed {sail_steps} steps; semulith ran "
         f"with a budget of {budget}")
@@ -436,6 +474,41 @@ def experiment(clang: str, lld: list[str], nm: str, name: str) -> dict:
             "verdict_spike": "pass" if verdicts["spike"] == 1 else "fail",
             "signature": "agree" if comparisons["signature"] is None else "mismatch",
             "control": "agree" if comparisons["control"] is None else "mismatch"}
+
+
+def _worker(profile: str, configs: dict[str, Path], engine: Path | None) -> None:
+    """A worker process starts from the module's defaults: give it the parent's unit, engine and the configurations it wrote."""
+    global PROFILE, DUT, ENGINE
+    PROFILE, DUT, ENGINE = profile, ROOT / f"profiles/{profile}/act4", engine
+    SAIL_CONFIGS.update(configs)
+
+
+def _captured(clang: str, lld: list[str], nm: str, name: str) -> tuple[dict | None, str, list[str], str]:
+    """One file's experiment in a worker: (its row, what it printed, the checks that failed, its refusal or "")."""
+    failures.clear()
+    printed = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(printed):
+            row = experiment(clang, lld, nm, name)
+    except Refusal as error:
+        return None, printed.getvalue(), list(failures), str(error)
+    return row, printed.getvalue(), list(failures), ""
+
+
+def run_files(names: list[str], jobs: int, tools: tuple[str, list[str], str], run=_captured) -> Iterator[dict]:
+    """Every file's row, in the order given, `jobs` files at a time. Each file's output prints whole, and its failed checks
+    join `failures`. The first refusal in that order is raised, and the files not yet started are dropped."""
+    SAIL_CONFIGS.update({s: sail_config(PROFILE, s) for s in dict.fromkeys(suite_of(n) for n in names)})
+    with ProcessPoolExecutor(min(jobs, len(names)), initializer=_worker, initargs=(PROFILE, dict(SAIL_CONFIGS), ENGINE)) as pool:
+        waiting = [pool.submit(run, *tools, name) for name in names]
+        for future in waiting:
+            row, printed, failed, refusal = future.result()
+            print(printed, end="", flush=True)
+            failures.extend(failed)
+            if refusal:
+                pool.shutdown(wait=False, cancel_futures=True)
+                raise Refusal(refusal)
+            yield row
 
 
 def rerun_command(profile: str, selected: list[str]) -> str:
@@ -485,7 +558,7 @@ def self_test() -> int:
     except Refusal as exc:
         arm("RED   no verdict pair refuses", True, "no HTIF verdict", str(exc))
     arm("RED   a store-less trace refuses", True, "no store crossings",
-        _refused(lambda: stores("", _SAIL_STORE, "sail")))
+        _refused(lambda: stores([], _SAIL_STORE, "sail")))
 
     # The record's re-run line runs what the record holds (P4-SYSTEM.20 g1).
     every = list(SUITES)
@@ -545,8 +618,31 @@ def self_test() -> int:
     arm("RED   one more absorbed trap is caught, with both counts", (m := counter_mismatch(extra, same, ("a", "b"))) is not None,
         "a stored to rvtest_trap_count 4 time(s), b 3", m or "")
 
+    # Files in parallel (P4-SYSTEM.22 slice f3): rows keep the order given whichever file ends first, a file's failed checks
+    # reach the campaign's, and a refusal in a worker is the campaign's refusal.
+    with contextlib.redirect_stdout(io.StringIO()) as printed:
+        rows = list(run_files(["I-slow-00", "I-fast-00"], 2, ("", [], ""), _synthetic))
+    arm("RED   rows and output keep the order given, not the order files end in",
+        [r["file"] for r in rows] == ["I-slow-00", "I-fast-00"] and printed.getvalue() == "ran I-slow-00\nran I-fast-00\n",
+        "", f"{rows} {printed.getvalue()!r}")
+    with contextlib.redirect_stdout(io.StringIO()):
+        list(run_files(["I-fast-00", "I-bad-00"], 2, ("", [], ""), _synthetic))
+    arm("RED   a check that fails in a worker fails the campaign", failures == ["I-bad-00: check"], "", str(failures))
+    failures.clear()
+    arm("RED   a refusal in a worker is the campaign's refusal", True, "I-gone-00 refused",
+        _refused(lambda: list(run_files(["I-gone-00"], 2, ("", [], ""), _synthetic))))
+
     print(f"run_act4_campaign --self-test: {npass} pass / {nfail} fail")
     return 0 if nfail == 0 else 1
+
+
+def _synthetic(_clang: str, _lld: list[str], _nm: str, name: str) -> tuple[dict | None, str, list[str], str]:
+    """A stand-in for `_captured` in the self-test's worker processes: no tool runs."""
+    if name == "I-slow-00":
+        time.sleep(0.5)
+    if name == "I-gone-00":
+        return None, "", [], f"{name} refused"
+    return {"file": name}, f"ran {name}\n", [f"{name}: check"] if name == "I-bad-00" else [], ""
 
 
 def _refused(fn) -> str:
@@ -586,7 +682,7 @@ def write_record(results: list[dict], clang: str, lld: list[str]) -> Path:
     import datetime
     doc = f"""(comment "GENERATED by scripts/run_act4_campaign.py --record from a live three-way run."
          "Canonical inputs: the pinned sparse clone (suite.pin), the DUT-side pieces"
-         " profiles/{PROFILE}/act4/, the pinned reference binaries (references.sexp)."
+         " profiles/{PROFILE}/act4/ (its rvtest_config.h by scripts/gen_act4_config.py), the pinned reference binaries (references.sexp)."
          " The inputs are untracked by design: this is a RECORDED experiment — the commit"
          " gate checks shape and internal consistency (RECORD-SCHEMA rule 13), never"
          " re-execution. Re-run: scripts/fetch_act4.sh && python3"
@@ -610,7 +706,7 @@ def write_record(results: list[dict], clang: str, lld: list[str]) -> Path:
 
 
 def main(argv: list[str]) -> int:
-    global PROFILE, DUT
+    global PROFILE, DUT, ENGINE
     names = argv[1:]
     if "--profile" in names:
         at = names.index("--profile")
@@ -628,6 +724,14 @@ def main(argv: list[str]) -> int:
             print(f"run_act4_campaign: --suites wants distinct names among {', '.join(SUITES)}", file=sys.stderr)
             return 2
         SELECTED = chosen
+        del names[at:at + 2]
+    jobs = DEFAULT_JOBS
+    if "--jobs" in names:
+        at = names.index("--jobs")
+        if at + 1 >= len(names) or not re.fullmatch(r"[1-9][0-9]?", names[at + 1]):
+            print("run_act4_campaign: --jobs wants a number of files to run at once, 1 to 99", file=sys.stderr)
+            return 2
+        jobs = int(names[at + 1])
         del names[at:at + 2]
     if names == ["--self-test"]:
         return self_test()
@@ -662,8 +766,14 @@ def main(argv: list[str]) -> int:
     try:
         require()
         clang, lld, nm = toolchain()
-        for name in names:
-            results.append(experiment(clang, lld, nm, name))
+        require_config(names)
+        (ROOT / "target/tmp").mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="act4-campaign.", dir=ROOT / "target/tmp") as scratch:
+            ENGINE = EngineCopy.private_engine(Path(scratch))
+            results.extend(run_files(names, jobs, (clang, lld, nm)))
+    except EngineCopy.EngineUnbuilt as exc:
+        print(f"run_act4_campaign: REFUSED — the engine did not build {exc}", file=sys.stderr)
+        return 2
     except Refusal as exc:
         print(f"run_act4_campaign: REFUSED — {exc}", file=sys.stderr)
         return 2

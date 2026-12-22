@@ -128,6 +128,10 @@ __pycache__/
 /profiles/rv64gc-lab-v0/guests/mm-csr-ro-write.expected.sexp
 /profiles/rv64gc-lab-v0/guests/prio-sv39.expected.sexp
 /profiles/rv64gc-lab-v0/guests/env-irq-sources.expected.sexp
+# Each arch-test unit's configuration header (P4-SYSTEM.22 slice f3): `make sources` writes it from the unit's tracked
+# facts by scripts/gen_act4_config.py.
+/profiles/rv64i-lab-v0/act4/rvtest_config.h
+/profiles/rv64gc-lab-v0/act4/rvtest_config.h
 # REQ-D-ABI's compiled objects (GEN-UNTRACK.8 b): scripts/selections.py --regenerate rebuilds them, each bound by the
 # digest SEL-ABI's record pins. The run and measurement records beside them (act4, workload, hosted-matrix, portability,
 # the selection records) are tracked outcomes, not outputs: GEN-UNTRACK.8 c,

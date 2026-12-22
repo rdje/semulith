@@ -210,6 +210,16 @@ fn the_counting_allocator_counts_a_known_allocation() {
 }
 
 #[test]
+fn a_zeroed_allocation_counts_once_and_reads_zero() {
+    alloc::thread_reset();
+    let block = vec![0u8; 1 << 20];
+    std::hint::black_box(&block);
+    let counted = alloc::thread_counts();
+    assert_eq!(counted, (1, 1 << 20));
+    assert!(block.iter().all(|&byte| byte == 0));
+}
+
+#[test]
 fn stats_are_pinned_on_known_inputs() {
     let s = stats(&[30, 10, 20]);
     assert_eq!(

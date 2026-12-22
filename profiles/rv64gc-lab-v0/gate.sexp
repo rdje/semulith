@@ -13,7 +13,7 @@
 (evidence (axis G-REGRESSION) (kind external) (record "profiles/rv64gc-lab-v0/act4.sexp")
   (covers (path "crates/semulith-core/src") (sha256 "d7146139d730a15c20dd1c88e996f1a1e0e5f7eae64ca69422301f1e9ca678b9"))
   (covers (path "definitions") (sha256 "bb41ed1e87971950a5a83991981edfd88c7108dba39007f5f330bbbe4892c16a"))
-  (covers (path "profiles/rv64gc-lab-v0/act4") (sha256 "a01cf94e2965fcc811512672d1799b5a654ef40fb6f72774956cebba0df1fdfb"))
+  (covers (path "profiles/rv64gc-lab-v0/act4") (sha256 "2e6c0be84243456eed86cfc6e3de4e83da33a0621a8376edfe8ba83abe2c24ac"))
   (requires "tests/rv64i/I")
   (requires "tests/rv64i/M")
   (requires "tests/rv64i/Zaamo")
@@ -29,7 +29,7 @@
   (excludes (path "tests/rv64i/MisalignD") (why "generated for MISALIGNED_LDST true, and this profile traps a misaligned data access"))
   (excludes (path "tests/rv64i/MisalignF") (why "generated for MISALIGNED_LDST true, and this profile traps a misaligned data access"))
   (excludes (path "tests/rv64i/MisalignZca") (why "generated for MISALIGNED_LDST true, and this profile traps a misaligned data access"))
-  (statement "The pinned riscv-arch-test suites I, M, Zaamo, Zalrsc, Zca, F and D (318 generated test files, 316,016 signature slots) built with the laboratory's own DUT pieces for this unit and run on this unit's model: every HTIF verdict pass, every signature equal to the Sail-derived one, spike agreeing with Sail as the control pair (P4-SYSTEM.15 slices a–c, re-measured on the version-1 engine at P4-SYSTEM.20 slice g and on the grown engine at P4-SYSTEM.23 slice f; the F and D suites with F_SUPPORTED/D_SUPPORTED declared and each file's own TEST_FLEN, 32 or 64). External tests with Sail-derived expectations — one semantics answering twice, never a second independent semantics (EVD-04). Not run: the Misalign suites, whose tests need the framework's trap handler the DUT pieces do not instantiate — and not applicable: they are generated for MISALIGNED_LDST true, and this profile traps misaligned data accesses. Required and not yet run (P4-SYSTEM.21 slice b): Zcd, Zicsr, Zicntr and Zifencei, 13 files testing instructions the profile decodes; P4-SYSTEM.22 runs them."))
+  (statement "The pinned riscv-arch-test suites I, M, Zaamo, Zalrsc, Zca, F, D, Zcd, Zicsr, Zicntr and Zifencei (331 generated test files, 318,162 signature slots) built with the laboratory's own DUT pieces for this unit, its configuration header generated from the unit's tracked facts, and run on this unit's model: every HTIF verdict pass, every signature equal to the Sail-derived one, spike agreeing with Sail as the control pair (P4-SYSTEM.15 slices a–c, re-measured on the version-1 engine at P4-SYSTEM.20 slice g, on the grown engine at P4-SYSTEM.23 slice f, and under the privileged configuration, tests starting in U-mode, at P4-SYSTEM.22 slice f3; the F, D and Zcd suites at each file's own TEST_FLEN, 32 or 64). External tests with Sail-derived expectations — one semantics answering twice, never a second independent semantics (EVD-04). Not applicable, so not run: the Misalign suites, generated for MISALIGNED_LDST true, where this profile traps misaligned data accesses."))
 (evidence (axis G-REGRESSION) (kind validator-mutation)
   (test (file "crates/semulith-verify/src/mutate_rv64gc/tests.rs") (fn "every_designated_mutant_is_detected_by_the_corpus"))
   (statement "The validator-mutation campaign over the complete profile's tables (P4-SYSTEM.15 slice d, EVD-09): 30 designated wrong behaviours across I, M, A, F, D, C, Zicsr and the privileged architecture, each a copy of the generated table with one row changed (a sibling's effect, Nop, the row removed, or one of the two replay controls), run under every one of the 168 tracked guests and compared with the production trace in the corpus rule's own vocabulary. All 30 are detected by at least one guest. Slice d found two the corpus could not tell apart — fle.d exercised only where <= and = agree, c.sub only where - and ^ agree — and pinned them; slice e closed both with one discriminating instruction each (d-compare's fle.d 1.0 <= 2.0, c-alu's c.sub 0 - 3), and the pin is empty: a new gap fails the test. The comparison rule has no suppression knob to misuse (EVD-09's second half is the base profile's mutate suite arm)."))
@@ -144,6 +144,7 @@
   (covers (path "crates/semulith-core/src") (sha256 "d7146139d730a15c20dd1c88e996f1a1e0e5f7eae64ca69422301f1e9ca678b9"))
   (covers (path "definitions") (sha256 "bb41ed1e87971950a5a83991981edfd88c7108dba39007f5f330bbbe4892c16a"))
   (covers (path "profiles/rv64gc-lab-v0/workload") (sha256 "0dd528bc205d12b61184c630e8295f46affc910b0b85a6643e53ec55301e6b51"))
+  (covers (path "profiles/rv64gc-lab-v0/act4/rvmodel_macros.h") (sha256 "f58e5642df8c85a13d8db1b0e4c4cdc4ccbd50ea667796aa387b9348afc84da6"))
   (statement "The workload suite (P4-SYSTEM.15 slices f and g): four compiled, self-checking, freestanding C workloads under profiles/rv64gc-lab-v0/workload/ — integer (M through 64- and 32-bit multiply, divide and remainder), memory, calls and float — built by the pinned toolchain and run three ways, each judged against its Sail-derived signature (4 pass / 0 fail; spike against Sail as the control pair); re-measured on the version-1 engine at P4-SYSTEM.20 slice g and on the grown engine at P4-SYSTEM.23 slice f. Compiled programs with Sail-derived expectations: one semantics answering twice, never a second independent semantics (EVD-04). Declared in slice g, once the M case's capture no longer pinned the report generator current (P4-SYSTEM.14 a44-2b)."))
 (evidence (axis G-PORTABILITY) (kind aarch64) (record "profiles/rv64gc-lab-v0/portability.sexp")
   (covers (path "crates/semulith-core/src") (sha256 "d7146139d730a15c20dd1c88e996f1a1e0e5f7eae64ca69422301f1e9ca678b9"))
@@ -185,6 +186,6 @@
 ;; was accepted at commit 88a438c7 on a G-REGRESSION measure that counted kinds, and the pinned arch-test commit holds suites
 ;; the profile decodes and the campaign never ran. The decision above is version 1's, so it does not stand for version 2.
 (open (axis G-REGRESSION) (owner "P4-SYSTEM.22")
-  (statement "The campaign record holds neither the Zcd, Zicsr, Zicntr and Zifencei suites, 13 files that now pass three-way but are not recorded, nor the 55 privileged files that apply to the profile by their headers, which need the privileged DUT configuration (decision_the-applicable-arch-test-suites.md)."))
+  (statement "The campaign record does not hold the 55 privileged files that apply to the profile by their headers (decision_the-applicable-arch-test-suites.md); P4-SYSTEM.22 slice f4 runs them."))
 (open (axis G-RELEASE) (owner "P4-SYSTEM.22")
   (statement "Version 2 has no release decision yet."))

@@ -196,13 +196,13 @@ campaign that applies to the profile, and each one that applies by name and does
 ```
 
 The report holds the record to every `requires`: its sparse path listed and at least one test row of that suite run. The record
-of 2026-12-09 holds the seven suites it ran, so today the row reads:
+of 2026-12-22 holds all eleven, 331 files. Until then it held seven, and the row read:
 
 ```text
 | `G-REGRESSION` | `external` | `profiles/rv64gc-lab-v0/act4.sexp` | **no** — the record holds no `tests/rv64i/Zcd`: a suite the row requires has not run |
 ```
 
-A row that names an ACT4 record and requires nothing is not evidence either. `P4-SYSTEM.22` runs the four suites. A probe reads each test file's own header, the extensions it
+A row that names an ACT4 record and requires nothing is not evidence either. A probe reads each test file's own header, the extensions it
 requires and the parameters it assumes, and judges it against this unit's tracked facts. Of the 179
 privileged test files, 55 apply: 51 test Sv39 and 4 name no translation scheme. 122 test Sv32, Sv48 or
 Sv57, which this profile does not have, and 2 more are big-endian tests the suite marks not to run.
@@ -212,8 +212,27 @@ The Zicntr suite needs a reference that implements the counters, so it runs unde
 configuration, the one the counters case uses: Sail with Zicntr on and a CLINT as its source of time,
 and spike with `zicntr` in its ISA string. Every other suite runs the profile override unchanged: that
 CLINT makes `mip.MTIP` read set where this unit declares no such device (`P4-SYSTEM.22` slice e).
-Running them means declaring S and U to the framework, and every test then starts in U-mode, so the
-version-2 record runs every suite again under that one configuration.
+
+### The framework is told what the unit is
+
+The framework compiles its boot, its trap handlers and its CSR paths from `rvtest_config.h`, and a macro
+left undefined compiles a feature out. A wrong header is not something a three-way run can catch: with
+`S_SUPPORTED` removed, the S-mode Svbare test still passes on all three models, because all three run
+the same weaker program. So the header is generated (`P4-SYSTEM.22` slice f3). Each macro has one rule
+over a tracked fact, and `--list` prints the value beside its fact:
+
+```console
+$ python3 -B scripts/gen_act4_config.py --profile rv64gc-lab-v0 --list | grep -E '^(S_|SV39|UDB_TIME|UDB_NUM_PMP)'
+SV39_SUPPORTED	1	satp's MODE set is [0, 8], and Sv39 is 8 (state.sexp)
+S_SUPPORTED	1	privilege_modes is M S U (profile.sexp)
+UDB_NUM_PMP_ENTRIES	undefined	no pmpcfg or pmpaddr CSR (state.sexp)
+UDB_TIME_CSR_IMPLEMENTED	1	time is an implemented CSR (state.sexp)
+```
+
+`make sources` writes `act4/rvtest_config.h`, the runner refuses one that is not current, and it refuses
+a macro the framework asks about that has no rule. With S and U declared, the framework's own M-mode
+boot runs and every test starts in U-mode unless it asks for another mode, so the record runs every
+suite again under that one configuration. The gate row covers the header with the rest of `act4/`.
 
 The campaign runner finds a privileged file where the pin keeps it (`P4-SYSTEM.22` slice f1). An
 unprivileged file is `tests/rv64i/<Suite>/<Suite>-<mnemonic>-<nn>.S`; a privileged one is
@@ -233,17 +252,16 @@ run_act4_campaign: no file of the suites Sv applies to rv64i-lab-v0
 ```
 
 For the eleven unprivileged suites the selection is the same files, in the same order, as before. The
-CPU-SYSTEM report reads a privileged record row's suite by the same rule. The privileged configuration
-itself waits for `P4-SYSTEM.23`: the framework's own boot writes `senvcfg`, a register this unit's
-CSR set does not have yet.
+CPU-SYSTEM report reads a privileged record row's suite by the same rule. Files run several at a time
+(`--jobs`), each printing whole, on one private copy of the engine.
 
 A three-way pass compares signatures, and the framework can take a trap without touching the
 signature. Its M-mode handler absorbs an illegal instruction from M-mode with `a0` zero: it counts the
 trap in `rvtest_trap_count`, a doubleword outside the signature region, and steps past the
 instruction. The default boot relies on that for the performance monitor registers. So the runner
 also compares semulith's stores to that counter with Sail's, store by store (`P4-SYSTEM.22` slice f2).
-Under the privileged configuration this unit is not ready for yet, the check names the trap the
-signatures hid:
+Before the CSR set gained `senvcfg` (`P4-SYSTEM.23`), the check named the trap the signatures hid under
+this configuration:
 
 ```text
 FAIL  I-add-00: semulith vs sail — every trap, absorbed ones included  TRAP COUNT MISMATCH: semulith

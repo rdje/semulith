@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0445 (leaf P4-SYSTEM.22 slice f3) — the arch-test configuration is generated, and every unprivileged suite is recorded under it
+
+The arch-test framework compiles its tests from a header describing the device, and a missing line silently weakens a test on every model at once. `scripts/gen_act4_config.py` now writes that header from each unit's tracked facts, one rule per macro, and the campaign refuses a stale header or a macro with no rule. Under it the framework's own boot runs and tests start in U-mode: all 331 unprivileged files that apply to rv64gc pass on semulith, Sail and spike (318,162 signature slots), Zcd, Zicsr, Zicntr and Zifencei recorded for the first time, and rv64i's 51 pass again. Files run in parallel, and a `semulith run` no longer keeps 2 GiB resident: its allocator now asks the system for zeroed pages.
+
 ## SEMULITH-AC-0111 (leaf ARTIFACT-CLEANUP.53) — the recurring cleanup: 34 orphan session directories and 6 approved outputs removed
 
 Run at 2026-12-22T13:28–13:45Z on a clean tree with `handoff: OK`, in `target/artifact-cleanup/AC0111` (mode 700), 303.5 h after the last run: no commit landed between 2026-12-10 and 2026-12-22, and the census then needed AC-0110's exemption. The orphan act removed 34 directories (5,241 files, 1,365,396,246 B), untouched since before the last act; the guarded core removed the 6 approved outputs (16,180,108 B); residue 0. 85 unrecorded candidates (398,918,280 B) stay: 72 are the portability runs' of 2026-12-09 and 2026-12-10. A first strict plan was made before the orphan act by mistake and discarded unused before anything was deleted. The scratch repositories under `target/` are the 4 known keepers and `P4-SYSTEM.22`'s mirror. `.55` is next, due 24 h after this run.
