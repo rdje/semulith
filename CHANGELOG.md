@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-AC-0111 (leaf ARTIFACT-CLEANUP.53) — the recurring cleanup: 34 orphan session directories and 6 approved outputs removed
+
+Run at 2026-12-22T13:28–13:45Z on a clean tree with `handoff: OK`, in `target/artifact-cleanup/AC0111` (mode 700), 303.5 h after the last run: no commit landed between 2026-12-10 and 2026-12-22, and the census then needed AC-0110's exemption. The orphan act removed 34 directories (5,241 files, 1,365,396,246 B), untouched since before the last act; the guarded core removed the 6 approved outputs (16,180,108 B); residue 0. 85 unrecorded candidates (398,918,280 B) stay: 72 are the portability runs' of 2026-12-09 and 2026-12-10. A first strict plan was made before the orphan act by mistake and discarded unused before anything was deleted. The scratch repositories under `target/` are the 4 known keepers and `P4-SYSTEM.22`'s mirror. `.55` is next, due 24 h after this run.
+
 ## SEMULITH-AC-0110 (leaf ARTIFACT-CLEANUP.54) — the harness's own file watcher is exempt from the handoff census
 
 Claude Code 2.1.355 starts a `git fsmonitor--daemon` for each session's repository, which holds the checkout's directory open, so the handoff census could never read `handoff: OK` and the overdue cleanup could not run. On the director's ruling of 2026-12-22 the daemon is one row of `doctrine/sanctioned_processes.tsv`, matched on its exact flags; any other fsmonitor daemon still counts, which a new probe arm holds. Evidence: `target/artifact-cleanup/AC0110`.

@@ -42,7 +42,7 @@ cleanup happened and what it removed.
 - ID: `ARTIFACT-CLEANUP`
   Status: `active`
   Goal: bounded, evidenced artifact cleanup on a ~24 h cadence
-  Children: `ARTIFACT-CLEANUP.1`, `ARTIFACT-CLEANUP.2`, `ARTIFACT-CLEANUP.3`, `ARTIFACT-CLEANUP.4`, `ARTIFACT-CLEANUP.5`, `ARTIFACT-CLEANUP.6`, `ARTIFACT-CLEANUP.7`, `ARTIFACT-CLEANUP.8`, `ARTIFACT-CLEANUP.9`, `ARTIFACT-CLEANUP.10`, `ARTIFACT-CLEANUP.11`, `ARTIFACT-CLEANUP.12`, `ARTIFACT-CLEANUP.13`, `ARTIFACT-CLEANUP.14`, `ARTIFACT-CLEANUP.15`, `ARTIFACT-CLEANUP.16`, `ARTIFACT-CLEANUP.17`, `ARTIFACT-CLEANUP.18`, `ARTIFACT-CLEANUP.19`, `ARTIFACT-CLEANUP.20`, `ARTIFACT-CLEANUP.21`, `ARTIFACT-CLEANUP.22`, `ARTIFACT-CLEANUP.23`, `ARTIFACT-CLEANUP.24`, `ARTIFACT-CLEANUP.25`, `ARTIFACT-CLEANUP.26`, `ARTIFACT-CLEANUP.27`, `ARTIFACT-CLEANUP.28`, `ARTIFACT-CLEANUP.29`, `ARTIFACT-CLEANUP.30`, `ARTIFACT-CLEANUP.31`, `ARTIFACT-CLEANUP.32`, `ARTIFACT-CLEANUP.33`, `ARTIFACT-CLEANUP.34`, `ARTIFACT-CLEANUP.35`, `ARTIFACT-CLEANUP.36`, `ARTIFACT-CLEANUP.37`, `ARTIFACT-CLEANUP.38`, `ARTIFACT-CLEANUP.39`, `ARTIFACT-CLEANUP.40`, `ARTIFACT-CLEANUP.41`, `ARTIFACT-CLEANUP.42`, `ARTIFACT-CLEANUP.43`, `ARTIFACT-CLEANUP.44`, `ARTIFACT-CLEANUP.45`, `ARTIFACT-CLEANUP.46`, `ARTIFACT-CLEANUP.47`, `ARTIFACT-CLEANUP.48`, `ARTIFACT-CLEANUP.49`, `ARTIFACT-CLEANUP.50`, `ARTIFACT-CLEANUP.51`, `ARTIFACT-CLEANUP.52`, `ARTIFACT-CLEANUP.53`, `ARTIFACT-CLEANUP.54`
+  Children: `ARTIFACT-CLEANUP.1`, `ARTIFACT-CLEANUP.2`, `ARTIFACT-CLEANUP.3`, `ARTIFACT-CLEANUP.4`, `ARTIFACT-CLEANUP.5`, `ARTIFACT-CLEANUP.6`, `ARTIFACT-CLEANUP.7`, `ARTIFACT-CLEANUP.8`, `ARTIFACT-CLEANUP.9`, `ARTIFACT-CLEANUP.10`, `ARTIFACT-CLEANUP.11`, `ARTIFACT-CLEANUP.12`, `ARTIFACT-CLEANUP.13`, `ARTIFACT-CLEANUP.14`, `ARTIFACT-CLEANUP.15`, `ARTIFACT-CLEANUP.16`, `ARTIFACT-CLEANUP.17`, `ARTIFACT-CLEANUP.18`, `ARTIFACT-CLEANUP.19`, `ARTIFACT-CLEANUP.20`, `ARTIFACT-CLEANUP.21`, `ARTIFACT-CLEANUP.22`, `ARTIFACT-CLEANUP.23`, `ARTIFACT-CLEANUP.24`, `ARTIFACT-CLEANUP.25`, `ARTIFACT-CLEANUP.26`, `ARTIFACT-CLEANUP.27`, `ARTIFACT-CLEANUP.28`, `ARTIFACT-CLEANUP.29`, `ARTIFACT-CLEANUP.30`, `ARTIFACT-CLEANUP.31`, `ARTIFACT-CLEANUP.32`, `ARTIFACT-CLEANUP.33`, `ARTIFACT-CLEANUP.34`, `ARTIFACT-CLEANUP.35`, `ARTIFACT-CLEANUP.36`, `ARTIFACT-CLEANUP.37`, `ARTIFACT-CLEANUP.38`, `ARTIFACT-CLEANUP.39`, `ARTIFACT-CLEANUP.40`, `ARTIFACT-CLEANUP.41`, `ARTIFACT-CLEANUP.42`, `ARTIFACT-CLEANUP.43`, `ARTIFACT-CLEANUP.44`, `ARTIFACT-CLEANUP.45`, `ARTIFACT-CLEANUP.46`, `ARTIFACT-CLEANUP.47`, `ARTIFACT-CLEANUP.48`, `ARTIFACT-CLEANUP.49`, `ARTIFACT-CLEANUP.50`, `ARTIFACT-CLEANUP.51`, `ARTIFACT-CLEANUP.52`, `ARTIFACT-CLEANUP.53`, `ARTIFACT-CLEANUP.54`, `ARTIFACT-CLEANUP.55`
 
 - ID: `ARTIFACT-CLEANUP.1` — **the first cleanup, the record, and the registry row**
   Status: `done`
@@ -1192,12 +1192,31 @@ Next P4-SYSTEM.14 a7/0198, canonical reference rows and their generated conseque
   rehearsal clone is gone, as planned once e landed. promotion: declined (routine recurrence).
 
 - ID: `ARTIFACT-CLEANUP.53` — **the next recurring cleanup**
-  Status: `pending`
+  Status: `done` (`2026-12-22`, `SEMULITH-AC-0111`)
   Runs `scripts/artifact_cleanup_orphans.py --plan` and `--delete` in the fresh work directory before the four acts, each redirected to its log and never piped, and reports `orphan` beside `approved` and `unrecorded`.
   Goal: when `docs/ARTIFACT_CLEANUP.md` is about 24 h old (after
   2026-12-09T22:14Z + 24 h), create the fresh work directory (mode 700), repeat the
   four acts with the log inside it; overwrite the record from the receipt;
   sync and normal COMMIT. Re-census the unrecorded population against AC0109, and census the scratch repositories under `target/` beside it (`git --no-optional-locks`).
+  Result (`2026-12-22T13:45Z`, `SEMULITH-AC-0111`): run 303.5 h after the last one. No commit landed between 2026-12-10
+  and 2026-12-22, and on 2026-12-22 the harness's file watcher first kept the handoff census from passing (`.54`). It ran
+  on a clean tree at `64a87bad` with `handoff: OK`, in target/artifact-cleanup/AC0111 (made first, mode 700), with run.log
+  inside it (2026-12-22T13:28:32Z to 13:45:44Z). **A slip, before anything was deleted:** the first pass planned and
+  selected before the orphan act had removed its directories, so its plan still listed their files. Both documents were
+  discarded unused, the log says so, and `run.sh` then ran in the prescribed order from the orphan plan already made.
+  The orphan act planned and removed 34 directories (5,241 files, 1,365,396,246 B: 30 under `target/debug`, 4 under the
+  wasm target), residue 0, none kept back; their newest file was of 2026-12-09T18:45Z, before the anchor. Nothing was
+  rebuilt there since, so some may be the current configurations' caches: they cost one fresh rebuild, as the
+  class's decision accepts. Plan: 91 candidates (415,098,388 B), 33,522 retained files (291,751,226 B). Strict selection:
+  6 approved (16,180,108 B), the `target/p4-system-12` probe build's recorded outputs as at every run; 85 unrecorded
+  (398,918,280 B). The act's fresh census returned `handoff: OK`; the guarded core removed exactly the 6, residue 0;
+  `--inspect` confirms the journal's binding. Re-census against AC0109 (`recensus.py`, `recensus.json`): of its 217
+  unrecorded, 216 are gone (1,100,692,402 B: 204 with the orphan directories, 6 in each `target/p4-system-12` probe
+  build) and 1 remains, in `target/artifact-cleanup-0070`'s smoke inputs. 84 are new (398,918,255 B): 48 under
+  `target/x86_64-apple-darwin` and 24 under `target/portability`'s Miri targets, the portability legs of
+  `SEMULITH-P4-0443` and `0444`, under roots AC0109 did not hold; and 6 in each probe build. Scratch repositories
+  under `target/` (`scratch_repos.py`, `scratch-repos.tsv`): the 4 known keepers and `target/p4-system-22/f3/mirror`,
+  where `P4-SYSTEM.22`'s f3 and f4 are prepared; it goes once both land. promotion: declined (routine recurrence).
 
 - ID: `ARTIFACT-CLEANUP.54` — **the harness's own file watcher, sanctioned by ruling**
   Status: `done` (`2026-12-22`, `SEMULITH-AC-0110`)
@@ -1214,11 +1233,19 @@ Next P4-SYSTEM.14 a7/0198, canonical reference rows and their generated conseque
   arm holds git's own daemon, and one with other flags, to be counted. promotion: declined (the registry's header states
   the propose-and-rule discipline).
 
+- ID: `ARTIFACT-CLEANUP.55` — **the next recurring cleanup**
+  Status: `pending`
+  Runs `scripts/artifact_cleanup_orphans.py --plan` and `--delete` in the fresh work directory before the four acts (delete the orphans before the strict plan is made), each redirected to its log and never piped, and reports `orphan` beside `approved` and `unrecorded`.
+  Goal: when `docs/ARTIFACT_CLEANUP.md` is about 24 h old (after
+  2026-12-22T13:45Z + 24 h), create the fresh work directory (mode 700), repeat the
+  four acts with the log inside it; overwrite the record from the receipt;
+  sync and normal COMMIT. Re-census the unrecorded population against AC0111, and census the scratch repositories under `target/` beside it (`git --no-optional-locks`).
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `ARTIFACT-CLEANUP.53` | `pending` | the next recurring cleanup, due 24 h after `2026-12-09T22:14Z` |
+| 1 | `ARTIFACT-CLEANUP.55` | `pending` | the next recurring cleanup, due 24 h after `2026-12-22T13:45Z` |
 
 ## Decisions
 
@@ -1334,6 +1361,7 @@ The [whole predecessor](../artifact-cleanup-history/predecessor-2f81f5afcadd1651
 
 ## Changelog
 
+- `2026-12-22` UTC: .53 done (`SEMULITH-AC-0111`): the orphan act and the four acts, 303.5 h after the last run. 34 orphan directories removed (1,365,396,246 B) and 6 approved files; 85 unrecorded kept, 72 of them the portability runs'; the scratch repositories are the 4 known keepers and `P4-SYSTEM.22`'s mirror.
 - `2026-12-22` UTC: .54 done (`SEMULITH-AC-0110`): Claude Code's own fsmonitor daemon is exempt from the handoff census on the director's ruling, matched on its exact flags.
 - `2026-12-09` UTC: .52 done (`SEMULITH-AC-0109`): the orphan act and the four acts, 25.5 h after the last run (it waited for a host slot). No orphan directory; 6 approved files removed; 217 unrecorded kept, the day's Cargo sessions; the scratch repositories are the 4 known keepers.
 - `2026-12-08` UTC: .51 done (`SEMULITH-AC-0108`): the orphan act and the four acts, 34 h after the last run (it waited for a host slot). No orphan directory; 6 approved files removed; 160 unrecorded kept, the day's Cargo sessions; the scratch repositories are the 4 known keepers and `P4-SYSTEM.23`'s rehearsal clone.
