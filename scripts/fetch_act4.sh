@@ -44,7 +44,7 @@ NETWORK_PREFIXES=(https:// http:// ssh:// git:// git@)
 # path:files at the pin. A tests/rv64i suite names its files <Suite>-<mnemonic>-<nn>.S, a tests/priv suite
 # <Suite>_<test>-<nn>.S.
 CENSUS=(
-  tests/rv64i/I:51 tests/rv64i/M:13 tests/rv64i/Zaamo:18 tests/rv64i/Zalrsc:4 tests/rv64i/Zca:32
+  tests/rv64i/I:51 tests/rv64i/M:13 tests/rv64i/Zmmul:5 tests/rv64i/Zaamo:18 tests/rv64i/Zalrsc:4 tests/rv64i/Zca:32
   tests/rv64i/F:84 tests/rv64i/D:116
   tests/rv64i/Zcd:4 tests/rv64i/Zicsr:6 tests/rv64i/Zicntr:2 tests/rv64i/Zifencei:1
   tests/rv64i/Misalign:8 tests/rv64i/MisalignD:2 tests/rv64i/MisalignF:2 tests/rv64i/MisalignZca:8

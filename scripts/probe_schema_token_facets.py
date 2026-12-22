@@ -31,7 +31,7 @@ BOUNDARY_BREAKERS = (lambda v: v + '\n', lambda v: '\n' + v, lambda v: v + '\r\n
 TOKENS = {
     r'^DS-[A-Z0-9-]+': 'DS-A',
     r'^SEL-[A-Z0-9-]+': 'SEL-A',  # credits.sexp and dispositions.sexp: a selection's record (P4-SYSTEM.14 a51-11)
-    r'^[A-Z][A-Za-z]*-[a-z0-9.]+-[0-9]+\.S': 'Zaamo-amoadd.d-00.S',  # act4.sexp: <Suite>-<mnemonic>-<nn>.S since P4-SYSTEM.15 slice b
+    r'^[A-Z][A-Za-z]*(-[a-z0-9.]+|_[A-Za-z0-9_]+)-[0-9]+\.S': 'Sv_sv39_VA_all_ones_Smode-00.S',  # act4.sexp: <Suite>-<mnemonic>-<nn>.S, and a privileged <Suite>_<what>-<nn>.S since P4-SYSTEM.22 slice f4
     r'^wl-[a-z]+\.c': 'wl-integer.c',  # workload.sexp: a tracked workload source, P4-SYSTEM.15 slice f
     r'^[0-9a-f]{64}': 'a' * 64,
     r'^[0-9a-f]{40}': '4af5a68bbec9f1bf0922ec3787f829e029c15f29',  # case-outcome.sexp: a capture's declaration commit (GEN-UNTRACK.3 a)
@@ -71,6 +71,11 @@ TOKENS = {
     r'^(independent-exact-expectation|bounded-exhaustive-check|source-grounded-invariant-check|qualified-hardware-observation)':
         'independent-exact-expectation',  # matched-case.sexp: a second method's kind, the policy's four (a43b-2b)
 }
+# Languages the frozen copy states and no real schema does any more: the controls still judge them, the real run never
+# accepts one, and one the frozen copy does not state is refused below.
+RETIRED = {
+    r'^[A-Z][A-Za-z]*-[a-z0-9.]+-[0-9]+\.S': 'Zaamo-amoadd.d-00.S',  # act4.sexp until P4-SYSTEM.22 slice f4
+}
 REAL_DOCUMENTS = (
     ('profiles/rv64gc-lab-v0/references.sexp', 'references', 'binary_sha256'),
     ('profiles/rv64gc-lab-v0/sources.sexp', 'sources', 'sha256'),
@@ -91,7 +96,7 @@ def cases():
     """The controls' facets: the frozen copy's, one per token language."""
     path = FROZEN / 'schema-tokens.sexp'
     constructs, _ = K.load_schema(path)
-    return [(f'{path.name}/{head}/{name}', field, TOKENS[language(field.pattern)])
+    return [(f'{path.name}/{head}/{name}', field, {**TOKENS, **RETIRED}[language(field.pattern)])
             for head, construct in constructs.items()
             for name, field in construct.fields.items()]
 
@@ -175,7 +180,9 @@ class TokenFacetTests(unittest.TestCase):
     def test_closed_inventory_and_examples(self):
         current = cases()
         self.assertEqual(len(current), FROZEN_FACETS)
-        self.assertLessEqual({language(field.pattern) for _, field, _ in current}, set(TOKENS))
+        frozen = {language(field.pattern) for _, field, _ in current}
+        self.assertLessEqual(frozen, set(TOKENS) | set(RETIRED))
+        self.assertLessEqual(set(RETIRED), frozen - set(TOKENS))
 
     def test_named_positive_tokens(self):
         for tag, field, value in cases():

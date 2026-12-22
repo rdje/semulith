@@ -97,6 +97,7 @@ ENGINE: Path | None = None
 # a privileged suite's are `<Suite>_<what>-<nn>.S` under tests/priv/<Suite>/ (P4-SYSTEM.22 slice f1). No suite's
 # name holds a `-` or a `_`, so a file's stem up to the first of either names its suite.
 SUITES = {"I": 51, "M": 13, "Zaamo": 18, "Zalrsc": 4, "Zca": 32, "F": 84, "D": 116, "Zcd": 4, "Zifencei": 1, "Zicsr": 6, "Zicntr": 2,
+          "Zmmul": 5,
           "ExceptionsSv": 4, "ExceptionsSvSm": 8, "ExceptionsSvZaamo": 4, "ExceptionsSvZaamoSm": 6, "ExceptionsSvZalrsc": 4,
           "ExceptionsSvZalrscSm": 6, "Sv": 109, "SvSm": 27, "Svade": 8, "Svbare": 2, "SvbareSm": 1}
 PRIVILEGED = frozenset({"ExceptionsSv", "ExceptionsSvSm", "ExceptionsSvZaamo", "ExceptionsSvZaamoSm", "ExceptionsSvZalrsc",
@@ -119,7 +120,14 @@ SUITE_REFERENCE = {
         "sail_overlay": {"extensions": ["Zicntr"], "clint_base": 0x2000000, "clint_size": 0xC000,
                          "instructions_per_tick": 1},
     },
+    # state.sexp selects satp's Bare MODE, and the profile override says Sail does not support it, so Sail ignores every
+    # Bare write (measured: 2 of the 55 privileged files; P4-SYSTEM.22 slice f4). The override itself waits for the next
+    # contract window, since the credited cases were captured under it.
+    **{("rv64gc-lab-v0", suite): {"sail_overlay": {"extensions": ["Svbare"]}} for suite in sorted(PRIVILEGED)},
 }
+# The suites that raise misaligned atomics. The architecture lets one report address-misaligned (4, 6) or access-fault
+# (5, 7); spike reports the first, and the unit and its Sail configuration the second (D-ATOMIC-MISALIGN).
+ATOMIC_LATITUDE = frozenset({"ExceptionsSvZaamo", "ExceptionsSvZaamoSm", "ExceptionsSvZalrsc", "ExceptionsSvZalrscSm"})
 SELECTED = list(DEFAULT_SUITES)
 
 
@@ -294,6 +302,21 @@ def counter_stores(st: list[tuple[int, int]], counter: int) -> list[tuple[int, i
     return [(a, v) for a, v in st if counter <= a < counter + 8]
 
 
+def without_atomic_latitude(spike: list[tuple[int, int]], sail: list[tuple[int, int]]) -> tuple[list[tuple[int, int]], int]:
+    """(spike's signature with each cause that only takes the architecture's other choice read as Sail's, how many did).
+
+    The framework records a trap as four words: mode, cause, epc, tval. A cause is read as Sail's only when spike's is the
+    address-misaligned one of the same access (4 for 5, 6 for 7), the record's other three words agree, and its tval is a
+    misaligned address. Any other difference stays one."""
+    out, taken = list(spike), 0
+    for i in range(1, min(len(spike), len(sail)) - 2):
+        (at, ours), (there, theirs) = spike[i], sail[i]
+        if (at == there and (theirs, ours) in ((5, 4), (7, 6)) and spike[i - 1] == sail[i - 1]
+                and spike[i + 1:i + 3] == sail[i + 1:i + 3] and sail[i + 2][1] % 4):
+            out[i], taken = sail[i], taken + 1
+    return out, taken
+
+
 def counter_mismatch(a: list[tuple[int, int]], b: list[tuple[int, int]], names: tuple[str, str]) -> str | None:
     """None when two models stored the same sequence to the trap counter, so took the same traps, absorbed ones included;
     otherwise the first difference (decision_the-csr-set-meets-its-pinned-minimum.md: the signature cannot see an absorbed
@@ -453,7 +476,11 @@ def experiment(clang: str, lld: list[str], nm: str, name: str) -> dict:
 
     # The evidence: semulith vs the SAIL-DERIVED signature (external tests, EVD-04 —
     # never a second opinion); the control: spike vs sail (the genuine differential).
-    comparisons = {}
+    comparisons, taken = {}, 0
+    if suite in ATOMIC_LATITUDE:
+        sigs["spike"], taken = without_atomic_latitude(sigs["spike"], sigs["sail"])
+        say(True, f"{name}: spike's misaligned atomics", f"{taken} report the address-misaligned cause where Sail reports the "
+            "access fault (D-ATOMIC-MISALIGN's latitude); every other slot is compared as it stands")
     for left, right, key, label in (
             ("semulith", "sail", "signature", "semulith vs the Sail-derived signature"),
             ("spike", "sail", "control", "spike vs sail — the control pair")):
@@ -473,7 +500,7 @@ def experiment(clang: str, lld: list[str], nm: str, name: str) -> dict:
             "verdict_sail": "pass" if verdicts["sail"] == 1 else "fail",
             "verdict_spike": "pass" if verdicts["spike"] == 1 else "fail",
             "signature": "agree" if comparisons["signature"] is None else "mismatch",
-            "control": "agree" if comparisons["control"] is None else "mismatch"}
+            "control": "agree" if comparisons["control"] is None else "mismatch", "latitude": taken}
 
 
 def _worker(profile: str, configs: dict[str, Path], engine: Path | None) -> None:
@@ -618,6 +645,27 @@ def self_test() -> int:
     arm("RED   one more absorbed trap is caught, with both counts", (m := counter_mismatch(extra, same, ("a", "b"))) is not None,
         "a stored to rvtest_trap_count 4 time(s), b 3", m or "")
 
+    # The control pair's one named latitude (P4-SYSTEM.22 slice f4): a misaligned atomic's cause, and nothing near it.
+    sail_trap = [(0x0, 0xc000661), (0x8, 7), (0x10, 0x80000314), (0x18, 0x140006002)]
+    def with_slot(i, value):
+        return [*sail_trap[:i], (sail_trap[i][0], value), *sail_trap[i + 1:]]
+    arm("GREEN spike's address-misaligned cause for a misaligned atomic reads as Sail's access fault",
+        without_atomic_latitude(with_slot(1, 6), sail_trap) == (sail_trap, 1), "", "")
+    for what, spike_trap, sail_side in (
+            ("another cause", with_slot(1, 5), sail_trap),
+            ("the load's cause for the store's", with_slot(1, 4), sail_trap),
+            ("an epc that differs too", [*with_slot(1, 6)[:2], (0x10, 0x80000318), sail_trap[3]], sail_trap),
+            ("a tval that differs too", [*with_slot(1, 6)[:3], (0x18, 0x140006001)], sail_trap),
+            ("an aligned tval", [*with_slot(1, 6)[:3], (0x18, 0x140006000)], with_slot(3, 0x140006000)),
+            ("Sail's side taking spike's choice", sail_trap, with_slot(1, 6))):
+        arm(f"RED   {what} stays a mismatch", without_atomic_latitude(spike_trap, sail_side) == (spike_trap, 0)
+            and first_mismatch(spike_trap, sail_side, ("spike", "sail")) is not None, "", "")
+
+    plain, took = {"file": "I-add-00.S", "latitude": 0}, {"file": "ExceptionsSvZaamo_x_Smode-00.S", "latitude": 2}
+    arm("GREEN a record that used no latitude and no privileged suite says nothing of either", reference_notes([plain]) == "", "", "")
+    arm("RED   a record names each file whose causes were read as Sail's, and how many", "In 1 file(s)" in (n := reference_notes([plain, took]))
+        and "with 2 such causes" in n and "ExceptionsSvZaamo_x_Smode-00.S 2" in n and "Svbare" in n, "", n)
+
     # Files in parallel (P4-SYSTEM.22 slice f3): rows keep the order given whichever file ends first, a file's failed checks
     # reach the campaign's, and a refusal in a worker is the campaign's refusal.
     with contextlib.redirect_stdout(io.StringIO()) as printed:
@@ -661,6 +709,22 @@ def _answer(fn) -> str:
         return f"REFUSED: {exc}"
 
 
+def reference_notes(results: list[dict]) -> str:
+    """What a record's rows rest on beyond the plain comparison, said in its note: every cause read as Sail's, by file, and
+    the privileged suites' Sail configuration. Empty for a record that used neither."""
+    taken = [(r["file"], r["latitude"]) for r in results if r.get("latitude")]
+    note = ""
+    if taken:
+        note += (f" In {len(taken)} file(s) spike reports a misaligned atomic as address-misaligned (cause 4 or 6) where Sail and"
+                 " semulith report an access fault (5 or 7), a choice the architecture leaves open (D-ATOMIC-MISALIGN): their"
+                 f" control rows agree with {sum(n for _, n in taken)} such causes read as Sail's, every other word compared as it"
+                 f" stands: {', '.join(f'{f} {n}' for f, n in taken)}.")
+    if any(suite_of(r["file"]) in PRIVILEGED for r in results):
+        note += (" The privileged suites ran with Svbare declared to Sail, as state.sexp declares satp's Bare MODE; the profile's"
+                 " Sail override does not declare it yet.")
+    return note
+
+
 def write_record(results: list[dict], clang: str, lld: list[str]) -> Path:
     """Emit the campaign dossier `profiles/<unit>/act4.sexp` from the MEASURED rows —
     a recorded experiment (schema `schema/act4.sexp`; the `run` counts re-derived from
@@ -697,7 +761,7 @@ def write_record(results: list[dict], clang: str, lld: list[str]) -> Path:
   (run (date "{datetime.date.today().isoformat()}") (tests {len(results)})
        (signature_slots {sum(r["signature_slots"] for r in results)})
        (verdicts "{passed} pass / {len(results) - passed} fail"))
-  (evidence_note "External tests with Sail-derived expectations — ACT derives its expected results from a configured Sail model, so agreement with sail-riscv is one semantics answering twice (EVD-04; the shared ancestry is the recorded independence row in references.sexp). spike vs sail is the control pair: the genuine differential. A slot is one RVTEST_SIGUPD result word, read from the store trace's writes into [begin_signature, end_signature). Each row also had semulith's stores to rvtest_trap_count, which every trap handler increments, equal Sail's, so no trap the framework absorbs outside the signature differs; spike is not compared there, since it implements the performance monitor registers the profile leaves out.")
+  (evidence_note "External tests with Sail-derived expectations — ACT derives its expected results from a configured Sail model, so agreement with sail-riscv is one semantics answering twice (EVD-04; the shared ancestry is the recorded independence row in references.sexp). spike vs sail is the control pair: the genuine differential. A slot is one RVTEST_SIGUPD result word, read from the store trace's writes into [begin_signature, end_signature). Each row also had semulith's stores to rvtest_trap_count, which every trap handler increments, equal Sail's, so no trap the framework absorbs outside the signature differs; spike is not compared there, since it implements the performance monitor registers the profile leaves out.{reference_notes(results)}")
 {chr(10).join(rows)})
 """
     out = ROOT / f"profiles/{PROFILE}/act4.sexp"

@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0446 (leaf P4-SYSTEM.22 slice f4) — the 55 privileged arch-test files pass, and the external campaign is complete
+
+Every arch-test file that applies to rv64gc now runs on semulith, Sail and spike and is recorded: 391 files in 23 suites, 324,577 signature slots, all passing. Five of them are the `Zmmul` suite, which M implies and no earlier list had named. `G-REGRESSION` closes; version 2's release decision is the last open axis. Sail runs the privileged suites with `satp`'s Bare mode declared, which its profile configuration wrongly denies (`P4-SYSTEM.24` corrects it at the next contract window). In 6 files spike names a misaligned atomic's fault by the other cause the architecture allows; the runner accepts exactly that, and the record names each file and count.
+
 ## SEMULITH-P4-0445 (leaf P4-SYSTEM.22 slice f3) — the arch-test configuration is generated, and every unprivileged suite is recorded under it
 
 The arch-test framework compiles its tests from a header describing the device, and a missing line silently weakens a test on every model at once. `scripts/gen_act4_config.py` now writes that header from each unit's tracked facts, one rule per macro, and the campaign refuses a stale header or a macro with no rule. Under it the framework's own boot runs and tests start in U-mode: all 331 unprivileged files that apply to rv64gc pass on semulith, Sail and spike (318,162 signature slots), Zcd, Zicsr, Zicntr and Zifencei recorded for the first time, and rv64i's 51 pass again. Files run in parallel, and a `semulith run` no longer keeps 2 GiB resident: its allocator now asks the system for zeroed pages.

@@ -48,10 +48,12 @@ So 13 files test instructions the profile decodes, and the campaign never ran th
 
 **Carried (2026-11-16, `.22` slice b, `SEMULITH-P4-0429`):** `scripts/probe_act4_applicability.py` judges every test file at the pin by its own test-config header against the unit's tracked facts. Of 530 files, 386 apply to rv64gc: the 331 `tests/rv64i` files outside Misalign, and 55 privileged files in 11 suites. Two of the 57 privileged files that apply by name are marked `NORUN` by the suite: they are big-endian `mstatus.SBE` tests. For rv64i, the 51 I files apply. Both units' recorded `requires` and `excludes` agree with the probe. The privileged suites are what rv64gc's row does not yet require.
 
+**Corrected (2026-12-22, `.22` slice f4, `SEMULITH-P4-0446`):** 391 files apply, not 386. The probe judged every test file in the sparse clone, not at the pin, so a suite nobody had chosen was never judged. `Zmmul` was one: 5 files, and `RVI-M` 11.1.3 says "M implies Zmmul". They run and are recorded. The table above missed them too: `Zmmul` is not among its "not selected" suites by name. Slice g holds the row to every suite at the pin.
+
 ## What this does not settle
 
 - Whether the 13 run green. Answered by `.22` c to e, then f3 (2026-12-22, `SEMULITH-P4-0445`): all 13 pass three-way and are recorded, under a configuration header generated from the unit's facts.
-- Which of the 179 privileged files apply.
+- Which of the 179 privileged files apply. Answered by `.22` slice b (55), and all 55 pass three-way since f4 (2026-12-22, `SEMULITH-P4-0446`).
 - The scalar unit. `rv64i-lab-v0` composes no extension, so I is its only applicable `tests/rv64i` suite. It has no privileged modes to test.
 
 ## How to apply

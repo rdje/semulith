@@ -164,8 +164,8 @@ The RISC-V architectural test corpus — a set of tests somebody else chose, loc
 pinned at commit `e2216915…`, standing untracked at `target/refs/riscv-arch-test/` beside the
 reference binaries. It first held only `tests/env/`, `tests/rv64i/I/` and `config/`, 45 MB of
 the ~672 MB tree; this unit's campaign still needs nothing else. The clone is shared with
-`rv64gc-lab-v0`, so `scripts/fetch_act4.sh` now gives it 26 suites (`P4-SYSTEM.22` slice a,
-`2026-11-16`): those the campaigns run, the four Misalign suites the external rows exclude,
+`rv64gc-lab-v0`, so `scripts/fetch_act4.sh` now gives it 27 suites (`P4-SYSTEM.22` slices a
+and f4): those the campaigns run, the four Misalign suites the external rows exclude,
 and the privileged suites `rv64gc-lab-v0` measures. It counts each suite at the pin and makes
 sure nothing can push from the clone. The docs and test-plan half remains the catalogued
 material `RISCV-ARCH-TEST-ACT4`.

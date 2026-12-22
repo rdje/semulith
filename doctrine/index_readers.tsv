@@ -45,7 +45,7 @@ scripts/doctrine_skip.sh	# `git ls-files -s` line: mode, blob id, path); nothing
 scripts/doctrine_skip.sh	listing="$(git ls-files -s 2>/dev/null | awk -v ledger="$DOCTRINE_LEDGER" -v named="$named" '	excluded	—	—	the skip key is the commit's content (blob ids)
 scripts/gate_report.py	files = [f for f in subprocess.run(["git", "ls-files", str(d.relative_to(ROOT))],	excluded	—	—	the dossier digest is an identity over sources (reports already excluded)
 scripts/gate_report.py	tracked = set(subprocess.run(["git", "ls-files"], capture_output=True, text=True, cwd=ROOT,	covered	—	regenerate_sources	the gate records' _tracked joins regenerate_sources.covered() (.7 b)
-scripts/gate_report.py	names = sorted(n for n in git("ls-tree", "-r", "--name-only", commit, "--", path).decode().splitlines()	history	—	—	ls-tree of a commit
+scripts/gate_report.py	names = sorted(n for n in git("ls-tree", "-r", "--name-only", commit, "--", path).decode().splitlines() if under(n))	history	—	—	ls-tree of a commit; a path whose generated files no commit carries refuses (P4-SYSTEM.22 f4)
 scripts/gen_fragments.py	`target/refs/riscv-opcodes` — untracked and network-acquired — so `git ls-files | grep -c	text	—	—	docstring
 scripts/history_predecessor.py	inventory = run_git(root, 'ls-files', '--stage', '-z')	history	—	—	staged or revision
 scripts/history_predecessor.py	inventory = run_git(root, 'ls-tree', '-rz', '--full-tree', revision)	history	—	—	staged or revision

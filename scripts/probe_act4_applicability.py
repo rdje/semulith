@@ -121,6 +121,8 @@ NAMES: dict[str, Callable[[Facts], tuple[bool, str]]] = {
     "Zifencei": _has_extension("Zifencei"),
     "Sstc": _has_extension("Sstc"),
     "Svade": _has_extension("Svade"),
+    # "M implies Zmmul" (RVI-M 11.1.3).
+    "Zmmul": lambda f: ("M" in f.extensions, "Zmmul is the multiplication subset of M, which the unit lacks (RVI-M)"),
     # A is Zaamo plus Zalrsc (RVI-A).
     "Zaamo": lambda f: ("A" in f.extensions, "Zaamo is part of A, which the unit lacks (RVI-A)"),
     "Zalrsc": lambda f: ("A" in f.extensions, "Zalrsc is part of A, which the unit lacks (RVI-A)"),
@@ -374,6 +376,9 @@ def self_test() -> int:
     arm("GREEN an I file applies to both units", a and b, f"{r}")
     a, r, _ = verdict(header("['I', 'Zaamo']"), gc)
     arm("GREEN Zaamo applies through A", a, f"{r}")
+    a, _, _ = verdict(header("['I', 'Zmmul']"), gc)
+    b, r, _ = verdict(header("['I', 'Zmmul']"), scalar)
+    arm("GREEN Zmmul applies through M; RED without M", a and not b and "requires Zmmul" in " ".join(r), f"{r}")
     a, _, _ = verdict(header("['I', 'Zcd', 'D', 'F']"), gc)
     b, r, _ = verdict(header("['I', 'Zcd', 'D', 'F']"), no_d)
     arm("GREEN Zcd applies with C and D; RED without D", a and not b and any("requires Zcd" in x for x in r), f"{r}")

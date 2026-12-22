@@ -196,7 +196,7 @@ campaign that applies to the profile, and each one that applies by name and does
 ```
 
 The report holds the record to every `requires`: its sparse path listed and at least one test row of that suite run. The record
-of 2026-12-22 holds all eleven, 331 files. Until then it held seven, and the row read:
+of 2026-12-22 holds all 23, 391 files. Until then it held seven, and the row read:
 
 ```text
 | `G-REGRESSION` | `external` | `profiles/rv64gc-lab-v0/act4.sexp` | **no** — the record holds no `tests/rv64i/Zcd`: a suite the row requires has not run |
@@ -206,11 +206,21 @@ A row that names an ACT4 record and requires nothing is not evidence either. A p
 requires and the parameters it assumes, and judges it against this unit's tracked facts. Of the 179
 privileged test files, 55 apply: 51 test Sv39 and 4 name no translation scheme. 122 test Sv32, Sv48 or
 Sv57, which this profile does not have, and 2 more are big-endian tests the suite marks not to run.
-The 55 stay the open item's until they run.
+All 55 are in the record.
+
+The probe can only judge the suites the clone holds. `Zmmul`, the multiply half of M, was in none of the lists until
+a census of all 83 suites at the pin found it; its 5 files are in the record too.
+
+Two things about the references are said in the record itself (`P4-SYSTEM.22` slice f4). The profile's Sail
+override denies `satp`'s Bare mode, which `state.sexp` declares, so Sail would ignore every Bare write; the
+privileged suites run with it declared, and `P4-SYSTEM.24` corrects the override. And in 6 files spike
+reports a misaligned atomic as address-misaligned (cause 4 or 6) where Sail and semulith report an access
+fault (5 or 7). The architecture allows both, so the runner reads that one word as Sail's when the trap
+record's mode, `epc` and `tval` agree and `tval` is misaligned. The record's note names each file and how many.
 
 The Zicntr suite needs a reference that implements the counters, so it runs under its own reference
 configuration, the one the counters case uses: Sail with Zicntr on and a CLINT as its source of time,
-and spike with `zicntr` in its ISA string. Every other suite runs the profile override unchanged: that
+and spike with `zicntr` in its ISA string. Every other unprivileged suite runs the profile override unchanged: that
 CLINT makes `mip.MTIP` read set where this unit declares no such device (`P4-SYSTEM.22` slice e).
 
 ### The framework is told what the unit is

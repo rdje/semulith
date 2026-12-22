@@ -22,7 +22,8 @@ apply. The others test the Sv32, Sv48 or Sv57 translation schemes, which this pr
 have, or are marked by the suite not to run. The gate asks for every *applicable* regression
 suite, but the report counted kinds of evidence, so it read green. The report now reads an axis
 open whenever the manifest declares an owned open item. The live tree is version 2's window: the
-report reads `incomplete`, with `G-REGRESSION` and `G-RELEASE` open and owned by `P4-SYSTEM.22`.
+report reads `incomplete`. `G-REGRESSION` closed on 2026-12-22, with all 391 applicable files recorded,
+and `G-RELEASE` stays open, owned by `P4-SYSTEM.22`.
 `P4-SYSTEM.23` grew the CSR set to its pinned architecture's minimum of 38, which moved the engine every
 recorded run covers; on 2026-12-09 it re-issued the 42 case credits the move lapsed, and by 2026-12-10
 it had measured the recorded runs again (`decision_the-csr-set-meets-its-pinned-minimum.md`).
@@ -80,7 +81,7 @@ The rest of the project's claims are smaller and named as such:
 | --- | --- |
 | A conformance result | Nothing here is certified by RISC-V International, and "supports RV64GC" appears nowhere. `CPU-SYSTEM` is this project's own gate, run on its own evidence. |
 | Anything past the declared limits | The report lists them: one hart; no board, boot, multicore or weak-memory exploration; one reference; `wfi`'s stall and injected suboperation faults uncredited; the ABI as the pinned compiler builds it; device regions held by a fixture, with none declared; and no interrupt source. |
-| Every applicable arch-test suite | 13 files at the pinned arch-test commit test instructions the profile decodes and have never run, and which privileged suites apply is unmeasured. `P4-SYSTEM.22` runs them for version 2. |
+| Every applicable arch-test suite, for versions 0 and 1 | Their records hold seven suites. The other files that apply at the pin, 13 of them for instructions the profile decodes and 55 privileged, had not run. Version 2's record holds all 391 that apply. |
 | Reference *independence* | Every case is matched against one pinned sail-riscv build whose ancestry is unexamined. The arch-test suites and workloads carry Sail-derived expectations, with spike as the control pair: one semantics answering twice, never a second opinion (`EVD-04`). |
 | A board, a boot or Linux | The board on file composes `rv64i-lab-v0`, the experimental unit, so this acceptance does not reach it until `P5-BOARD.13` re-bases it on version 1. Linux is P6. |
 | Acceptance of any other unit | `rv64i-lab-v0` and `dsp56300-lab-v0` stay experimental. |

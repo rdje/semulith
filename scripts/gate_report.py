@@ -805,8 +805,15 @@ def _covered_digest_at(commit: str, path: str) -> str | None:
     that states these for an old record reads as no evidence by name once the tree has moved."""
     def git(*args: str) -> bytes:
         return subprocess.run(["git", *args], capture_output=True, cwd=ROOT, check=True).stdout
-    names = sorted(n for n in git("ls-tree", "-r", "--name-only", commit, "--", path).decode().splitlines()
-                   if n == path or n.startswith(path.rstrip("/") + "/"))
+    under = lambda n: n == path or n.startswith(path.rstrip("/") + "/")  # noqa: E731
+    names = sorted(n for n in git("ls-tree", "-r", "--name-only", commit, "--", path).decode().splitlines() if under(n))
+    # `_covered_digest` counts the generated files too, and no commit carries one since it left git: leaving it out would
+    # give a digest no record holds (P4-SYSTEM.22 slice f4).
+    from regenerate_sources import covered
+    absent = sorted(n for n in covered() if under(n) and n not in names)
+    if absent:
+        raise SystemExit(f"gate_report: --covers-at: {path} holds generated files {commit} does not carry ({absent[0]}, "
+                         f"{len(absent)} in all): check that commit out, run `make sources`, and ask --covers")
     if not names:
         return None
     digest = hashlib.sha256()
@@ -2053,13 +2060,23 @@ def _selftest() -> int:
 
         def covers_at_agrees():
             """At HEAD, `--covers-at` gives what `--covers` gives, for a path the working tree has not moved."""
-            unmoved = [p for p in ("schema", "definitions", "docs/GLOSSARY.md")
+            unmoved = [p for p in ("schema", "docs/GLOSSARY.md", "materials")
                        if subprocess.run(["git", "diff", "--quiet", "HEAD", "--", p], cwd=ROOT).returncode == 0]
             assert unmoved, "every candidate path moved since HEAD"
             assert_eq(_covered_digest_at("HEAD", unmoved[0]), _covered_digest(unmoved[0], live_gc))
             assert_eq(_covered_digest_at("HEAD", "no/such/path"), None)
 
         arm("GREEN --covers-at agrees with --covers at HEAD, and names nothing for an untracked path", covers_at_agrees)
+
+        def covers_at_generated():
+            try:
+                _covered_digest_at("HEAD", "definitions")
+            except SystemExit as e:
+                assert "definitions holds generated files HEAD does not carry" in str(e), str(e)
+                return
+            raise AssertionError("answered for a folder whose generated files no commit carries")
+
+        arm("RED --covers-at refuses a folder whose generated files no commit carries", covers_at_generated)
         arm("GREEN CPU-LAB: every recorded row current and passing evidences both recorded axes",
             lambda: (lambda r: (has(gc_row(r, "G-PORTABILITY"), "3 of 3 kinds verified", "**green**"),
                                 has(gc_row(r, "G-REGRESSION"), "**green**"),
@@ -2094,7 +2111,7 @@ def _selftest() -> int:
         shutil.rmtree(tmp, ignore_errors=True)
     for m in missed:
         print(f"gate_report --self-test MISS: {m}", file=sys.stderr)
-    want = 58
+    want = 59
     if ran != want:
         print(f"gate_report --self-test HARNESS: {ran} arm(s) ran, {want} declared", file=sys.stderr)
     print(f"gate_report --self-test: {passed} pass / {len(missed) + (ran != want)} fail")
