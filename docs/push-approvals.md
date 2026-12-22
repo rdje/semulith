@@ -72,3 +72,10 @@ Entry shape (one `## SEMULITH-PUSH-NNNN — <timestamp>` block per act):
 - **Reason:** director 2026-11-14: 'Granted "Your call, later: turning hosted CI green needs one more push after XTASK.19 lands. I'll ask then."' - turn hosted CI green (XTASK.19): Rust pinned to 1.95.0 under TOOLCHAIN-PIN, and what 1.100.0 broke fixed (hosted runs 43633628211 rust, 43633628199 portability); 6 commits since the last push
 - **Range:** origin/main..0f20515f02cfbda2b226e26f0d366c7ef9c24a83 — 6 commit(s) since the last push, plus this record commit
 - **Suite:** `make ci` green at 0f20515f02cfbda2b226e26f0d366c7ef9c24a83 before this record was written
+
+## SEMULITH-PUSH-0009 — 2026-12-23T00:23:04+0100
+
+- **Approved by:** the director
+- **Reason:** director 2026-12-22: 'Yes, exceptionaly you can git push.' and, told that November's commits go out with their old copies of generated files and that no history is rewritten, 'go ahead' - the native x86-64 run of version 2's engine (P4-SYSTEM.25); 128 commits since the last push
+- **Range:** origin/main..4a5706bce4eb5ed1f22234a83f636e737b11f86c — 128 commit(s) since the last push, plus this record commit
+- **Suite:** `make ci` green at 4a5706bce4eb5ed1f22234a83f636e737b11f86c before this record was written
