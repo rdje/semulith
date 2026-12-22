@@ -216,6 +216,27 @@ self_test() {
   [ "$fail" = 0 ]
 }
 
+# missing_tests CLONE COMMIT: the blob ids of every test file under tests/rv64i and tests/priv at COMMIT that the clone does
+# not hold, one per line. Lazy fetching is off, so asking fetches nothing.
+missing_tests() {
+  git -C "$1" ls-tree -r "$2" -- tests/rv64i tests/priv | awk '$4 ~ /\.S$/ { print $3 }' | sort -u |
+    GIT_NO_LAZY_FETCH=1 git -C "$1" cat-file --batch-check='%(objectname) %(objecttype)' | awk '$2 == "missing" { print $1 }'
+}
+
+# fetch_tests CLONE COMMIT: hold every one of those objects, in one request. They stay in the object store: the sparse paths
+# do not change. scripts/probe_act4_applicability.py reads their headers for the inventory of every suite at the pin
+# (materials/act4-suites.sexp, P4-SYSTEM.22 slice g).
+fetch_tests() {
+  local clone=$1 commit=$2 missing
+  missing=$(missing_tests "$clone" "$commit")
+  if [ -n "$missing" ]; then
+    printf '%s\n' "$missing" | git -C "$clone" -c fetch.negotiationAlgorithm=noop fetch -q origin --no-tags \
+      --no-write-fetch-head --recurse-submodules=no --filter=blob:none --stdin || return 1
+  fi
+  missing=$(missing_tests "$clone" "$commit")
+  [ -z "$missing" ] || { echo "$(printf '%s\n' "$missing" | wc -l | tr -d ' ') test files at $commit are still not held" >&2; return 1; }
+}
+
 main() {
   local fresh=0 head reason
   if [ -d "$DIR/.git" ]; then
@@ -239,6 +260,7 @@ main() {
   # shellcheck disable=SC2046
   check_sparse "$DIR" $(declared_paths) || refuse "the clone's sparse paths are not the declared ones"
   check_census "$DIR" "${CENSUS[@]}" || refuse "the census does not match the pin"
+  fetch_tests "$DIR" "$PIN" || refuse "the clone does not hold every test file at the pin"
   reason=$(push_refused "$DIR") || refuse "the clone can push: $reason"
 
   local sigupd rv64i=0 priv=0 entry
@@ -248,6 +270,7 @@ main() {
   done
   echo "fetch_act4: ok — 51 RV64I test files, $sigupd RVTEST_SIGUPD invocations"
   echo "fetch_act4: ok — ${#CENSUS[@]} suites at the pin, each counted: $rv64i tests/rv64i files, $priv tests/priv files"
+  echo "fetch_act4: ok — every test file under tests/rv64i and tests/priv at the pin is held as an object"
   echo "fetch_act4: ok — a dry-run push to origin and to ${#NETWORK_PREFIXES[@]} network prefixes is refused ($NO_PUSH)"
 }
 

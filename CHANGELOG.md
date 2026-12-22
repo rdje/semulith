@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0447 (leaf P4-SYSTEM.22 slice g) — the gate report judges every arch-test suite at the pin
+
+A unit's external campaign used to be held to the suites its own row named, which is how the five `Zmmul` files were missed. The report now reads a tracked inventory of all 83 RV64 suites at the pinned commit and judges each test file's stated requirements against the unit's facts. A suite that applies and is not required, or not run in full, opens the axis by name. Both processors' rows hold: 391 files for rv64gc, 51 for rv64i.
+
 ## SEMULITH-P4-0446 (leaf P4-SYSTEM.22 slice f4) — the 55 privileged arch-test files pass, and the external campaign is complete
 
 Every arch-test file that applies to rv64gc now runs on semulith, Sail and spike and is recorded: 391 files in 23 suites, 324,577 signature slots, all passing. Five of them are the `Zmmul` suite, which M implies and no earlier list had named. `G-REGRESSION` closes; version 2's release decision is the last open axis. Sail runs the privileged suites with `satp`'s Bare mode declared, which its profile configuration wrongly denies (`P4-SYSTEM.24` corrects it at the next contract window). In 6 files spike names a misaligned atomic's fault by the other cause the architecture allows; the runner accepts exactly that, and the record names each file and count.

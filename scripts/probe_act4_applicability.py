@@ -25,32 +25,41 @@ line refuses, so a header the probe cannot judge is never judged to apply.
 For each file it also names the pieces the DUT side must supply: the mode the framework boots it in, the trap
 handler when the test records trap signatures, the test CSR, and the feature macros the file's own body reads.
 
-NOT A COMMIT GATE: it reads the untracked sparse clone (scripts/fetch_act4.sh). --self-test runs offline, on
-synthetic headers and the tracked unit facts.
+It reads every test file at the pin from the clone's objects, not from its sparse paths: read from the paths, it judged only the
+suites someone had already chosen, and Zmmul was in no list until slice f4. `--inventory` writes what every header asks for
+to materials/act4-suites.sexp, one row per suite and distinct header; `--check-inventory` compares it with the clone. The gate
+report judges a unit against that record offline (P4-SYSTEM.22 slice g).
+
+NOT A COMMIT GATE: it reads the untracked clone (scripts/fetch_act4.sh). --self-test runs offline, on synthetic headers,
+the tracked unit facts and the tracked inventory.
 
 usage: probe_act4_applicability.py [--profile UNIT] [--out DIR]   (defaults rv64gc-lab-v0, target/act4-applicability)
+       probe_act4_applicability.py --inventory | --check-inventory
        probe_act4_applicability.py --self-test
 """
 
 from __future__ import annotations
 
 import ast
+import os
 import re
 import subprocess
 import sys
+import tempfile
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterable, Iterator
 
 sys.path.insert(0, str(Path(__file__).parent))
 import dossier_sexp as D  # noqa: E402
+import sexp as S  # noqa: E402
 
-ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"],
-                           capture_output=True, text=True, check=True).stdout.strip())
+ROOT = Path(__file__).resolve().parents[1]  # the gate report imports this file, and its import starts no process
 ACT4 = ROOT / "target/refs/riscv-arch-test"
 ACT4_PIN = "e2216915d9a17acc142610831d88de8b65683866"
 SUITE_ROOTS = ("tests/rv64i", "tests/priv")
+INVENTORY = "materials/act4-suites.sexp"
 
 START = "##### START_TEST_CONFIG #####"
 END = "##### END_TEST_CONFIG #####"
@@ -75,6 +84,7 @@ class Facts:
     modes: frozenset[str]
     satp_modes: frozenset[int]
     misaligned_ldst_traps: bool
+    pmp_entries: int = 0
 
 
 @dataclass(frozen=True)
@@ -140,11 +150,30 @@ NAMES: dict[str, Callable[[Facts], tuple[bool, str]]] = {
     "Sv39": _satp_scheme("Sv39", 8),
     "Sv48": _satp_scheme("Sv48", 9),
     "Sv57": _satp_scheme("Sv57", 10),
+    "Zcf": lambda f: (f.xlen == 32 and {"C", "F"} <= f.extensions,
+                      f"Zcf exists only at RV32, and the unit's XLEN is {f.xlen} (RVI-ZC 28.1.2)"),
+    # Names nothing in REVIEWED implies: a unit has one only by composing it.
+    **{name: _has_extension(name) for name in (
+        "Svadu Svinval Svnapot Svpbmt Zabha Zacas Zba Zbb Zbc Zbkb Zbkc Zbkx Zbs Zcb Zcmop Zfa Zfbfmin Zfh Zfhmin Zicbom "
+        "Zicbop Zicboz Zicond Zihintntl Zihintpause Zihpm Zimop Zknd Zkne Zknh Zksed Zksh Zvfh").split()},
 }
+# The extensions whose implied names the rules above account for (M gives Zmmul, A gives Zaamo and Zalrsc, C gives Zca and Zcd).
+# A unit composing any other refuses, so an umbrella such as B or Zk can never leave out a suite it implies.
+REVIEWED = frozenset("M A F D C Zicsr Zifencei Zicntr Sstc Svade".split())
 NORUN = "NORUN"  # the suite's own marker: generated, and not to be run
 
 # Each param, judged against the unit's facts: its expected value type, the test, and why it fails.
+def _pmp_mode(f: Facts, value: object) -> tuple[bool, str]:
+    if f.pmp_entries:
+        raise Refusal(f"{f.unit} has PMP entries, and no rule says which PMP address modes it supports")
+    return value is False, "the unit has no PMP entry (state.sexp)"
+
+
 PARAMS: dict[str, tuple[type, Callable[[Facts, object], tuple[bool, str]]]] = {
+    "NUM_PMP_ENTRIES": (str, lambda f, v: (f.pmp_entries > int(str(v)[1:]), f"wants PMP entries {v}, and the unit has {f.pmp_entries}")),
+    "PMP_TOR_SUPPORTED": (bool, _pmp_mode),
+    "PMP_NAPOT_SUPPORTED": (bool, _pmp_mode),
+    "PMP_NA4_SUPPORTED": (bool, _pmp_mode),
     "MXLEN": (int, lambda f, v: (v == f.xlen, f"MXLEN {v}, and the unit's XLEN is {f.xlen} (profile.sexp)")),
     "MISALIGNED_LDST": (bool, lambda f, v: (
         v == (not f.misaligned_ldst_traps),
@@ -158,6 +187,8 @@ def _value(text: str, where: str) -> object:
         return int(text)
     if text in ("true", "false"):
         return text == "true"
+    if m := re.fullmatch(r"'(>[0-9]+)'", text):
+        return m.group(1)
     raise Refusal(f"{where}: a param value the probe cannot read: {text!r}")
 
 
@@ -219,6 +250,8 @@ def parse_header(text: str, where: str) -> Header:
 
 
 def judge(header: Header, facts: Facts, where: str) -> tuple[bool, tuple[str, ...]]:
+    if unreviewed := sorted(facts.extensions - REVIEWED):
+        raise Refusal(f"{facts.unit} composes {unreviewed[0]}, and no rule says which names it implies")
     reasons = []
     for name in header.required:
         if name == NORUN:
@@ -286,7 +319,30 @@ def unit_facts(root: Path, unit: str) -> Facts:
     if not isinstance(xlen, int) or not isinstance(profile.get("base"), str):
         raise Refusal(f"{unit}: profile.sexp states no integer xlen or no base")
     return Facts(unit, profile["base"], xlen, frozenset(profile.get("extensions", [])),
-                 frozenset(profile.get("privilege_modes", [])), satp_modes, traps)
+                 frozenset(profile.get("privilege_modes", [])), satp_modes, traps,
+                 sum(1 for c in state.get("csr", []) if re.fullmatch(r"pmpaddr[0-9]+", str(c.get("id")))))
+
+
+def pinned_tests(clone: Path) -> Iterator[tuple[str, str]]:
+    """(path, text) of every test file at the pin, in path order, from the clone's objects and one at a time (315 MB in
+    all). Nothing is fetched: an object the clone does not hold refuses."""
+    env = {**os.environ, "GIT_NO_LAZY_FETCH": "1"}
+    git = ["git", "--no-optional-locks", "-C", str(clone)]
+    listed = subprocess.run([*git, "ls-tree", "-r", ACT4_PIN, "--", *SUITE_ROOTS], capture_output=True, text=True, check=False, env=env)
+    rows = [line.split(None, 3) for line in listed.stdout.splitlines()]
+    tests = sorted((path, blob) for _, _, blob, path in rows if path.endswith(".S"))
+    if listed.returncode or not tests:
+        raise Refusal(f"no test file at the pin in {clone}: run scripts/fetch_act4.sh")
+    with subprocess.Popen([*git, "cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env) as reader:
+        assert reader.stdin and reader.stdout
+        for path, blob in tests:
+            reader.stdin.write(blob.encode() + b"\n")
+            reader.stdin.flush()
+            head = reader.stdout.readline().split()
+            if len(head) != 3 or head[1] != b"blob":
+                reader.kill()
+                raise Refusal(f"the clone does not hold {path}: run scripts/fetch_act4.sh")
+            yield path, reader.stdout.read(int(head[2]) + 1)[:-1].decode()
 
 
 def survey(clone: Path, facts: Facts) -> list[Verdict]:
@@ -295,16 +351,65 @@ def survey(clone: Path, facts: Facts) -> list[Verdict]:
     if head != ACT4_PIN:
         raise Refusal(f"the ACT4 clone is at {head or '?'}, not the pinned {ACT4_PIN}: run scripts/fetch_act4.sh")
     verdicts = []
-    for suite_root in SUITE_ROOTS:
-        for suite_dir in sorted(p for p in (clone / suite_root).iterdir() if p.is_dir()):
-            for test in sorted(suite_dir.glob("*.S")):
-                where = str(test.relative_to(clone))
-                header = parse_header(test.read_text(), where)
-                applies, reasons = judge(header, facts, where)
-                verdicts.append(Verdict(where, suite_dir.name, applies, reasons, header.required, pieces(header)))
-    if not verdicts:
-        raise Refusal(f"no test file under {clone}: an empty survey is never a result")
+    for where, text in pinned_tests(clone):
+        header = parse_header(text, where)
+        applies, reasons = judge(header, facts, where)
+        verdicts.append(Verdict(where, where.split("/")[2], applies, reasons, header.required, pieces(header)))
     return verdicts
+
+
+def _param_text(value: object) -> str:
+    return str(value).lower() if isinstance(value, bool) else f"'{value}'" if isinstance(value, str) else str(value)
+
+
+def inventory_text(tests: Iterable[tuple[str, str]]) -> str:
+    """materials/act4-suites.sexp for these test files: per suite, each distinct header and how many files carry it."""
+    suites: dict[str, Counter[tuple[str, str]]] = {}
+    for where, text in tests:
+        header = parse_header(text, where)
+        key = (" ".join(header.required), " ".join(f"{k}={_param_text(v)}" for k, v in header.params))
+        suites.setdefault("/".join(where.split("/")[:3]), Counter())[key] += 1
+    out = [";; act4-suites.sexp — every RV64 test suite at the ACT4 pin, and what each file's own header requires of a unit.",
+           ";; Measured from the pinned clone by `probe_act4_applicability.py --inventory`; `--check-inventory` compares.",
+           ";; `scripts/gate_report.py` holds each unit's external campaign to it (P4-SYSTEM.22 slice g).", "",
+           "(act4-suites", f'  (pin "{ACT4_PIN}")', f"  (files {sum(sum(c.values()) for c in suites.values())})"]
+    for path, headers in sorted(suites.items()):
+        out.append(f'  (suite (path "{path}") (files {sum(headers.values())})')
+        out += [f'    (header (extensions "{names}"){f""" (params "{params}")""" if params else ""} (files {n}))'
+                for (names, params), n in sorted(headers.items())]
+        out[-1] += ")"
+    return "\n".join(out) + ")\n"
+
+
+def load_inventory(path: Path) -> tuple[str, dict[str, list[tuple[Header, int]]]]:
+    """(the pin, suite path → its distinct headers and their file counts), refusing a count that does not add up."""
+    forms = [f for f in S.read_file(path) if isinstance(f, list) and f and str(f[0]) == "act4-suites"]
+    if len(forms) != 1:
+        raise Refusal(f"{path.name}: not exactly one act4-suites form")
+
+    def field(form: list, name: str) -> str | None:
+        found = S.children(form, name)
+        return str(found[0][1]) if len(found) == 1 else None
+
+    suites: dict[str, list[tuple[Header, int]]] = {}
+    for suite in S.children(forms[0], "suite"):
+        where = field(suite, "path") or "?"
+        headers = []
+        for row in S.children(suite, "header"):
+            pairs = [p.partition("=") for p in (field(row, "params") or "").split()]
+            headers.append((Header(tuple((field(row, "extensions") or "").split()),
+                                   tuple((k, _value(v, where)) for k, _, v in pairs), "", (), ()), int(field(row, "files") or 0)))
+        if where in suites or not headers or sum(n for _, n in headers) != int(field(suite, "files") or -1):
+            raise Refusal(f"{path.name}: {where} is listed twice, or its headers do not add up to its files")
+        suites[where] = headers
+    if not suites or sum(n for h in suites.values() for _, n in h) != int(field(forms[0], "files") or -1):
+        raise Refusal(f"{path.name}: the suites do not add up to the files stated")
+    return field(forms[0], "pin") or "", suites
+
+
+def applicable_counts(suites: dict[str, list[tuple[Header, int]]], facts: Facts) -> dict[str, int]:
+    """Each suite at the pin → how many of its files apply to the unit, judged from their headers."""
+    return {path: sum(n for header, n in headers if judge(header, facts, path)[0]) for path, headers in suites.items()}
 
 
 def summary(verdicts: list[Verdict], facts: Facts) -> list[str]:
@@ -399,6 +504,15 @@ def self_test() -> int:
     arm("RED   MISALIGNED_LDST true is excluded when the unit traps", not a and "traps" in " ".join(r), f"{r}")
     a, r, _ = verdict(header("['I']", "# params:\n#   MXLEN: 32"), gc)
     arm("RED   MXLEN 32 is excluded", not a and "MXLEN 32" in " ".join(r), f"{r}")
+    a, r, _ = verdict(header("['I', 'Sm']", "# params:\n#   NUM_PMP_ENTRIES: '>0'\n#   PMP_TOR_SUPPORTED: true"), gc)
+    arm("RED   a PMP file is excluded from a unit with no entry", not a and "the unit has 0" in " ".join(r), f"{r}")
+    pmp = Facts("pmp", "RV64I", 64, gc.extensions, gc.modes, gc.satp_modes, True, 16)
+    a, r, _ = verdict(header("['I', 'Sm']", "# params:\n#   NUM_PMP_ENTRIES: '>0'"), pmp)
+    why = refused(header("['I', 'Sm']", "# params:\n#   PMP_TOR_SUPPORTED: true"), pmp)
+    arm("GREEN a PMP file applies to a unit with entries; RED a PMP mode nobody ruled on refuses", a and "no rule says which PMP" in why, why)
+    umbrella = Facts("b", "RV64I", 64, gc.extensions | {"B"}, gc.modes, gc.satp_modes, True)
+    why = refused(header("['I', 'Zba']"), umbrella)
+    arm("RED   an extension whose implied names nobody reviewed refuses", "composes B, and no rule says" in why, why)
     a, r, _ = verdict(header("['I', 'Sv39']", NO_PARAMS), scalar)
     b, r2, _ = verdict(header("['I', 'Zicsr']"), scalar)
     arm("RED   the scalar unit has no satp and no Zicsr", not a and not b and "no satp" in " ".join(r)
@@ -421,7 +535,27 @@ def self_test() -> int:
     arm("RED   a param of the wrong type refuses", "wants a int" in why, why)
     why = refused(header("['I']", "# params:"), gc)
     arm("RED   '# params:' with no param refuses", "either '# params:' with params" in why, why)
+    two = [("tests/rv64i/I/I-add-00.S", header("['I']")), ("tests/rv64i/Zmmul/Zmmul-mul-00.S", header("['I', 'Zmmul']")),
+           ("tests/rv64i/Zmmul/Zmmul-mulw-00.S", header("['I', 'Zmmul']")),
+           ("tests/priv/PMPSm/PMPSm_x-00.S", header("['I', 'Sm']", "# params:\n#   NUM_PMP_ENTRIES: '>0'"))]
+    with tempfile.TemporaryDirectory(dir=ROOT / "target/tmp") as scratch:
+        listed = Path(scratch) / "act4-suites.sexp"
+        listed.write_text(inventory_text(two))
+        pin, suites = load_inventory(listed)
+        arm("GREEN an inventory reads back as the headers it was written from", pin == ACT4_PIN and applicable_counts(suites, gc)
+            == {"tests/priv/PMPSm": 0, "tests/rv64i/I": 1, "tests/rv64i/Zmmul": 2}, f"{suites}")
+        arm("RED   the scalar unit has no Zmmul", applicable_counts(suites, scalar)["tests/rv64i/Zmmul"] == 0, "")
+        listed.write_text(inventory_text(two).replace('Zmmul") (files 2)', 'Zmmul") (files 3)', 1))
+        try:
+            why = str(load_inventory(listed))
+        except Refusal as error:
+            why = str(error)
+        arm("RED   an inventory whose counts do not add up refuses", "Zmmul is listed twice, or its headers do not add up" in why, why)
     try:
+        pin, suites = load_inventory(ROOT / INVENTORY)
+        judged = [applicable_counts(suites, unit_facts(ROOT, u)) for u in ("rv64gc-lab-v0", "rv64i-lab-v0")]
+        arm("GREEN the tracked inventory is the pin's, and both units are judged on every suite",
+            pin == ACT4_PIN and all(set(j) == set(suites) and any(j.values()) for j in judged), f"{judged}")
         real = unit_facts(ROOT, "rv64gc-lab-v0")
         arm("GREEN rv64gc's tracked facts: satp {0, 8}, M S U, misaligned traps",
             real.satp_modes == {0, 8} and real.modes == {"M", "S", "U"} and real.misaligned_ldst_traps, f"{real}")
@@ -438,6 +572,22 @@ def main(argv: list[str]) -> int:
     args = argv[1:]
     if args == ["--self-test"]:
         return self_test()
+    if args in (["--inventory"], ["--check-inventory"]):
+        try:
+            text = inventory_text(pinned_tests(ACT4))
+        except Refusal as error:
+            print(f"probe_act4_applicability: REFUSED — {error}", file=sys.stderr)
+            return 2
+        path = ROOT / INVENTORY
+        if args == ["--inventory"]:
+            path.write_text(text)
+        elif not path.is_file() or path.read_text() != text:
+            print(f"probe_act4_applicability: {INVENTORY} is not what the pinned clone holds: run --inventory", file=sys.stderr)
+            return 1
+        _, suites = load_inventory(path)
+        print(f"probe_act4_applicability: {INVENTORY} lists {len(suites)} suites, "
+              f"{sum(n for h in suites.values() for _, n in h)} files, {sum(map(len, suites.values()))} distinct headers")
+        return 0
     unit, out = "rv64gc-lab-v0", ROOT / "target/act4-applicability"
     while args:
         flag = args.pop(0)

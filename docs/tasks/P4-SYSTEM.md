@@ -476,6 +476,7 @@ This gate authorises the planned next engineering stage: board implementation.
   Slice f2 (`2026-11-16`, `SEMULITH-P4-0435`): each ACT4 experiment also compares semulith's stores to `rvtest_trap_count` with Sail's. Every trap handler increments that counter, including for traps the signature never sees, and an ELF without it is refused. Under the f brief's candidate config, `I-add-00` and `Svbare_Svbare_Smode-00` now fail by name on the `senvcfg` trap; under the tracked M-mode config, one file of each of the 11 suites agrees. The closed `.22` c to e records moved verbatim to archive part 43.
   Slice f3 (`2026-12-22`, `SEMULITH-P4-0445`): the framework's description of the device is generated. `scripts/gen_act4_config.py` gives each configuration macro one rule over a tracked fact, `make sources` writes `act4/rvtest_config.h` for both units, and the hand-written headers leave the tree. Every test now boots through the framework's own M-mode setup and, unless it asks for another mode, runs in U-mode. All 331 unprivileged files pass three-way and are recorded. Found for f4: the matched Sail override denies `satp`'s Bare mode, which the profile declares.
   Slice f4 (`2026-12-22`, `SEMULITH-P4-0446`): the 55 privileged files that apply run three-way and are recorded with the 331 and the 5 `Zmmul` files, which M implies and no list had named: 391 in all. The gate row requires the 12 suites: `G-REGRESSION` closes. Sail runs them with `Svbare` declared. In 6 files spike reports a misaligned atomic by the other cause the architecture allows; the runner reads exactly that word as Sail's, and the record names each file and count.
+  Slice g (`2026-12-22`, `SEMULITH-P4-0447`): the report judges every suite at the pin, named by the row or not. `materials/act4-suites.sexp` lists the 83 suites and what each file's header asks for, and a row must require each suite with an applicable file and run exactly those files. rv64gc owes 391 of 1,098, rv64i 51; both hold.
 
 - ID: `P4-SYSTEM.23` — **the CSR set the pinned architecture requires**
   Status: `done` (`2026-12-10`, `SEMULITH-P4-0436` to `0444`; opened `2026-11-16` by `.22`'s f brief, `SEMULITH-P4-0433`;
@@ -570,7 +571,7 @@ This gate authorises the planned next engineering stage: board implementation.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P4-SYSTEM.22` | `active` | version 2. Brief, a and b done 2026-11-16 (`SEMULITH-P4-0427` to `0429`): 55 privileged files apply by header, and the clone holds its 26 suites. Slices c to e done (`SEMULITH-P4-0430` to `0432`): Zcd, Zifencei, Zicsr and Zicntr pass three-way. f brief done (`SEMULITH-P4-0433`): the privileged boot hides a trap, and f splits into f1 to f4. f1 done (`SEMULITH-P4-0434`): the runner and the report read privileged files, and `--all` runs only what applies. f2 done (`SEMULITH-P4-0435`): every trap, absorbed ones included, is compared with Sail's. `.23` done 2026-12-10. f3 done 2026-12-22 (`SEMULITH-P4-0445`): the configuration is generated from the unit's facts, and all 331 unprivileged files are recorded under it. f4 done 2026-12-22 (`SEMULITH-P4-0446`): the 55 privileged files and 5 `Zmmul` files are recorded too, 391 in all, and `G-REGRESSION` closes. g next |
+| 1 | `P4-SYSTEM.22` | `active` | version 2. Brief, a and b done 2026-11-16 (`SEMULITH-P4-0427` to `0429`): 55 privileged files apply by header, and the clone holds its 26 suites. Slices c to e done (`SEMULITH-P4-0430` to `0432`): Zcd, Zifencei, Zicsr and Zicntr pass three-way. f brief done (`SEMULITH-P4-0433`): the privileged boot hides a trap, and f splits into f1 to f4. f1 done (`SEMULITH-P4-0434`): the runner and the report read privileged files, and `--all` runs only what applies. f2 done (`SEMULITH-P4-0435`): every trap, absorbed ones included, is compared with Sail's. `.23` done 2026-12-10. f3 done 2026-12-22 (`SEMULITH-P4-0445`): the configuration is generated from the unit's facts, and all 331 unprivileged files are recorded under it. f4 done 2026-12-22 (`SEMULITH-P4-0446`): the 55 privileged files and 5 `Zmmul` files are recorded too, 391 in all, and `G-REGRESSION` closes. g done 2026-12-22 (`SEMULITH-P4-0447`): the report judges all 83 suites at the pin. h next |
 
 ## Decisions
 
@@ -668,29 +669,20 @@ Existing byte/property/collection APIs do not qualify experiments. Source0192–
 
 [Record](archive/P4-SYSTEM-31.md#a45-1).
 
+### .22 g / SEMULITH-P4-0447: the report judges every suite at the pin, not the ones a row names (completed)
+
+Feature 4 of 5 after XTASK-0109 (evidence `target/p4-system-22/g`). **Root cause of the `Zmmul` miss:** the row was held to the
+suites it named, and the probe read the clone's sparse paths, so both only ever saw suites someone had already chosen.
+**Now** the probe reads all 1,098 test files at the pin from the clone's objects (`fetch_act4.sh` fetches the 17 suites it did not
+hold, without checking them out) and writes `materials/act4-suites.sexp`: 83 suites, 151 distinct headers, 14,584 B. The
+report judges each against the unit's facts, offline. **Damaged on purpose, each refused by name:** `Zmmul` left out, `Zmmul`
+excluded with a reason, a sixth file at the pin, a suite that does not apply required, another pin, and a composed `B`,
+whose implied names nobody has reviewed. The PMP suites needed four new params: with no PMP entry none applies.
+**Room:** the closed `.22` f4 record and rows move verbatim to `archive/P4-SYSTEM-52.md`; `materials/` may hold 16 files.
+
 ### .22 f4 / SEMULITH-P4-0446: the 55 privileged files run three-way, and the external campaign holds every applicable file (completed)
 
-Feature 3 of 5 after XTASK-0109 (evidence `target/p4-system-22/f3`, `f4-trial.log` and the recorded run's log). **Measured:**
-391 of 391 files in 23 suites (324,577 slots, 116 s), semulith's signature and trap counts equal Sail's in every one.
-**A suite nobody had named.** The first run held 386 files, the probe's own total. But the probe reads the sparse clone, so
-it only ever judged suites someone had already chosen. A census of all 83 suites at the pin found `Zmmul` (5 files) in no
-`requires`, no `excludes` and no document, while `RVI-M` 11.1.3 says "M implies Zmmul". The probe, the clone, the runner and the gate row
-take it now, and the 386 earlier rows are byte-identical. No other suite's required extensions follow from the unit's. That was read by
-hand, 17 suites by name alone because their files are not in the clone; slice g makes the report check every suite.
-**As f3 left it, 47 of the 55 passed.** Two `satp_access` files failed against Sail alone: the matched override says `Svbare`
-is not supported, while `state.sexp` declares MODE 0, so Sail ignored each Bare write. The privileged suites now carry an
-overlay that declares it. The base override is wrong too and stays until `.24`, because the 42 credited cases were captured
-under it. In the other 6 only the control pair differed, in the cause of a misaligned atomic: spike reports address-misaligned
-(4, 6), Sail and semulith an access fault (5, 7), and the architecture allows both (`D-ATOMIC-MISALIGN`). **The latitude is
-narrow:** a cause is read as Sail's only for that pair, with the trap record's mode, epc and tval equal and tval misaligned;
-seven arms hold it, six of them differences that stay mismatches. The record's note names the 6 files and their 18 causes, so
-`agree` never hides one. **The schema** refused a privileged file's name; its pattern now takes `<Suite>_<what>-<nn>.S`.
-**Found by the prechecks and fixed:** `gate_report.py --covers-at` left a folder's generated files out silently, so for
-`definitions` it gave a digest no record holds; it refuses by name now. Its own control read `definitions` whenever `schema`
-had changed, and would have failed any commit that changes `schema`. The token inventory had no place for a pattern only the frozen
-copy still states (`RETIRED`). The record passed the family's per-part ceiling, raised once by decision
-(`decision_profiles-part-ceiling-for-the-complete-campaign.md`).
-**Room:** the closed `.22` f3 record and rows move verbatim to `archive/P4-SYSTEM-51.md`.
+[Record](archive/P4-SYSTEM-52.md#22-f4).
 
 ### .22 f3 / SEMULITH-P4-0445: the privileged configuration, generated from the unit's facts, and every unprivileged suite recorded under it (completed)
 
@@ -1508,9 +1500,10 @@ Rows .23 b1: [retained verbatim](archive/P4-SYSTEM-46.md#acceptance-rows-23-b1).
 Rows .23 b3: [retained verbatim](archive/P4-SYSTEM-47.md#acceptance-rows-23-b3).
 Rows .23 c: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-c).
 Rows .23 d: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-d).
-- [x] `.22` f4 **ROOT CAUSE** — before: GS `the campaign record does not hold the 55 privileged files`; through f3's runner 47 of 55 pass, 2 fail on Sail's `Svbare`, 6 on the control pair's misaligned-atomic cause; `schema/act4.sexp` refused `Svbare_Svbare_Smode-00.S`.
-- [x] `.22` f4 **ADDRESSED** — `run_act4_campaign: recorded profiles/rv64gc-lab-v0/act4.sexp (391 test rows)`, `391 pass / 0 fail`; GS `Open axes (1 of 10)`, `G-REGRESSION` green with 23 suites required.
-- [x] `.22` f4 **NO REGRESSION** — `run_act4_campaign --self-test: 33 pass / 0 fail`, six differences near the latitude each still a mismatch; `probe_schema_token_facets` 8 of 8, the frozen copy's old pattern kept beside the new one; the 331 unprivileged rows as f3 recorded them; `probe_act4_applicability --self-test: 23 pass / 0 fail`, `Zmmul` refused without M.
+- [x] `.22` g **ROOT CAUSE** — before, `gate_report.py --gate GS --stdout` over a row without `tests/rv64i/Zmmul` read `| yes |`, `59 pass / 0 fail`, though its 5 files apply: `_suites_why` compared the record with the row's own `requires`, and the probe read the clone's sparse paths, `total 535 391 144` of 1,098.
+- [x] `.22` g **ADDRESSED** — `gate_report --self-test: 60 pass / 0 fail`; the same row reads `**no** — 5 file(s) of tests/rv64i/Zmmul apply to the unit by their headers, and the row does not require it`; `materials/act4-suites.sexp lists 83 suites, 1098 files, 151 distinct headers`; both units' real rows read `| yes |`.
+- [x] `.22` g **NO REGRESSION** — `probe_act4_applicability --self-test: 30 pass / 0 fail`, `run_act4_campaign --self-test: 33 pass / 0 fail`; `--list` names the same 391 files the record holds.
+Rows .22 f4: [retained verbatim](archive/P4-SYSTEM-52.md#acceptance-rows-22-f4).
 Rows .22 f3: [retained verbatim](archive/P4-SYSTEM-51.md#acceptance-rows-22-f3).
 Rows .23 f2: [retained verbatim](archive/P4-SYSTEM-50.md#acceptance-rows-23-f2).
 Rows .23 f1: [retained verbatim](archive/P4-SYSTEM-50.md#acceptance-rows-23-f1).

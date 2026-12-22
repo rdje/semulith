@@ -3,7 +3,7 @@
 //!
 //! Every tracked record file — the JSONL delivery artifacts and the schema-layer catalogues (requirements, obligations,
 //! credits, units, category needs, the ACT4 and workload campaign records) — validates against its schema and carries the
-//! fifteen cross-checks; the JSONL track is re-derived by the workspace's own Rust checker once the Python phase is green.
+//! seventeen cross-checks; the JSONL track is re-derived by the workspace's own Rust checker once the Python phase is green.
 //! The judge is the driver's 670-line inline Python (`check_records`, over the pinned validators and readers); it runs
 //! verbatim through `python3 -`, as the script ran it, and is not ported — nor are the controls' fixture writers (the
 //! `python3 -c` programs the script composed around its JSON records, re-composed here with the same text), the
@@ -51,6 +51,7 @@ SEXP_SCHEMA_FOR = {
     "units.sexp": "schema/units.sexp",
     "category-needs.sexp": "schema/category-needs.sexp",
     "act4.sexp": "schema/act4.sexp",
+    "act4-suites.sexp": "schema/act4-suites.sexp",
     "workload.sexp": "schema/workload.sexp",
 }
 ARCH_AUTHORITY = "architecture"
@@ -282,6 +283,15 @@ for cat in catalogues:
             findings.append(f"CAMPAIGN VERDICTS {cat.name}: run.verdicts = "
                             f"'{_val(run_f, 'verdicts')}' but the rows derive "
                             f"'{derived}'")
+        continue
+    if cat.name == "act4-suites.sexp":
+        # 17. SUITES — the inventory of the pinned arch-test suites (P4-SYSTEM.22 slice g) is a MEASUREMENT of a tree this
+        # repository does not hold: its owner re-adds every count and re-reads every param, so none is carried unchecked.
+        import probe_act4_applicability as Applicability
+        try:
+            Applicability.load_inventory(cat)
+        except Applicability.Refusal as exc:
+            findings.append(f"SUITES {exc}")
         continue
     if cat.name == "workload.sexp":
         # 15. WORKLOAD — the workload-campaign record (P4-SYSTEM.15 slice f) is a RECORDED
@@ -900,6 +910,7 @@ const REQ: &str = r#"{"id":"REQ-D-A","profile_ids":["p"],"kind":"state","stateme
 const OB: &str = r#"{"id":"OB-A","contract_id":"c","contract_version":"0","profile_ids":["p"],"direction":"cpu-guarantee","statement":"S","authority":"architecture","source_refs":[{"source_id":"SRC-A","locator":"§1"}],"parameters":{},"dependencies":[],"required_checks":["CHK-A-POS","CHK-A-NEG"]}"#;
 const BOARD_MISSING: &str = r#"{"category":"C19","layer":"board","kind":"datasheet","unit":"p","disposition":"missing","reason":"x"}"#;
 const BASE_CAMPAIGN: &str = r#"(act4-campaign (profile "p") (suite (origin "o") (branch "act4") (pin "0123456789012345678901234567890123456789") (sparse_paths "tests/env")) (toolchain (compiler "c") (linker "l")) (run (date "2026-09-30") (tests 2) (signature_slots 5) (verdicts "1 pass / 1 fail")) (evidence_note "n") (test (file "I-add-00.S") (signature_slots 2) (verdict_semulith "pass") (verdict_sail "pass") (verdict_spike "pass") (signature "agree") (control "agree")) (test (file "I-sub-00.S") (signature_slots 3) (verdict_semulith "fail") (verdict_sail "pass") (verdict_spike "pass") (signature "mismatch") (control "agree")))"#;
+const BASE_SUITES: &str = r#"(act4-suites (pin "0123456789012345678901234567890123456789") (files 5) (suite (path "tests/rv64i/I") (files 3) (header (extensions "I") (params "MXLEN=64") (files 3))) (suite (path "tests/rv64i/M") (files 2) (header (extensions "I M") (params "MXLEN=64") (files 1)) (header (extensions "I M") (files 1))))"#;
 const BASE_WORKLOAD: &str = r#"(workload-campaign (profile "p") (toolchain (compiler "c") (linker "l")) (run (date "2026-10-27") (workloads 2) (signature_slots 5) (verdicts "1 pass / 1 fail")) (evidence_note "n") (workload (file "wl-a.c") (instructions 10) (compressed 4) (families "IM") (sail_steps 7) (signature_slots 2) (verdict_semulith "pass") (verdict_sail "pass") (verdict_spike "pass") (signature "agree") (control "agree")) (workload (file "wl-b.c") (instructions 9) (compressed 3) (families "I") (sail_steps 5) (signature_slots 3) (verdict_semulith "fail") (verdict_sail "fail") (verdict_spike "fail") (signature "agree") (control "agree")))"#;
 
 /// The shell's `$(…)`: every trailing newline removed.
@@ -1129,6 +1140,7 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         "units",
         "category-needs",
         "act4",
+        "act4-suites",
         "workload",
     ] {
         let _ = fs::copy(
@@ -1678,6 +1690,33 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         "CAMPAIGN VOCABULARY",
     );
     let _ = fs::remove_file(p.join("act4.sexp"));
+    // ---- rule 17 SUITES: the pinned suites' inventory carries only counts its headers add up to -----------
+    fx.fixed("act4-suites.sexp", BASE_SUITES, "");
+    tally.arm(
+        "GREEN an inventory of the pinned suites whose counts add up",
+        fx.judge(),
+        0,
+        "__CHECKED__ 2",
+    );
+    fx.fixed(
+        "act4-suites.sexp",
+        BASE_SUITES,
+        "\"tests/rv64i/M\") (files 2)@@@\"tests/rv64i/M\") (files 3)",
+    );
+    tally.arm(
+        "RED   a suite's file count its headers contradict",
+        fx.judge(),
+        1,
+        "its headers do not add up to its files",
+    );
+    fx.fixed("act4-suites.sexp", BASE_SUITES, "(files 5)@@@(files 6)");
+    tally.arm(
+        "RED   a total the suites contradict",
+        fx.judge(),
+        1,
+        "the suites do not add up to the files stated",
+    );
+    let _ = fs::remove_file(p.join("act4-suites.sexp"));
     // ---- rule 15 WORKLOAD: the workload record carries only counts its rows re-derive -------
     fx.fixed("workload.sexp", BASE_WORKLOAD, "");
     tally.arm(

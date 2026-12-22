@@ -43,6 +43,8 @@ scripts/compare_readers.py	out = subprocess.run(["git", "-C", str(REPO), "ls-fil
 scripts/doctrine_skip.sh	git grep --cached -h -o -E '"docs/[A-Za-z0-9_./-]+"' -- profiles evidence schema definitions materials 2>/dev/null	covered	profiles evidence schema definitions materials	index_corpus.py --steps-only	the skip key's named documents: the index, and the data the steps write; unlisted → nothing is ledger (.12 b)
 scripts/doctrine_skip.sh	# `git ls-files -s` line: mode, blob id, path); nothing when it cannot be computed, and every check then runs	text	—	—	comment
 scripts/doctrine_skip.sh	listing="$(git ls-files -s 2>/dev/null | awk -v ledger="$DOCTRINE_LEDGER" -v named="$named" '	excluded	—	—	the skip key is the commit's content (blob ids)
+scripts/fetch_act4.sh	git -C "$1" ls-tree -r "$2" -- tests/rv64i tests/priv | awk '$4 ~ /\.S$/ { print $3 }' | sort -u |	ungated	—	—	the pinned arch-test clone's own objects, never this repository's index; the acquisition and the probe run by hand
+scripts/fetch_act4.sh	GIT_NO_LAZY_FETCH=1 git -C "$1" cat-file --batch-check='%(objectname) %(objecttype)' | awk '$2 == "missing" { print $1 }'	ungated	—	—	the pinned arch-test clone's own objects, never this repository's index; the acquisition and the probe run by hand
 scripts/gate_report.py	files = [f for f in subprocess.run(["git", "ls-files", str(d.relative_to(ROOT))],	excluded	—	—	the dossier digest is an identity over sources (reports already excluded)
 scripts/gate_report.py	tracked = set(subprocess.run(["git", "ls-files"], capture_output=True, text=True, cwd=ROOT,	covered	—	regenerate_sources	the gate records' _tracked joins regenerate_sources.covered() (.7 b)
 scripts/gate_report.py	names = sorted(n for n in git("ls-tree", "-r", "--name-only", commit, "--", path).decode().splitlines() if under(n))	history	—	—	ls-tree of a commit; a path whose generated files no commit carries refuses (P4-SYSTEM.22 f4)
@@ -55,6 +57,8 @@ scripts/hosted_matrix.py	if _git(root, "cat-file", "-e", f"{head}^{{commit}}").r
 scripts/index_corpus.py	lists its documents with `git ls-files` alone stops judging each one the day it leaves the index, and still passes. This	text	—	—	docstring
 scripts/index_corpus.py	done = subprocess.run(["git", "ls-files", "-z", "--", *pathspecs], cwd=root, capture_output=True)	covered	—	written(	the shared listing: Git's index joined to every file the two steps name (.12 a)
 scripts/index_corpus.py	raise Refused(f"git ls-files exited {done.returncode}: {done.stderr.decode(errors='replace').strip()[:300]}")	text	—	—	the listing's refusal
+scripts/probe_act4_applicability.py	listed = subprocess.run([*git, "ls-tree", "-r", ACT4_PIN, "--", *SUITE_ROOTS], capture_output=True, text=True, check=False, env=env)	ungated	—	—	the pinned arch-test clone's own objects, never this repository's index; the acquisition and the probe run by hand
+scripts/probe_act4_applicability.py	with subprocess.Popen([*git, "cat-file", "--batch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env) as reader:	ungated	—	—	the pinned arch-test clone's own objects, never this repository's index; the acquisition and the probe run by hand
 scripts/probe_artifact_cleanup.py	"head-inventory": ('''for command in (["ls-files", "--cached", "--full-name", "-z"],	fixture	—	—	a fake Git in a probe
 scripts/probe_artifact_cleanup.py	["ls-tree", "-r", "--name-only", "-z", "HEAD"]):''',	fixture	—	—	a fake Git in a probe
 scripts/probe_artifact_cleanup.py	'''for command in (["ls-files", "--cached", "--full-name", "-z"],):'''),	fixture	—	—	a fake Git in a probe

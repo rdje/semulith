@@ -37,6 +37,7 @@ import hashlib
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -48,6 +49,7 @@ import record_catalog as C                                # noqa: E402
 import dossier_sexp as D                                # noqa: E402
 import sexp as S                                        # noqa: E402
 import regenerate_pages as Pages                         # noqa: E402
+import probe_act4_applicability as Applicability         # noqa: E402
 from effective_contract import _ENTRY, contract_measure  # noqa: E402
 
 
@@ -856,7 +858,10 @@ def _verify_evidence(ev: list, tracked: set[str], experiments: set[str], where: 
                 return label, f"the record covers another `{path}`: it was measured before this one"
         campaign = _campaign_suites(record)
         if campaign is not None:
-            why = _suites_why(ev, *campaign)
+            try:
+                why = _suites_why(ev, *campaign) or _pin_why(ev, campaign[1], *_pin_counts(record))
+            except Applicability.Refusal as error:
+                why = f"the suites at the pin cannot be judged: {error}"
             if why is not None:
                 return label, why
         text = (ROOT / record).read_text(encoding="utf-8")
@@ -870,8 +875,8 @@ def _verify_evidence(ev: list, tracked: set[str], experiments: set[str], where: 
     return label, None
 
 
-def _campaign_suites(record: str) -> tuple[set[str], set[str]] | None:
-    """(the sparse paths an ACT4 campaign record lists, the suites its test rows ran), or None when the record is not one.
+def _campaign_suites(record: str) -> tuple[set[str], Counter[str]] | None:
+    """(the sparse paths an ACT4 campaign record lists, its test rows counted by suite), or None when the record is not one.
     A row's suite is its file's stem up to the first `-` or `_`, `Zaamo-amoadd.d-00.S` → `Zaamo`, `Svbare_Svbare_Smode-00.S`
     → `Svbare`, as `scripts/run_act4_campaign.py` names them (P4-SYSTEM.22 slice f1)."""
     path = ROOT / record
@@ -881,16 +886,16 @@ def _campaign_suites(record: str) -> tuple[set[str], set[str]] | None:
     if len(forms) != 1:
         return None
     paths = {str(c[1]) for s in S.children(forms[0], "suite") for c in S.children(s, "sparse_paths")}
-    ran = {re.match(r"[^-_]*", str(_one(row, "file"))).group(0) for row in S.children(forms[0], "test")}
+    ran = Counter(re.match(r"[^-_]*", str(_one(row, "file"))).group(0) for row in S.children(forms[0], "test"))
     return paths, ran
 
 
-def _suite_held(path: str, paths: set[str], ran: set[str]) -> bool:
+def _suite_held(path: str, paths: set[str], ran: Counter[str]) -> bool:
     """Whether a campaign record holds a suite: its sparse path listed, and at least one test row of that suite run."""
     return path in paths and path.rsplit("/", 1)[-1] in ran
 
 
-def _suites_why(ev: list, paths: set[str], ran: set[str]) -> str | None:
+def _suites_why(ev: list, paths: set[str], ran: Counter[str]) -> str | None:
     """Why an ACT4 campaign row does not hold every suite it requires, else None (P4-SYSTEM.21 slice b,
     decision_the-applicable-arch-test-suites.md). The record's own counts are RECORD-SCHEMA's (rule 13); which suites the unit
     requires is the row's to state, each exclusion with its reason, and a record short of one is not evidence for the row."""
@@ -904,6 +909,35 @@ def _suites_why(ev: list, paths: set[str], ran: set[str]) -> str | None:
     for path in required:
         if not _suite_held(path, paths, ran):
             return f"the record holds no `{path}`: a suite the row requires has not run"
+    return None
+
+
+def _pin_counts(record: str) -> tuple[str, str, dict[str, int]]:
+    """(the pin a campaign record ran, the pin materials/act4-suites.sexp lists, each suite there → how many of its files apply
+    to the record's unit), judged from every test file's own header against the unit's tracked facts."""
+    form = next(f for f in S.read_file(ROOT / record) if isinstance(f, list) and f and str(f[0]) == "act4-campaign")
+    listed, suites = Applicability.load_inventory(ROOT / Applicability.INVENTORY)
+    facts = Applicability.unit_facts(ROOT, str(_one(form, "profile")))
+    return str(_one(S.children(form, "suite")[0], "pin")), listed, Applicability.applicable_counts(suites, facts)
+
+
+def _pin_why(ev: list, ran: Counter[str], pin: str, listed: str, counts: dict[str, int]) -> str | None:
+    """Why an ACT4 row does not hold every file at the pin that applies to its unit, else None (P4-SYSTEM.22 slice g). The row
+    used to be held only to the suites it named, so one nobody had named was missed: `Zmmul`, until slice f4. An `excludes`
+    never covers a suite that applies: what has not run is an `open` item, which opens the axis."""
+    if pin != listed:
+        return f"the record ran the pin `{pin[:12]}`, and `{Applicability.INVENTORY}` lists `{listed[:12]}`"
+    required = {str(c[1]) for c in S.children(ev, "requires")}
+    unknown = sorted((required | {str(_one(c, "path")) for c in S.children(ev, "excludes")}) - set(counts))
+    if unknown:
+        return f"the row names `{unknown[0]}`, which is no suite at the pin"
+    for path, applies in counts.items():
+        if applies and path not in required:
+            return f"{applies} file(s) of `{path}` apply to the unit by their headers, and the row does not require it"
+        if not applies and path in required:
+            return f"the row requires `{path}`, and none of its files applies to the unit"
+        if applies and ran[path.rsplit("/", 1)[-1]] != applies:
+            return f"the record ran {ran[path.rsplit('/', 1)[-1]]} of the {applies} files of `{path}` that apply"
     return None
 
 
@@ -1961,10 +1995,24 @@ def _selftest() -> int:
                            encoding="utf-8")
             return _campaign_suites(rec.relative_to(ROOT).as_posix())
         arm("RED a privileged ACT4 row names its suite before the first `_`, an unprivileged one before the first `-`",
-            lambda: ((lambda both, unpriv: (assert_eq(both[1], {"Svbare", "I"}),
+            lambda: ((lambda both, unpriv: (assert_eq(dict(both[1]), {"Svbare": 1, "I": 1}),
                                             assert_eq(_suite_held("tests/priv/Svbare", *both), True),
                                             assert_eq(_suite_held("tests/priv/Svbare", *unpriv), False)))(
                 act4_held("both", ["Svbare_Svbare_Smode-00.S", "I-add-00.S"]), act4_held("unpriv", ["I-add-00.S"]))))
+        # Every suite at the pin is judged, named by the row or not (P4-SYSTEM.22 slice g).
+        def pin_why(row, ran, counts, pin="p"):
+            return _pin_why(S.parse(f"(evidence {row})", "t")[0], Counter(ran), pin, "p", counts) or "held"
+        wants = '(requires "tests/rv64i/I") (requires "tests/rv64i/M")'
+        arm("RED every suite at the pin is judged: one that applies unnamed, one run in part, one that does not apply, another pin",
+            lambda: (assert_eq(pin_why(wants, {"I": 2, "M": 1}, {"tests/rv64i/I": 2, "tests/rv64i/M": 1, "tests/priv/PMPS": 0}), "held"),
+                     has(pin_why(wants, {"I": 2, "M": 1}, {"tests/rv64i/I": 2, "tests/rv64i/M": 1, "tests/rv64i/Zmmul": 5}),
+                         "5 file(s) of `tests/rv64i/Zmmul` apply to the unit by their headers"),
+                     has(pin_why(wants + ' (excludes (path "tests/rv64i/Zmmul") (why "w"))', {"I": 2, "M": 1},
+                                 {"tests/rv64i/I": 2, "tests/rv64i/M": 1, "tests/rv64i/Zmmul": 5}), "the row does not require it"),
+                     has(pin_why(wants, {"I": 1, "M": 1}, {"tests/rv64i/I": 2, "tests/rv64i/M": 1}), "ran 1 of the 2 files of `tests/rv64i/I`"),
+                     has(pin_why(wants, {"I": 2, "M": 1}, {"tests/rv64i/I": 2, "tests/rv64i/M": 0}), "none of its files applies"),
+                     has(pin_why(wants, {"I": 2, "M": 1}, {"tests/rv64i/I": 2}), "`tests/rv64i/M`, which is no suite at the pin"),
+                     has(pin_why(wants, {}, {}, pin="q"), "the record ran the pin `q`")))
         unslotted = lambda s: re.sub(r"\s*\(status partial\)|\s*\(slot \(id [a-z]+\) \(requires \"[^\"]+\"\)\)",  # noqa: E731
                                      "", s)
         slotted = lambda s: unslotted(s).replace('(extensions "riscv/zicsr")',  # noqa: E731
@@ -2111,7 +2159,7 @@ def _selftest() -> int:
         shutil.rmtree(tmp, ignore_errors=True)
     for m in missed:
         print(f"gate_report --self-test MISS: {m}", file=sys.stderr)
-    want = 59
+    want = 60
     if ran != want:
         print(f"gate_report --self-test HARNESS: {ran} arm(s) ran, {want} declared", file=sys.stderr)
     print(f"gate_report --self-test: {passed} pass / {len(missed) + (ran != want)} fail")

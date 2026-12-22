@@ -208,8 +208,15 @@ privileged test files, 55 apply: 51 test Sv39 and 4 name no translation scheme. 
 Sv57, which this profile does not have, and 2 more are big-endian tests the suite marks not to run.
 All 55 are in the record.
 
-The probe can only judge the suites the clone holds. `Zmmul`, the multiply half of M, was in none of the lists until
-a census of all 83 suites at the pin found it; its 5 files are in the record too.
+The probe used to judge only the suites someone had chosen to fetch. `Zmmul`, the multiply half of M, was in none of the
+lists until a census of all 83 suites at the pin found it; its 5 files are in the record too. Since `P4-SYSTEM.22` slice g
+the report makes that census itself. `materials/act4-suites.sexp` lists every suite at the pin with what its files' headers
+ask for, and the report judges each against this unit's facts: 391 of the 1,098 files apply, in 23 suites. A row that
+leaves one out reads:
+
+```text
+**no** — 5 file(s) of `tests/rv64i/Zmmul` apply to the unit by their headers, and the row does not require it
+```
 
 Two things about the references are said in the record itself (`P4-SYSTEM.22` slice f4). The profile's Sail
 override denies `satp`'s Bare mode, which `state.sexp` declares, so Sail would ignore every Bare write; the

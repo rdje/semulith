@@ -50,6 +50,11 @@ So 13 files test instructions the profile decodes, and the campaign never ran th
 
 **Corrected (2026-12-22, `.22` slice f4, `SEMULITH-P4-0446`):** 391 files apply, not 386. The probe judged every test file in the sparse clone, not at the pin, so a suite nobody had chosen was never judged. `Zmmul` was one: 5 files, and `RVI-M` 11.1.3 says "M implies Zmmul". They run and are recorded. The table above missed them too: `Zmmul` is not among its "not selected" suites by name. Slice g holds the row to every suite at the pin.
 
+**Carried (2026-12-22, `.22` slice g, `SEMULITH-P4-0447`):** the report no longer relies on what a row names. `materials/act4-suites.sexp` lists all 83 RV64 suites at the pin, 1,098 files, with the extensions and params each file's own header asks for. The report judges every one against the unit's tracked facts, offline. It refuses a row that does not require a suite with an applicable file, one that requires a suite with none, and a record that ran fewer or more files of a suite than apply. An `excludes` does not cover a suite that applies: what has not run is an `open` item. rv64gc owes 391 files in 23 suites and rv64i 51 in one, and both rows hold. An extension whose implied names nobody has reviewed (`B`, for one) refuses, since an implied name is how `Zmmul` was missed.
+
+- **Why the inventory is tracked.** It is a measurement of an upstream tree the repository does not hold: writing it again takes the network and the pinned clone, so it stands with the run records (`decision_run-records-are-the-tracked-outcomes.md`). `probe_act4_applicability.py --check-inventory` compares it with the clone, and the clone's pin never moves by a script.
+- **The `materials/` bound.** The family stood at its ceiling of 12 files. It goes to 16, health 14 files and 196,608 B; the byte ceilings stay. The family holds 13 files and 191,528 B.
+
 ## What this does not settle
 
 - Whether the 13 run green. Answered by `.22` c to e, then f3 (2026-12-22, `SEMULITH-P4-0445`): all 13 pass three-way and are recorded, under a configuration header generated from the unit's facts.
@@ -58,5 +63,5 @@ So 13 files test instructions the profile decodes, and the campaign never ran th
 
 ## How to apply
 
-- Enumerate a unit's external campaign from its pin's suite list, checked against the composition, not from the extension letters.
+- Enumerate a unit's external campaign from its pin's suite list, checked against the composition, not from the extension letters. The report does it since slice g; a new pin starts with `probe_act4_applicability.py --inventory`.
 - An author's `open` item is evidence that its axis is open.

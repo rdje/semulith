@@ -492,7 +492,9 @@ profiles/	reader_navigation	partitioned	one directory per modelled unit; PROFILE
 docs/provenance/	reader_navigation	frozen	DELIVERY-PROVENANCE; never an overflow destination	8	16384	20	65536	16384
 docs/CLAIM_VERIFICATION.md	reader_navigation	normative	locally owned standard; body changes only by reviewed re-import	0	0	0	32768	0
 docs/EVIDENCE_AND_GATES.md	reader_navigation	normative	delivered contract, frozen-in-place	0	0	0	16384	0
-materials/	reader_navigation	partitioned	the primary-source catalogue; one record per document, identity and licence tracked, bytes not	4	65536	12	262144	131072
+# materials/, P4-SYSTEM.22 g / SEMULITH-P4-0447 (2026-12-22): 12 files / 176,944 B -> 13 / 191,528 B with act4-suites.sexp, the
+#   pinned arch-test suites; files 12 -> 16, health 4 / 65,536 -> 14 / 196,608 (decision_the-applicable-arch-test-suites).
+materials/	reader_navigation	partitioned	the primary-source catalogue; one record per document, identity and licence tracked, bytes not	14	196608	16	262144	131072
 docs/upstream/	reader_navigation	partitioned	upstream issue tracker; one directory per project, one per issue, each self-contained	60	262144	150	1048576	32768
 # LC.4g: exact neutral body20208B/343lines + local-note allowance2048B/40lines.
 LIVE_DOCUMENT_SIZE_CONTAINMENT.md	reader_navigation	normative	local neutral containment contract; LC.4g import, full inventory/checker adoption remains LC.4	0	0	383	22256	0
