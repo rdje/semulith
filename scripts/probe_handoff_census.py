@@ -126,23 +126,37 @@ class Census(unittest.TestCase):
         case['ps']['stdout'] = '2147001 00:01 fixture-worker {root}/job.py\n'
         self.expect(case, 1, '1 project-owned process(es) STILL RUNNING')
 
-    def sanctioned_case(self, child=False):
-        prefix = next(line.split('\t', 1)[0] for line in self.sanctioned.decode().splitlines()
-                      if line and not line.startswith('#'))
+    def sanctioned_rows(self):
+        return [line.split('\t', 1)[0] for line in self.sanctioned.decode().splitlines()
+                if line and not line.startswith('#')]
+
+    def sanctioned_case(self, key, child=False):
         case = base_case()
-        case['ps']['stdout'] = '2147001 00:01 /fixture/' + prefix + '\n'
+        case['ps']['stdout'] = '2147001 00:01 /fixture/' + key + '\n'
         case['lsof']['stdout'] += 'f83r\nn{root}/AGENTS.md\n'
         if child:
             case['ps']['stdout'] += '2147002 00:01 fixture-child\n'
             case['lsof']['stdout'] += 'p2147002\nf4w\nn{root}/result.log\n'
         return case
 
-    def test_existing_director_exemption(self):
-        self.expect(self.sanctioned_case(), 0, 'handoff: OK')
+    def test_every_director_exemption(self):
+        rows = self.sanctioned_rows()
+        self.assertGreater(len(rows), 0, 'no sanctioned row: the exemption arms would judge nothing')
+        for key in rows:
+            with self.subTest(row=key):
+                self.expect(self.sanctioned_case(key), 0, 'handoff: OK')
 
     def test_exemption_does_not_cover_other_processes(self):
-        self.expect(self.sanctioned_case(child=True), 1,
-                    '1 project-owned process(es) STILL RUNNING')
+        for key in self.sanctioned_rows():
+            with self.subTest(row=key):
+                self.expect(self.sanctioned_case(key, child=True), 1,
+                            '1 project-owned process(es) STILL RUNNING')
+
+    def test_only_the_harness_fsmonitor_daemon_is_exempt(self):
+        # The director's 2026-12-22 row names Claude Code's exact flags: git's own daemon, or one with other flags, counts.
+        for command in ('git fsmonitor--daemon run', 'git --literal-pathspecs -c core.fsmonitor= fsmonitor--daemon run'):
+            with self.subTest(command=command):
+                self.expect(self.sanctioned_case(command), 1, '1 project-owned process(es) STILL RUNNING')
 
     def test_help_includes_usage_and_failure_contract(self):
         result = self.expect(base_case(), 0, 'Usage:', ('--help',))

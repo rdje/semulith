@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-AC-0110 (leaf ARTIFACT-CLEANUP.54) — the harness's own file watcher is exempt from the handoff census
+
+Claude Code 2.1.355 starts a `git fsmonitor--daemon` for each session's repository, which holds the checkout's directory open, so the handoff census could never read `handoff: OK` and the overdue cleanup could not run. On the director's ruling of 2026-12-22 the daemon is one row of `doctrine/sanctioned_processes.tsv`, matched on its exact flags; any other fsmonitor daemon still counts, which a new probe arm holds. Evidence: `target/artifact-cleanup/AC0110`.
+
 ## SEMULITH-P4-0444 (leaf P4-SYSTEM.23 slice f2) — rv64i's portability measured again, and the CSR-set leaf closes
 
 rv64i's four portability legs ran again on the grown engine (1 h 42 min): native arm64 and x86-64 under Rosetta with a byte-identical manifest over the 49 guests, Miri and big-endian powerpc64, all green. Its gate rows cover the grown engine again and its report reads `G-PORTABILITY` green. `P4-SYSTEM.23` closes: the CSR set is the pinned minimum of 38 under contract v5, the 42 cases credited again, and every recorded run the change lapsed measured again, the hosted matrix aside, which needs a push.

@@ -42,7 +42,7 @@ cleanup happened and what it removed.
 - ID: `ARTIFACT-CLEANUP`
   Status: `active`
   Goal: bounded, evidenced artifact cleanup on a ~24 h cadence
-  Children: `ARTIFACT-CLEANUP.1`, `ARTIFACT-CLEANUP.2`, `ARTIFACT-CLEANUP.3`, `ARTIFACT-CLEANUP.4`, `ARTIFACT-CLEANUP.5`, `ARTIFACT-CLEANUP.6`, `ARTIFACT-CLEANUP.7`, `ARTIFACT-CLEANUP.8`, `ARTIFACT-CLEANUP.9`, `ARTIFACT-CLEANUP.10`, `ARTIFACT-CLEANUP.11`, `ARTIFACT-CLEANUP.12`, `ARTIFACT-CLEANUP.13`, `ARTIFACT-CLEANUP.14`, `ARTIFACT-CLEANUP.15`, `ARTIFACT-CLEANUP.16`, `ARTIFACT-CLEANUP.17`, `ARTIFACT-CLEANUP.18`, `ARTIFACT-CLEANUP.19`, `ARTIFACT-CLEANUP.20`, `ARTIFACT-CLEANUP.21`, `ARTIFACT-CLEANUP.22`, `ARTIFACT-CLEANUP.23`, `ARTIFACT-CLEANUP.24`, `ARTIFACT-CLEANUP.25`, `ARTIFACT-CLEANUP.26`, `ARTIFACT-CLEANUP.27`, `ARTIFACT-CLEANUP.28`, `ARTIFACT-CLEANUP.29`, `ARTIFACT-CLEANUP.30`, `ARTIFACT-CLEANUP.31`, `ARTIFACT-CLEANUP.32`, `ARTIFACT-CLEANUP.33`, `ARTIFACT-CLEANUP.34`, `ARTIFACT-CLEANUP.35`, `ARTIFACT-CLEANUP.36`, `ARTIFACT-CLEANUP.37`, `ARTIFACT-CLEANUP.38`, `ARTIFACT-CLEANUP.39`, `ARTIFACT-CLEANUP.40`, `ARTIFACT-CLEANUP.41`, `ARTIFACT-CLEANUP.42`, `ARTIFACT-CLEANUP.43`, `ARTIFACT-CLEANUP.44`, `ARTIFACT-CLEANUP.45`, `ARTIFACT-CLEANUP.46`, `ARTIFACT-CLEANUP.47`, `ARTIFACT-CLEANUP.48`, `ARTIFACT-CLEANUP.49`, `ARTIFACT-CLEANUP.50`, `ARTIFACT-CLEANUP.51`, `ARTIFACT-CLEANUP.52`, `ARTIFACT-CLEANUP.53`
+  Children: `ARTIFACT-CLEANUP.1`, `ARTIFACT-CLEANUP.2`, `ARTIFACT-CLEANUP.3`, `ARTIFACT-CLEANUP.4`, `ARTIFACT-CLEANUP.5`, `ARTIFACT-CLEANUP.6`, `ARTIFACT-CLEANUP.7`, `ARTIFACT-CLEANUP.8`, `ARTIFACT-CLEANUP.9`, `ARTIFACT-CLEANUP.10`, `ARTIFACT-CLEANUP.11`, `ARTIFACT-CLEANUP.12`, `ARTIFACT-CLEANUP.13`, `ARTIFACT-CLEANUP.14`, `ARTIFACT-CLEANUP.15`, `ARTIFACT-CLEANUP.16`, `ARTIFACT-CLEANUP.17`, `ARTIFACT-CLEANUP.18`, `ARTIFACT-CLEANUP.19`, `ARTIFACT-CLEANUP.20`, `ARTIFACT-CLEANUP.21`, `ARTIFACT-CLEANUP.22`, `ARTIFACT-CLEANUP.23`, `ARTIFACT-CLEANUP.24`, `ARTIFACT-CLEANUP.25`, `ARTIFACT-CLEANUP.26`, `ARTIFACT-CLEANUP.27`, `ARTIFACT-CLEANUP.28`, `ARTIFACT-CLEANUP.29`, `ARTIFACT-CLEANUP.30`, `ARTIFACT-CLEANUP.31`, `ARTIFACT-CLEANUP.32`, `ARTIFACT-CLEANUP.33`, `ARTIFACT-CLEANUP.34`, `ARTIFACT-CLEANUP.35`, `ARTIFACT-CLEANUP.36`, `ARTIFACT-CLEANUP.37`, `ARTIFACT-CLEANUP.38`, `ARTIFACT-CLEANUP.39`, `ARTIFACT-CLEANUP.40`, `ARTIFACT-CLEANUP.41`, `ARTIFACT-CLEANUP.42`, `ARTIFACT-CLEANUP.43`, `ARTIFACT-CLEANUP.44`, `ARTIFACT-CLEANUP.45`, `ARTIFACT-CLEANUP.46`, `ARTIFACT-CLEANUP.47`, `ARTIFACT-CLEANUP.48`, `ARTIFACT-CLEANUP.49`, `ARTIFACT-CLEANUP.50`, `ARTIFACT-CLEANUP.51`, `ARTIFACT-CLEANUP.52`, `ARTIFACT-CLEANUP.53`, `ARTIFACT-CLEANUP.54`
 
 - ID: `ARTIFACT-CLEANUP.1` — **the first cleanup, the record, and the registry row**
   Status: `done`
@@ -1199,6 +1199,21 @@ Next P4-SYSTEM.14 a7/0198, canonical reference rows and their generated conseque
   four acts with the log inside it; overwrite the record from the receipt;
   sync and normal COMMIT. Re-census the unrecorded population against AC0109, and census the scratch repositories under `target/` beside it (`git --no-optional-locks`).
 
+- ID: `ARTIFACT-CLEANUP.54` — **the harness's own file watcher, sanctioned by ruling**
+  Status: `done` (`2026-12-22`, `SEMULITH-AC-0110`)
+  Defect: since Claude Code 2.1.355 each session starts its own `git fsmonitor--daemon run` for the repository, which holds
+  the checkout's directory open for change events, so `check_no_background_jobs.sh` could not print `handoff: OK` while any
+  session ran. **Reproduce:** start a session, run the check: rc=1, naming the daemon. **Impact:** the cleanup act, whose
+  fresh census must pass, could not run (`.53`, 12 days overdue), and no handoff could be confirmed.
+  Goal: the director's ruling (`2026-12-22`, "go ahead", on the proposal) encoded as one row of
+  `doctrine/sanctioned_processes.tsv`, matched on the daemon's exact harness flags, so any other fsmonitor daemon counts.
+  Record (evidence `target/artifact-cleanup/AC0110`): the daemon is a child of the session's `claude` process, its output
+  goes to `/dev/null`, and `lsof` shows directory handles only, no file of the tree open for writing. All 12 such
+  processes on the host carry the same flags, which the row names. The check's detection does not change. In
+  `probe_handoff_census.py` the exemption arms now run over every sanctioned row, where they read only the first, and a new
+  arm holds git's own daemon, and one with other flags, to be counted. promotion: declined (the registry's header states
+  the propose-and-rule discipline).
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
@@ -1244,6 +1259,19 @@ Completed checklists/logs: [exact ledger](../artifact-cleanup-history/ledger-41c
 The [whole predecessor](../artifact-cleanup-history/predecessor-2f81f5afcadd1651711cbbda24ed4fcc9b4f76e12941b8d55eee7febf877d898.md) and
 [retention contract](../artifact-cleanup-history/README.md) remain directly readable.
 <!-- /ARTIFACT-CLEANUP-LEDGER -->
+
+## Acceptance Checklist (leaf ARTIFACT-CLEANUP.54)
+
+- [x] **REPRODUCE / ISSUE** — `bash scripts/check_no_background_jobs.sh` rc=1, `handoff: 1 project-owned process(es) STILL
+  RUNNING`, naming `git … fsmonitor--daemon run` (`target/artifact-cleanup/AC0110/before.txt`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `ps -o ppid=` walks from the daemon to the session's own `claude` process; `lsof -p` shows
+  the checkout held as a directory (`5r DIR`), which the census counts as project work: `check_no_background_jobs.sh` rc=1.
+- [x] **FIX** — one row in `doctrine/sanctioned_processes.tsv` on the director's word, matched on the exact harness flags; the
+  probe's exemption arms cover every row, and one arm holds every other fsmonitor daemon to be counted.
+- [x] **ADDRESSED (verified)** — the same command with the same daemon alive rc=0, `handoff: OK` (`after.txt`).
+- [x] **NO REGRESSION** — `HANDOFF-CENSUS: 27 tests / 0 failures / 0 errors`, plain and `-O`, rc=0; each of the four mutations
+  rc=1; a row cut to `fsmonitor--daemon run` alone fails the new arm (`1 test, 2 failing subtests`, `probe-broad.out`).
+- [x] **LOCKSTEP** — tree, MEMORY, CHANGELOG; no book page describes the registry's rows.
 
 ## Acceptance Checklist (leaf ARTIFACT-CLEANUP.43)
 
@@ -1306,6 +1334,7 @@ The [whole predecessor](../artifact-cleanup-history/predecessor-2f81f5afcadd1651
 
 ## Changelog
 
+- `2026-12-22` UTC: .54 done (`SEMULITH-AC-0110`): Claude Code's own fsmonitor daemon is exempt from the handoff census on the director's ruling, matched on its exact flags.
 - `2026-12-09` UTC: .52 done (`SEMULITH-AC-0109`): the orphan act and the four acts, 25.5 h after the last run (it waited for a host slot). No orphan directory; 6 approved files removed; 217 unrecorded kept, the day's Cargo sessions; the scratch repositories are the 4 known keepers.
 - `2026-12-08` UTC: .51 done (`SEMULITH-AC-0108`): the orphan act and the four acts, 34 h after the last run (it waited for a host slot). No orphan directory; 6 approved files removed; 160 unrecorded kept, the day's Cargo sessions; the scratch repositories are the 4 known keepers and `P4-SYSTEM.23`'s rehearsal clone.
 - `2026-12-07` UTC: .50 done (`SEMULITH-AC-0107`): the orphan act and the four acts, 118 h after the last run (a session suspension). 5 orphan directories removed (419,772,965 B: superseded `xtask` sessions) and 6 approved files; the scratch repositories are the 4 known keepers.
