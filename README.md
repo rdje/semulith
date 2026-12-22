@@ -11,8 +11,8 @@ execute and validate them against.
 
 > **Claim scope.** No conformance result is claimed. One processor profile, `rv64gc-lab-v0`,
 > was accepted by its own gate within declared limits at `88a438c7` (version 1, since
-> qualified; version 2 is open) and `194437d6` (version 0) on the host holding its captures;
-> a clone checks their outcome records. The other units are experimental. `schemas/` and `examples/` are data-contract starters whose evidence records
+> qualified) and `194437d6` (version 0) on the host holding its captures;
+> a clone checks their outcome records. Version 2 and the other units are experimental. `schemas/` and `examples/` are data-contract starters whose evidence records
 > are deliberately `planned`. *Semulith* is a proposed name.
 > See [`LIVE_STATUS.md`](LIVE_STATUS.md) for what is actually built.
 

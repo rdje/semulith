@@ -1145,13 +1145,15 @@ def build_cpusystem(profile: str, d: Path | None = None, tracked: set[str] | Non
         decisions.append((label, why))
     if decisions:
         found[("G-RELEASE", "decision")] = decisions
+    # `experimental` records what a version is and closes no gate: §7 asks for an accepted artifact, and a missing native host
+    # keeps a profile experimental. With nine axes green it read `passed` until P4-SYSTEM.22 slice h.
     decided = outcome is not None
-    axes["G-RELEASE"] = ((f"the release decision reads `{outcome}`" if decided else
+    axes["G-RELEASE"] = ((f"the release decision reads `{outcome}`" + ("" if outcome == "accepted" else ", which closes no gate") if decided else
                           "a declared release decision does not stand" if decisions else "no release decision recorded")
                          + "; this report is generated from tracked inputs and gated for sync (GATE-REPORT); "
                          + ("every other axis green" if others_green else "other axes open")
                          + (declared_open("G-RELEASE") if "G-RELEASE" in opens else ""),
-                         decided and others_green and "G-RELEASE" not in opens)
+                         outcome == "accepted" and others_green and "G-RELEASE" not in opens)
 
     verdict, incomplete = _gs_verdict(axes)
     unowned = [a for a in incomplete if a not in opens]
@@ -1968,6 +1970,9 @@ def _selftest() -> int:
                 '(evidence (axis G-RELEASE) (kind decision) (test (file "crates/semulith-verify/src/run_rv64gc/tests.rs") '
                 '(fn "every_guest_matches_its_expectations")) (statement "s"))\n(limit (statement "one hart"))')}),
                 "**no** — a release decision is a record", "**Verdict: `incomplete`.**"))
+        arm("RED an experimental decision over nine green axes stands and closes no gate",
+            lambda: has(decided("experimental-green", release(outcome="experimental")), stands,
+                        "the release decision reads `experimental`, which closes no gate", "**Verdict: `incomplete`.** Open axes (1 of 10): `G-RELEASE`."))
         arm("GREEN an experimental decision stands over an open axis, and the verdict stays incomplete",
             lambda: has(decided("experimental", release(outcome="experimental"), before=no_directed, limit=False),
                         stands, "the release decision reads `experimental`", "**Verdict: `incomplete`.**"))
@@ -2159,7 +2164,7 @@ def _selftest() -> int:
         shutil.rmtree(tmp, ignore_errors=True)
     for m in missed:
         print(f"gate_report --self-test MISS: {m}", file=sys.stderr)
-    want = 60
+    want = 61
     if ran != want:
         print(f"gate_report --self-test HARNESS: {ran} arm(s) ran, {want} declared", file=sys.stderr)
     print(f"gate_report --self-test: {passed} pass / {len(missed) + (ran != want)} fail")

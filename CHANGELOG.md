@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0448 (leaf P4-SYSTEM.22 slice h) — version 2 of rv64gc-lab-v0 is experimental, and `experimental` closes no gate
+
+Version 2 has its release decision: experimental, pinned to its dossier. Nine of ten axes are green. The tenth waits for a native x86-64 host to run the engine that `P4-SYSTEM.23` grew, which takes a push (`P4-SYSTEM.25`). Recording it showed that the gate report read `passed` for an experimental decision whenever the other axes were green. It now reads `incomplete`, and only an accepted version closes `CPU-SYSTEM`.
+
 ## SEMULITH-P4-0447 (leaf P4-SYSTEM.22 slice g) — the gate report judges every arch-test suite at the pin
 
 A unit's external campaign used to be held to the suites its own row named, which is how the five `Zmmul` files were missed. The report now reads a tracked inventory of all 83 RV64 suites at the pinned commit and judges each test file's stated requirements against the unit's facts. A suite that applies and is not required, or not run in full, opens the axis by name. Both processors' rows hold: 391 files for rv64gc, 51 for rv64i.

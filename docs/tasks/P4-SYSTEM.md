@@ -461,7 +461,7 @@ This gate authorises the planned next engineering stage: board implementation.
   Slice b (`2026-11-15`, `SEMULITH-P4-0424`): the external row states `requires` and `excludes`, and the report holds an ACT4 record to every `requires`; rv64gc's row requires eleven suites and reads `the record holds no tests/rv64i/Zcd`; rv64i's requires I and verifies. The acceptance is met: a record of fewer suites is not evidence.
 
 - ID: `P4-SYSTEM.22` — **version 2: every applicable arch-test suite run, and its own release decision**
-  Status: `active` (opened `2026-11-15` by `.21`'s brief, `SEMULITH-P4-0422`; `decision_the-applicable-arch-test-suites.md`; brief `2026-11-16`, `SEMULITH-P4-0427`)
+  Status: `done` (`2026-12-22`, `SEMULITH-P4-0427` to `0435` and `0445` to `0448`; opened `2026-11-15` by `.21`'s brief, `SEMULITH-P4-0422`; `decision_the-applicable-arch-test-suites.md`)
   Goal: the external campaign runs every suite of its pinned arch-test commit that applies to the composition. That means Zcd (4 files), Zicsr (6), Zicntr (2) and Zifencei (1), which the profile decodes and the campaign never ran, and those of the 179 privileged files (`ExceptionsSv` and its variants, `Sv`, `SvSm`, `Svade`, `Svbare`, `SvbareSm`) that apply. Every other suite is excluded with its reason. Then the campaign is recorded again, and version 2 gets its release decision.
   Acceptance: the CPU-SYSTEM report holds the record to the declared suites (`.21` b) and reads `passed` under version 2's decision, or names what stands open.
   Order: after `.21` a and b. The fetch slice extends the ACT4 clone under `decision_dependency-clones-are-project-data.md` and disables push on it, with a control. Each slice measures the DUT pieces its suites need first: `act4/rvtest_config.h` leaves the Zicsr and Zicntr machinery undeclared on purpose, and the Misalign suites showed that a suite can need the framework's trap handler.
@@ -477,6 +477,7 @@ This gate authorises the planned next engineering stage: board implementation.
   Slice f3 (`2026-12-22`, `SEMULITH-P4-0445`): the framework's description of the device is generated. `scripts/gen_act4_config.py` gives each configuration macro one rule over a tracked fact, `make sources` writes `act4/rvtest_config.h` for both units, and the hand-written headers leave the tree. Every test now boots through the framework's own M-mode setup and, unless it asks for another mode, runs in U-mode. All 331 unprivileged files pass three-way and are recorded. Found for f4: the matched Sail override denies `satp`'s Bare mode, which the profile declares.
   Slice f4 (`2026-12-22`, `SEMULITH-P4-0446`): the 55 privileged files that apply run three-way and are recorded with the 331 and the 5 `Zmmul` files, which M implies and no list had named: 391 in all. The gate row requires the 12 suites: `G-REGRESSION` closes. Sail runs them with `Svbare` declared. In 6 files spike reports a misaligned atomic by the other cause the architecture allows; the runner reads exactly that word as Sail's, and the record names each file and count.
   Slice g (`2026-12-22`, `SEMULITH-P4-0447`): the report judges every suite at the pin, named by the row or not. `materials/act4-suites.sexp` lists the 83 suites and what each file's header asks for, and a row must require each suite with an applicable file and run exactly those files. rv64gc owes 391 of 1,098, rv64i 51; both hold.
+  Slice h (`2026-12-22`, `SEMULITH-P4-0448`): version 2 is recorded as `experimental` (`decision_release-rv64gc-lab-v0-version-2.md`), and the report names what stands open: no native x86-64 host has run this engine, and `.25` owns that run. An `experimental` decision over nine green axes used to read `passed`; it closes no gate now.
 
 - ID: `P4-SYSTEM.23` — **the CSR set the pinned architecture requires**
   Status: `done` (`2026-12-10`, `SEMULITH-P4-0436` to `0444`; opened `2026-11-16` by `.22`'s f brief, `SEMULITH-P4-0433`;
@@ -567,11 +568,18 @@ This gate authorises the planned next engineering stage: board implementation.
   Goal: at the next contract window, which captures every credited case again anyway, correct the base override, drop the privileged suites' overlay, and hold the override's extensions to the unit's facts with a check.
   Acceptance: the 55 privileged files pass with no overlay, the credits re-issued, and an override that contradicts `state.sexp` refused by name.
 
+- ID: `P4-SYSTEM.25` — **version 2 accepted, once a native x86-64 host has run its engine**
+  Status: `pending` (opened `2026-12-22` by `.22` h, `SEMULITH-P4-0448`)
+  Defect: the hosted run on record, 43659032609, measured version 1's engine, so `hosted-matrix.sexp` reads `the record covers another crates/semulith-core/src`, and `docs/EVIDENCE_AND_GATES.md` §7 makes a native x86-64 host mandatory.
+  Goal: after the next push, record the hosted matrix over the live engine (`decision_hosted-run-is-a-record.md`), restate the limit in `gate.sexp`, and record version 2 as `accepted` over the dossier's digest.
+  Acceptance: the CPU-SYSTEM report reads `passed` under version 2's decision. A push below the 300-commit cadence is the director's to approve.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P4-SYSTEM.22` | `active` | version 2. Brief, a and b done 2026-11-16 (`SEMULITH-P4-0427` to `0429`): 55 privileged files apply by header, and the clone holds its 26 suites. Slices c to e done (`SEMULITH-P4-0430` to `0432`): Zcd, Zifencei, Zicsr and Zicntr pass three-way. f brief done (`SEMULITH-P4-0433`): the privileged boot hides a trap, and f splits into f1 to f4. f1 done (`SEMULITH-P4-0434`): the runner and the report read privileged files, and `--all` runs only what applies. f2 done (`SEMULITH-P4-0435`): every trap, absorbed ones included, is compared with Sail's. `.23` done 2026-12-10. f3 done 2026-12-22 (`SEMULITH-P4-0445`): the configuration is generated from the unit's facts, and all 331 unprivileged files are recorded under it. f4 done 2026-12-22 (`SEMULITH-P4-0446`): the 55 privileged files and 5 `Zmmul` files are recorded too, 391 in all, and `G-REGRESSION` closes. g done 2026-12-22 (`SEMULITH-P4-0447`): the report judges all 83 suites at the pin. h next |
+| 1 | `P4-SYSTEM.25` | `pending` | version 2's acceptance: the native x86-64 run of its engine, after the next push |
+| 2 | `P4-SYSTEM.24` | `pending` | the matched Sail override's `Svbare`, at the next contract window |
 
 ## Decisions
 
@@ -669,16 +677,18 @@ Existing byte/property/collection APIs do not qualify experiments. Source0192–
 
 [Record](archive/P4-SYSTEM-31.md#a45-1).
 
+### .22 h / SEMULITH-P4-0448: version 2 is experimental, and `experimental` closes no gate (completed; the leaf closes)
+
+Feature 5 of 5 after XTASK-0109 (evidence `target/p4-system-22/g`). **Measured first:** a control over nine green axes and an
+`experimental` decision read `passed`, though §7 asks for an accepted artifact and says a profile with no native host "remains
+experimental". `G-RELEASE` is green only under `accepted` now, and the row says why. **The decision:** version 2 is `experimental`,
+pinned to its dossier; nine axes are green, and `G-RELEASE` stays open, owned by `.25`, because no native x86-64 host has run
+the grown engine. **A stale limit:** `gate.sexp` still said the hosted run matched this dossier's engine, untrue since `.23` b1.
+**Room:** the closed `.22` g record and rows move verbatim to `archive/P4-SYSTEM-53.md`.
+
 ### .22 g / SEMULITH-P4-0447: the report judges every suite at the pin, not the ones a row names (completed)
 
-Feature 4 of 5 after XTASK-0109 (evidence `target/p4-system-22/g`). **Root cause of the `Zmmul` miss:** the row was held to the
-suites it named, and the probe read the clone's sparse paths, so both only ever saw suites someone had already chosen.
-**Now** the probe reads all 1,098 test files at the pin from the clone's objects (`fetch_act4.sh` fetches the 17 suites it did not
-hold, without checking them out) and writes `materials/act4-suites.sexp`: 83 suites, 151 distinct headers, 14,584 B. The
-report judges each against the unit's facts, offline. **Damaged on purpose, each refused by name:** `Zmmul` left out, `Zmmul`
-excluded with a reason, a sixth file at the pin, a suite that does not apply required, another pin, and a composed `B`,
-whose implied names nobody has reviewed. The PMP suites needed four new params: with no PMP entry none applies.
-**Room:** the closed `.22` f4 record and rows move verbatim to `archive/P4-SYSTEM-52.md`; `materials/` may hold 16 files.
+[Record](archive/P4-SYSTEM-53.md#22-g).
 
 ### .22 f4 / SEMULITH-P4-0446: the 55 privileged files run three-way, and the external campaign holds every applicable file (completed)
 
@@ -1500,9 +1510,10 @@ Rows .23 b1: [retained verbatim](archive/P4-SYSTEM-46.md#acceptance-rows-23-b1).
 Rows .23 b3: [retained verbatim](archive/P4-SYSTEM-47.md#acceptance-rows-23-b3).
 Rows .23 c: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-c).
 Rows .23 d: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-d).
-- [x] `.22` g **ROOT CAUSE** — before, `gate_report.py --gate GS --stdout` over a row without `tests/rv64i/Zmmul` read `| yes |`, `59 pass / 0 fail`, though its 5 files apply: `_suites_why` compared the record with the row's own `requires`, and the probe read the clone's sparse paths, `total 535 391 144` of 1,098.
-- [x] `.22` g **ADDRESSED** — `gate_report --self-test: 60 pass / 0 fail`; the same row reads `**no** — 5 file(s) of tests/rv64i/Zmmul apply to the unit by their headers, and the row does not require it`; `materials/act4-suites.sexp lists 83 suites, 1098 files, 151 distinct headers`; both units' real rows read `| yes |`.
-- [x] `.22` g **NO REGRESSION** — `probe_act4_applicability --self-test: 30 pass / 0 fail`, `run_act4_campaign --self-test: 33 pass / 0 fail`; `--list` names the same 391 files the record holds.
+- [x] `.22` h **ROOT CAUSE** — before, the control read `**Verdict: `passed`.**` with `the release decision reads `experimental``: `gate_report.py` turned `G-RELEASE` green for any decision that stood, `60 pass / 0 fail` without an arm for it.
+- [x] `.22` h **ADDRESSED** — `gate_report --self-test: 61 pass / 0 fail`; GS reads `**Verdict: `incomplete`.** Open axes (1 of 10): `G-RELEASE``, `the release decision reads `experimental`, which closes no gate`, the version-2 row `| yes |`.
+- [x] `.22` h **NO REGRESSION** — an `accepted` decision over the same axes still reads `passed` (the GREEN arm, `61 pass / 0 fail`), and versions 0 and 1 were `accepted`.
+Rows .22 g: [retained verbatim](archive/P4-SYSTEM-53.md#acceptance-rows-22-g).
 Rows .22 f4: [retained verbatim](archive/P4-SYSTEM-52.md#acceptance-rows-22-f4).
 Rows .22 f3: [retained verbatim](archive/P4-SYSTEM-51.md#acceptance-rows-22-f3).
 Rows .23 f2: [retained verbatim](archive/P4-SYSTEM-50.md#acceptance-rows-23-f2).
