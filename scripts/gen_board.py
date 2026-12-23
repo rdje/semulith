@@ -56,6 +56,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_sexp_schema as K                      # noqa: E402
 import compose_units as C                          # noqa: E402
 import sexp as S                                   # noqa: E402
+import unit_documents as U                         # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 BOARD_SCHEMA = REPO / "schema" / "board.sexp"
@@ -393,7 +394,7 @@ def derive(board_dir: Path, scratch: Path) -> dict[str, bytes]:
 def run(board_dirs: list[Path], out_dir: Path | None, check: bool) -> int:
     drift: list[str] = []
     for board_dir in board_dirs:
-        dest = out_dir if out_dir is not None else board_dir
+        dest = out_dir if out_dir is not None else U.home(board_dir)
         (REPO / "target").mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=REPO / "target") as tmp:
             derived = derive(board_dir, Path(tmp))
@@ -428,7 +429,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--board-dir", type=Path,
                     help="one board directory (default: every profiles/*/board.sexp)")
     ap.add_argument("--out-dir", type=Path,
-                    help="artifact destination (default: the board dir itself)")
+                    help="artifact destination (default: generated/profiles/<board>, or the board dir itself outside "
+                         "profiles/)")
     args = ap.parse_args(argv[1:])
 
     if args.board_dir is not None:

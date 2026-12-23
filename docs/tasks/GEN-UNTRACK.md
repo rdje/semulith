@@ -922,7 +922,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   `probe_matched_gpr_case.py` 11 tests, 0 failures each (`target/p4-system-23/e/fresh-*.out`).
 
 - ID: `GEN-UNTRACK.14` — **generated files live in one ignored `generated/` directory, not beside the sources**
-  Status: `active` (slice a done, `SEMULITH-GU-0067`; next b, the board's files)
+  Status: `active` (slices a and b done, `SEMULITH-GU-0067` and `0068`; next c, guest expectations, effect and walk logs, bench wasm)
   Goal: the director's ruling of `2026-12-22`: a file the repository can regenerate sits in one directory Git ignores. Each
   class moves with its generator, readers and ignore rules in one commit, and nothing a credit, a release decision or a
   recorded run rests on lapses for it.
@@ -953,12 +953,21 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   the capture collector's clean-up of a finished child (`refused-selftest.log`). The four probes that run the collector now
   ask again for up to 5 s; the collector itself is pinned and waits for `P4-SYSTEM.24`'s window
   (`decision_capture-guard-measured-at-load.md`). Corrected by `XTASK.26`: seven probes run it, three of them in a child.
+  Slice b (`2026-12-23`, `SEMULITH-GU-0068`; evidence target/gen-untrack/gu0068): the board's eight files are written to
+  `generated/profiles/netboard-lab-v0/`. **The risk was silence, not failure:** DOSSIER-SCHEMA, FACT-OWNERSHIP, CITATION-QUOTES and
+  the citation checker walk `profiles/*/`, and a file that left would no longer be judged while each check still passed. The new
+  `unit_documents.py` finds a unit's document in either place and refuses one that is in both; the generators write to its
+  `home`, and a frozen or scratch board keeps its files beside its definition, as the self-tests need. **Proof:** five checks and
+  RECORD-SCHEMA print the same counts before and after, and seven damages to the moved files are each refused by name
+  (`damage.txt`). The old places stay ignored, and BOARD-GEN names a copy still lying there: `make sources` never deletes one.
+  DOSSIER-SCHEMA now follows the links of the units' Markdown documents. 19 led nowhere before `SEMULITH-P5-0026`; the nine left are
+  in two documents under `rv64gc-lab-v0`'s pinned digest, counted exactly in `OWNED_DEAD_LINKS`, and `P4-SYSTEM.25` b repairs them.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.14` | `active` | the director's ruling of 2026-12-22; a done (the knowledge map); b, the board's eight files, brief first |
+| 1 | `GEN-UNTRACK.14` | `active` | the director's ruling of 2026-12-22; a done (the knowledge map); b done (the board's eight files); next c, guest expectations, effect and walk logs, bench wasm |
 | 2 | `GEN-UNTRACK.13` | `active` | parked behind product work; brief done (`SEMULITH-GU-0063`); a, `make regenerate` verified on a fresh clone; b, the empty repair ledger retired |
 
 ## Decisions
@@ -982,6 +991,21 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.14 slice b)
+
+- [x] **REPRODUCE / ISSUE** — `python3 -B scripts/regenerate_sources.py --list` named eight files in `profiles/netboard-lab-v0/`, beside
+  `board.sexp`; `git check-ignore` answers for each of the eight, so none was tracked.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `gen_board.py` and `gen_platform.py` took the board's own directory as their destination, and
+  `regenerate_sources.py` installed there; with the old copies left in place `BOARD-GEN: FAIL — a unit's generated document is in two places`.
+- [x] **FIX** — `scripts/unit_documents.py` and its callers; `orphaned_boards` and `stale_generated_copies` in xtask's harness; the globs of
+  DOSSIER-SCHEMA and FACT-OWNERSHIP; twelve registry rows; the two book includes and four dossier links.
+- [x] **ADDRESSED (verified)** — `BOARD-GEN: ok (1 board(s)`, `PLATFORM-GEN: ok (1 board(s)`; `BOARD-GEN --self-test: 17 pass / 0 fail` and
+  `DOSSIER-SCHEMA --self-test: 52 pass / 0 fail`, four of these controls new.
+- [x] **NO REGRESSION** — `BOARD-VERDICT`, `BOARD-GEN`, `PLATFORM-GEN`, `FACT-OWNERSHIP: ok (74 fact kind(s)`, DOSSIER-SCHEMA and
+  `RECORD-SCHEMA: ok (46 record file(s)` print the same counts before and after the move; 7 of 7 damages are caught.
+- [x] **LOCKSTEP** — the book (`generated-artifacts.md`, the P5 chapter), the board's own book, `docs/toolbox/composition.md`,
+  `docs/TASK_TREE.md`, `LIVE_STATUS.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.14 slice a)
 
@@ -1098,6 +1122,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-23`: GEN-UNTRACK.14 slice b done — the board's eight generated files live in `generated/profiles/`; every check that walks the units looks there too, and the units' links are followed.
 - `2026-12-23`: GEN-UNTRACK.14 opened, slice a done — one ignored `generated/` directory (the director, 2026-12-22): the brief costs each class's move, and the knowledge map is the first there; `.11`'s open question answered: old copies published once, no history rewritten
 - `2026-12-07`: GEN-UNTRACK.13 brief — six regeneration steps, written twice and chained by no target; the empty ledger read by GENERATED-UNTRACKED alone; a, `make regenerate` on a fresh clone; b, the ledger retired
 - `2026-12-07`: GEN-UNTRACK.11 done — the pre-push boundary inspects the range it would publish (`push_range_inspect.py`) and refuses generated blobs unless the director accepts the record by digest; today's range carries 104 (601,767 B), an open question for the director; `.13` added for the tree's own acceptance

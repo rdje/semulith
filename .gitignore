@@ -72,7 +72,8 @@ __pycache__/
 /crates/semulith-verify/src/guests.rs
 /crates/semulith-verify/src/guests_rv64gc.rs
 /crates/semulith-verify/src/m_vectors/vectors.txt
-# Board and platform outputs (GEN-UNTRACK.6)
+# Board and platform outputs (GEN-UNTRACK.6). They live in generated/profiles/ since GEN-UNTRACK.14 b; the old places stay
+# ignored, so a stale copy cannot be added, and BOARD-GEN names one that is still there.
 /profiles/netboard-lab-v0/composition.sexp
 /profiles/netboard-lab-v0/requirements.sexp
 /profiles/netboard-lab-v0/contract-obligations.sexp

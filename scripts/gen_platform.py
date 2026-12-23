@@ -67,6 +67,7 @@ import gate_report as G                          # noqa: E402
 import gen_board as B                            # noqa: E402
 import records_sexp as R                         # noqa: E402
 import sexp as S                                 # noqa: E402
+import unit_documents as U                       # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 PLATFORM_SCHEMA = REPO / "schema" / "platform.sexp"
@@ -153,7 +154,7 @@ def check_pin(board: dict, unit_dir: Path) -> None:
 
 def read_obligation_params(board: dict) -> dict[str, dict]:
     """The composed obligations' parameters for the platform-level facts."""
-    path = board["dir"] / "contract-obligations.sexp"
+    path = U.home(board["dir"]) / "contract-obligations.sexp"
     if not path.is_file():
         raise GenError(f"{path}: the composed obligations are missing — run "
                        f"python3 scripts/gen_board.py first (BOARD-GEN owns them)")
@@ -329,7 +330,7 @@ def render_platform(board: dict, prof: dict, params: dict[str, dict],
     multi = "_".join(e.lower() for e in exts if len(e) > 1)
     isa = prof["base"].lower() + single + ("_" + multi if multi else "")
     out = [_fingerprint([board["dir"] / "board.sexp", prof_path,
-                         board["dir"] / "contract-obligations.sexp"])]
+                         U.home(board["dir"]) / "contract-obligations.sexp"])]
     out.append(
         f'(platform\n  (id "{board["id"]}") (version "{board["version"]}") '
         f'(export-version "{EXPORT_VERSION}") (status {board["status"]})')
@@ -460,7 +461,7 @@ def derive(board_dir: Path, scratch: Path) -> bytes:
 def run(board_dirs: list[Path], out_dir: Path | None, check: bool) -> int:
     drift: list[str] = []
     for board_dir in board_dirs:
-        dest = out_dir if out_dir is not None else board_dir
+        dest = out_dir if out_dir is not None else U.home(board_dir)
         (REPO / "target").mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=REPO / "target") as tmp:
             content = derive(board_dir, Path(tmp))
@@ -493,7 +494,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--board-dir", type=Path,
                     help="one board directory (default: every profiles/*/board.sexp)")
     ap.add_argument("--out-dir", type=Path,
-                    help="manifest destination (default: the board dir itself)")
+                    help="manifest destination (default: generated/profiles/<board>, or the board dir itself outside "
+                         "profiles/)")
     args = ap.parse_args(argv[1:])
 
     # Both directories are taken against the working directory, as gen_board.py takes them: the pin check derives the

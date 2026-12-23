@@ -18,7 +18,7 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
 
-use crate::harness::{combined, locale_sorted, scratch};
+use crate::harness::{combined, locale_sorted, orphaned_boards, scratch, stale_generated_copies};
 
 /// The frozen definition the controls judge: the one `BOARD-VERDICT`'s controls read, so neither reads the real board.
 const FROZEN_BOARD: &str = "scripts/fixtures/board-verdict/board.sexp";
@@ -359,9 +359,10 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         "no board declares itself yet",
     );
     // RED: a generated manifest with no definition beside it is a deleted board, not "no board", and it is named.
-    let _ = fs::create_dir_all(t.join("gone/profiles/a-board"));
+    let _ = fs::create_dir_all(t.join("gone/generated/profiles/a-board"));
+    let _ = fs::create_dir_all(t.join("gone/profiles"));
     let _ = fs::write(
-        t.join("gone/profiles/a-board/composition.sexp"),
+        t.join("gone/generated/profiles/a-board/composition.sexp"),
         "(composition)\n",
     );
     let (rc, out) = judge(repo, &t.join("gone"));
@@ -371,6 +372,19 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         1,
         &out,
         "profiles/a-board/board.sexp: missing",
+    );
+    // RED: a generated file left beside the sources, where it was written before GEN-UNTRACK.14 b, is named.
+    for dir in ["two/profiles/a-board", "two/generated/profiles/a-board"] {
+        let _ = fs::create_dir_all(t.join(dir));
+        let _ = fs::write(t.join(dir).join("map.md"), "a map\n");
+    }
+    let (rc, out) = judge(repo, &t.join("two"));
+    tally.arm(
+        "RED a generated file left beside the sources is refused by name",
+        rc,
+        1,
+        &out,
+        "profiles/a-board/map.md: a stale copy",
     );
     // The three tools a board composes through carry their own controls, which no gate ran before `P5-BOARD.13` c1.
     let (rc, out) = own_tests(repo, "scripts/merge_records.py");
@@ -429,23 +443,32 @@ fn boards(root: &Path) -> Vec<String> {
 /// `profiles/*/composition.sexp` with no `board.sexp` beside it. The manifest is only ever generated from a board, so this is
 /// a board whose definition was deleted, which must not read as "no board declares itself" (ruling 5: `XTASK.13`).
 fn orphaned(root: &Path) -> Vec<String> {
-    let found: Vec<String> = fs::read_dir(root.join("profiles"))
-        .map(|entries| {
-            entries
-                .flatten()
-                .filter(|e| {
-                    e.path().join("composition.sexp").is_file()
-                        && !e.path().join("board.sexp").is_file()
-                })
-                .map(|e| format!("profiles/{}/board.sexp", e.file_name().to_string_lossy()))
-                .collect()
-        })
-        .unwrap_or_default();
-    locale_sorted(found)
+    orphaned_boards(root, "composition.sexp")
+        .into_iter()
+        .map(|unit| format!("{unit}/board.sexp"))
+        .collect()
 }
 
 /// The real run's verdict over the units under `root`, as (status, what it prints); the generator runs from `repo`.
 fn judge(repo: &Path, root: &Path) -> (i32, String) {
+    let stale = stale_generated_copies(root);
+    if !stale.is_empty() {
+        let names: Vec<String> = stale
+            .iter()
+            .map(|path| {
+                format!(
+                    "{path}: a stale copy, generated/{path} is the generated file; delete this one"
+                )
+            })
+            .collect();
+        return (
+            1,
+            format!(
+                "{}\nBOARD-GEN: FAIL — a unit's generated document is in two places.",
+                names.join("\n")
+            ),
+        );
+    }
     let gone = orphaned(root);
     if !gone.is_empty() {
         let names: Vec<String> = gone

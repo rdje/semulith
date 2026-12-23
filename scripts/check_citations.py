@@ -35,6 +35,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sexp as _sexp                                                   # noqa: E402
 import dossier_sexp as _D                                               # noqa: E402
+import unit_documents as _U                                             # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 HEADING = re.compile(r"<h[1-6][^>]*>(.*?)</h[1-6]>", re.S)
@@ -88,6 +89,14 @@ def verified_source(source: dict, work_dir: Path) -> Path:
     return path
 
 
+def source_ledgers(repo: Path) -> list[Path]:
+    """Every unit's sources.sexp, a board's composed one included (scripts/unit_documents.py)."""
+    try:
+        return _U.find(repo, "sources.sexp")
+    except _U.TwoCopies as exc:
+        raise CitationError(str(exc)) from exc
+
+
 def artifacts_available(repo: Path | None = None) -> bool:
     """Presence for named-skip dispatch, never an identity verdict.
 
@@ -95,7 +104,7 @@ def artifacts_available(repo: Path | None = None) -> bool:
     A fetched-only installation must be judged even without a materials cache.
     """
     repo = repo or REPO
-    for sp in sorted((repo / "profiles").glob("*/sources.sexp")):
+    for sp in source_ledgers(repo):
         cfg = _D.load_sources(sp)
         if (any(s.get("http_status") != 0 for s in cfg.get("source", []))
                 and (repo / cfg["work_dir"]).is_dir()):
@@ -233,7 +242,7 @@ def guest_citations(text: str, suffix: str) -> list[tuple[int, str, str]]:
 def guests(repo: Path) -> int:
     """Every guest file's citations, against its own profile's pinned pages: a reader sent to a section the page does not have is sent nowhere."""
     rc, total, profiles = 0, 0, 0
-    for sources in sorted((repo / "profiles").glob("*/sources.sexp")):
+    for sources in source_ledgers(repo):
         directory = sources.parent / "guests"
         if not directory.is_dir():
             continue
@@ -278,7 +287,7 @@ def corpus(repo: Path) -> int:
     # profile's pins would read artifacts (binary manuals, other architectures) the
     # sem corpus never cites.
     pins: dict[str, tuple[Path, dict[str, set[str]]]] = {}
-    for sp in sorted((repo / "profiles").glob("*/sources.sexp")):
+    for sp in source_ledgers(repo):
         cfg = _D.load_sources(sp)
         if not cited_ids & {s["id"] for s in cfg.get("source", [])}:
             continue

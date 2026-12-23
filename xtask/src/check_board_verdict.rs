@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::process::ExitCode;
 
-use crate::harness::{combined, locale_sorted, scratch};
+use crate::harness::{combined, locale_sorted, orphaned_boards, scratch};
 
 /// The controls' frozen copies of the board's four documents (`XTASK.11` slice b, ruling 5,
 /// `decision_doctrine-controls-refuse-and-freeze.md`): copied from `profiles/netboard-lab-v0` on 2026-10-28, never refreshed by a corpus
@@ -268,19 +268,7 @@ fn boards(root: &Path) -> Vec<String> {
 /// `profiles/*` units holding `composition.sexp` (the board generator's manifest, derived from `board.sexp`) but no
 /// `board.sexp`, in the shell glob's order.
 fn orphaned_units(root: &Path) -> Vec<String> {
-    let found: Vec<String> = fs::read_dir(root.join("profiles"))
-        .map(|entries| {
-            entries
-                .flatten()
-                .filter(|e| {
-                    e.path().join("composition.sexp").is_file()
-                        && !e.path().join("board.sexp").is_file()
-                })
-                .map(|e| format!("profiles/{}", e.file_name().to_string_lossy()))
-                .collect()
-        })
-        .unwrap_or_default();
-    locale_sorted(found)
+    orphaned_boards(root, "composition.sexp")
 }
 
 /// `cargo xtask check-board-verdict [--self-test]`: the shell driver's verdict lines and exit statuses.

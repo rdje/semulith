@@ -17,7 +17,7 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
 
-use crate::harness::{combined, locale_sorted, scratch};
+use crate::harness::{combined, locale_sorted, orphaned_boards, scratch};
 
 /// The frozen definition and composed obligations the controls judge: the ones `BOARD-VERDICT`'s controls read.
 const FROZEN_BOARD: &str = "scripts/fixtures/board-verdict";
@@ -724,9 +724,10 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         "no board declares itself yet",
     );
     // RED: a generated manifest with no definition beside it is a deleted board, not "no board", and it is named.
-    let _ = fs::create_dir_all(t.join("gone/profiles/a-board"));
+    let _ = fs::create_dir_all(t.join("gone/profiles"));
+    let _ = fs::create_dir_all(t.join("gone/generated/profiles/a-board"));
     let _ = fs::write(
-        t.join("gone/profiles/a-board/platform.sexp"),
+        t.join("gone/generated/profiles/a-board/platform.sexp"),
         "(platform)\n",
     );
     let (rc, out) = judge(repo, &t.join("gone"));
@@ -769,19 +770,10 @@ fn boards(root: &Path) -> Vec<String> {
 /// `profiles/*/platform.sexp` with no `board.sexp` beside it. The manifest is only ever generated from a board, so this is a
 /// board whose definition was deleted, which must not read as "no board declares itself" (ruling 5: `XTASK.13`).
 fn orphaned(root: &Path) -> Vec<String> {
-    let found: Vec<String> = fs::read_dir(root.join("profiles"))
-        .map(|entries| {
-            entries
-                .flatten()
-                .filter(|e| {
-                    e.path().join("platform.sexp").is_file()
-                        && !e.path().join("board.sexp").is_file()
-                })
-                .map(|e| format!("profiles/{}/board.sexp", e.file_name().to_string_lossy()))
-                .collect()
-        })
-        .unwrap_or_default();
-    locale_sorted(found)
+    orphaned_boards(root, "platform.sexp")
+        .into_iter()
+        .map(|unit| format!("{unit}/board.sexp"))
+        .collect()
 }
 
 /// The real run's verdict over the units under `root`, as (status, what it prints); the generator runs from `repo`.

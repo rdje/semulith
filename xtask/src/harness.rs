@@ -280,6 +280,49 @@ pub fn sexp_corpus(root: &Path) -> Vec<String> {
     files
 }
 
+/// The boards whose generated `manifest` is present though their definition is gone, as `profiles/<board>` in the locale's
+/// order: a deleted definition must not read as "no board declares itself" (ruling 5, `XTASK.13`). A board's generated
+/// files live in `generated/profiles/<board>/` (`GEN-UNTRACK.14` b); one left in `profiles/<board>/` counts too.
+pub fn orphaned_boards(root: &Path, manifest: &str) -> Vec<String> {
+    let mut found = std::collections::BTreeSet::new();
+    for place in ["generated/profiles", "profiles"] {
+        for entry in std::fs::read_dir(root.join(place))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let unit = format!("profiles/{}", entry.file_name().to_string_lossy());
+            if entry.path().join(manifest).is_file()
+                && !root.join(&unit).join("board.sexp").is_file()
+            {
+                found.insert(unit);
+            }
+        }
+    }
+    locale_sorted(found.into_iter().collect())
+}
+
+/// Every file of `profiles/<unit>/` that `generated/profiles/<unit>/` holds too: a generated file left where it was written
+/// before `GEN-UNTRACK.14` b, which a reader could take for the current one.
+pub fn stale_generated_copies(root: &Path) -> Vec<String> {
+    let mut found = Vec::new();
+    let units = std::fs::read_dir(root.join("generated/profiles"));
+    for unit in units.into_iter().flatten().flatten() {
+        let files = std::fs::read_dir(unit.path());
+        for file in files.into_iter().flatten().flatten() {
+            let old = format!(
+                "profiles/{}/{}",
+                unit.file_name().to_string_lossy(),
+                file.file_name().to_string_lossy()
+            );
+            if root.join(&old).is_file() {
+                found.push(old);
+            }
+        }
+    }
+    locale_sorted(found)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

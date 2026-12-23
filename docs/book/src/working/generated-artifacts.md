@@ -617,6 +617,11 @@ like a tracked file; untracked and not counted, those rows would read as moved, 
 
 ## The boards' outputs
 
+Since `GEN-UNTRACK.14` b (2026-12-23) these eight files are written to `generated/profiles/<board>/`. The listing below shows the
+places they had before. Four of them carry the names every other unit authors by hand, such as `requirements.sexp`, so a check
+that walks `profiles/*/` would have passed without seeing the board. `scripts/unit_documents.py` knows both places, each check
+asks it or looks in both, and a file that is in both places is refused by name.
+
 A board's definition, `profiles/<board>/board.sexp`, generates eight files. `gen_board.py` writes the composition
 manifest, the four composed catalogues (requirements, obligations, sources, encoding), the hardware description and the
 map. `gen_platform.py` writes the platform capability export. The brief (`GEN-UNTRACK.6`) measured all eight
@@ -879,7 +884,7 @@ path would be `P` now lives at `generated/P`, so its old name still finds it, an
 The files move one class at a time (`GEN-UNTRACK.14`), because the cost of a move depends on who names the old path. A script
 or a page is edited. A dossier is different: editing it changes the digest its release decision pins. An evidence manifest
 pins a path outright, so its credits would lapse. The knowledge map moved first, on 2026-12-23, to
-`generated/KNOWLEDGE_MAP.md`. The board's files come next. The generated Rust sources, the definition fragments, the retained
+`generated/KNOWLEDGE_MAP.md`. The board's eight files followed the same day. The generated Rust sources, the definition fragments, the retained
 excerpts and the gate reports wait for the next version window, when those pins are renewed anyway.
 
 An old location stays ignored after its file has moved, so a stale copy on a working host cannot be committed by accident.

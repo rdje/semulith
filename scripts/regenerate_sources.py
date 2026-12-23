@@ -245,11 +245,11 @@ def stages(scratch: Path) -> tuple[list[Job], list[Job], list[Job], list[Job], l
             out = scratch / f"board-{index}"
             first.append(Job(["python3", "-B", BOARD_GENERATOR, "--board-dir", board],
                              [BOARD_GENERATOR, "--board-dir", board, "--out-dir", str(out)],
-                             [(out / name, ROOT / board / name) for name in artifacts]))
+                             [(out / name, ROOT / "generated" / board / name) for name in artifacts]))
             out = scratch / f"platform-{index}"
             second.append(Job(["python3", "-B", PLATFORM_GENERATOR, "--board-dir", board],
                               [PLATFORM_GENERATOR, "--board-dir", board, "--out-dir", str(out)],
-                              [(out / export, ROOT / board / export)]))
+                              [(out / export, ROOT / "generated" / board / export)]))
     for index, (name, artifacts) in enumerate(sorted(frozen_boards().items())):
         board, out = f"scripts/fixtures/{name}", scratch / f"frozen-board-{index}"
         first.append(Job(["python3", "-B", BOARD_GENERATOR, "--board-dir", board, "--out-dir", f"{FROZEN_BOARDS}/{name}"],

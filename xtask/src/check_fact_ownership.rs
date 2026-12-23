@@ -214,7 +214,7 @@ fn check_ownership(root: &Path, tsv: &str, corpus: &[(&str, &str)]) -> Verdict {
             // unit's facts; the cross product invented cross-unit pairs the day a second unit landed.
             for r in &rs {
                 for s in &ss {
-                    if r.split('/').nth(1) == s.split('/').nth(1) {
+                    if unit_of(r) == unit_of(s) {
                         pairs.push((r.clone(), s.clone()));
                     }
                 }
@@ -298,6 +298,14 @@ fn matches(path: &str, pattern: &str) -> bool {
     s == p || s.starts_with(&format!("{p}/")) || p.starts_with(&format!("{s}/"))
 }
 
+/// The unit a corpus path belongs to: the directory after `profiles/`, wherever that is rooted.
+fn unit_of(path: &str) -> Option<&str> {
+    path.strip_prefix("generated/")
+        .unwrap_or(path)
+        .split('/')
+        .nth(1)
+}
+
 /// A pattern's corpus files (the script's `expand`): a family `dir/` is present iff it holds a `.sexp` file
 /// at any depth; any other pattern is its sorted `glob`.
 fn expand(root: &Path, pattern: &str) -> Vec<String> {
@@ -310,6 +318,10 @@ fn expand(root: &Path, pattern: &str) -> Vec<String> {
         };
     }
     let mut found = glob(root, pattern);
+    // A board's documents are generated, and live under `generated/` (`GEN-UNTRACK.14` b): the same family, one more place.
+    if pattern.starts_with("profiles/*/") {
+        found.extend(glob(root, &format!("generated/{pattern}")));
+    }
     found.sort();
     found
 }
@@ -535,7 +547,7 @@ obligations\tprofiles/rv64i-lab-v0/requirements.sexp\tprofiles/rv64i-lab-v0/cont
 obligations (dsp56300-lab-v0)\tprofiles/dsp56300-lab-v0/requirements.sexp\tprofiles/dsp56300-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (sifive-uart-lab-v0)\tprofiles/sifive-uart-lab-v0/requirements.sexp\tprofiles/sifive-uart-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (lan9118-lab-v0)\tprofiles/lan9118-lab-v0/requirements.sexp\tprofiles/lan9118-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
-obligations (netboard-lab-v0)\tprofiles/netboard-lab-v0/requirements.sexp\tprofiles/netboard-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
+obligations (netboard-lab-v0)\tgenerated/profiles/netboard-lab-v0/requirements.sexp\tgenerated/profiles/netboard-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (rv64gc-lab-v0)\tprofiles/rv64gc-lab-v0/requirements.sexp\tprofiles/rv64gc-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n");
     tally.arm(
         root,

@@ -41,6 +41,7 @@ import check_sexp_schema as K                      # noqa: E402
 import merge_records as M                          # noqa: E402
 import records_sexp as R                           # noqa: E402
 import sexp as S                                   # noqa: E402
+import unit_documents as U                         # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 BOARD_SCHEMA = REPO / "schema" / "board.sexp"
@@ -73,7 +74,7 @@ def verdict(board_dir: Path) -> dict:
 
     # Leg 1: links — every reference in the composed unit resolves.
     try:
-        obs = M.merge_units([board_dir]).obligations
+        obs = M.merge_units([U.home(board_dir)]).obligations
     except M.MergeRefused as exc:
         raise VerdictRefused(f"REJECTED — the composition does not hold:\n{exc}")
 

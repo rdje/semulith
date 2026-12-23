@@ -118,6 +118,7 @@ scripts/task_history_preservation.py	stream = git_read(root, 'cat-file', '--batc
 xtask/src/check_artifact_cleanup.rs	.args(["ls-files", "--error-unmatch", "--"])	excluded	—	—	is-tracked test
 xtask/src/check_derived_counts.rs	Command::new("grep")	text	—	—	plain grep over files
 xtask/src/check_derived_counts.rs	let mut child = Command::new("grep")	text	—	—	plain grep over files
+xtask/src/check_dossier_schema.rs	.args(["ls-files", "--", ":(glob)profiles/*/*.md"])	excluded	profiles/*/*.md	—	the units' authored documents, whose links it follows; the gate reports beside them are generated and hold no link (GEN-UNTRACK.14 b)
 xtask/src/check_dossier_schema.rs	out = subprocess.run(["git", "ls-files", "--", "profiles/*/*.sexp"],	covered	profiles/*/*.sexp	regenerate_sources.py	the index and regenerate_sources.py --list (.8 a); captures excluded, local and pinned in outcome.sexp
 xtask/src/check_exercise_coverage.rs	.args(["ls-files", "--", "profiles/*/profile.sexp"])	none	profiles/*/profile.sexp	—	unit profiles
 xtask/src/check_extraction.rs	.args(["ls-files", "--", "profiles/*/profile.sexp"])	none	profiles/*/profile.sexp	—	unit profiles

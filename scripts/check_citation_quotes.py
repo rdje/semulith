@@ -300,7 +300,7 @@ def corpus_pages() -> dict[str, Path | None]:
     through check_citations' own route (the fetched area, else the materials cache)."""
     import dossier_sexp as _D
     pages: dict[str, Path | None] = {}
-    for sp in sorted((REPO / "profiles").glob("*/sources.sexp")):
+    for sp in _C.source_ledgers(REPO):
         cfg = _D.load_sources(sp)
         wd = None
         for s in cfg.get("source", []):

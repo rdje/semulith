@@ -7,7 +7,8 @@
 //! `python3 -`, as the script ran it, and is not ported — nor are the three probes the controls run (the experiment
 //! verification cases, the expectation mapping and its mutation, the bounded-artifact suite plain and `-O` under its
 //! ten omissions), each spawned as the script spawned them. Each self-test arm is one `tally.arm(` call, unrolled as the
-//! script's were, the idiom the `DERIVED-COUNTS` arm total counts.
+//! script's were, the idiom the `DERIVED-COUNTS` arm total counts. Since `GEN-UNTRACK.14` b it also follows the relative
+//! links of the units' Markdown documents: 19 led nowhere before anything read them.
 
 use std::fs;
 use std::io::Write;
@@ -45,7 +46,7 @@ if (root / "scripts/regenerate_sources.py").is_file():
     if listed.returncode != 0:
         findings.append(f"CANNOT LIST the generated documents: regenerate_sources.py --list exited {listed.returncode}")
     written = [p for p in (line.split("\t", 1)[0] for line in listed.stdout.splitlines())
-               if fnmatch.fnmatchcase(p, "profiles/*/*.sexp")]
+               if any(fnmatch.fnmatchcase(p, place) for place in ("profiles/*/*.sexp", "generated/profiles/*/*.sexp"))]
     for p in written:
         if (root / p).is_file():
             docs.append(root / p)
@@ -95,6 +96,76 @@ print(f"__VALIDATED__ {len(validated)} __SKIPPED__ {len(skipped)} "
       f"({', '.join(sorted(set(skipped))) if skipped else 'none'})")
 sys.exit(1 if findings else 0)
 "####;
+
+/// Dead links a digest-pinned document still carries. `rv64gc-lab-v0`'s dossier digest is part of its release decision, so
+/// its nine are repaired with that unit's next change (`P4-SYSTEM.25` b). The counts are exact: a repair must lower them.
+const OWNED_DEAD_LINKS: &[(&str, usize)] = &[
+    ("profiles/rv64gc-lab-v0/DOSSIER.md", 3),
+    ("profiles/rv64gc-lab-v0/ENVIRONMENT.md", 6),
+];
+
+/// Every relative link of `text`, outside its fenced code, that names no file or directory from `dir` (`GEN-UNTRACK.14` b).
+fn dead_links(dir: &Path, text: &str) -> Vec<String> {
+    let (mut dead, mut fenced) = (Vec::new(), false);
+    for line in text.lines() {
+        if line.trim_start().starts_with("```") {
+            fenced = !fenced;
+        }
+        if fenced {
+            continue;
+        }
+        for rest in line.split("](").skip(1) {
+            let target = rest.split(')').next().unwrap_or_default();
+            let path = target.split('#').next().unwrap_or_default();
+            if path.is_empty() || target.contains("://") || target.starts_with("mailto:") {
+                continue;
+            }
+            if !dir.join(path).exists() {
+                dead.push(target.to_owned());
+            }
+        }
+    }
+    dead
+}
+
+/// The findings over the units' Markdown documents `docs`, relative to `root`: a dead link by name, or an owned count that
+/// no longer holds.
+fn link_findings(root: &Path, docs: &[String], owned: &[(&str, usize)]) -> Vec<String> {
+    let mut findings = Vec::new();
+    for doc in docs {
+        let path = root.join(doc);
+        let text = fs::read_to_string(&path).unwrap_or_default();
+        let dead = dead_links(path.parent().unwrap_or(root), &text);
+        match owned.iter().find(|(name, _)| name == doc) {
+            Some((_, count)) if *count != dead.len() => findings.push(format!(
+                "DEAD LINKS {doc}: {} now, OWNED_DEAD_LINKS says {count}; a repair lowers the count in the same commit",
+                dead.len()
+            )),
+            Some(_) => {}
+            None => findings.extend(
+                dead.iter()
+                    .map(|target| format!("DEAD LINK {doc}: '{target}' names no file from there")),
+            ),
+        }
+    }
+    findings
+}
+
+/// The tracked Markdown documents directly in a unit's directory.
+fn unit_markdown(root: &Path) -> Option<Vec<String>> {
+    let out = Command::new("git")
+        .args(["ls-files", "--", ":(glob)profiles/*/*.md"])
+        .current_dir(root)
+        .stdin(Stdio::null())
+        .output()
+        .ok()
+        .filter(|o| o.status.success())?;
+    let docs: Vec<String> = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    (!docs.is_empty()).then_some(docs)
+}
 
 /// The self-test's minimal schema with one facet: `id` must match `^p[0-9]+$`.
 const FACET_SCHEMA: &str = "(schema (id \"profile\"))\n(construct (name profile)\n  (field (name id) (type string) (pattern \"^p[0-9]+$\")))\n";
@@ -668,6 +739,49 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         captured(&out),
         "FAILED (failures=1)",
     );
+    // The links of the units' Markdown documents (`GEN-UNTRACK.14` b).
+    let unit = t.join("links/profiles/u");
+    let _ = fs::create_dir_all(&unit);
+    let _ = fs::write(unit.join("board.sexp"), "()\n");
+    let docs = ["profiles/u/D.md".to_owned()];
+    let judge = |text: &str, owned: &[(&str, usize)]| {
+        let _ = fs::write(unit.join("D.md"), text);
+        let found = link_findings(&t.join("links"), &docs, owned);
+        (
+            i32::from(!found.is_empty()),
+            format!("{} finding(s)\n{}", found.len(), found.join("\n")),
+        )
+    };
+    let (rc, out) = judge(
+        "[a](board.sexp) [b](../u/board.sexp#x) [c](https://x.example/y) [d](#here)\n```\n[e](gone.md)\n```\n",
+        &[],
+    );
+    tally.arm(
+        "GREEN links that resolve, a web link, an anchor and fenced code",
+        rc,
+        0,
+        &out,
+        "0 finding(s)",
+    );
+    let (rc, out) = judge(
+        "[a](board.sexp)\n[map](map.md) and [b](../docs/x.md)\n",
+        &[],
+    );
+    tally.arm(
+        "RED a link to a file that moved away is refused by name",
+        rc,
+        1,
+        &out,
+        "2 finding(s)\nDEAD LINK profiles/u/D.md: 'map.md' names no file from there",
+    );
+    let (rc, out) = judge("[map](map.md)\n", &[("profiles/u/D.md", 2)]);
+    tally.arm(
+        "RED an owned count that a repair outlived is refused",
+        rc,
+        1,
+        &out,
+        "1 now, OWNED_DEAD_LINKS says 2",
+    );
     let _ = fs::remove_dir_all(&t);
     if verbose {
         println!(
@@ -720,11 +834,28 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
         eprintln!("  case named — never leave the two disagreeing.");
         return ExitCode::from(1);
     }
+    let Some(markdown) = unit_markdown(root) else {
+        eprintln!("DOSSIER-SCHEMA: REFUSED — git lists no Markdown document of any unit; the links cannot be judged.");
+        return ExitCode::from(2);
+    };
+    let dead = link_findings(root, &markdown, OWNED_DEAD_LINKS);
+    if !dead.is_empty() {
+        eprintln!("DOSSIER-SCHEMA: a unit's document links to a file that is not there.");
+        for line in &dead {
+            eprintln!("  {line}");
+        }
+        eprintln!("  A generated file is written by `make generated`; run it first if the link names one.");
+        return ExitCode::from(1);
+    }
     let summary = out
         .lines()
         .filter_map(|l| l.strip_prefix("__VALIDATED__ "))
         .collect::<Vec<_>>()
         .join("\n");
-    println!("DOSSIER-SCHEMA: ok ({})", captured(&summary));
+    println!(
+        "DOSSIER-SCHEMA: ok ({}; the links of {} Markdown document(s) followed)",
+        captured(&summary),
+        markdown.len()
+    );
     ExitCode::SUCCESS
 }

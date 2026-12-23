@@ -36,10 +36,10 @@ contract (`docs/ARCHOGEN_INTEGRATION.md` §2), and the export below derives from
 
 ## Memory map
 
-The map is **generated, never handwritten**: [`map.md`](map.md) is derived from
+The map is **generated, never handwritten**: [`map.md`](../../generated/profiles/netboard-lab-v0/map.md) is derived from
 `board.sexp` by `scripts/gen_board.py` and drift-gated by the BOARD-GEN doctrine
 (`scripts/check_board_gen.sh`) — the address map, the wiring, and the declared absences,
-with region ends computed. The machine-readable half is [`hardware.sexp`](hardware.sexp)
+with region ends computed. The machine-readable half is [`hardware.sexp`](../../generated/profiles/netboard-lab-v0/hardware.sexp)
 (schema [`schema/hardware.sexp`](../../schema/hardware.sexp)). This dossier narrates the
 choices; it does not restate the table.
 
@@ -112,7 +112,7 @@ the console. On `rv64i-lab-v0` a requested trap stopped the run.
 
 ## The platform capability manifest
 
-[`platform.sexp`](platform.sexp) is the board's **read-only derived export** for a
+[`platform.sexp`](../../generated/profiles/netboard-lab-v0/platform.sexp) is the board's **read-only derived export** for a
 compatibility checker (`docs/ARCHOGEN_INTEGRATION.md` §3; OWN-06): the processor
 identity and ISA facts, the resolved memory map, the device pins, the declared absences,
 the composition dispositions, the boot contract, the time/event/ordering facts, and the
@@ -136,4 +136,4 @@ conformance and §3 coverage — never archogen acceptance.
 | unit registration (`materials/units.sexp`), the `kind` edit, the per-unit book | **present** — registration day landed all three units together (`P5-BOARD.11`) |
 | composition manifest, generated maps | **present** — `composition.sexp`, the composed catalogues, `hardware.sexp` and `map.md`, all generated from `board.sexp` and drift-gated by BOARD-GEN (`P5-BOARD.3`) |
 | composition verdict against the CPU contract | **present** — [`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md): ACCEPTED, every assumption matched to a named board/device guarantee; re-decided on every commit by the BOARD-VERDICT doctrine (`P5-BOARD.4`) |
-| platform capability manifest | **present** — [`platform.sexp`](platform.sexp), generated from the canonical inputs and drift-gated by PLATFORM-GEN; the dossier pin verified live at derivation (`P5-BOARD.6`) |
+| platform capability manifest | **present** — [`platform.sexp`](../../generated/profiles/netboard-lab-v0/platform.sexp), generated from the canonical inputs and drift-gated by PLATFORM-GEN; the dossier pin verified live at derivation (`P5-BOARD.6`) |
