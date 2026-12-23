@@ -6,6 +6,7 @@ diagnostic is tracked so a number it produced can be re-derived (`LIVE-CONTAINME
 
 | Tool | Answers | How to invoke |
 | --- | --- | --- |
+| `scripts/frozen_probe.py` | how does a probe judge frozen data when each of its modules resolves the repository from its own path? | imported: `rerun(__file__, fixture)` runs the probe again from a root of frozen data and live code and returns its exit status, None inside that root (`XTASK.13` r) |
 | `scripts/live_reads.py` | which repository files does a probe actually read? (a freeze's census) | `python3 -B scripts/live_reads.py scripts/probe_x.py [args]`: JSON of `live`, `frozen`, `spawned`, through an audit hook; a spawned process's reads are not traced, so `live` is a floor there; `--self-test` |
 | `scripts/check_profile_consistency.sh` | does a profile dossier contradict itself, or cite nothing? — and which arm of its own self-test missed when the gate says `REFUSED — the check does not discriminate`? | `scripts/check_profile_consistency.sh`; `--self-test` runs the arms alone; the gate keeps the self-test's complete output at `target/profile-consistency-selftest.log` and prints its `self-test MISS` lines on REFUSED |
 | `scripts/validate_records.py` | does this record file satisfy its schema, line by line? | `scripts/validate_records.py <records.jsonl> <schema.json>` |

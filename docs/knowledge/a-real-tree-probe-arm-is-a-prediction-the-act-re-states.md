@@ -13,8 +13,9 @@ tree. Three kinds can, and a change to a profile's catalogue or evidence re-stat
 - **A mutation arm whose count follows the tree.** `probe_matched_gpr_property.py` builds its fixture
   from the real `REQ-GC-M` record. Under the `derived-status` mutation (the module stops normalising
   the published status out of the semantic authority) the failure count was 2 while the record said
-  `planned` and is 36 — every binding — once it says `implemented`. The pinned count lives in the
-  `SOURCE_PROPERTY_CASES` table of the self-test; a status change re-states it.
+  `planned` and is 36 — every binding — once it says `implemented`. The pinned count lived in the
+  `SOURCE_PROPERTY_CASES` table of the self-test, and a status change re-stated it. Since `XTASK.13` r (2026-12-23) this
+  probe judges a frozen record, so its counts no longer follow the tree.
 - **A branch the tree has not exercised.** The policy probe's moved-pin branch had never run on the
   real tree. Once a credit record cites the case, a moved method input does more than invalidate the
   measurement: the credit's authentication walks the case's dependency manifest, so the record lapses
@@ -24,12 +25,11 @@ tree. Three kinds can, and a change to a profile's catalogue or evidence re-stat
 The focused set (`cargo xtask focused`, 27 checks since `XTASK.7`, 29 since `XTASK.10`, 30 since `XTASK.16`) does not include `PROFILE-CONSISTENCY`: the self-test
 costs the pre-commit gate's fifty minutes. So the chain reports the three arms only after the gate has
 run. Before launching a chain that touches `profiles/` or `evidence/`, run the probes directly, in both
-modes, and the mutation arm whose count depends on the record:
+modes:
 
 ```
 python3 -B scripts/probe_requirement_status.py && python3 -B -O scripts/probe_requirement_status.py
 python3 -B scripts/probe_div_policy.py && python3 -B -O scripts/probe_div_policy.py
-python3 scripts/probe_matched_gpr_property.py --mutation derived-status | tail -1   # the count the table pins
 ```
 
 ## What happened

@@ -11,6 +11,7 @@ the tests that refusal or binding holds.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 from pathlib import Path
 import re
@@ -83,9 +84,15 @@ class CaseTests(unittest.TestCase):
 
     def test_every_declared_case_reads_as_declared(self):
         ids = self.K.declared_case_ids()
+        self.assertEqual(ids, PLANNED)
         self.assertEqual(ids, P.reviewed_case_ids())
         for case_id in ids:
-            self.assertEqual(self.K.read_case(case_id)["id"], case_id)
+            case = self.K.read_case(case_id)
+            self.assertEqual(case["id"], case_id)
+            path = f"profiles/{case['profile_id']}/guests/{case['program']}"
+            source = (ROOT / path).read_bytes()
+            self.assertEqual((len(source), hashlib.sha256(source).hexdigest()), (case["source_size"], case["source_sha256"]),
+                             f"{path} is no longer the program {case_id} was recorded on")
 
     def test_the_review_reads_each_case_from_its_declaration(self):
         for case_id in P.reviewed_case_ids():

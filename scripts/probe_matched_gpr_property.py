@@ -16,6 +16,7 @@ from unittest import mock
 
 import dossier_sexp as D
 import experiment_verification as V
+import frozen_probe
 import matched_gpr_property as G
 import probe_matched_gpr_execution as P
 import records_sexp as Records
@@ -399,9 +400,8 @@ class PropertyTests(unittest.TestCase):
 
     def test_m_forms_case_declares_every_form_and_every_table1_cell(self):
         case = G.reviewed_case(G.M_FORMS_CASE_ID)
-        # The declared cases since P4-SYSTEM.23 e: the 41 renewed one id on at c and rv64gc-csr-set-v5 (b1). The two legacy cases
-        # and 40 predecessors left at c, rv64gc-m-forms-v8, the review tools' captured default, at e.
-        self.assertEqual(G.reviewed_case_ids(), ("rv64gc-alu-imm-v4", "rv64gc-alu-reg-v4", "rv64gc-atomic-misalign-v3", "rv64gc-atomics-v3", "rv64gc-c-forms-v3", "rv64gc-composition-v3", "rv64gc-counters-v4", "rv64gc-csr-access-v4", "rv64gc-csr-set-v5", "rv64gc-d-forms-v3", "rv64gc-ecall-ebreak-v4", "rv64gc-endian-v3", "rv64gc-ext-closure-v3", "rv64gc-f-forms-v3", "rv64gc-fault-priority-v3", "rv64gc-fence-v3", "rv64gc-fencei-v4", "rv64gc-ialign-16-v4", "rv64gc-jalr-lsb-v4", "rv64gc-load-ext-v4", "rv64gc-load-x0-v4", "rv64gc-lui-auipc-v4", "rv64gc-m-forms-v9", "rv64gc-no-delay-slots-v4", "rv64gc-no-h-v3", "rv64gc-no-pmp-v3", "rv64gc-partial-progress-v3", "rv64gc-priv-forms-v3", "rv64gc-priv-insns-v3", "rv64gc-priv-modes-v3", "rv64gc-priv-revision-v3", "rv64gc-reservation-v3", "rv64gc-rvwmo-v3", "rv64gc-sc-deterministic-v3", "rv64gc-shamt-v4", "rv64gc-sstc-v4", "rv64gc-sv39-v3", "rv64gc-svade-v3", "rv64gc-walk-implicit-v3", "rv64gc-wsuffix-v4", "rv64gc-xlen-forms-v6", "rv64gc-zicntr-v5"))
+        # The frozen copy's own two cases; the live population is pinned by probe_matched_gpr_case.py.
+        self.assertEqual(G.reviewed_case_ids(), ("rv64gc-m-forms-v9", "rv64gc-signed-div-truncation-v2"))
         self.assertEqual(case.case_id, "rv64gc-m-forms-v9")
         self.assertEqual((case.program, case.instructions), ("m-forms.s", 33))
         source = (GUESTS / case.program).read_bytes()
@@ -498,7 +498,7 @@ class PropertyTests(unittest.TestCase):
     def test_a_passed_case_must_be_the_selected_case(self):
         """A caller passes the case it selected (the evaluation does); another case or a non-case refuses."""
         self.outcome(case=self.f.case)
-        self.outcome("refused", "reviewed case differs from the selected case", case=G.reviewed_case("rv64gc-alu-imm-v4"))
+        self.outcome("refused", "reviewed case differs from the selected case", case=G.reviewed_case("rv64gc-signed-div-truncation-v2"))
         self.outcome("refused", "reviewed case differs from the selected case", case=object())
 
     def test_each_predeclared_value_is_held_to_the_derivation_beyond_the_reviewed_words(self):
@@ -953,8 +953,8 @@ class PropertyTests(unittest.TestCase):
 
     def test_unknown_case_and_unsupported_source_have_no_facts_or_credit(self):
         self.outcome("unsupported", case_id="future-case")
-        self.outcome("refused", case_id="rv64gc-csr-set-v5")   # another declared case, another program
-        self.outcome("refused", fixture=self.m_template, case_id="rv64gc-alu-imm-v4")
+        self.outcome("refused", case_id="rv64gc-signed-div-truncation-v2")   # another declared case, another program
+        self.outcome("refused", fixture=self.m_template, case_id="rv64gc-signed-div-truncation-v2")
         self.outcome(
             "unsupported",
             source_values=G.C.SourceExpectationCheck("unsupported", "scope"),
@@ -1219,6 +1219,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mutation", choices=MUTATIONS)
     args = parser.parse_args()
+    rc = frozen_probe.rerun(__file__, "matched-gpr-property")
+    if rc is not None:
+        return rc
     if args.mutation:
         source = Path(G.__file__).read_text()
         before, after = MUTATIONS[args.mutation]

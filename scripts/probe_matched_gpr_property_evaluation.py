@@ -13,6 +13,7 @@ import types
 import unittest
 from unittest import mock
 
+import frozen_probe
 import matched_gpr_evaluation as E
 import probe_matched_gpr_evaluation as B
 import probe_matched_gpr_image_evaluation as BI
@@ -563,7 +564,7 @@ class PropertyEvaluationTests(unittest.TestCase):
 
     def test_the_caller_names_the_case_and_an_unknown_case_refuses_before_reads(self):
         """The default case is only a default: another declared case refuses this record's claims by name."""
-        checked = self.outcome("refused", "property claim", finding="refused", case_id="rv64gc-csr-set-v5")
+        checked = self.outcome("refused", "property claim", finding="refused", case_id="rv64gc-signed-div-truncation-v2")
         self.assertEqual(checked.source_values.disposition, "matched")
         with mock.patch.object(
             E.M, "read_dependency_manifest", side_effect=AssertionError("artifact I/O")
@@ -707,6 +708,9 @@ def main():
         if args.mutation:
             parser.error("real smoke cannot use a mutation")
         return retained_excerpt_smoke()
+    rc = frozen_probe.rerun(__file__, "matched-gpr-property")
+    if rc is not None:
+        return rc
     if args.mutation:
         source = Path(E.__file__).read_text()
         before, after = MUTATIONS[args.mutation]
