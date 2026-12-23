@@ -165,8 +165,10 @@ fi
 
 # 4) generate the derived Knowledge Map (after de-templating, so it reflects the reset)
 if [ -x knowledge-map/scripts/gen_knowledge_map.sh ]; then
-  knowledge-map/scripts/gen_knowledge_map.sh > "$(knowledge-map/scripts/gen_knowledge_map.sh --print-map-path)"
-  echo "✓ KNOWLEDGE_MAP.md generated"
+  map="$(knowledge-map/scripts/gen_knowledge_map.sh --print-map-path)"
+  mkdir -p "$(dirname "$map")"
+  knowledge-map/scripts/gen_knowledge_map.sh > "$map"
+  echo "✓ generated/KNOWLEDGE_MAP.md written"
 fi
 
 # 5) sanity: run the enforcer — and hand its verdict to the bootstrap leaf as evidence

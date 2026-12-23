@@ -7,7 +7,7 @@ cd "$ROOT" || refuse 'repository root unavailable'
 gen="$ROOT/knowledge-map/scripts/gen_knowledge_map.sh"
 MAP="$("$gen" --print-map-path)" || refuse 'destination discovery failed'
 if [ ! -f "$MAP" ]; then
-  printf '%s\n' 'KNOWLEDGE-MAP: KNOWLEDGE_MAP.md is missing — `make generated` writes it' >&2
+  printf '%s\n' 'KNOWLEDGE-MAP: generated/KNOWLEDGE_MAP.md is missing — `make generated` writes it' >&2
   exit 1
 fi
 mkdir -p "$ROOT/target/tmp" || refuse 'scratch directory unavailable'
@@ -18,6 +18,6 @@ diff -q "$tmp/render" "$MAP" > /dev/null 2> "$tmp/diff-error"
 rc=$?
 case "$rc" in
   0) exit 0;;
-  1) printf '%s\n' 'KNOWLEDGE-MAP: KNOWLEDGE_MAP.md is out of sync with its sources — regenerate it' >&2; exit 1;;
+  1) printf '%s\n' 'KNOWLEDGE-MAP: generated/KNOWLEDGE_MAP.md is out of sync with its sources — `make generated` writes it' >&2; exit 1;;
   *) refuse 'map comparison unavailable';;
 esac

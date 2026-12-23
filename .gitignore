@@ -5,7 +5,9 @@
 # Commit workflow scratch (must stay untracked — see COMMIT.md)
 git_message_brief.txt
 
-# Generated artifacts are regenerated locally, never tracked (see COMMIT.md)
+# Generated artifacts are regenerated locally, never tracked (see COMMIT.md). A generated file lives at
+# generated/<the path it would have beside its sources>; the classes further below still sit beside their sources and
+# move here one at a time (GEN-UNTRACK.14).
 /generated
 
 # Logs & OS cruft
@@ -59,7 +61,6 @@ __pycache__/
 /docs/models/*/src/materials/*.md
 /profiles/*/G?-REPORT.md
 /docs/BREADTH-REPORT.md
-/KNOWLEDGE_MAP.md
 /docs/changelog/SHARDS.sha256
 # Generated Rust modules and tables (GEN-UNTRACK.5)
 /crates/semulith-core/src/definition.rs
@@ -197,3 +198,5 @@ __pycache__/
 /docs/tasks/archive/P4-SYSTEM-10.md
 /docs/tasks/archive/P4-SYSTEM-11.md
 /docs/tasks/archive/P4-SYSTEM-12.md
+# Where a generated file lived before it moved under generated/ (GEN-UNTRACK.14): a stale local copy must not be added.
+/KNOWLEDGE_MAP.md

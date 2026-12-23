@@ -125,7 +125,7 @@ xtask/src/check_generated_untracked.rs	//! ignore (`git ls-files -ci --exclude-p
 xtask/src/check_generated_untracked.rs	"ls-files",	excluded	—	—	the question is the index
 xtask/src/check_interaction_matrix.rs	.args(["ls-files", "--", "profiles/*/profile.sexp"])	none	profiles/*/profile.sexp	—	unit profiles
 xtask/src/check_push_record.rs	let (index_ok, index) = git(root, &["show", &format!(":{LEDGER}")]);	history	—	—	staged ledger
-xtask/src/check_readme_routes.rs	result = subprocess.run(['git', '-C', str(base), 'ls-files', '-z', '--', dest],	excluded	—	—	a family budget bounds committed documents; single-file routes (KNOWLEDGE_MAP.md) read the disk
+xtask/src/check_readme_routes.rs	result = subprocess.run(['git', '-C', str(base), 'ls-files', '-z', '--', dest],	excluded	—	—	a family budget bounds committed documents; single-file routes (generated/KNOWLEDGE_MAP.md) read the disk
 xtask/src/check_readme_routes.rs	let read_grep = real.which("grep").display().to_string();	text	—	—	the grep binary
 xtask/src/check_scope_coverage.rs	.args(["ls-files", "--", "materials/units.sexp"])	none	materials/units.sexp	—	the unit registry
 xtask/src/check_seam_integrity.rs	const BOX_COUNT: &str = r####"git ls-files docs/tasks | grep -E '\.md$' | grep -v TEMPLATE | xargs grep -hcE '^[[:space:]]*-[[:space:]]*\[[xX]\]' 2>/dev/null | paste -sd+ - | bc 2>/dev/null || echo '?'"####;	excluded	—	—	task leaves; the generated files it meets are the history seals' navigation stubs (GEN-UNTRACK.10), pinned derivations that hold no acceptance box and that their seals' readers verify

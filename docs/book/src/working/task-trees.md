@@ -70,7 +70,7 @@ even when asked to pivot immediately.
 
 ## Orientation and the selected next action
 
-`KNOWLEDGE_MAP.md` lists task files; open/closed indexes below own status.
+`generated/KNOWLEDGE_MAP.md` lists task files; open/closed indexes below own status.
 `MEMORY.md` selects the next action. Source-pinned checks cover 33 tasks,
 69 decisions and 30 lesson cards. Fresh current replay:
 

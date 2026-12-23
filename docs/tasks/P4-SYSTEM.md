@@ -566,6 +566,7 @@ This gate authorises the planned next engineering stage: board implementation.
   Status: `pending` (opened `2026-12-22` by `.22` f4, `SEMULITH-P4-0446`)
   Defect: `profiles/rv64gc-lab-v0/sail-rv64gc-lab-v0.override.sexp` says `Svbare` is not supported, while `state.sexp` declares `satp` MODE {0, 8}. **Reproduce:** run `Sv_sv39_satp_access_Smode-00` without the suite overlay: Sail ignores each Bare write. **Impact:** Sail and the unit disagree on a Bare write wherever the base override runs; the 391 arch-test files do not depend on it since f4.
   Goal: at the next contract window, which captures every credited case again anyway, correct the base override, drop the privileged suites' overlay, and hold the override's extensions to the unit's facts with a check.
+  Same window (`2026-12-23`, `SEMULITH-GU-0067`): `matched_gpr_collector._stop_group` asks again on EPERM after the reap, as `capture_guarded.py`'s hold does; then `probe_matched_gpr_collector._ask_again` goes (`decision_capture-guard-measured-at-load.md`).
   Acceptance: the 55 privileged files pass with no overlay, the credits re-issued, and an override that contradicts `state.sexp` refused by name.
 
 - ID: `P4-SYSTEM.25` — **version 2 accepted, once a native x86-64 host has run its engine**

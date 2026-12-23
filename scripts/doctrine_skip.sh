@@ -25,7 +25,7 @@
 # whose index — the hook's GIT_INDEX_FILE — is the one these functions must describe. Nothing here unsets a GIT_*.
 
 # A trailing slash is a directory; anything else is one file.
-DOCTRINE_LEDGER="docs/tasks/ docs/changelog/ docs/decisions/ docs/knowledge/ docs/TASK_TREE.md docs/TASK_TREE_CLOSED.md docs/ARTIFACT_CLEANUP.md CHANGELOG.md MEMORY.md LIVE_STATUS.md KNOWLEDGE_MAP.md DEV_NOTES.md"
+DOCTRINE_LEDGER="docs/tasks/ docs/changelog/ docs/decisions/ docs/knowledge/ docs/TASK_TREE.md docs/TASK_TREE_CLOSED.md docs/ARTIFACT_CLEANUP.md CHANGELOG.md MEMORY.md LIVE_STATUS.md DEV_NOTES.md"
 
 # id -> exit 0 for a check that may be answered from its last green run on a ledger-only commit
 doctrine_skips() {

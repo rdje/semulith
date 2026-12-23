@@ -465,7 +465,7 @@ step that writes it (a3). Deleting each page in turn here gives:
 ```text
 BOOK-INDEX: FAIL — docs/book/src/index.md is absent here. `make generated` writes it.
   ABSENT rv64gc-lab-v0: gen_model_book: ABSENT — reference-models.md not written here; `make generated` writes them.
-KNOWLEDGE-MAP: KNOWLEDGE_MAP.md is missing — `make generated` writes it
+KNOWLEDGE-MAP: generated/KNOWLEDGE_MAP.md is missing — `make generated` writes it
 ```
 
 On a host without the generated pages, every check now refuses by name, and none passes silently.
@@ -865,6 +865,20 @@ about generated files. An xtask test fails on a line with no row, on a row whose
 to meet no generated file whose pathspecs now meet one. It needs no generated file, because CI runs `cargo test` without
 them: `index_corpus.py --named` gives the names the steps would write. The commit gate's skip rule reads the same data.
 A document that only generated data names is an input, and when the generated files cannot be listed, nothing skips.
+
+## One directory for generated files
+
+Untracked is not the same as out of the way: 258 generated files still sat beside the sources they come from, under
+more than a hundred ignore rules. On 2026-12-22 the director ruled that they belong in one directory Git ignores. A generated file whose
+path would be `P` now lives at `generated/P`, so its old name still finds it, and one rule, `/generated`, covers all of them.
+
+The files move one class at a time (`GEN-UNTRACK.14`), because the cost of a move depends on who names the old path. A script
+or a page is edited. A dossier is different: editing it changes the digest its release decision pins. An evidence manifest
+pins a path outright, so its credits would lapse. The knowledge map moved first, on 2026-12-23, to
+`generated/KNOWLEDGE_MAP.md`. The board's files come next. The generated Rust sources, the definition fragments, the retained
+excerpts and the gate reports wait for the next version window, when those pins are renewed anyway.
+
+An old location stays ignored after its file has moved, so a stale copy on a working host cannot be committed by accident.
 
 ## What changes for a reader
 

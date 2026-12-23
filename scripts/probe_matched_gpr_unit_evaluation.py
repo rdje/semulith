@@ -17,6 +17,7 @@ from unittest.mock import patch
 
 import matched_gpr_identity as Identity
 import matched_gpr_unit_collector as U
+import probe_matched_gpr_collector  # noqa: F401  (its killpg asks again when a loaded host answers EPERM)
 import probe_matched_gpr_property_evaluation as PropertyFixture
 import records_sexp as R
 

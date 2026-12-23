@@ -122,6 +122,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"REGENERATE-PAGES: {shown} failed (exit {done.returncode}):\n{done.stdout}{done.stderr}", file=sys.stderr)
             return 1
         if stdout_path is not None:
+            Path(stdout_path).parent.mkdir(parents=True, exist_ok=True)
             Path(stdout_path).write_text(done.stdout)
     if not args.list:
         print(f"REGENERATE-PAGES: {len(plan)} generator(s) run, every page written")

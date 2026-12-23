@@ -20,6 +20,28 @@ import matched_gpr_collector as C
 import probe_matched_gpr_evaluation as B
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def _ask_again(killpg, seconds=5.0):
+    """The collector reaps its child, then signals the child's group. On a loaded macOS host that signal can answer EPERM for a
+    moment instead of ESRCH, and the collector then reads a finished run as unavailable (the gate of 2026-12-23, GEN-UNTRACK.14 a).
+    These probes judge the collector, not the host, so they ask again; an EPERM that stays is still raised. The collector's own
+    repair waits for a contract window, since 42 evidence manifests pin it (P4-SYSTEM.24)."""
+
+    def settled(group, number):
+        deadline = time.monotonic() + seconds
+        while True:
+            try:
+                return killpg(group, number)
+            except PermissionError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.01)
+
+    return settled
+
+
+os.killpg = _ask_again(os.killpg)  # also for the probes that import this one's Fixture
 CHILD = r"""
 import json,os,pathlib,signal,subprocess,sys,time
 config=json.loads(pathlib.Path(sys.argv[2]).read_text())

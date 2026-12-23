@@ -24,7 +24,8 @@ SOURCE = '50a102b984fd7c8733f284505e68c383ce158dfa'
 GEN = 'knowledge-map/scripts/gen_knowledge_map.sh'
 GUARD = 'knowledge-map/scripts/check_knowledge_map.sh'
 MEMORY = 'scripts/check_memory_architecture.sh'
-MAP = 'KNOWLEDGE_MAP.md'
+MAP = 'KNOWLEDGE_MAP.md'  # where SOURCE holds it
+MAP_NOW = 'generated/KNOWLEDGE_MAP.md'  # where the working generator writes it (GEN-UNTRACK.14 a)
 CURATED = 'knowledge-map/subsystems.md'
 require = C.require
 
@@ -69,7 +70,7 @@ def inventory(bodies: dict[str, bytes]) -> dict:
                                and n not in set(tasks + decisions + knowledge))}
 
 
-def render(bodies: dict[str, bytes], members: dict) -> bytes:
+def render(bodies: dict[str, bytes], members: dict, *, working=False) -> bytes:
     # Fixed public heading contract; independently expand the owned filename census.
     header = '''# KNOWLEDGE_MAP — derived orientation map
 
@@ -79,6 +80,16 @@ def render(bodies: dict[str, bytes], members: dict) -> bytes:
 
 ## Key subsystems
 '''
+    if working:  # the working generator's own comment, and links that climb out of generated/
+        header = '''# KNOWLEDGE_MAP — derived orientation map
+
+<!-- DERIVED — DO NOT EDIT. Written by knowledge-map/scripts/gen_knowledge_map.sh at every
+     commit and by `make generated`; never tracked. Edit the SOURCES:
+     knowledge-map/subsystems.md, docs/tasks/, docs/decisions/. -->
+
+## Key subsystems
+'''
+    up = '../' if working else ''
     curated, hidden = [], False
     for line in bodies[CURATED].decode('utf-8').splitlines(keepends=True):
         if line.startswith('<!--'):
@@ -92,7 +103,7 @@ def render(bodies: dict[str, bytes], members: dict) -> bytes:
     for title, family in [('Task-tree files', 'tasks'), ('Decision records', 'decisions')]:
         text += '\n## ' + title + '\n\n'
         names = members[family]
-        text += ''.join('- [`' + Path(n).name + '`](' + n + ')\n' for n in names)
+        text += ''.join('- [`' + Path(n).name + '`](' + up + n + ')\n' for n in names)
         if not names:
             text += '- _none yet_\n'
     return text.encode()
@@ -181,6 +192,11 @@ def main():
         population = inventory(bodies)
         expected = render(bodies, population['members'])
         reconcile(bodies[MAP], expected)
+        destination = MAP
+        if args.working_code:
+            destination, expected = MAP_NOW, render(bodies, population['members'], working=True)
+            del bodies[MAP]
+            bodies[MAP_NOW], selected[MAP_NOW] = expected, selected[MAP]
         output.mkdir(parents=True)
         (output / 'tmp').mkdir()
         fixture = output / 'source'
@@ -211,7 +227,7 @@ def main():
         reconcile(result.stdout, expected)
         observe('baseline', 'guard', 0)
         observe('baseline', 'memory', 0)
-        (fixture / MAP).write_bytes(expected + b'\n')
+        (fixture / destination).write_bytes(expected + b'\n')
         observe('map-drift', 'guard', 1)
         for case, fault in [('missing-curated', None), ('sed-failed', ('sed', 42)),
                             ('ls-failed', ('ls', 42)), ('sort-failed', ('sort', 42))]:
@@ -224,8 +240,8 @@ def main():
         # A failed actual generator emits exact bytes: only its exit status is false.
         launch_log = output / 'failed-generator.calls'
         failed = ('#!/bin/bash\nif [ "${1:-}" = --print-map-path ]; then printf "%s\\n" "$PWD/'
-                  + MAP + '"; exit 0; fi\nprintf \'failed-main\\n\' >> '
-                  + '"$ORIENTATION_LAUNCH_LOG"\ncat ' + MAP + '\nexit 42\n')
+                  + destination + '"; exit 0; fi\nprintf \'failed-main\\n\' >> '
+                  + '"$ORIENTATION_LAUNCH_LOG"\ncat ' + destination + '\nexit 42\n')
         (fixture / GEN).write_text(failed)
         observe('generator-failed-after-exact-output', 'guard', 2)
         require(launch_log.read_text().splitlines() == ['failed-main'],

@@ -14,7 +14,7 @@
 #       reads three of them, so it must FAIL here; if it passes, this probe no longer discriminates.
 #
 # It touches only tracked ledger files, refuses unless each of them is unmodified, and restores exactly those from
-# the index on every exit. If it is killed outright:  git checkout -- docs CHANGELOG.md MEMORY.md LIVE_STATUS.md KNOWLEDGE_MAP.md DEV_NOTES.md
+# the index on every exit. If it is killed outright:  git checkout -- docs CHANGELOG.md MEMORY.md LIVE_STATUS.md DEV_NOTES.md
 # Exit 0 every check passed, 1 a check failed, 2 refused.
 set -uo pipefail
 ROOT="$(git rev-parse --show-toplevel)" || exit 2

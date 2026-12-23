@@ -294,7 +294,7 @@ DEV_NOTES.md	author_overflow	append_history	lessons are promoted to docs/knowled
 #                    the exact failure this registry exists to prevent.
 docs/push-approvals.md	author_overflow	append_history	the push-approval ledger; written only by scripts/approved_push.sh; PUSH-RECORD enforces append-only	0	16384	0	32768	0
 docs/ARTIFACT_CLEANUP.md	reader_navigation	hot_live	ARTIFACT-CLEANUP tree; §8 overwrite-only record, one entry per cleanup	6	768	12	1536	0
-KNOWLEDGE_MAP.md	reader_navigation	generated_index	derived by knowledge-map/scripts/gen_knowledge_map.sh; KNOWLEDGE-MAP doctrine	0	8192	0	32768	0
+generated/KNOWLEDGE_MAP.md	reader_navigation	generated_index	derived by knowledge-map/scripts/gen_knowledge_map.sh; KNOWLEDGE-MAP doctrine	0	8192	0	32768	0
 docs/	reader_navigation	partitioned	one contract per file; DELIVERY-PROVENANCE freezes the delivered set	0	0	0	0	0
 docs/TASK_TREE.md	both	hot_live	one row per active tree; completed trees leave the index	85	5120	110	8192	0
 docs/TASK_TREE_README.md	both	normative	ARTIFACT-CLEANUP.18; canonical workflow and template-field guidance, no chronology; fixed standalone bounds	100	5120	128	6144	0

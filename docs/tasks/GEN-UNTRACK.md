@@ -43,7 +43,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 - ID: `GEN-UNTRACK`
   Status: `active`
   Goal: the repository tracks no generated artifact, enforced at commit and in CI.
-  Children: `GEN-UNTRACK.1`, `GEN-UNTRACK.2`, `GEN-UNTRACK.3`, `GEN-UNTRACK.4`, `GEN-UNTRACK.5`, `GEN-UNTRACK.6`, `GEN-UNTRACK.7`, `GEN-UNTRACK.8`, `GEN-UNTRACK.9`, `GEN-UNTRACK.10`, `GEN-UNTRACK.11`, `GEN-UNTRACK.12`, `GEN-UNTRACK.13`
+  Children: `GEN-UNTRACK.1`, `GEN-UNTRACK.2`, `GEN-UNTRACK.3`, `GEN-UNTRACK.4`, `GEN-UNTRACK.5`, `GEN-UNTRACK.6`, `GEN-UNTRACK.7`, `GEN-UNTRACK.8`, `GEN-UNTRACK.9`, `GEN-UNTRACK.10`, `GEN-UNTRACK.11`, `GEN-UNTRACK.12`, `GEN-UNTRACK.13`, `GEN-UNTRACK.14`
 
 - ID: `GEN-UNTRACK.1` — **adopt the rule: census, policy, declared destinations, the repair ledger**
   Status: `done` (`2026-11-23` UTC, `SEMULITH-GU-0001`; evidence `target/gen-untrack/gu0001`)
@@ -921,11 +921,45 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   --every-retained` exit 0 (42 lines, each `unavailable` with no receipt here), `probe_div_method.py` 24 tests and
   `probe_matched_gpr_case.py` 11 tests, 0 failures each (`target/p4-system-23/e/fresh-*.out`).
 
+- ID: `GEN-UNTRACK.14` — **generated files live in one ignored `generated/` directory, not beside the sources**
+  Status: `active` (slice a done, `SEMULITH-GU-0067`; next b, the board's files)
+  Goal: the director's ruling of `2026-12-22`: a file the repository can regenerate sits in one directory Git ignores. Each
+  class moves with its generator, readers and ignore rules in one commit, and nothing a credit, a release decision or a
+  recorded run rests on lapses for it.
+  Brief (`2026-12-23`, evidence `target/gen-untrack/gu0066`). The census finds 258 generated files beside sources, in 15
+  classes. **The place:** a file whose path would be `P` lives at `generated/P`, so its old name still finds it. **What
+  a move costs** was measured per class (`impact.txt`): a tracked file naming the old path must change, which moves a
+  dossier digest where a dossier names it, lapses credits where an evidence manifest pins it, and lapses recorded runs
+  where the engine reads it.
+
+  | When | Class | Files |
+  | --- | --- | --- |
+  | now | the knowledge map (a), the board's files (b), guest expectations, effect and walk logs, bench wasm | 79 |
+  | now, after a trial that mdBook can read them there | materials pages, book index | 26 |
+  | at a version window | gate reports, Rust sources, definitions, retained excerpts, selection objects, archive and artifact pages | 73 |
+  | not yet measured | fixture copies | 73 |
+  | not yet classed | the census's `OTHER` row, the two arch-test headers among them | 7 |
+
+  The counts are the census's and add up to its 258. Slice b needs its own brief: four of the board's eight files carry the
+  names every unit's authored documents have (`requirements.sexp` and three more), and generic checks find them by
+  `profiles/*/`.
+  Slice a (`2026-12-23`, `SEMULITH-GU-0067`; evidence target/gen-untrack/gu0067): the knowledge map is written to
+  `generated/KNOWLEDGE_MAP.md`. Its generator owns the path (`--print-map-path`); the hook, the bootstrap and `make generated`
+  create the directory. Its 187 links climb one level, its comment no longer says the hook stages it (untrue since
+  `.4` d), and its size route names the new path. `/KNOWLEDGE_MAP.md` stays ignored, so a stale copy cannot be added. The
+  independent qualifier renders both places: `--working-code` 22 observations and 0 defects, normal and `-O`; the immutable
+  run keeps its historical 21 and 14; its three mutations give the same observations as before the move.
+  **Its first chain was refused** by PROFILE-CONSISTENCY's own controls, not by the slice: at load 80 macOS answered EPERM to
+  the capture collector's clean-up of a finished child (`refused-selftest.log`). The four probes that run the collector now
+  ask again for up to 5 s; the collector itself is pinned and waits for `P4-SYSTEM.24`'s window
+  (`decision_capture-guard-measured-at-load.md`).
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.13` | `active` | brief done (`SEMULITH-GU-0063`); a, `make regenerate` verified on a fresh clone; b, the empty repair ledger retired |
+| 1 | `GEN-UNTRACK.14` | `active` | the director's ruling of 2026-12-22; a done (the knowledge map); b, the board's eight files, brief first |
+| 2 | `GEN-UNTRACK.13` | `active` | parked behind product work; brief done (`SEMULITH-GU-0063`); a, `make regenerate` verified on a fresh clone; b, the empty repair ledger retired |
 
 ## Decisions
 
@@ -937,17 +971,36 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Open Questions
 
-- `2026-12-07` (`.11`), for the director: the unpublished range `origin/main..HEAD` (103 commits) carries 104 generated
+- None open. **Answered `2026-12-22`** (`.11`), as asked on `2026-12-07`: the unpublished range `origin/main..HEAD` (103 commits) carries 104 generated
   blobs, 601,767 bytes, in 20 commits (`target/gen-untrack/gu0062/range-generated.tsv`, sha256
   `dff703318f77dd52f8981c86fc29e6bbe0f41c3eacf266d1ff65537a72a7b0c4`): mostly the book index and the materials pages,
   regenerated before `.4` untracked them. Accept them with the next push (set `SEMULITH_PUSH_GENERATED_ACCEPTED` to the
   record's digest on the director's word), or rewrite the unpublished range (every commit id the tracked records cite
-  would change). The pre-push boundary refuses that push until one of the two is chosen. No push is due before the
-  300-commit cadence.
+  would change). The director accepted the range with its old copies and ruled that no history is rewritten: "What matters
+  is they are no longer part of the new comits." `SEMULITH-PUSH-0009` published it on `2026-12-23`.
 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.14 slice a)
+
+- [x] **REPRODUCE / ISSUE** — `python3 -B scripts/index_corpus.py --named KNOWLEDGE_MAP.md` listed the generated map at the
+  repository root, beside the sources; 258 generated files sit so (`target/gen-untrack/gu0066/census.txt`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — the rule of 2026-11-18 took each class out of Git where it stood; `/generated` was
+  ignored and nothing wrote there. `git grep -n 'KNOWLEDGE_MAP.md"' 740fb8d3 -- knowledge-map/scripts/gen_knowledge_map.sh`
+  prints `knowledge-map/scripts/gen_knowledge_map.sh:7:MAP="$ROOT/KNOWLEDGE_MAP.md"`, while the check of that commit reads
+  `KNOWLEDGE-MAP: KNOWLEDGE_MAP.md is missing` when it is absent (`root-cause.txt`).
+- [x] **FIX** — the generator's path, links and comment; the check's two messages; `mkdir -p` in the hook, the bootstrap and
+  `regenerate_pages.py`; the qualifier's second place; the route row, the skip ledger and the ignore rules.
+- [x] **ADDRESSED (verified)** — `python3 -B scripts/index_corpus.py --named generated/ KNOWLEDGE_MAP.md` prints
+  `generated/KNOWLEDGE_MAP.md` alone; `git check-ignore` names a rule for both places; `check_knowledge_map.sh` rc=0.
+- [x] **NO REGRESSION** — `qualify_orientation_indexes.py --working-code` 22 observations, 0 defects (normal and `-O`); its
+  three mutations 2, 5 and 1 defects, the same observations as at `740fb8d3`; `probe_doctrine_skip: 41 pass / 0 fail`.
+  The four collector probes: 150 of 150 arms at the driver's counts, both modes; with one EPERM imitated per group the old probe
+  reads `25 tests / 13 failures`, and with three the new four read 0 failures (`arms.txt`, `eperm_inject.py`).
+- [x] **LOCKSTEP** — the decision record (rulings of 2026-12-22, the place), the book (`generated-artifacts.md`,
+  `task-trees.md`), `docs/TASK_TREE.md`, `LIVE_STATUS.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.11)
 
@@ -1045,6 +1098,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-23`: GEN-UNTRACK.14 opened, slice a done — one ignored `generated/` directory (the director, 2026-12-22): the brief costs each class's move, and the knowledge map is the first there; `.11`'s open question answered: old copies published once, no history rewritten
 - `2026-12-07`: GEN-UNTRACK.13 brief — six regeneration steps, written twice and chained by no target; the empty ledger read by GENERATED-UNTRACKED alone; a, `make regenerate` on a fresh clone; b, the ledger retired
 - `2026-12-07`: GEN-UNTRACK.11 done — the pre-push boundary inspects the range it would publish (`push_range_inspect.py`) and refuses generated blobs unless the director accepts the record by digest; today's range carries 104 (601,767 B), an open question for the director; `.13` added for the tree's own acceptance
 - `2026-12-07`: GEN-UNTRACK.10 done (slice b) — the P4 seal's 12 navigation stubs are written by `make sources` and untracked; TASK-PRESERVATION lets a generated stub leave the index; the 16 stubs are generated, none tracked

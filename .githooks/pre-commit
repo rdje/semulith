@@ -13,11 +13,12 @@ ROOT="$(git rev-parse --show-toplevel)" || exit 2
 mkdir -p "$ROOT/target/tmp" || exit 2
 export TMPDIR="$ROOT/target/tmp"
 
-# KNOWLEDGE_MAP.md is DERIVED and never tracked (GEN-UNTRACK.4 d). Regenerate it here, for
+# generated/KNOWLEDGE_MAP.md is DERIVED and never tracked (GEN-UNTRACK.4 d, .14 a). Regenerate it here, for
 # local readers and so the enforcer judges a current map; never stage it. (Optional
 # subsystem: skipped cleanly if the knowledge-map generator is absent.)
 if [ -x "$ROOT/knowledge-map/scripts/gen_knowledge_map.sh" ]; then
   MAP="$("$ROOT/knowledge-map/scripts/gen_knowledge_map.sh" --print-map-path)"
+  mkdir -p "$(dirname "$MAP")"
   "$ROOT/knowledge-map/scripts/gen_knowledge_map.sh" > "$MAP"
 fi
 
