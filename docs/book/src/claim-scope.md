@@ -23,8 +23,9 @@ have, or are marked by the suite not to run. The gate asks for every *applicable
 suite, but the report counted kinds of evidence, so it read green. The report now reads an axis
 open whenever the manifest declares an owned open item. The live tree is version 2's window: the
 report reads `incomplete`. `G-REGRESSION` closed on 2026-12-22, with all 391 applicable files recorded,
-and `G-RELEASE` stays open: version 2 is **experimental** (`decision_release-rv64gc-lab-v0-version-2.md`), because no native
-x86-64 host has run its engine. That run needs a push, and `P4-SYSTEM.25` owns it.
+and `G-RELEASE` stays open: version 2 is **experimental** (`decision_release-rv64gc-lab-v0-version-2.md`), because it has no
+recorded native x86-64 run. The hosted run of 2026-12-23 passed on x86-64 but failed on macOS before any test, so it is not a
+record. The next one needs a push, and `P4-SYSTEM.25` owns it.
 `P4-SYSTEM.23` grew the CSR set to its pinned architecture's minimum of 38, which moved the engine every
 recorded run covers; on 2026-12-09 it re-issued the 42 case credits the move lapsed, and by 2026-12-10
 it had measured the recorded runs again (`decision_the-csr-set-meets-its-pinned-minimum.md`).

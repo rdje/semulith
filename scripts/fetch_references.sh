@@ -234,7 +234,7 @@ import dossier_sexp as D
 enc, prof, ledger = (pathlib.Path(a) for a in sys.argv[1:])
 scope = D.load_profile(prof)["scope"]
 declared = {m.lower() for v in scope.values() if isinstance(v, list) for m in v}
-# the ledger's pinned instruction tables beyond the base — rv_* AND rv64_* (measured at
+# the ledger pinned instruction tables beyond the base — rv_* AND rv64_* (measured at
 # the P4-SYSTEM.4 slice-a re-pin: an rv64_-only test never collected rv64_a — or rv64_m —
 # so a bound A/M scope would have enumerated 11 rows short; no profile declared an A or M
 # form before, so the gap had never fired)
@@ -245,7 +245,7 @@ for es in D.load_references(ledger).get("encoding_source", []):
         if n.startswith(("rv_", "rv64_")) and n not in ("rv_i", "rv64_i"):
             extra.append(n)
 # the M tables are pinned for the fragment test case, not the scope — excluded unless the
-# profile declares an M form; the A tables likewise until P4-SYSTEM.4's atomic bind grows
+# profile declares an M form; the A tables likewise until P4-SYSTEM.4 atomic bind grows
 # the census to 87 (slice e) — the same named exclusion, the same flip condition
 if not any(m.startswith(("mul", "div", "rem")) for m in declared):
     extra = [n for n in extra if n not in ("rv_m", "rv64_m")]
@@ -255,15 +255,15 @@ if not any(m.startswith("c.") for m in declared):
     extra = [n for n in extra if n not in ("rv_c", "rv64_c", "rv_c_d")]
 if not any(m.startswith(("lr.", "sc.", "amo")) for m in declared):
     extra = [n for n in extra if n not in ("rv_a", "rv64_a")]
-# and the Zifencei table under the same named exclusion until P4-SYSTEM.6's bind grows
+# and the Zifencei table under the same named exclusion until P4-SYSTEM.6 bind grows
 # the census to 88 (slice b) — the same flip condition again
 if not any(m == "fence.i" for m in declared):
     extra = [n for n in extra if n != "rv_zifencei"]
-# and the F tables under the same named exclusion until P4-SYSTEM.7's F bind grows the
+# and the F tables under the same named exclusion until P4-SYSTEM.7 F bind grows the
 # census by 30 (slice c6) — the same flip condition: the scope declares an F form
 if not any(m in ("flw", "fsw") for m in declared):
     extra = [n for n in extra if n not in ("rv_f", "rv64_f")]
-# and the D tables under the same named exclusion until P4-SYSTEM.7's D bind grows the
+# and the D tables under the same named exclusion until P4-SYSTEM.7 D bind grows the
 # census by 32 (slice d5) — the same flip condition: the scope declares a D form
 if not any(m in ("fld", "fsd") for m in declared):
     extra = [n for n in extra if n not in ("rv_d", "rv64_d")]

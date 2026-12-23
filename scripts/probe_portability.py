@@ -9,6 +9,9 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 CASES = [
+    ('native-agrees', 'native', 'Linux', 'green', 0, 'native: green', False),
+    ('native-guest-fails', 'native', 'Linux', 'digest-red', 1, 'the digest manifest FAILED: guest stub exited 1', False),
+    ('native-tests-fail', 'native', 'Linux', 'red', 1, 'native: red', False),
     ('cold-miri-linux', 'miri', 'Linux', 'green', 0, 'miri: green', False),
     ('cold-endian-linux', 'cross-endian', 'Linux', 'green', 0, 'cross-endian: green', False),
     ('cold-miri-darwin', 'miri', 'Darwin', 'green', 0, 'miri: green', False),
@@ -29,6 +32,9 @@ CASES = [
 CARGO = '''#!/bin/sh
 printf '%s\n' "$*" >> "$CONTROL_CALLS"
 case "$*" in
+  'test --all')
+    [ "$CONTROL_OUTCOME" != red ] || { echo 'test result: FAILED. 0 passed; 1 failed'; exit 1; }
+    echo 'test result: ok. 1 passed; 0 failed';;
   'test --all --target x86_64-apple-darwin')
     printf 'git=%s\n' "$(command -v git)" >> "$CONTROL_CALLS"
     echo 'test result: ok. 1 passed; 0 failed';;
@@ -115,7 +121,7 @@ else echo x86_64; fi
             executable(binary / 'xcrun', XCRUN)
             (root / 'native').mkdir()
             executable(root / 'native/git', '#!/bin/sh\nexit 0\n')
-            if leg == 'x86-64':
+            if leg in ('x86-64', 'native'):
                 registry = root / 'crates/semulith-verify/src/guests.rs'
                 registry.parent.mkdir(parents=True)
                 registry.write_text('name: "stub"\n')
@@ -126,18 +132,27 @@ else echo x86_64; fi
             if warm:
                 (root / 'target/portability').mkdir(parents=True)
             calls = root / 'calls.txt'
+            emitted = root / 'emitted.txt'
+            emitted.write_text('an earlier run\n')
             env = dict(os.environ, PATH=str(binary)+os.pathsep+os.environ['PATH'],
                        CONTROL_ROOT=str(root), CONTROL_OS=host, CONTROL_NIGHTLY=nightly,
                        CONTROL_CALLS=str(calls), CONTROL_OUTCOME=outcome)
-            result = subprocess.run(['bash', str(args.script.resolve()), '--leg', leg],
+            result = subprocess.run(['bash', str(args.script.resolve()), '--leg', leg,
+                                     *(['--emit-manifest', str(emitted)] if leg == 'native' else [])],
                                     capture_output=True, text=True, env=env)
             output = result.stdout + result.stderr
             invoked = calls.read_text() if calls.exists() else ''
-            log_name = {'miri': 'miri', 'cross-endian': 'cross', 'x86-64': 'x86-64'}[leg]
+            log_name = {'native': 'native', 'miri': 'miri', 'cross-endian': 'cross', 'x86-64': 'x86-64'}[leg]
             log = root / f'target/portability/{log_name}.log'
             valid = result.returncode == rc and reason in output
-            if leg != 'x86-64':
+            if leg in ('miri', 'cross-endian'):
                 valid = valid and 'test --all' not in invoked
+            if leg == 'native':
+                # one run per guest, and the file is this run's or absent, never the earlier one
+                valid = valid and invoked.count('run -q ') == 1
+                wrote = emitted.read_text() if emitted.exists() else ''
+                valid = valid and ('native: green' in output) == (rc == 0) and 'an earlier run' not in wrote
+                valid = valid and wrote.endswith('(1 guests)\n') == (outcome != 'digest-red')
             if leg == 'x86-64':
                 # the translated tests see the natively resolved git (P4-SYSTEM.17 slice b); no xcrun, the PATH as it was
                 link = root / 'target/portability/rosetta-tools/git'
@@ -147,7 +162,7 @@ else echo x86_64; fi
                     valid = valid and f'git={link}' in invoked and link.resolve() == (root / 'native/git').resolve()
             if outcome in ('green', 'stale'):
                 valid = valid and log.is_file() and 'test result: ok.' in log.read_text()
-                if leg != 'x86-64':
+                if leg in ('miri', 'cross-endian'):
                     valid = valid and f'+{nightly} miri setup' in invoked
             if outcome in ('absent', 'setup-red', 'vendor-red'):
                 valid = valid and 'miri test' not in invoked

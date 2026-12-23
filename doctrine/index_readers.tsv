@@ -166,3 +166,4 @@ xtask/src/index_readers.rs	let base = vec![row("a.py", "git ls-files", "text", N
 xtask/src/index_readers.rs	assert!(judge_lines(&[site("a.py", "git ls-files")], &base).is_empty());	text	—	—	the scan's own pattern, messages and controls (.12 b)
 xtask/src/index_readers.rs	&[site("a.py", "git ls-files"), site("b.py", "ls-tree")],	text	—	—	the scan's own pattern, messages and controls (.12 b)
 xtask/src/index_readers.rs	&[site("a.py", "git ls-files"), site("a.py", "git ls-files")],	text	—	—	the scan's own pattern, messages and controls (.12 b)
+xtask/src/shell_parse.rs	.args(["ls-files", "-z"])	excluded	—	—	judges tracked shell scripts; no generation step writes one

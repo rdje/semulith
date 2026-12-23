@@ -26,7 +26,8 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT" || exit 1
 
-PY_SRC=$(cat <<'PY'
+# Read, not PY_SRC="$(cat <<…)": bash 3.2, the one macOS ships, misreads a backtick or a lone apostrophe in a here-document inside $( ).
+IFS= read -r -d '' PY_SRC <<'PY' || true
 import re, sys
 def cells(line):
     s = line.strip()
@@ -58,7 +59,6 @@ while i < len(lines):
         continue
     i += 1
 PY
-)
 arity_defects() { # stdin = markdown; stdout = "lineno<TAB>have<TAB>want<TAB>text" per defective row
   python3 -c "$PY_SRC"
 }

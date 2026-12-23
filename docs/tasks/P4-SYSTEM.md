@@ -569,16 +569,18 @@ This gate authorises the planned next engineering stage: board implementation.
   Acceptance: the 55 privileged files pass with no overlay, the credits re-issued, and an override that contradicts `state.sexp` refused by name.
 
 - ID: `P4-SYSTEM.25` — **version 2 accepted, once a native x86-64 host has run its engine**
-  Status: `pending` (opened `2026-12-22` by `.22` h, `SEMULITH-P4-0448`)
+  Status: `active` (opened `2026-12-22` by `.22` h, `SEMULITH-P4-0448`; slice a `2026-12-23`, `SEMULITH-P4-0449`)
   Defect: the hosted run on record, 43659032609, measured version 1's engine, so `hosted-matrix.sexp` reads `the record covers another crates/semulith-core/src`, and `docs/EVIDENCE_AND_GATES.md` §7 makes a native x86-64 host mandatory.
   Goal: after the next push, record the hosted matrix over the live engine (`decision_hosted-run-is-a-record.md`), restate the limit in `gate.sexp`, and record version 2 as `accepted` over the dossier's digest.
   Acceptance: the CPU-SYSTEM report reads `passed` under version 2's decision. A push below the 300-commit cadence is the director's to approve.
+  Slice a (`2026-12-23`, `SEMULITH-P4-0449`): the hosted run of the approved push (51207808715 at `6be23b06`) stopped both macOS jobs at `make refs`, because `fetch_references.sh` does not parse under bash 3.2. It and a second script are repaired, and an xtask test holds every tracked shell script to that bash. The native leg also reads red now when a guest of its manifest does not run. The two x86-64 jobs passed, but the record needs the whole run.
+  Next, slice b: a second push, the director's to approve, then the goal above.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P4-SYSTEM.25` | `pending` | version 2's acceptance: the native x86-64 run of its engine, after the next push |
+| 1 | `P4-SYSTEM.25` | `active` | version 2's acceptance. Slice a done 2026-12-23 (`SEMULITH-P4-0449`): the pushed run's macOS jobs stopped at a script bash 3.2 cannot parse, now repaired. Slice b needs one more push |
 | 2 | `P4-SYSTEM.24` | `pending` | the matched Sail override's `Svbare`, at the next contract window |
 
 ## Decisions
@@ -676,6 +678,18 @@ Existing byte/property/collection APIs do not qualify experiments. Source0192–
 ### .14 a45-1 / SEMULITH-P4-0350: eight requirements that no credit could ever close, rebound to the effective contract — and a rule so none strands again (completed)
 
 [Record](archive/P4-SYSTEM-31.md#a45-1).
+
+### .25 a / SEMULITH-P4-0449: every shell script parses under a hosted Mac's bash, and a manifest that fails is red (completed)
+
+A repair, so neither a feature nor an XTASK slice (evidence `target/push/oldbash`). **Root cause:** GitHub's Mac runs Apple's bash 3.2,
+which reads a here-document inside `$( … )` as shell text, so the apostrophe in "P4-SYSTEM.4's" opened a string that never closed.
+The script had carried it since October. It first ran on a Mac runner in this push, since `GEN-UNTRACK.7` c put `make refs` in the workflow.
+`check_table_arity.sh` had the same fault from a backtick. **Repair:** the comments lose the apostrophe, and the second script reads its
+program with `read` instead. **Held:** the xtask test `shell_parse` refuses the three marks on any host, and runs `/bin/bash -n` on every
+script where that bash is version 3. **Rehearsed:** the workflow's macOS steps ran here in a clean clone with Apple's bash, make, sed and awk;
+both units' manifests are byte-identical to the ones the hosted x86-64 jobs uploaded. **Found by the rehearsal:** two runs overlapped in one
+clone, a guest's `cargo run` died, and the leg still read `native: green`: the pass that prints the manifest was not judged, and a second pass
+wrote the file. One pass now measures, prints and writes; a guest that does not run makes the leg red, and an earlier file is removed first.
 
 ### .22 h / SEMULITH-P4-0448: version 2 is experimental, and `experimental` closes no gate (completed; the leaf closes)
 
@@ -1510,6 +1524,9 @@ Rows .23 b1: [retained verbatim](archive/P4-SYSTEM-46.md#acceptance-rows-23-b1).
 Rows .23 b3: [retained verbatim](archive/P4-SYSTEM-47.md#acceptance-rows-23-b3).
 Rows .23 c: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-c).
 Rows .23 d: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-d).
+- [x] `.25` a **ROOT CAUSE** — hosted run 51207808715, both macOS jobs: `scripts/fetch_references.sh: line 373: unexpected EOF while looking for matching`, `make: *** [refs] Error 2`; `/bin/bash -n` (3.2.57) gives the same line here, and bash 5.3 parses the file. The unjudged manifest pass: a `CalledProcessError` on `c-lrsc` above `rc=0`.
+- [x] `.25` a **ADDRESSED** — `shell_parse` over the original scripts: `test result: FAILED. 1 passed; 1 failed`, naming both; repaired: `test result: ok. 2 passed; 0 failed`. The macOS steps rehearsed with Apple's tools: `fetch_references: ok (rv64gc-lab-v0)`, 583 tests passed, `native: green`, manifest `d9045306…` over 210 guests. `PORTABILITY-COLD: 19 pass / 0 fail`; the earlier script under the same controls: `16 pass / 3 fail`.
+- [x] `.25` a **NO REGRESSION** — `TABLE-ARITY-RATCHET --self-test: 8/8 arms` under both bashes; `encoding tables vs profile scope  200 == 200, symmetric difference NONE`; the tool's tests `test result: ok. 49 passed; 0 failed`.
 - [x] `.22` h **ROOT CAUSE** — before, the control read `**Verdict: `passed`.**` with `the release decision reads `experimental``: `gate_report.py` turned `G-RELEASE` green for any decision that stood, `60 pass / 0 fail` without an arm for it.
 - [x] `.22` h **ADDRESSED** — `gate_report --self-test: 61 pass / 0 fail`; GS reads `**Verdict: `incomplete`.** Open axes (1 of 10): `G-RELEASE``, `the release decision reads `experimental`, which closes no gate`, the version-2 row `| yes |`.
 - [x] `.22` h **NO REGRESSION** — an `accepted` decision over the same axes still reads `passed` (the GREEN arm, `61 pass / 0 fail`), and versions 0 and 1 were `accepted`.

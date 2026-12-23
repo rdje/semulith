@@ -153,51 +153,39 @@ echo "== leg 1: native ($(uname -m)) =="
 # pipefail would report the PIPE's death as the leg's verdict (measured 2026-09-30).
 NLOG="$ROOT/target/portability/native.log"; cargo test --all >"$NLOG" 2>&1; NRC=$?
 if [ "$NRC" -eq 0 ] && ! grep -qE "[1-9][0-9]* failed" "$NLOG"; then NATIVE=green; fi
-echo "native: $NATIVE"
-[ "$NATIVE" != red ] || tail -n 40 "$NLOG" >&2
-echo "  the digest manifest (the second host must reproduce it byte-identically):"
-python3 - "$ROOT" <<'PY'
-import hashlib, subprocess, sys
-sys.path.insert(0, "scripts")
-root = sys.argv[1]
-names = []
-import pathlib, re
+# One pass measures, prints and writes the manifest (P4-SYSTEM.25 a): a guest that does not run makes the leg red, and an
+# earlier run's file never stands in for this one's.
+[ -z "$EMIT" ] || rm -f "$EMIT"
+MLOG="$ROOT/target/portability/native-manifest.log"
+python3 - "$EMIT" >"$MLOG" 2>&1 <<'PY' || NATIVE=red
+import hashlib, os, pathlib, re, subprocess, sys
 # the guest list from the generated fixture's own registry — never a second list
-import os
-src = pathlib.Path(os.environ["GUESTS_RS"]).read_text()
-names = re.findall(r'name: "([a-z0-9-]+)"', src)
-names = sorted(set(names))
-h = hashlib.sha256()
-for n in names:
-    out = subprocess.run(["cargo", "run", "-q", "-p", "semulith-cli", "--", "demo",
-                          f"--guest={n}", *os.environ["DEMO_ARGS"].split()], capture_output=True,
-                         check=True).stdout
-    d = hashlib.sha256(out).hexdigest()
-    h.update(d.encode())
-    print(f"  {d[:16]}  {n}")
-print(f"  manifest sha256: {h.hexdigest()}  ({len(names)} guests)")
-PY
-if [ -n "$EMIT" ]; then
-  NLOG="$ROOT/target/portability/native.log"
-  python3 - "$EMIT" <<'PY'
-import hashlib, subprocess, sys, pathlib, re
-import os
 src = pathlib.Path(os.environ["GUESTS_RS"]).read_text()
 names = sorted(set(re.findall(r'name: "([a-z0-9-]+)"', src)))
+if not names:
+    sys.exit("no guest in " + os.environ["GUESTS_RS"])
 h = hashlib.sha256()
 lines = []
 for n in names:
-    out = subprocess.run(["cargo", "run", "-q", "-p", "semulith-cli", "--", "demo",
-                          f"--guest={n}", *os.environ["DEMO_ARGS"].split()], capture_output=True,
-                         check=True).stdout
-    d = hashlib.sha256(out).hexdigest()
+    run = subprocess.run(["cargo", "run", "-q", "-p", "semulith-cli", "--", "demo", f"--guest={n}",
+                          *os.environ["DEMO_ARGS"].split()], capture_output=True)
+    if run.returncode:
+        sys.exit(f"  the digest manifest FAILED: guest {n} exited {run.returncode}: "
+                 + run.stderr.decode(errors="replace").strip()[-300:])
+    d = hashlib.sha256(run.stdout).hexdigest()
     h.update(d.encode())
     lines.append(f"{d}  {n}")
+    print(f"  {d[:16]}  {n}")
 lines.append(f"manifest sha256: {h.hexdigest()}  ({len(names)} guests)")
-pathlib.Path(sys.argv[1]).write_text("\n".join(lines) + "\n")
-print(f"  manifest written to {sys.argv[1]}")
+print("  " + lines[-1])
+if sys.argv[1]:
+    pathlib.Path(sys.argv[1]).write_text("\n".join(lines) + "\n")
+    print(f"  manifest written to {sys.argv[1]}")
 PY
-fi
+echo "native: $NATIVE"
+[ "$NRC" -eq 0 ] || tail -n 40 "$NLOG" >&2
+echo "  the digest manifest (the second host must reproduce it byte-identically):"
+cat "$MLOG"
 fi
 
 if run_leg x86-64; then

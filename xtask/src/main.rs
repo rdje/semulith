@@ -221,6 +221,8 @@ mod index_readers;
 mod records;
 mod schema;
 mod sexp;
+#[cfg(test)]
+mod shell_parse;
 
 use std::fmt::Write as _;
 use std::fs;
