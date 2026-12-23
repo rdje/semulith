@@ -175,6 +175,37 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         captured(&out),
         "SATISFIES EDGE 'OB-ENV-GHOST'",
     );
+    // RED: an assumption no part of the board claims is a rejection, named. The discharge leg accepts it, since its
+    // edges are the processor's own (P5-BOARD.13).
+    let dir = copy_board(&t, "unclaimed");
+    replace_in(
+        &dir.join("board.sexp"),
+        "(satisfies \"OB-ENV-FETCH-SUPPLY\")",
+        "",
+    );
+    let (rc, out) = judge(&dir);
+    tally.arm(
+        "RED an assumption no part of the board claims",
+        rc,
+        1,
+        captured(&out),
+        "UNSATISFIED ASSUMPTION 'OB-ENV-FETCH-SUPPLY'",
+    );
+    // RED: an assumption two parts of the board claim is a rejection, named.
+    let dir = copy_board(&t, "claimed-twice");
+    replace_in(
+        &dir.join("board.sexp"),
+        "(satisfies \"OB-ENV-FETCH-SUPPLY\")",
+        "(satisfies \"OB-ENV-FETCH-SUPPLY\") (satisfies \"OB-ENV-RESET\")",
+    );
+    let (rc, out) = judge(&dir);
+    tally.arm(
+        "RED an assumption claimed twice",
+        rc,
+        1,
+        captured(&out),
+        "SATISFIED TWICE: assumption 'OB-ENV-RESET'",
+    );
     // RED: the discharge leg armed — a guarantee removed from the composed catalogue rejects the composition.
     let dir = copy_board(&t, "nog");
     let obligations = dir.join("contract-obligations.sexp");

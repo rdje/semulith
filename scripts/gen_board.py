@@ -207,6 +207,9 @@ def check_consistency(board: dict) -> None:
         if r["size"] <= 0:
             raise GenError(f"region '{r['name']}' has a zero size — a window that "
                            f"serves nothing")
+        if r["base"] + r["size"] > 1 << 64:
+            raise GenError(f"region '{r['name']}' runs past the end of the 64-bit address "
+                           f"space — it would wrap (OB-ENV-ADDRESS-UNITS)")
     ordered = sorted(regions, key=lambda r: r["base"])
     for prev, nxt in zip(ordered, ordered[1:]):
         if nxt["base"] < prev["base"] + prev["size"]:

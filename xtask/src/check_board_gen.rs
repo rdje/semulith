@@ -284,6 +284,22 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         captured(&out),
         "overlap",
     );
+    // RED: a region that runs past the end of the address space is refused by name (P5-BOARD.13).
+    let _ = fs::create_dir_all(t.join("wrap"));
+    let _ = fs::copy(t.join("board/board.sexp"), t.join("wrap/board.sexp"));
+    replace_in(
+        &t.join("wrap/board.sexp"),
+        "(base \"0x1002_0000\")",
+        "(base \"0xffff_ffff_ffff_ff80\")",
+    );
+    let (rc, out) = generator(repo, &["--board-dir", &p("wrap"), "--out-dir", &p("wro")]);
+    tally.arm(
+        "RED a region past the end of the address space is refused, named",
+        rc,
+        2,
+        captured(&out),
+        "runs past the end of the 64-bit address",
+    );
     // RED: an mmio region naming an undeclared device is refused by name.
     let _ = fs::create_dir_all(t.join("ghost"));
     let _ = fs::copy(t.join("board/board.sexp"), t.join("ghost/board.sexp"));

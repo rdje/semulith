@@ -183,13 +183,23 @@
     (id "D-BOARD-ACCESS-POLICY")
     (authority laboratory)
     (statement "An MMIO access honours exactly the widths the device's datasheet defines (declared per device in access-widths); any other width is a board-reported contract violation, never silently serviced. A misaligned MMIO access never reaches a device: the CPU raises AlignmentException first (OB-MISALIGN-DATA).")
-    (source "FU540-C000 v1p5 §13.3; DS00002266B §1.10; profiles/rv64i-lab-v0/ENVIRONMENT.md (OB-ENV-ACCESS-WIDTHS)"))
+    (source "FU540-C000 v1p5 §13.3; DS00002266B §1.10; profiles/rv64i-lab-v0/ENVIRONMENT.md (OB-ENV-ACCESS-WIDTHS)")
+    (satisfies "OB-ENV-ACCESS-WIDTHS"))
 
   (decision
     (id "D-BOARD-FETCH")
     (authority laboratory)
     (statement "Instruction fetch is served from RAM only: every MMIO region is declared non-executable, so no fetch can reach a device and no fetch has a side effect (OB-ENV-FETCH-SUPPLY).")
-    (source "profiles/rv64i-lab-v0/ENVIRONMENT.md (OB-ENV-FETCH-SUPPLY)"))
+    (source "profiles/rv64i-lab-v0/ENVIRONMENT.md (OB-ENV-FETCH-SUPPLY)")
+    (satisfies "OB-ENV-FETCH-SUPPLY"))
+
+  (decision
+    (id "D-BOARD-DEVICE-EFFECTS")
+    (authority laboratory)
+    (statement "Both devices are programmed-I/O targets and neither is a bus master, so the board adds no second agent to memory: every device effect happens inside the guest's own load or store and is complete when that access returns, and a refused access has no effect on the device.")
+    (source "FU540-C000 v1p5 §13; DS00002266B §1.10, §3.6; profiles/rv64i-lab-v0/ENVIRONMENT.md (OB-ENV-ORDERING, OB-ENV-PARTIAL-PROGRESS)")
+    (satisfies "OB-ENV-ORDERING")
+    (satisfies "OB-ENV-PARTIAL-PROGRESS"))
 
   (decision
     (id "D-BOARD-NET-BACKEND")
@@ -206,8 +216,9 @@
   (decision
     (id "D-BOARD-MEMORY-MAP")
     (authority laboratory)
-    (statement "RAM is 2 GiB at 0x8000_0000 — the laboratory harness's existing load base and size (crates/semulith-cli DEFAULT_BASE/DEFAULT_SIZE), so a guest built for the laboratory runs unchanged on the board. uart0 sits at 0x1001_0000, the FU540-C000 UART0 instance address (Table 58). eth0 sits at 0x1002_0000 with a 256-byte window, the LAN9118 direct register map span (DS00002266B Table 5-1: offsets 0x00–0xFC).")
-    (source "crates/semulith-cli/src/main.rs; FU540-C000 v1p5 Table 58; DS00002266B Table 5-1"))
+    (statement "RAM is 2 GiB at 0x8000_0000 — the laboratory harness's existing load base and size (crates/semulith-cli DEFAULT_BASE/DEFAULT_SIZE), so a guest built for the laboratory runs unchanged on the board. uart0 sits at 0x1001_0000, the FU540-C000 UART0 instance address (Table 58). eth0 sits at 0x1002_0000 with a 256-byte window, the LAN9118 direct register map span (DS00002266B Table 5-1: offsets 0x00–0xFC). Regions are byte-addressed ranges of the one 64-bit space, and the generator refuses two that overlap; an access outside every region is an access fault.")
+    (source "crates/semulith-cli/src/main.rs; FU540-C000 v1p5 Table 58; DS00002266B Table 5-1; profiles/rv64i-lab-v0/ENVIRONMENT.md (OB-ENV-ADDRESS-UNITS)")
+    (satisfies "OB-ENV-ADDRESS-UNITS"))
 
   ;; ── the composition dispositions (P5-BOARD.4): the device dossier defers these values
   ;; to the composing board (the obligations are marked composition_disposition "required"),

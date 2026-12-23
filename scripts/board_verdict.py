@@ -15,10 +15,12 @@ Three legs, each decided over the board's own data:
                discharge through `OB-PLATFORM`, the LABORATORY platform guarantee scoped
                to the CPU unit — the board-level satisfaction of those assumptions is
                what the next two legs pin.
-  satisfies    every `satisfies` edge in the board definition (the reset block, the
-               declared timer/interrupt-controller absences) resolves to an
-               environment-assumption that EXISTS in the composed unit — the declared
-               intent is checked against the composed reality, never taken on trust.
+  satisfies    every environment-assumption of the composed unit is claimed by EXACTLY ONE
+               part of the board: the reset block, a declared timer/interrupt-controller
+               absence, or a decision, through its `satisfies` edge. Refused by name: an
+               assumption nobody claims, one claimed twice, an edge to nothing. This is
+               the leg that judges the board: the first accepts a processor with no board
+               at all, because its edges name the processor's own guarantees (P5-BOARD.13).
   dispositions a device dossier may defer a value to the composing board: an obligation
                marked (composition_disposition "required") must be answered by EXACTLY
                ONE board decision carrying an `answers` edge to it, and every `answers`
@@ -82,8 +84,10 @@ def verdict(board_dir: Path) -> dict:
     # Leg 2: satisfies — the declared edges resolve to discharged environment-assumptions.
     obs = {o["id"]: o for o in R.load(board_dir / "contract-obligations.sexp")}
     satisfies_edges: list[tuple[str, str]] = []
-    for element in ("reset", "timers", "interrupt-controller"):
-        block = S.children(doc, element)[0]
+    claimed: dict[str, str] = {}
+    claimants = [(element, S.children(doc, element)[0]) for element in ("reset", "timers", "interrupt-controller")]
+    claimants += [(str(S.field(d, "id")), d) for d in S.children(doc, "decision")]
+    for element, block in claimants:
         for oid in _strings(block, "satisfies"):
             target = obs.get(oid)
             if target is None or target.get("direction") != "environment-assumption":
@@ -91,8 +95,19 @@ def verdict(board_dir: Path) -> dict:
                     f"SATISFIES EDGE '{oid}' on '{element}': resolves to no "
                     f"environment-assumption in the composed unit — a declared edge to "
                     f"nothing is a rejection, not a note")
+            elif oid in claimed:
+                problems.append(
+                    f"SATISFIED TWICE: assumption '{oid}' is claimed by both "
+                    f"'{claimed[oid]}' and '{element}' — one owner per assumption")
             else:
+                claimed[oid] = element
                 satisfies_edges.append((element, oid))
+    # The processor's guarantees cannot stand in for the board's (P5-BOARD.13): leg 1 accepts a processor alone.
+    for oid, o in obs.items():
+        if o.get("direction") == "environment-assumption" and oid not in claimed:
+            problems.append(
+                f"UNSATISFIED ASSUMPTION '{oid}': no element and no decision of the board "
+                f"claims it (`satisfies`) — an unmatched assumption is a rejection, not a note")
 
     # Leg 3: dispositions — every board-deferred obligation answered exactly once, and
     # every answers edge naming one.

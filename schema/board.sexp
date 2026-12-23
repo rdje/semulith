@@ -157,6 +157,8 @@
 ;; LAN9118's strap values, frozen time sources, replay link scene and pin tie-offs), and
 ;; the BOARD-VERDICT doctrine checks the binding both ways — every marked obligation is
 ;; answered by exactly one decision, and every `answers` names a marked obligation.
+;; `satisfies` (`P5-BOARD.13`) is the board's side of the processor's contract, on a decision as on the
+;; reset block and the declared absences: each environment-assumption is claimed by exactly one of them.
 (construct (name decision)
   (field (name id) (type string) (pattern "^D-[A-Z0-9-]+\\Z"))
   (field (name authority) (type symbol)
@@ -165,4 +167,6 @@
   (field (name source) (type string) (min-length 1))
   (field (name note) (type string) (optional yes))
   (field (name answers) (type string) (pattern "^OB-[A-Z0-9-]+\\Z")
+         (repeat yes) (unique yes) (optional yes))
+  (field (name satisfies) (type string) (pattern "^OB-[A-Z0-9-]+\\Z")
          (repeat yes) (unique yes) (optional yes)))

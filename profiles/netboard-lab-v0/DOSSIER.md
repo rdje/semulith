@@ -20,7 +20,7 @@ pins **versions, not names** (OWN-05):
 
 | Part | Pin |
 | --- | --- |
-| Processor | unit `rv64i-lab-v0`, version `0`, dossier content digest `95ebca2f…cf8001` (recorded in [`profiles/rv64i-lab-v0/GC-REPORT.md`](../profiles/rv64i-lab-v0/GC-REPORT.md), GATE-REPORT-gated; verified against the live dossier at export derivation by PLATFORM-GEN, `P5-BOARD.6`), contract `rv64i-lab-env-v0` v0 |
+| Processor | unit `rv64i-lab-v0`, version `0`, dossier content digest as `dossier-sha256` in `board.sexp` gives it, never copied here (recorded in [`profiles/rv64i-lab-v0/GC-REPORT.md`](../profiles/rv64i-lab-v0/GC-REPORT.md), GATE-REPORT-gated; verified against the live dossier at export derivation by PLATFORM-GEN, `P5-BOARD.6`), contract `rv64i-lab-env-v0` v0 |
 | `uart0` | material `SIFIVE-FU540-C000`, revision `v1p5`, sha256 `5fa68a67…cab79c` |
 | `eth0` | material `MICROCHIP-LAN9118`, revision `DS00002266B 2018-11-30`, sha256 `72fe68f2…1bf6ee` |
 

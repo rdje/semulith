@@ -7,6 +7,13 @@ every commit by `scripts/check_board_verdict.sh`), which rejects the composition
 the day an assumption goes unmatched or an edge dangles. An unmatched assumption is a
 rejection, never a note.
 
+> **Corrected `2026-12-23` (`P5-BOARD.13`).** Until then the first paragraph overstated the
+> mechanical part. The discharge leg matches the processor's assumptions against the
+> processor's own guarantees, so it accepts `rv64i-lab-v0` with no board at all. The board
+> named its answer as data for three of the eight assumptions; the other five rested on the
+> table below, which no check read. Now every assumption is claimed by exactly one part of
+> `board.sexp`, and a board that leaves one unclaimed is rejected.
+
 > **Status.** The board is EXPERIMENTAL: it inherits the status of its processor
 > (`rv64i-lab-v0` v0, the EXPERIMENTAL release), and every claim here reads as conditional
 > on the CPU's own acceptance trajectory — the composition can never outrank its
@@ -21,8 +28,8 @@ commit; the canonical inputs are `board.sexp` (the definition, with the `satisfi
 
 ## The three mechanical legs
 
-1. **Discharge.** All 8 environment-assumptions in the composed unit are discharged by
-   named guarantees (`scripts/discharge_assumptions.py` over the composed catalogues —
+1. **Discharge.** The contract is closed: all 8 environment-assumptions name guarantees
+   that exist. Every one is the processor's own, so this leg says nothing about the board (`scripts/discharge_assumptions.py` over the composed catalogues —
    the same verdict `MODEL-COMPOSE.3` defined, consumed, never re-implemented):
 
    ```
@@ -36,9 +43,13 @@ commit; the canonical inputs are `board.sexp` (the definition, with the `satisfi
    OB-ENV-PARTIAL-PROGRESS -> 'OB-LOAD-X0' (cpu-guarantee)
    ```
 
-2. **Satisfies.** Every `satisfies` edge in the board definition resolves to a
-   discharged environment-assumption: `reset` → `OB-ENV-RESET`,
-   `timers` → `OB-ENV-VIRTUAL-TIME`, `interrupt-controller` → `OB-ENV-EVENT-DELIVERY`.
+2. **Satisfies.** Each of the 8 is claimed by exactly one part of the board, through its
+   `satisfies` edge. This is the leg that judges the board: `reset` → `OB-ENV-RESET`,
+   `timers` → `OB-ENV-VIRTUAL-TIME`, `interrupt-controller` → `OB-ENV-EVENT-DELIVERY`,
+   `D-BOARD-MEMORY-MAP` → `OB-ENV-ADDRESS-UNITS`, `D-BOARD-ACCESS-POLICY` →
+   `OB-ENV-ACCESS-WIDTHS`, `D-BOARD-FETCH` → `OB-ENV-FETCH-SUPPLY`, and
+   `D-BOARD-DEVICE-EFFECTS` → `OB-ENV-ORDERING` and `OB-ENV-PARTIAL-PROGRESS`. A claim is a
+   named decision, not a proof: what the check decides is that none is missing or doubled.
 
 3. **Dispositions.** Every device obligation the dossier defers to the composing board
    (marked `composition_disposition "required"`) is answered by exactly one board
@@ -121,7 +132,7 @@ event (the declared controller absence plus the unconnected-and-declared interru
 lines). That re-establishment is exactly what the `satisfies` and `answers` edges make
 data, and what BOARD-VERDICT's legs 2–3 check. The verdict also answers `MODEL-COMPOSE`'s
 open question for this board shape: **no operator beyond union + discharge is needed** —
-the declared edges close the gap; a board whose CPU contract has counter/interrupt
+the declared edges close the gap, since `2026-12-23` for all eight assumptions; a board whose CPU contract has counter/interrupt
 assumptions to satisfy instead is where a richer answer would be earned.
 
 ## The interface-test leg
