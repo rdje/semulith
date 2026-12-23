@@ -20,8 +20,8 @@
 ;; fact, never an omission.
 ;;
 ;; The consumer-absence boundary is recorded in the document itself (the non-claims):
-;; archogen is actively developed and has no functional eADL interface today, so this
-;; export is validated by derivation freshness, schema conformance and §3 coverage —
+;; archogen's plan format is readable (AG-OS.1) but no adapter reads this export yet, so it
+;; is validated by derivation freshness, schema conformance and §3 coverage —
 ;; never by archogen acceptance.
 ;;
 ;; Records move only behind the schema layer: an undeclared construct, an unknown field,

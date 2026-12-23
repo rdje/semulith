@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-AG-0001 (leaf AG-OS.1) — archogen's interfaces are readable, and its first machine is on record
+
+`AG-OS.1` said that no eADL grammar or typed API had been supplied. Since 2026-12-23 archogen's language, checked-plan format, a real plan and its first machine can be read, at a commit it named. The leaf records them, the fence around its sealed evaluation set, and what a run must hold; `P5-BOARD.15` is opened for the board that machine needs. The platform export says that no adapter reads it yet, where it said that archogen had no interface.
+
 ## SEMULITH-P5-0022 (leaf P5-BOARD.13 slice a) — the composition verdict judges the board
 
 The check that a board fits its processor could pass with no board: the processor's own guarantees answered its assumptions, and the board named its answer for three of eight. Now each environment assumption must be claimed by exactly one part of the board, and a missing or doubled claim is refused by name. The netboard claims all eight. `gen_board.py` also refuses a region past 2^64, and the board's dossier points to the processor's digest instead of copying a stale one. A claim is a named decision, not a proof.

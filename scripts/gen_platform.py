@@ -5,8 +5,8 @@
 processor/device/board profile and its boot contract, for a compatibility checker
 (`docs/ARCHOGEN_INTEGRATION.md` §3). Derived, never handwritten: a consumer imports
 facts rather than becoming a second hardware implementation. The consumer-absence
-boundary is stated in the document itself — archogen is actively developed and has no
-functional eADL interface today, so this export's correctness legs on our side are
+boundary is stated in the document itself — archogen's language and plan
+format are readable (`AG-OS.1`), but no adapter reads this export yet, so its correctness legs on our side are
 derivation freshness (PLATFORM-GEN), schema conformance (`schema/platform.sexp`) and §3
 content coverage, never archogen acceptance.
 
@@ -384,8 +384,8 @@ def render_platform(board: dict, prof: dict, params: dict[str, dict],
         '    (non-claim "a compatible manifest proves neither that an OS is correct '
         'nor that this manifest matches the implementation '
         '(docs/ARCHOGEN_INTEGRATION.md §3)")',
-        '    (non-claim "no archogen eADL interface exists today — archogen is '
-        'actively developed; this export is validated by derivation freshness, schema '
+        '    (non-claim "no archogen adapter reads this export yet (AG-OS.2); '
+        'it is validated by derivation freshness, schema '
         'conformance and ARCHOGEN_INTEGRATION §3 coverage, never by archogen '
         'acceptance")',
         '    (non-claim "test-control capabilities are the platform package\'s '

@@ -512,6 +512,15 @@ incompatible CPU/environment assumption remains**.
   Acceptance: the relative and absolute invocations write byte-identical manifests; PLATFORM-GEN unchanged.
   Result (`SEMULITH-P5-0021`, evidence target/p5-board-14): `main` resolves `--board-dir` and `--out-dir` against the working directory before `run`. The relative invocation that ended in the traceback now writes the manifest, byte-identical to the absolute one's and to the tracked one (`cmp`). The manifest names its generator's digest, so `platform.sexp` was regenerated for the generator's new bytes (line 7 only); PLATFORM-GEN, BOARD-GEN, MATERIALS-BILL and UNIT-BOOKS ok. Maintenance between feature units.
 
+- ID: `P5-BOARD.15` — **a board for archogen's first machine**
+  Status: `proposed` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; brief first, after `.13`)
+  Goal: a board that runs archogen's bare-metal spike, then its first generated OS: `rv64gc-lab-v0`, 128 MiB of RAM at `0x8000_0000`, a CLINT
+  at `0x0200_0000`, a 16550-style UART at `0x1000_0000` and the test device at `0x0010_0000` (the facts and their source: `AG-OS.1`).
+  Needs first: a processor contract version that admits a machine-timer source, since version 5 holds MTIP at zero. It belongs in the window
+  `P4-SYSTEM.24` waits for, so that the processor changes version once. Then a dossier and a model for each of the three devices.
+  Acceptance: the spike prints its lines and ends with status 0; its corrupted build is caught and ends with status 2; the board's composition
+  verdict judges the new contract. No device of this board enters the netboard.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |

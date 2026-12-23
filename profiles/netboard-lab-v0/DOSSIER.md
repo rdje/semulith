@@ -116,8 +116,8 @@ obligations — all fingerprinted in the header), schema-gated by
 [`schema/platform.sexp`](../schema/platform.sexp), drift-gated by the PLATFORM-GEN
 doctrine (`P5-BOARD.6`). It is never handwritten, so a consumer imports facts rather
 than becoming a second hardware implementation. The consumer-absence boundary is stated
-in the document itself: archogen is actively developed and has no functional eADL
-interface today, so the export's correctness legs are derivation freshness, schema
+in the document itself: archogen's language and plan format are readable
+(`AG-OS.1`), but no adapter reads this export yet, so its correctness legs are derivation freshness, schema
 conformance and §3 coverage — never archogen acceptance.
 
 ## Dossier status
