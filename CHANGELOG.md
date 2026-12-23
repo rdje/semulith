@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-AC-0112 (leaf ARTIFACT-CLEANUP.55) — the recurring cleanup: 22 orphan session directories and 6 approved outputs removed
+
+Run at 2026-12-23T15:28 to 15:41Z on a clean tree with `handoff: OK`, in `target/artifact-cleanup/AC0112`, 26 h after the last run. 423,413,900 B of orphan session directories and 16,180,102 B of approved outputs removed, residue 0; 112 unrecorded candidates kept. Three landed scratch repositories went too.
+
 ## SEMULITH-XTASK-0111 (leaf XTASK.26) — a busy host no longer decides the gate's own probes
 
 The approved push of 2026-12-23 was refused: on a machine at load 150, macOS briefly refused a clean-up call in the capture collector, and three of the gate's 1,637 control runs failed. GU-0067 had repaired the same thing for four probes; three more run the collector in a child program, where that repair did not reach and its check did not look. `scripts/settle_killpg.py` now covers a probe and every Python it starts. With the refusal imitated across all processes, the seven probes that run the collector pass, and a test holds the behaviour.
