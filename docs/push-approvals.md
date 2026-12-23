@@ -79,3 +79,10 @@ Entry shape (one `## SEMULITH-PUSH-NNNN — <timestamp>` block per act):
 - **Reason:** director 2026-12-22: 'Yes, exceptionaly you can git push.' and, told that November's commits go out with their old copies of generated files and that no history is rewritten, 'go ahead' - the native x86-64 run of version 2's engine (P4-SYSTEM.25); 128 commits since the last push
 - **Range:** origin/main..4a5706bce4eb5ed1f22234a83f636e737b11f86c — 128 commit(s) since the last push, plus this record commit
 - **Suite:** `make ci` green at 4a5706bce4eb5ed1f22234a83f636e737b11f86c before this record was written
+
+## SEMULITH-PUSH-0010 — 2026-12-23T10:53:22+0100
+
+- **Approved by:** the director
+- **Reason:** director 2026-12-23: 'Yes of course until GitHub CI turns green pushes are exceptional, so go ahead' - asked for one more push of main once the full suite passes, so that GitHub's macOS portability jobs run again after their repair (P4-SYSTEM.25 a); 3 commits since the last push
+- **Range:** origin/main..8bcf28cd4b1f4506291ad8205fbc9fc0512f17aa — 3 commit(s) since the last push, plus this record commit
+- **Suite:** `make ci` green at 8bcf28cd4b1f4506291ad8205fbc9fc0512f17aa before this record was written
