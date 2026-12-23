@@ -206,7 +206,19 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         captured(&out),
         "SATISFIED TWICE: assumption 'OB-ENV-RESET'",
     );
-    // RED: the discharge leg armed — a guarantee removed from the composed catalogue rejects the composition.
+    // GREEN: an assumption that names no guarantee, as a versioned contract's may, is judged by the board's claim.
+    let dir = copy_board(&t, "no-guarantee");
+    let obligations = dir.join("contract-obligations.sexp");
+    replace_in(&obligations, "(dependencies \"OB-ENTRY-STATE\")", "");
+    let (rc, out) = judge(&dir);
+    tally.arm(
+        "GREEN an assumption that names no guarantee is answered by the board's claim",
+        rc,
+        0,
+        captured(&out),
+        "composition ACCEPTED",
+    );
+    // RED: the links leg armed — a guarantee removed from the composed catalogue leaves a link that dangles.
     let dir = copy_board(&t, "nog");
     let obligations = dir.join("contract-obligations.sexp");
     if let Ok(text) = fs::read_to_string(&obligations) {
@@ -218,7 +230,7 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
     }
     let (rc, out) = judge(&dir);
     tally.arm(
-        "RED a guarantee removed — the discharge rejects",
+        "RED a guarantee removed — the link to it dangles",
         rc,
         1,
         captured(&out),
@@ -313,7 +325,7 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
         return ExitCode::from(1);
     }
     println!(
-        "BOARD-VERDICT: ok ({} board(s) — every CPU assumption discharged, every satisfies edge resolved, every composition disposition bound)",
+        "BOARD-VERDICT: ok ({} board(s) — every CPU assumption claimed by one part of the board, every link resolved, every composition disposition bound)",
         defs.len()
     );
     ExitCode::SUCCESS

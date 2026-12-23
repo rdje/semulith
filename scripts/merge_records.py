@@ -12,7 +12,8 @@ THE MERGE RULE (design recorded in the owning leaf, `docs/tasks/SOT-FORMAT.md`, 
   unit      a directory carrying up to three catalogues BY NAME — requirements.sexp,
             contract-obligations.sexp, sources.sexp — read through the single mapping owners
             (`records_sexp.py`, `dossier_sexp.py`). A missing catalogue is the empty set; a
-            missing directory is REFUSED (composing nothing is not composing).
+            missing directory is REFUSED (composing nothing is not composing). A unit with a
+            versioned contract carries the records IN FORCE (`contract_in_force.py`).
   key       a record merges by its `id`; a source by its source `id`.
   collision same id in two units: every field must be equal EXCEPT `profile_ids`, which is
             membership (which units carry the record), not content — it unions by set-union.
@@ -20,7 +21,9 @@ THE MERGE RULE (design recorded in the owning leaf, `docs/tasks/SOT-FORMAT.md`, 
             units named. Same id + different content in one composed unit is a catalogue
             lying about itself.
   sources   the same source id must pin identical bytes (sha256 and kin) — a digest difference
-            means the units read different texts of "the same" specification. The document
+            means the units read different texts of "the same" specification. How a unit describes
+            it (file, title, supplies) is its own: the first unit's file and title stand, and every
+            unit's `supplies` is kept. A field only one of them states is not a contradiction. The document
             envelope (publication/revision/base_url/…) is per-unit metadata and is NOT part
             of the verdict; which envelope a future emitted composed ledger carries is its
             emitter's decision.
@@ -47,6 +50,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dossier_sexp as D                                # noqa: E402
 import records_sexp as R                                # noqa: E402
+import contract_in_force as F                           # noqa: E402
 
 
 class MergeRefused(Exception):
@@ -59,6 +63,9 @@ class UnitError(MergeRefused):
 
 # Membership, not content: the one field allowed to differ on an id collision.
 _MEMBERSHIP = "profile_ids"
+
+# How a unit describes a document it pins: where it keeps it, what it calls it, what it takes from it.
+_DESCRIPTION = ("file", "title", "supplies")
 
 _CATALOGUES = (
     ("requirements", "requirements.sexp"),
@@ -99,6 +106,10 @@ def load_unit(path: Path) -> dict:
                     f"catalogue that contradicts itself cannot compose")
             seen[eid] = entry
         table.update(seen)
+    try:
+        F.apply(path, unit["requirements"], unit["obligations"], unit["sources"])
+    except F.InForceRefused as exc:
+        raise UnitError(f"unit '{path}': its contract in force does not compose — {exc}")
     return unit
 
 
@@ -144,6 +155,15 @@ def _absorb(merged: dict, table: dict, kind: str, unit: dict) -> list[str]:
         base = merged[key]
         diffs = {f for f in _content_fields(rec)
                  if _content_fields(base).get(f) != rec.get(f)}
+        if kind == "source":
+            # one document, two readers: the pin must agree, each reader's description is its own
+            diffs -= {f for f in diffs if f in _DESCRIPTION or base.get(f) is None or rec.get(f) is None}
+            if not diffs:
+                for f, value in _content_fields(rec).items():
+                    if base.get(f) is None:
+                        base[f] = value
+                if rec.get("supplies") and rec["supplies"] not in base.get("supplies", ""):
+                    base["supplies"] = f'{base["supplies"]} | {rec["supplies"]}'
         if diffs:
             for f in sorted(diffs):
                 conflicts.append(
@@ -306,7 +326,7 @@ def _selftest() -> int:
                 "\n".join(
                     f'(source (id "{s["id"]}") (file "{s.get("file", "f.html")}") '
                     f'(title "t") (sha256 "{s["sha256"]}") (bytes {s.get("bytes", 1)}) '
-                    f'(http_status 200) (supplies "s"))' for s in srcs) + ")\n")
+                    f'(http_status 200) (supplies "{s.get("supplies", "s")}"))' for s in srcs) + ")\n")
         return d
 
     H = "a" * 64
@@ -426,6 +446,59 @@ def _selftest() -> int:
 
     arm("RED   a unit directory that does not exist",
         lambda: refuses([tmp / "nowhere"], "does not exist"))
+
+    one = unit("one", srcs=[src("SRC-A") | {"file": "a/m.pdf", "supplies": "the walk"}])
+    two = unit("two", srcs=[src("SRC-A") | {"file": "m.pdf", "supplies": "the registers"}])
+    arm("GREEN one document pinned alike and described twice keeps both descriptions", lambda: (
+        _eq(composes(one, two).sources["SRC-A"]["supplies"], "the walk | the registers"),
+        _eq(composes(one, two).sources["SRC-A"]["file"], "a/m.pdf")))
+    arm("RED   one document pinned at two sizes",
+        lambda: refuses([one, unit("three", srcs=[src("SRC-A") | {"bytes": 2}])], "field 'bytes' differs"))
+
+    # --- a unit with a versioned contract composes as the contract IN FORCE states it (P5-BOARD.13 c1)
+    def versioned(name, obs_, sups=(), reqs=(), latest=None):
+        """`obs_` under version 0, or version 1 for the ids in `latest`, which `sups` lets supersede."""
+        latest = set(latest or ())
+        rows = [o | {"contract_id": "c1" if o["id"] in latest else "c0",
+                     "contract_version": "1" if o["id"] in latest else "0"} for o in obs_]
+        d = unit(name, reqs=reqs, obs=rows, srcs=[src("SRC-A")])
+        def members(ids):
+            return "".join(f' (member (id "{i}"))' for i in ids)
+        (d / "contract.sexp").write_text(
+            f'(contract (id "c0") (version "0") (profile_ids "p") (status frozen) (statement "s")'
+            f'{members(o["id"] for o in rows if o["id"] not in latest)})\n'
+            f'(contract (id "c1") (version "1") (profile_ids "p") (extends "c0") (status frozen) (statement "s")'
+            f'{members(sorted(latest))}'
+            + "".join(f' (supersede (record "{r}") (by "{b}") (why "w"))' for r, b in sups) + ")\n")
+        return d
+
+    base = unit("base", reqs=[req("REQ-B1", deps=("REQ-B2",), obs_=("OB-B1",)), req("REQ-B2", obs_=("OB-B2",))],
+                obs=[ob("OB-B1", deps=("REQ-B1",)), ob("OB-B2", deps=("REQ-B2",)),
+                     ob("OB-B-ENV", direction="environment-assumption", deps=("OB-B1",))], srcs=[src("SRC-A")])
+    mirror = ob("OB-MIRROR") | {"parameters": {"mirrored_from": "base"}}
+
+    v = composes(versioned("v", [ob("OB-OLD"), ob("OB-NEW"), ob("OB-USER", deps=("OB-OLD",))],
+                           sups=[("OB-OLD", "OB-NEW")], latest=["OB-NEW"], reqs=[req("REQ-V", obs_=("OB-OLD",))]))
+    arm("GREEN a superseded record does not compose", lambda: _eq(sorted(v.obligations), ["OB-NEW", "OB-USER"]))
+    arm("GREEN a link to a superseded record is carried to its successor", lambda: (
+        _eq(v.obligations["OB-USER"]["dependencies"], ["OB-NEW"]),
+        _eq(v.requirements["REQ-V"]["obligation_ids"], ["OB-NEW"])))
+
+    w = composes(versioned("w", [mirror, ob("OB-W", deps=("OB-B1",))]))
+    arm("GREEN a record only the base holds is read with everything it rests on, and nothing else", lambda: (
+        _eq(sorted(w.obligations), ["OB-B1", "OB-B2", "OB-MIRROR", "OB-W"]),
+        _eq(sorted(w.requirements), ["REQ-B1", "REQ-B2"])))
+    arm("RED   a base's environment assumption is not this unit's",
+        lambda: refuses([versioned("x", [mirror, ob("OB-X", deps=("OB-B-ENV",))])], "is an environment assumption of the base"))
+    arm("RED   a record neither the unit nor its base holds",
+        lambda: refuses([versioned("y", [mirror, ob("OB-Y", deps=("OB-NOWHERE",))])], "DANGLING DEP"))
+    arm("RED   a unit that names no base dangles by name",
+        lambda: refuses([versioned("z", [ob("OB-Z", deps=("OB-B1",))])], "DANGLING DEP"))
+    arm("RED   an obligation without a check would vanish from the contract in force",
+        lambda: refuses([versioned("n", [ob("OB-N"), ob("OB-BARE", checks=())])], "NO CHECK: 'OB-BARE'"))
+    arm("RED   a succession that ends out of force",
+        lambda: refuses([versioned("s", [ob("OB-S", deps=("OB-GONE",)), ob("OB-GONE")],
+                                   sups=[("OB-GONE", "OB-NEVER")])], "NO SUCCESSOR IN FORCE"))
 
     import shutil
     shutil.rmtree(tmp)

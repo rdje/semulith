@@ -8,19 +8,17 @@ An unmatched assumption is a rejection, never a note (the leaf's acceptance).
 
 Three legs, each decided over the board's own data:
 
-  discharge    every `environment-assumption` in the composed unit is discharged by named
-               guarantees — `discharge_assumptions.py` over the on-disk composed
-               catalogues (their freshness is BOARD-GEN's; this tool does not re-derive).
-               The edges are obligation-graph edges: the platform-dependent assumptions
-               discharge through `OB-PLATFORM`, the LABORATORY platform guarantee scoped
-               to the CPU unit — the board-level satisfaction of those assumptions is
-               what the next two legs pin.
+  links        every reference in the composed unit resolves (`merge_records.py`'s closure, over the
+               on-disk composed catalogues; their freshness is BOARD-GEN's). It says nothing
+               about the board: it replaces a discharge leg that asked each assumption to name a
+               guarantee, which the processor's own records answered. A versioned contract's
+               assumptions also depend on one another, or on nothing, so that rule could not
+               read it (P5-BOARD.13 c1; `discharge_assumptions.py` still judges a unit alone).
   satisfies    every environment-assumption of the composed unit is claimed by EXACTLY ONE
                part of the board: the reset block, a declared timer/interrupt-controller
                absence, or a decision, through its `satisfies` edge. Refused by name: an
                assumption nobody claims, one claimed twice, an edge to nothing. This is
-               the leg that judges the board: the first accepts a processor with no board
-               at all, because its edges name the processor's own guarantees (P5-BOARD.13).
+               the leg that judges the board (P5-BOARD.13).
   dispositions a device dossier may defer a value to the composing board: an obligation
                marked (composition_disposition "required") must be answered by EXACTLY
                ONE board decision carrying an `answers` edge to it, and every `answers`
@@ -40,7 +38,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_sexp_schema as K                      # noqa: E402
-import discharge_assumptions as DA                 # noqa: E402
 import merge_records as M                          # noqa: E402
 import records_sexp as R                           # noqa: E402
 import sexp as S                                   # noqa: E402
@@ -74,15 +71,13 @@ def verdict(board_dir: Path) -> dict:
         raise VerdictRefused(f"{board_path}: refused by board.sexp — " + "; ".join(errors))
     doc = S.read_file(board_path)[0]
 
-    # Leg 1: discharge — every environment-assumption discharged by named guarantees.
+    # Leg 1: links — every reference in the composed unit resolves.
     try:
-        discharged = {(o["id"]): [g["id"] for g in gs]
-                      for o, gs in DA.discharge([board_dir])}
-    except (DA.DischargeRefused, M.MergeRefused) as exc:
+        obs = M.merge_units([board_dir]).obligations
+    except M.MergeRefused as exc:
         raise VerdictRefused(f"REJECTED — the composition does not hold:\n{exc}")
 
-    # Leg 2: satisfies — the declared edges resolve to discharged environment-assumptions.
-    obs = {o["id"]: o for o in R.load(board_dir / "contract-obligations.sexp")}
+    # Leg 2: satisfies — each environment-assumption claimed by exactly one part of the board.
     satisfies_edges: list[tuple[str, str]] = []
     claimed: dict[str, str] = {}
     claimants = [(element, S.children(doc, element)[0]) for element in ("reset", "timers", "interrupt-controller")]
@@ -102,7 +97,7 @@ def verdict(board_dir: Path) -> dict:
             else:
                 claimed[oid] = element
                 satisfies_edges.append((element, oid))
-    # The processor's guarantees cannot stand in for the board's (P5-BOARD.13): leg 1 accepts a processor alone.
+    # The processor's guarantees cannot stand in for the board's (P5-BOARD.13).
     for oid, o in obs.items():
         if o.get("direction") == "environment-assumption" and oid not in claimed:
             problems.append(
@@ -138,7 +133,6 @@ def verdict(board_dir: Path) -> dict:
     if problems:
         raise VerdictRefused("\n".join(problems))
     return {"id": str(S.field(doc, "id")),
-            "discharged": discharged,
             "satisfies": satisfies_edges,
             "bindings": bindings}
 
@@ -158,14 +152,11 @@ def main(argv: list[str]) -> int:
             rc = 1
             continue
         print(f"{report['id']}: composition ACCEPTED")
-        for oid, guarantees in report["discharged"].items():
-            print(f"  {oid} -> " + ", ".join(f"'{g}'" for g in guarantees))
         for element, oid in report["satisfies"]:
-            print(f"  satisfies '{element}' -> {oid} (discharged)")
+            print(f"  satisfies '{element}' -> {oid}")
         for did, oid in report["bindings"]:
             print(f"  {did} answers {oid}")
-        print(f"  all {len(report['discharged'])} environment-assumption(s) discharged, "
-              f"{len(report['satisfies'])} satisfies edge(s) resolve, "
+        print(f"  all {len(report['satisfies'])} environment-assumption(s) claimed once, every link resolves, "
               f"{len(report['bindings'])} composition disposition(s) bind — "
               f"the composition holds")
     return rc

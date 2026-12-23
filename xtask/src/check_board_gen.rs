@@ -9,7 +9,8 @@
 //! frozen definition and three tiny part units, which the generator prefers to the repository's: the seven artifacts emitted,
 //! two derivations byte-identical, a faithful generation in sync, three hand-edited artifacts and a moved definition
 //! named as DRIFT, an overlapping region, an undeclared device and a composed catalogue its schema refuses (`GEN-UNTRACK.6`)
-//! refused at generation, and "no board" told apart from a board whose definition was deleted. HONEST LIMIT, the script's: it
+//! refused at generation, "no board" told apart from a board whose definition was deleted, and the own controls of the three
+//! tools a board composes through (`merge_records.py`, `discharge_assumptions.py`, `compose_units.py`). HONEST LIMIT, the script's: it
 //! says nothing about whether the definition is TRUE. Each self-test arm is one `tally.arm(` call, the idiom the
 //! `DERIVED-COUNTS` arm total counts.
 
@@ -30,6 +31,15 @@ fn generator(repo: &Path, args: &[&str]) -> (i32, String) {
         Command::new("python3")
             .arg("scripts/gen_board.py")
             .args(args)
+            .current_dir(repo),
+    )
+}
+
+/// `python3 <tool> --self-test` from the root: one composition tool's own controls.
+fn own_tests(repo: &Path, tool: &str) -> (i32, String) {
+    combined(
+        Command::new("python3")
+            .args([tool, "--self-test"])
             .current_dir(repo),
     )
 }
@@ -361,6 +371,31 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         1,
         &out,
         "profiles/a-board/board.sexp: missing",
+    );
+    // The three tools a board composes through carry their own controls, which no gate ran before `P5-BOARD.13` c1.
+    let (rc, out) = own_tests(repo, "scripts/merge_records.py");
+    tally.arm(
+        "GREEN merge_records.py's own controls",
+        rc,
+        0,
+        &out,
+        "merge_records --self-test: ",
+    );
+    let (rc, out) = own_tests(repo, "scripts/discharge_assumptions.py");
+    tally.arm(
+        "GREEN discharge_assumptions.py's own controls",
+        rc,
+        0,
+        &out,
+        "discharge_assumptions --self-test: ",
+    );
+    let (rc, out) = own_tests(repo, "scripts/compose_units.py");
+    tally.arm(
+        "GREEN compose_units.py's own controls",
+        rc,
+        0,
+        &out,
+        "compose_units --self-test: ",
     );
     let _ = fs::remove_dir_all(&t);
     if verbose {

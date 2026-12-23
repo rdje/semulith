@@ -28,20 +28,11 @@ commit; the canonical inputs are `board.sexp` (the definition, with the `satisfi
 
 ## The three mechanical legs
 
-1. **Discharge.** The contract is closed: all 8 environment-assumptions name guarantees
-   that exist. Every one is the processor's own, so this leg says nothing about the board (`scripts/discharge_assumptions.py` over the composed catalogues —
-   the same verdict `MODEL-COMPOSE.3` defined, consumed, never re-implemented):
-
-   ```
-   OB-ENV-ADDRESS-UNITS    -> 'OB-ADDR-WRAP' (cpu-guarantee)
-   OB-ENV-ACCESS-WIDTHS    -> 'OB-LOAD-EXT' (cpu-guarantee)
-   OB-ENV-VIRTUAL-TIME     -> 'OB-PLATFORM' (cpu-guarantee)
-   OB-ENV-EVENT-DELIVERY   -> 'OB-ECALL-EBREAK', 'OB-MISALIGN-REPORT', 'OB-PLATFORM' (cpu-guarantee)
-   OB-ENV-ORDERING         -> 'OB-FENCE' (cpu-guarantee)
-   OB-ENV-FETCH-SUPPLY     -> 'OB-FETCH-IMPLICIT', 'OB-FETCH-MAP' (cpu-guarantee)
-   OB-ENV-RESET            -> 'OB-ENTRY-STATE' (cpu-guarantee)
-   OB-ENV-PARTIAL-PROGRESS -> 'OB-LOAD-X0' (cpu-guarantee)
-   ```
+1. **Links.** Every reference in the composed unit resolves (`scripts/merge_records.py`'s
+   closure, over the composed catalogues). It says nothing about the board. Until
+   `P5-BOARD.13` c1 (`2026-12-23`) this leg also asked each assumption to name a guarantee.
+   Every one it found was the processor's own, and the assumptions of a versioned contract
+   depend on one another or on nothing, so the board's claims took its place.
 
 2. **Satisfies.** Each of the 8 is claimed by exactly one part of the board, through its
    `satisfies` edge. This is the leg that judges the board: `reset` → `OB-ENV-RESET`,
@@ -119,21 +110,18 @@ into `hardware.sexp` so the model route consumes it as data):
   regardless of direction, and the `EEPR_EN`-muxed MII monitor signals read 0 — declared
   tie-offs, never live host signals.
 
-## The `OB-PLATFORM` note — read this before citing the discharge
+## The `OB-PLATFORM` note
 
-Two platform-dependent assumptions (`OB-ENV-VIRTUAL-TIME`, `OB-ENV-EVENT-DELIVERY`)
-discharge through `OB-PLATFORM`, the **laboratory** platform guarantee ("declares exactly
-one region — the MainMemory region — and NO devices"), scoped to `rv64i-lab-v0` by
-`profile_ids`. Read alone, that edge is formally true and materially misleading: the
-board declares three regions and two devices. The composition holds because the
-assumptions' *content* is re-established on the board — no guest-reachable time source
-(the declared timer absence plus the frozen NIC counters), no deliverable asynchronous
-event (the declared controller absence plus the unconnected-and-declared interrupt
-lines). That re-establishment is exactly what the `satisfies` and `answers` edges make
-data, and what BOARD-VERDICT's legs 2–3 check. The verdict also answers `MODEL-COMPOSE`'s
-open question for this board shape: **no operator beyond union + discharge is needed** —
-the declared edges close the gap, since `2026-12-23` for all eight assumptions; a board whose CPU contract has counter/interrupt
-assumptions to satisfy instead is where a richer answer would be earned.
+In the processor's own records, `OB-ENV-VIRTUAL-TIME` and `OB-ENV-EVENT-DELIVERY` depend on
+`OB-PLATFORM`, the **laboratory** platform guarantee ("declares exactly one region — the
+MainMemory region — and NO devices"), scoped to `rv64i-lab-v0` by `profile_ids`. The board
+declares three regions and two devices, so that link is no answer here. The composition
+holds because the board re-establishes the assumptions' *content*: no guest-reachable time
+source (the declared timer absence plus the frozen NIC counters), and no deliverable
+asynchronous event (the declared controller absence plus the unconnected-and-declared
+interrupt lines). The `satisfies` and `answers` edges make that data, and BOARD-VERDICT's
+legs 2 and 3 check it. The verdict also answers `MODEL-COMPOSE`'s open question for this
+board shape: **a board needs its own claims beside the union**, one for each assumption.
 
 ## The interface-test leg
 

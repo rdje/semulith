@@ -15,7 +15,7 @@
 ;;
 ;; `satisfies` fields pre-wire the composition verdict (`.4`): they declare which CPU
 ;; environment assumption a board element answers. The verdict is computed by
-;; scripts/discharge_assumptions.py; the declaration here is the intent it checks.
+;; scripts/board_verdict.py, which requires exactly one claim for each assumption.
 ;;
 ;; `P5-BOARD.6` (`2026-10-02`): the boot contract and the test-control surface join the
 ;; definition — docs/ARCHOGEN_INTEGRATION.md §2 makes the platform package the boot
