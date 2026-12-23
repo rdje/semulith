@@ -220,6 +220,8 @@ mod harness;
 mod index_readers;
 mod records;
 mod schema;
+#[cfg(test)]
+mod settled_killpg;
 mod sexp;
 #[cfg(test)]
 mod shell_parse;

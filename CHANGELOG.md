@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-XTASK-0111 (leaf XTASK.26) — a busy host no longer decides the gate's own probes
+
+The approved push of 2026-12-23 was refused: on a machine at load 150, macOS briefly refused a clean-up call in the capture collector, and three of the gate's 1,637 control runs failed. GU-0067 had repaired the same thing for four probes; three more run the collector in a child program, where that repair did not reach and its check did not look. `scripts/settle_killpg.py` now covers a probe and every Python it starts. With the refusal imitated across all processes, the seven probes that run the collector pass, and a test holds the behaviour.
+
 ## SEMULITH-GU-0067 (leaf GEN-UNTRACK.14 slice a) — generated files get one directory, and the knowledge map moves there first
 
 The director ruled that files the repository can regenerate belong in one directory Git ignores, not beside the sources. A generated file whose path would be `P` now lives at `generated/P`. The brief measured what each of the 15 classes costs to move: five (79 files) can go now, and six (73 files) wait for a version window because a dossier, a credit or a recorded run names their path. The knowledge map is first, at `generated/KNOWLEDGE_MAP.md`; its links, its check and its independent qualifier follow it, with the same 22 observations as before. The ruling on November's old copies is recorded too: published once, no history rewritten. The first commit run was stopped by a rare macOS refusal in the capture collector's tests under load; those tests now ask again, and the collector's own repair is scheduled for the next contract window.

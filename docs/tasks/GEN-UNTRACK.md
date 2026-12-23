@@ -952,7 +952,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   **Its first chain was refused** by PROFILE-CONSISTENCY's own controls, not by the slice: at load 80 macOS answered EPERM to
   the capture collector's clean-up of a finished child (`refused-selftest.log`). The four probes that run the collector now
   ask again for up to 5 s; the collector itself is pinned and waits for `P4-SYSTEM.24`'s window
-  (`decision_capture-guard-measured-at-load.md`).
+  (`decision_capture-guard-measured-at-load.md`). Corrected by `XTASK.26`: seven probes run it, three of them in a child.
 
 ## Current Frontier
 

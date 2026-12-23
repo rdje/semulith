@@ -43,7 +43,7 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 - ID: `XTASK`
   Status: `active`
   Goal: cargo xtask as the front door, incrementally.
-  Children: `XTASK.1` … `XTASK.7`, `XTASK.8`, `XTASK.9`, `XTASK.10`, `XTASK.11`, `XTASK.12`, `XTASK.13`, `XTASK.14`, `XTASK.15`, `XTASK.16`, `XTASK.17`, `XTASK.18`, `XTASK.19`, `XTASK.20`, `XTASK.21`, `XTASK.22`, `XTASK.23`, `XTASK.24`, `XTASK.25`
+  Children: `XTASK.1` … `XTASK.7`, `XTASK.8`, `XTASK.9`, `XTASK.10`, `XTASK.11`, `XTASK.12`, `XTASK.13`, `XTASK.14`, `XTASK.15`, `XTASK.16`, `XTASK.17`, `XTASK.18`, `XTASK.19`, `XTASK.20`, `XTASK.21`, `XTASK.22`, `XTASK.23`, `XTASK.24`, `XTASK.25`, `XTASK.26`
 
 - ID: `XTASK.1` — **the front door, delegation only**
   Status: `done` (`2026-10-23`, `SEMULITH-XTASK-0001`; owned on clean 79644a8; evidence target/xtask/xt0001;
@@ -599,6 +599,26 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   Goal: the ok line reads its counts in words (validated, skipped, and the skipped names with their counts); a self-test
   arm holds the line's shape.
 
+- ID: `XTASK.26` — **the gate's own probes do not fail because the host is busy**
+  Status: `done` (`2026-12-23`, `SEMULITH-XTASK-0111`; evidence target/xtask/xt0111; maintenance, counted as neither a
+  feature nor an XTASK turn)
+  Defect: PROFILE-CONSISTENCY's self-test was refused three times on `2026-12-23`: the chains of XTASK-0110 (06:18Z) and
+  GU-0067 (07:32Z), and the second suite run of `SEMULITH-PUSH-0010`, whose push was refused with it
+  (`target/push/refused-0010/`, 1634 pass / 3 fail). Each time macOS, at a load of 80 to 150, answered EPERM where the capture
+  collector signals the group of a child it has already reaped, and a finished run read `unavailable`.
+  Root cause of the third: GU-0067's repair wrapped `os.killpg` in the probe's own process. `probe_div_command.py`,
+  `probe_div_capture_retention.py` and `probe_div_method.py` run the collector in a child Python. The check behind that
+  repair's claim ("the four probes that run the collector") imitated the refusal in the parent alone, so it could not see them.
+  Goal: an EPERM that passes never decides an arm, wherever the collector runs; an EPERM that stays still fails it.
+  Result: `scripts/settle_killpg.py`, imported by a probe, makes `os.killpg` ask again for up to 5 s, there and in every Python
+  it starts (`scripts/settled_killpg/usercustomize.py` through PYTHONPATH; `python -I`, the collector's own launcher, ignores
+  it). **The census, now across processes** (`census.py`, one EPERM imitated per group in each Python of the tree): of the 57
+  probes the driver names, 8 reach `killpg`. Before, 3 of the 7 that run the collector failed, the three of the push. After,
+  all 7 pass with one EPERM per group and with three. The eighth, `probe_capture_guarded.py`, fails under this imitation by
+  construction, since each of its attempts makes new groups; it repeats the attempt itself (XTASK.13 q). The xtask test
+  `settled_killpg` holds the three promises. When `P4-SYSTEM.24`'s window repairs the collector, both files go.
+  Not explained: why macOS answers EPERM there. Listing every process in four loops beside 1,392 trials did not provoke it.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
@@ -648,6 +668,20 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 
 - None. (`XTASK.5`'s blocker of 2026-10-24 — the pinned `gate_report.py` reading `check-examples` in the CLI source —
   was resolved by decision on 2026-10-26: the command stays in the CLI; see the leaf.)
+
+## Acceptance Checklist (leaf XTASK.26)
+
+- [x] **ROOT CAUSE** — `target/push/refused-0010/profile-consistency-selftest.log`: `RuntimeError: synthetic current capture failed:
+  {"status": "unavailable", "reason": "collection: unit run: process/output I/O: Operation not permitted"}` from a child Python,
+  then `DIV-METHOD: 0 tests / 0 failures / 1 errors` and `PROFILE-CONSISTENCY --self-test: 1634 pass / 3 fail`; `census.py 1 before` → `57 probes; 8 reach killpg`, with `12 tests / 3 failures`, `20 tests / 2 failures` and `0 tests / 1 errors`
+  in the three probes the push named.
+- [x] **ADDRESSED** — `census.py 1 after1` and `census.py 3 after3`: the 7 probes that run the collector at 0 failures and 0 errors;
+  the three refused arms alone read the driver's counts (`failed-arms.txt`: `DIV-COMMAND: 20 tests / 1 failures`,
+  `DIV-CAPTURE-RETENTION: 12 tests / 2 failures`, `DIV-METHOD: 1 tests / 1 failures`).
+- [x] **NO REGRESSION** — the same three probes' `-O` arms at 0 failures; `cargo test -p xtask settled_killpg`: `test result: ok. 1
+  passed; 0 failed`; no manifest pins a changed file (`grep -l` over `evidence/*/dependencies.sexp` prints 0 for each).
+- [x] **LOCKSTEP** — `decision_capture-guard-measured-at-load.md` (GU-0067's claim corrected), `docs/toolbox/execution.md`,
+  `P4-SYSTEM.24`'s window, `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf XTASK.24)
 
@@ -732,6 +766,7 @@ Slices a to n: [retained verbatim](archive/XTASK-13.md#acceptance-checklist-xtas
 
 ## Changelog
 
+- `2026-12-23`: XTASK.26 done — an EPERM that macOS answers under load no longer decides a probe that runs the collector, in its own process or a child; found by the refused push `SEMULITH-PUSH-0010`
 - `2026-12-23`: XTASK.13 slice q done — `probe_div_capture_review.py` and `probe_div_authorities.py` judge slice n's frozen copy and read no live file; slices h to n's records archived (part 14).
 - `2026-12-10`: XTASK.13 slice p done — `probe_div_method.py`'s synthetic controls judge slice n's frozen copy, so a damaged
   live dossier no longer refuses the probe whole; its real-tree arm stays live, named.

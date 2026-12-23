@@ -28,6 +28,7 @@ import unittest
 
 import capture_div as A
 import case_outcome as Outcome
+import settle_killpg  # noqa: F401  (these tests run the collector in children; two probes import this module)
 
 ROOT = Path(__file__).resolve().parent.parent
 MUTATION = None
