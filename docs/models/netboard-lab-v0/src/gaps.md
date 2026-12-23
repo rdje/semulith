@@ -5,14 +5,16 @@ it has information it never acquired. This chapter is the bill's other half.
 
 ## The absences that are the design
 
-Timers and interrupt controllers are **absent by contract**, declared as data in
-`board.sexp` with the obligations the absences satisfy — they are not missing features,
-and adding them would be a composition *rejection* (`D-BOARD-NO-TIMER-IRQ`): the CPU
-contract excludes every guest-reachable time source and admits no deliverable
-asynchronous interrupt. Both devices' interrupt lines are unconnected *and declared so*;
-drivers poll. The same discipline reaches inside the NIC: its MMIO-readable counters
-(FREE_RUN, GPT_CNT) are guest-readable time sources, frozen or guest-deterministic by
-the composition (`REQ-D-NIC-TIME-SOURCES`), never wired to wall-clock.
+Timer devices and interrupt controllers are **absent by contract**, declared as data in
+`board.sexp` with the obligations the absences satisfy — they are not missing features
+(`D-BOARD-NO-TIMER-IRQ`): the CPU contract admits no interrupt source outside the hart, and the
+hart's own clock and timer interrupt need no device. Both devices' interrupt lines are
+unconnected *and declared so*; drivers poll. The NIC's MMIO-readable counters (FREE_RUN,
+GPT_CNT) are frozen by the composition (`D-BOARD-NIC-TIME-FROZEN`), never wired to wall-clock and
+not to the hart's clock either: a declared limit of the board.
+
+A guest also has no way to report that it finished: a run ends at its step budget. The board
+with a CLINT and a test device is `P5-BOARD.15`.
 
 ## The pending verdicts, with their owners
 

@@ -123,7 +123,7 @@
 ;; as the first board: each grows the day a board needs more (the sanctioned edit),
 ;; never ahead of one. `load-region` names a memory-map region; the generator refuses a
 ;; dangler or a non-executable non-RAM one. The entry state itself stays owned by the
-;; CPU contract (`OB-ENV-RESET`, `D-ENTRY-STATE`) — cited here, never restated.
+;; CPU contract's reset assumption — cited here, never restated.
 (construct (name boot)
   (field (name image-format) (type symbol) (values elf64))
   (field (name load-region) (type string) (min-length 1))

@@ -1,7 +1,7 @@
-# The composition verdict — `netboard-lab-v0` v0 against `rv64i-lab-env-v0` v0
+# The composition verdict — `netboard-lab-v0` v0 against `rv64gc-lab-env-v5`
 
-**Verdict: ACCEPTED** (`P5-BOARD.4`, `2026-10-02`). Every environment assumption in the
-accepted CPU contract is satisfied by a named board or device guarantee — decided
+**Verdict: ACCEPTED** (`P5-BOARD.4`, `2026-10-02`; against this contract since `P5-BOARD.13`,
+`2026-12-23`). Every environment assumption in the CPU contract is satisfied by a named board or device guarantee — decided
 mechanically by the **BOARD-VERDICT** doctrine (`scripts/board_verdict.py`, re-run on
 every commit by `scripts/check_board_verdict.sh`), which rejects the composition by name
 the day an assumption goes unmatched or an edge dangles. An unmatched assumption is a
@@ -14,9 +14,13 @@ rejection, never a note.
 > table below, which no check read. Now every assumption is claimed by exactly one part of
 > `board.sexp`, and a board that leaves one unclaimed is rejected.
 
+> **Moved `2026-12-23` (`P5-BOARD.13` c2).** The board composed `rv64i-lab-v0` v0, with 8
+> assumptions, and now composes `rv64gc-lab-v0` version 2, with 10. The earlier verdict is
+> in this file's history.
+
 > **Status.** The board is EXPERIMENTAL: it inherits the status of its processor
-> (`rv64i-lab-v0` v0, the EXPERIMENTAL release), and every claim here reads as conditional
-> on the CPU's own acceptance trajectory — the composition can never outrank its
+> (`rv64gc-lab-v0` version 2, EXPERIMENTAL until its release decision, `P4-SYSTEM.25`), and
+> every claim here reads as conditional on that acceptance — the composition can never outrank its
 > processor (`D-BOARD-STATUS`). This verdict is a contract-design result: no device is
 > modelled in Rust yet, and nothing here is a firmware-probe result (probes are
 > `P5-BOARD.5`'s).
@@ -34,13 +38,15 @@ commit; the canonical inputs are `board.sexp` (the definition, with the `satisfi
    Every one it found was the processor's own, and the assumptions of a versioned contract
    depend on one another or on nothing, so the board's claims took its place.
 
-2. **Satisfies.** Each of the 8 is claimed by exactly one part of the board, through its
-   `satisfies` edge. This is the leg that judges the board: `reset` → `OB-ENV-RESET`,
-   `timers` → `OB-ENV-VIRTUAL-TIME`, `interrupt-controller` → `OB-ENV-EVENT-DELIVERY`,
-   `D-BOARD-MEMORY-MAP` → `OB-ENV-ADDRESS-UNITS`, `D-BOARD-ACCESS-POLICY` →
-   `OB-ENV-ACCESS-WIDTHS`, `D-BOARD-FETCH` → `OB-ENV-FETCH-SUPPLY`, and
-   `D-BOARD-DEVICE-EFFECTS` → `OB-ENV-ORDERING` and `OB-ENV-PARTIAL-PROGRESS`. A claim is a
-   named decision, not a proof: what the check decides is that none is missing or doubled.
+2. **Satisfies.** Each of the 10 is claimed by exactly one part of the board, through its
+   `satisfies` edge. This is the leg that judges the board: `reset` → `OB-GC-ENV-RESET-V5`,
+   `timers` → `OB-GC-ENV-VIRTUAL-TIME`, `interrupt-controller` →
+   `OB-GC-ENV-INTERRUPT-SOURCES-V2` and `OB-GC-ENV-EVENT-DELIVERY-V4`,
+   `D-BOARD-MEMORY-MAP` → `OB-GC-ENV-ADDRESS-UNITS`, `D-BOARD-ACCESS-POLICY` →
+   `OB-GC-ENV-DATA-ACCESS-V4`, `D-BOARD-FETCH` → `OB-GC-ENV-FETCH-SUPPLY`,
+   `D-BOARD-PAGE-TABLES` → `OB-GC-ENV-TRANSLATION-INPUTS`, and `D-BOARD-DEVICE-EFFECTS` →
+   `OB-GC-ENV-ORDERING` and `OB-GC-ENV-RESERVATION-EVENTS`. A claim is a named decision, not
+   a proof: what the check decides is that none is missing or doubled.
 
 3. **Dispositions.** Every device obligation the dossier defers to the composing board
    (marked `composition_disposition "required"`) is answered by exactly one board
@@ -51,23 +57,27 @@ commit; the canonical inputs are `board.sexp` (the definition, with the `satisfi
 
 ## Per assumption: what satisfies it on this board
 
-The discharge edges above are obligation-graph edges; this table is the content half —
-the guarantee *on this board* behind each assumption, and how the verdict knows.
+The claims above are edges; this table is the content half — the guarantee *on this board*
+behind each assumption, and how the verdict knows.
 
 | Assumption | Satisfied by | How the verdict knows |
 | --- | --- | --- |
-| `OB-ENV-RESET` (reset wiring) | The board's cold-only reset (`board.sexp` `reset` block, `satisfies` edge); both device dossiers pin POR/nRESET semantics for a cold reset (`REQ-D-NIC-RESETS`; the UART's stated resets); the entry state is the CPU contract's, cited, not restated | The `reset` block carries `(kinds cold)` only, and the generator refuses a definition whose wiring is inconsistent |
-| `OB-ENV-ADDRESS-UNITS` (memory attributes) | One 64-bit byte space; regions resolved with computed ends in `hardware.sexp`; an access outside every declared region is `AccessFault` (the harness rule, unchanged — the board only adds regions) | The regions are data, overlap-refused by the generator |
-| `OB-ENV-ACCESS-WIDTHS` | Per-device declared widths — 32-bit (UART, FU540-C000 §13.3) and 32-bit (NIC, D32 strapped); any other width is a board-reported contract violation, never silently serviced (`D-BOARD-ACCESS-POLICY`); a misaligned access never reaches a device — the CPU raises `AlignmentException` first (`OB-MISALIGN-DATA`) | The `access-widths` declarations are data, mirrored into `hardware.sexp` |
-| `OB-ENV-VIRTUAL-TIME` (counter units, time progress) | No timer device exists (`timers (present false)`, `satisfies` edge); the NIC's guest-readable time sources are **frozen** (`D-BOARD-NIC-TIME-FROZEN`); the UART carries no counter (`div` is a programmed divisor latch, not a counting register); the CPU profile's CSR exclusion is unchanged — the same digest-pinned unit | The absence is declared data; the freeze is a BOARD-VERDICT-bound disposition |
-| `OB-ENV-EVENT-DELIVERY` (source priorities) | No interrupt controller exists (`interrupt-controller (present false)`, `satisfies` edge); both devices' interrupt lines are **unconnected and declared so** — drivers poll. No interrupt sources exist, so no source-priority question arises; device status bits still set per datasheet (MMIO-visible, §5.3.4's discipline) | The absences and the per-device `interrupt unconnected` declarations are data |
-| `OB-ENV-ORDERING` | One hart, sequential, in-order — the board adds no concurrency: both devices are programmed-I/O slaves with no bus-master DMA, so every device effect is guest-initiated and completes at the guest's own access | The no-DMA shape is datasheet-measured (`REQ-D-NIC-HBI`; the UART has no DMA) |
-| `OB-ENV-FETCH-SUPPLY` (instruction visibility) | Fetch is served from RAM only: every MMIO region is declared non-executable and the generator *refuses* an executable MMIO region; no extraneous fetch exists to perform; no cache exists anywhere — stores and fetches hit the same RAM, so code visibility is coherent by construction | The executability flags are data, generator-enforced (`D-BOARD-FETCH`) |
-| `OB-ENV-PARTIAL-PROGRESS` (reservation invalidations) | The profile's encoding is rv64i only — no A extension, no `LR`/`SC`, so **no reservations exist to invalidate**; device side effects (FIFO pops, self-clearing bits) complete at the access, so no partially committed external effect is observable | The composed encoding derives from the rv64i fragment alone (BOARD-GEN-fresh) |
+| `OB-GC-ENV-RESET-V5` (reset wiring) | The board's cold-only reset; both device dossiers pin POR/nRESET semantics for a cold reset (`REQ-D-NIC-RESETS`; the UART's stated resets); the cold state itself — registers, CSRs, TLB, reservation, zeroed RAM — is the CPU contract's, cited, not restated | The `reset` block carries `(kinds cold)` only, and the generator refuses a definition whose wiring is inconsistent |
+| `OB-GC-ENV-ADDRESS-UNITS` (memory attributes) | One 64-bit physical byte space; regions resolved with computed ends in `hardware.sexp`; an access outside every declared region is an access fault | The regions are data, overlap-refused by the generator |
+| `OB-GC-ENV-DATA-ACCESS-V4` (device regions) | RAM is little-endian main memory. `uart0` and `eth0` are the two declared device regions: each answers a naturally aligned load or store of its declared width, 32-bit for both (FU540-C000 §13.3; the NIC with D32 strapped), and refuses everything else that touches it with an access fault and no side effect (`D-BOARD-ACCESS-POLICY`) | The regions and `access-widths` are data, mirrored into `hardware.sexp` |
+| `OB-GC-ENV-VIRTUAL-TIME` (counter units, time progress) | The hart's own clock is the only one: no timer device exists; the NIC's guest-readable counters are **frozen** (`D-BOARD-NIC-TIME-FROZEN`) and carry no host time; the UART carries no counter (`div` is a programmed divisor latch, not a counting register) | The absence is declared data; the freeze is a BOARD-VERDICT-bound disposition |
+| `OB-GC-ENV-INTERRUPT-SOURCES-V2` (source priorities) | No CLINT and no PLIC exist, so MSIP, MTIP and MEIP have nothing to raise them; both devices' interrupt lines are **unconnected and declared so**. Device status bits still set per datasheet (MMIO-visible, §5.3.4's discipline) | The absence and the per-device `interrupt unconnected` declarations are data |
+| `OB-GC-ENV-EVENT-DELIVERY-V4` | Nothing outside the hart delivers an event, so none can arrive while a request is answered; drivers poll | The same declarations |
+| `OB-GC-ENV-ORDERING` | One hart, and the board adds no second agent: both devices are programmed-I/O slaves with no bus-master DMA, so every device effect is guest-initiated and completes at the guest's own access. No cache or write buffer exists, so fetches and data reads see the same RAM | The no-DMA shape is datasheet-measured (`REQ-D-NIC-HBI`; the UART has no DMA) |
+| `OB-GC-ENV-RESERVATION-EVENTS` (reservation invalidations) | Nothing but the hart writes memory, so nothing outside it can end a reservation; a device region refuses LR, SC and every AMO | As for ordering: a named decision, `D-BOARD-DEVICE-EFFECTS` |
+| `OB-GC-ENV-FETCH-SUPPLY` (instruction visibility) | Fetch is served from RAM only, one 16-bit parcel for each request: every MMIO region is declared non-executable and the generator *refuses* an executable MMIO region | The executability flags are data, generator-enforced (`D-BOARD-FETCH`) |
+| `OB-GC-ENV-TRANSLATION-INPUTS` (page tables) | Page tables live in RAM only and nothing on the board writes one; a walk that reaches a device region is refused, and the CPU reports the original access's access fault | A named decision, `D-BOARD-PAGE-TABLES` |
 
-The aspects the gate names that do not arise are recorded, not skipped: **source
-priorities** (no sources), **counter units** (no reachable counters — the NIC's are
-frozen), **reservation invalidations** (no reservations).
+What the check does not see: no program runs on this board yet, so no row is a measurement of
+a running board. The device models and the probes of `P5-BOARD.5` are where that comes from.
+
+One aspect the gate names does not arise and is recorded, not skipped: **source
+priorities** (no device or controller raises an interrupt).
 
 ## The four composition dispositions
 
@@ -92,10 +102,11 @@ into `hardware.sexp` so the model route consumes it as data):
   write still loads `GPT_LOAD` — datasheet-defined, deterministic — but the count never
   decrements, so `GPT_INT` never sets); `INT_DEAS` never runs (the interrupt line is
   unconnected, `INT_EN` resets 0). Constant or guest-written-static values carry no time
-  information, so `OB-ENV-VIRTUAL-TIME` holds with the NIC present and the harness's
-  retired-instruction count never becomes target-visible. The deviation from
-  wall-clock-faithful behaviour is deliberate and recorded as data: a polled driver
-  never needs these counters; a guest busy-waiting on one would hang.
+  information, so `OB-GC-ENV-VIRTUAL-TIME` holds with the NIC present. The guest can read
+  time from its own hart; these counters do not follow it, because nothing here says how many
+  of the part's 25 MHz cycles one step of the hart is. That is a declared limit of the board,
+  recorded as data: a polled driver never needs these counters; a guest busy-waiting on one
+  would hang, and should wait on the hart's clock.
 - **`D-BOARD-NIC-LINK-SCENE`** — the recorded-trace replay's declared link scene is
   **static and complete**: the wire is up at 100BASE-TX full-duplex with auto-negotiation
   complete, from before the guest's first access — the board's cold reset completes
@@ -110,18 +121,13 @@ into `hardware.sexp` so the model route consumes it as data):
   regardless of direction, and the `EEPR_EN`-muxed MII monitor signals read 0 — declared
   tie-offs, never live host signals.
 
-## The `OB-PLATFORM` note
+## What the processor's own laboratory does not have
 
-In the processor's own records, `OB-ENV-VIRTUAL-TIME` and `OB-ENV-EVENT-DELIVERY` depend on
-`OB-PLATFORM`, the **laboratory** platform guarantee ("declares exactly one region — the
-MainMemory region — and NO devices"), scoped to `rv64i-lab-v0` by `profile_ids`. The board
-declares three regions and two devices, so that link is no answer here. The composition
-holds because the board re-establishes the assumptions' *content*: no guest-reachable time
-source (the declared timer absence plus the frozen NIC counters), and no deliverable
-asynchronous event (the declared controller absence plus the unconnected-and-declared
-interrupt lines). The `satisfies` and `answers` edges make that data, and BOARD-VERDICT's
-legs 2 and 3 check it. The verdict also answers `MODEL-COMPOSE`'s open question for this
-board shape: **a board needs its own claims beside the union**, one for each assumption.
+The processor was validated in a laboratory that declares main memory and **no** device
+region. Its contract admits declared regions since version 4 (`OB-GC-ENV-DATA-ACCESS-V4`),
+and this board declares two. The processor's refusals of a device region were tested with a
+fixture, not with these devices. The verdict also answers `MODEL-COMPOSE`'s open question for
+this board shape: **a board needs its own claims beside the union**, one for each assumption.
 
 ## The interface-test leg
 
@@ -142,7 +148,9 @@ probed by `P5-BOARD.5` — named owners, never silently skipped.
 - Not that any device model exists — the dossiers, the definition and this verdict are
   the contracts the model route consumes.
 - Not that the composition outranks its processor: EXPERIMENTAL, conditional on
-  `rv64i-lab-v0`'s acceptance trajectory.
+  `rv64gc-lab-v0` version 2's acceptance.
+- Not that a guest can say it finished: every trap goes to the guest's own handler and a run
+  ends at its step budget. A test device for that is `P5-BOARD.15`'s.
 - Not that the laboratory's evidence transfers blindly: the laboratory validated the CPU
-  under `OB-PLATFORM`'s one-region platform; this verdict is the *board's* demonstration
+  on main memory alone; this verdict is the *board's* demonstration
   that the same assumptions hold here, by named board and device guarantees.

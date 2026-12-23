@@ -3,9 +3,9 @@
 A bounded, experimental Motorola DSP56300 subset — the second unit in this repository and the
 first non-scalar-CPU one. Selected by `P3-BREADTH.4` slice 1 against the reference's measured
 coverage and documented gaps; the full selection record is
-[`docs/tasks/artifacts/p3-breadth/2026-10-01-subset-selection.md`](../docs/tasks/artifacts/p3-breadth/2026-10-01-subset-selection.md)
+[`docs/tasks/artifacts/p3-breadth/2026-10-01-subset-selection.md`](../../docs/tasks/artifacts/p3-breadth/2026-10-01-subset-selection.md)
 and the durable decision is
-[`docs/decisions/decision_dsp56300-lab-v0-subset.md`](../docs/decisions/decision_dsp56300-lab-v0-subset.md).
+[`docs/decisions/decision_dsp56300-lab-v0-subset.md`](../../docs/decisions/decision_dsp56300-lab-v0-subset.md).
 
 > **Claim scope.** No DSP compatibility is claimed. When `P3-BREADTH.4` completes, the claim
 > is functional canonical-end-state agreement with the pinned reference on the declared guest

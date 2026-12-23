@@ -25,8 +25,8 @@ Three properties are worth reading for:
   Before that, nothing read the version half of the pin.
 - **The non-claims are data.** A compatible manifest proves neither OS correctness nor
   manifest-implementation match; test-control capabilities are the platform package's
-  declaration, evidenced by the runner's own suites; and no archogen eADL interface
-  exists today — archogen is actively developed, so this export is validated by
+  declaration, evidenced by the runner's own suites; and no archogen adapter reads this
+  export yet (`AG-OS.2`), so it is validated by
   derivation freshness, schema conformance and §3 coverage, never by archogen
   acceptance. The real-interface inspection is the `AG-OS` tree's.
 

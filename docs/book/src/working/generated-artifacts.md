@@ -810,7 +810,11 @@ Slice a did this for the 13 copies of the definition fragments in DEF-GEN's and 
 sources`, writes it from its live file. A pin that no longer holds stops the step and names the row. The index-readers
 ledger caught what the change would have broken: GUEST-GEN's cold probe copied those fixtures into its cold tree from
 Git's index, and now lists through `index_corpus`.
-Slice b pinned BOARD-VERDICT's three copies of the board's generated documents the same way.
+Slice b pinned BOARD-VERDICT's three copies of the board's generated documents the same way. Since `P5-BOARD.13` they are the
+frozen board's own: `make sources` composes `scripts/fixtures/board-verdict/board.sexp` into
+`generated/frozen-boards/board-verdict/`, and the copies are made from there. The real board had moved to another processor,
+and its files no longer matched the frozen definition; composed from that definition, the three came out byte-identical to
+their pins.
 
 Slice c corrected the brief's count. GUEST-GEN's frozen owned corpus holds 42 expectation records beside their frozen
 guest sources, and the pinned deriver, pointed at that tree, reproduces all 42. 28 equal today's live records; the other

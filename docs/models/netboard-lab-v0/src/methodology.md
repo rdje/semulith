@@ -4,7 +4,7 @@ A board's method is not extraction from one document but **composition of pinned
 against a contract** — and the discipline that keeps a composition honest is that every
 choice is data, versioned, with its reason.
 
-**1. Pin versions, not names.** The processor pin is unit id + version `0` + the
+**1. Pin versions, not names.** The processor pin is unit id + version `2` + the
 GATE-REPORT-gated dossier content digest; each device pin is its datasheet's material id
 + revision + sha256. A name drifts; a digest cannot. The digest half is why the processor
 pin survives a documentation edit: the dossier's content is what is pinned, and the gate
@@ -24,9 +24,9 @@ the board adopted the SiFive UART the manual actually documents, and the correct
 recorded as `D-BOARD-UART-KIND` — a defect corrected with evidence, not edited out of
 history.
 
-**4. The composition constraint flows downhill.** The CPU contract's eight environment
+**4. The composition constraint flows downhill.** The CPU contract's ten environment
 assumptions are the board's design inputs, not its afterthoughts: the no-timer/no-IRQ
-absences, the cold-only reset, the RAM-only fetch, the access-width policy, and the
+absences, the cold-only reset, the RAM-only fetch and page tables, the access policy, and the
 recorded-trace network backend each exist *because* an assumption demands it — and the
 `satisfies` fields record the wiring so `P5-BOARD.4`'s verdict is a match, not a
 re-derivation. The same constraint was found *inside* a device during the NIC's

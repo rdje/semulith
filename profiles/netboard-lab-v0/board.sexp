@@ -1,13 +1,14 @@
 ;; board.sexp — the canonical board definition of netboard-lab-v0 (P5-BOARD.1, 2026-10-02).
 ;; Validate: python3 scripts/check_sexp_schema.py profiles/netboard-lab-v0/board.sexp schema/board.sexp
 ;;
-;; The first board: rv64i-lab-v0 v0 (the EXPERIMENTAL release — this board inherits that
-;; status and every board claim reads as conditional on the CPU's acceptance trajectory)
-;; plus exactly two devices, both digest-pinned in materials/catalog.sexp: the SiFive UART
+;; The first board: rv64gc-lab-v0 version 2 (EXPERIMENTAL until its release decision,
+;; P4-SYSTEM.25 — this board inherits that status) under contract version 5; it composed
+;; rv64i-lab-v0 v0 until P5-BOARD.13 (2026-12-23). Plus exactly two devices, both
+;; digest-pinned in materials/catalog.sexp: the SiFive UART
 ;; (serial console; FU540-C000 v1p5 §13) and the LAN9118 wired NIC (PIO host bus — no
 ;; bus-master DMA, so every device effect reaches the guest through its own MMIO accesses,
-;; exactly the shape the CPU contract's eight assumptions tolerate). Timers and interrupt
-;; controllers are ABSENT BY CONTRACT — declared below, with the obligations they satisfy.
+;; the declared device regions the CPU contract admits since its version 4). Timer devices and
+;; interrupt controllers are ABSENT BY CONTRACT — declared below, with the obligations they satisfy.
 ;; The narrative is DOSSIER.md; the composition verdict is .4's; generated maps are .3's.
 
 (board
@@ -16,13 +17,13 @@
   (status experimental)
 
   (processor
-    (unit "rv64i-lab-v0")
-    (version "0")
-    ;; the dossier content digest recorded in profiles/rv64i-lab-v0/GC-REPORT.md
+    (unit "rv64gc-lab-v0")
+    (version "2")
+    ;; the dossier content digest recorded in profiles/rv64gc-lab-v0/GS-REPORT.md
     ;; (GATE-REPORT-gated): unit id + version + digest is the pin, not the name.
-    (dossier-sha256 "bd565d6f91035f9b7ca51d45b78407fd084b8c05fd2ef33b6f4889d708f63836")
-    (contract "rv64i-lab-env-v0")
-    (contract-version "0"))
+    (dossier-sha256 "ce56c98c0a44a4b35ef8804393584404d3ac2ea9ba32167abe0306467cea404c")
+    (contract "rv64gc-lab-env-v5")
+    (contract-version "5"))
 
   (device
     (id "uart0")
@@ -85,23 +86,25 @@
 
   (reset
     (kinds cold)
-    (entry "the loaded image's entry address — rv64i-lab-env-v0 v0, OB-ENV-RESET")
+    (entry "the loaded image's entry address, in M mode — rv64gc-lab-env-v5, OB-GC-ENV-RESET-V5")
+    (comment "the whole cold state is the processor's own, cited and not restated: registers,"
+             "CSRs, TLB, reservation, and RAM reading zero outside the loaded image")
     (retained-state none)
-    (satisfies "OB-ENV-RESET"))
+    (satisfies "OB-GC-ENV-RESET-V5"))
 
   (timers
     (present false)
-    (reason "rv64i-lab-env-v0 v0 excludes every guest-reachable time source — no CSR counter AND no memory-mapped one (OB-ENV-VIRTUAL-TIME, both halves required). A timer device here would not be a feature; it would falsify the composition (ENV-02).")
-    (comment "without a time source, NIC receive delivery is pinned to the guest's own"
-             "polling: the device holds the next recorded packet and offers it when"
-             "polled, so the harness's retired-instruction count never becomes"
-             "target-visible")
-    (satisfies "OB-ENV-VIRTUAL-TIME"))
+    (reason "The contract gives the guest one clock, the hart's own: time and mcycle advance by one at every step boundary, and no host time reaches the guest (OB-GC-ENV-VIRTUAL-TIME). This board adds no timer device, so no second clock exists beside it. A CLINT would raise MTIP, which the contract pins to zero (OB-GC-ENV-INTERRUPT-SOURCES-V2): it waits for a contract version that admits it (P5-BOARD.15).")
+    (comment "the hart's own timer interrupt (Sstc) needs no device and works here; no device"
+             "follows the hart's clock, so NIC receive delivery stays pinned to the guest's own"
+             "polling: the device holds the next recorded packet and offers it when polled")
+    (satisfies "OB-GC-ENV-VIRTUAL-TIME"))
 
   (interrupt-controller
     (present false)
-    (reason "rv64i-lab-env-v0 v0 admits synchronous exceptions and requested traps only — no asynchronous interrupt is deliverable (OB-ENV-EVENT-DELIVERY), and the absence must be a platform property to be real. Both devices' interrupt lines are therefore unconnected AND DECLARED so; drivers poll.")
-    (satisfies "OB-ENV-EVENT-DELIVERY"))
+    (reason "The contract supplies no external interrupt source: MSIP, MTIP and MEIP read zero (OB-GC-ENV-INTERRUPT-SOURCES-V2), and nothing arrives from outside the hart, between steps or during a request (OB-GC-ENV-EVENT-DELIVERY-V4). Both devices' interrupt lines are therefore unconnected AND DECLARED so; drivers poll. The hart's own timer and software interrupts are the processor's and stay.")
+    (satisfies "OB-GC-ENV-INTERRUPT-SOURCES-V2")
+    (satisfies "OB-GC-ENV-EVENT-DELIVERY-V4"))
 
   (serial-console
     (device "uart0"))
@@ -109,21 +112,22 @@
   ;; ── the boot contract (P5-BOARD.6): owned by the platform package
   ;; (docs/ARCHOGEN_INTEGRATION.md §2), consumed as data by the generated platform
   ;; capability manifest (platform.sexp — PLATFORM-GEN). The entry state itself stays
-  ;; with the CPU contract (OB-ENV-RESET, D-ENTRY-STATE) — cited, never restated.
+  ;; with the CPU contract (OB-GC-ENV-RESET-V5) — cited, never restated.
   (boot
     (image-format elf64)
     (comment "the runner loads the ELF's PT_LOAD segments into the load region"
              "(crates/semulith-cli); an ELF the loader refuses is a usage rejection")
     (load-region "ram0")
     (entry image-entry)
-    (comment "pc = the loaded image's entry address — rv64i-lab-env-v0 v0, OB-ENV-RESET")
-    (register-state zeroed-x1-x31)
-    (comment "D-ENTRY-STATE: x1..x31 = 0 at reset, x0 hardwired — a harness declaration;"
-             "a guest may not assume any other environment provides it")
+    (comment "pc = the loaded image's entry address, in M mode — OB-GC-ENV-RESET-V5")
+    (register-state cold-reset-state)
+    (comment "OB-GC-ENV-RESET-V5: x1..x31 and f0..f31 zero, every CSR at its declared reset"
+             "value — a harness declaration; a guest may not assume that any other"
+             "environment provides it")
     (argument-convention none)
     (firmware-services none)
-    (comment "no SBI, no firmware ABI: ECALL/EBREAK are precise requested traps reported"
-             "to the harness as typed outcomes (REQ-D-ECALL-EBREAK)")
+    (comment "no SBI, no firmware ABI: ECALL and EBREAK trap to the guest's own handler;"
+             "nothing below the guest answers them")
     (abi freestanding)
     (comment "no environment ABI; the toolchain ABI is an explicit integration"
              "constraint (ARCHOGEN_INTEGRATION §3), and this platform offers none")
@@ -138,12 +142,11 @@
   (test-control
     (console-capture host-console)
     (comment "uart0's TX backend: the guest's serial output reaches the host console")
-    (completion typed-outcome-stop)
-    (comment "a run stops on a requested trap (the guest's completion/failure signal),"
-             "an exception, or the step budget — each reported in the typed outcome"
-             "vocabulary (RequestedTrap / Exception / ModelError / UndefinedCase), so an"
-             "OS assertion failure, a guest exception and a Semulith internal failure"
-             "are distinguishable (ARCHOGEN_INTEGRATION §4)")
+    (completion step-budget-only)
+    (comment "every trap goes to the guest's own handler, so no guest act stops a run: it"
+             "ends at the step budget, or on a typed ModelError or UndefinedCase, which are"
+             "Semulith's own. A guest cannot report that it finished; the harness reads the"
+             "recorded trace and console. A test device for that is P5-BOARD.15's")
     (reset cold-reload)
     (comment "the reset block owns the kinds (cold only); test control resets by a"
              "fresh cold boot and image reload")
@@ -164,42 +167,55 @@
   (decision
     (id "D-BOARD-SCOPE")
     (authority laboratory)
-    (statement "The board composes rv64i-lab-v0 v0 with exactly two devices — the SiFive UART (serial console) and the LAN9118 wired NIC — and nothing else: memory, reset, serial console present; timers and interrupt controllers absent by contract.")
-    (source "P5-BOARD design brief, 2026-10-02 (docs/tasks/P5-BOARD.md, Decisions)"))
+    (statement "The board composes rv64gc-lab-v0 version 2 with exactly two devices — the SiFive UART (serial console) and the LAN9118 wired NIC — and nothing else: memory, reset, serial console present; timer devices and interrupt controllers absent by contract.")
+    (source "P5-BOARD design brief, 2026-10-02 (docs/tasks/P5-BOARD.md, Decisions); the processor since P5-BOARD.13, 2026-12-23 (decision_a-board-needs-a-contract-that-admits-devices.md)"))
 
   (decision
     (id "D-BOARD-STATUS")
     (authority laboratory)
-    (statement "The board is EXPERIMENTAL: it inherits the status of its processor (rv64i-lab-v0 v0, the EXPERIMENTAL release) and every board claim reads as conditional on the CPU's own acceptance trajectory. The composition can never outrank its processor.")
+    (statement "The board is EXPERIMENTAL: it inherits the status of its processor (rv64gc-lab-v0 version 2, EXPERIMENTAL until its release decision, P4-SYSTEM.25) and every board claim reads as conditional on that acceptance. The composition can never outrank its processor.")
     (source "P5-BOARD tree, Blockers (2026-10-02); ROADMAP.md §P5"))
+
+  (decision
+    (id "D-BOARD-RESET")
+    (authority laboratory)
+    (statement "The board has one reset, cold, and it is complete before the guest's first access: the processor and both devices start from their declared reset values, and nothing is retained. So a guest never observes a device while it is still resetting.")
+    (source "P5-BOARD.1 (docs/tasks/P5-BOARD.md); the reset block above; cited by the device units since P5-BOARD.2, declared at P5-BOARD.13"))
 
   (decision
     (id "D-BOARD-NO-TIMER-IRQ")
     (authority execution-environment)
-    (statement "No timer and no interrupt controller is modelled. OB-ENV-VIRTUAL-TIME and OB-ENV-EVENT-DELIVERY are environment assumptions the board must satisfy, so a CLINT or PLIC would be a composition REJECTION (P5-BOARD.4's verdict), not a feature. Both devices' interrupt lines are unconnected and declared so; drivers poll.")
-    (source "profiles/rv64i-lab-v0/ENVIRONMENT.md; docs/CPU_ENVIRONMENT.md §5 (ENV-02)"))
+    (statement "No timer device and no interrupt controller is modelled. OB-GC-ENV-INTERRUPT-SOURCES-V2 pins MSIP, MTIP and MEIP to zero, so a CLINT or PLIC would break the contract this board composes, not add a feature to it. The hart's own clock and its Sstc timer interrupt are the processor's and need neither. Both devices' interrupt lines are unconnected and declared so; drivers poll.")
+    (source "profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-INTERRUPT-SOURCES-V2, OB-GC-ENV-EVENT-DELIVERY-V4); docs/CPU_ENVIRONMENT.md §5 (ENV-02)"))
 
   (decision
     (id "D-BOARD-ACCESS-POLICY")
     (authority laboratory)
-    (statement "An MMIO access honours exactly the widths the device's datasheet defines (declared per device in access-widths); any other width is a board-reported contract violation, never silently serviced. A misaligned MMIO access never reaches a device: the CPU raises AlignmentException first (OB-MISALIGN-DATA).")
-    (source "FU540-C000 v1p5 §13.3; DS00002266B §1.10; profiles/rv64i-lab-v0/ENVIRONMENT.md (OB-ENV-ACCESS-WIDTHS)")
-    (satisfies "OB-ENV-ACCESS-WIDTHS"))
+    (statement "The board declares two device regions, uart0 and eth0, and each answers a load or store of exactly the widths its datasheet defines (declared per device in access-widths), naturally aligned and wholly inside the region. Every other request that touches a region is refused with an access fault and no side effect: another width, an access that leaves the region, an atomic read, SC's permission check, an instruction fetch and a page-table walk. RAM is little-endian main memory and answers them all. A misaligned load or store never reaches a device: the CPU raises its address-misaligned exception first (OB-GC-FAULT-PRIORITY-V2).")
+    (source "FU540-C000 v1p5 §13.3; DS00002266B §1.10; profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-DATA-ACCESS-V4)")
+    (satisfies "OB-GC-ENV-DATA-ACCESS-V4"))
 
   (decision
     (id "D-BOARD-FETCH")
     (authority laboratory)
-    (statement "Instruction fetch is served from RAM only: every MMIO region is declared non-executable, so no fetch can reach a device and no fetch has a side effect (OB-ENV-FETCH-SUPPLY).")
-    (source "profiles/rv64i-lab-v0/ENVIRONMENT.md (OB-ENV-FETCH-SUPPLY)")
-    (satisfies "OB-ENV-FETCH-SUPPLY"))
+    (statement "Instruction fetch is served from RAM only, sixteen bits for each parcel the CPU asks for and no other: every MMIO region is declared non-executable, so no fetch reaches a device and no fetch has a side effect.")
+    (source "profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-FETCH-SUPPLY)")
+    (satisfies "OB-GC-ENV-FETCH-SUPPLY"))
+
+  (decision
+    (id "D-BOARD-PAGE-TABLES")
+    (authority laboratory)
+    (statement "Page tables live in RAM only. A walk reads the bytes the guest's own stores left there, neither device writes memory, and nothing on the board writes a page-table entry. A walk that reaches a device region is refused, and the CPU reports the access fault of the original access.")
+    (source "profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-TRANSLATION-INPUTS)")
+    (satisfies "OB-GC-ENV-TRANSLATION-INPUTS"))
 
   (decision
     (id "D-BOARD-DEVICE-EFFECTS")
     (authority laboratory)
-    (statement "Both devices are programmed-I/O targets and neither is a bus master, so the board adds no second agent to memory: every device effect happens inside the guest's own load or store and is complete when that access returns, and a refused access has no effect on the device.")
-    (source "FU540-C000 v1p5 §13; DS00002266B §1.10, §3.6; profiles/rv64i-lab-v0/ENVIRONMENT.md (OB-ENV-ORDERING, OB-ENV-PARTIAL-PROGRESS)")
-    (satisfies "OB-ENV-ORDERING")
-    (satisfies "OB-ENV-PARTIAL-PROGRESS"))
+    (statement "Both devices are programmed-I/O targets and neither is a bus master, so the board adds no second agent to memory: every device effect happens inside the guest's own load or store and is complete when that access returns. Nothing but the hart can end a reservation.")
+    (source "FU540-C000 v1p5 §13; DS00002266B §1.10, §3.6; profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-ORDERING, OB-GC-ENV-RESERVATION-EVENTS)")
+    (satisfies "OB-GC-ENV-ORDERING")
+    (satisfies "OB-GC-ENV-RESERVATION-EVENTS"))
 
   (decision
     (id "D-BOARD-NET-BACKEND")
@@ -216,9 +232,9 @@
   (decision
     (id "D-BOARD-MEMORY-MAP")
     (authority laboratory)
-    (statement "RAM is 2 GiB at 0x8000_0000 — the laboratory harness's existing load base and size (crates/semulith-cli DEFAULT_BASE/DEFAULT_SIZE), so a guest built for the laboratory runs unchanged on the board. uart0 sits at 0x1001_0000, the FU540-C000 UART0 instance address (Table 58). eth0 sits at 0x1002_0000 with a 256-byte window, the LAN9118 direct register map span (DS00002266B Table 5-1: offsets 0x00–0xFC). Regions are byte-addressed ranges of the one 64-bit space, and the generator refuses two that overlap; an access outside every region is an access fault.")
-    (source "crates/semulith-cli/src/main.rs; FU540-C000 v1p5 Table 58; DS00002266B Table 5-1; profiles/rv64i-lab-v0/ENVIRONMENT.md (OB-ENV-ADDRESS-UNITS)")
-    (satisfies "OB-ENV-ADDRESS-UNITS"))
+    (statement "RAM is 2 GiB at 0x8000_0000 — the laboratory harness's existing load base and size (crates/semulith-cli DEFAULT_BASE/DEFAULT_SIZE), so a guest built for the laboratory runs unchanged on the board. uart0 sits at 0x1001_0000, the FU540-C000 UART0 instance address (Table 58). eth0 sits at 0x1002_0000 with a 256-byte window, the LAN9118 direct register map span (DS00002266B Table 5-1: offsets 0x00–0xFC). Regions are byte-addressed ranges of the one 64-bit physical space, and the generator refuses two that overlap; an access outside every region is an access fault.")
+    (source "crates/semulith-cli/src/main.rs; FU540-C000 v1p5 Table 58; DS00002266B Table 5-1; profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-ADDRESS-UNITS)")
+    (satisfies "OB-GC-ENV-ADDRESS-UNITS"))
 
   ;; ── the composition dispositions (P5-BOARD.4): the device dossier defers these values
   ;; to the composing board (the obligations are marked composition_disposition "required"),
@@ -234,8 +250,8 @@
   (decision
     (id "D-BOARD-NIC-TIME-FROZEN")
     (authority laboratory)
-    (statement "The LAN9118's guest-readable time sources are frozen: FREE_RUN reads its reset value 0 forever, GPT_CNT never advances (a TIMER_EN write still loads GPT_LOAD into GPT_CNT — a guest-visible, datasheet-defined, deterministic state change — but the count never decrements, so GPT_INT never sets and the wrap never occurs), and IRQ_CFG's INT_DEAS never runs (the interrupt line is unconnected and INT_EN resets 0, so no deassertion interval ever starts; its status bits stay at reset). Constant or guest-written-static values carry no time information, so OB-ENV-VIRTUAL-TIME holds with the NIC present, and the harness's retired-instruction count never becomes target-visible through them. The deviation from wall-clock-faithful behaviour is deliberate: a polled driver never needs these counters, and a guest busy-waiting on one would hang — which is why the disposition is data, not prose.")
-    (source "DS00002266B §5.3.18, §5.3.15/§5.3.16, §5.3.2; rv64i-lab-env-v0 v0 OB-ENV-VIRTUAL-TIME; the P5-BOARD.4 composition verdict")
+    (statement "The LAN9118's guest-readable time sources are frozen: FREE_RUN reads its reset value 0 forever, GPT_CNT never advances (a TIMER_EN write still loads GPT_LOAD into GPT_CNT — a guest-visible, datasheet-defined, deterministic state change — but the count never decrements, so GPT_INT never sets and the wrap never occurs), and IRQ_CFG's INT_DEAS never runs (the interrupt line is unconnected and INT_EN resets 0, so no deassertion interval ever starts; its status bits stay at reset). Constant or guest-written-static values carry no host time, so OB-GC-ENV-VIRTUAL-TIME holds with the NIC present. This is a declared limit of the board, not a rule of the processor: the guest can read time from its own hart, but the part counts FREE_RUN at 25 MHz and nothing here says how many of those cycles one step of the hart is, so the counters do not follow the hart's clock. A polled driver never needs them; a guest busy-waiting on one would hang, and should wait on the hart's clock instead — which is why the disposition is data, not prose.")
+    (source "DS00002266B §5.3.18, §5.3.15/§5.3.16, §5.3.2; rv64gc-lab-env-v5 OB-GC-ENV-VIRTUAL-TIME; the P5-BOARD.4 composition verdict")
     (answers "OB-NIC-TIME-SOURCES"))
 
   (decision

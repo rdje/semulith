@@ -16,12 +16,12 @@ are the bill's specification surface.
 
 {{#include materials/pinned-specifications.md}}
 
-### `rv64i-lab-v0`
+### `rv64gc-lab-v0`
 
-The processor: pinned by unit id + version `0` + the dossier content digest recorded in
-its GATE-REPORT-gated `GC-REPORT.md`. Its CPU/environment contract (`rv64i-lab-env-v0`
-v0) is the contract this board must satisfy — the eight environment assumptions the
-composition verdict (`P5-BOARD.4`, **ACCEPTED**) matched against board and device
+The processor: pinned by unit id + version `2` + the dossier content digest recorded in
+its GATE-REPORT-gated `GS-REPORT.md`. Its CPU/environment contract (`rv64gc-lab-env-v5`) is the
+contract this board must satisfy — the ten environment assumptions the composition verdict
+(`P5-BOARD.4`, re-judged at `P5-BOARD.13`: **ACCEPTED**) matches against board and device
 guarantees.
 
 **Does not supply:** the devices, the map, or the board's absences — the processor's own
@@ -67,8 +67,8 @@ wire: the recorded-trace backend is the board's declaration, not the datasheet's
 The canonical board definition: the composition pins, the memory map (2 GiB RAM at the
 harness's existing base, the UART at its sourced instance address, the NIC in its
 datasheet span), cold-only reset, the serial console, and the two declared absences —
-timers and interrupt controllers, each carrying its reason and the obligation it
-satisfies (`OB-ENV-VIRTUAL-TIME`, `OB-ENV-EVENT-DELIVERY`) — with `satisfies` fields
+timers and interrupt controllers, each carrying its reason and the obligations it
+satisfies (`OB-GC-ENV-VIRTUAL-TIME`; `OB-GC-ENV-INTERRUPT-SOURCES-V2`, `OB-GC-ENV-EVENT-DELIVERY-V4`) — with `satisfies` fields
 pre-wiring the composition verdict. Gated by `schema/board.sexp` via DOSSIER-SCHEMA.
 
 **Does not supply:** the verdict itself — a definition declares; it does not discharge.

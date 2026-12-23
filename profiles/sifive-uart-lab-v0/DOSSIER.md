@@ -3,7 +3,7 @@
 The first device unit: the **SiFive UART** of FU540-C000 v1p5 §13, modelled as the serial
 console `uart0` of [`netboard-lab-v0`](../netboard-lab-v0/DOSSIER.md). Dossiered by
 `P5-BOARD.2` from the design brief recorded `2026-10-02`
-([`docs/tasks/P5-BOARD.md`](../docs/tasks/P5-BOARD.md), Decisions) — the first device to
+([`docs/tasks/P5-BOARD.md`](../../docs/tasks/P5-BOARD.md), Decisions) — the first device to
 reuse the CPU's dossier machinery, and deliberately the simplest contract on the board, so
 the machinery is exercised before the LAN9118 inherits it.
 

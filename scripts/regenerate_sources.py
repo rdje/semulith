@@ -86,6 +86,7 @@ RV64GC = "profiles/rv64gc-lab-v0"
 FRAGMENT_GENERATOR = "scripts/gen_fragments.py"
 OWNED_GENERATOR = "scripts/gen_owned_expectations.py"
 BOARD_GENERATOR = "scripts/gen_board.py"
+FROZEN_BOARDS = "generated/frozen-boards"
 PLATFORM_GENERATOR = "scripts/gen_platform.py"
 COPIES_WRITER = "scripts/write_fixture_copies.py"
 OWNED_WRITER = "scripts/write_frozen_owned.py"
@@ -174,6 +175,21 @@ def fixture_copies() -> list[str]:
     return [row["fixture"] for row in write_fixture_copies.rows(ROOT) if row["step"] == "sources"]
 
 
+def frozen_boards() -> dict[str, list[str]]:
+    """The frozen boards some fixture copies compose from (P5-BOARD.13): each board's directory and the artifacts the
+    copies' manifest names under FROZEN_BOARDS. The self-tests keep judging the frozen board when the live one moves."""
+    scripts = str(ROOT / "scripts")
+    if scripts not in sys.path:
+        sys.path.insert(0, scripts)
+    import write_fixture_copies  # noqa: E402 — rows() reads the manifest
+    found: dict[str, list[str]] = {}
+    for row in write_fixture_copies.rows(ROOT):
+        if row["live"].startswith(f"{FROZEN_BOARDS}/"):
+            name, artifact = row["live"].removeprefix(f"{FROZEN_BOARDS}/").split("/")
+            found.setdefault(name, []).append(artifact)
+    return found
+
+
 def frozen_owned_records() -> list[str]:
     """GUEST-GEN's frozen owned records, read from their manifest through their writer: the one list of them."""
     scripts = str(ROOT / "scripts")
@@ -203,7 +219,7 @@ def history_stubs() -> list[str]:
 
 def stages(scratch: Path) -> tuple[list[Job], list[Job], list[Job], list[Job], list[Job], list[Job]]:
     """The fragments' stage (with the history seals' navigation stubs, GEN-UNTRACK.10), the owned expectations'
-    stage, the first (the crates' files, then each board's artifacts), the second (each board's platform export),
+    stage, the first (the crates' files, then each board's artifacts and each frozen board's), the second (each board's platform export),
     the fixture copies' stage, which copies outputs of the others, and the frozen owned records' stage, which reads
     the copies."""
     out = scratch / "fragments"
@@ -234,6 +250,11 @@ def stages(scratch: Path) -> tuple[list[Job], list[Job], list[Job], list[Job], l
             second.append(Job(["python3", "-B", PLATFORM_GENERATOR, "--board-dir", board],
                               [PLATFORM_GENERATOR, "--board-dir", board, "--out-dir", str(out)],
                               [(out / export, ROOT / board / export)]))
+    for index, (name, artifacts) in enumerate(sorted(frozen_boards().items())):
+        board, out = f"scripts/fixtures/{name}", scratch / f"frozen-board-{index}"
+        first.append(Job(["python3", "-B", BOARD_GENERATOR, "--board-dir", board, "--out-dir", f"{FROZEN_BOARDS}/{name}"],
+                         [BOARD_GENERATOR, "--board-dir", board, "--out-dir", str(out)],
+                         [(out / artifact, ROOT / FROZEN_BOARDS / name / artifact) for artifact in artifacts]))
     out = scratch / "copies"
     copies = [Job(["python3", "-B", COPIES_WRITER, "--step", "sources"], [COPIES_WRITER, "--step", "sources", "--out-dir", str(out)],
                   [(out / path, ROOT / path) for path in fixture_copies()])]

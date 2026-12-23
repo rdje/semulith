@@ -42,11 +42,11 @@ const CORPUS_MIRRORS: &[(&str, &str)] = &[
     ("profiles/*/platform.sexp", "profiles/*/board.sexp"),
     (
         "profiles/*/platform.sexp",
-        "profiles/rv64i-lab-v0/profile.sexp",
+        "profiles/rv64gc-lab-v0/profile.sexp",
     ),
     (
         "profiles/*/platform.sexp",
-        "profiles/rv64i-lab-v0/contract-obligations.sexp",
+        "profiles/rv64gc-lab-v0/contract-obligations.sexp",
     ),
 ];
 

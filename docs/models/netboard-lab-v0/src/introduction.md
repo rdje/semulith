@@ -1,13 +1,13 @@
 # Introduction
 
 `netboard-lab-v0` is the project's first **board**: a minimal virtual platform composing
-`rv64i-lab-v0` v0 — the EXPERIMENTAL CPU release, whose status the board inherits — with
-exactly two devices, the SiFive UART (serial console) and the LAN9118 wired NIC, and
-nothing else. Memory, reset and the serial console are present; timers and interrupt
-controllers are **absent by contract**, and that is the design's sharpest edge: the CPU
-contract excludes every guest-reachable time source and admits no deliverable
-asynchronous interrupt, so a CLINT or PLIC would be a composition *rejection*, not a
-feature.
+`rv64gc-lab-v0` version 2 — EXPERIMENTAL until its release decision, a status the board
+inherits — with exactly two devices, the SiFive UART (serial console) and the LAN9118 wired
+NIC, and nothing else. Memory, reset and the serial console are present; timer devices and
+interrupt controllers are **absent by contract**, and that is the design's sharpest edge: the
+guest has its own hart's clock and timer interrupt, but the CPU contract admits no interrupt
+source outside the hart, so a CLINT or PLIC would break the contract, not add a feature. Until
+`P5-BOARD.13` (`2026-12-23`) the board composed `rv64i-lab-v0`.
 
 The canonical definition is `profiles/netboard-lab-v0/board.sexp`, gated by
 `schema/board.sexp` — the first non-processor source-of-truth schema — and it **pins

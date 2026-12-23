@@ -4,7 +4,7 @@ The second device unit: the **Microchip LAN9118** 10/100 Ethernet controller of 
 DS00002266B, modelled as the wired NIC `eth0` of
 [`netboard-lab-v0`](../netboard-lab-v0/DOSSIER.md). Dossiered by `P5-BOARD.10` from the
 design brief recorded `2026-10-02`
-([`docs/tasks/P5-BOARD.md`](../docs/tasks/P5-BOARD.md), Decisions), inheriting the
+([`docs/tasks/P5-BOARD.md`](../../docs/tasks/P5-BOARD.md), Decisions), inheriting the
 device-dossier shape `P5-BOARD.2` hardened on the SiFive UART — no machinery edit was
 needed; the by-declaration generalization
 (`decision_device-applicability-by-declared-vehicle`) covers the NIC.
