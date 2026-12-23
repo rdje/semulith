@@ -474,7 +474,7 @@ incompatible CPU/environment assumption remains**.
   instrument must match the failure mode.
 
 - ID: `P5-BOARD.13` — **a board composes the accepted processor**
-  Status: `active` (slices a and b done `2026-12-23`, `SEMULITH-P5-0022` and `0023`; c1 done, `0024`; next c2; unblocked `2026-11-15` by `P4-SYSTEM.20` slice h, `SEMULITH-P4-0421`: `rv64gc-lab-v0` version 1, whose contract admits device regions, is accepted, `decision_release-rv64gc-lab-v0-version-1.md`, though a same-day finding qualified that acceptance and version 2 decides it again (`decision_the-applicable-arch-test-suites.md`), so the re-base can proceed on contract version 4 and this leaf's acceptance needs version 2's decision; found `2026-11-10` by `P4-SYSTEM.18` c2b, `SEMULITH-P4-0399`; design brief `2026-11-10`, `SEMULITH-P5-0020`)
+  Status: `active` (slices a and b done `2026-12-23`, `SEMULITH-P5-0022` and `0023`; c1 done, `0024`; c2a done, `0025`; next c2b; unblocked `2026-11-15` by `P4-SYSTEM.20` slice h, `SEMULITH-P4-0421`: `rv64gc-lab-v0` version 1, whose contract admits device regions, is accepted, `decision_release-rv64gc-lab-v0-version-1.md`, though a same-day finding qualified that acceptance and version 2 decides it again (`decision_the-applicable-arch-test-suites.md`), so the re-base can proceed on contract version 4 and this leaf's acceptance needs version 2's decision; found `2026-11-10` by `P4-SYSTEM.18` c2b, `SEMULITH-P4-0399`; design brief `2026-11-10`, `SEMULITH-P5-0020`)
   Progress (`2026-11-14`, `P4-SYSTEM.20` slice e, `SEMULITH-P4-0412`): contract version 4 is frozen. `OB-GC-ENV-DATA-ACCESS-V4` admits declared device regions, which answer declared-width loads and stores and refuse `AtomicLoad`, `StorePermission`, fetches and walks without side effect, and `OB-GC-READ-ONCE` guarantees one data read per explicit read. The re-base declares the UART and NIC windows as such regions; it still waits on version 1's release decision (slice h).
   Goal: `netboard-lab-v0` composes `rv64i-lab-v0` (`board.sexp`), whose release is experimental, while `rv64gc-lab-v0` version 0 is accepted (`decision_release-rv64gc-lab-v0.md`). `ROADMAP.md` P5 asks the board to fulfil "every assumption in the accepted CPU contract". Measure what moving the netboard onto `rv64gc-lab-v0`'s effective contract costs against a second board that composes it, decide, and carry the composition verdict over.
   Acceptance: a board composes an accepted processor, and its composition verdict judges that processor's effective contract. `.5` and `.7` follow on it.
@@ -524,7 +524,20 @@ incompatible CPU/environment assumption remains**.
   **Found:** no gate ran the self-tests of `merge_records.py`, `discharge_assumptions.py` and `compose_units.py`. Census: `git grep -nE` for the
   three names with `--self-test` over `xtask scripts Makefile .github .githooks` at `36c4e105`, less the tools themselves: 0 lines. All 35 arms
   passed when run; BOARD-GEN's controls now run them, with ten new ones.
-  Next, c2: `board.sexp` pins `rv64gc-lab-v0`, the ten claims, and `gen_platform.py`, whose processor facts name `rv64i-lab-v0`'s records.
+  Slice c2a (`2026-12-23`, `SEMULITH-P5-0025`; evidence target/p5-board-13/c2a): the platform export can state the accepted processor's
+  facts; the board does not move yet, and its export keeps every record. `gen_platform.py` named three records of `rv64i-lab-v0` and wrote that
+  processor's answers as fixed text. It now knows two contracts, picks the one the composed unit holds records of, and reads each fact from
+  the record that states it. On `rv64gc-lab-v0` five of the old sentences would be false:
+  - **Time.** The guest has a clock, its hart's own: one tick per step, never host time (`hart-virtual`; the fidelity stays functional-only).
+  - **Events.** The hart's own timer and software interrupts arrive (`hart-internal`); no device interrupts, and there is no controller.
+  - **Completion.** ECALL and EBREAK go to the guest's own handler, and a run ends at its step budget (`step-budget-only`): a guest on this
+    board cannot report that it finished. archogen's machine has a test device for that (`P5-BOARD.15`).
+  - **Refused accesses.** A width a device does not declare, an atomic, a fetch or a page-table walk is an access fault with no side effect.
+  - **Reset.** More than x1 to x31 has a reset value (`cold-reset-state`, `OB-GC-ENV-RESET-V5`).
+  A contract version that supersedes one of the five records it reads is refused by name until the generator is reviewed against it.
+  **Found:** the generator wrote a repeated field as one form with many values, which the schema refuses. No board had shown it, because
+  `rv64i-lab-v0` has one privilege mode and no extension.
+  Next, c2b: `board.sexp` pins `rv64gc-lab-v0` and makes the ten claims.
 
 - ID: `P5-BOARD.14` — **the platform generator crashes on a relative board directory**
   Status: `done` (`2026-11-15`, `SEMULITH-P5-0021`; found `2026-11-15` by `P4-SYSTEM.20` slice g2, `SEMULITH-P4-0419`)
@@ -546,7 +559,7 @@ incompatible CPU/environment assumption remains**.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.13` | `active` | a done: the verdict judges the board; b done: the device dossiers name no processor; c1 done: the tools read a versioned contract; next c2 (the board pins `rv64gc-lab-v0`, contract version 5) |
+| 1 | `P5-BOARD.13` | `active` | a done: the verdict judges the board; b done: the device dossiers name no processor; c1 done: the tools read a versioned contract; c2a done: the export can state the new processor's facts; next c2b (the board pins `rv64gc-lab-v0`, contract version 5) |
 | 2 | `P5-BOARD.5` | `pending` — gated | firmware probes: gated on the CPU's acceptance trajectory (the tree's Blockers) — the probes run against device models on the model route, and the composition can never outrank its processor; the contract-design leaves (`.1`–`.4`, `.6`) are all done, so the tree's remaining work waits on `P4-SYSTEM` |
 
 ## Decisions
@@ -967,6 +980,19 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.13` slice c2a (`2026-12-23`, `SEMULITH-P5-0025`):
+
+- [x] **REPRODUCE / ISSUE** — the frozen board moved onto `rv64gc-lab-v0`, judged with the generator of `SEMULITH-P5-0024`:
+  `PLATFORM-GEN --self-test: 15 pass / 9 fail`, all nine new controls missing (`selftest.txt`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `ENV_OBLIGATIONS` in `gen_platform.py` named three `OB-ENV-*` records, and `render_platform` wrote time, events
+  and completion as constants: `PLATFORM-GEN --self-test: 15 pass / 9 fail`, one of them RED a contract version the generator was not taught is refused, named.
+- [x] **FIX** — `CONTRACTS` and `environment_facts` in `scripts/gen_platform.py`; new values in `schema/platform.sexp` and `schema/board.sexp`.
+- [x] **ADDRESSED (verified)** — `PLATFORM-GEN --self-test: 24 pass / 0 fail`; with one check removed at a time, six times, only the controls of that
+  check miss: `PLATFORM-GEN --self-test: 23 pass / 1 fail` five times and `22 pass / 2 fail` once.
+- [x] **NO REGRESSION** — `PLATFORM-GEN --self-test: 24 pass / 0 fail`, the 15 older controls among them; `diff` of the netboard's `platform.sexp`
+  before and after, less the generated header: no line.
+- [x] **LOCKSTEP** — the book's P5 chapter, docs/toolbox/composition.md, docs/TASK_TREE.md, LIVE_STATUS.md, MEMORY, CHANGELOG.
+
 `P5-BOARD.13` slice c1 (`2026-12-23`, `SEMULITH-P5-0024`):
 
 - [x] **REPRODUCE / ISSUE** — with the tools of `36c4e105` (`before.txt`) `merge_units` refuses `rv64gc-lab-v0` alone with 3 `DANGLING DEP`, all on
@@ -1045,6 +1071,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-23`: `.13` slice c2a done (`SEMULITH-P5-0025`) — the platform export reads two contracts and can state the accepted processor's time, events, completion and access facts.
 - `2026-12-23`: `.13` slice c1 done (`SEMULITH-P5-0024`) — the composition tools read a versioned contract, one manual may be described by two units, and the tools' own controls run in the gate.
 - `2026-12-23`: `.13` slice b done (`SEMULITH-P5-0023`) — the LAN9118's records name no processor; what c must do on contract version 5 is measured, and a dangling dependency found in it.
 - `2026-12-23`: `.13` slice a done (`SEMULITH-P5-0022`) — the composition verdict judges the board: every assumption of the processor is claimed by exactly one part of it. Brief revised: a the verdict, b the device dossiers, c the re-base.

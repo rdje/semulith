@@ -128,7 +128,7 @@
   (field (name image-format) (type symbol) (values elf64))
   (field (name load-region) (type string) (min-length 1))
   (field (name entry) (type symbol) (values image-entry))
-  (field (name register-state) (type symbol) (values zeroed-x1-x31))
+  (field (name register-state) (type symbol) (values zeroed-x1-x31) (values cold-reset-state))
   (field (name argument-convention) (type symbol) (values none))
   (field (name firmware-services) (type symbol) (values none))
   (field (name abi) (type symbol) (values freestanding))
@@ -143,7 +143,7 @@
 ;; block to declare cold only.
 (construct (name test-control)
   (field (name console-capture) (type symbol) (values host-console))
-  (field (name completion) (type symbol) (values typed-outcome-stop))
+  (field (name completion) (type symbol) (values typed-outcome-stop) (values step-budget-only))
   (field (name reset) (type symbol) (values cold-reload))
   (field (name input-injection) (type symbol) (values recorded-backends))
   (field (name execution-budget) (type symbol) (values step-budget))

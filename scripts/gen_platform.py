@@ -75,11 +75,14 @@ GENERATOR = Path(__file__).resolve()
 EXPORT_VERSION = "0"
 ARTIFACT = "platform.sexp"
 
-# The obligation parameters this export derives from, and the values it can emit. A
-# composed obligation missing, or carrying a value outside this table, is a refusal —
-# the generator never guesses a platform fact (OWN-06: one owner; the owner is silent
-# or changed = the export cannot be derived).
-ENV_OBLIGATIONS = ("OB-ENV-VIRTUAL-TIME", "OB-ENV-EVENT-DELIVERY", "OB-ENV-ORDERING")
+# The obligations this export derives the platform-level facts from, per contract it has been taught to read, newest
+# record names included: a contract version that supersedes one of them is refused by name until it is reviewed here. A
+# composed obligation missing, or a parameter with a value no reader below expects, is a refusal too — the generator
+# never guesses a platform fact (OWN-06: one owner; the owner is silent or changed = the export cannot be derived).
+UNPRIVILEGED = ("OB-ENV-VIRTUAL-TIME", "OB-ENV-EVENT-DELIVERY", "OB-ENV-ORDERING")
+PRIVILEGED = ("OB-GC-ENV-VIRTUAL-TIME", "OB-GC-ENV-EVENT-DELIVERY-V4", "OB-GC-ENV-INTERRUPT-SOURCES-V2",
+              "OB-GC-ENV-ORDERING", "OB-GC-ENV-DATA-ACCESS-V4")
+CONTRACTS = (UNPRIVILEGED, PRIVILEGED)
 
 
 class GenError(Exception):
@@ -158,13 +161,18 @@ def read_obligation_params(board: dict) -> dict[str, dict]:
         obs = R.load(path)
     except (R.RecordRefused, S.SexpError) as exc:
         raise GenError(f"{path}: the record mapping owner cannot read it — {exc}")
+    by_id = {o.get("id"): o for o in obs}
+    # the contract is the one the composed unit holds any record of; its first record names a unit that holds none
+    held = [ids for ids in CONTRACTS if any(oid in by_id for oid in ids)] or [UNPRIVILEGED]
+    if len(held) > 1:
+        raise GenError(f"{path}: records of {len(held)} environment contracts are composed — the platform's facts "
+                       f"have one owner")
     params = {}
-    for oid in ENV_OBLIGATIONS:
-        match = [o for o in obs if o.get("id") == oid]
-        if not match:
+    for oid in held[0]:
+        if oid not in by_id:
             raise GenError(f"{path}: obligation '{oid}' is absent from the composed "
                            f"unit — the platform's {oid} facts have no owner here")
-        params[oid] = match[0].get("parameters", {})
+        params[oid] = by_id[oid].get("parameters", {})
     return params
 
 
@@ -208,37 +216,75 @@ def check_platform_facts(board: dict, prof: dict, params: dict[str, dict]) -> No
     if tc["reset"] == "cold-reload" and board["reset_kinds"] != ["cold"]:
         raise GenError(f"test-control claims cold-reload reset but the reset block "
                        f"declares {board['reset_kinds']}")
-    if _param(params, "OB-ENV-VIRTUAL-TIME", "time_source") != "none":
-        raise GenError("OB-ENV-VIRTUAL-TIME pins a time source other than 'none' — "
-                       "the timing fidelity of a time-bearing platform is a "
-                       "declaration this generator cannot invent")
-    if not (_param(params, "OB-ENV-VIRTUAL-TIME", "csr_readable_time") is False
-            and _param(params, "OB-ENV-VIRTUAL-TIME", "mmio_readable_time") is False):
-        raise GenError("OB-ENV-VIRTUAL-TIME admits a readable time source — the "
-                       "export's 'none' would be a lie")
-    if _param(params, "OB-ENV-EVENT-DELIVERY", "asynchronous_interrupts") is not False:
-        raise GenError("OB-ENV-EVENT-DELIVERY admits asynchronous interrupts — the "
-                       "export's 'no' would be a lie")
-    if _param(params, "OB-ENV-EVENT-DELIVERY", "synchronous_exceptions") is not True:
-        raise GenError("OB-ENV-EVENT-DELIVERY does not pin synchronous exceptions — "
-                       "the export's 'yes' would be a lie")
-    if _param(params, "OB-ENV-EVENT-DELIVERY", "interrupt_controller") != "none":
-        raise GenError("OB-ENV-EVENT-DELIVERY names an interrupt controller — "
-                       "contradicts the board's declared absence")
-    if any(a["element"] == "interrupt-controller" for a in board["absences"]) != \
-            (_param(params, "OB-ENV-EVENT-DELIVERY", "interrupt_controller") == "none"):
-        raise GenError("the board's interrupt-controller absence and "
-                       "OB-ENV-EVENT-DELIVERY's controller parameter disagree")
-    oharts = _param(params, "OB-ENV-ORDERING", "harts")
-    if oharts != prof["harts"]:
-        raise GenError(f"harts disagree: the profile declares {prof['harts']}, "
-                       f"OB-ENV-ORDERING pins {oharts}")
-    if _param(params, "OB-ENV-ORDERING", "execution_order") != "sequential in-order":
-        raise GenError("OB-ENV-ORDERING pins an execution order this generator "
-                       "cannot emit")
-    if _param(params, "OB-ENV-ORDERING", "memory_model_claim") != "none":
-        raise GenError("OB-ENV-ORDERING pins a memory-model claim this generator "
-                       "cannot emit")
+    facts = environment_facts(board, prof, params)
+    for name, block, want in (("completion", tc, facts["completion"]), ("register-state", boot, facts["register_state"])):
+        if block[name] != want:
+            raise GenError(f"{name} '{block[name]}' is not what processor '{prof['id']}' offers: its contract "
+                           f"gives '{want}'")
+
+
+def _expect(params: dict[str, dict], oid: str, name: str, want, why: str) -> None:
+    got = _param(params, oid, name)
+    if type(got) is not type(want) or got != want:
+        raise GenError(f"{oid} pins {name} {got!r}, other than {want!r} — {why}")
+
+
+def environment_facts(board: dict, prof: dict, params: dict[str, dict]) -> dict:
+    """The time, event, access and completion facts of the composed contract, each read from its record."""
+    absent = any(a["element"] == "interrupt-controller" for a in board["absences"])
+    if "OB-ENV-VIRTUAL-TIME" in params:
+        T, E, O = UNPRIVILEGED
+        _expect(params, T, "time_source", "none", "the timing fidelity of a time-bearing platform is a declaration "
+                "this generator cannot invent")
+        for name in ("csr_readable_time", "mmio_readable_time"):
+            _expect(params, T, name, False, "the export's 'none' would be a lie")
+        _expect(params, E, "asynchronous_interrupts", False, "the export's 'no' would be a lie")
+        _expect(params, E, "synchronous_exceptions", True, "the export's 'yes' would be a lie")
+        _expect(params, E, "interrupt_controller", "none", "it contradicts the board's declared absence")
+        _expect(params, O, "execution_order", "sequential in-order", "an execution order this generator cannot emit")
+        _expect(params, O, "memory_model_claim", "none", "a memory-model claim this generator cannot emit")
+        facts = {"time": "(time-source none)", "time_presence": "absent-by-contract", "asynchronous": "no",
+                 "completion": "typed-outcome-stop", "register_state": "zeroed-x1-x31",
+                 "absent": "no such facility exists for a guest",
+                 "refused_width": "any other width is a board-reported contract violation, never silently serviced",
+                 "limitations": ["drivers poll: no asynchronous event is deliverable, so nothing wakes a waiting guest"],
+                 "traps": "no firmware services and no environment ABI: ECALL/EBREAK are typed requested-trap outcomes "
+                          "reported to the harness"}
+    else:
+        T, E, I, O, A = PRIVILEGED
+        for name in ("Zicntr", "Sstc"):
+            if name not in prof.get("extensions", []):
+                raise GenError(f"{prof['id']} has no {name}: the export's guest-readable clock and timer interrupt "
+                               f"would have no owner")
+        _expect(params, T, "ticks_per_step_boundary", 1, "a clock this generator cannot emit")
+        _expect(params, T, "host_time_visible", False, "host time would reach the guest")
+        _expect(params, E, "delivery_location", "between instruction steps", "a delivery point this generator cannot emit")
+        _expect(params, E, "supplied_external_sources", 0, "it contradicts the board's declared absence")
+        _expect(params, I, "supplied_interrupt_sources", 0, "it contradicts the board's declared absence")
+        _expect(params, O, "synchronous_completion", True, "an execution order this generator cannot emit")
+        _expect(params, O, "host_write_buffer", False, "an execution order this generator cannot emit")
+        refused = _param(params, A, "device_refuses")
+        if sorted(refused) != ["AtomicLoad", "Fetch", "FetchParcel", "StorePermission", "WalkAccess"]:
+            raise GenError(f"{A} pins device_refuses {refused} — the export names each kind a device refuses, and "
+                           f"these are not the ones it was taught")
+        facts = {"time": "(time-source hart-virtual) (ticks-per-step 1)", "time_presence": "offered",
+                 "asynchronous": "hart-internal", "completion": "step-budget-only", "register_state": "cold-reset-state",
+                 "absent": "no such device exists on this board",
+                 "refused_width": "any other width, an atomic, an instruction fetch or a page-table walk that reaches a "
+                                  "device is an access fault with no side effect",
+                 "limitations": [
+                     "the only clock is the hart's own: one tick per step, never host time; it says nothing about how "
+                     "long anything takes on hardware",
+                     "no device interrupts the guest: drivers poll, and only the hart's own timer or software interrupt "
+                     "wakes a waiting guest",
+                     "a guest cannot report that it finished: a run ends at its step budget, and the harness reads the "
+                     "recorded trace and console"],
+                 "traps": "no firmware services and no environment ABI: ECALL and EBREAK trap to the guest's own handler"}
+    _expect(params, O, "harts", prof["harts"], f"the profile declares {prof['harts']}")
+    if not absent:
+        raise GenError("the board declares no interrupt-controller absence, and its contract supplies no interrupt "
+                       "source")
+    return facts
 
 
 # --------------------------------------------------------------------------- the rendering
@@ -288,7 +334,7 @@ def render_platform(board: dict, prof: dict, params: dict[str, dict],
         f'(platform\n  (id "{board["id"]}") (version "{board["version"]}") '
         f'(export-version "{EXPORT_VERSION}") (status {board["status"]})')
     extensions = (" (extensions)" if not prof.get("extensions") else
-                  " (extensions " + " ".join(_q(e) for e in prof["extensions"]) + ")")
+                  " " + " ".join(f'(extensions {_q(e)})' for e in prof["extensions"]))
     out.append(
         f'  (processor (unit "{p["unit"]}") (version "{p["version"]}")\n'
         f'    (dossier-sha256 "{p["dossier_sha256"]}") (contract "{p["contract"]}") '
@@ -296,7 +342,7 @@ def render_platform(board: dict, prof: dict, params: dict[str, dict],
         f'    (architecture "{prof["architecture"]}") (isa "{isa}") '
         f'(xlen {prof["xlen"]}) (ilen {prof["ilen"]}) (ialign {prof["ialign"]}) '
         f'(harts {prof["harts"]})\n'
-        f'    (privilege-modes {" ".join(_q(m) for m in prof["privilege_modes"])})'
+        '    ' + " ".join(f'(privilege-modes {_q(m)})' for m in prof["privilege_modes"]) +
         f'{extensions} (endianness {prof["endianness"]})\n'
         f'    (spec (chapter-version "{prof["chapter_version"]}") '
         f'(revision "{prof["spec_revision"]}")))')
@@ -337,12 +383,13 @@ def render_platform(board: dict, prof: dict, params: dict[str, dict],
         f'(firmware-services {b["firmware-services"]}) (abi {b["abi"]}) '
         f'(hardware-description {b["hardware-description"]}) (presence offered))')
     frozen = frozen_counter_disposition(board)
-    time_line = ('  (time (time-source none)'
+    facts = environment_facts(board, prof, params)
+    time_line = (f'  (time {facts["time"]}'
                  + (f' (frozen-counter-disposition "{frozen}")' if frozen else "")
-                 + ' (timing-fidelity functional-only) (presence absent-by-contract))')
+                 + f' (timing-fidelity functional-only) (presence {facts["time_presence"]}))')
     out.append(time_line)
     out.append('  (events (synchronous-exceptions yes) (requested-traps yes) '
-               '(asynchronous-interrupts no) (interrupt-controller none) '
+               f'(asynchronous-interrupts {facts["asynchronous"]}) (interrupt-controller none) '
                '(presence limited))')
     out.append(f'  (ordering (harts {prof["harts"]}) (execution sequential-in-order) '
                f'(memory-model-claim none) (scheduling-policies none))')
@@ -359,17 +406,14 @@ def render_platform(board: dict, prof: dict, params: dict[str, dict],
         f'EXPERIMENTAL: the platform inherits its processor\'s status ({p["unit"]} '
         f'v{p["version"]}); every claim is conditional on the CPU\'s acceptance '
         f'trajectory — the composition can never outrank its processor',
-        *('{} absent by contract ({}); no such facility exists for a guest'.format(
-            a["element"].replace("-", " "), ", ".join(a["satisfies"]))
+        *('{} absent by contract ({}); {}'.format(
+            a["element"].replace("-", " "), ", ".join(a["satisfies"]), facts["absent"])
           for a in board["absences"]),
-        'drivers poll: no asynchronous event is deliverable, so nothing wakes a '
-        'waiting guest',
+        *facts["limitations"],
         'MMIO accesses honour exactly the declared widths ('
         + "/".join(str(w) for w in widths)
-        + '-bit on this board); any other width is a board-reported contract '
-        'violation, never silently serviced',
-        'no firmware services and no environment ABI: ECALL/EBREAK are typed '
-        'requested-trap outcomes reported to the harness',
+        + f'-bit on this board); {facts["refused_width"]}',
+        facts["traps"],
     ]
     if frozen:
         limitations.append(

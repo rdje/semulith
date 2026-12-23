@@ -25,6 +25,9 @@ const FROZEN_BOARD: &str = "scripts/fixtures/board-verdict";
 const FROZEN_PROFILE: &str = "scripts/fixtures/platform-gen/rv64i-lab-v0/profile.sexp";
 /// The frozen unit's release identity (P4-SYSTEM.20 slice a2): the pin's version is held to it.
 const FROZEN_IDENTITY: &str = "scripts/fixtures/platform-gen/rv64i-lab-v0/identity.sexp";
+/// The records of `rv64gc-lab-v0`'s contract version 5 the export reads, frozen beside the first contract's (P5-BOARD.13 c2a).
+const FROZEN_PRIVILEGED: &str =
+    "scripts/fixtures/platform-gen/rv64gc-lab-v0/contract-obligations.sexp";
 const EMPTY_DIGEST: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
 
 /// `python3 scripts/gen_platform.py <args>` from the root, stdout and stderr together as `2>&1` joined them.
@@ -164,6 +167,245 @@ impl Tally {
             self.report(format!("PLATFORM-GEN self-test MISS: {name} — expected rc={expected} (reason: {want}), got rc={rc}\n{out}"));
         }
     }
+}
+
+/// The controls of the second contract the export reads (P5-BOARD.13 slice c2a): the frozen board moved onto `rv64gc-lab-v0`
+/// exports that processor's facts, and each fact the generator was not taught is refused by the record that states it.
+fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
+    let edit = |file: &Path, pairs: &[(&str, &str)]| -> bool {
+        let mut text = fs::read_to_string(file).unwrap_or_default();
+        // an edit whose text is gone would leave the control judging the unedited board
+        let found = pairs.iter().all(|(from, _)| text.contains(from));
+        for (from, to) in pairs {
+            text = text.replacen(from, to, 1);
+        }
+        found && fs::write(file, text).is_ok()
+    };
+    let base = t.join("privileged");
+    let (board, unit) = (base.join("board"), base.join("rv64gc-lab-v0"));
+    let _ = fs::create_dir_all(&board);
+    let _ = fs::create_dir_all(&unit);
+    let _ = fs::copy(
+        t.join("netboard-lab-v0/board.sexp"),
+        board.join("board.sexp"),
+    );
+    let _ = fs::copy(
+        repo.join(FROZEN_PRIVILEGED),
+        board.join("contract-obligations.sexp"),
+    );
+    let _ = fs::copy(repo.join(FROZEN_PROFILE), unit.join("profile.sexp"));
+    let _ = fs::copy(repo.join(FROZEN_IDENTITY), unit.join("identity.sexp"));
+    let ready = edit(
+        &unit.join("profile.sexp"),
+        &[
+            (
+                "(profile (id \"rv64i-lab-v0\")",
+                "(profile (id \"rv64gc-lab-v0\")",
+            ),
+            (
+                "(harts 1)",
+                "(harts 1) (extensions \"C\") (extensions \"Zicntr\") (extensions \"Sstc\")",
+            ),
+        ],
+    ) && edit(
+        &unit.join("identity.sexp"),
+        &[(
+            "(unit \"rv64i-lab-v0\") (version \"0\")",
+            "(unit \"rv64gc-lab-v0\") (version \"2\")",
+        )],
+    ) && edit(
+        &board.join("board.sexp"),
+        &[
+            (
+                "(unit \"rv64i-lab-v0\")\n    (version \"0\")",
+                "(unit \"rv64gc-lab-v0\")\n    (version \"2\")",
+            ),
+            (
+                "(contract \"rv64i-lab-env-v0\")\n    (contract-version \"0\")",
+                "(contract \"rv64gc-lab-env-v5\")\n    (contract-version \"5\")",
+            ),
+            (
+                "(register-state zeroed-x1-x31)",
+                "(register-state cold-reset-state)",
+            ),
+            (
+                "(completion typed-outcome-stop)",
+                "(completion step-budget-only)",
+            ),
+        ],
+    );
+    let run = |dir: &Path| {
+        let out_dir = dir.join("out");
+        let (rc, out) = generator(
+            repo,
+            &[
+                "--board-dir",
+                &dir.display().to_string(),
+                "--out-dir",
+                &out_dir.display().to_string(),
+            ],
+        );
+        (
+            rc,
+            out,
+            fs::read_to_string(out_dir.join("platform.sexp")).unwrap_or_default(),
+        )
+    };
+    let (rc, out, manifest) = run(&board);
+    let missing: Vec<&str> = [
+        "(isa \"rv64ic_zicntr_sstc\")",
+        "(extensions \"Zicntr\") (extensions \"Sstc\")",
+        "(time (time-source hart-virtual) (ticks-per-step 1)",
+        "(timing-fidelity functional-only) (presence offered)",
+        "(asynchronous-interrupts hart-internal) (interrupt-controller none)",
+        "(register-state cold-reset-state)",
+        "(completion step-budget-only)",
+        "is an access fault with no side effect",
+        "a guest cannot report that it finished",
+        "ECALL and EBREAK trap to the guest's own handler",
+    ]
+    .into_iter()
+    .filter(|want| !manifest.contains(want))
+    .collect();
+    let (rc, out) = if ready && missing.is_empty() {
+        (rc, out)
+    } else {
+        (
+            1,
+            format!("inputs edited: {ready}; not in the manifest: {missing:?}\n{out}"),
+        )
+    };
+    tally.arm(
+        "GREEN a board on the privileged processor exports that processor's facts",
+        rc,
+        0,
+        captured(&out),
+        "platform.sexp generated",
+    );
+    // RED: each a copy of that board with one fact changed; the refusal names the record, or the field, that states it.
+    let changed = |case: &str, file: &str, from: &str, to: &str| {
+        let case = t.join(format!("privileged-{case}"));
+        copy(
+            &board,
+            &case.join("board"),
+            &["board.sexp", "contract-obligations.sexp"],
+        );
+        copy(
+            &unit,
+            &case.join("rv64gc-lab-v0"),
+            &["profile.sexp", "identity.sexp"],
+        );
+        if edit(&case.join("board").join(file), &[(from, to)]) {
+            let (rc, out, _) = run(&case.join("board"));
+            (rc, captured(&out).to_owned())
+        } else {
+            (-1, format!("the text to change is not in {file}: {from}"))
+        }
+    };
+    let (rc, out) = changed(
+        "time",
+        "contract-obligations.sexp",
+        "(name host_time_visible) (value (false))",
+        "(name host_time_visible) (value (true))",
+    );
+    tally.arm(
+        "RED host time visible to the guest is refused, named",
+        rc,
+        2,
+        &out,
+        "OB-GC-ENV-VIRTUAL-TIME pins host_time_visible True",
+    );
+    let (rc, out) = changed(
+        "source",
+        "contract-obligations.sexp",
+        "(name supplied_external_sources) (value (int 0))",
+        "(name supplied_external_sources) (value (int 1))",
+    );
+    tally.arm(
+        "RED an external interrupt source is refused, named",
+        rc,
+        2,
+        &out,
+        "OB-GC-ENV-EVENT-DELIVERY-V4 pins supplied_external_sources 1",
+    );
+    let (rc, out) = changed(
+        "version",
+        "contract-obligations.sexp",
+        "(id \"OB-GC-ENV-EVENT-DELIVERY-V4\")",
+        "(id \"OB-GC-ENV-EVENT-DELIVERY-V9\")",
+    );
+    tally.arm(
+        "RED a contract version the generator was not taught is refused, named",
+        rc,
+        2,
+        &out,
+        "obligation 'OB-GC-ENV-EVENT-DELIVERY-V4' is absent",
+    );
+    let (rc, out) = changed(
+        "fetch",
+        "contract-obligations.sexp",
+        "\"StorePermission\" \"Fetch\"",
+        "\"StorePermission\"",
+    );
+    tally.arm(
+        "RED a device that answers instruction fetches is refused, named",
+        rc,
+        2,
+        &out,
+        "OB-GC-ENV-DATA-ACCESS-V4 pins device_refuses",
+    );
+    let (rc, out) = changed(
+        "two",
+        "contract-obligations.sexp",
+        "(id \"OB-GC-ENV-ORDERING\")",
+        "(id \"OB-ENV-ORDERING\")",
+    );
+    tally.arm(
+        "RED a unit with records of two contracts is refused, named",
+        rc,
+        2,
+        &out,
+        "records of 2 environment contracts",
+    );
+    let (rc, out) = changed(
+        "stop",
+        "board.sexp",
+        "(completion step-budget-only)",
+        "(completion typed-outcome-stop)",
+    );
+    tally.arm(
+        "RED a stop the processor does not offer is refused, named",
+        rc,
+        2,
+        &out,
+        "completion 'typed-outcome-stop' is not what processor 'rv64gc-lab-v0' offers",
+    );
+    let (rc, out) = changed(
+        "reset",
+        "board.sexp",
+        "(register-state cold-reset-state)",
+        "(register-state zeroed-x1-x31)",
+    );
+    tally.arm(
+        "RED the first processor's reset state is refused, named",
+        rc,
+        2,
+        &out,
+        "register-state 'zeroed-x1-x31' is not what processor 'rv64gc-lab-v0' offers",
+    );
+    let (rc, out) = changed(
+        "clock",
+        "../rv64gc-lab-v0/profile.sexp",
+        "(extensions \"Sstc\")",
+        "",
+    );
+    tally.arm(
+        "RED a clock with no extension that owns it is refused, named",
+        rc,
+        2,
+        &out,
+        "rv64gc-lab-v0 has no Sstc",
+    );
 }
 
 /// The RED/GREEN controls over a scratch copy of the real board: the definition and the composed obligations the export
@@ -470,6 +712,7 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         captured(&out),
         "other than",
     );
+    privileged_controls(repo, &t, &mut tally);
     // GREEN: a tree that declares no board reads as one, and says so.
     let _ = fs::create_dir_all(t.join("none/profiles/a-unit"));
     let (rc, out) = judge(repo, &t.join("none"));

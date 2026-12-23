@@ -123,7 +123,7 @@
   (field (name image-format) (type symbol) (values elf64))
   (field (name load-region) (type string) (min-length 1))
   (field (name entry) (type symbol) (values image-entry))
-  (field (name register-state) (type symbol) (values zeroed-x1-x31))
+  (field (name register-state) (type symbol) (values zeroed-x1-x31) (values cold-reset-state))
   (field (name argument-convention) (type symbol) (values none))
   (field (name firmware-services) (type symbol) (values none))
   (field (name abi) (type symbol) (values freestanding))
@@ -133,25 +133,29 @@
 ;; Counter/time meaning and the declared timing fidelity — §3's fourth bullet, first
 ;; half. Derived from the composed obligations' parameters: `none` is a measured value
 ;; (`OB-ENV-VIRTUAL-TIME` pins `time_source "none"`), and a platform with no time source
-;; declares functional-only fidelity by construction — the generator refuses any shape
-;; it cannot judge rather than guessing a fidelity.
+;; declares functional-only fidelity by construction. `hart-virtual` is the hart's own
+;; clock (`OB-GC-ENV-VIRTUAL-TIME`): `ticks-per-step` ticks at every step boundary, never
+;; host time, so the fidelity stays functional-only. The generator refuses any shape it
+;; cannot judge rather than guessing a fidelity.
 (construct (name time)
-  (field (name time-source) (type symbol) (values none))
+  (field (name time-source) (type symbol) (values none) (values hart-virtual))
+  (field (name ticks-per-step) (type integer) (optional yes))
   (field (name frozen-counter-disposition) (type string) (pattern "^D-[A-Z0-9-]+\\Z") (optional yes))
   (field (name timing-fidelity) (type symbol) (values functional-only))
-  (field (name presence) (type symbol) (values absent-by-contract)))
+  (field (name presence) (type symbol) (values absent-by-contract) (values offered)))
 
 ;; Event delivery — §3's fourth bullet, second half. Synchronous exceptions and
-;; requested traps are offered; nothing asynchronous is deliverable.
+;; requested traps are offered. `no`: nothing asynchronous is deliverable. `hart-internal`:
+;; the hart's own timer and software interrupts, and no interrupt from any device.
 (construct (name events)
   (field (name synchronous-exceptions) (type symbol) (values yes))
   (field (name requested-traps) (type symbol) (values yes))
-  (field (name asynchronous-interrupts) (type symbol) (values no))
+  (field (name asynchronous-interrupts) (type symbol) (values no) (values hart-internal))
   (field (name interrupt-controller) (type symbol) (values none))
   (field (name presence) (type symbol) (values limited)))
 
 ;; Ordering and scheduling — one hart, sequential, no memory-ordering claim, and no
-;; scheduling policies on offer (nothing preempts: no timer, no interrupts, one hart).
+;; scheduling policies on offer (this platform has one hart and no scheduler).
 (construct (name ordering)
   (field (name harts) (type integer))
   (field (name execution) (type symbol) (values sequential-in-order))
@@ -163,7 +167,7 @@
 ;; never by this document.
 (construct (name test-control)
   (field (name console-capture) (type symbol) (values host-console))
-  (field (name completion) (type symbol) (values typed-outcome-stop))
+  (field (name completion) (type symbol) (values typed-outcome-stop) (values step-budget-only))
   (field (name reset) (type symbol) (values cold-reload))
   (field (name input-injection) (type symbol) (values recorded-backends))
   (field (name execution-budget) (type symbol) (values step-budget))
