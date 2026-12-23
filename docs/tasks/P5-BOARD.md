@@ -474,7 +474,7 @@ incompatible CPU/environment assumption remains**.
   instrument must match the failure mode.
 
 - ID: `P5-BOARD.13` — **a board composes the accepted processor**
-  Status: `active` (slice a done `2026-12-23`, `SEMULITH-P5-0022`; next b; unblocked `2026-11-15` by `P4-SYSTEM.20` slice h, `SEMULITH-P4-0421`: `rv64gc-lab-v0` version 1, whose contract admits device regions, is accepted, `decision_release-rv64gc-lab-v0-version-1.md`, though a same-day finding qualified that acceptance and version 2 decides it again (`decision_the-applicable-arch-test-suites.md`), so the re-base can proceed on contract version 4 and this leaf's acceptance needs version 2's decision; found `2026-11-10` by `P4-SYSTEM.18` c2b, `SEMULITH-P4-0399`; design brief `2026-11-10`, `SEMULITH-P5-0020`)
+  Status: `active` (slices a and b done `2026-12-23`, `SEMULITH-P5-0022` and `0023`; next c; unblocked `2026-11-15` by `P4-SYSTEM.20` slice h, `SEMULITH-P4-0421`: `rv64gc-lab-v0` version 1, whose contract admits device regions, is accepted, `decision_release-rv64gc-lab-v0-version-1.md`, though a same-day finding qualified that acceptance and version 2 decides it again (`decision_the-applicable-arch-test-suites.md`), so the re-base can proceed on contract version 4 and this leaf's acceptance needs version 2's decision; found `2026-11-10` by `P4-SYSTEM.18` c2b, `SEMULITH-P4-0399`; design brief `2026-11-10`, `SEMULITH-P5-0020`)
   Progress (`2026-11-14`, `P4-SYSTEM.20` slice e, `SEMULITH-P4-0412`): contract version 4 is frozen. `OB-GC-ENV-DATA-ACCESS-V4` admits declared device regions, which answer declared-width loads and stores and refuse `AtomicLoad`, `StorePermission`, fetches and walks without side effect, and `OB-GC-READ-ONCE` guarantees one data read per explicit read. The re-base declares the UART and NIC windows as such regions; it still waits on version 1's release decision (slice h).
   Goal: `netboard-lab-v0` composes `rv64i-lab-v0` (`board.sexp`), whose release is experimental, while `rv64gc-lab-v0` version 0 is accepted (`decision_release-rv64gc-lab-v0.md`). `ROADMAP.md` P5 asks the board to fulfil "every assumption in the accepted CPU contract". Measure what moving the netboard onto `rv64gc-lab-v0`'s effective contract costs against a second board that composes it, decide, and carry the composition verdict over.
   Acceptance: a board composes an accepted processor, and its composition verdict judges that processor's effective contract. `.5` and `.7` follow on it.
@@ -504,6 +504,15 @@ incompatible CPU/environment assumption remains**.
   edges close the gap; they closed it for three of eight.
   Found on the way: `gen_board.py` generated its files for a region that runs past 2^64; it now refuses it by name. And DOSSIER.md
   copied the processor's digest by hand and was stale (`95ebca2f…` against `bd565d6f…`); it now points to `board.sexp`.
+  Slice b (`2026-12-23`, `SEMULITH-P5-0023`; evidence target/p5-board-13/b): the LAN9118's records say what its clocks are and what must
+  never happen (no wall-clock time, no retired-instruction count), and that the composing board declares which guest-deterministic value they
+  read. They no longer cite `rv64i-lab-env-v0`. The rule did not change, and the netboard still freezes the counters.
+  For c, measured on contract version 5: 58 of the 75 records are in force, 10 of them environment assumptions. There a dependency means
+  "related to", not "discharged by": three assumptions have none and seven lead to another assumption, so the discharge leg cannot judge this
+  processor and the board's claims (a) are the answer; the verdict will require only that each link resolves, through a successor where the
+  record is superseded. **Defect found:** `OB-GC-ENV-ADDRESS-UNITS` and `OB-GC-ENV-DATA-ACCESS-V4` depend on `OB-ADDRESS-SPACE`, which
+  `rv64gc-lab-v0`'s own catalogue does not hold, while 13 other base records are mirrored there. The model is unaffected. c names the base
+  unit it reads the record from; the repair, a 14th mirror, needs a contract version and belongs to `P4-SYSTEM.24`'s window.
 
 - ID: `P5-BOARD.14` — **the platform generator crashes on a relative board directory**
   Status: `done` (`2026-11-15`, `SEMULITH-P5-0021`; found `2026-11-15` by `P4-SYSTEM.20` slice g2, `SEMULITH-P4-0419`)
@@ -525,7 +534,7 @@ incompatible CPU/environment assumption remains**.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.13` | `active` | a done: the verdict judges the board; next b (device dossiers name no processor), then c (the re-base onto `rv64gc-lab-v0`, contract version 5) |
+| 1 | `P5-BOARD.13` | `active` | a done: the verdict judges the board; b done: the device dossiers name no processor; next c (the re-base onto `rv64gc-lab-v0`, contract version 5) |
 | 2 | `P5-BOARD.5` | `pending` — gated | firmware probes: gated on the CPU's acceptance trajectory (the tree's Blockers) — the probes run against device models on the model route, and the composition can never outrank its processor; the contract-design leaves (`.1`–`.4`, `.6`) are all done, so the tree's remaining work waits on `P4-SYSTEM` |
 
 ## Decisions
@@ -946,6 +955,20 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.13` slice b (`2026-12-23`, `SEMULITH-P5-0023`):
+
+- [x] **REPRODUCE / ISSUE** — `git grep -cE 'rv64i-lab-env-v0|OB-ENV-' -- profiles/lan9118-lab-v0 docs/models/lan9118-lab-v0` before the change: 6 files, one line each, the first `docs/models/lan9118-lab-v0/src/gaps.md:1` (`before.txt`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — the device was written beside the only processor of the time, and its records quoted that
+  processor's assumption as the reason from their first commit (`SEMULITH-P5-0009`):
+  `git show 3071ae83:profiles/lan9118-lab-v0/requirements.sexp | grep -c 'rv64i-lab-env-v0 v0 excludes'` prints `1`.
+- [x] **FIX** — the same statement in the requirement, the obligation and the decision; the reset expectation's derivation, DOSSIER.md and the unit book's gaps page.
+- [x] **ADDRESSED (verified)** — the same command prints nothing; `BOARD-VERDICT: ok (1 board(s) — every CPU assumption discharged, every satisfies edge
+  resolved, every composition disposition bound)`, so `D-BOARD-NIC-TIME-FROZEN` still answers the obligation.
+- [x] **NO REGRESSION** — `RECORD-SCHEMA: ok (43 record file(s) validate and agree with their profile`; `BOARD-GEN`, `PLATFORM-GEN`, `EXTRACTION`,
+  `DOSSIER-SCHEMA`, `UNIT-COMPOSITION`, `MATERIALS-BILL` ok. Two fixture pins in `scripts/fixtures/generated-copies.tsv` followed the composed
+  catalogues after a review: one record differs in each, the reworded one, with its direction and its disposition unchanged.
+- [x] **LOCKSTEP** — the tree, docs/TASK_TREE.md, LIVE_STATUS.md, MEMORY, CHANGELOG.
+
 `P5-BOARD.13` slice a (`2026-12-23`, `SEMULITH-P5-0022`):
 
 - [x] **REPRODUCE / ISSUE** — `discharge_assumptions.discharge` over `rv64i-lab-v0` alone: accepted, 8 assumptions, 11
@@ -1323,6 +1346,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-23`: `.13` slice b done (`SEMULITH-P5-0023`) — the LAN9118's records name no processor; what c must do on contract version 5 is measured, and a dangling dependency found in it.
 - `2026-12-23`: `.13` slice a done (`SEMULITH-P5-0022`) — the composition verdict judges the board: every assumption of the processor is claimed by exactly one part of it. Brief revised: a the verdict, b the device dossiers, c the re-base.
 - `2026-11-15`: `.14` done (`SEMULITH-P5-0021`) — the platform generator takes a relative board directory, as the board generator does.
 - `2026-09-13`: Created from `ROADMAP.md` §P5 by `SEMULITH-TREES.3`.

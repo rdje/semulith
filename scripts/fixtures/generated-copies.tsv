@@ -6,8 +6,8 @@
 # The step column names the step that writes the row: sources (`make sources`) or generated (`make generated`, after the
 # excerpts' and the cases' regeneration, whose outputs those rows copy).
 #fixture	live	sha256	step
-scripts/fixtures/board-verdict/contract-obligations.sexp	profiles/netboard-lab-v0/contract-obligations.sexp	a4fbbc23a7b53cbc8ed0f802e136bebc1c569e45dd73aabd1e202612d35ca514	sources
-scripts/fixtures/board-verdict/requirements.sexp	profiles/netboard-lab-v0/requirements.sexp	23ab5a06152a1c4abab9b1af7a4519d918d3b6ab3a5aa759a78807bb5241d741	sources
+scripts/fixtures/board-verdict/contract-obligations.sexp	profiles/netboard-lab-v0/contract-obligations.sexp	450c5001c04b0be00f8898fcd57f150856e3a8ef36c3d741b8b765f5e8d78fb3	sources
+scripts/fixtures/board-verdict/requirements.sexp	profiles/netboard-lab-v0/requirements.sexp	8675f1f2ba55d162577dd4e4c33af0f96fa3238be954502ecae5829bd0adb343	sources
 scripts/fixtures/board-verdict/sources.sexp	profiles/netboard-lab-v0/sources.sexp	9c302cc44504dd290fdecbad89f3064eb4c43dddcafa32542eef52f485ee9abc	sources
 scripts/fixtures/def-gen/definitions/riscv/a.sexp	definitions/riscv/a.sexp	f5e99591cadc1500bbc8333c95cd0c4548aae0d7aa007dfb9fd6bdfeb56ebe1b	sources
 scripts/fixtures/def-gen/definitions/riscv/c.sexp	definitions/riscv/c.sexp	eb9bf4ff15e699f345f68f05934fd8dc14c5f67b06b84f0c4254562f02c50223	sources

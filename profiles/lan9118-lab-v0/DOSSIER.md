@@ -88,9 +88,8 @@ the verdict's answers, landed `2026-10-02` (`P5-BOARD.4`,
 
 - **The NIC carries guest-readable time sources** — `FREE_RUN` (a 25 MHz free-running
   counter, running in every power state, §5.3.18), `GPT_CNT` (a 100 µs timer readout,
-  §5.3.16) and the 10 µs-granularity INT_DEAS interval (§5.3.2) — and `OB-ENV-VIRTUAL-TIME`
-  excludes every guest-reachable time source. A faithful wall-clock wiring would falsify the
-  composition from *inside* a device, exactly as a CLINT would from beside one.
+  §5.3.16) and the 10 µs-granularity INT_DEAS interval (§5.3.2) — and a
+  wall-clock wiring would make a run depend on the host, from *inside* a device.
   `REQ-D-NIC-TIME-SOURCES` records the disposition direction: frozen or
   guest-deterministic, never wall-clock, never the harness's retired-instruction count.
   **The verdict:** frozen — `D-BOARD-NIC-TIME-FROZEN` (FREE_RUN reads its reset value

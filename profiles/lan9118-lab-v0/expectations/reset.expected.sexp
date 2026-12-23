@@ -49,7 +49,7 @@
     (source "DS00002266B §3.8, §5.3.15–§5.3.17, §5.3.19"))
   (step (n 9) (insn "read free_run — frozen at its reset value")
     (writes (write (reg "free_run") (value "0x00000000")))
-    (derivation "FREE_RUN starts at zero at reset and increments every 25 MHz cycle (§5.3.18) — a guest-readable time source, and OB-ENV-VIRTUAL-TIME excludes every guest-reachable time source, so the composition freezes it (REQ-D-NIC-TIME-SOURCES). The .4 verdict decides the freeze: the counter reads its reset value forever (D-BOARD-NIC-TIME-FROZEN), so every read pins 0.")
+    (derivation "FREE_RUN starts at zero at reset and increments every 25 MHz cycle (§5.3.18) — a guest-readable time source, whose guest-deterministic value the composing board declares (REQ-D-NIC-TIME-SOURCES). The netboard freezes it: the counter reads its reset value forever (D-BOARD-NIC-TIME-FROZEN), so every read pins 0.")
     (source "DS00002266B §5.3.18; D-BOARD-NIC-TIME-FROZEN"))
   (step (n 10) (insn "read e2p_cmd — after the auto-load attempt completes (no EEPROM on this board)")
     (writes (write (reg "e2p_cmd") (value "0x00000000")))

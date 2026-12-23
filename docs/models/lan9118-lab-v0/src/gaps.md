@@ -22,10 +22,9 @@ The sharpest findings are not silences but conflicts the composition must verdic
 
 - **Guest-readable time sources.** FREE_RUN (a 25 MHz free-running counter that runs in
   every power state), GPT_CNT (a 100 µs timer readout) and IRQ_CFG's 10 µs deassertion
-  interval are MMIO-readable — and the CPU contract excludes every guest-reachable time
-  source (`OB-ENV-VIRTUAL-TIME`). `REQ-D-NIC-TIME-SOURCES` records the disposition
-  direction: frozen or guest-deterministic, never wall-clock, never the harness's
-  retired-instruction count.
+  interval are MMIO-readable. `REQ-D-NIC-TIME-SOURCES` records what a board may make of them:
+  frozen or guest-deterministic, never wall-clock, never the harness's
+  retired-instruction count. The board that composes the device declares which.
 - **The wire-domain link scene.** Note 3-11 makes the PHY's Link Status load-bearing
   (drivers wait for it after any PHY reset); on this board the wire is the
   recorded-trace replay backend, so the link scene is declared, never live
