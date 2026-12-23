@@ -31,6 +31,7 @@ answers: What did the capture guard's load limit protect, what was measured, and
 ## What this does not claim
 
 - 0 of 210 bounds the refusal rate. It does not make the rate zero, and the call site of the load-sensitive refusal is still unidentified (`target/p4-system-14/collector-race/FINDING.md`).
+- `2026-12-23`: one site is seen. In the gate, with the 15-minute load at 45, `spawn_probe` raised `PermissionError` from its `os.killpg` after `wait()` had reaped the leader (`target/xtask/xt0110/re/refused-selftest.log`). Why macOS answers EPERM there, not ESRCH, is unexplained; 1,133 later spawns at load 29 to 38 were never refused. The guard already holds and asks again, and its real-spawn test now does too.
 - The rehearsal's per-round digest covered `verification.json`, which carries process ids, so it cannot show the 210 rounds byte-identical. What shows bytes unmoved is narrower: three further runs of `rv64gc-priv-modes-v1` with 21 of 22 files identical and `verification.json` differing in process ids only, and the seven's real captures against their rehearsal.
 
 ## How to apply

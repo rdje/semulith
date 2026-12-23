@@ -17,7 +17,10 @@ from unittest.mock import patch
 import review_div_capture as R
 import matched_gpr_property as P
 import capture_div as A
+import effective_contract as Effective
 import matched_gpr_artifacts as F
+import probe_div_command as Command
+import record_catalog as Catalog
 
 ROOT = Path(__file__).resolve().parent.parent
 MUTATIONS = {
@@ -74,6 +77,22 @@ MUTATIONS = {
 
 
 class ReviewTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        """The arms that need a reviewed case or its authorities judge slice n's frozen copy (its data frozen, its code
+        live, its own case and not today's default), so a damaged live dossier refuses none (XTASK.13 slice q)."""
+        base = ROOT / "target/div-capture-review-controls"
+        base.mkdir(parents=True, exist_ok=True)
+        temporary = tempfile.TemporaryDirectory(dir=base)
+        cls.addClassCleanup(temporary.cleanup)
+        cls.runtime = Path(temporary.name) / "runtime"
+        Command.copy_frozen(cls.runtime)
+        for module in (A, P.Case, Catalog, Effective):  # each resolves the views from its own root
+            rooted = patch.object(module, "ROOT", cls.runtime)
+            rooted.start()
+            cls.addClassCleanup(rooted.stop)
+        cls.case = P.reviewed_case(Command.FIXTURE_CASE)
+
     def setUp(self):
         base = ROOT / "target/div-capture-review-controls"
         base.mkdir(parents=True, exist_ok=True)
@@ -151,14 +170,14 @@ class ReviewTests(unittest.TestCase):
             R.check_data_population([*R.DATA_PATHS, "schema/unreviewed.sexp"])
 
     def test_child_population_and_inclusive_bound(self):
-        case = P.reviewed_case(P.CASE_ID)
+        case = self.case
         children = R.child_paths(R.REVIEWED_MODULES, case)
         self.assertEqual(len(children), 67)
         self.assertLessEqual(len(children), F.MANIFEST_INPUTS)
         self.assertFalse(set(children) & R.PRINCIPAL_CODE)
         self.assertIn(R.SELF, children)
         self.assertIn(R.PRIMARY, children)
-        self.assertEqual(R.declaration_paths(case), ("evidence/" + P.CASE_ID + "/case.sexp", R.CASE_SCHEMA))
+        self.assertEqual(R.declaration_paths(case), ("evidence/" + case.case_id + "/case.sexp", R.CASE_SCHEMA))
         self.assertLessEqual(set(R.declaration_paths(case)), set(children))
         self.assertIn("retain_div_statement", R.ROOT_MODULES)
         self.assertIn("scripts/retain_div_statement.py", children)
@@ -171,8 +190,8 @@ class ReviewTests(unittest.TestCase):
                 R.child_paths(R.REVIEWED_MODULES | {"extra_a"}, case)
 
     def test_the_reviewed_case_is_its_pinned_declaration(self):
-        case = P.reviewed_case(P.CASE_ID)
-        snapshots = R.Snapshots(ROOT)
+        case = self.case
+        snapshots = R.Snapshots(self.runtime)
         for path in R.declaration_paths(case):
             snapshots.pin(path)
         R.check_declaration(case, snapshots)
@@ -183,15 +202,15 @@ class ReviewTests(unittest.TestCase):
             R.check_declaration(case, snapshots)
 
     def authority_fixture(self):
-        """Use current tracked views; substitute only the public owner's action."""
-        snapshots = R.Snapshots(ROOT)
+        """Use the frozen views; substitute only the public owner's action."""
+        snapshots = R.Snapshots(self.runtime)
         for path in R.AUTHORITY_PATHS:
             snapshots.pin(path)
-        context = A.review_authorities()
+        context = A.review_authorities(self.case.case_id, self.case)
 
         def owner(*args, **kwargs):
             for path in sorted(R.AUTHORITY_PATHS):
-                with (ROOT / path).open("rb") as stream:
+                with (self.runtime / path).open("rb") as stream:
                     stream.read(1)
             return context
 
@@ -202,14 +221,15 @@ class ReviewTests(unittest.TestCase):
         with patch.object(A, "VIEW_PATHS", (*A.VIEW_PATHS, "extra")), \
                 patch.object(A, "review_authorities", side_effect=owner) as invoked:
             with self.assertRaises(R.ReviewError):
-                R.exercise_authorities(snapshots)
+                R.exercise_authorities(snapshots, self.case)
             invoked.assert_not_called()
 
     def test_unknown_authority_open_refuses_before_the_real_open(self):
         snapshots, _, owner = self.authority_fixture()
-        unknown = self.root / "unreviewed"
+        unknown = self.runtime / "unreviewed"
         unknown.write_bytes(b"owned unknown data")
-        snapshots.pin(unknown.relative_to(ROOT).as_posix())
+        self.addCleanup(unknown.unlink)
+        snapshots.pin(unknown.relative_to(self.runtime).as_posix())
         opened = []
         original = Path.open
 
@@ -225,7 +245,7 @@ class ReviewTests(unittest.TestCase):
         with patch.object(Path, "open", observed), \
                 patch.object(A, "review_authorities", side_effect=extra_owner):
             with self.assertRaises(R.ReviewError):
-                R.exercise_authorities(snapshots)
+                R.exercise_authorities(snapshots, self.case)
         self.assertNotIn(unknown, opened)
 
     def test_contradictory_authority_view_pin_refuses(self):
@@ -239,7 +259,7 @@ class ReviewTests(unittest.TestCase):
 
         with patch.object(A, "review_authorities", side_effect=wrong_owner), \
                 self.assertRaises(R.ReviewError):
-            R.exercise_authorities(snapshots)
+            R.exercise_authorities(snapshots, self.case)
 
     def test_authority_write_mode_refuses_before_the_real_open(self):
         snapshots, context, owner = self.authority_fixture()
@@ -254,14 +274,14 @@ class ReviewTests(unittest.TestCase):
             return original(path, mode, *args, **kwargs)
 
         def writing_owner(*args, **kwargs):
-            with (ROOT / sorted(R.AUTHORITY_PATHS)[0]).open("r+b"):
+            with (self.runtime / sorted(R.AUTHORITY_PATHS)[0]).open("r+b"):
                 pass
             return owner()
 
         with patch.object(Path, "open", observed), \
                 patch.object(A, "review_authorities", side_effect=writing_owner):
             with self.assertRaises(R.ReviewError):
-                R.exercise_authorities(snapshots)
+                R.exercise_authorities(snapshots, self.case)
         self.assertEqual(write_opens, [])
 
     def test_malformed_authority_view_fact_refuses_without_attribute_error(self):
@@ -274,7 +294,7 @@ class ReviewTests(unittest.TestCase):
 
         with patch.object(A, "review_authorities", side_effect=wrong_owner), \
                 self.assertRaises(R.ReviewError):
-            R.exercise_authorities(snapshots)
+            R.exercise_authorities(snapshots, self.case)
 
     def test_authority_process_attempt_refuses_before_launch(self):
         snapshots, context, owner = self.authority_fixture()
@@ -290,7 +310,7 @@ class ReviewTests(unittest.TestCase):
 
         with patch.object(A, "review_authorities", side_effect=process_owner), \
                 self.assertRaises(R.ReviewError):
-            R.exercise_authorities(snapshots)
+            R.exercise_authorities(snapshots, self.case)
 
     def excerpt(self, publication):
         """A retained excerpt's wrapper naming one original publication, as the retention tools write it."""
@@ -298,12 +318,12 @@ class ReviewTests(unittest.TestCase):
                 + b"</code>.<br></p>\n<p>synthetic retained statement</p>\n")
 
     def retained_case(self, data):
-        case = P.reviewed_case(P.CASE_ID)
+        case = self.case
         pin = replace(case.required_inputs[0], sha256=hashlib.sha256(data).hexdigest())
         return replace(case, required_inputs=(pin,))
 
     def test_retained_identity_and_population_are_exact(self):
-        data = self.excerpt(P.reviewed_case(P.CASE_ID).authority.source_sha256)
+        data = self.excerpt(self.case.authority.source_sha256)
         case = self.retained_case(data)
         R.check_retained_input(case, {case.required_inputs[0].path: data})
         for change in [
@@ -323,7 +343,7 @@ class ReviewTests(unittest.TestCase):
                 R.check_retained_input(case, supplied)
 
     def test_original_publication_authority_cannot_be_replaced_by_excerpt(self):
-        source = P.reviewed_case(P.CASE_ID).authority.source_sha256
+        source = self.case.authority.source_sha256
         data = self.excerpt(source)
         case = self.retained_case(data)
         for change in [
@@ -342,7 +362,7 @@ class ReviewTests(unittest.TestCase):
                 R.check_retained_input(named, {named.required_inputs[0].path: payload})
 
     def test_changed_retained_bytes_refuse(self):
-        data = self.excerpt(P.reviewed_case(P.CASE_ID).authority.source_sha256)
+        data = self.excerpt(self.case.authority.source_sha256)
         case = self.retained_case(data)
         with self.assertRaises(R.ReviewError):
             R.check_retained_input(case, {case.required_inputs[0].path: data + b" changed"})
@@ -350,7 +370,7 @@ class ReviewTests(unittest.TestCase):
     def test_a_non_m_case_is_accepted_on_its_own_authority(self):
         """A case of another source passes the excerpt binding with no constant of the M source, and its excerpt is
         its manifest child in place of the M one; an excerpt naming another publication refuses (a44-2c)."""
-        case = P.reviewed_case(P.CASE_ID)
+        case = self.case
         publication = "d" * 64
         data = self.excerpt(publication)
         pin = P.E.InputBinding("normative-source", "RVP-X-STATEMENT",

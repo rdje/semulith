@@ -12,6 +12,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import types
 import unittest
 
@@ -212,7 +213,16 @@ class GuardTests(unittest.TestCase):
         self.assertIn("Operation not permitted", self.lines[0])
 
     def test_the_real_spawn_probe_reaps_what_it_spawns(self):
-        M.spawn_probe(3)
+        # A loaded macOS host can answer the reap with EPERM, the state host_ready holds and asks again for (refused once in
+        # the gate on 2026-12-23, XTASK.13 q). A probe that is broken never succeeds, so it still fails here.
+        refused = []
+        while len(refused) < 20:
+            try:
+                return M.spawn_probe(3)
+            except PermissionError as error:
+                refused.append(str(error))
+                time.sleep(0.25)
+        self.fail(f"the spawn probe was refused {len(refused)} times: {refused[-1]}")
 
     def test_the_real_manifests_pin_what_the_capture_reads(self):
         paths = M.frozen_paths(ROOT, ["rv64gc-svade-v3"])  # the successor P4-SYSTEM.23 c declared

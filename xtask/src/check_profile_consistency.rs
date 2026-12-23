@@ -8864,7 +8864,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             &format!("GREEN current DIV authorities {mode}"),
             prober.probe(repo, argv.clone()),
             0,
-            "DIV-AUTHORITIES: 19 tests / 0 failures / 0 errors; current views, no capture credit",
+            "DIV-AUTHORITIES: 19 tests / 0 failures / 0 errors; frozen views, no capture credit",
         );
         for mutation in [
             "raw-validation",
@@ -8879,7 +8879,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             };
             let mut mutated = argv.clone();
             mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);
-            tally.score(&format!("RED omitted DIV authority {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("DIV-AUTHORITIES: 19 tests / {losses} failures / 0 errors; current views, no capture credit"));
+            tally.score(&format!("RED omitted DIV authority {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("DIV-AUTHORITIES: 19 tests / {losses} failures / 0 errors; frozen views, no capture credit"));
         }
     }
     for (mode, optimized) in [("normal", false), ("optimized", true)] {

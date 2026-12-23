@@ -13,6 +13,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import capture_div as A
 import probe_div_command as Command  # a43b-2b: a planned copy declares its control
@@ -30,7 +31,7 @@ CHILD = '''from pathlib import Path
 from dataclasses import FrozenInstanceError
 from unittest.mock import patch
 import json,subprocess,sys
-runtime=Path(sys.argv[1]);mode=sys.argv[2];sys.path.insert(0,str(runtime/'scripts'))
+runtime=Path(sys.argv[1]);mode=sys.argv[2];case_id=sys.argv[3];sys.path.insert(0,str(runtime/'scripts'))
 processes=[]
 def deny(command,*args,**kwargs):
  processes.append(command)
@@ -57,7 +58,7 @@ def drift(snapshot):
  path.write_bytes(path.read_bytes()+b'\\n(comment "owned late change")\\n')
  return recheck(snapshot)
 try:
- case=A.P.reviewed_case(A.P.CASE_ID)
+ case=A.P.reviewed_case(case_id)
  with patch.object(Path,'open',opened),patch.object(A.K,'validate_text',validated),patch.object(A.R,'form_to_dict',mapped(map_record)),patch.object(A.D,'sources_to_doc',mapped(map_sources)),patch.object(A.D,'references_to_doc',mapped(map_references)),patch.object(A.Review.Snapshots,'recheck',drift if mode=='drift' else recheck):
   context=A.review_authorities(case.case_id,case)
  report=A.report(context);frozen=[]
@@ -87,7 +88,16 @@ def field(form, name):
 class AuthorityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        case = A.P.reviewed_case(A.P.CASE_ID)
+        # Every arm judges slice n's frozen copy: its data frozen, its code live, its own case and not today's default,
+        # so a damaged live dossier refuses no control (XTASK.13 slice q).
+        base = ROOT / "target/div-authority-controls"
+        base.mkdir(parents=True, exist_ok=True)
+        template = TemporaryDirectory(dir=base)
+        cls.addClassCleanup(template.cleanup)
+        cls.template = Path(template.name) / "runtime"
+        Command.copy_frozen(cls.template)
+        with patch.object(A.P.Case, "ROOT", cls.template):
+            case = A.P.reviewed_case(Command.FIXTURE_CASE)
         cls.paths = ({f"scripts/{name}.py" for name in A.Review.REVIEWED_MODULES
                       | {"review_div_capture", "capture_div"}} | set(A.VIEW_PATHS)
                      | set(A.Review.declaration_paths(case)))
@@ -102,8 +112,8 @@ class AuthorityTests(unittest.TestCase):
         for path in sorted(self.paths):
             target = self.runtime / path
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ROOT / path, target)
-        Command.declare_control(self.runtime)  # P4-SYSTEM.14 a43b-2b, D1: the producer refuses an undeclared control
+            shutil.copy2(self.template / path, target)
+        Command.declare_control(self.runtime, Command.FIXTURE_CASE)  # P4-SYSTEM.14 a43b-2b, D1: the producer refuses an undeclared control
         if MUTATION:
             path = self.runtime / "scripts/capture_div.py"
             source = path.read_text()
@@ -114,7 +124,7 @@ class AuthorityTests(unittest.TestCase):
 
     def inspect(self, mode="audit"):
         result = subprocess.run([sys.executable, *(["-O"] if sys.flags.optimize else []),
-                                 "-c", CHILD, str(self.runtime), mode], cwd=ROOT,
+                                 "-c", CHILD, str(self.runtime), mode, Command.FIXTURE_CASE], cwd=self.runtime,
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return json.loads(result.stdout)
@@ -183,7 +193,8 @@ class AuthorityTests(unittest.TestCase):
         self.assertEqual(events[:events.index("map")], ["validate"] * 8)
 
     def test_authority_review_and_unavailable_undeclared_capture(self):
-        command = [sys.executable, *(["-O"] if sys.flags.optimize else []), "scripts/capture_div.py"]
+        command = [sys.executable, *(["-O"] if sys.flags.optimize else []), "scripts/capture_div.py",
+                   "--case", Command.FIXTURE_CASE]
         result = subprocess.run([*command, "--review-authorities"], cwd=self.runtime,
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -204,7 +215,7 @@ class AuthorityTests(unittest.TestCase):
             with self.subTest(kind=kind):
                 path.unlink()
                 if kind == "link":
-                    path.symlink_to(ROOT / A.DIRECTORY / "sources.sexp")
+                    path.symlink_to(self.template / A.DIRECTORY / "sources.sexp")
                 else:
                     path.write_bytes(b"x" * (A.Review.FILE_BYTES + 1))
                 try:
@@ -262,7 +273,7 @@ class AuthorityTests(unittest.TestCase):
     def test_the_projected_obligation_must_be_one_the_case_declares(self):
         """A case names its obligations and the one its authority projects; projecting another catalogue
         obligation refuses before any projection (a44-2c), whatever its count."""
-        path = self.runtime / A.Case.case_path(A.P.CASE_ID)
+        path = self.runtime / A.Case.case_path(Command.FIXTURE_CASE)
         text = path.read_text()
         changed = text.replace('(obligation_id "OB-GC-M")', '(obligation_id "OB-GC-C")', 1)
         self.assertNotEqual(changed, text)
@@ -383,7 +394,7 @@ def main():
     result = unittest.TextTestRunner(verbosity=2).run(
         unittest.defaultTestLoader.loadTestsFromTestCase(AuthorityTests))
     print(f"DIV-AUTHORITIES: {result.testsRun} tests / {len(result.failures)} failures / "
-          f"{len(result.errors)} errors; current views, no capture credit")
+          f"{len(result.errors)} errors; frozen views, no capture credit")
     return 0 if result.wasSuccessful() else 1
 
 
