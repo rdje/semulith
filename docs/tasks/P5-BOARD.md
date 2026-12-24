@@ -306,12 +306,17 @@ incompatible CPU/environment assumption remains**.
   (`.17`) and the release decision (`.18`).
 
 - ID: `P5-BOARD.17` — **the devices' declared checks are linked to tests**
-  Status: `pending` (opened `2026-12-24` by `.7`'s first report)
+  Status: `active` (opened `2026-12-24` by `.7`'s first report; slice a done that day, `SEMULITH-P5-0033`; b, the network chip's 110, is next)
   Goal: axis `B-DEVICES` closes. The two devices declare 148 checks (38 for the serial port, 110 for the network chip), a positive and a negative one for each
   obligation, and nothing says which test realizes which. The network chip also has 8 requirements at `partial`: power management, wake-up, flow control,
   loopback and the 16-bit bus are refused by name, not built.
   Slices: a, the serial port's registry; b, the network chip's; c, the 8 partial requirements, each built or recorded as outside this board's scope by a decision.
   Acceptance: each entry's test fails when the behaviour it names is damaged; the report reads the axis green from the registries, never from a statement.
+  Slice a (evidence target/p5-board-17/a): `crates/semulith-board/src/uart/checks.rs` realizes the serial port's 38 checks. A positive check examines the
+  model. Its negative check gives the same examination a port that breaks that one obligation and is the model in everything else, and the examination has
+  to refuse it. The 19 wrong ports are all different, and each is refused for the reason it was made (`reasons.txt`). Six obligations record a silence of the
+  manual; there the examination holds the model to the board's decision, `D-BOARD-UART-SILENCES`. A second test holds the registry to the contract: every
+  declared pair, in order, and no other.
 
 - ID: `P5-BOARD.18` — **the release decision for the board**
   Status: `pending` (opened `2026-12-24` by `.7`; after `.17`)
@@ -639,7 +644,7 @@ incompatible CPU/environment assumption remains**.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.17` | `pending` | the first `BOARD` report reads `incomplete`: the devices' 148 declared checks are not linked to tests, and 8 requirements are partial |
+| 1 | `P5-BOARD.17` | `active` | slice b: the network chip's 110 declared checks are not linked to tests; then c, its 8 partial requirements. The serial port's 38 are (a) |
 | 2 | `P5-BOARD.18` | `pending` | the board's release decision, once every other axis is green |
 | 3 | `P5-BOARD.15` | `proposed` | archogen's machine: a timer, a 16550 serial port and a test device; the processor contract must admit the timer first |
 
@@ -1086,6 +1091,14 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.17` slice a (`2026-12-24`, `SEMULITH-P5-0033`):
+
+- [x] **ROOT CAUSE (the issue)** — `grep -c 'CHK-UART' crates/semulith-board/src/uart/tests.rs` printed 0, and the `BOARD` report read `0 of 38 declared checks realized, no registry named`.
+- [x] **FIX** — `crates/semulith-board/src/uart/checks.rs`, what both devices' checks share in `crates/semulith-board/src/contract.rs`, and the `registry` row in `profiles/netboard-lab-v0/board-gate.sexp`.
+- [x] **ADDRESSED (verified)** — the report reads `38 of 38 declared checks realized`; `grep -c 'NEG' target/p5-board-17/a/reasons.txt` = 19, one reason for each wrong port.
+- [x] **NO REGRESSION** — `cargo test -p semulith-board`: `test result: ok. 77 passed; 0 failed`; `uart.rs` itself gained one test module line. `grep -c 'fn load' crates/semulith-board/src/uart.rs` = 1.
+- [x] **LOCKSTEP** — the serial port's dossier, both books' methodology pages, the P5 chapter, the claim scope, live documents; the rows of `.5` in archive/P5-BOARD-5.md.
+
 `P5-BOARD.7` (`2026-12-24`, `SEMULITH-P5-0032`):
 
 - [x] **REPRODUCE / ISSUE** — `scripts/gate_report.py netboard-lab-v0 --gate BOARD` answered `unknown gate 'BOARD' (G0, G1, GC, GS or BREADTH)`, exit 2.
@@ -1107,58 +1120,7 @@ incompatible CPU/environment assumption remains**.
   guests hold both. `crates/semulith-core` is untouched.
 - [x] **LOCKSTEP** — a page in the board's book, the command's usage, the toolbox, the P5 chapter, the live documents; the rows of `.13` in archive/P5-BOARD-4.md.
 
-`P5-BOARD.5` slice d (`2026-12-24`, `SEMULITH-P5-0030`):
-
-- [x] **REPRODUCE / ISSUE** — `git ls-files profiles/netboard-lab-v0` printed the definition, the dossier and the verdict: no program. A wrong answer on the
-  board ended in a wrong register, with nothing to say which part was wrong.
-- [x] **ROOT CAUSE (WHY + WHERE)** — `Netboard::run` in `crates/semulith-board/src/netboard.rs` reports only how a run stopped: `grep -ci owner` on that file
-  printed 0, and nothing held the answers a program must get.
-- [x] **FIX** — `profiles/netboard-lab-v0/probes/`, `schema/probe.sexp`, `scripts/gen_probes.py` behind `gen_board.py`, `crates/semulith-board/src/probe.rs`.
-- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 75 passed; 0 failed`, among them one fault in each part at every listed access, 356 runs, each
-  given to its owner; fourteen defects in the real sources, four of them in the processor, `14 of 14 given to the part that was broken` (`real-faults.log`).
-- [x] **NO REGRESSION** — `BOARD-GEN --self-test: 18 pass / 0 fail`, `gen_probes --self-test: 18 pass / 0 fail`, `BOARD-VERDICT --self-test: 9 pass / 0 fail`;
-  `crates/semulith-core` is untouched.
-- [x] **LOCKSTEP** — a page in the board's book, both devices' dossiers and books, the verdict, the toolbox, the doctrines' table, the P5 chapter, live documents.
-
-`P5-BOARD.5` slice c (`2026-12-23`, `SEMULITH-P5-0029`):
-
-- [x] **REPRODUCE / ISSUE** — `git grep -il lan9118 -- crates` printed only the board's own refusal: an access the chip would answer ended the run. With the five
-  obligations marked and the board unchanged, `board_verdict.py` REJECTS it with five `UNANSWERED COMPOSITION OBLIGATION` findings (`reject.txt`).
-- [x] **ROOT CAUSE (WHY + WHERE)** — `P5-BOARD.10` delivered `profiles/lan9118-lab-v0/` as a contract with the model left to this leaf; `grep -c '(implementation_status planned)'`
-  on its requirements printed 52, and its reset document gave a command DS00002266B §5.3.20 defines as a write.
-- [x] **FIX** — `crates/semulith-board/src/lan9118.rs` with `frame.rs`, `phy.rs`, `receive.rs` and `transmit.rs`; three records and the marker on five obligations;
-  `D-BOARD-NIC-SILENCES`, `D-BOARD-NIC-WIRE` and one `answers` edge on `D-BOARD-ACCESS-POLICY`; the corrected stimulus.
-- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 68 passed; 0 failed`, the expected values read from the three documents; 148 of 148
-  planted defects caught (`mutations.log`); `BOARD-VERDICT: ok (1 board(s)`, fifteen dispositions answered.
-- [x] **NO REGRESSION** — `BOARD-VERDICT --self-test: 9 pass / 0 fail`, `BOARD-GEN --self-test: 17 pass / 0 fail`, `PLATFORM-GEN --self-test: 24 pass / 0 fail`;
-  `crates/semulith-core` is untouched, so `rv64gc-lab-v0` still reads `passed`.
-- [x] **LOCKSTEP** — both dossiers, COMPOSITION-VERDICT.md, the two units' books, the book's P5 chapter and claim scope, the materials census, live documents.
-
-`P5-BOARD.5` slice b (`2026-12-23`, `SEMULITH-P5-0028`):
-
-- [x] **REPRODUCE / ISSUE** — `git grep -l 'impl Environment for' -- crates` printed only the laboratory's fixtures: no board could answer a hart, and
-  `D-BOARD-MEMORY-MAP`'s sentence that a laboratory guest runs unchanged was held by no test.
-- [x] **ROOT CAUSE (WHY + WHERE)** — COMPOSITION-VERDICT.md's own words, "There is no board provider in Rust yet"; `grep -c 'pub const'` on
-  the board's generated files printed 0, so a provider would have had to restate the addresses.
-- [x] **FIX** — `crates/semulith-board/src/netboard.rs` and `ram.rs`; `map.rs` from `scripts/gen_board.py`, with its ownership row.
-- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 25 passed; 0 failed`, among them 204 laboratory guests step for step, the
-  policy over 4,112 addresses and 19 requests each, and a program that prints; 31 of 31 planted defects caught (`mutations.log`).
-- [x] **NO REGRESSION** — `BOARD-GEN --self-test: 17 pass / 0 fail`, `BOARD-VERDICT: ok (1 board(s)`, `PLATFORM-GEN: ok (1 board(s)`; `crates/semulith-core` is
-  untouched, so `rv64gc-lab-v0` still reads `passed`.
-- [x] **LOCKSTEP** — COMPOSITION-VERDICT.md, DOSSIER.md, the book's P5 chapter and claim scope, ARCHITECTURE.md §4, the materials census, live documents.
-
-`P5-BOARD.5` slice a (`2026-12-23`, `SEMULITH-P5-0027`):
-
-- [x] **REPRODUCE / ISSUE** — `git grep -il uart -- crates` printed nothing: no model, so no program could reach the board's console. With the six
-  obligations marked and the board unchanged, `board_verdict.py` REJECTS it with six `UNANSWERED COMPOSITION OBLIGATION` findings (`reject.txt`).
-- [x] **ROOT CAUSE (WHY + WHERE)** — `P5-BOARD.2` delivered `profiles/sifive-uart-lab-v0/` as a contract with the model left to the probes' leaf; `grep -c '(category unspecified)'`
-  on its requirements prints 6, and `grep -c '(name composition_disposition)'` on its obligations printed 0 (4 for the LAN9118): no board had to answer.
-- [x] **FIX** — `crates/semulith-board`; the marker on six obligations; `D-BOARD-UART-SILENCES`, `D-BOARD-UART-WIRE` and one `answers` edge on `D-BOARD-ACCESS-POLICY`.
-- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 14 passed; 0 failed`, the expected values read from the three documents; 37 of 37
-  planted defects caught (`mutations.log`); `BOARD-VERDICT: ok (1 board(s)`, ten dispositions answered.
-- [x] **NO REGRESSION** — `BOARD-VERDICT --self-test: 9 pass / 0 fail`, `BOARD-GEN --self-test: 17 pass / 0 fail`, `PLATFORM-GEN --self-test: 24 pass / 0 fail`;
-  `GATE-REPORT: ok (5 generated report(s)`, `rv64gc-lab-v0` still `passed`: its dossier and engine are untouched.
-- [x] **LOCKSTEP** — both dossiers, COMPOSITION-VERDICT.md, the two units' books, the book's P5 chapter, ARCHITECTURE.md §4, the materials census, live documents.
+Rows of .5: [retained verbatim](archive/P5-BOARD-5.md#acceptance-rows-of-5).
 
 Rows of .13: [retained verbatim](archive/P5-BOARD-4.md#acceptance-rows-of-13).
 
@@ -1198,6 +1160,8 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.17` slice a done (`SEMULITH-P5-0033`) — the serial port's 38 declared checks run, each negative one on a port that breaks its obligation.
+- `2026-12-24`: `.7` done (`SEMULITH-P5-0032`) — the `BOARD` report, `incomplete` with three of five axes green; `.17` and `.18` opened.
 - `2026-12-24`: `.16` done (`SEMULITH-P5-0031`) — any program runs on the board from the command line; ideas of the director recorded: boards and processors of our own, and linters that hold their rules.
 - `2026-12-24`: `.5` done with slice d (`SEMULITH-P5-0030`) — three firmware probes, and a judge that names the owner of a failure; `.16` opened.
 - `2026-12-23`: `.5` slice c done (`SEMULITH-P5-0029`) — the network chip's model; a program on the board sends back every frame it receives.

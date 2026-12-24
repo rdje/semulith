@@ -13,6 +13,8 @@
 #![forbid(unsafe_code)]
 
 #[cfg(test)]
+mod contract;
+#[cfg(test)]
 mod expectations;
 pub mod lan9118;
 pub mod netboard;

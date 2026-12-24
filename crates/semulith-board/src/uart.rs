@@ -214,4 +214,6 @@ fn check(offset: u64, width: AccessWidth) -> Result<(), Failure> {
 }
 
 #[cfg(test)]
+mod checks;
+#[cfg(test)]
 mod tests;

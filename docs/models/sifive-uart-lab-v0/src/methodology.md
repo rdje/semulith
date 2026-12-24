@@ -37,6 +37,13 @@ device layer): cold-reset reads of the four stated resets, the TX FIFO's full-fl
 behaviour across the 8-entry boundary, and the RX watermark/dequeue sequence — with the
 X-marked values and the watermark boundary deliberately unpinned, reasons recorded.
 
+**6. Test each promise both ways.** The contract declares two checks for each of its 19
+obligations, and `crates/semulith-board/src/uart/checks.rs` runs all 38. The positive check
+examines the model. The negative check gives the same examination a port that breaks only
+that obligation: one overwrites a full FIFO, another sends while its transmitter is off. The
+examination has to refuse it, or it proves nothing. Where the manual is silent, the
+examination holds the model to the board's own decision and says so.
+
 The applicability machinery deserves its own sentence: the gates that attach by glob the
 day the documents land (DOSSIER-SCHEMA, RECORD-SCHEMA, PROFILE-CONSISTENCY, EXTRACTION's
 device leg, EXERCISE-COVERAGE, INTERACTION-MATRIX) derive what applies from the unit's

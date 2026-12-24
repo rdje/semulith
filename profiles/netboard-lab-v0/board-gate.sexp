@@ -17,8 +17,10 @@
   (test (file "crates/semulith-board/src/probe/tests.rs") (fn "a_fault_at_any_access_is_given_to_its_owner"))
   (statement "A fault planted at each access of each probe is given to its owner: the processor, the contract, a device or the composition (P5-BOARD.5 slice d)."))
 
+(registry (unit "sifive-uart-lab-v0") (path "crates/semulith-board/src/uart/checks.rs"))
+
 (open (axis B-DEVICES) (owner "P5-BOARD.17")
-  (statement "The two devices declare two checks for each obligation, and no registry links a check to the test that realizes it. Eight requirements of the network chip are partial: power management, wake-up, flow control, loopback and the 16-bit bus are refused by name, not built."))
+  (statement "No registry links the network chip's 110 declared checks to the tests that realize them. Eight requirements of the network chip are partial: power management, wake-up, flow control, loopback and the 16-bit bus are refused by name, not built."))
 (open (axis B-RELEASE) (owner "P5-BOARD.18")
   (statement "No release decision is recorded for the board. It comes after the devices' axis closes."))
 

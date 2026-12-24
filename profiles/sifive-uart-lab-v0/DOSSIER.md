@@ -93,6 +93,7 @@ host console, and a live host socket stays laboratory play at the `Environment` 
 | `state.sexp` | **present** — registers, FIFOs, the earned census |
 | `profile.sexp` | **present** — the decision dossier; the schema's device-shaped generalization lands with this dossier |
 | expected results (register-read expectations) | **present** — datasheet-derived, pre-implementation |
-| unit registration (`materials/units.sexp`), the per-unit book | **deferred, owned** — registration day is `P5-BOARD.11` (all three units together) |
+| unit registration (`materials/units.sexp`), the per-unit book | **present** — `P5-BOARD.11` registered the three units together; the book is `docs/models/sifive-uart-lab-v0/` |
 | device model (Rust) | **present** — `crates/semulith-board/src/uart.rs` (`P5-BOARD.5` a), held to the three expectation documents above |
+| contract checks | **present** — `crates/semulith-board/src/uart/checks.rs` (`P5-BOARD.17` a): the 38 the obligations declare, each negative one on a port that breaks its obligation |
 | firmware probes | **present** — `profiles/netboard-lab-v0/probes/`: `serial` and `refusals` (`P5-BOARD.5` d) |
