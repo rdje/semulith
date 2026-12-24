@@ -10,9 +10,12 @@ CPU/environment assumption remains". Five axes, each measured from files and nev
   B-COMPOSITION  `board_verdict.py` accepts the composition, and a test runs the laboratory's programs on the board
   B-FIRMWARE     each firmware probe has its program and its record, some probe reaches each device, a test runs them all
                  and a test gives planted faults to their owner
-  B-RELEASE      a recorded decision accepts this version of this dossier, with every other axis green and a limit declared
+  B-RELEASE      a recorded decision accepts this version of this dossier, with every other axis green and a limit declared,
+                 and the board's own definition reads `accepted` with it
 
 The verdict is `passed` only while all five are green: there is no path to it over an open axis (EVD-08).
+`board.sexp` states the board's status, and the platform export hands it to consumers. So a definition that reads `accepted`
+while the verdict is not `passed` is refused here, and no report is written for it.
 
   scripts/gate_report.py <board> --gate BOARD [--stdout]     write the report, or print it
   scripts/board_gate.py --self-test                          the controls, each a damaged copy of what the axes read
@@ -158,15 +161,21 @@ def judge(x: dict) -> tuple[dict[str, tuple[str, bool]], list[tuple[str, str, st
             why, outcome = G._verify_decision(G._one(form, "record"), x["board"], x["version"], x["digest"], others, True, len(x["limits"]))
             accepted = accepted or (why is None and outcome == "accepted")
         rows.append((axis, kind, label, why))
+    says_so = x["status"] == "accepted"
     axes["B-RELEASE"] = (("accepted" if accepted else "no decision accepts this version of this dossier")
+                         + ("" if says_so or not accepted else f", and `board.sexp` still reads `{x['status']}`")
                          + f"; {len(x['limits'])} limits declared" + ("; declared open" if "B-RELEASE" in owned else ""),
-                         accepted and not others and bool(x["limits"]) and "B-RELEASE" not in owned)
+                         accepted and says_so and not others and bool(x["limits"]) and "B-RELEASE" not in owned)
     return axes, rows
 
 
 def render(x: dict) -> str:
     axes, rows = judge(x)
     incomplete = [axis for axis in AXES if not axes[axis][1]]
+    if incomplete and x["status"] == "accepted":
+        why = [w for _, kind, _, w in rows if kind == "decision" and w]
+        raise SystemExit(f"board_gate: {x['board']}'s board.sexp reads `accepted`, and its gate does not: {', '.join(incomplete)} open"
+                         + (f" ({why[0]})" if why else "") + ". Record a decision for this dossier, or let the board read `experimental`.")
     owners = {axis: [(owner, statement) for a, owner, statement in x["open"] if a == axis] for axis in AXES}
     L: list[str] = []
     A = L.append
@@ -240,8 +249,11 @@ def self_test(board: str) -> int:
         return {axis: green for axis, (_, green) in judge(x)[0].items()}
 
     def whole(x: dict) -> None:
-        """The board with nothing left open, so each damage below is the only thing wrong."""
-        x["open"] = []
+        """The board with nothing left open and nothing decided, so each damage below is the only thing wrong."""
+        x["open"], x["status"] = [], "experimental"
+        x["processor"].update(here=x["processor"]["pinned"], gate="passed")
+        x["composition"] = (1, 1, None)
+        x["evidence"] = [e for e in x["evidence"] if e[1] != "decision"]
         for device in x["devices"].values():
             device["requirements"] = dict.fromkeys(device["requirements"], "implemented")
             device["realized"] = set(device["declared"])
@@ -275,7 +287,39 @@ def self_test(board: str) -> int:
     damaged("no probe", "B-FIRMWARE", lambda x: x.update(probes={}, programs=set()))
     for axis in others:
         damaged("an open item its author declares", axis, lambda x, axis=axis: x.update(open=[(axis, "P5-BOARD.7", "s")]))
-    arm("a verdict over an open axis is incomplete", "**Verdict: `incomplete`.**" in render({**base, "open": [("B-DEVICES", "P5-BOARD.7", "s")]}))
+
+    def decided(status: str, why: str | None, outcome: str | None, change=lambda x: None) -> tuple[str, str]:
+        """(the verdict or `refused`, the text) of a whole board that declares a decision, whose record says `why` and `outcome`."""
+        x = {k: (v if k in ("tracked", "evidence") else copy.deepcopy(v)) for k, v in base.items()}
+        whole(x)
+        form = S.parse('(evidence (axis B-RELEASE) (kind decision) (record "docs/decisions/none.md"))')[0]
+        x["status"], x["evidence"] = status, [*x["evidence"], ("B-RELEASE", "decision", form)]
+        change(x)
+        kept = G._verify_evidence, G._verify_decision
+        G._verify_evidence = lambda f, *rest: ("a record", None) if f is form else kept[0](f, *rest)
+        G._verify_decision = lambda *_: (why, outcome)
+        try:
+            text = render(x)
+        except SystemExit as refusal:
+            return "refused", str(refusal)
+        finally:
+            G._verify_evidence, G._verify_decision = kept
+        return re.search(r"Verdict: `(\w+)`", text)[1], text
+
+    arm("an accepted board under a decision that stands passes", decided("accepted", None, "accepted")[0] == "passed")
+    got = decided("experimental", None, "accepted")
+    arm("a definition that was not moved with the decision stays incomplete", got[0] == "incomplete" and "still reads `experimental`" in got[1])
+    arm("an experimental decision closes nothing", decided("experimental", None, "experimental")[0] == "incomplete")
+    arm("a board that calls itself accepted under an experimental decision is refused", decided("accepted", None, "experimental")[0] == "refused")
+    got = decided("accepted", "the decision is of another dossier", None)
+    arm("a board that calls itself accepted after its dossier moved is refused, with the reason", got[0] == "refused" and "of another dossier" in got[1])
+    arm("a board that calls itself accepted with no decision is refused",
+        decided("accepted", None, None, lambda x: x.update(evidence=x["evidence"][:-1]))[0] == "refused")
+    got = decided("accepted", None, "accepted", lambda x: x.update(open=[("B-DEVICES", "P5-BOARD.7", "s")]))
+    arm("a board that calls itself accepted over an open axis is refused, with the axis", got[0] == "refused" and "B-DEVICES" in got[1])
+    arm("an accepted board with no limit declared is refused", decided("accepted", None, "accepted", lambda x: x.update(limits=[]))[0] == "refused")
+    arm("a verdict over an open axis is incomplete",
+        "**Verdict: `incomplete`.**" in render({**base, "status": "experimental", "open": [("B-DEVICES", "P5-BOARD.7", "s")]}))
     print(f"BOARD-GATE --self-test: {ok[0]} pass / {ok[1]} fail")
     return int(ok[1] != 0)
 

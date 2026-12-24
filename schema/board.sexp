@@ -32,7 +32,7 @@
 (construct (name board)
   (field (name id) (type string) (min-length 1))
   (field (name version) (type string) (min-length 1))
-  (field (name status) (type symbol) (values experimental))
+  (field (name status) (type symbol) (values experimental) (values accepted))
   (field (name processor) (type form) (head processor))
   (field (name device) (type form) (head device) (repeat yes) (min 1))
   (field (name memory-map) (type form) (head memory-map))

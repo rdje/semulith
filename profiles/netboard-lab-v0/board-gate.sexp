@@ -12,7 +12,7 @@
   (statement "The laboratory's programs that inject no fault run on the board, and each step is the one the laboratory gives (P5-BOARD.5 slice b)."))
 (evidence (axis B-FIRMWARE) (kind probes-pass)
   (test (file "crates/semulith-board/src/probe/tests.rs") (fn "every_probe_passes_on_the_board"))
-  (statement "The serial, network and refusal probes run on the board, and each access gives the answer the datasheets give (P5-BOARD.5 slice d)."))
+  (statement "The four firmware probes (serial, network, loopback, refusals) run on the board, and each access gives the answer the datasheets give (P5-BOARD.5 slice d)."))
 (evidence (axis B-FIRMWARE) (kind fault-ownership)
   (test (file "crates/semulith-board/src/probe/tests.rs") (fn "a_fault_at_any_access_is_given_to_its_owner"))
   (statement "A fault planted at each access of each probe is given to its owner: the processor, the contract, a device or the composition (P5-BOARD.5 slice d)."))
@@ -20,9 +20,10 @@
 (registry (unit "sifive-uart-lab-v0") (path "crates/semulith-board/src/uart/checks.rs"))
 (registry (unit "lan9118-lab-v0") (path "crates/semulith-board/src/lan9118/checks.rs"))
 
-(open (axis B-RELEASE) (owner "P5-BOARD.18")
-  (statement "No release decision is recorded for the board."))
+(evidence (axis B-RELEASE) (kind decision) (record "docs/decisions/decision_release-netboard-lab-v0.md")
+  (statement "The board is accepted over this dossier's digest, after a reading of its devices, its command and its documents by two reviewers who had not written them (P5-BOARD.18, P5-BOARD.19)."))
 
 (limit (statement "The board has no timer and no interrupt controller. No program that needs an interrupt or a clock tick runs on it, and it cannot boot Linux."))
 (limit (statement "The network chip is on its 32-bit bus, as the board straps it. The model of the 16-bit bus is tested apart from the board, and no program reaches it."))
+(limit (statement "The board's code is tested on one arm64 Mac, natively and as x86-64 code under Rosetta. No native x86-64 host has run it."))
 (limit (statement "Serial input and network frames are recorded inputs. No live network or console was measured."))

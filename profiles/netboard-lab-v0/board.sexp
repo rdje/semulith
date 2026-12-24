@@ -1,8 +1,8 @@
 ;; board.sexp — the canonical board definition of netboard-lab-v0 (P5-BOARD.1, 2026-10-02).
 ;; Validate: python3 scripts/check_sexp_schema.py profiles/netboard-lab-v0/board.sexp schema/board.sexp
 ;;
-;; The first board: rv64gc-lab-v0 version 2 (accepted 2026-12-23, P4-SYSTEM.25; the board
-;; itself stays EXPERIMENTAL until its own gate runs) under contract version 5; it composed
+;; The first board, accepted 2026-12-24 (P5-BOARD.18): rv64gc-lab-v0 version 2 (accepted
+;; 2026-12-23, P4-SYSTEM.25) under contract version 5; it composed
 ;; rv64i-lab-v0 v0 until P5-BOARD.13 (2026-12-23). Plus exactly two devices, both
 ;; digest-pinned in materials/catalog.sexp: the SiFive UART
 ;; (serial console; FU540-C000 v1p5 §13) and the LAN9118 wired NIC (PIO host bus — no
@@ -14,7 +14,7 @@
 (board
   (id "netboard-lab-v0")
   (version "0")
-  (status experimental)
+  (status accepted)
 
   (processor
     (unit "rv64gc-lab-v0")
@@ -174,8 +174,8 @@
   (decision
     (id "D-BOARD-STATUS")
     (authority laboratory)
-    (statement "The board is EXPERIMENTAL: its processor, rv64gc-lab-v0 version 2, is accepted, but the board's own gate reads incomplete. Its firmware probes pass. The composition can never outrank its processor.")
-    (source "P5-BOARD tree, Blockers (2026-10-02); ROADMAP.md §P5"))
+    (statement "The board is accepted, by a release decision over this dossier's digest, within the limits of board-gate.sexp. Its processor, rv64gc-lab-v0 version 2, is accepted on its own evidence, and the composition can never outrank it. A change to this dossier needs a new decision, or the status experimental again, in the same commit: the gate's report refuses a board that reads accepted while its gate does not.")
+    (source "P5-BOARD tree, Blockers (2026-10-02); ROADMAP.md §P5; P5-BOARD.18"))
 
   (decision
     (id "D-BOARD-RESET")

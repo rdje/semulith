@@ -33,7 +33,7 @@
   (field (name id) (type string) (min-length 1))
   (field (name version) (type string) (min-length 1))
   (field (name export-version) (type string) (min-length 1))
-  (field (name status) (type symbol) (values experimental))
+  (field (name status) (type symbol) (values experimental) (values accepted))
   (field (name processor) (type form) (head processor))
   (field (name memory) (type form) (head memory))
   (field (name device) (type form) (head device) (repeat yes) (min 1))

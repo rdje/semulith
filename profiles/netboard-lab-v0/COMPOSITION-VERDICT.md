@@ -18,8 +18,8 @@ rejection, never a note.
 > assumptions, and now composes `rv64gc-lab-v0` version 2, with 10. The earlier verdict is
 > in this file's history.
 
-> **Status.** The board is EXPERIMENTAL. Its processor, `rv64gc-lab-v0` version 2, is accepted
-> since `2026-12-23` (`P4-SYSTEM.25`), but gate `BOARD` reads `incomplete`, and the composition can never
+> **Status.** The board is accepted since `2026-12-24` (`P5-BOARD.18`, `decision_release-netboard-lab-v0.md`), and its
+> processor, `rv64gc-lab-v0` version 2, since `2026-12-23` (`P4-SYSTEM.25`). The composition can never
 > outrank its processor (`D-BOARD-STATUS`). This verdict is a contract-design result. What the
 > running board does is the firmware probes' result (`P5-BOARD.5`, `crates/semulith-board`).
 
@@ -176,8 +176,8 @@ tested against the access policy, and since the same day so is the NIC's.
 - Not a boot claim, and no Linux anything (`P6-LINUX`).
 - Not that a program can put the NIC in every mode: the straps select its 32-bit bus, so the
   16-bit one is tested on the model alone.
-- Not that the board is accepted with its processor: it stays EXPERIMENTAL until gate `BOARD`
-  passes.
+- Not that the board was accepted with its processor: it has a gate of its own, `BOARD`, and a
+  decision of its own.
 - Not that a guest can say it finished: every trap goes to the guest's own handler. A run
   ends when nothing more can happen, when no handler runs, or at its step budget. A test device for that is `P5-BOARD.15`'s.
 - Not that the laboratory's evidence transfers blindly: the laboratory validated the CPU

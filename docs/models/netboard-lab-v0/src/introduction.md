@@ -1,8 +1,8 @@
 # Introduction
 
 `netboard-lab-v0` is the project's first **board**: a minimal virtual platform composing
-`rv64gc-lab-v0` version 2 — accepted since `2026-12-23`, while the board stays EXPERIMENTAL
-until its own gate runs — with exactly two devices, the SiFive UART (serial console) and the LAN9118 wired
+`rv64gc-lab-v0` version 2 — accepted since `2026-12-23`, and the board itself since
+`2026-12-24` — with exactly two devices, the SiFive UART (serial console) and the LAN9118 wired
 NIC, and nothing else. Memory, reset and the serial console are present; timer devices and
 interrupt controllers are **absent by contract**, and that is the design's sharpest edge: the
 guest has its own hart's clock and timer interrupt, but the CPU contract admits no interrupt
@@ -20,6 +20,6 @@ receive is recorded-trace replay (deterministic, evidence-grade, re-runnable in 
 clone), transmit is a recording sink, and a live host socket stays laboratory play at
 the `Environment` boundary, never inside an evidence claim.
 
-> **Status: EXPERIMENTAL.** Its processor is accepted; the board's own gate, `BOARD`,
-> reads `incomplete`, and the composition can never
+> **Status: accepted**, on finite evidence and within declared limits (`decision_release-netboard-lab-v0.md`).
+> The board's own gate, `BOARD`, reads `passed`. The composition can never
 > outrank its processor.

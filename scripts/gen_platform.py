@@ -406,9 +406,11 @@ def render_platform(board: dict, prof: dict, params: dict[str, dict],
         f'(presence offered))')
     widths = sorted({w for d in board["devices"] for w in d["access_widths"]})
     limitations = [
-        f'EXPERIMENTAL: the platform inherits its processor\'s status ({p["unit"]} '
-        f'v{p["version"]}); every claim is conditional on the CPU\'s acceptance '
-        f'trajectory — the composition can never outrank its processor',
+        (f'ACCEPTED on finite evidence, within the limits its gate report (BOARD) lists, on its processor '
+         f'{p["unit"]} v{p["version"]}; no conformance claim'
+         if board["status"] == "accepted" else
+         f'EXPERIMENTAL: no release decision stands for this version of the board, whatever the status of its '
+         f'processor, {p["unit"]} v{p["version"]}'),
         *('{} absent by contract ({}); {}'.format(
             a["element"].replace("-", " "), ", ".join(a["satisfies"]), facts["absent"])
           for a in board["absences"]),
