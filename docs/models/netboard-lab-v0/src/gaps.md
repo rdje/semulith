@@ -21,10 +21,10 @@ with a CLINT and a test device is `P5-BOARD.15`.
 - ~~**The composition verdict** — `P5-BOARD.4`~~ **landed** (`2026-10-02`): **ACCEPTED** —
   every CPU assumption matched to a named board/device guarantee, re-decided on every
   commit by the BOARD-VERDICT doctrine ([The composition verdict](the-verdict.md)). The
-  board is now a *checked* platform, conditional on the CPU's acceptance trajectory.
+  board is now a *checked* platform on an accepted processor.
 - ~~**The strap values**~~ **landed** with the verdict: D32 tied high (32-bit native
   mode), SPEED_SEL at its internal pull-up (`D-BOARD-NIC-STRAPS`).
-- **The firmware probes** — `P5-BOARD.5`, gated on the CPU's acceptance trajectory: small
+- **The firmware probes** — `P5-BOARD.5`: small
   firmware that finds and interacts with the devices it expects, with failures
   classified to an explicit owner — never an unattributed "emulator bug".
 - **The capability manifest** — `P5-BOARD.6`: the derived, never handwritten export for

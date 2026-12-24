@@ -7,8 +7,8 @@ console `uart0` of [`netboard-lab-v0`](../netboard-lab-v0/DOSSIER.md). Dossiered
 reuse the CPU's dossier machinery, and deliberately the simplest contract on the board, so
 the machinery is exercised before the LAN9118 inherits it.
 
-> **Claim scope.** The unit is EXPERIMENTAL: it inherits the board's and processor's status,
-> and every claim reads as conditional on the CPU's acceptance trajectory. This dossier is
+> **Claim scope.** The unit is EXPERIMENTAL: the board that composes it is, although that
+> board's processor is accepted. This dossier is
 > the device's **contract** — no device model exists yet, and nothing here is a probe
 > result. Expected results are datasheet-derived predictions, recorded before any
 > implementation exists (EVD-05's shape at the device layer).

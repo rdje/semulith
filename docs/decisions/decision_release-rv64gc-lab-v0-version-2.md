@@ -1,24 +1,31 @@
-# The rv64gc-lab-v0 release decision, version 2: experimental, until a native x86-64 host runs its engine
+# The rv64gc-lab-v0 release decision, version 2: accepted, as finite evidence within its declared limits
 
 - **Type:** `decision`
-- **Date:** `2026-12-22`
+- **Date:** `2026-12-23` (recorded as experimental on `2026-12-22`)
 - **Status:** `active`
-- **Owner / source:** `P4-SYSTEM.22` slice h, `SEMULITH-P4-0448`. Recorded by the workflow under [`decision_a-release-decision-is-held-to-the-report.md`](decision_a-release-decision-is-held-to-the-report.md) item 4; the call is the engineer's under [`decision_findings-are-the-engineers-to-call.md`](decision_findings-are-the-engineers-to-call.md).
-answers: Is rv64gc-lab-v0 version 2 accepted, what keeps it experimental, what changed since version 1, and what would accept it?
+- **Owner / source:** `P4-SYSTEM.25` slice b, `SEMULITH-P4-0450`; first recorded, as experimental, by `P4-SYSTEM.22` slice h, `SEMULITH-P4-0448`. Recorded by the workflow under [`decision_a-release-decision-is-held-to-the-report.md`](decision_a-release-decision-is-held-to-the-report.md) item 4; the call is the engineer's under [`decision_findings-are-the-engineers-to-call.md`](decision_findings-are-the-engineers-to-call.md).
+answers: Is rv64gc-lab-v0 version 2 accepted, on what evidence, within which limits, what changed since version 1, and what does the acceptance authorize?
 
 ## The decision
 
 ```lisp
-(release (unit "rv64gc-lab-v0") (version "2") (outcome "experimental") (dossier-sha256 "ce56c98c0a44a4b35ef8804393584404d3ac2ea9ba32167abe0306467cea404c"))
+(release (unit "rv64gc-lab-v0") (version "2") (outcome "accepted") (dossier-sha256 "fac48259b10a1b0ab9f91d5435e30f80cac41a64cf420f0c3500d8523a8e832c"))
 ```
 
-Version 2, the dossier with the digest above, is **experimental**. Nine of the ten axes are green, and `CPU-SYSTEM` reads `incomplete` with `G-RELEASE` open.
+`rv64gc-lab-v0` version 2, the dossier with the digest above, is **accepted**: gate `CPU-SYSTEM` reads `passed` over it, all ten axes green, and this decision does not go past what that report shows. The report verifies this record at every commit. It stops standing the moment the dossier changes.
 
-## What keeps it from being accepted
+## What it waited for
 
-`docs/EVIDENCE_AND_GATES.md` §7 makes both native host architectures mandatory, and says a profile without one "remains experimental until the check is completed". The hosted run on record, 43659032609, measured version 1's engine. `P4-SYSTEM.23` has since grown the CSR set from 33 to 38, so that run no longer covers this one. Here the x86-64 leg is carried by Rosetta on an arm64 host: the same tests and the same digest manifest pass, on a translated host.
+`docs/EVIDENCE_AND_GATES.md` §7 makes both native host architectures mandatory. Version 2 was recorded as experimental on 2026-12-22 with nine axes green, because the hosted run on record, 43659032609, had measured version 1's engine. The director approved the pushes that a new run needed.
 
-A hosted run needs a push. The cadence is 300 commits and stood at 125 on 2026-12-22, and an earlier push is the director's to approve.
+Hosted run 51368485544, on commit `d2cb39e0`, passed whole on 2026-12-23: `cargo test --all` natively on x86-64 and on arm64, 584 tests on each, and the digest manifest over the 210 guests identical on both and equal to this laboratory's record (`d9045306…`); Miri natively and on big-endian powerpc64, 179 tests each. The engine, the definitions and the guests of that commit are this tree's.
+
+| Run | On | What happened |
+| --- | --- | --- |
+| 51207808715 | `6be23b06` | both x86-64 jobs passed; both macOS jobs stopped before any test, at a script Apple's bash 3.2 cannot parse (repaired, slice a) |
+| 51368485544 | `d2cb39e0` | no Mac runner was free, and GitHub cancelled the macOS jobs unstarted; asked for again, this unit's passed on attempt 3 and `rv64i-lab-v0`'s on attempt 7 |
+
+Every cancelled job had run 0 steps, so no result was discarded: the passing results are all of one commit.
 
 ## What version 2 changed
 
@@ -34,12 +41,16 @@ A hosted run needs a push. The cadence is 300 commits and stood at 125 on 2026-1
 - **An `experimental` decision used to pass the gate.** With nine axes green, the report read `passed` under it, though §7 asks for an accepted artifact. No decision ever did: versions 0 and 1 were `accepted`. The report now reads `incomplete`, and a control holds it.
 - **A limit had gone stale.** `gate.sexp` said the hosted run matched this dossier's engine, untrue since `P4-SYSTEM.23` b1. It now says what the run measured.
 
+## The capability limits
+
+`gate.sexp` declares them as `limit` forms and the report lists them. In short: finite evidence on named inputs; one hart, with no boot, multicore or weak-memory exploration; one pinned reference whose ancestry is unexamined; `wfi`'s stall and injected suboperation faults uncredited; the ABI as the pinned compiler builds it; device regions checked on fixtures, with no program run on the board that declares two; no interrupt source; and one hosted run as the native x86-64 leg.
+
 ## What it authorizes
 
-Nothing new. Version 1's acceptance at `88a438c7`, qualified, is what authorized board implementation, and `P5-BOARD.13` can re-base the netboard on this unit's live contract. A board on an *accepted* processor waits for the acceptance below.
+`ROADMAP.md` P5 asks for a board on an accepted CPU contract. `netboard-lab-v0` composes version 2 under contract version 5 since `SEMULITH-P5-0026`, and `P5-BOARD.13` closes with this decision. The board itself stays experimental: gate `BOARD` has not run. This is not a conformance claim; RISC-V International has certified nothing here.
 
 ## How to apply
 
 - Read the verdict from `profiles/rv64gc-lab-v0/GS-REPORT.md`, never from this page alone.
-- `P4-SYSTEM.25` accepts it: after the next push, record the hosted run over this engine, change the outcome, and pin the dossier's digest again. If the engine has moved by then, the local runs come first.
-- Versions 0 and 1 stay verifiable at `194437d6` and `88a438c7`.
+- Any edit of the dossier moves its digest, `gate.sexp` included. The next change is a new version with its own decision (`P4-SYSTEM.24` holds its list).
+- Version 2 is the dossier at the commit of `SEMULITH-P4-0450`. Versions 0 and 1 stay verifiable at `194437d6` and `88a438c7`.

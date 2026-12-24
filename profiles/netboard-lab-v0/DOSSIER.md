@@ -1,15 +1,14 @@
 # DOSSIER — `netboard-lab-v0` (EXPERIMENTAL)
 
 The first board: a minimal virtual platform composing **`rv64gc-lab-v0`
-version 2** — EXPERIMENTAL until its release decision, `P4-SYSTEM.25` — with exactly two devices, both digest-pinned in
+version 2** — accepted since `2026-12-23`; the board itself is EXPERIMENTAL — with exactly two devices, both digest-pinned in
 [`materials/catalog.sexp`](../../materials/catalog.sexp): the **SiFive UART** (serial console)
 and the **LAN9118 wired NIC**. Specified by `P5-BOARD.1` from the design brief recorded
 `2026-10-02` ([`docs/tasks/P5-BOARD.md`](../../docs/tasks/P5-BOARD.md), Decisions). Until
 `P5-BOARD.13` (`2026-12-23`) it composed `rv64i-lab-v0` v0; its devices and its map are the same.
 
-> **Claim scope.** The board inherits the processor's EXPERIMENTAL status: every board claim
-> reads as conditional on the CPU's own acceptance trajectory, and the composition can never
-> outrank its processor. The composition verdict has run — **ACCEPTED**, re-decided on every
+> **Claim scope.** The board is EXPERIMENTAL. Its processor is accepted, but its own gate,
+> `BOARD`, has not run, and the composition can never outrank its processor. The composition verdict has run — **ACCEPTED**, re-decided on every
 > commit by the BOARD-VERDICT doctrine ([`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md))
 > — but no device is modelled yet, and nothing here is a firmware-probe result.
 

@@ -35,8 +35,7 @@ The sharpest findings are not silences but conflicts the composition must verdic
 
 - **The device model (Rust)** — absent, owned: the dossier is the contract the model
   route consumes.
-- **Firmware probes** — absent, owned: `P5-BOARD.5`, gated on the CPU's acceptance
-  trajectory.
+- **Firmware probes** — absent, owned: `P5-BOARD.5`.
 - **An EEPROM** — absent *by board design* (board.sexp wires none): the auto-load's
   absent path (§3.9.1 — no `A5h` marker, initialization ends, the host programs
   ADDRL/ADDRH) is this board's defined path, not a gap.

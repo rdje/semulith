@@ -13,8 +13,8 @@
   (comment "No architecture/base/harts/ilen/ialign: a NIC has no instruction set, no harts and no"
            "fetch width — forcing any of them would record a lie (the P3-BREADTH.5 xlen"
            "precedent, the .2 precedent for devices). chapter_version/spec_revision name the"
-           "DOCUMENT's issue. EXPERIMENTAL: the unit inherits the board's and the processor's"
-           "status; every claim reads as conditional on the CPU's acceptance trajectory.")
+           "DOCUMENT's issue. EXPERIMENTAL: the unit has the status of the board that composes it,"
+           "whose processor is accepted and whose own gate has not run.")
   (sources "MICROCHIP-LAN9118")
   (state (authority architecture) (source "DS00002266B chapter 5, §3.12/§3.13")
          (comment "No program_counter, no integer file, no CSRs in the processor sense — a"

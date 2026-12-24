@@ -474,7 +474,7 @@ incompatible CPU/environment assumption remains**.
   instrument must match the failure mode.
 
 - ID: `P5-BOARD.13` — **a board composes the accepted processor**
-  Status: `active` (slices a and b done `2026-12-23`, `SEMULITH-P5-0022` and `0023`; c1 done, `0024`; c2a and c2b done, `0025` and `0026`; it closes on version 2's release decision, `P4-SYSTEM.25`; unblocked `2026-11-15` by `P4-SYSTEM.20` slice h, `SEMULITH-P4-0421`: `rv64gc-lab-v0` version 1, whose contract admits device regions, is accepted, `decision_release-rv64gc-lab-v0-version-1.md`, though a same-day finding qualified that acceptance and version 2 decides it again (`decision_the-applicable-arch-test-suites.md`), so the re-base can proceed on contract version 4 and this leaf's acceptance needs version 2's decision; found `2026-11-10` by `P4-SYSTEM.18` c2b, `SEMULITH-P4-0399`; design brief `2026-11-10`, `SEMULITH-P5-0020`)
+  Status: `done` (`2026-12-23`, slices a to c2b, `SEMULITH-P5-0022` to `0026`; closed by version 2's acceptance, `SEMULITH-P4-0450`; unblocked `2026-11-15` by `P4-SYSTEM.20` slice h, `SEMULITH-P4-0421`: `rv64gc-lab-v0` version 1, whose contract admits device regions, is accepted, `decision_release-rv64gc-lab-v0-version-1.md`, though a same-day finding qualified that acceptance and version 2 decides it again (`decision_the-applicable-arch-test-suites.md`), so the re-base can proceed on contract version 4 and this leaf's acceptance needs version 2's decision; found `2026-11-10` by `P4-SYSTEM.18` c2b, `SEMULITH-P4-0399`; design brief `2026-11-10`, `SEMULITH-P5-0020`)
   Progress (`2026-11-14`, `P4-SYSTEM.20` slice e, `SEMULITH-P4-0412`): contract version 4 is frozen. `OB-GC-ENV-DATA-ACCESS-V4` admits declared device regions, which answer declared-width loads and stores and refuse `AtomicLoad`, `StorePermission`, fetches and walks without side effect, and `OB-GC-READ-ONCE` guarantees one data read per explicit read. The re-base declares the UART and NIC windows as such regions; it still waits on version 1's release decision (slice h).
   Goal: `netboard-lab-v0` composes `rv64i-lab-v0` (`board.sexp`), whose release is experimental, while `rv64gc-lab-v0` version 0 is accepted (`decision_release-rv64gc-lab-v0.md`). `ROADMAP.md` P5 asks the board to fulfil "every assumption in the accepted CPU contract". Measure what moving the netboard onto `rv64gc-lab-v0`'s effective contract costs against a second board that composes it, decide, and carry the composition verdict over.
   Acceptance: a board composes an accepted processor, and its composition verdict judges that processor's effective contract. `.5` and `.7` follow on it.
@@ -551,8 +551,8 @@ incompatible CPU/environment assumption remains**.
   one: under `profiles/`, `materials/` and `docs/models/` 146 decisions are cited and 146 declared (`census.py`, a single count, not a gate).
   BOARD-VERDICT's frozen board keeps the first processor. Its three generated files were pinned copies of the live board's; `make sources`
   now composes them from the frozen definition, under `generated/frozen-boards/`, byte-identical to the reviewed pins.
-  Left for this leaf: the board is on an accepted processor when version 2 is accepted (`P4-SYSTEM.25`). That step edits the
-  unit's `gate.sexp`, which moves its dossier digest, so it re-pins `board.sexp` in the same commit.
+  **Closed** (`2026-12-23`, `SEMULITH-P4-0450`): version 2 is accepted, so the board composes an accepted processor. That step moved the unit's
+  dossier digest and re-pinned `board.sexp` in the same commit. The board itself stays experimental until `.7` runs gate `BOARD`.
   **Found:** 19 links in six unit documents led nowhere, most written one directory short; no check follows them. Ten are repaired here, in the
   dossiers of the board, its two devices and `dsp56300-lab-v0`. The nine of `rv64gc-lab-v0` are under its digest and go with `P4-SYSTEM.25` b.
   The check comes with `GEN-UNTRACK.14` b, which moves the files that some of these links name.
@@ -577,8 +577,7 @@ incompatible CPU/environment assumption remains**.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.13` | `active` | a done: the verdict judges the board; b done: the device dossiers name no processor; c1 done: the tools read a versioned contract; c2a done: the export can state the new processor's facts; c2b done: the board composes `rv64gc-lab-v0` version 2; closes when that version is accepted |
-| 2 | `P5-BOARD.5` | `pending` — gated | firmware probes: gated on the CPU's acceptance trajectory (the tree's Blockers) — the probes run against device models on the model route, and the composition can never outrank its processor; the contract-design leaves (`.1`–`.4`, `.6`) are all done, so the tree's remaining work waits on `P4-SYSTEM` |
+| 1 | `P5-BOARD.5` | `pending` | firmware probes, brief first: they need the two device models in Rust and a machine that composes them with the processor; the processor is accepted since 2026-12-23 |
 
 ## Decisions
 
@@ -995,6 +994,7 @@ incompatible CPU/environment assumption remains**.
   the CPU's own acceptance trajectory — the composition can never outrank its processor.
 - `2026-11-10`: `CPU-SYSTEM` reads `passed` for `rv64gc-lab-v0` version 0 (`P4-SYSTEM.18` c2b). The netboard composes
   `rv64i-lab-v0`, so `.5` and `.7` now wait on `.13`, a board on the accepted processor, not on the CPU gate.
+- `2026-12-23`: resolved. The netboard composes `rv64gc-lab-v0` version 2, which is accepted, so nothing outside this tree holds `.5` and `.7`.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -1103,6 +1103,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-23`: `.13` closed (`SEMULITH-P4-0450`) — `rv64gc-lab-v0` version 2 is accepted; `.5`, the firmware probes, is next.
 - `2026-12-23`: `.13` slice c2b done (`SEMULITH-P5-0026`) — the netboard composes `rv64gc-lab-v0` version 2 under contract version 5; the leaf closes when that version is accepted.
 - `2026-12-23`: `.13` slice c2a done (`SEMULITH-P5-0025`) — the platform export reads two contracts and can state the accepted processor's time, events, completion and access facts.
 - `2026-12-23`: `.13` slice c1 done (`SEMULITH-P5-0024`) — the composition tools read a versioned contract, one manual may be described by two units, and the tools' own controls run in the gate.

@@ -18,10 +18,9 @@ rejection, never a note.
 > assumptions, and now composes `rv64gc-lab-v0` version 2, with 10. The earlier verdict is
 > in this file's history.
 
-> **Status.** The board is EXPERIMENTAL: it inherits the status of its processor
-> (`rv64gc-lab-v0` version 2, EXPERIMENTAL until its release decision, `P4-SYSTEM.25`), and
-> every claim here reads as conditional on that acceptance — the composition can never outrank its
-> processor (`D-BOARD-STATUS`). This verdict is a contract-design result: no device is
+> **Status.** The board is EXPERIMENTAL. Its processor, `rv64gc-lab-v0` version 2, is accepted
+> since `2026-12-23` (`P4-SYSTEM.25`), but gate `BOARD` has not run, and the composition can never
+> outrank its processor (`D-BOARD-STATUS`). This verdict is a contract-design result: no device is
 > modelled in Rust yet, and nothing here is a firmware-probe result (probes are
 > `P5-BOARD.5`'s).
 
@@ -147,8 +146,8 @@ probed by `P5-BOARD.5` — named owners, never silently skipped.
 - Not a boot claim, and no Linux anything (`P6-LINUX`).
 - Not that any device model exists — the dossiers, the definition and this verdict are
   the contracts the model route consumes.
-- Not that the composition outranks its processor: EXPERIMENTAL, conditional on
-  `rv64gc-lab-v0` version 2's acceptance.
+- Not that the board is accepted with its processor: it stays EXPERIMENTAL until gate `BOARD`
+  runs.
 - Not that a guest can say it finished: every trap goes to the guest's own handler and a run
   ends at its step budget. A test device for that is `P5-BOARD.15`'s.
 - Not that the laboratory's evidence transfers blindly: the laboratory validated the CPU

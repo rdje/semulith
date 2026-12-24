@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0450 (leaf P4-SYSTEM.25 slice b) — version 2 of the processor is accepted
+
+GitHub ran the pushed commit on a real x86-64 machine and a real arm64 Mac: 584 tests passed on each, and all 210 guest programs gave the same results on both and here. That was the last thing missing, so `rv64gc-lab-v0` version 2 is accepted and its report reads `passed` on all ten axes. The network board is therefore on an accepted processor. The board itself stays experimental: no program has run on it yet.
+
 ## SEMULITH-XTASK-0112 (leaf XTASK.13 slice r) — the two property probes judge a frozen copy
 
 A damaged live file made both probes fail beside the check that owns the file. They now run from a root that holds frozen data and today's code, and pass in the same six damaged states. The probe of the live declarations takes over what they checked on the live tree and does more: it compares all 42 recorded cases with their guest programs, where at most four were read before.

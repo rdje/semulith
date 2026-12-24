@@ -168,10 +168,10 @@
   (covers (path "crates/semulith-verify/src/guests_rv64gc.rs") (sha256 "80fa02b4d000db9b81fa0acf4f8446e78e8446db7e1dec619c05b3a5d35d9e9d"))
   (statement "P4-SYSTEM.17 slice a, re-measured at P4-SYSTEM.18 slice a, on the version-1 engine at P4-SYSTEM.20 slice g and on the grown engine at P4-SYSTEM.23 slice f: the same suites and the same manifest under x86-64 — Rosetta 2 translation on this host, byte-identical to the native digest (the native x86-64 leg is the hosted run's, the next row); the record is frozen from the run's own logs and digests by scripts/check_portability.sh --profile rv64gc-lab-v0 --record, re-derivable on any host (the legs report that host)."))
 (evidence (axis G-PORTABILITY) (kind x86-64) (record "profiles/rv64gc-lab-v0/hosted-matrix.sexp")
-  (covers (path "crates/semulith-core/src") (sha256 "350fe8bd3aaac5a64bccae737f5cc91a699c9329e2c3129c128db16d3da583ec"))
+  (covers (path "crates/semulith-core/src") (sha256 "d7146139d730a15c20dd1c88e996f1a1e0e5f7eae64ca69422301f1e9ca678b9"))
   (covers (path "definitions") (sha256 "bb41ed1e87971950a5a83991981edfd88c7108dba39007f5f330bbbe4892c16a"))
-  (covers (path "crates/semulith-verify/src/guests_rv64gc.rs") (sha256 "71cfe2a0b9edcd950c1197ee5e1dd72f15390027a6d65dd6a314797a2fc0ac6b"))
-  (statement "The hosted portability run 43659032609 on commit becb13cc8ea0: `cargo test --all` natively on ubuntu-latest (x86_64) and macos-latest (arm64), 542 tests passed on each, and the digest manifest over the unit's 210 guests byte-identical on both and equal to this host's record; Miri and big-endian powerpc64 green in the same run. Frozen from the run's own files by scripts/hosted_matrix.py --record."))
+  (covers (path "crates/semulith-verify/src/guests_rv64gc.rs") (sha256 "80fa02b4d000db9b81fa0acf4f8446e78e8446db7e1dec619c05b3a5d35d9e9d"))
+  (statement "The hosted portability run 51368485544 on commit d2cb39e083db: `cargo test --all` natively on ubuntu-latest (x86_64) and macos-latest (arm64), 584 tests passed on each, and the digest manifest over the unit's 210 guests byte-identical on both and equal to this host's record; Miri and big-endian powerpc64 green in the same run. Frozen from the run's own files by scripts/hosted_matrix.py --record."))
 (evidence (axis G-PORTABILITY) (kind miri) (record "profiles/rv64gc-lab-v0/portability.sexp")
   (covers (path "crates/semulith-core/src") (sha256 "d7146139d730a15c20dd1c88e996f1a1e0e5f7eae64ca69422301f1e9ca678b9"))
   (covers (path "definitions") (sha256 "bb41ed1e87971950a5a83991981edfd88c7108dba39007f5f330bbbe4892c16a"))
@@ -179,20 +179,19 @@
 ;; G-RELEASE: the named release decision, held to this unit, this version and this dossier's digest, and `accepted`
 ;; to the report (decision_a-release-decision-is-held-to-the-report.md; P4-SYSTEM.18 slice c2b). Version 0's decision
 ;; (decision_release-rv64gc-lab-v0.md) stands at commit 194437d6 and version 1's (P4-SYSTEM.20 slice h) at commit 88a438c7;
-;; this row names version 2's (P4-SYSTEM.22 slice h). The limits below are what version 2 is NOT evidence for; the report
+;; this row names version 2's (P4-SYSTEM.25 slice b). The limits below are what version 2 is NOT evidence for; the report
 ;; lists them.
 (evidence (axis G-RELEASE) (kind decision) (record "docs/decisions/decision_release-rv64gc-lab-v0-version-2.md")
-  (statement "The release decision for version 2: experimental, because no native x86-64 host has run its engine, pinned to the dossier's digest and verified by this report at every commit."))
+  (statement "The release decision for version 2: accepted within the limits below, pinned to the dossier's digest and verified by this report at every commit."))
 (limit (statement "Finite evidence on named inputs: the model agrees with the pinned reference on the declared observations of the programs the evidence names, and no more (`EVD-01`). Each credit's own limits stand."))
 (limit (statement "One hart. No board, no boot, no multicore and no weak-memory exploration: the profile declares one hart, and multicore is `MC-MULTICORE`'s."))
 (limit (statement "One reference. The cases are matched against `sail-riscv` 0.14, whose lineage is unexamined, and the arch-test suites and workloads carry Sail-derived expectations with spike as the control pair: agreement, not independent confirmation (`EVD-04`)."))
 (limit (statement "Past the reference, and uncredited: `wfi`'s stall and the fetches it withholds, and faults injected at a chosen suboperation. A reader who holds that those must be witnessed reads `REQ-GC-PRIV-INSNS` and `REQ-GC-PARTIAL-PROGRESS` as `partial`."))
 (limit (statement "The ABI statement holds for what the pinned compiler builds. The retained assembly guests and the arch-test suites are tagged soft-float on purpose, because they make no calls across the ABI."))
-(limit (statement "Device regions are a contract held by fixtures. Contract version 5, as version 4 did, admits declared device regions, and its checks realize them over a fixture's FIFO-shaped register and a census of every read the 210 guests make; the laboratory declares no region, and no board composes this processor yet (`P5-BOARD.13`)."))
+(limit (statement "Device regions are a contract held by fixtures. Contract version 5, as version 4 did, admits declared device regions, and its checks realize them over a fixture's FIFO-shaped register and a census of every read the 210 guests make; `netboard-lab-v0` composes this processor and declares two such regions, and no program has run on that board."))
 (limit (statement "No interrupt source: MSIP, MTIP and MEIP read zero (`OB-GC-ENV-INTERRUPT-SOURCES-V2`), and every retained reference configuration turns the machine interrupts off, so `mie`'s machine bits are compared with no reference (`decision_csr-write-three-producers.md`). A board with a timer or an interrupt controller needs a later version that names its sources, once `P6-LINUX` selects its firmware."))
-(limit (statement "No native x86-64 host has run this version's engine. The last hosted run, 43659032609, measured version 1's, which had 33 CSRs; Rosetta translation on an arm64 host carries the x86-64 leg until the next push."))
+(limit (statement "The native x86-64 leg is one hosted run, 51368485544 of 2026-12-23. This laboratory's own x86-64 leg is Rosetta translation on an arm64 host, so an engine that moves needs another hosted run before a version is accepted on it."))
 (limit (statement "Not a conformance or compatibility claim: nothing here is certified by RISC-V International, and nothing is claimed about any physical implementation."))
 
-;; What version 2 holds open, owned. G-REGRESSION, which version 1's acceptance had measured by kinds, closed at P4-SYSTEM.22 f4.
-(open (axis G-RELEASE) (owner "P4-SYSTEM.25")
-  (statement "Version 2 is experimental: docs/EVIDENCE_AND_GATES.md §7 makes a native x86-64 host mandatory, and none has run its engine. The hosted run needs a push."))
+;; Version 2 holds no axis open: G-REGRESSION, which version 1's acceptance had measured by kinds, closed at P4-SYSTEM.22 f4,
+;; and G-RELEASE at P4-SYSTEM.25 b.

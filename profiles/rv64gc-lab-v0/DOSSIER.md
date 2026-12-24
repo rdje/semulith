@@ -95,7 +95,7 @@ version 1's is `docs/decisions/decision_release-rv64gc-lab-v0-version-1.md`.
 
 Contract membership and realization are derived in [GS-REPORT.md](GS-REPORT.md).
 The latest, v4, is frozen; supersessions preserve earlier frozen text and pins.
-The [C chapter](docs/book/src/plan/p4/c.md) records its binding and finite matched
+The [C chapter](../../docs/book/src/plan/p4/c.md) records its binding and finite matched
 comparison. The full [verification policy](EVIDENCE_POLICY.md) is prospective after
 implementation: earlier successful runs are not automatically requalified.
 
@@ -163,7 +163,7 @@ STCE-clear software STIP and the SSTC contract witness are repaired. Direct
 S programming/read-back and handler-visible refusals reject the forced-S-trap
 defect that the unchanged terminal zero-read guest alone still misses.
 
-Review [the contract book](docs/book/src/plan/p4/contract-v2.md) and
-[runtime witnesses](docs/book/src/plan/p4/contract-runtime.md) for examples.
+Review [the contract book](../../docs/book/src/plan/p4/contract-v2.md) and
+[runtime witnesses](../../docs/book/src/plan/p4/contract-runtime.md) for examples.
 Detailed slice history lives in docs/tasks/P4-SYSTEM.md, DEV_NOTES.md and CHANGELOG.md;
 this dossier maintains the current state rather than duplicate progress histories.

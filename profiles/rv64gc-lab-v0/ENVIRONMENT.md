@@ -228,14 +228,14 @@ pairs, including v2's direct interrupt-source check.
 The canonical membership is `profiles/rv64gc-lab-v0/contract.sexp`; the executable
 registry is `crates/semulith-verify/src/contract_checks_rv64gc.rs`.
 [GS-REPORT.md](GS-REPORT.md) derives effective coverage from those inputs.
-The [runtime](docs/book/src/plan/p4/contract-runtime.md) and
-[integer](docs/book/src/plan/p4/contract-integer.md) and
-[control transfer](docs/book/src/plan/p4/contract-control.md) and
-[memory](docs/book/src/plan/p4/contract-memory.md) chapters retain examples,
+The [runtime](../../docs/book/src/plan/p4/contract-runtime.md) and
+[integer](../../docs/book/src/plan/p4/contract-integer.md) and
+[control transfer](../../docs/book/src/plan/p4/contract-control.md) and
+[memory](../../docs/book/src/plan/p4/contract-memory.md) chapters retain examples,
 controls and finite comparison limits.
 
 Earlier progress sections are preserved byte-verbatim in
-[profile history](docs/tasks/archive/P4-SYSTEM-8.md#profile-progress), with their
+[profile history](../../docs/tasks/archive/P4-SYSTEM-8.md#profile-progress), with their
 source context and hashes. Historical self-descriptions do not override the
 current contract, report or executable registry.
 
@@ -300,7 +300,7 @@ physical/width/trap policies. Its two Execution checks run 62176 direct boundari
 124352 parcels/194688 requests, including 1536 architectural physical-permission
 cases; three unchanged companions add 85 boundaries/170 parcels. Full state,
 retained reservation fields, memory and exact requests are observed.
-[The atomics chapter](docs/book/src/plan/p4/atomics.md#qualified-reservation-guarantee)
+[The atomics chapter](../../docs/book/src/plan/p4/atomics.md#qualified-reservation-guarantee)
 gives the selected transition table, worked histories, controls and finite limits.
 
 The prior 60640 history/fault cells retain their values and 20736 permission checks;

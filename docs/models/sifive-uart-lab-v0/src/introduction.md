@@ -13,5 +13,5 @@ conditions — and the six measured silences the datasheet never fills, recorded
 requirements of non-commitment rather than papered over. No device model exists yet;
 this book is about what the unit is *built from* and how a reader can trust it.
 
-> **Status: EXPERIMENTAL.** The unit inherits the board's and the processor's status;
-> every claim reads as conditional on the CPU's acceptance trajectory.
+> **Status: EXPERIMENTAL.** The unit has the status of the board that composes it,
+> whose processor is accepted and whose own gate has not run.

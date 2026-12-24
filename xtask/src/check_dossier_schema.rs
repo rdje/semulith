@@ -97,12 +97,9 @@ print(f"__VALIDATED__ {len(validated)} __SKIPPED__ {len(skipped)} "
 sys.exit(1 if findings else 0)
 "####;
 
-/// Dead links a digest-pinned document still carries. `rv64gc-lab-v0`'s dossier digest is part of its release decision, so
-/// its nine are repaired with that unit's next change (`P4-SYSTEM.25` b). The counts are exact: a repair must lower them.
-const OWNED_DEAD_LINKS: &[(&str, usize)] = &[
-    ("profiles/rv64gc-lab-v0/DOSSIER.md", 3),
-    ("profiles/rv64gc-lab-v0/ENVIRONMENT.md", 6),
-];
+/// Dead links a digest-pinned document still carries, each document with its exact count, for a repair that has to wait for
+/// the unit's next change. Empty since `P4-SYSTEM.25` b repaired the nine of `rv64gc-lab-v0`.
+const OWNED_DEAD_LINKS: &[(&str, usize)] = &[];
 
 /// Every relative link of `text`, outside its fenced code, that names no file or directory from `dir` (`GEN-UNTRACK.14` b).
 fn dead_links(dir: &Path, text: &str) -> Vec<String> {

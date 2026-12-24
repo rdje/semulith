@@ -17,8 +17,8 @@ and — just as load-bearing — refuses to pin the strap-dependent bits, the bl
 nibbles, and the EEPROM-less MAC address.
 
 **What consumes them** comes later, with named owners: the device model is checked
-against these expectations; the firmware probes (`P5-BOARD.5`, gated on the CPU's
-acceptance trajectory) exercise the real accesses — and the recorded-trace replay
+against these expectations; the firmware probes (`P5-BOARD.5`)
+exercise the real accesses — and the recorded-trace replay
 backend (`D-BOARD-NET-BACKEND`) makes the RX expectations reproducible in a fresh clone,
 because the stimulus is a declared trace, never a live network.
 

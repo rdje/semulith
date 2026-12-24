@@ -7,25 +7,25 @@ gained by overstating it.
 
 ## Claimed today
 
-**One processor profile was accepted, and a same-day finding qualifies it: `rv64gc-lab-v0`
-version 1, accepted on 2026-11-15 at commit `88a438c7`.** There, gate `CPU-SYSTEM` read `passed`
-over its dossier, and the release decision (`decision_release-rv64gc-lab-v0-version-1.md`) pinned
+**One processor profile is accepted: `rv64gc-lab-v0` version 2, on 2026-12-23.** Gate `CPU-SYSTEM` reads `passed`
+over its dossier, all ten axes green, and the release decision (`decision_release-rv64gc-lab-v0-version-2.md`) pins
 that dossier's digest. The generated report, `profiles/rv64gc-lab-v0/GS-REPORT.md` (the unit's own
-book shows it), verifies a decision at every commit, so a claim cannot outlive the bytes it was
-made about.
+book shows it), verifies the decision at every commit, so a claim cannot outlive the bytes it was
+made about. Its regression axis holds all 391 arch-test files that apply, and hosted run 51368485544 ran its engine
+natively on x86-64 and arm64: 584 tests on each, and the same digests over the 210 guests.
 
-**What qualifies it.** An hour after the decision, a census of the pinned arch-test commit found
+**Version 1 was accepted on 2026-11-15 at commit `88a438c7`, and a same-day finding qualifies it**
+(`decision_release-rv64gc-lab-v0-version-1.md`).
+
+**What qualifies version 1.** An hour after its decision, a census of the pinned arch-test commit found
 13 test files for instructions this profile decodes, the Zcd, Zicsr, Zicntr and Zifencei suites,
 which the campaign had never run, and up to 179 privileged test files that may apply
 (`decision_the-applicable-arch-test-suites.md`). Read by each file's own header, 55 of those 179
 apply. The others test the Sv32, Sv48 or Sv57 translation schemes, which this profile does not
 have, or are marked by the suite not to run. The gate asks for every *applicable* regression
 suite, but the report counted kinds of evidence, so it read green. The report now reads an axis
-open whenever the manifest declares an owned open item. The live tree is version 2's window: the
-report reads `incomplete`. `G-REGRESSION` closed on 2026-12-22, with all 391 applicable files recorded,
-and `G-RELEASE` stays open: version 2 is **experimental** (`decision_release-rv64gc-lab-v0-version-2.md`), because it has no
-recorded native x86-64 run. The hosted run of 2026-12-23 passed on x86-64 but failed on macOS before any test, so it is not a
-record. The next one needs a push, and `P4-SYSTEM.25` owns it.
+open whenever the manifest declares an owned open item. Version 2 closed the gap: `G-REGRESSION` on 2026-12-22,
+with all 391 applicable files recorded, and `G-RELEASE` on 2026-12-23, with a whole hosted run on record.
 `P4-SYSTEM.23` grew the CSR set to its pinned architecture's minimum of 38, which moved the engine every
 recorded run covers; on 2026-12-09 it re-issued the 42 case credits the move lapsed, and by 2026-12-10
 it had measured the recorded runs again (`decision_the-csr-set-meets-its-pinned-minimum.md`).
@@ -47,8 +47,8 @@ the same result, and hosted run 43659032609 carries the native x86-64 leg.
 **Version 1's environment contract admits devices.** Slice e froze contract version 4. The
 boundary gained an atomic read kind, so a declared device region can refuse LR and the AMOs, as
 well as fetches, page-table walks and SC's permission check, before any side-effecting read. A new
-CPU guarantee says the hart reads at most once per explicit read instruction. The laboratory
-declares no device region yet, so this is the precondition of a board, not a board
+CPU guarantee says the hart reads at most once per explicit read instruction. That is the precondition
+of a board, and since 2026-12-23 `netboard-lab-v0` declares two such regions on version 2
 ([the contract chapter](plan/p4/contract-v2.md#version-4-device-regions-and-the-atomic-read)).
 
 What the ten axes measured for version 1, in one line each:
@@ -82,10 +82,10 @@ The rest of the project's claims are smaller and named as such:
 | Not claimed | Why it matters |
 | --- | --- |
 | A conformance result | Nothing here is certified by RISC-V International, and "supports RV64GC" appears nowhere. `CPU-SYSTEM` is this project's own gate, run on its own evidence. |
-| Anything past the declared limits | The report lists them: one hart; no board, boot, multicore or weak-memory exploration; one reference; `wfi`'s stall and injected suboperation faults uncredited; the ABI as the pinned compiler builds it; device regions held by a fixture, with none declared; and no interrupt source. |
+| Anything past the declared limits | The report lists them: one hart; no board, boot, multicore or weak-memory exploration; one reference; `wfi`'s stall and injected suboperation faults uncredited; the ABI as the pinned compiler builds it; device regions checked on fixtures, with no program run on the board that declares two; no interrupt source; and one hosted run as the native x86-64 leg. |
 | Every applicable arch-test suite, for versions 0 and 1 | Their records hold seven suites. The other files that apply at the pin, 13 of them for instructions the profile decodes and 55 privileged, had not run. Version 2's record holds all 391 that apply. |
 | Reference *independence* | Every case is matched against one pinned sail-riscv build whose ancestry is unexamined. The arch-test suites and workloads carry Sail-derived expectations, with spike as the control pair: one semantics answering twice, never a second opinion (`EVD-04`). |
-| A board, a boot or Linux | The board on file composes `rv64i-lab-v0`, the experimental unit, so this acceptance does not reach it until `P5-BOARD.13` re-bases it on version 1. Linux is P6. |
+| A board, a boot or Linux | `netboard-lab-v0` composes the accepted version 2 and stays experimental: its own gate, `BOARD`, has not run, and no program has run on it. Linux is P6. |
 | Acceptance of any other unit | `rv64i-lab-v0` and `dsp56300-lab-v0` stay experimental. |
 | Published evidence beyond this repository | The decision is a local commit until the director approves a push. |
 | The name | *Semulith* is proposed. No crate, repository, domain, or trademark has been reserved or cleared. |

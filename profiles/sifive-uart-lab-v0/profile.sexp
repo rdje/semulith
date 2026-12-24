@@ -11,8 +11,8 @@
   (comment "No architecture/base/harts/ilen/ialign: a UART has no instruction set, no harts and no"
            "fetch width — forcing any of them would record a lie (the P3-BREADTH.5 xlen"
            "precedent). chapter_version/spec_revision name the DOCUMENT's issue, as for"
-           "dsp56300-lab-v0. EXPERIMENTAL: the unit inherits the board's and the processor's"
-           "status; every claim reads as conditional on the CPU's acceptance trajectory.")
+           "dsp56300-lab-v0. EXPERIMENTAL: the unit has the status of the board that composes it,"
+           "whose processor is accepted and whose own gate has not run.")
   (sources "SIFIVE-FU540-C000")
   (state (authority architecture) (source "FU540-C000 v1p5 §13, Tables 58–66")
          (comment "No program_counter, no integer file, no CSRs — a device has no"

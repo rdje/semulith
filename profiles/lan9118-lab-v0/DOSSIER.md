@@ -9,8 +9,8 @@ device-dossier shape `P5-BOARD.2` hardened on the SiFive UART — no machinery e
 needed; the by-declaration generalization
 (`decision_device-applicability-by-declared-vehicle`) covers the NIC.
 
-> **Claim scope.** The unit is EXPERIMENTAL: it inherits the board's and processor's status,
-> and every claim reads as conditional on the CPU's acceptance trajectory. This dossier is
+> **Claim scope.** The unit is EXPERIMENTAL: the board that composes it is, although that
+> board's processor is accepted. This dossier is
 > the device's **contract** — no device model exists yet, and nothing here is a probe
 > result. Expected results are datasheet-derived predictions, recorded before any
 > implementation exists (EVD-05's shape at the device layer).
@@ -136,4 +136,4 @@ EEPROM is wired — the auto-load's absent path (§3.9.1) is this board's define
 | `profile.sexp` | **present** — 52 decision mirrors; scope = the 28-member direct host-bus surface |
 | expected results (register-read expectations) | **present** — 3 documents: cold-reset reads, TX free-space accounting, the RX replay path — all datasheet-derived, pre-implementation |
 | unit registration (`materials/units.sexp`), the per-unit book | **deferred, owned** — registration day is `P5-BOARD.11` (all three units together) |
-| device model (Rust), firmware probes | **absent, owned** — the model route follows the dossier; probes are `P5-BOARD.5`, gated on the CPU's acceptance trajectory |
+| device model (Rust), firmware probes | **absent, owned** — the model route follows the dossier; probes are `P5-BOARD.5` |

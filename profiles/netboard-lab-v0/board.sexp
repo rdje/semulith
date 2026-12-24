@@ -1,8 +1,8 @@
 ;; board.sexp — the canonical board definition of netboard-lab-v0 (P5-BOARD.1, 2026-10-02).
 ;; Validate: python3 scripts/check_sexp_schema.py profiles/netboard-lab-v0/board.sexp schema/board.sexp
 ;;
-;; The first board: rv64gc-lab-v0 version 2 (EXPERIMENTAL until its release decision,
-;; P4-SYSTEM.25 — this board inherits that status) under contract version 5; it composed
+;; The first board: rv64gc-lab-v0 version 2 (accepted 2026-12-23, P4-SYSTEM.25; the board
+;; itself stays EXPERIMENTAL until its own gate runs) under contract version 5; it composed
 ;; rv64i-lab-v0 v0 until P5-BOARD.13 (2026-12-23). Plus exactly two devices, both
 ;; digest-pinned in materials/catalog.sexp: the SiFive UART
 ;; (serial console; FU540-C000 v1p5 §13) and the LAN9118 wired NIC (PIO host bus — no
@@ -21,7 +21,7 @@
     (version "2")
     ;; the dossier content digest recorded in profiles/rv64gc-lab-v0/GS-REPORT.md
     ;; (GATE-REPORT-gated): unit id + version + digest is the pin, not the name.
-    (dossier-sha256 "ce56c98c0a44a4b35ef8804393584404d3ac2ea9ba32167abe0306467cea404c")
+    (dossier-sha256 "fac48259b10a1b0ab9f91d5435e30f80cac41a64cf420f0c3500d8523a8e832c")
     (contract "rv64gc-lab-env-v5")
     (contract-version "5"))
 
@@ -173,7 +173,7 @@
   (decision
     (id "D-BOARD-STATUS")
     (authority laboratory)
-    (statement "The board is EXPERIMENTAL: it inherits the status of its processor (rv64gc-lab-v0 version 2, EXPERIMENTAL until its release decision, P4-SYSTEM.25) and every board claim reads as conditional on that acceptance. The composition can never outrank its processor.")
+    (statement "The board is EXPERIMENTAL: its processor, rv64gc-lab-v0 version 2, is accepted, but the board's own gate has not run, and no program has run on it. The composition can never outrank its processor.")
     (source "P5-BOARD tree, Blockers (2026-10-02); ROADMAP.md §P5"))
 
   (decision

@@ -13,5 +13,5 @@ guest through its own MMIO accesses, exactly the shape the CPU contract's eight
 assumptions tolerate. The dossier under `profiles/lan9118-lab-v0/` is the device's
 **contract**; no device model exists yet, and nothing here is a probe result.
 
-> **Status: EXPERIMENTAL.** The unit inherits the board's and the processor's status;
-> every claim reads as conditional on the CPU's acceptance trajectory.
+> **Status: EXPERIMENTAL.** The unit has the status of the board that composes it,
+> whose processor is accepted and whose own gate has not run.

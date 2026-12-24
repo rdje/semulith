@@ -60,8 +60,10 @@ Zicntr and Zifencei arch-test suites, 13 files for instructions the profile deco
 and version 2's window reopened the gate (`decision_the-applicable-arch-test-suites.md`).
 `P4-SYSTEM.23` found the CSR set below its pinned architecture's minimum (2026-11-16): it grew
 to 38 under contract version 5 (b1, 2026-12-07), which lapsed the 42 case credits, and slice e
-re-issued them on 2026-12-09 against the cases captured again; its slice f measures the
-portability records again on the grown engine (`decision_the-csr-set-meets-its-pinned-minimum.md`).
+re-issued them on 2026-12-09 against the cases captured again; its slice f measured
+the recorded runs again on the grown engine (`decision_the-csr-set-meets-its-pinned-minimum.md`). Version 2 was
+accepted on 2026-12-23, with every applicable arch-test file recorded and a whole hosted run on a native
+x86-64 host (`decision_release-rv64gc-lab-v0-version-2.md`).
 
 The GC CLI now supports snapshots, replay bundles and finite divergence reduction;
 the architecture contract gives commands, bounds and refusal cases. The netboard's
