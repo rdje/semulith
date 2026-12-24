@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0454 (leaf P4-SYSTEM.26 slice d) — the 42 comparisons with the reference model, run again
+
+Each of the 42 comparisons declared in the previous change ran once. In every one, our processor and the reference model agree step by step, and a deliberately wrong expectation is caught. The 41 programs that did
+not change gave exactly the traces they gave before, byte for byte. The results count for the processor's report with the next change.
+
 ## SEMULITH-P4-0453 (leaf P4-SYSTEM.26 slice c) — the register that Linux's firmware asks for, and 42 cases to measure again
 
 Our trial with Linux stopped on one missing register, `mcountinhibit`. The processor now has it: it reads zero, since this processor never pauses a counter. The register is part of the table that every recorded comparison

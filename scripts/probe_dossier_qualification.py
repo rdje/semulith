@@ -47,7 +47,7 @@ CASE = "rv64gc-m-forms-v3"  # the mirror's case: the frozen credit CR-GC-M-1 nam
 # The declaration the mirror's capture takes its program and step count from: CASE's successor runs the same m-forms.s for the
 # same 33 steps, and CASE's own declaration left the tree with it (decision_legacy-cases-retire-with-the-next-recapture.md).
 DECLARED = "rv64gc-m-forms-v9"
-LIVE_CASE = "rv64gc-m-forms-v9"  # the M case the catalogue credited until P4-SYSTEM.26 c (CR-GC-M-7), captured; its successor is declared
+LIVE_CASE = "rv64gc-m-forms-v9"  # the M case the catalogue credited until P4-SYSTEM.26 c (CR-GC-M-7), captured; its successor is captured too
 FROZEN_CREDITS = HERE / "fixtures" / "dossier-qualification" / "credits.sexp"
 
 
@@ -141,9 +141,9 @@ class DossierQualificationTests(unittest.TestCase):
 
     def test_the_real_tree_predicts_the_live_catalogue(self):
         """P4-SYSTEM.26 c added mcountinhibit to the CSR set and retired the 42 case-backed credits by removal: every case pins the state
-        table. So on the real tree no captured case's measured record qualifies, since no live record names one. The 42 successors are declared and
-        uncaptured, with no measured record yet; LIVE_CASE, the review tools' captured default, stays until its successor is captured. The credits
-        return with the captures, and this prediction flips back; the catalogue that held them stands at 95a60f99. The dossier holds no copy of any, by
+        table. So on the real tree no captured case's measured record qualifies, since no live record names one. The 42 successors are captured (d),
+        each with a measured record no live record names; LIVE_CASE, the review tools' default, stays until its successor is credited. The credits
+        return in the next commit, and this prediction flips back; the catalogue that held them stands at 95a60f99. The dossier holds no copy of any, by
         the ruling (decision_dossier-copies-retire-at-the-next-window.md): G-TRACE reads each from evidence/."""
         def measured(case):
             return [f for f in S.read_file(ROOT / "evidence" / case / "measured-experiment.sexp")
@@ -151,7 +151,7 @@ class DossierQualificationTests(unittest.TestCase):
         references = next(f for f in S.read_file(ROOT / "profiles" / UNIT / "references.sexp")
                           if isinstance(f, list) and f and str(f[0]) == "references")
         self.assertEqual([e for e in S.children(references, "experiment") if S.children(e, "verification")], [])
-        for case in (LIVE_CASE,):
+        for case in (LIVE_CASE, "rv64gc-m-forms-v10", "rv64gc-xlen-forms-v7", "rv64gc-csr-set-v6", "rv64gc-zicntr-v6", "rv64gc-sstc-v5", "rv64gc-alu-imm-v5", "rv64gc-alu-reg-v5", "rv64gc-lui-auipc-v5", "rv64gc-jalr-lsb-v5", "rv64gc-no-delay-slots-v5", "rv64gc-shamt-v5", "rv64gc-wsuffix-v5", "rv64gc-load-ext-v5", "rv64gc-load-x0-v5", "rv64gc-ecall-ebreak-v5", "rv64gc-csr-access-v5", "rv64gc-counters-v5", "rv64gc-fencei-v5", "rv64gc-ialign-16-v5", "rv64gc-atomics-v4", "rv64gc-c-forms-v4", "rv64gc-f-forms-v4", "rv64gc-d-forms-v4", "rv64gc-svade-v4", "rv64gc-atomic-misalign-v4", "rv64gc-fault-priority-v4", "rv64gc-priv-modes-v4", "rv64gc-sv39-v4", "rv64gc-reservation-v4", "rv64gc-sc-deterministic-v4", "rv64gc-composition-v4", "rv64gc-ext-closure-v4", "rv64gc-priv-revision-v4", "rv64gc-rvwmo-v4", "rv64gc-priv-insns-v4", "rv64gc-priv-forms-v4", "rv64gc-no-h-v4", "rv64gc-no-pmp-v4", "rv64gc-endian-v4", "rv64gc-fence-v4", "rv64gc-walk-implicit-v4", "rv64gc-partial-progress-v4"):
             with self.subTest(case=case):
                 self.skip_if_absent(case)
                 self.assertEqual(self.qualification(measured(case), ROOT), ["no credit record names the case " + case], case)

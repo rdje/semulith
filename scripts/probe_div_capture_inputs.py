@@ -885,15 +885,9 @@ class FamilyTests(unittest.TestCase):
         present = set(members)
         vouched = {path.removeprefix("evidence/") for case_id in CASES for path in recorded_replays(case_id)
                    if path.startswith(prefix(case_id) + "/")}
-        # P4-SYSTEM.26 c declared all 42 again, one id on: until the next slice captures them, each one's 15 capture slots (three runs'
-        # trace, streams and receipt, the two results and the outcome record) are absent and no outcome vouches for them.
-        # rv64gc-m-forms-v9, the review tools' captured default, keeps all 23 until it leaves there.
-        uncaptured = {f"{case_id}/{run}.{kind}" for case_id in CASES if case_id != "rv64gc-m-forms-v9" for run in ("baseline", "repeat", "control")
-                      for kind in ("trace", "stdout", "stderr", "receipt.sexp")}
-        uncaptured |= {f"{case_id}/{name}" for case_id in CASES if case_id != "rv64gc-m-forms-v9"
-                       for name in ("measured-experiment.sexp", "verification.json", "outcome.sexp")}
-        self.assertEqual(present | vouched, set(limits) - uncaptured)
-        self.assertEqual((len(limits), len(uncaptured), len(present | vouched)), (1 + 43 * 23, 42 * 15, 1 + 23 + 42 * 8))
+        # P4-SYSTEM.26 d captured the 42; rv64gc-m-forms-v9, the reviews' default, leaves when its successor is credited.
+        self.assertEqual(present | vouched, set(limits))
+        self.assertEqual(len(limits), 1 + 43 * 23)
         self.assertEqual(set(P.reviewed_case_ids()), set(CASES))
 
     def test_every_retired_case_reads_back_from_history(self):

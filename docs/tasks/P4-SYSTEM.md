@@ -403,12 +403,15 @@ This gate authorises the planned next engineering stage: board implementation.
   holds it. It goes here because the census says so too, which every case pins: a slice of its own would have withdrawn the 42 credits a second time. Rejected: a device that waits while
   a reservation is held, since a comparison that fails leaves one behind that nothing ends.
   The predecessors' captures were never tracked, so [the page of retired cases](../models/rv64gc-lab-v0/src/retired-cases.md) names each by its outcome record, and a test reads all 41 back.
+  Slice d (`2026-12-24`, `SEMULITH-P4-0454`; evidence target/p4-system-26/d): **each of the 42 cases captured once**, from slice c's commit, in 439 s. Every one agrees with Sail twice and refuses its
+  control. The 41 whose program is unchanged give traces byte-identical to their predecessors'; the CSR case's reads one register more. The 12 configuration effects and the page walk are
+  measured again. No credit yet: a credit names the commit that holds its capture's record, which is this one.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P4-SYSTEM.26` | `active` | version 3's window: d, each of the 42 cases captured once and credited again |
+| 1 | `P4-SYSTEM.26` | `active` | version 3's window: e, the 42 credits written on d's captures, then the recorded runs |
 | 2 | `P4-SYSTEM.24` | `active` | the Sail override is repaired and checked (`.26` c); the 55 privileged files run on it in `.26` e |
 
 ## Decisions
@@ -1352,6 +1355,9 @@ Rows .23 b1: [retained verbatim](archive/P4-SYSTEM-46.md#acceptance-rows-23-b1).
 Rows .23 b3: [retained verbatim](archive/P4-SYSTEM-47.md#acceptance-rows-23-b3).
 Rows .23 c: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-c).
 Rows .23 d: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-d).
+- [x] `.26` d **ROOT CAUSE** — at c's commit, `CASE-OUTCOME: 1 record(s): 21 file(s) current, 0 unavailable; 42 declared case(s) not captured`: the old captures pinned a state table that had changed.
+- [x] `.26` d **ADDRESSED** — `scripts/capture_guarded.py` over the 42: `42 of 42 rc=0`; `compare.py`: `AGREE, AGREE, DIVERGE and complete: 42 of 42`; `13 of 13` effects and walks measured.
+- [x] `.26` d **NO REGRESSION** — `CASE-OUTCOME-CONTROLS: 32 tests / 0 failures / 0 errors`; `CONFIG-EFFECT: 14 tests / 0 failures / 0 errors`; no trace moved but the CSR case's (`compare.txt`).
 - [x] `.26` c **ROOT CAUSE** — `grep -c mcountinhibit profiles/rv64gc-lab-v0/state.sexp` = 0 at `95a60f99`: a read of CSR 0x320 was refused, so OpenSBI 1.7 took the hart for privileged version 1.10.
 - [x] `.26` c **ADDRESSED** — `python3 scripts/check_reference_override.py`: `REFERENCE-OVERRIDE: 14 of 111 extensions on, 15 selected, 1 not offered, 0 differ`; `probe_csr_author_engine.py`: 124 write cases
   over 29 CSRs, 0 differ; `probe_csr_engine_sail.py`: 144 guests over 48 CSRs against Sail, 0 differ outside the 13 named reasons; `scripts/prepare_div_inputs.py --verify` passes for the 42 declared cases;

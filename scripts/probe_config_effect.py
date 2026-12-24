@@ -35,9 +35,19 @@ STEP, REGISTER, OBSERVED, EXPECTED = 34, "x20", [], 34
 # (P4-SYSTEM.20) measured all twelve again under the successors' names at f2, each trace byte-identical to its predecessor's.
 # The CSR set's window (P4-SYSTEM.23) measured them again at d, when it captured the successors: eleven traces byte-identical
 # to their predecessors', and CASE's, whose guest b1 grew to the 38 CSRs, with the same first difference.
-# P4-SYSTEM.26 c retired all twelve with their cases; the successors are declared, and each effect is measured again when they are captured.
-# Until then no effect is retained, and none may be present unjudged.
-RETAINED = ()
+# P4-SYSTEM.26 measured them again at d, each trace byte-identical to its predecessor's but CASE's, whose program reads one register more.
+RETAINED = ((CASE, STEP, REGISTER, OBSERVED, EXPECTED),
+            ("rv64gc-zicntr-v6", 6, "x5", [], 6),
+            ("rv64gc-sstc-v5", 8, "x5", [], 8),
+            ("rv64gc-svade-v4", 93, "x22", [], 13),
+            ("rv64gc-atomic-misalign-v4", 24, "x30", [("x30", 4)], 5),
+            ("rv64gc-fault-priority-v4", 159, "x22", [("x22", 13)], 4),
+            ("rv64gc-priv-modes-v4", 5, "x5", [("x5", 9223372036855828781)], 9223372036856090925),
+            ("rv64gc-sv39-v4", 17, "x5", [("x5", 10376293541462147075)], 0),
+            ("rv64gc-reservation-v4", 23, "x15", [("x15", 0)], 1),
+            ("rv64gc-sc-deterministic-v4", 21, "x15", [("x15", 0)], 1),
+            ("rv64gc-no-h-v4", 5, "x5", [("x5", 9223372036856091053)], 9223372036856090925),
+            ("rv64gc-no-pmp-v4", 22, "x7", [], 66))
 MUTATIONS = {
     "reuse": ("if record_path.exists() or trace_path.exists():", "if False:"),
     "recorded": ("    if Outcome.recorded(root, case_id):\n", "    if False:\n"),  # GEN-UNTRACK.3 a: the never-rerun guard

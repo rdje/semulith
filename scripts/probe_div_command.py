@@ -8,7 +8,7 @@ case's four prepared inputs are built inside the copy by its own preparer, from 
 and configuration, and held to the bytes the copy was reviewed with; the synthetic reference authors its trace inside the
 copy too. A damaged or moved live file therefore fails the real judgement by name instead of making these controls refuse.
 
-Two arms are the live tree's on purpose, each a prediction about the tools' default case, `rv64gc-m-forms-v9` since
+Two arms are the live tree's on purpose, each a prediction about the tools' default case, `rv64gc-m-forms-v10` since
 P4-SYSTEM.23 c, captured at d: its retained declarations against their regeneration (a42as), and its retained capture. The
 first copies that case's reviewed files from the live tree, and an absent prepared input refuses, naming the regeneration
 step that rebuilds it on a fresh clone. Both skip by name where the case's retained files are absent here and its outcome
@@ -194,10 +194,6 @@ NEUTRAL_PROSE = frozenset((
 
 
 REGENERATE = "python3 -B scripts/case_outcome.py --regenerate"
-
-
-# P4-SYSTEM.26 c moved the default case to rv64gc-m-forms-v10, declared in that commit and captured in the next slice, which sets this False.
-UNCAPTURED_DEFAULT = True
 
 
 def recorded_replays(case_id: str) -> dict:
@@ -488,7 +484,7 @@ class CommandTests(unittest.TestCase):
         current: each retained declaration equals its regeneration; a pinned input moved: the regenerated manifest differs
         from the retained one in exactly the moved inputs, the retained manifest pin reports mismatch, and no declaration is
         silently borrowed (a42as). The default was the legacy signed-DIV case, itself history, until P4-SYSTEM.23 c; it is
-        rv64gc-m-forms-v9, captured at d, so what moved is measured on a live copy of it (whose control the copy may
+        rv64gc-m-forms-v10, captured at d, so what moved is measured on a live copy of it (whose control the copy may
         rewrite) against the retained manifest, and the regenerated manifest names exactly the retained one's inputs. This
         arm is the live tree's on purpose (XTASK.13 slice o): its subject is the retained package."""
         from unittest.mock import patch
@@ -541,12 +537,6 @@ class CommandTests(unittest.TestCase):
     def test_actual_canonical_capture_is_intact_and_its_declaration_prepares(self):
         from unittest.mock import patch
 
-        if UNCAPTURED_DEFAULT:
-            # Declared and uncaptured: no result is present, no outcome record lists one to vouch for it, and the declaration prepares.
-            self.assertFalse((ROOT / A.PREFIX / "verification.json").exists())
-            self.assertIsNone(Outcome.read(ROOT, A.P.CASE_ID))
-            self.assertEqual(A.prepare_capture().authorities.case_id, A.P.CASE_ID)
-            return
         skip_if_absent(self, "verification.json")
 
         with patch.object(subprocess, "Popen", side_effect=AssertionError("unexpected retained-check process")):

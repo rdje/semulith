@@ -8521,8 +8521,8 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         // hosted CI), since those arms skip: (mutation, failures, errors, skipped), chosen by `host_reading`.
         // `declared-ignored` there: its three synthetic arms, and all twelve real effects skipped (none ran or skipped between
         // P4-SYSTEM.23 c, which retired them with their cases, and d, which measured the successors').
-        // P4-SYSTEM.26 c retired them the same way: until the next slice measures the successors', no real arm runs or skips.
-        let absent: [(&str, &str, &str, &str); 0] = [];
+        // P4-SYSTEM.26 c retired them the same way, and d measured the successors'.
+        let absent = [("declared-ignored", "3", "0", "12")];
         for (mutation, failures, errors) in [
             ("reuse", "0", "2"),
             ("recorded", "1", "0"), // GEN-UNTRACK.3 a: an outcome record refuses, its bytes absent
@@ -8536,8 +8536,8 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             ("binary-pin", "1", "0"),
             // Three synthetic arms, and one per real retained effect against a declared alternative that is current: seven
             // since P4-SYSTEM.20 f2 measured the successors' effects (two before the window's f1, none between f1 and f2), and
-            // again since P4-SYSTEM.23 d measured the next successors' (none between that window's c and d); none since P4-SYSTEM.26 c.
-            ("declared-ignored", "3", "0"),
+            // again since P4-SYSTEM.23 d measured the next successors' (none between that window's c and d), and since P4-SYSTEM.26 d.
+            ("declared-ignored", "10", "0"),
             ("declared-refusal", "0", "1"),
         ] {
             let mut mutated = argv.clone();
