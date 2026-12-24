@@ -183,6 +183,7 @@ impl Chip {
             let r = &mut self.model.registers;
             match (self.wrong, (cycle >> 6) & 31, cycle & 0b10 != 0) {
                 (Some(Wrong::AnotherMaker), 2, false) => r.mii_data += 1,
+                (Some(Wrong::LinkOutlivesPower), 1, false) => r.mii_data |= 1 << 2,
                 (Some(Wrong::LinkFlickers), 1, false) if self.memory == 0 => {
                     r.mii_data &= !(1 << 2);
                     self.memory = 1;

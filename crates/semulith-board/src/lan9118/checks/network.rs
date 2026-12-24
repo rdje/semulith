@@ -230,6 +230,65 @@ pub fn phy_id(wrong: Option<Wrong>) -> Verdict {
     Ok(())
 }
 
+pub fn phy_basic(wrong: Option<Wrong>) -> Verdict {
+    const LINK_AND_NEGOTIATION: u16 = 1 << 5 | 1 << 2;
+    let mut chip = Chip::started(&[], wrong)?;
+    chip.phy_reads(
+        0,
+        u16::MAX,
+        0x3000,
+        "100 Mb/s and negotiation, by the strap",
+    )?;
+    chip.phy_reads(
+        1,
+        !LINK_AND_NEGOTIATION,
+        0x7809,
+        "every ability but 100BASE-T4",
+    )?;
+    chip.phy_reads(
+        1,
+        LINK_AND_NEGOTIATION,
+        LINK_AND_NEGOTIATION,
+        "the link is up",
+    )?;
+    for value in [0x0000, 0x2000, 0x0100, 0x1000, 0x4100, 0x0080] {
+        chip.set_phy(0, value)?;
+        chip.phy_reads(0, u16::MAX, value, "a field holds what is written")?;
+    }
+    chip.set_phy(0, 0x3200)?;
+    chip.phy_reads(0, u16::MAX, 0x3000, "bit 9 clears itself")?;
+    chip.set_phy(0, 0x0100)?;
+    chip.set_phy(0, 1 << 15)?;
+    chip.phy_reads(0, u16::MAX, 0x3000, "bit 15 resets, and clears itself")?;
+    // The PHY's loopback: nothing on the wire, and the frame comes back.
+    chip.set_phy(0, 0x4100)?;
+    chip.queue(1, &counting(60))?;
+    chip.read(INT_STS)?;
+    chip.sends(&[], "bit 14 keeps the frame off the wire")?;
+    chip.shows(RX_FIFO_INF, 0xFF << 16, 1 << 16, "and gives it back")?;
+    // Its collision test, which half duplex alone listens to.
+    let control = chip.mac(1)?;
+    chip.set_phy(0, 0x0080)?;
+    chip.set_mac(1, control & !FDPX)?;
+    chip.read(TX_STATUS)?;
+    chip.queue(2, &counting(60))?;
+    chip.read(INT_STS)?;
+    chip.reads(TX_STATUS, 0x0002_8100, "16 collisions end the packet")?;
+    chip.sends(&[], "and none of it is a frame")?;
+    // Power down: the management interface alone answers, and no packet moves.
+    chip.set_mac(1, control)?;
+    chip.set_phy(0, 0x3800)?;
+    chip.phy_reads(0, u16::MAX, 0x3800, "the management interface answers")?;
+    chip.phy_reads(1, u16::MAX, 0x7809, "no link and no negotiation")?;
+    chip.queue(3, &counting(60))?;
+    chip.read(INT_STS)?;
+    chip.shows(TX_FIFO_INF, 0xFF << 16, 0, "no packet leaves")?;
+    chip.set_phy(0, 0x3000)?;
+    chip.phy_reads(1, u16::MAX, 0x782D, "the link comes back")?;
+    chip.read(INT_STS)?;
+    chip.reads(TX_STATUS, 3 << 16, "and the packet leaves")
+}
+
 pub fn phy_ext(wrong: Option<Wrong>) -> Verdict {
     let mut chip = Chip::awake(&[], wrong)?;
     chip.phy_reads(4, 0x011F, 0x0101, "100BASE-TX, and the selector field")?;

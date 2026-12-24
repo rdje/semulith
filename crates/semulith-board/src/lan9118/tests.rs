@@ -1188,6 +1188,103 @@ fn a_looped_frame_meets_the_receiver_as_any_other() {
 }
 
 #[test]
+fn a_powered_down_phy_loses_the_link_and_its_clocks() {
+    let recorded = ethernet(STATION, 0x0800, &[7; 46]);
+    let mut chip = started(std::slice::from_ref(&recorded), ON);
+    try_phy(&mut chip, 18, 0x0061).unwrap();
+    try_phy(&mut chip, 30, 1 << 4).unwrap();
+    write(&mut chip, INT_EN, interrupt::PHY);
+    assert_eq!(read(&mut chip, INT_STS) & interrupt::PHY, 0);
+    write(&mut chip, RX_CFG, 0);
+    let received = read(&mut chip, RX_FIFO_INF) >> 16;
+    assert_eq!(received, 1, "the recorded frame came before");
+    chip.arriving.push_back(recorded.clone());
+    try_phy(&mut chip, 0, 0x3800).unwrap();
+    for (index, value) in [(0, 0x3800), (1, 0x7809), (17, 0), (31, 0x0058), (2, 7)] {
+        assert_eq!(read_phy(&mut chip, index), value, "PHY register {index}");
+    }
+    assert_eq!(read(&mut chip, IRQ_CFG) >> 12 & 1, 1, "the link went down");
+    write(&mut chip, INT_STS, interrupt::PHY);
+    assert_ne!(read(&mut chip, INT_STS) & interrupt::PHY, 0, "read-only");
+    try_phy(&mut chip, 30, 0x00EF).unwrap();
+    assert_eq!(read(&mut chip, INT_STS) & interrupt::PHY, 0, "masked");
+    try_phy(&mut chip, 30, 1 << 4).unwrap();
+    assert_eq!(read_phy(&mut chip, 29), 1 << 4, "one event");
+    try_phy(&mut chip, 0, 0x3800).unwrap();
+    assert_eq!(read_phy(&mut chip, 29), 0, "read, and cleared");
+    assert_eq!(read(&mut chip, INT_STS) & interrupt::PHY, 0);
+    let packet = ethernet(STATION, 0x88B5, &counting(50));
+    for control in [ON, ON | LOOPBK] {
+        write_mac(&mut chip, 1, control);
+        queue(&mut chip, 9, &packet[..packet.len() - 4]);
+        for asked in [TX_FIFO_INF, RX_FIFO_INF, INT_STS, TX_STATUS] {
+            read(&mut chip, asked);
+        }
+        assert_eq!(read(&mut chip, TX_FIFO_INF) >> 16, 0, "packets wait");
+        assert_eq!(read(&mut chip, RX_FIFO_INF) >> 16, received);
+    }
+    write_mac(&mut chip, 1, ON);
+    assert_eq!(chip.unread_frames(), 1, "and so does the recording");
+    // Whatever else the write asks for, the PHY comes back as after a hardware reset.
+    try_phy(&mut chip, 0, 0x0100).unwrap();
+    for (index, value) in [(0, 0x3000), (1, 0x782D), (18, 0x00E1), (29, 0), (30, 0)] {
+        assert_eq!(read_phy(&mut chip, index), value, "PHY register {index}");
+    }
+    read(&mut chip, INT_STS);
+    assert_eq!(read(&mut chip, TX_STATUS), 9 << 16);
+    assert_eq!(read(&mut chip, RX_FIFO_INF) >> 16, received + 1);
+    assert_eq!(chip.finish().len(), 2);
+}
+
+#[test]
+fn a_soft_reset_without_the_phy_s_clocks_times_out() {
+    let mut chip = started(&[], ON);
+    try_phy(&mut chip, 0, 0x3800).unwrap();
+    let sizes = read(&mut chip, HW_CFG);
+    assert_eq!(sizes & SRST_TO, 0);
+    write(&mut chip, HW_CFG, sizes | SRST);
+    assert_eq!(chip.notes().broken_rules, 1);
+    assert_eq!(read(&mut chip, HW_CFG), sizes | SRST_TO);
+    assert_eq!(read_mac(&mut chip, 1), ON, "nothing was reset");
+    try_phy(&mut chip, 0, 0x3000).unwrap();
+    assert_eq!(read(&mut chip, HW_CFG), sizes | SRST_TO, "until another");
+    write(&mut chip, HW_CFG, sizes | SRST);
+    assert_eq!(read(&mut chip, HW_CFG), 5 << 16 | BUS_32);
+    assert_eq!(read_mac(&mut chip, 1), 1 << 18);
+    assert_eq!(chip.notes().broken_rules, 1);
+}
+
+#[test]
+fn the_collision_test_stops_a_half_duplex_packet_and_no_other() {
+    let packet = ethernet(STATION, 0x88B5, &counting(50));
+    let packet = &packet[..packet.len() - 4];
+    let half = ON & !FDPX;
+    for (control, basic, status, sent, back) in [
+        (half, 0x0080, 0x8100, 0, 0),
+        (half, 0x4080, 0x8100, 0, 0),
+        (half, 0x0000, 0, 1, 0),
+        (ON, 0x0180, 0, 1, 0),
+        (ON | LOOPBK, 0x0180, 0, 0, 1),
+    ] {
+        let mut chip = started(&[], 0);
+        try_phy(&mut chip, 0, basic).unwrap();
+        assert_eq!(read_phy(&mut chip, 0), basic);
+        write_mac(&mut chip, 1, control & !(TXEN | RXEN));
+        write_mac(&mut chip, 1, control);
+        for tag in [3, 4] {
+            queue(&mut chip, tag, packet);
+            read(&mut chip, TX_FIFO_INF);
+            let found = read(&mut chip, TX_STATUS);
+            assert_eq!(found, tag << 16 | status, "{control:#x} {basic:#x}");
+        }
+        assert_eq!(read(&mut chip, INT_STS) & interrupt::TXE, 0);
+        assert_eq!(read(&mut chip, RX_FIFO_INF) >> 16, 2 * back);
+        assert_eq!(chip.sent().len(), 2 * sent, "{control:#x} {basic:#x}");
+        assert_eq!(chip.notes(), Notes::default());
+    }
+}
+
+#[test]
 fn a_function_the_model_lacks_is_refused_and_changes_nothing() {
     let mut chip = started(&[], ON);
     for (register, word) in [
@@ -1202,11 +1299,6 @@ fn a_function_the_model_lacks_is_refused_and_changes_nothing() {
     }
     for (index, word) in [(8, 0xFFFF_0002), (12, 1 << 2), (12, 1 << 1)] {
         assert_eq!(try_mac(&mut chip, index, word), Err(Refusal::NoModel));
-    }
-    for word in [0x3800, 0x3080] {
-        write_mac(&mut chip, 7, word);
-        assert_eq!(try_mac(&mut chip, 6, 1 << 11 | 0b11), Err(Refusal::NoModel));
-        assert_eq!(read_phy(&mut chip, 0), 0x3000);
     }
     assert_eq!(read_mac(&mut chip, 1), ON);
     assert_eq!(read_mac(&mut chip, 8), 0);

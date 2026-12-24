@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P5-0036 (leaf P5-BOARD.17 slice c2) — a program can switch the network port off and on
+
+A driver switches off the part of the chip that drives the cable when an interface goes down. The model used to refuse that. Now the link goes down, packets wait, and a chip reset tried meanwhile reports a time-out, as the manual says. Switched on again, the link is back. The chip's built-in collision test works too.
+
 ## SEMULITH-XTASK-0116 (leaf XTASK.30) — The slowest check no longer reads the practice copies
 
 One check ran three times for each commit and took five minutes each time. It searched the whole folder eleven times, build outputs and practice copies included, 2.8 million files, and then threw away what it had found there. Now it searches once and stays out of them: 0.6 seconds, with the same result.

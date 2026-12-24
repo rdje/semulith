@@ -31,18 +31,20 @@ The sharpest findings are not silences but conflicts the composition must verdic
 - **The wire-domain link scene.** Note 3-11 makes the PHY's Link Status load-bearing
   (drivers wait for it after any PHY reset); on this board the wire is the
   recorded-trace replay backend, so the link scene is declared, never live
-  (`REQ-D-NIC-PHY-LINK`). GPIO pin reads are the same class on a board that wires no
+  (`REQ-D-NIC-PHY-LINK`), and only a guest that powers the PHY down loses the link. GPIO pin reads are the same class on a board that wires no
   pins (`REQ-D-NIC-GPIO-PINS`).
 
 ## The deferred and the absent, with their owners
 
-- **Functions the model lacks** — the PHY's power-down and collision test, the D1 and D2 power
-  states, wake-up frames, and pause frames with back pressure. A store that asks for one stops the
-  run by name. ~~Loopback~~ **landed** in the MAC and the PHY (`P5-BOARD.17` c1): what the chip sends
-  comes back to its receiver, and nothing reaches the wire.
+- **Functions the model lacks** — the D1 and D2 power states, wake-up frames, and pause frames with
+  back pressure. A store that asks for one stops the run by name.
+- ~~**Loopback**~~ **landed** in the MAC and the PHY (`P5-BOARD.17` c1): what the chip sends comes back
+  to its receiver, and nothing reaches the wire.
+- ~~**The PHY's power-down and collision test**~~ **landed** (`P5-BOARD.17` c2). Without the PHY there is
+  no link and no clock, so packets wait and a soft reset times out, as §5.3.9 says.
 - **The wire's timing** — not modelled, and declared: frames move when the guest asks about
-  them (`D-BOARD-NIC-WIRE`). Collisions, deferral and carrier loss never happen, so no status word
-  reports one.
+  them (`D-BOARD-NIC-WIRE`). Deferral and carrier loss never happen, so no status word
+  reports one, and a collision happens only in the PHY's collision test.
 - ~~**Firmware probes**~~ **landed** (`P5-BOARD.5` d): `network` and `refusals`, in
   `profiles/netboard-lab-v0/probes/`.
 - **An EEPROM** — absent *by board design* (board.sexp wires none): the auto-load's

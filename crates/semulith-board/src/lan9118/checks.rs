@@ -105,6 +105,8 @@ pub enum Wrong {
     StrappedTo16Bits,
     /// `GPT_CNT` falls with each read of itself.
     TimerCountsReads,
+    /// A PHY that is powered down still says that its link is up.
+    LinkOutlivesPower,
     /// The first read of the link status finds the link down.
     LinkFlickers,
     /// The pin values read back what was written.
@@ -424,6 +426,16 @@ pub static CHECKS: &[ContractCheck<Wrong>] = &[
         evidence: Evidence::Refuses(network::phy_id, Wrong::AnotherMaker),
     },
     ContractCheck {
+        id: "CHK-NIC-PHY-BASIC-POS",
+        obligation: "OB-NIC-PHY-BASIC",
+        evidence: Evidence::Keeps(network::phy_basic),
+    },
+    ContractCheck {
+        id: "CHK-NIC-PHY-BASIC-NEG",
+        obligation: "OB-NIC-PHY-BASIC",
+        evidence: Evidence::Refuses(network::phy_basic, Wrong::LinkOutlivesPower),
+    },
+    ContractCheck {
         id: "CHK-NIC-PHY-EXT-POS",
         obligation: "OB-NIC-PHY-EXT",
         evidence: Evidence::Keeps(network::phy_ext),
@@ -612,7 +624,7 @@ fn the_registry_is_what_the_contract_declares() {
         .filter(|record| record.contains("(implementation_status partial)"))
         .map(|record| format!("OB-{}", record.split('"').next().unwrap()))
         .collect();
-    assert_eq!(partial.len(), 7, "the functions the model lacks");
+    assert_eq!(partial.len(), 6, "the functions the model lacks");
     let mut wanted = declared(contract);
     assert_eq!(wanted.len(), 110);
     wanted.retain(|(obligation, _)| !partial.iter().any(|p| p == obligation));

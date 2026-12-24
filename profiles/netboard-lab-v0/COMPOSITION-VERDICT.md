@@ -135,10 +135,12 @@ into `hardware.sexp` so the model route consumes it as data):
   before any guest access exists (`D-BOARD-RESET`), the same discipline the reset
   expectations already use for READY and EPC_BSY. Every guest-observable read sees the
   completed scene: PHY 1 (Basic Status) = `0x782D` (the `0x7809` reset composition with
-  Link Status and Auto-Negotiate Complete; the latch-low Link bit never trips because the
-  scene never fails), PHY 17 ENERGYON = 1, PHY 31 Autodone = 1 with HCDSPEED = `110b`,
+  Link Status and Auto-Negotiate Complete; the latch-low Link bit never trips on its own,
+  because the scene never fails), PHY 17 ENERGYON = 1, PHY 31 Autodone = 1 with HCDSPEED = `110b`,
   PHY 5 = `0x01E1` (the declared partner scene). Note 3-11's wait-for-link succeeds at
-  the first read — never a live host link.
+  the first read — never a live host link. A guest loses the link only by powering the PHY down,
+  and then the MAC's clocks stand still too: packets wait on both sides, and a soft reset times
+  out. Powered up, the PHY is reset and the link is back at once (`P5-BOARD.17` c2).
 - **`D-BOARD-NIC-PIN-TIEOFFS`** — no GPIO/LED/EEPROM pins are wired: `GPIODn` reads 0
   regardless of direction, and the `EEPR_EN`-muxed MII monitor signals read 0 — declared
   tie-offs, never live host signals.

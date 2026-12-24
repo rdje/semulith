@@ -14,8 +14,11 @@
 //! - `D-BOARD-NIC-SILENCES`: where the datasheet says nothing. An operation that clears its own
 //!   busy bit is complete when the write returns. A FIFO level interrupt stays set while its
 //!   condition holds. A packet whose commands contradict it is not sent.
-//! - `D-BOARD-NIC-STRAPS`, `-TIME-FROZEN`, `-LINK-SCENE` and `-PIN-TIEOFFS`, for the straps,
-//!   the counters, the link and the pins.
+//! - `D-BOARD-NIC-LINK-SCENE`: the link is up for as long as the PHY is. While a guest holds the
+//!   PHY powered down its clocks stand still, so packets wait on both sides, and a soft reset
+//!   times out.
+//! - `D-BOARD-NIC-STRAPS`, `-TIME-FROZEN` and `-PIN-TIEOFFS`, for the straps, the counters and
+//!   the pins.
 //!
 //! [`Notes`] counts what a guest did wrong and cannot observe. A write that asks for a function
 //! this model lacks (power saving, wake-up, flow control) is refused as
@@ -111,6 +114,8 @@ mod interrupt {
     pub const TX_IOC: u32 = 1 << 21;
     /// `RX_DMA_CNT` words were read.
     pub const RXD: u32 = 1 << 20;
+    /// The PHY interrupts, for as long as it does.
+    pub const PHY: u32 = 1 << 18;
     /// A transmit status word was lost.
     pub const TXSO: u32 = 1 << 16;
     /// A frame longer than 2048 bytes arrived.
@@ -155,6 +160,8 @@ const RX_DMA_CNT: u32 = 0x0FFF_0000;
 const MBO: u32 = 1 << 20;
 /// `HW_CFG` bit 2: the board straps the bus to 32 bits.
 const BUS_32: u32 = 1 << 2;
+/// `HW_CFG` bit 1: the last soft reset timed out.
+const SRST_TO: u32 = 1 << 1;
 /// `HW_CFG` bit 0: soft reset.
 const SRST: u32 = 1;
 /// `GPT_CFG` bit 29: the timer is enabled.
@@ -169,6 +176,9 @@ const FDPX: u32 = 1 << 20;
 const TXEN: u32 = 1 << 3;
 /// `MAC_CR` bit 2: the MAC receives.
 const RXEN: u32 = 1 << 2;
+
+/// Transmit status bits 15 and 8: an error, and it is that every attempt met a collision.
+const EXCESSIVE_COLLISIONS: u32 = (1 << 15) | (1 << 8);
 
 /// Words in the transmit status FIFO, whatever the allocation (§5.3.9.1).
 const TX_STATUS_WORDS: usize = 128;
@@ -208,6 +218,7 @@ struct Registers {
     rx_cfg: u32,
     tx_cfg: u32,
     must_be_one: bool,
+    reset_timed_out: bool,
     tx_fifo_size: u32,
     pmt_ctrl: u32,
     gpio_cfg: u32,
@@ -244,6 +255,7 @@ impl Registers {
             rx_cfg: 0,
             tx_cfg: 0,
             must_be_one: false,
+            reset_timed_out: false,
             tx_fifo_size: 5,
             pmt_ctrl: 0,
             gpio_cfg: 0,
@@ -370,7 +382,10 @@ impl Lan9118 {
             FIFO_INT => r.fifo_int,
             RX_CFG => r.rx_cfg,
             TX_CFG => r.tx_cfg,
-            HW_CFG => (u32::from(r.must_be_one) * MBO) | (r.tx_fifo_size << 16) | BUS_32,
+            HW_CFG => {
+                let timed_out = u32::from(r.reset_timed_out) * SRST_TO;
+                (u32::from(r.must_be_one) * MBO) | (r.tx_fifo_size << 16) | BUS_32 | timed_out
+            }
             RX_FIFO_INF => (self.rx.statuses() << 16) | self.rx.used(),
             TX_FIFO_INF => (self.tx_status_used() << 16) | self.tx_free(),
             PMT_CTRL => r.pmt_ctrl | 1,
@@ -601,9 +616,15 @@ impl Lan9118 {
         }
     }
 
-    /// A write to `HW_CFG`: a soft reset, or the FIFO allocation.
+    /// A write to `HW_CFG`: a soft reset, or the FIFO allocation. A reset needs the PHY's clocks:
+    /// without them it changes nothing, and says that it timed out.
     fn configure_hardware(&mut self, word: u32) {
         if word & SRST != 0 {
+            if !self.phy.is_on() {
+                self.notes.broken_rules += 1;
+                self.registers.reset_timed_out = true;
+                return;
+            }
             self.registers = self.registers.after_soft_reset();
             self.tx = Queue::new();
             self.tx_status.clear();
@@ -686,7 +707,7 @@ impl Lan9118 {
             5 => self.registers.hashl = word,
             6 => {
                 if word & 1 != 0 {
-                    self.phy_operation(word)?;
+                    self.phy_operation(word);
                 }
                 self.registers.mii_acc = self.fields(word, 0xFFC2, 1);
             }
@@ -714,7 +735,7 @@ impl Lan9118 {
     }
 
     /// The operation a write of `command` to `MII_ACC` starts. Only address 1 has a PHY.
-    fn phy_operation(&mut self, command: u32) -> Result<(), Refusal> {
+    fn phy_operation(&mut self, command: u32) {
         let index = (command >> 6) & 31;
         if (command >> 11) & 31 != 1 {
             self.notes.off_map += 1;
@@ -723,13 +744,9 @@ impl Lan9118 {
             self.notes.off_map += u64::from(value.is_none());
             self.registers.mii_data = u32::from(value.unwrap_or(0));
         } else {
-            match self.phy.write(index, self.registers.mii_data as u16) {
-                Written::Defined => {}
-                Written::Undefined => self.notes.undefined_bits += 1,
-                Written::NotModelled => return Err(Refusal::NoModel),
-            }
+            let written = self.phy.write(index, self.registers.mii_data as u16);
+            self.notes.undefined_bits += u64::from(written == Written::Undefined);
         }
-        Ok(())
     }
 
     /// Whether the wire is cut off, and what the chip sends comes back to it: the loopback of the
@@ -738,12 +755,23 @@ impl Lan9118 {
         self.registers.mac_cr & LOOPBK != 0 || self.phy.is_looped()
     }
 
-    /// One packet leaves, if the transmitter is on in both places, a packet is whole, and its
-    /// status word has room or may be lost. In loopback the receiver gets it instead of the
-    /// wire. Returns whether one did.
+    /// Whether the MAC has clocks to send and receive by. Its own loopback turns round before the
+    /// PHY (§5.4.1), but the clocks are the PHY's all the same (§5.3.9).
+    fn is_clocked(&self) -> bool {
+        self.phy.is_on()
+    }
+
+    /// One packet leaves, if the MAC is clocked, the transmitter is on in both places, a packet is
+    /// whole, and its status word has room or may be lost. In loopback the receiver gets it
+    /// instead of the wire. In half duplex the PHY's collision test stops every attempt at it.
+    /// Returns whether one left or was given up.
     fn transmit(&mut self) -> bool {
+        if !self.is_clocked() {
+            return false;
+        }
         let looped = self.is_looped();
         let r = &mut self.registers;
+        let collided = r.mac_cr & (FDPX | LOOPBK) == 0 && self.phy.collides();
         let on = r.tx_cfg & TX_ON != 0 && r.mac_cr & TXEN != 0;
         let full = self.tx_status.len() == TX_STATUS_WORDS;
         if !on || (full && r.tx_cfg & TXSAO == 0) {
@@ -754,13 +782,16 @@ impl Lan9118 {
         };
         if let Some(packet) = departure {
             self.notes.broken_rules += u64::from(!r.must_be_one);
-            let status = packet.tag << 16;
+            let status = (packet.tag << 16) | (u32::from(collided) * EXCESSIVE_COLLISIONS);
             if full {
                 r.int_sts |= interrupt::TXSO;
                 self.tx_status_overrun = true;
             } else {
-                // The scene has no collision, deferral or carrier loss: no other bit is set.
+                // The scene has no deferral or carrier loss: no other bit is set.
                 self.tx_status.push_back(status);
+            }
+            if collided {
+                return true;
             }
             if !looped {
                 self.sent.push(packet.frame);
@@ -771,9 +802,9 @@ impl Lan9118 {
         true
     }
 
-    /// One recorded frame arrives, if the receiver is on.
+    /// One recorded frame arrives, if the MAC is clocked and the receiver is on.
     fn receive(&mut self) {
-        if self.registers.mac_cr & RXEN != 0 {
+        if self.is_clocked() && self.registers.mac_cr & RXEN != 0 {
             if let Some(frame) = self.arriving.pop_front() {
                 self.arrive(frame);
             }
@@ -823,6 +854,7 @@ impl Lan9118 {
     fn raise_levels(&mut self) {
         let free = self.tx_free();
         let (sent, received) = (self.tx_status_used(), self.rx.statuses());
+        let phy = self.phy.interrupts();
         let r = &mut self.registers;
         let level = |shift: u32| (r.fifo_int >> shift) & 0xFF;
         let conditions = [
@@ -835,6 +867,8 @@ impl Lan9118 {
         for (source, holds) in conditions {
             r.int_sts |= u32::from(holds) * source;
         }
+        // Read-only: it goes when the guest reads the PHY's sources, not when it writes a one.
+        r.int_sts = (r.int_sts & !interrupt::PHY) | (u32::from(phy) * interrupt::PHY);
         // A pin interrupt needs its enable, a pin that is not an LED output, and the level its
         // polarity bit selects. Every pin is low (D-BOARD-NIC-PIN-TIEOFFS).
         let (leds, polarity) = (r.gpio_cfg >> 28, r.gpio_cfg >> 24);
