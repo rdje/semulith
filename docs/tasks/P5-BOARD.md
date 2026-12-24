@@ -654,8 +654,15 @@ incompatible CPU/environment assumption remains**.
   hart's own events (`Netboard::run_observed`), so a crash is named by its first trap and its place. Rejected: a live terminal or network as input,
   which no run could repeat; and a device that switches the board off, which this board does not have (`P5-BOARD.15` brings one).
 
+- ID: `P5-BOARD.20` — **the second board's gate report and release decision**
+  Status: `proposed` (opened `2026-12-24` by `.15` slice j)
+  Goal: `virtboard-lab-v0` answers the five questions of the gate `BOARD` as the first board does: an accepted processor, a composition that holds, probes that pass,
+  the devices' declared checks linked to tests, and a release decision. Two reviewers who did not write the board read it against its sources before the decision, as in `.19`.
+  Needs first: the decision on version 3 of the processor, which the board pins. `scripts/board_gate.py` takes a board from its `board-gate.sexp`, so the manifest is the first step.
+  Acceptance: `generated/profiles/virtboard-lab-v0/BOARD-REPORT.md` reads each question from the tree, and refuses a board that calls itself accepted while one is open.
+
 - ID: `P5-BOARD.15` — **a board for archogen's first machine**
-  Status: `active` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; slices a to i done `2026-12-24`)
+  Status: `active` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; slices a to j done `2026-12-24`)
   Goal: a board that runs archogen's bare-metal spike, then its first generated OS: `rv64gc-lab-v0`, 128 MiB of RAM at `0x8000_0000`, a CLINT
   at `0x0200_0000`, a 16550-style UART at `0x1000_0000` and the test device at `0x0010_0000` (the facts and their source: `AG-OS.1`).
   Needs first: a processor contract version that admits a machine-timer source, since version 5 holds MTIP at zero. It belongs in the window
@@ -728,12 +735,17 @@ incompatible CPU/environment assumption remains**.
   Found by `loopback`, in the board: `Line` raised the terminal's lines after the reset, so the first read of MSR showed three changes that never happened. A test had masked those bits.
   Found by planting defects, in the probes: a processor that never wakes was called the timer's fault, which is why an access states its step; and the board's own refusal of a halfword at a
   reserved offset was not tried, since the timer block refuses one at `msip` by itself. Limit: no probe fetches an instruction or walks a page table through a device's region.
+  Slice j (`2026-12-24`, `SEMULITH-P5-0051`; evidence target/p5-board-15/j): **the board and its three devices are registered units**, each with a book, 24 answers in
+  `materials/category-needs.sexp` and its generated tables under MATERIALS-BILL. Until now those checks did not look at them: they read the registry, and the four were not in it.
+  Found while writing: the three device dossiers still said that no board composes them, a slice after one did; and the chapter on what a unit demands still called boards prospective.
+  Left in this leaf: archogen's program, once its session names the commit that sets the serial format.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.15` | `active` | archogen's machine: archogen's spike on the second board, once it sets the serial format; then slice j, the board's book and the registration of its four units |
+| 1 | `P5-BOARD.15` | `active` | archogen's machine: archogen's spike on the second board, once it sets the serial format |
+| 2 | `P5-BOARD.20` | `proposed` | the second board's gate report, once the processor's version 3 is decided |
 
 ## Decisions
 
@@ -945,6 +957,14 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.15` slice j (`2026-12-24`, `SEMULITH-P5-0051`):
+
+- [x] **ROOT CAUSE (the issue)** — `grep -c '^(unit ' materials/units.sexp` was 6 and `ls -d profiles/*/ | wc -l` 10: UNIT-BOOKS, MATERIALS-BILL and SCOPE-COVERAGE read the registry, so they judged neither the second board nor its devices.
+- [x] **FIX** — four books under `docs/models/`; four rows in `materials/units.sexp` and 96 in `materials/category-needs.sexp`; their generated tables in `doctrine/fact_ownership.tsv`.
+- [x] **ADDRESSED (verified)** — `scripts/check_unit_books.sh`: `10 book(s)`; `scripts/check_materials_bill.sh` and `scripts/check_scope_coverage.sh` judge ten units, `rc=0` each (`target/p5-board-15/j/pre.log`).
+- [x] **NO REGRESSION** — the 46 prechecks: `grep -v rc=0 target/p5-board-15/j/pre.log` names `citation_quotes` alone, which has no document corpus in a scratch folder and passes in the main tree. The first commit was refused by the gate's own `scripts/probe_matched_gpr_collector.py`: on a busy host a child that had been killed still finished a write. The test gives it two seconds to go now, and still fails when nothing is killed.
+- [x] **LOCKSTEP** — `README.md`, the catalogue of books, the chapter on what a unit demands, the P5 chapter, the four dossiers, live documents.
+
 `P5-BOARD.15` slice i (`2026-12-24`, `SEMULITH-P5-0050`):
 
 - [x] **ROOT CAUSE (the issue)** — `ls profiles/virtboard-lab-v0/probes` found no such directory, and `grep -c 'netboard::' crates/semulith-board/src/probe.rs` was 1: the judge could run the first board alone.
@@ -1140,6 +1160,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.15` slice j done (`SEMULITH-P5-0051`) — the second board and its three devices are registered units, each with a book; `.20` opened for its gate report.
 - `2026-12-24`: `.15` slice i done (`SEMULITH-P5-0050`) — the second board's five firmware probes; a judge for any board; one fault found in the board and repaired.
 - `2026-12-24`: `.15` slice h done (`SEMULITH-P5-0049`) — `semulith board run` shows the console as it comes; the probes become slice i, the book slice j.
 - `2026-12-24`: `.15` slice g done (`SEMULITH-P5-0048`) — `semulith board run` runs a program on the second board, and the program's own verdict is the exit code.

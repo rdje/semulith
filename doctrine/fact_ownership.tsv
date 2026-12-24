@@ -73,6 +73,8 @@ board-probes (netboard-lab-v0)	profiles/netboard-lab-v0/probes/	generated/profil
 platform-export (netboard-lab-v0)	profiles/netboard-lab-v0/board.sexp	generated/profiles/netboard-lab-v0/platform.sexp	PLATFORM-GEN
 platform-processor-facts (netboard-lab-v0)	profiles/rv64gc-lab-v0/profile.sexp	generated/profiles/netboard-lab-v0/platform.sexp	PLATFORM-GEN
 platform-environment-parameters (netboard-lab-v0)	profiles/rv64gc-lab-v0/contract-obligations.sexp	generated/profiles/netboard-lab-v0/platform.sexp	PLATFORM-GEN
+board-definition (virtboard-lab-v0)	profiles/virtboard-lab-v0/board.sexp	docs/models/virtboard-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
+internal-contracts (virtboard-lab-v0)	profiles/virtboard-lab-v0/	docs/models/virtboard-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 board-probes (virtboard-lab-v0)	profiles/virtboard-lab-v0/probes/	generated/profiles/virtboard-lab-v0/probes.rs	BOARD-GEN
 obligations (virtboard-lab-v0)	generated/profiles/virtboard-lab-v0/requirements.sexp	generated/profiles/virtboard-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 encodings (virtboard-lab-v0)	definitions/riscv/	generated/profiles/virtboard-lab-v0/encoding.sexp	BOARD-GEN
@@ -102,20 +104,23 @@ expected-results (lan9118-lab-v0)	profiles/lan9118-lab-v0/expectations/	-	-
 internal-contracts (lan9118-lab-v0)	profiles/lan9118-lab-v0/	docs/models/lan9118-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 configuration (tl16c550c-lab-v0)	profiles/tl16c550c-lab-v0/profile.sexp	-	-
 state (tl16c550c-lab-v0)	profiles/tl16c550c-lab-v0/state.sexp	profiles/tl16c550c-lab-v0/profile.sexp	PROFILE-CONSISTENCY
-pinned-sources (tl16c550c-lab-v0)	profiles/tl16c550c-lab-v0/sources.sexp	-	-
+pinned-sources (tl16c550c-lab-v0)	profiles/tl16c550c-lab-v0/sources.sexp	docs/models/tl16c550c-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
 requirements (tl16c550c-lab-v0)	profiles/tl16c550c-lab-v0/profile.sexp	profiles/tl16c550c-lab-v0/requirements.sexp	RECORD-SCHEMA
 obligations (tl16c550c-lab-v0)	profiles/tl16c550c-lab-v0/requirements.sexp	profiles/tl16c550c-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 expected-results (tl16c550c-lab-v0)	profiles/tl16c550c-lab-v0/expectations/	-	-
+internal-contracts (tl16c550c-lab-v0)	profiles/tl16c550c-lab-v0/	docs/models/tl16c550c-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 configuration (sifive-clint-lab-v0)	profiles/sifive-clint-lab-v0/profile.sexp	-	-
 state (sifive-clint-lab-v0)	profiles/sifive-clint-lab-v0/state.sexp	profiles/sifive-clint-lab-v0/profile.sexp	PROFILE-CONSISTENCY
-pinned-sources (sifive-clint-lab-v0)	profiles/sifive-clint-lab-v0/sources.sexp	-	-
+pinned-sources (sifive-clint-lab-v0)	profiles/sifive-clint-lab-v0/sources.sexp	docs/models/sifive-clint-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
 requirements (sifive-clint-lab-v0)	profiles/sifive-clint-lab-v0/profile.sexp	profiles/sifive-clint-lab-v0/requirements.sexp	RECORD-SCHEMA
 obligations (sifive-clint-lab-v0)	profiles/sifive-clint-lab-v0/requirements.sexp	profiles/sifive-clint-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 expected-results (sifive-clint-lab-v0)	profiles/sifive-clint-lab-v0/expectations/	-	-
+internal-contracts (sifive-clint-lab-v0)	profiles/sifive-clint-lab-v0/	docs/models/sifive-clint-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 configuration (sifive-test-lab-v0)	profiles/sifive-test-lab-v0/profile.sexp	-	-
 state (sifive-test-lab-v0)	profiles/sifive-test-lab-v0/state.sexp	profiles/sifive-test-lab-v0/profile.sexp	PROFILE-CONSISTENCY
-pinned-sources (sifive-test-lab-v0)	profiles/sifive-test-lab-v0/sources.sexp	-	-
+pinned-sources (sifive-test-lab-v0)	profiles/sifive-test-lab-v0/sources.sexp	docs/models/sifive-test-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
 requirements (sifive-test-lab-v0)	profiles/sifive-test-lab-v0/profile.sexp	profiles/sifive-test-lab-v0/requirements.sexp	RECORD-SCHEMA
 obligations (sifive-test-lab-v0)	profiles/sifive-test-lab-v0/requirements.sexp	profiles/sifive-test-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 expected-results (sifive-test-lab-v0)	profiles/sifive-test-lab-v0/expectations/	-	-
+internal-contracts (sifive-test-lab-v0)	profiles/sifive-test-lab-v0/	docs/models/sifive-test-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 book index (semulith-book)	docs/book/src/	docs/book/src/index.md	BOOK-INDEX

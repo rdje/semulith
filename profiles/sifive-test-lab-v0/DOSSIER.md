@@ -4,8 +4,9 @@ The fifth device unit: the **test finisher**, by which a program ends its own ru
 `0x0010_0000`, and [archogen](../../docs/ARCHOGEN_INTEGRATION.md)'s first machine is described from it. No real board has one. Opened by
 `P5-BOARD.15` (`2026-12-24`, [`docs/tasks/P5-BOARD.md`](../../docs/tasks/P5-BOARD.md)).
 
-> **Claim scope.** EXPERIMENTAL. This dossier is the device's contract, and its model is `crates/semulith-board/src/finisher.rs`. No board
-> composes it yet. The expected accesses were derived from the sources before the model existed.
+> **Claim scope.** EXPERIMENTAL. This dossier is the device's contract, and its model is `crates/semulith-board/src/finisher.rs`.
+> [`virtboard-lab-v0`](../virtboard-lab-v0/DOSSIER.md) composes it. The expected accesses were derived from the
+> sources before the model existed.
 
 ## The sources
 
@@ -31,7 +32,7 @@ board (contract `sifive-test-v0`, version 0).
 ## What the sources leave open
 
 Three records carry the mark `composition_disposition "required"`: the board that composes the device has to answer each with exactly one
-decision. Until a board does, the model makes the choice on the right.
+decision. `virtboard-lab-v0` has. The model alone makes the choice on the right.
 
 | Record | What is open | What the model does |
 | --- | --- | --- |
@@ -45,6 +46,8 @@ The model holds one request until the board acts on it, and counts the writes th
 ([`state.sexp`](state.sexp)). The device has no interrupt and no clock. Its address is the machine's.
 
 ## Status
+
+Its book is [`docs/models/sifive-test-lab-v0/`](../../docs/models/sifive-test-lab-v0/src/introduction.md).
 
 | Document | Holds |
 | --- | --- |

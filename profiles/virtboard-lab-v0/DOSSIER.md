@@ -111,4 +111,6 @@ ended as on the first board; 1 that it failed, crashed, ended with another statu
 | [`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md) | ACCEPTED, decided again at every commit by BOARD-VERDICT |
 | the board in Rust | `crates/semulith-board/src/virtboard.rs`, with 203 of the laboratory's 210 programs run on it unchanged |
 | `semulith board run --board virtboard-lab-v0` | runs any program for the board (`crates/semulith-cli/src/board.rs`) |
-| firmware probes, its book, its gate report | to come, `P5-BOARD.15` |
+| `probes/` | five firmware probes, run by `semulith board probe --board virtboard-lab-v0` |
+| its book | [`docs/models/virtboard-lab-v0/`](../../docs/models/virtboard-lab-v0/src/introduction.md) |
+| its gate report and a release decision | to come, `P5-BOARD.20` |

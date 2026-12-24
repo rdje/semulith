@@ -20,12 +20,21 @@ Registered units:
   bounded EXPERIMENTAL DSP subset, compared against its pinned reference; the unit
   that extended the abstraction beyond scalar CPUs (`P3-BREADTH`).
 - **`netboard-lab-v0`** (kind: board) — `docs/models/netboard-lab-v0/`.
-  `rv64gc-lab-v0` version 2 composed with the two devices below, pinning versions; timer
+  `rv64gc-lab-v0` composed with the first two devices below, pinning versions; timer
   devices and interrupt controllers are absent (`P5-BOARD`).
 - **`sifive-uart-lab-v0`** (kind: device) — `docs/models/sifive-uart-lab-v0/`.
   The board's serial console and first device dossier.
 - **`lan9118-lab-v0`** (kind: device) — `docs/models/lan9118-lab-v0/`. The wired
   NIC dossier, its three indexing levels and guest-readable time sources.
+- **`virtboard-lab-v0`** (kind: board) — `docs/models/virtboard-lab-v0/`. The second
+  board: `rv64gc-lab-v0` with the three devices below, a clock of its own, and a way for a
+  program to say that it has finished (`P5-BOARD.15`).
+- **`tl16c550c-lab-v0`** (kind: device) — `docs/models/tl16c550c-lab-v0/`. Its serial
+  port, the 16550 that most drivers expect.
+- **`sifive-clint-lab-v0`** (kind: device) — `docs/models/sifive-clint-lab-v0/`. Its
+  clock, with the timer interrupt and the software interrupt.
+- **`sifive-test-lab-v0`** (kind: device) — `docs/models/sifive-test-lab-v0/`. The device
+  by which a program ends its run, described from QEMU's source.
 
 The device/board books adapt the arc: devices have no instruction encodings or
 pinned CPU reference models. Their materials fragments state those limits.
@@ -43,7 +52,7 @@ python3 -m http.server --bind 127.0.0.1 --directory docs 8000
 Open `http://127.0.0.1:8000/book/book/`; a model starts at, for example,
 `http://127.0.0.1:8000/models/rv64gc-lab-v0/book/`. Stop the server with Ctrl-C.
 Cross-unit links require the shared `docs` root and built destinations.
-Each `book.toml` names its path under that root in `site-url`, so on a static host that answers an unknown path with a book's `404.html`, the page finds its assets. Serving the collection under a further prefix means changing those lines: `python3 -B scripts/serve_book_404.py docs` checks all seven, and UNIT-BOOKS holds each to its own path.
+Each `book.toml` names its path under that root in `site-url`, so on a static host that answers an unknown path with a book's `404.html`, the page finds its assets. Serving the collection under a further prefix means changing those lines: `python3 -B scripts/serve_book_404.py docs` checks every one, and UNIT-BOOKS holds each to its own path.
 Sibling rewrites preserve queries, fragments and sources.
 
 ```sh

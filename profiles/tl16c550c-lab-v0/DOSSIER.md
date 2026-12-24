@@ -5,7 +5,7 @@ The third device unit: Texas Instruments' **TL16C550C**, the serial port that bo
 for Linux. Opened by `P5-BOARD.15` (`2026-12-24`, [`docs/tasks/P5-BOARD.md`](../../docs/tasks/P5-BOARD.md)).
 
 > **Claim scope.** EXPERIMENTAL. This dossier is the device's contract, and its model is `crates/semulith-board/src/tl16c550c.rs`.
-> No board composes it yet, so no program has reached it. The expected register reads were derived from the data sheet before the
+> [`virtboard-lab-v0`](../virtboard-lab-v0/DOSSIER.md) composes it. The expected register reads were derived from the data sheet before the
 > model existed, and the model is held to them.
 
 ## The source
@@ -32,7 +32,7 @@ What a program trips over:
 ## What the data sheet leaves open
 
 Sixteen records carry the mark `composition_disposition "required"`: a model has to do something there, so the board that
-composes the part has to answer each with exactly one decision. Until a board does, the model makes the choice on the right.
+composes the part has to answer each with exactly one decision. `virtboard-lab-v0` has. The model alone makes the choice on the right.
 
 | Record | What is open | What the model does |
 | --- | --- | --- |
@@ -71,6 +71,8 @@ examination. Writing the model found one error here: the FIFO expectations had n
 part receives 5. The step now says so; no expected value changed.
 
 ## Status
+
+Its book is [`docs/models/tl16c550c-lab-v0/`](../../docs/models/tl16c550c-lab-v0/src/introduction.md).
 
 | Document | Holds |
 | --- | --- |

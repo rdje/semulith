@@ -427,6 +427,13 @@ class CollectorTests(unittest.TestCase):
         self.f.mode("descendant", heartbeat=str(heartbeat), child_pid=str(pidfile))
         try:
             self.run_capture()
+            # A signal has been sent when the run returns. On a busy host the child may still finish the write
+            # that it is in, so it has two seconds to go, of the four and more that it would live.
+            child, deadline = int(pidfile.read_text()), time.monotonic() + 2
+            with self.assertRaises(ProcessLookupError, msg="owned descendant still running"):
+                while time.monotonic() < deadline:
+                    os.kill(child, 0)
+                    time.sleep(0.005)
             first = heartbeat.read_bytes()
             time.sleep(0.12)
             self.assertEqual(

@@ -7,15 +7,13 @@
 > The catalogue owns the category definitions (cited below as C01–C24); nothing here
 > restates them. What this chapter adds is the *demand* and the *price*, measured on the
 > two processor units this project has actually built — `rv64i-lab-v0` (CPU) and
-> `dsp56300-lab-v0` (DSP) — and, for the board, derived honestly from the composition
-> work that is not yet measured. (Two *device* units — `sifive-uart-lab-v0` and
-> `lan9118-lab-v0` — are registered and fully dossiered since `2026-10-02`; their
-> per-category demand is the device dossiers' own, and the board `netboard-lab-v0` is
-> registered, specified, and composition-verdicted — ACCEPTED, `2026-10-02`.)
+> `dsp56300-lab-v0` (DSP) — and on the two boards that run programs, `netboard-lab-v0` and
+> `virtboard-lab-v0`. (The *device* units are registered and fully dossiered; their
+> per-category demand is the device dossiers' own.)
 >
 > **This is a live chapter.** It is re-derived, not just re-read: each unit the project
 > models measures its own demand list, and the chapter changes with what is measured — a
-> "prospective" section becomes measured (the board's, when P4–P7 land), a class that
+> "prospective" section becomes measured (the board's did, with `P5-BOARD`), a class that
 > was one row splits (as "the widths" had to split into widths *and their readout
 > semantics* when the DSP bit), a row that never bites merges away. The rule for
 > changing it is the rule it already lives by: every claim cites a measured instance,
@@ -161,11 +159,11 @@ worth more than a number.
 
 ---
 
-## Board — prospective (P4–P7; derived from the composition work, not yet measured)
-Everything above is measured. This section is not, and says so: it is what the project's
+## Board — measured on `netboard-lab-v0` and `virtboard-lab-v0`
 
-composition machinery already *demands*, which is the best available map of what a board
-will demand.
+This list was written before the first board existed, from what the composition machinery
+demands. Its first four demands are what the two boards had to answer before a program ran
+on them. The fifth has not come up yet: on both, nothing but the hart writes memory.
 
 **17. The composition itself** (C01, C19). Which units, merged into one definition —
 possible only because every source of truth is one format; two formats would be two merge
@@ -173,8 +171,8 @@ semantics and the union would be hoped, not decided. *Absence prevents*: the boa
 object — there is no "the board", only units in a pile.
 
 **18. The memory map and the device models** (C19). Addresses, device register semantics,
-reset state. *Absence prevents*: discharging the CPU's environment assumptions — the lab
-profile declares 8 assumptions and a composition must produce a named guarantee for each
+reset state. *Absence prevents*: discharging the CPU's environment assumptions —
+`rv64gc-lab-v0` declares ten, and a composition must produce a named guarantee for each
 or be refused. An unmapped address is a guessed device; a guessed device is an invented
 fact.
 
