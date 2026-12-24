@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Run a RISC-V assembly file on `netboard-lab-v0` (P5-BOARD.16).
+"""Run a RISC-V assembly file on `netboard-lab-v0` (P5-BOARD.16), or on `virtboard-lab-v0` (P5-BOARD.15).
 
-  python3 scripts/run_on_board.py hello.s [--serial-input TEXT] [--frames FILE] [--steps N] [--semulith BINARY]
+  python3 scripts/run_on_board.py hello.s [--board NAME] [--serial-input TEXT] [--frames FILE] [--steps N] [--semulith BINARY]
 
 The file is assembled with the project's assembler (`scripts/riscv_asm.py`, with `rv64gc-lab-v0`'s encoding) into
 `target/board-programs/<name>.elf`, and `semulith board run` runs it: the console text on standard output, what became of the
 run on standard error. A program starts at 0x8000_0000, in machine mode, with every register zero, and ends by jumping to
-itself. `--semulith` names a built `semulith`; without it Cargo builds and runs the release one. Operands are written as in `profiles/netboard-lab-v0/probes/`: `lw x6, x5, 0x18` and `sw x6, 0x18, x5`.
+itself, or on the second board by a store to its test device. `--semulith` names a built `semulith`; without it Cargo builds and runs the release one. Operands are written as in `profiles/netboard-lab-v0/probes/`: `lw x6, x5, 0x18` and `sw x6, 0x18, x5`.
 
 An ELF file from any other tool needs no step in between: `cargo run --release -p semulith-cli -- board run program.elf`.
 """

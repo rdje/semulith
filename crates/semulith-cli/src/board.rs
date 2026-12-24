@@ -1,21 +1,28 @@
-//! `semulith board` — run a program on `netboard-lab-v0`, or the board's own firmware probes
+//! `semulith board` — run a program on one of the boards, or the first board's own firmware probes
 //! (`P5-BOARD.16`).
 //!
 //! `semulith board run <elf>` places the program in RAM, starts the processor at its entry, and
-//! runs until the program ends, crashes, or has spent its step budget. The board has no way to
-//! switch off, so a program ends when nothing more can happen: it jumps to itself, or waits, and
-//! no interrupt can come. It has crashed when a trap leads to a handler whose first instruction
-//! traps to itself for ever, as when no handler was ever set. The program's console text goes to standard
-//! output and nothing else does, so it can be redirected; what became of the run goes to standard
-//! error. Exit codes: 0 the program ended; 1 it did not; 2 usage, or a file that cannot be used.
+//! runs until the program ends, crashes, or has spent its step budget. `--board` names the board:
+//! `netboard-lab-v0` when nothing is said, or `virtboard-lab-v0`, on which a program can say that it
+//! has finished or failed (`P5-BOARD.15`). On both, a program ends when nothing more can happen: it
+//! jumps to itself, or waits, and no interrupt can come. It has crashed when a trap leads to a
+//! handler whose first instruction traps to itself for ever, as when no handler was ever set. The
+//! program's console text goes to standard output and nothing else does, so it can be redirected;
+//! what became of the run goes to standard error. Exit codes: 0 the program ended, and did not say
+//! that it failed; 1 otherwise; 2 usage, or a file that cannot be used.
 //!
 //! `semulith board probe` runs each firmware probe and prints what it found. Exit codes: 0 all
 //! passed; 1 otherwise.
 use crate::usage;
-use semulith_board::netboard::{map, Netboard, Stop};
+use semulith_board::finisher::Ask;
+use semulith_board::netboard::{self, Netboard, Region};
+use semulith_board::virtboard::{self, Virtboard};
 use semulith_board::{lan9118, probe};
-use semulith_core::exec_rv64gc::HartEvent;
+use semulith_core::env::Environment;
+use semulith_core::exec_rv64gc::{self, HartEvent, StepRv64gc};
+use semulith_core::inputs::Inputs;
 use semulith_core::interrupts;
+use semulith_core::outcome::ModelError;
 use semulith_core::privilege::PrivilegedHart;
 use semulith_core::state_rv64gc::{ArchitecturalState, CSR_MCYCLE, CSR_MINSTRET, CSR_STIMECMP};
 use semulith_verify::elf;
@@ -24,13 +31,18 @@ use std::io::Write;
 use std::process::ExitCode;
 
 const DEFAULT_STEPS: u64 = 100_000_000;
+const NETBOARD: &str = "netboard-lab-v0";
+const VIRTBOARD: &str = "virtboard-lab-v0";
 /// The processor has the C extension, so an instruction starts at any even address.
 const IALIGN_BITS: u64 = 16;
 
 pub fn command(args: &[String]) -> ExitCode {
     match args.split_first() {
         Some((action, rest)) if action == "run" => match Request::read(rest) {
-            Ok(request) => run(&request),
+            Ok(request) if request.board == VIRTBOARD => {
+                run(&request, |serial, _| Virtboard::new(serial))
+            }
+            Ok(request) => run(&request, Netboard::new),
             Err(why) => usage(&format!("board run: {why}")),
         },
         Some((action, [])) if action == "probe" => probes(),
@@ -40,6 +52,7 @@ pub fn command(args: &[String]) -> ExitCode {
 }
 
 struct Request {
+    board: String,
     program: String,
     steps: u64,
     serial_input: String,
@@ -50,6 +63,7 @@ impl Request {
     fn read(args: &[String]) -> Result<Self, String> {
         let mut program = None;
         let mut request = Self {
+            board: NETBOARD.to_owned(),
             program: String::new(),
             steps: DEFAULT_STEPS,
             serial_input: String::new(),
@@ -58,6 +72,11 @@ impl Request {
         for arg in args {
             if let Some(steps) = arg.strip_prefix("--steps=") {
                 request.steps = steps.parse().map_err(|_| "--steps wants an integer")?;
+            } else if let Some(name) = arg.strip_prefix("--board=") {
+                if ![NETBOARD, VIRTBOARD].contains(&name) {
+                    return Err(format!("no board {name}: {NETBOARD} or {VIRTBOARD}"));
+                }
+                request.board = name.to_owned();
             } else if let Some(text) = arg.strip_prefix("--serial-input=") {
                 request.serial_input = text.to_owned();
             } else if let Some(path) = arg.strip_prefix("--frames=") {
@@ -67,6 +86,9 @@ impl Request {
             } else if program.replace(arg.clone()).is_some() {
                 return Err("more than one program".to_owned());
             }
+        }
+        if request.board == VIRTBOARD && request.frames.is_some() {
+            return Err(format!("--frames: {VIRTBOARD} has no network chip"));
         }
         request.program = program.ok_or("a program is required, as an ELF file")?;
         Ok(request)
@@ -126,29 +148,174 @@ impl std::fmt::Display for Trap {
     }
 }
 
-/// Whether time alone can still bring `hart` an interrupt. Only its own timer can turn up without
-/// an instruction on this board, which drives no level
-/// (`OB-GC-ENV-INTERRUPT-SOURCES-V6`), so the processor's own rules are asked as if
-/// the timer had expired. A waiting processor wakes for any enabled interrupt, whether or not it
-/// would be taken.
-fn may_be_interrupted(hart: &mut ArchitecturalState) -> bool {
-    let due = hart.csr_raw(CSR_STIMECMP);
-    hart.csr_write_raw(CSR_STIMECMP, 0);
-    let may = if hart.hart_state().is_waiting() {
+/// What came of one step.
+enum Step {
+    /// The program goes on.
+    Went,
+    /// It asked the machine to end the run.
+    Asked(Ask),
+    /// The model failed, or its contract did.
+    Failed(ModelError),
+}
+
+/// What this command needs of a board.
+trait Machine: Environment {
+    const RAM: Region;
+    /// Place `part` in RAM, or say that it does not fit.
+    fn place(&mut self, addr: u64, part: &[u8]) -> bool;
+    /// One step of `hart`, with its events in `seen`.
+    fn step(&mut self, hart: &mut ArchitecturalState, seen: &mut Vec<HartEvent>) -> Step;
+    /// Whether time alone can still bring `hart` an interrupt. The processor's own rules are asked,
+    /// as if every timer the hart hears had expired.
+    fn may_be_interrupted(&self, hart: &mut ArchitecturalState) -> bool;
+    /// The run is over: the program's console text.
+    fn console(&mut self) -> &[u8];
+    /// The run is over: what else there is to say about it, a line each.
+    fn remarks(&mut self) -> Vec<String>;
+}
+
+/// What the interrupt rules say of `hart` as it is. A waiting processor wakes for any enabled
+/// interrupt, whether or not it would be taken.
+fn interrupted(hart: &mut ArchitecturalState) -> bool {
+    if hart.hart_state().is_waiting() {
         interrupts::wake_pending(hart)
     } else {
         interrupts::pending(hart).is_some()
-    };
+    }
+}
+
+/// [`interrupted`], with the supervisor's timer expired.
+fn supervisor_timer_expired(hart: &mut ArchitecturalState) -> bool {
+    let due = hart.csr_raw(CSR_STIMECMP);
+    hart.csr_write_raw(CSR_STIMECMP, 0);
+    let may = interrupted(hart);
     hart.csr_write_raw(CSR_STIMECMP, due);
     may
 }
 
+impl Machine for Netboard {
+    const RAM: Region = netboard::map::RAM0;
+
+    fn place(&mut self, addr: u64, part: &[u8]) -> bool {
+        self.load_image(addr, part).is_ok()
+    }
+
+    fn step(&mut self, hart: &mut ArchitecturalState, seen: &mut Vec<HartEvent>) -> Step {
+        match self.run_observed(hart, 1, seen) {
+            netboard::Stop::Steps => Step::Went,
+            netboard::Stop::Failed(error) => Step::Failed(error),
+        }
+    }
+
+    /// This board drives no level (`OB-GC-ENV-INTERRUPT-SOURCES-V6`), so the processor's own timer
+    /// is the only one.
+    fn may_be_interrupted(&self, hart: &mut ArchitecturalState) -> bool {
+        supervisor_timer_expired(hart)
+    }
+
+    fn console(&mut self) -> &[u8] {
+        Netboard::console(self)
+    }
+
+    fn remarks(&mut self) -> Vec<String> {
+        let mut said = Vec::new();
+        for (number, frame) in (1..).zip(self.network()) {
+            let digits: String = frame.iter().map(|byte| format!("{byte:02x}")).collect();
+            let bytes = frame.len();
+            said.push(format!("frame {number} sent, {bytes} bytes: {digits}"));
+        }
+        let frames = self.eth0().unread_frames();
+        if frames > 0 {
+            said.push(format!("recorded frames that never arrived: {frames}"));
+        }
+        let (unsent, unread) = self.uart0().left_over();
+        if unsent > 0 {
+            said.push(format!(
+                "characters never sent, with the transmitter off: {unsent}"
+            ));
+        }
+        if unread > 0 {
+            said.push(never_read(unread));
+        }
+        let (serial, network) = (self.uart0().notes(), self.eth0().notes());
+        if serial != Default::default() {
+            said.push(format!("the serial port noted {serial:?}"));
+        }
+        if network != Default::default() {
+            said.push(format!("the network chip noted {network:?}"));
+        }
+        said
+    }
+}
+
+fn never_read(characters: usize) -> String {
+    format!("characters of the serial input never read: {characters}")
+}
+
+impl Machine for Virtboard {
+    const RAM: Region = virtboard::map::RAM0;
+
+    fn place(&mut self, addr: u64, part: &[u8]) -> bool {
+        self.load_image(addr, part).is_ok()
+    }
+
+    fn step(&mut self, hart: &mut ArchitecturalState, seen: &mut Vec<HartEvent>) -> Step {
+        match self.run_observed(hart, 1, seen) {
+            virtboard::Stop::Steps => Step::Went,
+            virtboard::Stop::Asked(ask) => Step::Asked(ask),
+            virtboard::Stop::Failed(error) => Step::Failed(error),
+        }
+    }
+
+    /// `mtime` can reach any `mtimecmp`, and any `stimecmp`, by itself. Only the program can raise
+    /// the software interrupt.
+    fn may_be_interrupted(&self, hart: &mut ArchitecturalState) -> bool {
+        // The board drives the levels again at its next step.
+        hart.drive(Inputs {
+            machine_software: self.clint0().software_pending(0),
+            machine_timer: true,
+            time: Some(self.clint0().mtime()),
+            ..Inputs::default()
+        });
+        supervisor_timer_expired(hart)
+    }
+
+    fn console(&mut self) -> &[u8] {
+        Virtboard::console(self)
+    }
+
+    fn remarks(&mut self) -> Vec<String> {
+        let mut said = Vec::new();
+        let (unread, notes) = (self.uart0().unread(), self.uart0().notes());
+        if unread > 0 {
+            said.push(format!(
+                "characters of the serial input that never arrived: {unread}"
+            ));
+        }
+        if notes != Default::default() {
+            said.push(format!("the serial port noted {notes:?}"));
+        }
+        for (count, what) in [
+            (
+                self.clint0().off_map(),
+                "the timer block's reserved offsets",
+            ),
+            (self.test0().ignored(), "the test device that mean nothing"),
+        ] {
+            if count > 0 {
+                said.push(format!("accesses to {what}: {count}"));
+            }
+        }
+        said
+    }
+}
+
 /// Whether `hart`, which has just stayed where it was, stays there for ever. A jump to itself may
 /// have written the register it jumps through, so it is tried once more. The second jump writes
-/// the same value again, so the pc and the two counters are all there is to put back, and a jump
-/// reaches no device.
-fn stays_for_ever(board: &mut Netboard, hart: &mut ArchitecturalState) -> bool {
-    if may_be_interrupted(hart) {
+/// the same value again, so the pc and the two counters are all there is to put back. It reaches no
+/// device, and the board's clock stands still for it.
+fn stays_for_ever(board: &mut impl Machine, hart: &mut ArchitecturalState) -> bool {
+    if board.may_be_interrupted(hart) {
         return false;
     }
     if hart.hart_state().is_waiting() {
@@ -156,7 +323,7 @@ fn stays_for_ever(board: &mut Netboard, hart: &mut ArchitecturalState) -> bool {
     }
     let pc = hart.pc();
     let counters = [CSR_MCYCLE, CSR_MINSTRET].map(|counter| (counter, hart.csr_raw(counter)));
-    let stayed = matches!(board.run(hart, 1), Stop::Steps) && hart.pc() == pc;
+    let stayed = matches!(exec_rv64gc::step(hart, board), StepRv64gc::Executed) && hart.pc() == pc;
     hart.set_pc(pc);
     for (counter, value) in counters {
         hart.csr_write_raw(counter, value);
@@ -164,10 +331,26 @@ fn stays_for_ever(board: &mut Netboard, hart: &mut ArchitecturalState) -> bool {
     stayed
 }
 
+/// What a request to the test device says of the program that made it.
+fn asked(ask: Ask, step: u64) -> Result<String, String> {
+    match ask {
+        Ask::Pass(0) => Ok(format!("passed, as the program says, after {step} steps")),
+        Ask::Pass(code) => Err(format!(
+            "ended by the program with status {code}, after {step} steps"
+        )),
+        Ask::Fail(code) => Err(format!(
+            "failed, as the program says, with code {code}, after {step} steps"
+        )),
+        Ask::Reset => Err(format!(
+            "stopped after {step} steps: the program asks for a reset, and this command gives none"
+        )),
+    }
+}
+
 /// Run `hart` until its program ends, crashes, or has taken `budget` steps: how it ended, or why
 /// it did not.
 fn until_it_ends(
-    board: &mut Netboard,
+    board: &mut impl Machine,
     hart: &mut ArchitecturalState,
     budget: u64,
 ) -> Result<String, String> {
@@ -177,9 +360,10 @@ fn until_it_ends(
     let mut chain: Option<Trap> = None;
     for step in 1..=budget {
         let from_pc = hart.pc();
-        match board.run_observed(hart, 1, &mut events) {
-            Stop::Steps => {}
-            Stop::Failed(error) => return Err(format!("the model failed: {error:?}")),
+        match board.step(hart, &mut events) {
+            Step::Went => {}
+            Step::Asked(ask) => return asked(ask, step),
+            Step::Failed(error) => return Err(format!("the model failed: {error:?}")),
         }
         let quiet = events.is_empty();
         let before = chain.take();
@@ -206,7 +390,7 @@ fn until_it_ends(
             // its mode it leads there again and changes nothing that matters, so the next will be
             // the same. After a first one that instruction may yet succeed: a trap changes the
             // mode that `mstatus.MPRV` selects.
-            if before.is_some() && from == to && !may_be_interrupted(hart) {
+            if before.is_some() && from == to && !board.may_be_interrupted(hart) {
                 return Err(format!(
                     "crashed after {step} steps: {first}, and no handler runs at {handler:#x}"
                 ));
@@ -222,20 +406,20 @@ fn until_it_ends(
 }
 
 /// Place what `image` loads in the board's RAM.
-fn load(board: &mut Netboard, image: &elf::Image, bytes: &[u8]) -> Result<(), String> {
+fn load<M: Machine>(board: &mut M, image: &elf::Image, bytes: &[u8]) -> Result<(), String> {
     let mut placed: Vec<std::ops::Range<u64>> = Vec::new();
     // An empty segment has no bytes to lie anywhere.
     for segment in image.segments.iter().filter(|segment| segment.memsz > 0) {
         let part = &bytes[segment.offset..segment.offset + segment.filesz];
         // RAM reads zero where the file has nothing, so only the end of the segment matters.
-        let fits = map::RAM0.offset(segment.paddr, segment.memsz).is_some();
-        if !fits || board.load_image(segment.paddr, part).is_err() {
+        let fits = M::RAM.offset(segment.paddr, segment.memsz).is_some();
+        if !fits || !board.place(segment.paddr, part) {
             return Err(format!(
                 "{} bytes at {:#x} lie outside RAM, {:#x} to {:#x}",
                 segment.memsz,
                 segment.paddr,
-                map::RAM0.base,
-                map::RAM0.base + map::RAM0.size
+                M::RAM.base,
+                M::RAM.base + M::RAM.size
             ));
         }
         let range = segment.paddr..segment.paddr + segment.memsz;
@@ -254,7 +438,8 @@ fn load(board: &mut Netboard, image: &elf::Image, bytes: &[u8]) -> Result<(), St
     Ok(())
 }
 
-fn run(request: &Request) -> ExitCode {
+/// Run the program on the board that `new` makes, given what its wires will bring.
+fn run<M: Machine>(request: &Request, new: impl FnOnce(&[u8], &[Vec<u8>]) -> M) -> ExitCode {
     let refused = |what: &str, why: &dyn std::fmt::Display| {
         eprintln!("board run: {what}: {why}");
         ExitCode::from(2)
@@ -277,7 +462,7 @@ fn run(request: &Request) -> ExitCode {
         Ok(image) => image,
         Err(why) => return refused(&request.program, &why),
     };
-    let mut board = Netboard::new(request.serial_input.as_bytes(), &recorded);
+    let mut board = new(request.serial_input.as_bytes(), &recorded);
     if let Err(why) = load(&mut board, &image, &bytes) {
         return refused(&request.program, &why);
     }
@@ -297,7 +482,7 @@ fn run(request: &Request) -> ExitCode {
 
 /// What became of the run, on standard error.
 fn report(
-    board: &mut Netboard,
+    board: &mut impl Machine,
     hart: &ArchitecturalState,
     end: &Result<String, String>,
 ) -> ExitCode {
@@ -307,29 +492,8 @@ fn report(
         hart.pc(),
         hart.read_x(10)
     );
-    for (number, frame) in (1..).zip(board.network()) {
-        let digits: String = frame.iter().map(|byte| format!("{byte:02x}")).collect();
-        eprintln!("frame {number} sent, {} bytes: {digits}", frame.len());
-    }
-    if board.eth0().unread_frames() > 0 {
-        eprintln!(
-            "recorded frames that never arrived: {}",
-            board.eth0().unread_frames()
-        );
-    }
-    let (unsent, unread) = board.uart0().left_over();
-    if unsent > 0 {
-        eprintln!("characters never sent, with the transmitter off: {unsent}");
-    }
-    if unread > 0 {
-        eprintln!("characters of the serial input never read: {unread}");
-    }
-    let (serial, network) = (board.uart0().notes(), board.eth0().notes());
-    if serial != Default::default() {
-        eprintln!("the serial port noted {serial:?}");
-    }
-    if network != Default::default() {
-        eprintln!("the network chip noted {network:?}");
+    for line in board.remarks() {
+        eprintln!("{line}");
     }
     ExitCode::from(u8::from(end.is_err()))
 }

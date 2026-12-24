@@ -42,6 +42,7 @@ register zero: there is no boot loader and no operating system on this board.
 
 | Option | Meaning |
 | --- | --- |
+| `--board NAME` | `netboard-lab-v0`, this board, unless it is given; `virtboard-lab-v0` is the second one |
 | `--serial-input TEXT` | what arrives on the serial port |
 | `--frames FILE` | the network frames that arrive, one a line in hexadecimal, from the destination address to the end of the data; the wire fills a short one and adds its check sequence; `#` starts a comment |
 | `--steps N` | the step budget, 100,000,000 unless it is given |

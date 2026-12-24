@@ -6,7 +6,7 @@ can be interrupted by a timer, and the first on which a program can say that it 
 of QEMU's RISC-V `virt` machine, from which that target is described.
 
 > **Claim scope.** EXPERIMENTAL. The board is defined, judged against the processor's contract, and runs programs from Rust
-> (`crates/semulith-board/src/virtboard.rs`). `P5-BOARD.15` gives it a command next. It is not QEMU's machine: it has
+> (`crates/semulith-board/src/virtboard.rs`). `semulith board run` runs a file on it. It is not QEMU's machine: it has
 > none of that machine's other devices, and where the two differ the table below says so.
 
 ## The canonical definition
@@ -45,6 +45,53 @@ after that store (`D-VIRT-END`). A program that never does ends as on the first 
 step budget. A request for a reset (`0x7777`) ends the run too. The board has a cold reset only, so whoever runs it starts it again
 (`D-VIRT-RESET`).
 
+## Running a program
+
+```text
+# tick.s — print a dot each millisecond, three times, then say that the program passed.
+      jal   x1, start             # x1: the interrupt handler, the next instruction
+      ld    x9, x6, 0             # the time it was due
+      add   x9, x9, x7            # is due again one millisecond later
+      sd    x9, 0, x6
+      mret
+start: csrrw x0, mtvec, x1
+      lui   x5, 0x10000           # the serial port
+      addi  x8, x0, 0x83
+      sb    x8, 3, x5             # LCR: 8 data bits, and the divisor next
+      addi  x8, x0, 2
+      sb    x8, 0, x5             # the divisor: 115,200 baud
+      sb    x0, 1, x5
+      addi  x8, x0, 3
+      sb    x8, 3, x5             # LCR: 8 data bits
+      lui   x6, 0x2004            # mtimecmp
+      lui   x7, 0x2
+      addi  x7, x7, 1808          # 10,000 ticks, 1 ms
+      sd    x7, 0, x6
+      addi  x8, x0, 128
+      csrrs x0, mie, x8           # the timer interrupt
+      csrrsi x0, mstatus, 8
+      addi  x10, x0, 3
+      addi  x11, x0, 46           # "."
+next: wfi
+      sb    x11, 0, x5
+      addi  x10, x10, -1
+      bne   x10, x0, next
+      lui   x12, 0x100            # the test device
+      lui   x13, 0x5
+      addi  x13, x13, 0x555
+      sw    x13, 0, x12           # passed
+```
+
+```text
+$ python3 scripts/run_on_board.py tick.s --board virtboard-lab-v0
+...
+board run: passed, as the program says, after 30012 steps; pc = 0x8000007c, x10 = 0x0
+```
+
+An ELF file from any other tool runs the same way: `cargo run --release -p semulith-cli -- board run program.elf --board virtboard-lab-v0`. It must be
+linked to run in RAM, from `0x8000_0000`, and starts in machine mode with every register zero. Exit code 0 means that the program passed, or that it
+ended as on the first board; 1 that it failed, crashed, ended with another status or ran out of steps; 2 a file or a command that cannot be used.
+
 ## Where it differs from QEMU's machine
 
 | Point | Here | QEMU `virt`, commit `9c88811b` |
@@ -63,4 +110,5 @@ step budget. A request for a reset (`0x7777`) ends the run too. The board has a 
 | `board.sexp` | the definition: ten assumptions of the processor claimed, 25 open points of the devices answered |
 | [`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md) | ACCEPTED, decided again at every commit by BOARD-VERDICT |
 | the board in Rust | `crates/semulith-board/src/virtboard.rs`, with 203 of the laboratory's 210 programs run on it unchanged |
-| the command, firmware probes, its book, its gate report | to come, `P5-BOARD.15` |
+| `semulith board run --board virtboard-lab-v0` | runs any program for the board (`crates/semulith-cli/src/board.rs`) |
+| firmware probes, its book, its gate report | to come, `P5-BOARD.15` |

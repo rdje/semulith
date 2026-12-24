@@ -36,9 +36,9 @@
 //!   run stopped on a trap or the step budget (a target observation, not an
 //!   error); 1 — the model reported a model error or an undefined case; 2 —
 //!   usage, unreadable inputs, or an ELF the loader refuses.
-//! - `semulith board run <elf> [--steps N] [--serial-input TEXT] [--frames FILE]` and
-//!   `semulith board probe` — run a program on `netboard-lab-v0`, or its firmware probes
-//!   (`P5-BOARD.16`; the module `board` has the details).
+//! - `semulith board run <elf> [--board NAME] [--steps N] [--serial-input TEXT] [--frames FILE]`
+//!   and `semulith board probe` — run a program on `netboard-lab-v0` or `virtboard-lab-v0`, or the
+//!   first one's firmware probes (`P5-BOARD.16`, `P5-BOARD.15`; the module `board` has the details).
 //! - `semulith demo [--guest NAME] [--mutate NAME] [--json]` — run a tracked guest
 //!   under the real or a mutated model (`LAB-BENCH.1`) and print the full
 //!   observation trace with the judgement: the pinned expectation verdict, and —
@@ -203,7 +203,7 @@ use semulith_verify::snapshot::Snapshot;
 const USAGE: &str = "semulith — the laboratory control surface\n\
                      usage: semulith check-examples [--root DIR]\n\
                      \x20       semulith run <elf> [--profile NAME] [--steps N] [--base ADDR] [--size BYTES] [--trace-stores] [--trace-walks] [--events FILE]\n\
-                     \x20       semulith board run <elf> [--steps N] [--serial-input TEXT] [--frames FILE] · semulith board probe\n\
+                     \x20       semulith board run <elf> [--board NAME] [--steps N] [--serial-input TEXT] [--frames FILE] · semulith board probe\n\
                      \x20       semulith events summary <file.jsonl> · semulith events chrome-trace <file.jsonl>\n\
 \x20       semulith demo [--profile NAME] [--guest NAME] [--mutate NAME] [--json]\n\
                      \x20       semulith bundle --guest NAME [--mutate NAME] [--profile NAME]\n\
@@ -222,6 +222,7 @@ const USAGE: &str = "semulith — the laboratory control surface\n\
 const VALUE_OPTIONS: &[&str] = &[
     "--at",
     "--base",
+    "--board",
     "--evaluations",
     "--events",
     "--frames",

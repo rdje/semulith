@@ -1,5 +1,5 @@
-//! `semulith board` from the outside (`P5-BOARD.16`): the firmware probes' own programs, run as
-//! any user's file would be.
+//! `semulith board` from the outside (`P5-BOARD.16`, `P5-BOARD.15`): programs run as any user's file
+//! would be, the firmware probes' own among them.
 use semulith_board::probe::{netboard_lab_v0::PROBES, Probe};
 use std::path::PathBuf;
 use std::process::{Command, Output};
@@ -588,5 +588,197 @@ fn the_probes_pass_and_say_so() {
     assert!(
         lines.iter().all(|line| line.contains(": passed, ")),
         "{out}"
+    );
+}
+
+// ---- `virtboard-lab-v0`, the board with a clock
+
+/// `semulith board run` on `code` on the second board, with `more` options.
+fn second(name: &str, code: &[u32], more: &[&str]) -> (i32, String, String) {
+    let program = words(name, code);
+    let mut args = vec!["board", "run", program.to_str().unwrap()];
+    args.extend(["--board", "virtboard-lab-v0"]);
+    args.extend(more);
+    semulith(&args)
+}
+
+/// A program tells the test device how it ended, and nothing after that store is executed.
+#[test]
+fn a_program_says_how_it_ended() {
+    for (request, code, said) in [
+        (0x5555, 0, "passed, as the program says, after 4 steps"),
+        (
+            0x0007_5555,
+            1,
+            "ended by the program with status 7, after 4",
+        ),
+        (
+            0x3333,
+            1,
+            "failed, as the program says, with code 0, after 4",
+        ),
+        (
+            0x0002_3333,
+            1,
+            "failed, as the program says, with code 2, after",
+        ),
+        (
+            0x7777,
+            1,
+            "stopped after 4 steps: the program asks for a reset",
+        ),
+        // Another status is no request. The word after the store is no instruction, and no handler runs.
+        (
+            0x8000,
+            1,
+            "crashed after 6 steps: illegal instruction at 0x80000010",
+        ),
+    ] {
+        let program = [
+            0x0010_03b7, // lui x7, 0x100: the test device
+            0x0000_0717, // auipc x14, 0
+            0x00c7_2703, // lw x14, 12(x14): the request
+            0x00e3_a023, // sw x14, 0(x7)
+            request,
+        ];
+        let (exit, out, err) = second("says.elf", &program, &["--steps=100"]);
+        assert_eq!((exit, out.as_str()), (code, ""), "{err}");
+        assert!(err.starts_with(&format!("board run: {said}")), "{err}");
+        let ignored = "accesses to the test device that mean nothing: 1";
+        assert_eq!(err.contains(ignored), request == 0x8000, "{err}");
+    }
+}
+
+const TALK: [u32; 14] = [
+    0x1000_0337, // lui x6, 0x10000: the serial port
+    0x0030_0413, // addi x8, x0, 3
+    0x0083_01a3, // sb x8, 3, x6: LCR: 8 data bits
+    0x0053_4483, // lbu x9, x6, 5: LSR
+    0x0014_f493, // andi x9, x9, 1: DR
+    0xfe04_8ce3, // beq x9, x0, -8: while nothing has come
+    0x0003_4403, // lbu x8, x6, 0: RBR
+    0x0083_0023, // sb x8, 0, x6: THR
+    0x0210_0393, // addi x7, x0, 33: "!"
+    0xfe74_14e3, // bne x8, x7, -24: the last character there is
+    0x0010_03b7, // lui x7, 0x100
+    0x0000_5737, // lui x14, 5
+    0x5557_0713, // addi x14, x14, 1365
+    0x00e3_a023, // sw x14, 0, x7: 0x5555: passed
+];
+
+const WAIT: [u32; 8] = [
+    0x0200_42b7, // lui x5, 0x2004: mtimecmp
+    0x0c80_0313, // addi x6, x0, 200
+    0x0062_b023, // sd x6, 0, x5
+    0x0800_0313, // addi x6, x0, 128
+    0x3043_2073, // csrrs x0, mie, x6: MTIE
+    0x0000_0013, // addi x0, x0, 0: room for MIE
+    0x1050_0073, // wfi
+    0x0000_006f, // jal x0, 0
+];
+
+const CLOCK: [u32; 6] = [
+    0x0000_0097, // auipc x1, 0
+    0x0080_8093, // addi x1, x1, 8: the next instruction
+    0x0000_80e7, // jalr x1, x1, 0: to itself once, and on
+    0x0200_c4b7, // lui x9, 0x200c
+    0xff84_b503, // ld x10, x9, -8: mtime
+    0x0000_006f, // jal x0, 0
+];
+
+/// The console text is all of standard output, and what the program left unread is said.
+#[test]
+fn the_second_board_talks_over_its_serial_port() {
+    let input = ["--serial-input", "how are you? fine!", ENOUGH];
+    let (code, out, err) = second("talk.elf", &TALK, &input);
+    assert_eq!((code, out.as_str()), (0, "how are you? fine!"), "{err}");
+    assert!(!err.contains("never arrived"), "{err}");
+    let input = ["--serial-input", "one! two", ENOUGH];
+    let (code, out, err) = second("talk.elf", &TALK, &input);
+    assert_eq!((code, out.as_str()), (0, "one!"), "{err}");
+    let left = "characters of the serial input that never arrived: 4";
+    assert!(err.contains(left), "{err}");
+}
+
+/// While the board's timer can still wake a program or interrupt it, the run has not ended.
+#[test]
+fn a_program_that_waits_for_the_timer_has_not_ended() {
+    const NOP: u32 = 0x0000_0013;
+    let with = |changes: &[(usize, u32)]| {
+        let mut code = WAIT.to_vec();
+        for &(at, word) in changes {
+            code[at] = word;
+        }
+        code
+    };
+    let (enable, room, wfi) = (4, 5, 6);
+    let interrupts_on = (room, 0x3004_6073); // csrsi mstatus, 8
+    for (name, code, steps, exit, said) in [
+        ("asleep", with(&[]), "50", 1, "still running after 50 steps"),
+        // It wakes at 200 and jumps to itself, with interrupts off.
+        ("awake", with(&[]), "300", 0, "ended after 20"),
+        ("deaf", with(&[(enable, NOP)]), "50", 0, "ended after 8"),
+        // MSIE alone: only the program itself could raise that interrupt.
+        (
+            "uncalled",
+            with(&[(3, 0x0080_0313)]),
+            "50",
+            0,
+            "ended after 8",
+        ),
+        ("busy", with(&[(wfi, NOP)]), "50", 0, "ended after 8"),
+        (
+            "interruptible",
+            with(&[interrupts_on, (wfi, NOP)]),
+            "50",
+            1,
+            "still running after 50 steps",
+        ),
+        // The interrupt is taken, and no handler was set.
+        (
+            "interrupted",
+            with(&[interrupts_on, (wfi, NOP)]),
+            "300",
+            1,
+            "crashed after 20",
+        ),
+    ] {
+        let (code, _, err) = second(&format!("{name}.elf"), &code, &["--steps", steps]);
+        assert_eq!(code, exit, "{name}: {err}");
+        assert!(err.contains(said), "{name}: {err}");
+    }
+}
+
+/// Looking twice at a jump to itself costs the program no time.
+#[test]
+fn the_second_look_moves_no_clock() {
+    let (code, _, err) = second("clock.elf", &CLOCK, &["--steps=100"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(err.contains("ended after 7 steps"), "{err}");
+    assert!(err.contains("x10 = 0x5"), "{err}");
+}
+
+/// The second board has 128 MiB where the first has 2 GiB, and no network chip.
+#[test]
+fn a_board_is_what_its_definition_says() {
+    let high = elf("high.elf", 0x8800_0000, &[0x6f, 0, 0, 0]);
+    let high = high.to_str().unwrap();
+    let on = |board: &str| semulith(&["board", "run", high, ENOUGH, "--board", board]);
+    assert_eq!(on("netboard-lab-v0").0, 0);
+    let (code, _, err) = on("virtboard-lab-v0");
+    assert_eq!(code, 2, "{err}");
+    let why = "4 bytes at 0x88000000 lie outside RAM, 0x80000000 to 0x88000000";
+    assert!(err.contains(why), "{err}");
+    let (code, _, err) = on("virtboard");
+    assert_eq!(code, 2, "{err}");
+    assert!(
+        err.contains("no board virtboard: netboard-lab-v0 or"),
+        "{err}"
+    );
+    let (code, _, err) = second("no-chip.elf", &[0x0000_006f], &["--frames", "none.txt"]);
+    assert_eq!(code, 2, "{err}");
+    assert!(
+        err.contains("virtboard-lab-v0 has no network chip"),
+        "{err}"
     );
 }

@@ -655,7 +655,7 @@ incompatible CPU/environment assumption remains**.
   which no run could repeat; and a device that switches the board off, which this board does not have (`P5-BOARD.15` brings one).
 
 - ID: `P5-BOARD.15` — **a board for archogen's first machine**
-  Status: `active` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; slices a to f done `2026-12-24`)
+  Status: `active` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; slices a to g done `2026-12-24`)
   Goal: a board that runs archogen's bare-metal spike, then its first generated OS: `rv64gc-lab-v0`, 128 MiB of RAM at `0x8000_0000`, a CLINT
   at `0x0200_0000`, a 16550-style UART at `0x1000_0000` and the test device at `0x0010_0000` (the facts and their source: `AG-OS.1`).
   Needs first: a processor contract version that admits a machine-timer source, since version 5 holds MTIP at zero. It belongs in the window
@@ -713,12 +713,17 @@ incompatible CPU/environment assumption remains**.
   The clock, the levels and the serial line cost 63 host instructions a step beside about 1,935 (`/usr/bin/time -l`, 20 million steps of a five-instruction loop).
   The generators learned a board with a timer: the clock in `hardware.sexp`, and in the export its device, its rate and the test device as a way to end.
   Order from here: g, `semulith board run` for this board, then archogen's spike on it; h, its firmware probes; i, its book and the registration of the four units.
+  Slice g (`2026-12-24`, `SEMULITH-P5-0048`; evidence target/p5-board-15/g): `semulith board run --board virtboard-lab-v0`. The command knows a board by six functions, and both boards
+  give them. A program's request to the test device ends the run: passed is exit code 0; a failure, another status and a request for a reset are exit code 1, each named with its code. The
+  codes themselves are not the command's exit code, since 2 already means a file or a command that cannot be used. "Nothing more can happen" now counts the board's timer.
+  Found while reading archogen's spike (`targets/riscv-virt-up/spike/src/main.rs` at `70662d06`): it never writes LCR, and a 16550 after reset sends 5 data bits, so its lines would lose the
+  top bits of every character here and on a real part. QEMU does not show it. Its session was told the same day, with the four stores that set the format.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.15` | `active` | archogen's machine: slice g, `semulith board run` for the second board, then archogen's spike on it |
+| 1 | `P5-BOARD.15` | `active` | archogen's machine: archogen's spike on the second board, once it sets the serial format; then slice h, the board's firmware probes |
 
 ## Decisions
 
@@ -930,6 +935,15 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.15` slice g (`2026-12-24`, `SEMULITH-P5-0048`):
+
+- [x] **ROOT CAUSE (the issue)** — `grep -c Virtboard crates/semulith-cli/src/board.rs` was 0: the second board ran from Rust tests only, and no file could be run on it.
+- [x] **FIX** — `crates/semulith-cli/src/board.rs`: `--board`, one trait for what the command needs, and the test device's request as the run's end; `run_on_board.py`'s help; the dossier's example.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-cli --test board`: `test result: ok. 25 passed; 0 failed`, five of them for the second board: every request to the test device, the console, seven ways to
+  wait for the timer or not, the clock, and the limits of the board. The dossier's example passes with exit code 0. 20 of 20 planted defects caught (`mutations.log`).
+- [x] **NO REGRESSION** — the first board's 20 tests of the command pass unchanged, `cargo test -p semulith-cli --test board`: `0 failed`.
+- [x] **LOCKSTEP** — DOSSIER.md, the first board's book, the toolbox, the P5 chapter, live documents.
+
 `P5-BOARD.15` slice f (`2026-12-24`, `SEMULITH-P5-0047`):
 
 - [x] **ROOT CAUSE (the issue)** — `grep -c 'values true' schema/board.sexp` found no board that may have a timer, and `gen_platform.py` refused one by name: no program could be interrupted by a device.
@@ -1096,6 +1110,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.15` slice g done (`SEMULITH-P5-0048`) — `semulith board run` runs a program on the second board, and the program's own verdict is the exit code.
 - `2026-12-24`: `.15` slice f done (`SEMULITH-P5-0047`) — the second board, `virtboard-lab-v0`, runs programs from Rust: it has a clock, and a program can end its run.
 - `2026-12-24`: `.15` slice d done (`SEMULITH-P5-0046`) — the device by which a program ends its run has a dossier and a model.
 - `2026-12-24`: `.15` slice c done (`SEMULITH-P5-0045`) — the timer block has a dossier and a model.
