@@ -3,7 +3,7 @@
 ## Metadata
 
 - Tree ID: `P6-LINUX`
-- Status: `proposed`
+- Status: `active` (opened `2026-12-24` by `.1` slice a)
 - Roadmap lane: `ROADMAP.md` §6 → **P6 — Boot Linux to useful userspace**
 - Gate: `LINUX`
 - Depends on: `P5-BOARD` (gate `BOARD`)
@@ -32,12 +32,19 @@ kernel banner alone is insufficient.**
 ## Task Tree
 
 - ID: `P6-LINUX.1` — **pin the system**
-  Status: `pending`
+  Status: `active` (slice a done `2026-12-24`)
   Goal: firmware, kernel, build configuration, hardware description and initramfs, all pinned by hash.
   Acceptance: the boot is reproducible from the recorded set alone.
+  Slice a (`2026-12-24`, `SEMULITH-P6-0001`; evidence target/p6-linux/1): `systems/alpine-on-virtboard/system.sexp` (`schema/system.sexp`) names the three downloads by address, size and
+  SHA-256, the file taken out of each, where each part goes in memory, the hash of the finished image, and what a run must show. `scripts/linux_system.py` fetches, builds, runs and judges.
+  BOARD-GEN holds the device tree to the board's definition, since it is a second map of the board. The first program checks the machine: the hashes of the 83 files of its root,
+  floating point, a gzip round trip, preemption, a program ended by a signal, and the kernel's own count of its faults.
+  Result: two runs on two builds of the tree, the same console to the byte (12,737 bytes, SHA-256 `7e9e8ad2464a5837ad48b53b90153649e0310243ea64e8a3a0633276d78a5fb9`) and the same 4,616,320,292 steps. The kernel counted 451.611079 s of the machine's time.
+  Left: slice b, a run by the landed commit from an empty download store, recorded.
 
 - ID: `P6-LINUX.2` — **the firmware/SBI contract**
   Status: `pending`
+  Firmware chosen: OpenSBI 1.7 as released ([`decision_linux-firmware-is-opensbi.md`](../decisions/decision_linux-firmware-is-opensbi.md)). Left: hold what it offers against `REQ-D-SBI`'s services.
   Goal: run compatible M-mode firmware providing the selected SBI services before entering the S-mode kernel. Successor of `profiles/rv64gc-lab-v0`'s `REQ-D-SBI`.
   Acceptance: a host-modelled SBI is a **different contract** and is never silently substituted (`ROADMAP.md` §P6). Which route is in use is stated in the report.
 
@@ -75,7 +82,8 @@ kernel banner alone is insufficient.**
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P6-LINUX.1` | `pending` | nothing here is reproducible until the inputs are pinned |
+| 1 | `P6-LINUX.1` | `active` | slice b: a run by the landed commit, from an empty download store |
+| 2 | `P6-LINUX.4` | `pending` | a shell that answers: serial input that arrives while the program runs |
 
 ## Trial before the tree opened (`2026-12-24`)
 
@@ -101,15 +109,26 @@ Run while `P4-SYSTEM.26` keeps version 3 of the processor open, to find what Lin
 
 ## Open Questions
 
-- Which firmware implementation. Due before `.2`. The revision is selected: SBI 2.0, by `REQ-D-SBI`, which moved here from `CPU-SYSTEM`'s scope (`decision_the-seventeen-called.md`).
+- ~~Which firmware implementation.~~ Answered `2026-12-24`: OpenSBI, as released (`decision_linux-firmware-is-opensbi.md`). The revision is selected: SBI 2.0, by `REQ-D-SBI`, which moved here from `CPU-SYSTEM`'s scope (`decision_the-seventeen-called.md`).
 
 ## Blockers
 
-- `P5-BOARD` gate `BOARD`.
+- `P5-BOARD` gate `BOARD` for `virtboard-lab-v0` (`P5-BOARD.20`) stands before this tree's gate report (`.8`). It does not stand before `.1` to `.7`: pinning a system and running it
+  claims nothing about the board.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
-Each leaf adds its own rows when it runs. These record one amendment to `.2`, from `P4-SYSTEM.14` a51-0; no P6 leaf has run.
+`P6-LINUX.1` slice a (`2026-12-24`, `SEMULITH-P6-0001`):
+
+- [x] **ROOT CAUSE (the issue)** — `git ls-tree --name-only f868966b | grep -c '^systems$'` printed 0: the trial's inputs were named in prose, in the section below, and its image was built by hand in
+  `target/linux-trial`.
+- [x] **FIX** — `systems/alpine-on-virtboard/`, `schema/system.sexp`, `scripts/linux_system.py`; `xtask/src/check_board_gen.rs` runs its controls and its `--check` at every commit.
+- [x] **ADDRESSED (verified)** — `LINUX-SYSTEM alpine-on-virtboard: ok` twice, console SHA-256 `7e9e8ad2464a5837…` both times. `LINUX-SYSTEM --self-test: 31 pass / 0 fail`, of them 27 controls that
+  damage one thing and are refused by its name.
+- [x] **NO REGRESSION** — `BOARD-GEN --self-test: 24 pass / 0 fail`; no model file changes in this slice (`git diff --stat HEAD~1 -- crates profiles` is empty).
+- [x] **LOCKSTEP** — the P6 chapter, the toolbox, the doctrine's page, the decision, live documents.
+
+The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 
 - [x] **ROOT CAUSE (WHY + WHERE)** — `REQ-D-SBI` sat in the CPU's catalogue though no firmware runs before this tree, and this tree did not name it: `git show 620afecd:docs/tasks/P6-LINUX.md | grep -c REQ-D-SBI` = 0.
 - [x] **ADDRESSED (verified)** — `grep -c 'Successor of' docs/tasks/P6-LINUX.md` = 1: `.2` names it as its predecessor, and the open question keeps only the firmware implementation.
@@ -121,13 +140,13 @@ Each leaf adds its own rows when it runs. These record one amendment to `.2`, fr
 
 | Date | Leaf | Checks | Result |
 | --- | --- | --- | --- |
-| — | — | not started | — |
+| `2026-12-24` | `P6-LINUX.1` a | two whole runs, the controls, BOARD-GEN | the same console and the same 4,616,320,292 steps |
 
 ## Commit Log
 
 | Leaf | Commit subject or reference | Notes |
 | --- | --- | --- |
-| — | `pending` | `pending` |
+| `P6-LINUX.1` a | `SEMULITH-P6-0001` | the system pinned |
 
 ## Changelog
 

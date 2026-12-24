@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P6-0001 (leaf P6-LINUX.1 slice a) — Linux boots from a pinned description
+
+An unmodified Linux, as the Alpine distribution publishes it, now boots on the second board from three commands. Every file it needs is named by its hash, and the first program checks the machine and powers it off. Two runs printed the same text to the last byte. A shell to type into and a reboot are the next steps.
+
 ## SEMULITH-P5-0051 (leaf P5-BOARD.15 slice j) — the second board has its handbook
 
 The second board and its serial port, timer and test device each have a book now: what they were built from, what those documents leave open, and what was tested. They are also registered as units, so the checks that hold the other models to their sources hold these four too.
@@ -192,8 +196,4 @@ The check that a board fits its processor could pass with no board: the processo
 ## SEMULITH-AC-0112 (leaf ARTIFACT-CLEANUP.55) — the recurring cleanup: 22 orphan session directories and 6 approved outputs removed
 
 Run at 2026-12-23T15:28 to 15:41Z on a clean tree with `handoff: OK`, in `target/artifact-cleanup/AC0112`, 26 h after the last run. 423,413,900 B of orphan session directories and 16,180,102 B of approved outputs removed, residue 0; 112 unrecorded candidates kept. Three landed scratch repositories went too.
-
-## SEMULITH-XTASK-0111 (leaf XTASK.26) — a busy host no longer decides the gate's own probes
-
-The approved push of 2026-12-23 was refused: on a machine at load 150, macOS briefly refused a clean-up call in the capture collector, and three of the gate's 1,637 control runs failed. GU-0067 had repaired the same thing for four probes; three more run the collector in a child program, where that repair did not reach and its check did not look. `scripts/settle_killpg.py` now covers a probe and every Python it starts. With the refusal imitated across all processes, the seven probes that run the collector pass, and a test holds the behaviour.
 

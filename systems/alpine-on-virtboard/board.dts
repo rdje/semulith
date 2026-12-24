@@ -1,0 +1,24 @@
+/dts-v1/;
+/ {
+	#address-cells = <2>; #size-cells = <2>;
+	compatible = "semulith,virtboard-lab-v0"; model = "virtboard-lab-v0";
+	chosen { linux,initrd-start = <0x0 @ROOT_START@>; linux,initrd-end = <0x0 @ROOT_END@>; stdout-path = "/soc/serial@10000000:115200n8"; bootargs = "@BOOT_ARGUMENTS@"; };
+	memory@80000000 { device_type = "memory"; reg = <0x0 0x80000000 0x0 0x08000000>; };
+	cpus {
+		#address-cells = <1>; #size-cells = <0>; timebase-frequency = <10000000>;
+		cpu@0 {
+			device_type = "cpu"; reg = <0>; compatible = "riscv"; mmu-type = "riscv,sv39";
+			riscv,isa = "rv64imafdc_zicntr_zicsr_zifencei_sstc_svade"; riscv,isa-base = "rv64i";
+			riscv,isa-extensions = "i", "m", "a", "f", "d", "c", "zicntr", "zicsr", "zifencei", "sstc", "svade";
+			intc: interrupt-controller { #interrupt-cells = <1>; interrupt-controller; compatible = "riscv,cpu-intc"; };
+		};
+	};
+	soc {
+		#address-cells = <2>; #size-cells = <2>; compatible = "simple-bus"; ranges;
+		test: test@100000 { compatible = "sifive,test1", "sifive,test0", "syscon"; reg = <0x0 0x100000 0x0 0x1000>; };
+		clint@2000000 { compatible = "sifive,clint0", "riscv,clint0"; reg = <0x0 0x2000000 0x0 0x10000>; interrupts-extended = <&intc 3>, <&intc 7>; };
+		serial@10000000 { compatible = "ns16550a"; reg = <0x0 0x10000000 0x0 0x8>; clock-frequency = <3686400>; };
+	};
+	poweroff { compatible = "syscon-poweroff"; regmap = <&test>; offset = <0>; value = <0x5555>; };
+	reboot { compatible = "syscon-reboot"; regmap = <&test>; offset = <0>; value = <0x7777>; };
+};

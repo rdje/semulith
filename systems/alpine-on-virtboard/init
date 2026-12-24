@@ -1,0 +1,17 @@
+#!/bin/sh
+# The first program of alpine-on-virtboard (P6-LINUX.1): it checks the machine it runs on, then powers it off. Each line it prints is one the run must show.
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t tmpfs tmp /tmp
+echo "=== userspace: process $$ ==="
+echo "files that hold the bytes they were built with: $(sha256sum -c /sums 2>/dev/null | grep -c ': OK$') of $(wc -l < /sums)"
+awk 'BEGIN { s = 0; for (i = 1; i <= 2000; i++) s += 1 / (i * i); printf "floating point: %.15g %.15g %.15g %.15g\n", s, sqrt(2), exp(1), sin(1) + atan2(1, 2) }'
+gzip -c /bin/busybox | gunzip -c | cmp - /bin/busybox && echo "a program came back the same from gzip"
+# two programs that never wait share the one hart only if the timer takes it from them
+sh -c 'n=0; while [ $n -lt 1500 ]; do n=$((n+1)); done; awk "/^nonvol/ { print \$2 }" /proc/$$/status > /tmp/one' &
+sh -c 'n=0; while [ $n -lt 1500 ]; do n=$((n+1)); done; awk "/^nonvol/ { print \$2 }" /proc/$$/status > /tmp/two' &
+wait
+[ "$(cat /tmp/one)" -gt 0 ] && [ "$(cat /tmp/two)" -gt 0 ] && echo "the timer took the hart from both busy programs"
+sh -c 'kill -SEGV $$'; echo "a program that a signal ended: $?"
+[ "$(dmesg | grep -ci 'oops\|bug:\|warning:')" = 0 ] && echo "the kernel reports no fault"
+echo "=== powering off ==="
+poweroff -f

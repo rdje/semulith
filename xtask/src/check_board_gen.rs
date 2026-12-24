@@ -9,8 +9,9 @@
 //! frozen definition and three tiny part units, which the generator prefers to the repository's: the eight artifacts emitted,
 //! two derivations byte-identical, a faithful generation in sync, three hand-edited artifacts and a moved definition
 //! named as DRIFT, an overlapping region, an undeclared device, a clock declared in part and a composed catalogue its schema refuses (`GEN-UNTRACK.6`)
-//! refused at generation, "no board" told apart from a board whose definition was deleted, and the own controls of the three
-//! tools a board composes through (`merge_records.py`, `discharge_assumptions.py`, `compose_units.py`). HONEST LIMIT, the script's: it
+//! refused at generation, "no board" told apart from a board whose definition was deleted, and the own controls of the
+//! tools a board composes through (`merge_records.py`, `discharge_assumptions.py`, `compose_units.py`), of its probes' generator
+//! and of `linux_system.py`, which holds a software system's device tree to the board it names. HONEST LIMIT, the script's: it
 //! says nothing about whether the definition is TRUE. Each self-test arm is one `tally.arm(` call, the idiom the
 //! `DERIVED-COUNTS` arm total counts.
 
@@ -487,6 +488,14 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         &out,
         "gen_probes --self-test: ",
     );
+    let (rc, out) = own_tests(repo, "scripts/linux_system.py");
+    tally.arm(
+        "GREEN linux_system.py's own controls",
+        rc,
+        0,
+        &out,
+        "LINUX-SYSTEM --self-test: ",
+    );
     let (rc, out) = own_tests(repo, "scripts/compose_units.py");
     tally.arm(
         "GREEN compose_units.py's own controls",
@@ -592,6 +601,16 @@ fn judge(repo: &Path, root: &Path) -> (i32, String) {
     )
 }
 
+/// The software systems of `systems/`, each against the board it names (`P6-LINUX.1`): a device tree is a second map of a
+/// board, so it is judged beside the first. Offline: it reads the documents and no download.
+fn systems(repo: &Path) -> (i32, String) {
+    combined(
+        Command::new("python3")
+            .args(["scripts/linux_system.py", "--check"])
+            .current_dir(repo),
+    )
+}
+
 /// `cargo xtask check-board-gen [--self-test]`: the shell driver's verdict lines and exit statuses.
 pub fn run(root: &Path, args: &[String]) -> ExitCode {
     if args.first().is_some_and(|arg| arg == "--self-test") {
@@ -612,5 +631,11 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
         return ExitCode::from(1);
     }
     println!("{out}");
+    let (rc, out) = systems(root);
+    if rc != 0 {
+        eprintln!("{}\nBOARD-GEN: FAIL — a software system's documents do not describe the board it names.", captured(&out));
+        return ExitCode::from(1);
+    }
+    println!("{}", captured(&out));
     ExitCode::SUCCESS
 }

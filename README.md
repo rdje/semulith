@@ -39,7 +39,7 @@ execute and validate them against.
 | Path | What lives there |
 | --- | --- |
 | `crates/` · `xtask/` | the Rust workspace and its `cargo xtask` front door |
-| `profiles/` | one directory per model: its dossier and pinned sources |
+| `profiles/` · `systems/` | one directory per model; per Linux system |
 | `evidence/` | case declarations and outcome records; captures stay local; [index](evidence/README.md) |
 | `schemas/` · `examples/` | starter data contracts and their synthetic, planned fixtures |
 | `docs/tasks/` · [`docs/TASK_TREE.md`](docs/TASK_TREE.md) | the task-trees that own every change |
