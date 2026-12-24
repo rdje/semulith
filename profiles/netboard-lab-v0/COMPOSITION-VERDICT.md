@@ -105,7 +105,8 @@ into `hardware.sexp` so the model route consumes it as data):
   zero, except that an EEPROM read returns ones; reserved locations and bits read zero and ignore
   writes. Another width is refused (`D-BOARD-ACCESS-POLICY`). Beside it, `D-BOARD-NIC-WIRE` says
   when frames move: a direction moves by one frame when the guest asks about it. A frame that
-  finds no room is dropped and counted, as on the hardware.
+  finds no room is dropped and counted, as on the hardware. `D-BOARD-NIC-SLEEP` says what a
+  sleeping chip looks at, and which CRC-16 its wake-up filters compute.
 
 - **`D-BOARD-NIC-STRAPS`** — the configuration straps: **D32/nD16 tied HIGH** (32-bit
   host bus mode — the datasheet's native mode, "no special requirements", §3.6 — and the
@@ -171,8 +172,8 @@ tested against the access policy, and since the same day so is the NIC's.
 ## What this verdict does not claim
 
 - Not a boot claim, and no Linux anything (`P6-LINUX`).
-- Not that every function of the NIC runs: its model lacks power saving and wake-up,
-  and a store that asks for one stops the run by name.
+- Not that the NIC runs in every mode: its model has the 32-bit bus alone, the one the
+  straps select.
 - Not that the board is accepted with its processor: it stays EXPERIMENTAL until gate `BOARD`
   passes.
 - Not that a guest can say it finished: every trap goes to the guest's own handler and a run

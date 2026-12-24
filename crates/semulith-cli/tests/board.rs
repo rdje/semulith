@@ -84,18 +84,25 @@ fn a_recorded_frame_is_answered() {
 }
 
 #[test]
-fn a_function_no_model_has_is_named() {
+fn a_program_may_put_the_network_chip_to_sleep() {
     // lui x5, 0x10020; lw x6, 0x64(x5); lui x7, 1; sw x7, 0x84(x5): PMT_CTRL's sleep mode D1.
+    // Then lw x6, 0x84(x5); andi x6, x6, 1; bnez x6, itself: READY is clear. j itself.
     let program = words(
         "sleep.elf",
-        &[0x1002_02b7, 0x0642_a303, 0x0000_13b7, 0x0872_a223],
+        &[
+            0x1002_02b7,
+            0x0642_a303,
+            0x0000_13b7,
+            0x0872_a223,
+            0x0842_a303,
+            0x0013_7313,
+            0x0003_1063,
+            0x0000_006f,
+        ],
     );
     let (code, _, err) = semulith(&["board", "run", program.to_str().unwrap(), ENOUGH]);
-    assert_eq!(code, 1, "{err}");
-    assert!(
-        err.contains("stopped at step 4") && err.contains("10020084"),
-        "{err}"
-    );
+    assert_eq!(code, 0, "{err}");
+    assert!(err.contains("8000001c"), "{err}");
 }
 
 fn words(name: &str, code: &[u32]) -> PathBuf {

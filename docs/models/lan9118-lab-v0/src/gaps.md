@@ -36,14 +36,17 @@ The sharpest findings are not silences but conflicts the composition must verdic
 
 ## The deferred and the absent, with their owners
 
-- **Functions the model lacks** — the D1 and D2 power states, and wake-up frames. A store that asks
-  for one stops the run by name.
+- **The 16-bit bus** — not built. The board's straps select the 32-bit one, so no program can ask for it.
 - ~~**Loopback**~~ **landed** in the MAC and the PHY (`P5-BOARD.17` c1): what the chip sends comes back
   to its receiver, and nothing reaches the wire.
 - ~~**The PHY's power-down and collision test**~~ **landed** (`P5-BOARD.17` c2). Without the PHY there is
   no link and no clock, so packets wait and a soft reset times out, as §5.3.9 says.
 - ~~**Flow control**~~ **landed** (`P5-BOARD.17` c3): PAUSE frames both ways in full duplex, and back
   pressure in half duplex. The time a PAUSE frame names is not modelled: it holds back one packet.
+- ~~**The power states and wake-up**~~ **landed** (`P5-BOARD.17` c4): a sleeping chip wakes for a frame
+  its filters describe, for a Magic Packet or for a carrier. The datasheet does not name the CRC-16 of the
+  filters, so the board declares one (`D-BOARD-NIC-SLEEP`). A program whose filters never match on real
+  hardware may need another.
 - **The wire's timing** — not modelled, and declared: frames move when the guest asks about
   them (`D-BOARD-NIC-WIRE`). Deferral and carrier loss never happen, so no status word
   reports one, and a collision happens only in the PHY's collision test.

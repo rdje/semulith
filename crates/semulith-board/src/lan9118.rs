@@ -20,14 +20,15 @@
 //!   times out.
 //! - `D-BOARD-NIC-STRAPS`, `-TIME-FROZEN` and `-PIN-TIEOFFS`, for the straps, the counters and
 //!   the pins.
+//! - `D-BOARD-NIC-SLEEP`: asleep in D1 the chip looks at one recorded frame for each read of
+//!   `PMT_CTRL`, and stores none. Asleep in D2 it looks at none, and has found the carrier.
 //!
-//! [`Notes`] counts what a guest did wrong and cannot observe. A write that asks for a function
-//! this model lacks (power saving, wake-up) is refused as
-//! [`Refusal::NoModel`], because going on without it would look like the chip's behaviour.
+//! [`Notes`] counts what a guest did wrong and cannot observe.
 mod frame;
 mod phy;
 mod receive;
 mod transmit;
+mod wake;
 
 use phy::{Phy, Written};
 use receive::{Fifos, Filter};
@@ -115,6 +116,8 @@ mod interrupt {
     pub const TX_IOC: u32 = 1 << 21;
     /// `RX_DMA_CNT` words were read.
     pub const RXD: u32 = 1 << 20;
+    /// A wake-up event, for as long as its cause and its enable are both set.
+    pub const PME: u32 = 1 << 17;
     /// The PHY interrupts, for as long as it does.
     pub const PHY: u32 = 1 << 18;
     /// A transmit status word was lost.
@@ -157,6 +160,34 @@ const STOP_TX: u32 = 1;
 const RX_DUMP: u32 = 1 << 15;
 /// `RX_CFG` bits 27 to 16: words to read before `RXD_INT`.
 const RX_DMA_CNT: u32 = 0x0FFF_0000;
+/// `PMT_CTRL` bits 13 and 12: the power state. Zero is D0, awake.
+const PM_MODE: u32 = 3 << 12;
+/// D1: only wake-up detection works.
+const D1: u32 = 1 << 12;
+/// D2: only the PHY's energy detection works.
+const D2: u32 = 2 << 12;
+/// `PMT_CTRL` bit 10: reset the PHY.
+const PHY_RST: u32 = 1 << 10;
+/// `PMT_CTRL` bit 9: a frame that wakes the chip interrupts.
+const WOL_EN: u32 = 1 << 9;
+/// `PMT_CTRL` bit 8: a carrier that wakes the chip interrupts.
+const ED_EN: u32 = 1 << 8;
+/// `PMT_CTRL` bit 5: a wake-up frame or a Magic Packet was detected.
+const WOKEN_BY_FRAME: u32 = 1 << 5;
+/// `PMT_CTRL` bit 4: energy was detected.
+const WOKEN_BY_ENERGY: u32 = 1 << 4;
+/// `PMT_CTRL` bit 0: the chip is awake.
+const READY: u32 = 1;
+/// `WUCSR` bit 9: any frame for this station alone is a wake-up frame.
+const GUE: u32 = 1 << 9;
+/// `WUCSR` bit 6: a wake-up frame arrived.
+const WUFR: u32 = 1 << 6;
+/// `WUCSR` bit 5: a Magic Packet arrived.
+const MPR: u32 = 1 << 5;
+/// `WUCSR` bit 2: look for wake-up frames, and receive nothing.
+const WUEN: u32 = 1 << 2;
+/// `WUCSR` bit 1: look for a Magic Packet, and receive nothing.
+const MPEN: u32 = 1 << 1;
 /// `HW_CFG` bit 20: must be one for normal operation.
 const MBO: u32 = 1 << 20;
 /// `HW_CFG` bit 2: the board straps the bus to 32 bits.
@@ -194,15 +225,6 @@ const EXCESSIVE_COLLISIONS: u32 = (1 << 15) | (1 << 8);
 
 /// Words in the transmit status FIFO, whatever the allocation (§5.3.9.1).
 const TX_STATUS_WORDS: usize = 128;
-
-/// Why a store was not carried out.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Refusal {
-    /// The access itself is one the board refuses.
-    Fault(Failure),
-    /// The store asks for a function of the chip that this model does not have.
-    NoModel,
-}
 
 /// What a guest did that it cannot observe going wrong. A probe reads these to say why a run
 /// went badly; no guest access returns them.
@@ -260,6 +282,7 @@ struct Registers {
     vlan1: u32,
     vlan2: u32,
     wucsr: u32,
+    wake_filters: wake::Filters,
 }
 
 impl Registers {
@@ -300,6 +323,28 @@ impl Registers {
             vlan1: 0,
             vlan2: 0,
             wucsr: 0,
+            wake_filters: wake::Filters::default(),
+        }
+    }
+
+    /// Whether the chip is in D0, its normal state.
+    fn is_awake(&self) -> bool {
+        self.pmt_ctrl & PM_MODE == 0
+    }
+
+    /// Whether the MAC looks for the frames that wake the chip, and so receives none (§3.5).
+    fn watches(&self) -> bool {
+        !self.is_awake() || self.wucsr & (WUEN | MPEN) != 0
+    }
+
+    /// The filter that decides which frames are for this station.
+    fn filter(&self, control_frame: bool) -> Filter {
+        Filter {
+            control: self.mac_cr,
+            address: self.station(),
+            hash: (u64::from(self.hashh) << 32) | u64::from(self.hashl),
+            control_frame,
+            tags: [self.vlan1 as u16, self.vlan2 as u16],
         }
     }
 
@@ -396,6 +441,10 @@ impl Lan9118 {
     /// changes nothing.
     pub fn load(&mut self, offset: u64, width: AccessWidth) -> Result<u64, Failure> {
         check(offset, width)?;
+        if !self.registers.is_awake() && !matches!(offset, PMT_CTRL | HW_CFG) {
+            self.notes.broken_rules += 1;
+            return Ok(0);
+        }
         self.listening = true;
         // What this read asks about, before it takes anything (D-BOARD-NIC-WIRE).
         let asks_sent = match offset {
@@ -406,6 +455,7 @@ impl Lan9118 {
         let asks_received = match offset {
             INT_STS | RX_FIFO_INF => true,
             RX_STATUS | RX_STATUS_PEEK => self.rx.statuses() == 0,
+            PMT_CTRL => !self.registers.is_awake(),
             _ => false,
         };
         let r = &mut self.registers;
@@ -435,7 +485,7 @@ impl Lan9118 {
             }
             RX_FIFO_INF => (self.rx.statuses() << 16) | self.rx.used(),
             TX_FIFO_INF => (self.tx_status_used() << 16) | self.tx_free(),
-            PMT_CTRL => r.pmt_ctrl | 1,
+            PMT_CTRL => r.pmt_ctrl | (u32::from(r.is_awake()) * READY),
             GPIO_CFG => r.gpio_cfg,
             GPT_CFG => r.gpt_cfg,
             GPT_CNT => r.gpt_cnt,
@@ -474,10 +524,19 @@ impl Lan9118 {
     /// A guest store of the low `width` bits of `data` at `offset`.
     ///
     /// # Errors
-    /// [`Refusal::Fault`] as [`Lan9118::load`], and [`Refusal::NoModel`] for a function this
-    /// model lacks. A refused store changes nothing.
-    pub fn store(&mut self, offset: u64, width: AccessWidth, data: u64) -> Result<(), Refusal> {
-        check(offset, width).map_err(Refusal::Fault)?;
+    /// As [`Lan9118::load`]. A refused store changes nothing.
+    pub fn store(&mut self, offset: u64, width: AccessWidth, data: u64) -> Result<(), Failure> {
+        check(offset, width)?;
+        if !self.registers.is_awake() {
+            // The one write a sleeping chip takes, whatever its data, wakes it (Note 3-5).
+            if offset == BYTE_TEST {
+                self.registers.pmt_ctrl &= !PM_MODE;
+                self.listening = false;
+            } else {
+                self.notes.broken_rules += 1;
+            }
+            return Ok(());
+        }
         if !self.listening {
             self.notes.deaf_writes += 1;
             return Ok(());
@@ -502,22 +561,14 @@ impl Lan9118 {
                     self.rx.skip_frame();
                 }
             }
-            PMT_CTRL => {
-                if word & 0x3000 != 0 {
-                    return Err(Refusal::NoModel);
-                }
-                self.registers.pmt_ctrl = self.fields(word, 0x034E, 0x0431);
-                if word & (1 << 10) != 0 {
-                    self.phy = Phy::new();
-                }
-            }
+            PMT_CTRL => self.configure_power(word),
             // The pins read their tie-off, zero, whatever is written (D-BOARD-NIC-PIN-TIEOFFS).
             GPIO_CFG => self.registers.gpio_cfg = self.fields(word, 0x7777_0718, 0b111),
             GPT_CFG => self.configure_timer(word),
             WORD_SWAP => self.registers.word_swap = word,
             MAC_CSR_CMD => {
                 if word & BUSY != 0 {
-                    self.mac_operation(word)?;
+                    self.mac_operation(word);
                 }
                 self.registers.mac_csr_cmd = self.fields(word, MAC_READ | 0xFF, BUSY);
             }
@@ -540,7 +591,7 @@ impl Lan9118 {
                 self.registers.e2p_cmd = self.fields(word, 0x7000_00FF, BUSY | 0x300);
             }
             E2P_DATA => self.registers.e2p_data = self.fields(word, 0xFF, 0),
-            // Read-only. A write to BYTE_TEST ends a power-saving state, and there is none.
+            // Read-only. Awake, the chip takes no notice of a write to BYTE_TEST.
             RX_DATA..TX_DATA
             | RX_STATUS..=ID_REV
             | BYTE_TEST
@@ -710,8 +761,32 @@ impl Lan9118 {
         }
     }
 
+    /// A write to `PMT_CTRL`: the enables, the causes of a wake-up to clear, a reset of the PHY,
+    /// and the state to go to. D2 finds the carrier of the declared scene at once (Note 3-9).
+    fn configure_power(&mut self, word: u32) {
+        let others = PM_MODE | PHY_RST | WOKEN_BY_FRAME | WOKEN_BY_ENERGY | READY;
+        let kept = self.fields(word, 0x034E, others);
+        if word & PHY_RST != 0 {
+            self.phy = Phy::new();
+        }
+        let causes = self.registers.pmt_ctrl & !word & (WOKEN_BY_FRAME | WOKEN_BY_ENERGY);
+        let entered = match word & PM_MODE {
+            state @ (0 | D1) => state,
+            D2 if self.phy.detects_energy() => D2 | WOKEN_BY_ENERGY,
+            D2 => {
+                self.notes.broken_rules += 1;
+                D2
+            }
+            _ => {
+                self.notes.undefined_bits += 1;
+                0
+            }
+        };
+        self.registers.pmt_ctrl = kept | causes | entered;
+    }
+
     /// The operation a write of `command` to `MAC_CSR_CMD` starts.
-    fn mac_operation(&mut self, command: u32) -> Result<(), Refusal> {
+    fn mac_operation(&mut self, command: u32) {
         let index = command & 0xFF;
         if command & MAC_READ == 0 {
             return self.write_mac(index, self.registers.mac_csr_data);
@@ -736,11 +811,10 @@ impl Lan9118 {
                 0
             }
         };
-        Ok(())
     }
 
     /// Write `word` to the MAC register `index` (Table 5-6).
-    fn write_mac(&mut self, index: u32, word: u32) -> Result<(), Refusal> {
+    fn write_mac(&mut self, index: u32, word: u32) {
         match index {
             1 => {
                 // Loopback is for full duplex, and both directions are off when it changes.
@@ -771,17 +845,17 @@ impl Lan9118 {
             }
             9 => self.registers.vlan1 = self.fields(word, 0xFFFF, 0),
             10 => self.registers.vlan2 = self.fields(word, 0xFFFF, 0),
-            // Without the wake-up function, what its filter holds has no effect.
-            11 => {}
+            11 => {
+                let reserved = self.registers.wake_filters.load(word);
+                self.notes.undefined_bits += u64::from(reserved != 0);
+            }
             12 => {
-                if word & 0b110 != 0 {
-                    return Err(Refusal::NoModel);
-                }
-                self.registers.wucsr = self.fields(word, 1 << 9, 0x60);
+                // Writing a one clears what has arrived (D-BOARD-NIC-SILENCES).
+                let arrived = self.registers.wucsr & !word & (WUFR | MPR);
+                self.registers.wucsr = self.fields(word, GUE | WUEN | MPEN, WUFR | MPR) | arrived;
             }
             _ => self.notes.off_map += 1,
         }
-        Ok(())
     }
 
     /// The operation a write of `command` to `MII_ACC` starts. Only address 1 has a PHY.
@@ -816,7 +890,7 @@ impl Lan9118 {
     /// instead of the wire. In half duplex the PHY's collision test stops every attempt at it.
     /// Returns whether one left or was given up.
     fn transmit(&mut self) -> bool {
-        if !self.is_clocked() {
+        if !self.is_clocked() || !self.registers.is_awake() {
             return false;
         }
         let r = &mut self.registers;
@@ -862,12 +936,12 @@ impl Lan9118 {
     /// with a time of zero when it has then fallen below `AFC_LO` (§5.3.22). Neither leaves
     /// without a transmitter.
     fn control_flow(&mut self) {
-        let clocked = self.phy.is_on();
+        let running = self.is_clocked() && self.registers.is_awake();
         let r = &mut self.registers;
         let used = self.rx.used();
         let (high, low) = r.flow_levels();
         let on = r.afc_cfg & FCANY != 0 && r.mac_cr & (FDPX | TXEN) == FDPX | TXEN;
-        if !on || !clocked {
+        if !on || !running {
             (r.level_reached, r.partner_paused) = (false, false);
             return;
         }
@@ -888,13 +962,41 @@ impl Lan9118 {
     fn receive(&mut self) {
         let r = &self.registers;
         let destination = self.arriving.front().and_then(|frame| frame.get(..6));
-        let jammed =
-            self.rx.used() >= r.flow_levels().0 && destination.is_some_and(|to| r.jams(to));
-        if self.is_clocked() && r.mac_cr & RXEN != 0 && !jammed {
+        let above = self.rx.used() >= r.flow_levels().0;
+        let jammed = above && !r.watches() && destination.is_some_and(|to| r.jams(to));
+        let off = !self.is_clocked() || r.pmt_ctrl & PM_MODE == D2;
+        if !off && r.mac_cr & RXEN != 0 && !jammed {
             if let Some(frame) = self.arriving.pop_front() {
                 self.arrive(frame);
             }
         }
+    }
+
+    /// The MAC looks at `frame` for a reason to wake the chip, and keeps nothing else of it.
+    /// Asleep in D1 it looks for both kinds, whatever `WUCSR` enables (Note 3-2).
+    fn examine(&mut self, frame: &[u8]) {
+        let r = &mut self.registers;
+        let Some(&to) = frame.first_chunk::<6>() else {
+            return;
+        };
+        if frame.len() < frame::SHORTEST || !frame::is_intact(frame) {
+            return;
+        }
+        let group = to[0] & 1 != 0;
+        // A broadcast counts, whatever `BCAST` says (Note 3-3).
+        let addressed = r.filter(false).accepts(to) || to == [0xFF; 6];
+        let known = (r.wucsr & GUE != 0 && !group) || r.wake_filters.pass(frame);
+        let magic = (addressed || group) && wake::is_magic(frame, r.station());
+        let looks_for = |enable: u32| !r.is_awake() || r.wucsr & enable != 0;
+        let mut arrived = 0;
+        if looks_for(WUEN) && addressed && known {
+            arrived |= WUFR;
+        }
+        if looks_for(MPEN) && magic {
+            arrived |= MPR;
+        }
+        r.wucsr |= arrived;
+        r.pmt_ctrl |= u32::from(arrived != 0) * WOKEN_BY_FRAME;
     }
 
     /// `frame` reaches the receiver. It is lost when the receiver is off, and dropped without
@@ -904,19 +1006,16 @@ impl Lan9118 {
         if r.mac_cr & RXEN == 0 {
             return;
         }
+        if r.watches() {
+            return self.examine(&frame);
+        }
         // Pause frames are for full duplex, and mean nothing to a MAC without flow control.
         let listens = r.flow & FCEN != 0 && r.mac_cr & FDPX != 0;
         let pause = frame::pause_time(&frame).filter(|_| listens);
         if let Some(time) = pause {
             r.paused = time != 0;
         }
-        let filter = Filter {
-            control: r.mac_cr,
-            address: r.station(),
-            hash: (u64::from(r.hashh) << 32) | u64::from(r.hashl),
-            control_frame: pause.is_some() && r.flow & FCPASS != 0,
-            tags: [r.vlan1 as u16, r.vlan2 as u16],
-        };
+        let filter = r.filter(pause.is_some() && r.flow & FCPASS != 0);
         let Some((bytes, status)) = filter.receive(frame) else {
             return;
         };
@@ -960,6 +1059,14 @@ impl Lan9118 {
         }
         // Read-only: it goes when the guest reads the PHY's sources, not when it writes a one.
         r.int_sts = (r.int_sts & !interrupt::PHY) | (u32::from(phy) * interrupt::PHY);
+        // A cause of wake-up is set again for as long as its source is on (Figure 3-11).
+        let on = |arrived: u32, enable: u32| r.wucsr & arrived != 0 && r.wucsr & enable != 0;
+        if on(WUFR, WUEN) || on(MPR, MPEN) {
+            r.pmt_ctrl |= WOKEN_BY_FRAME;
+        }
+        let by = |cause: u32, enable: u32| r.pmt_ctrl & cause != 0 && r.pmt_ctrl & enable != 0;
+        let event = by(WOKEN_BY_FRAME, WOL_EN) || by(WOKEN_BY_ENERGY, ED_EN);
+        r.int_sts |= u32::from(event) * interrupt::PME;
         // A pin interrupt needs its enable, a pin that is not an LED output, and the level its
         // polarity bit selects. Every pin is low (D-BOARD-NIC-PIN-TIEOFFS).
         let (leds, polarity) = (r.gpio_cfg >> 28, r.gpio_cfg >> 24);

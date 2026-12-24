@@ -109,6 +109,12 @@ pub enum Wrong {
     NeverSaysGoOn,
     /// `FCEN` is ignored, and so is a PAUSE frame that arrives.
     IgnoresAPause,
+    /// A write to `BYTE_TEST` does not wake the chip.
+    SleepsOn,
+    /// `READY` is set in every power state.
+    AlwaysReady,
+    /// The pointer of `WUFF` stops behind the eighth word.
+    LoadsItsFilterOnce,
     /// A PHY that is powered down still says that its link is up.
     LinkOutlivesPower,
     /// The first read of the link status finds the link down.
@@ -178,6 +184,16 @@ pub static CHECKS: &[ContractCheck<Wrong>] = &[
         id: "CHK-NIC-ID-REV-NEG",
         obligation: "OB-NIC-ID-REV",
         evidence: Evidence::Refuses(host::id_rev, Wrong::NextRevision),
+    },
+    ContractCheck {
+        id: "CHK-NIC-BYTE-TEST-POS",
+        obligation: "OB-NIC-BYTE-TEST",
+        evidence: Evidence::Keeps(host::byte_test),
+    },
+    ContractCheck {
+        id: "CHK-NIC-BYTE-TEST-NEG",
+        obligation: "OB-NIC-BYTE-TEST",
+        evidence: Evidence::Refuses(host::byte_test, Wrong::SleepsOn),
     },
     ContractCheck {
         id: "CHK-NIC-IRQ-CFG-POS",
@@ -268,6 +284,16 @@ pub static CHECKS: &[ContractCheck<Wrong>] = &[
         id: "CHK-NIC-FIFO-INF-NEG",
         obligation: "OB-NIC-FIFO-INF",
         evidence: Evidence::Refuses(host::fifo_inf, Wrong::UsedInWords),
+    },
+    ContractCheck {
+        id: "CHK-NIC-PMT-CTRL-POS",
+        obligation: "OB-NIC-PMT-CTRL",
+        evidence: Evidence::Keeps(host::pmt_ctrl),
+    },
+    ContractCheck {
+        id: "CHK-NIC-PMT-CTRL-NEG",
+        obligation: "OB-NIC-PMT-CTRL",
+        evidence: Evidence::Refuses(host::pmt_ctrl, Wrong::AlwaysReady),
     },
     ContractCheck {
         id: "CHK-NIC-FIRST-READ-POS",
@@ -428,6 +454,16 @@ pub static CHECKS: &[ContractCheck<Wrong>] = &[
         id: "CHK-NIC-VLAN-NEG",
         obligation: "OB-NIC-VLAN",
         evidence: Evidence::Refuses(network::vlan, Wrong::TagsMeanNothing),
+    },
+    ContractCheck {
+        id: "CHK-NIC-WAKE-POS",
+        obligation: "OB-NIC-WAKE",
+        evidence: Evidence::Keeps(network::wake),
+    },
+    ContractCheck {
+        id: "CHK-NIC-WAKE-NEG",
+        obligation: "OB-NIC-WAKE",
+        evidence: Evidence::Refuses(network::wake, Wrong::LoadsItsFilterOnce),
     },
     ContractCheck {
         id: "CHK-NIC-PHY-MAP-POS",
@@ -648,7 +684,7 @@ fn the_registry_is_what_the_contract_declares() {
         .filter(|record| record.contains("(implementation_status partial)"))
         .map(|record| format!("OB-{}", record.split('"').next().unwrap()))
         .collect();
-    assert_eq!(partial.len(), 4, "the functions the model lacks");
+    assert_eq!(partial, ["OB-NIC-HBI"], "the straps select the other bus");
     let mut wanted = declared(contract);
     assert_eq!(wanted.len(), 110);
     wanted.retain(|(obligation, _)| !partial.iter().any(|p| p == obligation));

@@ -20,6 +20,9 @@ const CONTROL: u16 = 0x3000;
 const ADVERTISED: u16 = 0x01E1;
 /// Special Modes under the same straps: mode 111, all capable, at address 1 (Table 5-9).
 const MODES: u16 = 0x00E1;
+/// Mode Control bit 13: switch off while the line is silent (§3.10.3.2). The line of the declared
+/// scene never is.
+const ENERGY_DETECT: u16 = 1 << 13;
 /// Special Indications bit 10, which a reset through Basic Control keeps.
 const RECEIVE_LOCK: u16 = 1 << 10;
 
@@ -68,6 +71,11 @@ impl Phy {
     /// Whether the PHY runs, and with it the clocks the MAC sends and receives by.
     pub fn is_on(&self) -> bool {
         self.control & POWER_DOWN == 0
+    }
+
+    /// Whether the PHY watches the line for a signal, and so finds the one of the declared scene.
+    pub fn detects_energy(&self) -> bool {
+        self.is_on() && self.mode & ENERGY_DETECT != 0
     }
 
     /// Whether the PHY reports a collision for every packet the MAC sends.
@@ -133,7 +141,7 @@ impl Phy {
                 (&mut self.control, fields, 1 << 9)
             }
             4 => (&mut self.advertised, 0x2DFF, 0),
-            17 => (&mut self.mode, 1 << 13, 1 << 1),
+            17 => (&mut self.mode, ENERGY_DETECT, 1 << 1),
             18 => (&mut self.modes, 0x00FF, 0),
             27 => (&mut self.indications, RECEIVE_LOCK, 0x001F),
             30 => (&mut self.interrupt_mask, 0x00FF, 0),

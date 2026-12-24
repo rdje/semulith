@@ -66,7 +66,7 @@ pub(super) struct Filter {
 
 impl Filter {
     /// Whether the frame for `destination` passes (Table 3-1, §3.4).
-    fn accepts(&self, destination: [u8; 6]) -> bool {
+    pub fn accepts(&self, destination: [u8; 6]) -> bool {
         let is = |mode: u32| self.control & mode != 0;
         let group = destination[0] & 1 != 0;
         if is(PROMISCUOUS) {

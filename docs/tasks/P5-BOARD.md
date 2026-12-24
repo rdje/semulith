@@ -306,7 +306,7 @@ incompatible CPU/environment assumption remains**.
   (`.17`) and the release decision (`.18`).
 
 - ID: `P5-BOARD.17` — **the devices' declared checks are linked to tests**
-  Status: `active` (opened `2026-12-24` by `.7`'s first report; slice a done that day, `SEMULITH-P5-0033`, b, `SEMULITH-P5-0034`, c1, `SEMULITH-P5-0035`, c2, `SEMULITH-P5-0036`, and c3, `SEMULITH-P5-0037`; c4, the power states, is next)
+  Status: `active` (opened `2026-12-24` by `.7`'s first report; slice a done that day, `SEMULITH-P5-0033`, b, `SEMULITH-P5-0034`, c1, `SEMULITH-P5-0035`, c2, `SEMULITH-P5-0036`, c3, `SEMULITH-P5-0037`, and c4, `SEMULITH-P5-0038`; c5, the 16-bit bus, is next)
   Goal: axis `B-DEVICES` closes. The two devices declare 148 checks (38 for the serial port, 110 for the network chip), a positive and a negative one for each
   obligation, and nothing says which test realizes which. The network chip also has 8 requirements at `partial`: power management, wake-up, flow control,
   loopback and the 16-bit bus are refused by name, not built.
@@ -339,6 +339,13 @@ incompatible CPU/environment assumption remains**.
   names are kept out while the level is reached. A pause lasts for one question about the transmitter, whatever its time, since the board has no time of its own between
   two accesses (`D-BOARD-NIC-WIRE`). The recorded partner does not advertise PAUSE, so the recording rightly takes no notice of the chip's own. 24 planted defects, all caught.
   Rejected: a pause that lasts until a frame ends it, since a program that waits for its packet would hang for ever on a time that never passes.
+  Slice c4 (evidence target/p5-board-17/c4): the power states and wake-up. A sleeping chip answers `PMT_CTRL` and `HW_CFG` alone and takes one write, to `BYTE_TEST`,
+  which wakes it (§3.10.2). In D1 it looks for the frames its four filters describe (§3.5) and for a Magic Packet (§3.5.1); in D2 for a carrier. The cause stays
+  readable, and interrupts if its enable is set (`D-BOARD-NIC-SLEEP`). The datasheet names no polynomial for the filters' CRC-16. The board takes the one that Linux's
+  driver computes for another chip of the same maker, and says that it is no fact about this part. The check values were computed apart from the model.
+  With this the chip lacks no function, so `Refusal::NoModel`, `Stop::NoModel` and the run's `stopped` ending are gone. 49 planted defects, all caught; four passed
+  at first (a source whose enable is off, a filter that borrows another's offset, two kinds of reserved bits), and the tests were tightened.
+  Rejected: leaving wake-up unbuilt because of the missing polynomial, since a driver that sets a filter would then stop, and a named decision is honest about it.
 
 - ID: `P5-BOARD.18` — **the release decision for the board**
   Status: `pending` (opened `2026-12-24` by `.7`; after `.17`)
@@ -666,7 +673,7 @@ incompatible CPU/environment assumption remains**.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.17` | `active` | slice c4: the power states and wake-up; then c5, the 16-bit bus. 4 requirements and 8 checks are left |
+| 1 | `P5-BOARD.17` | `active` | slice c5: the 16-bit bus, which the straps rule out. 1 requirement and 2 checks are left |
 | 2 | `P5-BOARD.18` | `pending` | the board's release decision, once every other axis is green |
 | 3 | `P5-BOARD.15` | `proposed` | archogen's machine: a timer, a 16550 serial port and a test device; the processor contract must admit the timer first |
 
@@ -1113,6 +1120,14 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.17` slice c4 (`2026-12-24`, `SEMULITH-P5-0038`):
+
+- [x] **ROOT CAUSE (the issue)** — `a_function_no_model_has_is_named` held a program that sets `PMT_CTRL`'s D1 to exit code 1 and `stopped at step 4`; `grep -c 'NoModel' crates/semulith-board/src/lan9118.rs` printed 5.
+- [x] **FIX** — `configure_power`, `examine` and `watches` in `lan9118.rs`, the filters and the Magic Packet in `lan9118/wake.rs`, `D-BOARD-NIC-SLEEP`, and `REQ-D-NIC-PMT-CTRL`, `REQ-D-NIC-BYTE-TEST` and `REQ-D-NIC-WAKE` at `implemented` with their six checks.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 90 passed; 0 failed`; the report reads `108 of 110 declared checks realized`; `grep -c '^caught' target/p5-board-17/c4/mutations.log` = 49; `grep -rc 'NoModel' crates/semulith-board/src/lan9118.rs` = 0.
+- [x] **NO REGRESSION** — `test result: ok. 90 passed; 0 failed` has the four probes among it, their records unchanged. In the network region's census no store is left that the chip refuses for want of a function. The board-verdict fixture's pin followed three status words, a field `board_verdict.py` does not read.
+- [x] **LOCKSTEP** — both dossiers, both device books, the command's page, the composition verdict, the P5 chapter, the claim scope and live documents.
+
 `P5-BOARD.17` slice c3 (`2026-12-24`, `SEMULITH-P5-0037`):
 
 - [x] **ROOT CAUSE (the issue)** — `a_function_the_model_lacks_is_refused_and_changes_nothing` held `AFC_CFG` bits 3 to 0 and `FLOW` bit 1 to `NoModel`; `grep -c 'fn control_flow' crates/semulith-board/src/lan9118.rs` printed 0.
@@ -1195,6 +1210,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.17` slice c4 done (`SEMULITH-P5-0038`) — the network chip sleeps and wakes; the model lacks no function, and 1 partial requirement is left.
 - `2026-12-24`: `.17` slice c3 done (`SEMULITH-P5-0037`) — flow control in both duplex modes; 4 partial requirements are left.
 - `2026-12-24`: `.17` slice c2 done (`SEMULITH-P5-0036`) — the PHY's power-down and collision test, its interrupt, and the soft reset that times out; 6 partial requirements are left.
 - `2026-12-24`: `.17` slice c1 done (`SEMULITH-P5-0035`) — loopback in the network chip's MAC and PHY, and a fourth probe, a driver's self-test; 7 partial requirements are left.

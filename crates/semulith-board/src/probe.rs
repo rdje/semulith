@@ -20,7 +20,7 @@
 //! These cover every way a run can differ, so no failure is without an owner. The judge relies on
 //! the probe's own list: a mistake there is reported as one of the classes too, and the source
 //! printed with the finding is where to check it.
-use crate::lan9118::{Lan9118, Refusal};
+use crate::lan9118::Lan9118;
 use crate::netboard::{map, Netboard, Region};
 use crate::uart::Uart;
 use semulith_core::env::{
@@ -184,12 +184,10 @@ impl Device for Lan9118 {
     fn answer(&mut self, offset: u64, data: Option<u64>) -> Result<Response, Failure> {
         match data {
             None => self.load(offset, AccessWidth::W).map(Response::Load),
-            Some(data) => match self.store(offset, AccessWidth::W, data) {
-                Ok(()) => Ok(Response::StoreDone),
-                Err(Refusal::Fault(failure)) => Err(failure),
-                // The board answers a function the model lacks in the same way.
-                Err(Refusal::NoModel) => Err(Failure::AccessFault),
-            },
+            Some(data) => {
+                self.store(offset, AccessWidth::W, data)?;
+                Ok(Response::StoreDone)
+            }
         }
     }
 

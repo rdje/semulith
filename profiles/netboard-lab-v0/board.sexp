@@ -276,6 +276,12 @@
     (source "DS00002266B §3.2.1, §3.2.2, §3.12, §3.12.4, §3.13, §4.7.3, §5.3.9.1, §5.3.19, §5.3.22, §5.4.1, §5.4.8, §5.5.1; D-BOARD-NET-BACKEND; D-BOARD-DEVICE-EFFECTS; P5-BOARD.5, P5-BOARD.17"))
 
   (decision
+    (id "D-BOARD-NIC-SLEEP")
+    (authority laboratory)
+    (statement "A sleeping NIC meets the recording through the one register its driver may poll. Asleep in D1 (PMT_CTRL, PM_MODE), it looks at one recorded frame for each read of PMT_CTRL, for a wake-up frame and for a Magic Packet whatever WUCSR enables (Note 3-2). Awake with WUEN or MPEN set, it looks at a frame where a read would have received one (D-BOARD-NIC-WIRE), for what is enabled. Either way it keeps nothing of the frame but the cause it found. Asleep in D2 it looks at none, and finds the carrier of D-BOARD-NIC-LINK-SCENE at once if the PHY's energy detection is on (Note 3-9). A sleeping chip sends nothing, and waking keeps what it had queued. DS00002266B forbids every other access while READY is clear and does not say what one does: a read answers zero, a write does nothing, and the harness counts both. It does not say how WUFR and MPR are cleared: here, by writing a one. It does not name the polynomial of the filters' CRC-16: here it is x^16 + x^15 + x^2 + 1 from all ones, low bit of each byte first, the result read from its first bit out as bit 15, which is how Linux's smsc95xx driver computes it for another chip of the same maker. None of the three is a fact about the part. The PME pin is unwired, so PME_EN, PME_IND, PME_POL and PME_TYPE hold what is written and do nothing else.")
+    (source "DS00002266B §3.5, §3.5.1, §3.10.2, Notes 3-2 to 3-5 and 3-9, §5.3.5, §5.3.13, §5.4.11, §5.4.12; Linux drivers/net/usb/smsc95xx.c (smsc_crc); P5-BOARD.17"))
+
+  (decision
     (id "D-BOARD-NIC-STRAPS")
     (authority laboratory)
     (statement "The LAN9118's configuration straps: D32/nD16 is tied HIGH — 32-bit host bus mode, the datasheet's native mode with no special requirements (DS00002266B §3.6) and the 64-bit host's natural width; EEDIO has no internal pull (Table 2-4), so the tie is an explicit board choice — and SPEED_SEL is left unwired, so its internal pull-up (Table 2-3: I (PU)) latches 1 (Table 2-2: 100 Mbps with auto-negotiation enabled). Consequences: HW_CFG reads 0x00050004 at reset; PHY register 0 bits 13/12 (Speed Select, Auto-Negotiation Enable) read 1/1; PHY register 4 (the technology advertisement) reads 0x01E1; PHY register 31's HCDSPEED default is 100BASE-TX half-duplex (010b) before negotiation completes.")

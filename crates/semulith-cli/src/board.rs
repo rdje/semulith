@@ -7,8 +7,7 @@
 //! no interrupt can come. It has crashed when a trap leads to a handler whose first instruction
 //! traps to itself, as when no handler was ever set. The program's console text goes to standard
 //! output and nothing else does, so it can be redirected; what became of the run goes to standard
-//! error. Exit codes: 0 the program ended; 1 it did not, or it asked for something no model has;
-//! 2 usage, or a file that cannot be used.
+//! error. Exit codes: 0 the program ended; 1 it did not; 2 usage, or a file that cannot be used.
 //!
 //! `semulith board probe` runs each firmware probe and prints what it found. Exit codes: 0 all
 //! passed; 1 otherwise.
@@ -131,8 +130,8 @@ fn may_be_interrupted(hart: &mut ArchitecturalState) -> bool {
     csr_state(hart, "mie") != 0 && (hart.hart_state().is_waiting() || !masked)
 }
 
-/// Run `hart` until its program ends, crashes, asks for what no model has, or has taken `budget`
-/// steps: how it ended, or why it did not.
+/// Run `hart` until its program ends, crashes, or has taken `budget` steps: how it ended, or why
+/// it did not.
 fn until_it_ends(
     board: &mut Netboard,
     hart: &mut ArchitecturalState,
@@ -144,11 +143,6 @@ fn until_it_ends(
         let from_pc = hart.pc();
         match board.run_observed(hart, 1, &mut events) {
             Stop::Steps => {}
-            Stop::NoModel(access) => {
-                return Err(format!(
-                    "stopped at step {step}: the network chip's model lacks what {access:x?} asks for"
-                ));
-            }
             Stop::Failed(error) => return Err(format!("the model failed: {error:?}")),
         }
         let quiet = events.is_empty();

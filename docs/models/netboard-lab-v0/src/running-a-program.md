@@ -60,7 +60,6 @@ The board cannot switch itself off, so a run ends when nothing more can happen o
 | `ended` | the program jumps to itself or waits, and no interrupt can come | 0 |
 | `crashed` | a trap leads to a handler that traps at its own first instruction, as when no handler was set; the first trap is named with its place | 1 |
 | `still running` | the step budget is spent | 1 |
-| `stopped` | the program asked the network chip for a function its model lacks ([What the materials do not contain](gaps.md)) | 1 |
 
 A file that cannot be read, is no RISC-V ELF or lies outside RAM is refused, with exit code 2.
 

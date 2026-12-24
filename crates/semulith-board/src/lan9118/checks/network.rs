@@ -197,6 +197,39 @@ pub fn flow(wrong: Option<Wrong>) -> Verdict {
     Ok(())
 }
 
+pub fn wake(wrong: Option<Wrong>) -> Verdict {
+    // Filter 0: bytes 12 and 13 of a frame to one address are 08 06, whose CRC-16 is 614Eh.
+    let arp: [u32; 8] = [0b11, 0, 0, 0, 1, 12, 0x614E, 0];
+    let filler = [0; 6];
+    let magic = [&[0xFF; 6][..], &STATION.repeat(16)].concat();
+    let frames = [
+        ethernet(STATION, 0x0800, &counting(46)),
+        ethernet(STATION, 0x0806, &counting(46)),
+        ethernet(STATION, 0x88B5, &magic),
+        ethernet(STATION, 0x88B5, &counting(46)),
+    ];
+    let mut chip = Chip::started(&frames, wrong)?;
+    chip.mac_reads(12, 0, "at reset")?;
+    chip.set_mac(2, 0x3020)?;
+    chip.set_mac(3, 0x105E_0002)?;
+    for word in [&filler[..], &[0, 0], &arp].concat() {
+        chip.set_mac(11, word)?;
+    }
+    chip.set_mac(12, WUEN)?;
+    chip.read(RX_FIFO_INF)?;
+    chip.mac_reads(12, WUEN, "a frame no filter passes")?;
+    chip.read(RX_FIFO_INF)?;
+    chip.mac_reads(12, WUEN | WUFR, "the ninth word is filter 0's mask")?;
+    chip.set_mac(12, MPEN | WUFR)?;
+    chip.mac_reads(12, MPEN, "writing a one clears WUFR (the board's decision)")?;
+    chip.read(RX_FIFO_INF)?;
+    chip.mac_reads(12, MPEN | MPR, "a Magic Packet")?;
+    chip.set_mac(12, WUEN | GUE | MPR)?;
+    chip.read(RX_FIFO_INF)?;
+    chip.mac_reads(12, WUEN | GUE | WUFR, "GUE: any frame for this station")?;
+    chip.reads(RX_FIFO_INF, 0, "none of them is received")
+}
+
 pub fn mac_addr(wrong: Option<Wrong>) -> Verdict {
     let mut chip = Chip::awake(&[], wrong)?;
     chip.mac_reads(2, 0xFFFF, "ADDRH as Table 5-6 lists it")?;
@@ -643,10 +676,9 @@ pub fn width(wrong: Option<Wrong>) -> Verdict {
             chip.load(offset, width),
             chip.store(offset, width, u64::MAX),
         );
-        held(
-            answers == (Err(failure), Err(Refusal::Fault(failure))),
-            || format!("{width:?} at {offset:#04x} is answered: {answers:?}"),
-        )
+        held(answers == (Err(failure), Err(failure)), || {
+            format!("{width:?} at {offset:#04x} is answered: {answers:?}")
+        })
     };
     // The board's choice: only a whole, aligned word reaches the chip.
     for register in (0..0x100).step_by(4) {

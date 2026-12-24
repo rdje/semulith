@@ -142,13 +142,12 @@ fn a_device_answers_only_what_the_policy_lists() {
     );
 }
 
-/// The same policy over the whole network region. A store may also ask for a function the
-/// model lacks, which the board records and refuses.
+/// The same policy over the whole network region.
 #[test]
 fn the_network_region_follows_the_same_policy() {
     let mut board = Netboard::new(&[], &[]);
     let end = ETH0.base + ETH0.size;
-    let (mut answered, mut unmodelled) = (0, 0);
+    let mut answered = 0;
     for addr in ETH0.base - 8..end + 8 {
         for request in requests(addr) {
             let mut alone = board.eth0.clone();
@@ -156,29 +155,21 @@ fn the_network_region_follows_the_same_policy() {
             let inside = (ETH0.base..end).contains(&addr) && addr % 4 == 0;
             let expected = match request {
                 Request::Load { width, .. } if inside && width == AccessWidth::W => {
-                    Ok(Response::Load(alone.load(offset, width).unwrap()))
+                    Some(Response::Load(alone.load(offset, width).unwrap()))
                 }
                 Request::Store { width, data, .. } if inside && width == AccessWidth::W => {
-                    let stored = alone.store(offset, width, data);
-                    stored.map(|()| Response::StoreDone)
+                    alone.store(offset, width, data).unwrap();
+                    Some(Response::StoreDone)
                 }
-                _ => Err(Refusal::Fault(Failure::AccessFault)),
+                _ => None,
             };
             let answer = board.request(request);
             assert_eq!(board.eth0, alone, "{request:x?}");
-            let asked = board.unmodelled.take();
-            match (answer, expected) {
-                (Ok(answer), Ok(expected)) if answer == expected => answered += 1,
-                (Err(_), Err(Refusal::Fault(_))) => assert_eq!(asked, None, "{request:x?}"),
-                (Err(_), Err(Refusal::NoModel)) => {
-                    assert_eq!(asked, Some(request));
-                    unmodelled += 1;
-                }
-                other => panic!("{request:x?}: {other:?}"),
-            }
+            answered += u32::from(answer.is_ok());
+            assert_eq!(answer.ok(), expected, "{request:x?}");
         }
     }
-    assert_eq!((answered, unmodelled), (2 * 64 - 1, 1));
+    assert_eq!(answered, 2 * 64);
 }
 
 #[test]
@@ -200,7 +191,6 @@ fn nothing_answers_between_the_regions() {
             );
         }
     }
-    assert_eq!(board.unmodelled, None);
 }
 
 /// Load instruction words at the start of RAM, with x5 naming `device`.
@@ -354,20 +344,6 @@ fn a_program_sends_back_every_frame_it_receives() {
     assert_eq!(board.network(), frames);
     assert_eq!(board.eth0().notes(), lan9118::Notes::default());
     assert_eq!(hart.read_csr(CSR_MCAUSE), 0, "the program never trapped");
-}
-
-#[test]
-fn a_store_that_asks_for_a_missing_function_stops_the_run() {
-    // The sleep state D1, in bits 13 and 12 of the word stored.
-    let (lw, sw) = (0x0002_a383, 0x0062_a023);
-    let addr = ETH0.base + lan9118::PMT_CTRL;
-    let (mut board, mut hart) = at_reset(&[lw, sw], &[], addr);
-    let expected = Request::Store {
-        width: AccessWidth::W,
-        addr,
-        data: 0x1234,
-    };
-    assert_eq!(board.run(&mut hart, 9), Stop::NoModel(expected));
 }
 
 #[test]

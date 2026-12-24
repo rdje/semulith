@@ -320,6 +320,56 @@ pub fn fifo_inf(wrong: Option<Wrong>) -> Verdict {
     chip.reads(TX_FIFO_INF, 1 << 16 | 4608, "a status word for the packet")
 }
 
+pub fn byte_test(wrong: Option<Wrong>) -> Verdict {
+    const ORDER: u32 = 0x8765_4321;
+    let mut chip = Chip::started(&[], wrong)?;
+    for data in [0, ORDER, u32::MAX] {
+        for state in [0, D1, D2] {
+            chip.write(PMT_CTRL, state)?;
+            chip.shows(PMT_CTRL, PM_MODE, state, "PM_MODE holds")?;
+            chip.write(BYTE_TEST, data)?;
+            chip.reads(BYTE_TEST, ORDER, "a write leaves it")?;
+            chip.shows(PMT_CTRL, PM_MODE | READY, READY, "a write wakes the chip")?;
+        }
+    }
+    Ok(())
+}
+
+pub fn pmt_ctrl(wrong: Option<Wrong>) -> Verdict {
+    let mut chip = Chip::started(&[], wrong)?;
+    chip.reads(PMT_CTRL, READY, "at reset")?;
+    chip.set_phy(17, 1 << 13)?;
+    let configured = chip.read(HW_CFG)?;
+    for (state, cause) in [(D1, 0), (D2, WOKEN_BY_ENERGY)] {
+        chip.write(PMT_CTRL, state | WOL_EN | ED_EN)?;
+        chip.reads(PMT_CTRL, state | WOL_EN | ED_EN | cause, "asleep")?;
+        chip.reads(HW_CFG, configured, "asleep")?;
+        chip.write(PMT_CTRL, 0)?;
+        chip.reads(PMT_CTRL, state | WOL_EN | ED_EN | cause, "no such write")?;
+        chip.write(BYTE_TEST, 0)?;
+        chip.reads(PMT_CTRL, WOL_EN | ED_EN | cause | READY, "awake again")?;
+    }
+    chip.shows(INT_STS, interrupt::PME, interrupt::PME, "energy, and ED_EN")?;
+    chip.write(PMT_CTRL, ED_EN | WOKEN_BY_ENERGY)?;
+    chip.reads(PMT_CTRL, ED_EN | READY, "writing a one clears WUPS")?;
+    chip.shows(INT_STS, interrupt::PME, interrupt::PME, "PME_INT stays")?;
+    chip.write(INT_STS, interrupt::PME)?;
+    chip.shows(INT_STS, interrupt::PME, 0, "until it is written")?;
+    chip.write(PMT_CTRL, D2)?;
+    chip.write(BYTE_TEST, 0)?;
+    chip.reads(
+        PMT_CTRL,
+        WOKEN_BY_ENERGY | READY,
+        "the cause needs no enable",
+    )?;
+    chip.shows(INT_STS, interrupt::PME, 0, "the interrupt needs ED_EN")?;
+    // PME_TYPE and PME_POL alone outlive a soft reset.
+    chip.write(PMT_CTRL, 0x034E | WOKEN_BY_ENERGY)?;
+    chip.reads(PMT_CTRL, 0x034F, "its fields hold")?;
+    chip.write(HW_CFG, MBO | SRST)?;
+    chip.reads(PMT_CTRL, 0x45, "after a soft reset")
+}
+
 pub fn first_read(wrong: Option<Wrong>) -> Verdict {
     let mut chip = Chip::new(&[], wrong);
     for why in ["after power-up", "after a soft reset"] {

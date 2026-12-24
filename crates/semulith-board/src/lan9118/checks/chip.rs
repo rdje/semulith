@@ -107,13 +107,14 @@ impl Chip {
                 value.wrapping_sub(self.memory - 1) & 0xFFFF
             }
             (Some(Wrong::PinsReadWhatWasWritten), GPIO_CFG) => value | self.memory,
+            (Some(Wrong::AlwaysReady), PMT_CTRL) => value | READY,
             _ => value,
         };
         self.after();
         Ok(u64::from(value))
     }
 
-    pub fn store(&mut self, offset: u64, width: AccessWidth, data: u64) -> Result<(), Refusal> {
+    pub fn store(&mut self, offset: u64, width: AccessWidth, data: u64) -> Result<(), Failure> {
         let offset = self.place(offset);
         let width = match self.wrong {
             Some(Wrong::AnswersAnyWidth) => AccessWidth::W,
@@ -138,6 +139,13 @@ impl Chip {
             (Some(Wrong::TimesOut), E2P_CMD) if word & BUSY != 0 => self.memory = 1 << 9,
             (Some(Wrong::LoopsToTheWire), MAC_CSR_CMD) if word == BUSY | 1 => {
                 self.model.registers.mac_csr_data &= !LOOPBK;
+            }
+            (Some(Wrong::SleepsOn), BYTE_TEST) => return Ok(()),
+            (Some(Wrong::LoadsItsFilterOnce), MAC_CSR_CMD) if word == BUSY | 11 => {
+                self.memory += 1;
+                if self.memory > 8 {
+                    word = 0;
+                }
             }
             (Some(Wrong::NeverSaysGoOn), AFC_CFG) => word &= !(0xFF << 8),
             (Some(Wrong::IgnoresAPause), MAC_CSR_CMD) if word == BUSY | 8 => {

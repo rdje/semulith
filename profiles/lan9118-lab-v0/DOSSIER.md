@@ -142,9 +142,8 @@ EEPROM is wired — the auto-load's absent path (§3.9.1) is this board's define
 | `profile.sexp` | **present** — 55 decision mirrors; scope = the 28-member direct host-bus surface |
 | expected results (register-read expectations) | **present** — 3 documents: cold-reset reads, TX free-space accounting, the RX replay path — all datasheet-derived, pre-implementation |
 | unit registration (`materials/units.sexp`), the per-unit book | **present** — `P5-BOARD.11` registered the three units together; the book is `docs/models/lan9118-lab-v0/` |
-| device model (Rust) | **present** — `crates/semulith-board/src/lan9118.rs` (`P5-BOARD.5` c), held to the three expectation documents above; four records are `partial` (see below) |
-| contract checks | **present** — `crates/semulith-board/src/lan9118/checks.rs` (`P5-BOARD.17` b): 102 of the 110 the obligations declare, each negative one on a chip that breaks its obligation; the other 8 belong to the four `partial` records |
+| device model (Rust) | **present** — `crates/semulith-board/src/lan9118.rs` (`P5-BOARD.5` c), held to the three expectation documents above; one record is `partial` (see below) |
+| contract checks | **present** — `crates/semulith-board/src/lan9118/checks.rs` (`P5-BOARD.17` b): 108 of the 110 the obligations declare, each negative one on a chip that breaks its obligation; the other 2 belong to the `partial` record |
 | firmware probes | **present** — `profiles/netboard-lab-v0/probes/`: `network` and `refusals` (`P5-BOARD.5` d), and `loopback`, a driver's self-test (`P5-BOARD.17` c1) |
 
-The four `partial` records name what the model lacks: the D1 and D2 power states, and wake-up frames. A store that asks for one of them stops the run by name. It is never quietly
-ignored. The 16-bit bus mode is the fourth: the board's straps rule it out.
+The one `partial` record is the host bus: the model has the 32-bit mode alone, because the board's straps rule the 16-bit one out.

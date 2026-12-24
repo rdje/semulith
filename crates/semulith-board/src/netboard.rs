@@ -5,11 +5,7 @@
 //! generated from that definition, so no address is written twice. The rule for answering is
 //! its `D-BOARD-ACCESS-POLICY`: RAM answers every request; a device answers a load or a store
 //! of the width its datasheet defines; anything else is an access fault with no side effect.
-//!
-//! The network chip's model lacks a few of its functions ([`crate::lan9118`] lists them). A
-//! store that asks for one stops the run with [`Stop::NoModel`], because going on without it
-//! would look like the chip's behaviour.
-use crate::lan9118::{Lan9118, Refusal};
+use crate::lan9118::Lan9118;
 use crate::ram::Ram;
 use crate::uart::Uart;
 use semulith_core::env::{AccessWidth, BoundaryError, Environment, Failure, Request, Response};
@@ -50,8 +46,6 @@ pub mod map {
 pub enum Stop {
     /// The step budget is spent. A guest on this board has no other way to end.
     Steps,
-    /// The guest asked a device for a function its model lacks.
-    NoModel(Request),
     /// The processor's model or its contract failed. Never the guest's doing.
     Failed(ModelError),
 }
@@ -65,7 +59,6 @@ pub struct Netboard {
     ram: Ram,
     uart0: Uart,
     eth0: Lan9118,
-    unmodelled: Option<Request>,
 }
 
 impl Netboard {
@@ -78,7 +71,6 @@ impl Netboard {
             ram: Ram::new(map::RAM0.size),
             uart0: Uart::new(serial_input),
             eth0: Lan9118::new(frames),
-            unmodelled: None,
         }
     }
 
@@ -124,9 +116,6 @@ impl Netboard {
                 }
                 StepRv64gc::Failed(error) => return Stop::Failed(error),
             }
-            if let Some(request) = self.unmodelled.take() {
-                return Stop::NoModel(request);
-            }
         }
         Stop::Steps
     }
@@ -167,14 +156,10 @@ impl Netboard {
     fn ethernet(&mut self, request: Request, offset: u64) -> Result<Response, BoundaryError> {
         match request {
             Request::Load { width, .. } => Ok(Response::Load(self.eth0.load(offset, width)?)),
-            Request::Store { width, data, .. } => match self.eth0.store(offset, width, data) {
-                Ok(()) => Ok(Response::StoreDone),
-                Err(Refusal::Fault(failure)) => Err(failure.into()),
-                Err(Refusal::NoModel) => {
-                    self.unmodelled = Some(request);
-                    Err(Failure::AccessFault.into())
-                }
-            },
+            Request::Store { width, data, .. } => {
+                self.eth0.store(offset, width, data)?;
+                Ok(Response::StoreDone)
+            }
             _ => Err(Failure::AccessFault.into()),
         }
     }

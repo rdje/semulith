@@ -23,7 +23,7 @@ fn read(chip: &mut Lan9118, offset: u64) -> u32 {
     u32::try_from(chip.load(offset, AccessWidth::W).unwrap()).unwrap()
 }
 
-fn store(chip: &mut Lan9118, offset: u64, word: u32) -> Result<(), Refusal> {
+fn store(chip: &mut Lan9118, offset: u64, word: u32) -> Result<(), Failure> {
     chip.store(offset, AccessWidth::W, u64::from(word))
 }
 
@@ -37,7 +37,7 @@ fn read_mac(chip: &mut Lan9118, index: u32) -> u32 {
     read(chip, MAC_CSR_DATA)
 }
 
-fn try_mac(chip: &mut Lan9118, index: u32, word: u32) -> Result<(), Refusal> {
+fn try_mac(chip: &mut Lan9118, index: u32, word: u32) -> Result<(), Failure> {
     write(chip, MAC_CSR_DATA, word);
     store(chip, MAC_CSR_CMD, BUSY | index)
 }
@@ -52,7 +52,7 @@ fn read_phy(chip: &mut Lan9118, index: u32) -> u32 {
     read_mac(chip, 7)
 }
 
-fn try_phy(chip: &mut Lan9118, index: u32, value: u32) -> Result<(), Refusal> {
+fn try_phy(chip: &mut Lan9118, index: u32, value: u32) -> Result<(), Failure> {
     write_mac(chip, 7, value);
     try_mac(chip, 6, 1 << 11 | index << 6 | 0b11)
 }
@@ -1451,19 +1451,339 @@ fn back_pressure_keeps_the_next_frame_out() {
     }
 }
 
+/// The eight words of `WUFF` for a filter 0 with `command` that compares the bytes of `mask` from
+/// `offset` on with `crc`, and a filter 3 that wakes for an ARP request sent to everyone. The
+/// check values were computed apart from the model.
+fn filters(mask: u32, command: u32, offset: u32, crc: u32) -> [u32; 8] {
+    const ARP: u32 = 0x614E;
+    [
+        mask,
+        0,
+        0,
+        0b11,
+        9 << 24 | command,
+        12 << 24 | offset,
+        crc,
+        ARP << 16,
+    ]
+}
+
 #[test]
-fn a_function_the_model_lacks_is_refused_and_changes_nothing() {
+fn a_sleeping_chip_answers_two_registers_and_wakes_on_one_write() {
+    let frames = vec![ethernet(STATION, 0x0800, &counting(46)); 3];
+    let mut chip = started(&frames, ON);
+    queue(&mut chip, 5, &counting(60));
+    write(&mut chip, PMT_CTRL, D1 | WOL_EN);
+    let asleep = chip.clone();
+    assert_eq!(read(&mut chip, HW_CFG), read(&mut asleep.clone(), HW_CFG));
+    assert_ne!(read(&mut chip, HW_CFG), 0);
+    for register in [TX_FIFO_INF, INT_STS, BYTE_TEST, RX_DATA, RX_STATUS, 0x60] {
+        assert_eq!(read(&mut chip, register), 0, "{register:#x}");
+    }
+    for register in [INT_EN, PMT_CTRL, TX_DATA, MAC_CSR_CMD] {
+        write(&mut chip, register, 1 << 31);
+    }
+    assert_eq!(chip.notes().broken_rules, 10);
+    chip.notes = Notes::default();
+    assert_eq!(chip, asleep, "none of that did anything");
+    for left in [2, 1] {
+        assert_eq!(read(&mut chip, PMT_CTRL), D1 | WOL_EN, "READY is clear");
+        assert_eq!(chip.unread_frames(), left, "it looks at one frame a read");
+    }
+    assert_eq!(chip.finish(), [] as [Vec<u8>; 0], "nothing leaves");
+    write(&mut chip, BYTE_TEST, 0x55);
+    write(&mut chip, TX_CFG, 0);
+    assert_eq!(chip.notes().deaf_writes, 1, "it has to be read first");
+    assert_eq!(read(&mut chip, PMT_CTRL), WOL_EN | READY);
+    assert_eq!(read(&mut chip, RX_FIFO_INF), 0, "it kept neither frame");
+    assert_eq!(read(&mut chip, RX_FIFO_INF) >> 16, 1, "and receives again");
+    read(&mut chip, TX_FIFO_INF);
+    assert_eq!(read(&mut chip, TX_STATUS), 5 << 16);
+    write(&mut chip, BYTE_TEST, 0);
+    write(&mut chip, INT_EN, 1 << 13);
+    assert_eq!(
+        chip.notes().deaf_writes,
+        1,
+        "awake, the write means nothing"
+    );
+    write(&mut chip, PMT_CTRL, PM_MODE);
+    assert_eq!(read(&mut chip, PMT_CTRL), READY, "11b is reserved");
+    assert_eq!(
+        (chip.notes().undefined_bits, chip.notes().broken_rules),
+        (1, 0)
+    );
+}
+
+#[test]
+fn a_frame_that_passes_a_filter_wakes_the_chip() {
+    let everyone = [0xFF; 6];
+    let group = [1, 0, 0x5E, 0, 0, 1];
+    let other = [2, 0, 0, 0, 0, 9];
+    // Bytes 12 and 15 of a frame of type 0x0800 whose data counts from 0: 08 and 01.
+    let spaced = filters(0b1001, 1, 12, 0xE30D);
+    let mut late = spaced;
+    late[5] += 40;
+    let mut off = spaced;
+    off[4] &= !1;
+    let mut for_groups = spaced;
+    for_groups[4] |= 8;
+    let data = counting(46);
+    let ip = |to| ethernet(to, 0x0800, &data);
+    let mut broken = ip(STATION);
+    broken[20] ^= 1;
+    for (what, words, control, wucsr, frame, wakes) in [
+        ("bytes 12 and 15", spaced, ON, 0, ip(STATION), true),
+        (
+            "another type",
+            spaced,
+            ON,
+            0,
+            ethernet(STATION, 0x0900, &data),
+            false,
+        ),
+        (
+            "a byte the mask skips",
+            spaced,
+            ON,
+            0,
+            {
+                let mut data = data.clone();
+                data[0] = 0xEE;
+                ethernet(STATION, 0x0800, &data)
+            },
+            true,
+        ),
+        ("another station", spaced, ON, 0, ip(other), false),
+        (
+            "a group, for one address",
+            spaced,
+            ON | 1 << 19,
+            0,
+            ip(group),
+            false,
+        ),
+        ("a group", for_groups, ON | 1 << 19, 0, ip(group), true),
+        (
+            "a group not listened to",
+            for_groups,
+            ON,
+            0,
+            ip(group),
+            false,
+        ),
+        ("the filter is off", off, ON, 0, ip(STATION), false),
+        ("past the end", late, ON, 0, ip(STATION), false),
+        ("a broken frame", spaced, ON, 0, broken, false),
+        (
+            "filter 3 with its own offset, whatever BCAST says",
+            late,
+            ON | 1 << 11,
+            0,
+            ethernet(everyone, 0x0806, &data),
+            true,
+        ),
+        (
+            "any frame for this station",
+            off,
+            ON,
+            GUE,
+            ip(STATION),
+            true,
+        ),
+        (
+            "GUE is not for groups",
+            off,
+            ON | 1 << 19,
+            GUE,
+            ip(group),
+            false,
+        ),
+        (
+            "the receiver is off",
+            spaced,
+            ON & !RXEN,
+            0,
+            ip(STATION),
+            false,
+        ),
+    ] {
+        for asleep in [false, true] {
+            let mut chip = started(std::slice::from_ref(&frame), control);
+            for word in words {
+                write_mac(&mut chip, 11, word);
+            }
+            assert_eq!(read_mac(&mut chip, 11), 0, "WUFF is write-only");
+            write_mac(&mut chip, 12, wucsr | (u32::from(!asleep) * WUEN));
+            write(&mut chip, PMT_CTRL, u32::from(asleep) * D1);
+            read(&mut chip, if asleep { PMT_CTRL } else { RX_FIFO_INF });
+            let cause = read(&mut chip, PMT_CTRL) & (WOKEN_BY_FRAME | WOKEN_BY_ENERGY);
+            assert_eq!(cause, u32::from(wakes) * WOKEN_BY_FRAME, "{what} {asleep}");
+            if asleep {
+                write(&mut chip, BYTE_TEST, 0);
+                read(&mut chip, BYTE_TEST);
+            }
+            let found = read_mac(&mut chip, 12) & (WUFR | MPR);
+            assert_eq!(found, u32::from(wakes) * WUFR, "{what} {asleep}");
+            assert_eq!(
+                read(&mut chip, RX_FIFO_INF),
+                0,
+                "{what}: nothing is received"
+            );
+            assert_eq!(chip.notes(), Notes::default(), "{what} {asleep}");
+        }
+    }
+    // The words with bits that must be zero, and those without.
     let mut chip = started(&[], ON);
-    for (register, word) in [(PMT_CTRL, 1 << 12), (PMT_CTRL, 2 << 12)] {
-        let before = chip.clone();
-        assert_eq!(store(&mut chip, register, word), Err(Refusal::NoModel));
-        assert_eq!(chip, before);
+    for (word, undefined) in [
+        (1 << 31, 1),
+        (!0, 2),
+        (!0, 3),
+        (!0, 4),
+        (0xF, 5),
+        (!0, 5),
+        (!0, 5),
+        (!0, 5),
+    ] {
+        write_mac(&mut chip, 11, word);
+        assert_eq!(chip.notes().undefined_bits, undefined);
     }
-    for (index, word) in [(12, 1 << 2), (12, 1 << 1)] {
-        assert_eq!(try_mac(&mut chip, index, word), Err(Refusal::NoModel));
+    for word in [!0 >> 1, 0, 0, 0, 0x0909_0909] {
+        write_mac(&mut chip, 11, word);
     }
-    assert_eq!(read_mac(&mut chip, 1), ON);
+    assert_eq!(chip.notes().undefined_bits, 5);
+    // The ninth word is the first again, and a soft reset starts over.
+    let mut chip = started(&[ip(STATION)], ON);
+    for word in [&[9; 8][..], &spaced[..5]].concat() {
+        write_mac(&mut chip, 11, word);
+    }
+    let whole = spaced;
+    write(&mut chip, HW_CFG, SRST);
+    read(&mut chip, BYTE_TEST);
+    for word in whole {
+        write_mac(&mut chip, 11, word);
+    }
+    for (index, word) in [(2, 0x3020), (3, 0x105E_0002), (12, WUEN), (1, ON)] {
+        write_mac(&mut chip, index, word);
+    }
+    read(&mut chip, RX_FIFO_INF);
+    assert_eq!(read_mac(&mut chip, 12), WUFR | WUEN);
+}
+
+#[test]
+fn a_magic_packet_wakes_the_chip() {
+    let sync = [0xFF; 6];
+    let magic = |repeats: usize| [&sync[..], &STATION.repeat(repeats)].concat();
+    let whole = [&counting(9)[..], &magic(16)].concat();
+    let cut = [&magic(9)[..], &[0], &STATION.repeat(7)].concat();
+    let again = [&magic(9)[..], &magic(16)].concat();
+    let bare = STATION.repeat(16);
+    let group = [1, 0, 0x5E, 0, 0, 1];
+    let other = [2, 0, 0, 0, 0, 9];
+    for (what, to, data, wakes) in [
+        ("for this station", STATION, &whole, true),
+        ("for everyone", [0xFF; 6], &whole, true),
+        ("for a group", group, &whole, true),
+        ("for another station", other, &whole, false),
+        ("fifteen times", STATION, &magic(15), false),
+        ("with a break", STATION, &cut, false),
+        ("begun again", STATION, &again, true),
+        ("without the six ones", STATION, &bare, false),
+    ] {
+        for asleep in [false, true] {
+            let frame = ethernet(to, 0x0842, data);
+            let mut chip = started(&[frame], ON);
+            write_mac(&mut chip, 12, u32::from(!asleep) * MPEN);
+            write(&mut chip, PMT_CTRL, u32::from(asleep) * D1);
+            read(&mut chip, if asleep { PMT_CTRL } else { INT_STS });
+            assert_eq!(
+                chip.registers.wucsr & (WUFR | MPR),
+                u32::from(wakes) * MPR,
+                "{what}"
+            );
+            let cause = chip.registers.pmt_ctrl & WOKEN_BY_FRAME != 0;
+            assert_eq!(cause, wakes, "{what}, asleep: {asleep}");
+            assert_eq!(chip.unread_frames(), 0);
+        }
+    }
+    // Awake, each enable finds its own kind and no other.
+    let frame = ethernet(STATION, 0x0842, &whole);
+    for (enable, found) in [(WUEN, 0), (WUEN | GUE, WUFR), (WUEN | MPEN, MPR)] {
+        let mut chip = started(std::slice::from_ref(&frame), ON);
+        write_mac(&mut chip, 12, enable);
+        read(&mut chip, INT_STS);
+        assert_eq!(read_mac(&mut chip, 12), enable | found);
+    }
+}
+
+#[test]
+fn a_wake_up_event_interrupts_until_its_source_is_cleared() {
+    let frame = ethernet(STATION, 0x0800, &counting(46));
+    let mut chip = started(&[frame.clone(), frame], ON);
+    let pme = |chip: &mut Lan9118| read(chip, INT_STS) & interrupt::PME != 0;
+    write_mac(&mut chip, 12, WUEN | GUE);
+    read(&mut chip, RX_FIFO_INF);
+    assert_eq!(read(&mut chip, PMT_CTRL), WOKEN_BY_FRAME | READY);
+    assert!(!pme(&mut chip), "WOL_EN is clear");
+    write(&mut chip, PMT_CTRL, WOL_EN);
+    assert!(pme(&mut chip));
+    write(&mut chip, INT_STS, interrupt::PME);
+    write(&mut chip, PMT_CTRL, WOL_EN | WOKEN_BY_FRAME);
+    assert!(pme(&mut chip), "WUFR and WUEN are still set");
+    assert_eq!(read(&mut chip, PMT_CTRL), WOL_EN | WOKEN_BY_FRAME | READY);
+    write_mac(&mut chip, 12, WUEN | GUE);
+    assert_eq!(
+        read_mac(&mut chip, 12),
+        WUFR | WUEN | GUE,
+        "a zero clears nothing"
+    );
+    write_mac(&mut chip, 12, GUE);
+    write(&mut chip, PMT_CTRL, WOL_EN | WOKEN_BY_FRAME);
+    assert_eq!(
+        read(&mut chip, PMT_CTRL),
+        WOL_EN | READY,
+        "WUFR alone is no source"
+    );
+    write_mac(&mut chip, 12, WUEN);
+    write_mac(&mut chip, 12, WUFR);
     assert_eq!(read_mac(&mut chip, 12), 0);
+    assert_eq!(read(&mut chip, PMT_CTRL), WOL_EN | WOKEN_BY_FRAME | READY);
+    write(&mut chip, PMT_CTRL, WOL_EN | WOKEN_BY_FRAME);
+    assert_eq!(read(&mut chip, PMT_CTRL), WOL_EN | READY);
+    assert!(pme(&mut chip), "the status bit is sticky");
+    write(&mut chip, INT_STS, interrupt::PME);
+    assert!(!pme(&mut chip));
+    assert_eq!(chip.notes(), Notes::default());
+}
+
+#[test]
+fn energy_detection_finds_the_live_line_at_once() {
+    // Mode Control bit 13 is EDPWRDOWN; Basic Control bit 11 switches the PHY off.
+    for (mode, basic, found) in [
+        (1 << 13, 0x3000, true),
+        (0, 0x3000, false),
+        (1 << 13, 0x3800, false),
+    ] {
+        let mut chip = started(&[ethernet(STATION, 0x0800, &counting(46))], ON);
+        try_phy(&mut chip, 17, mode).unwrap();
+        try_phy(&mut chip, 0, basic).unwrap();
+        queue(&mut chip, 1, &counting(60));
+        write(&mut chip, PMT_CTRL, D2 | ED_EN);
+        assert_eq!(chip.notes().broken_rules, u64::from(!found));
+        let cause = u32::from(found) * WOKEN_BY_ENERGY;
+        for _ in 0..2 {
+            assert_eq!(read(&mut chip, PMT_CTRL), D2 | ED_EN | cause);
+        }
+        assert_eq!((chip.unread_frames(), chip.sent().len()), (1, 0));
+        write(&mut chip, BYTE_TEST, 0);
+        assert_eq!(read(&mut chip, PMT_CTRL), ED_EN | cause | READY);
+        assert_eq!(read(&mut chip, INT_STS) & interrupt::PME != 0, found);
+        write(&mut chip, PMT_CTRL, WOKEN_BY_ENERGY);
+        assert_eq!(
+            read(&mut chip, PMT_CTRL),
+            READY,
+            "its source was an instant"
+        );
+    }
 }
 
 #[test]
@@ -1477,7 +1797,7 @@ fn only_an_aligned_32_bit_access_reaches_the_chip() {
         (INT_STS + 2, AccessWidth::W, Failure::Misaligned),
     ] {
         assert_eq!(chip.load(offset, width), Err(failure));
-        assert_eq!(chip.store(offset, width, 0), Err(Refusal::Fault(failure)));
+        assert_eq!(chip.store(offset, width, 0), Err(failure));
     }
     assert_eq!(chip, before);
 }
