@@ -173,7 +173,7 @@
   (decision
     (id "D-BOARD-STATUS")
     (authority laboratory)
-    (statement "The board is EXPERIMENTAL: its processor, rv64gc-lab-v0 version 2, is accepted, but the board's own gate has not run. Its firmware probes pass. The composition can never outrank its processor.")
+    (statement "The board is EXPERIMENTAL: its processor, rv64gc-lab-v0 version 2, is accepted, but the board's own gate reads incomplete. Its firmware probes pass. The composition can never outrank its processor.")
     (source "P5-BOARD tree, Blockers (2026-10-02); ROADMAP.md §P5"))
 
   (decision

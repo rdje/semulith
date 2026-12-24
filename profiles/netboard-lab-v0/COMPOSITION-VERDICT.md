@@ -19,7 +19,7 @@ rejection, never a note.
 > in this file's history.
 
 > **Status.** The board is EXPERIMENTAL. Its processor, `rv64gc-lab-v0` version 2, is accepted
-> since `2026-12-23` (`P4-SYSTEM.25`), but gate `BOARD` has not run, and the composition can never
+> since `2026-12-23` (`P4-SYSTEM.25`), but gate `BOARD` reads `incomplete`, and the composition can never
 > outrank its processor (`D-BOARD-STATUS`). This verdict is a contract-design result. What the
 > running board does is the firmware probes' result (`P5-BOARD.5`, `crates/semulith-board`).
 
@@ -172,7 +172,7 @@ tested against the access policy, and since the same day so is the NIC's.
 - Not that every function of the NIC runs: its model lacks loopback, power saving, wake-up and flow
   control, and a store that asks for one stops the run by name.
 - Not that the board is accepted with its processor: it stays EXPERIMENTAL until gate `BOARD`
-  runs.
+  passes.
 - Not that a guest can say it finished: every trap goes to the guest's own handler and a run
   ends at its step budget. A test device for that is `P5-BOARD.15`'s.
 - Not that the laboratory's evidence transfers blindly: the laboratory validated the CPU

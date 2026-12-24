@@ -296,9 +296,27 @@ incompatible CPU/environment assumption remains**.
   generated file included — one owner, two readers; UNIT-BOOKS 5/5).
 
 - ID: `P5-BOARD.7` — **the `BOARD` gate report**
-  Status: `pending`
+  Status: `done` (`2026-12-24`, `SEMULITH-P5-0032`; evidence target/p5-board-7/a)
   Goal: generate from pinned inputs.
   Acceptance: a compatible manifest is recorded as **not** proving the OS correct, nor that the manifest matches the implementation.
+  Result: `scripts/gate_report.py netboard-lab-v0 --gate BOARD` writes `generated/profiles/netboard-lab-v0/BOARD-REPORT.md`; `make generated` writes it
+  with the others and GATE-REPORT judges it. `scripts/board_gate.py` measures five axes from the board's records; `board-gate.sexp` declares only what they
+  cannot say (tests, registries, limits, owners), and each declaration is verified. **The first verdict is `incomplete`.** Green: the processor is the accepted
+  one, the composition answers its ten assumptions and runs the laboratory's programs, and the three firmware probes reach both devices. Open: the devices
+  (`.17`) and the release decision (`.18`).
+
+- ID: `P5-BOARD.17` — **the devices' declared checks are linked to tests**
+  Status: `pending` (opened `2026-12-24` by `.7`'s first report)
+  Goal: axis `B-DEVICES` closes. The two devices declare 148 checks (38 for the serial port, 110 for the network chip), a positive and a negative one for each
+  obligation, and nothing says which test realizes which. The network chip also has 8 requirements at `partial`: power management, wake-up, flow control,
+  loopback and the 16-bit bus are refused by name, not built.
+  Slices: a, the serial port's registry; b, the network chip's; c, the 8 partial requirements, each built or recorded as outside this board's scope by a decision.
+  Acceptance: each entry's test fails when the behaviour it names is damaged; the report reads the axis green from the registries, never from a statement.
+
+- ID: `P5-BOARD.18` — **the release decision for the board**
+  Status: `pending` (opened `2026-12-24` by `.7`; after `.17`)
+  Goal: a recorded decision over this board's version and dossier digest, with its limits, as `P4-SYSTEM.25` did for its processor.
+  Acceptance: the report reads `passed` with the decision and `incomplete` without it.
 
 - ID: `P5-BOARD.8` — **the network-connected board's documentation, researched**
   Status: `done` (`2026-10-01`, `SEMULITH-P5-0002` — the requests are filed and the
@@ -621,8 +639,9 @@ incompatible CPU/environment assumption remains**.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.7` | `pending` | the `BOARD` gate report: the board, its devices, its probes (`.5`) and a command to run any program on it (`.16`) are done |
-| 2 | `P5-BOARD.15` | `proposed` | archogen's machine: a timer, a 16550 serial port and a test device; the processor contract must admit the timer first |
+| 1 | `P5-BOARD.17` | `pending` | the first `BOARD` report reads `incomplete`: the devices' 148 declared checks are not linked to tests, and 8 requirements are partial |
+| 2 | `P5-BOARD.18` | `pending` | the board's release decision, once every other axis is green |
+| 3 | `P5-BOARD.15` | `proposed` | archogen's machine: a timer, a 16550 serial port and a test device; the processor contract must admit the timer first |
 
 ## Decisions
 
@@ -1066,6 +1085,15 @@ incompatible CPU/environment assumption remains**.
 - `2026-12-23`: resolved. The netboard composes `rv64gc-lab-v0` version 2, which is accepted, so nothing outside this tree holds `.5` and `.7`.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P5-BOARD.7` (`2026-12-24`, `SEMULITH-P5-0032`):
+
+- [x] **REPRODUCE / ISSUE** — `scripts/gate_report.py netboard-lab-v0 --gate BOARD` answered `unknown gate 'BOARD' (G0, G1, GC, GS or BREADTH)`, exit 2.
+- [x] **FIX** — `scripts/board_gate.py`, `profiles/netboard-lab-v0/board-gate.sexp` and its schema; the generation step and GATE-REPORT take the new report.
+- [x] **ADDRESSED (verified)** — `python3 -B scripts/board_gate.py --self-test` → `BOARD-GATE --self-test: 20 pass / 0 fail`: on a whole board each of 18 damages
+  opens its own axis alone, and no verdict passes over an open one. `grep -c 'does not prove that an operating system' generated/profiles/netboard-lab-v0/BOARD-REPORT.md` = 1.
+- [x] **NO REGRESSION** — `cargo xtask check-gate-report` → `GATE-REPORT: ok (6 generated report(s) in sync with their inputs)`; the five earlier reports are unchanged.
+- [x] **LOCKSTEP** — both board pages that said the gate had not run, the device books, the claim scope, the P5 chapter, the toolbox, the doctrine's row, live documents.
 
 `P5-BOARD.16` (`2026-12-24`, `SEMULITH-P5-0031`):
 

@@ -20,6 +20,6 @@ receive is recorded-trace replay (deterministic, evidence-grade, re-runnable in 
 clone), transmit is a recording sink, and a live host socket stays laboratory play at
 the `Environment` boundary, never inside an evidence claim.
 
-> **Status: EXPERIMENTAL.** Its processor is accepted; the board's own gate, `BOARD`, has
-> not run, and the composition can never
+> **Status: EXPERIMENTAL.** Its processor is accepted; the board's own gate, `BOARD`,
+> reads `incomplete`, and the composition can never
 > outrank its processor.

@@ -15,4 +15,4 @@ assumptions tolerate. The dossier under `profiles/lan9118-lab-v0/` is the device
 against that contract, and the board's firmware probes use it.
 
 > **Status: EXPERIMENTAL.** The unit has the status of the board that composes it,
-> whose processor is accepted and whose own gate has not run.
+> whose processor is accepted and whose own gate reads `incomplete`.

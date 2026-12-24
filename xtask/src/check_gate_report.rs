@@ -65,16 +65,21 @@ fn parse_declared(text: &str) -> Result<Vec<Declared>, String> {
     Ok(declared)
 }
 
-/// The reports present: each profile's `G?-REPORT.md` and each `docs/*-REPORT.md`, as repository paths.
+/// The reports present: each profile's `G?-REPORT.md`, each generated unit's `*-REPORT.md` under `generated/` and each
+/// `docs/*-REPORT.md`, as repository paths.
 fn present_reports(repo: &Path) -> Vec<String> {
     let mut present: Vec<String> = profiles(repo)
         .iter()
         .flat_map(|profile| gate_reports(profile).into_iter().map(|(_, path)| path))
         .chain(
-            fs::read_dir(repo.join("docs"))
-                .map(|entries| entries.flatten().map(|e| e.path()).collect::<Vec<_>>())
-                .unwrap_or_default()
+            profiles(&repo.join("generated"))
                 .into_iter()
+                .chain([repo.join("docs")])
+                .flat_map(|dir| {
+                    fs::read_dir(dir)
+                        .map(|entries| entries.flatten().map(|e| e.path()).collect::<Vec<_>>())
+                        .unwrap_or_default()
+                })
                 .filter(|p| {
                     p.is_file()
                         && p.file_name()
@@ -283,6 +288,19 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
     tally.control(
         measure,
         "the contract measure's controls failed (scripts/gate_report.py --self-test)",
+    );
+    // The board gate's own controls (P5-BOARD.7): each axis opens alone on its damage, and no verdict passes over one.
+    let board = Command::new("python3")
+        .args(["-B", "scripts/board_gate.py", "--self-test"])
+        .current_dir(repo)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success());
+    tally.control(
+        board,
+        "the board gate's controls failed (scripts/board_gate.py --self-test)",
     );
     for (mode, optimized) in [("normal", false), ("optimized", true)] {
         let (rc, out) = probe(repo, optimized, None);

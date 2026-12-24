@@ -19,6 +19,7 @@ counts declared checks against implemented ones, and 66 against 0 cannot round u
 Usage:  scripts/gate_report.py <profile>                   write the G0 report
         scripts/gate_report.py <profile> --gate G1         write the G1 report
         scripts/gate_report.py <profile> [--gate G] --stdout   print instead
+        scripts/gate_report.py <board> --gate BOARD [--stdout]   a board's report (scripts/board_gate.py)
         scripts/gate_report.py --gate BREADTH [--stdout]   the cross-architecture report
                                                            (docs/BREADTH-REPORT.md — no profile)
 
@@ -2214,19 +2215,23 @@ def main(argv: list[str]) -> int:
         print(f"wrote {out.relative_to(ROOT)} ({len(text)} bytes)")
         return 0
     if not rest or rest[0].startswith("--"):
-        print("usage: gate_report.py <profile> [--gate G0|G1|GC|GS] [--stdout]", file=sys.stderr)
+        print("usage: gate_report.py <profile> [--gate G0|G1|GC|GS|BOARD] [--stdout]", file=sys.stderr)
         print("       gate_report.py --gate BREADTH [--stdout]", file=sys.stderr)
         return 2
     builders = {"G0": build, "G1": build_g1, "GC": build_cpulab, "GS": build_cpusystem}
-    if gate not in builders:
-        print(f"gate_report: unknown gate '{gate}' (G0, G1, GC, GS or BREADTH)", file=sys.stderr)
+    if gate not in builders and gate != "BOARD":
+        print(f"gate_report: unknown gate '{gate}' (G0, G1, GC, GS, BOARD or BREADTH)", file=sys.stderr)
         return 2
     profile = rest[0]
+    if gate == "BOARD":  # a generated file, so under generated/ (GEN-UNTRACK.14); only here: board_gate reads this module
+        import board_gate
+        builders[gate] = lambda board: board_gate.render(board_gate.read(board))
     text = builders[gate](profile)
     if "--stdout" in rest:
         sys.stdout.write(text)
         return 0
-    out = ROOT / "profiles" / profile / f"{gate}-REPORT.md"
+    out = (ROOT / "generated/profiles" if gate == "BOARD" else ROOT / "profiles") / profile / f"{gate}-REPORT.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text)
     print(f"wrote {out.relative_to(ROOT)} ({len(text)} bytes)")
     return 0

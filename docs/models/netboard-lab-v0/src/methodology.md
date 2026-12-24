@@ -39,3 +39,10 @@ the board's evidence chapter ([The composition verdict](the-verdict.md)) — ACC
 re-decided on every commit by the BOARD-VERDICT doctrine — and since 2026-12-24 the
 [firmware probes](the-probes.md) (`.5`) run on the board itself. The board can never outrank its
 processor, and an accepted processor does not accept the board, which has its own gate (`BOARD`).
+
+**6. The gate is measured, not declared.** `make generated` writes the gate's report,
+`generated/profiles/netboard-lab-v0/BOARD-REPORT.md`. Three of its five questions read green: the processor is
+the accepted one, the composition holds, and the firmware probes reach both devices. Two are
+open. The devices declare 148 checks that no record links to a test yet, and no release
+decision exists. The report also says what it cannot show: a compatible manifest proves neither
+that an operating system is correct nor that the manifest matches the implementation.

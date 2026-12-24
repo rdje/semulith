@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P5-0032 (leaf P5-BOARD.7) — the board has a gate report, and it says what is missing
+
+The board now has its own gate, measured from its files, and the first verdict is `incomplete`. Three of five questions are green: it uses the accepted processor, it answers everything that processor needs, and its firmware probes pass. Two are open. Its devices promise 148 checks that nothing links to a test yet, and nobody has decided to accept the board.
+
 ## SEMULITH-P5-0031 (leaf P5-BOARD.16) — any program runs on the board from the command line
 
 One command now runs an assembly file or an ELF file on the network board and shows what the program printed. Text for the serial port and network frames can be given as recorded inputs, so every run can be repeated. The command says how the run ended. If the program crashed, it names the first fault and where it happened. The director's ideas are recorded for later: composing boards and processors of our own, and linters that check them against rules.

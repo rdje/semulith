@@ -8,7 +8,7 @@ and the **LAN9118 wired NIC**. Specified by `P5-BOARD.1` from the design brief r
 `P5-BOARD.13` (`2026-12-23`) it composed `rv64i-lab-v0` v0; its devices and its map are the same.
 
 > **Claim scope.** The board is EXPERIMENTAL. Its processor is accepted, but its own gate,
-> `BOARD`, has not run, and the composition can never outrank its processor. The composition verdict has run — **ACCEPTED**, re-decided on every
+> `BOARD`, reads `incomplete` ([`board-gate.sexp`](board-gate.sexp), and the report `make generated` writes), and the composition can never outrank its processor. The composition verdict has run — **ACCEPTED**, re-decided on every
 > commit by the BOARD-VERDICT doctrine ([`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md))
 > — and it runs: `crates/semulith-board` composes the processor, RAM, the serial
 > port and the network chip. Its three firmware

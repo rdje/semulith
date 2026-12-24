@@ -15,4 +15,4 @@ requirements of non-commitment rather than papered over. The model is
 and the board's firmware probes use it. This book is about what the unit is *built from* and how a reader can trust it.
 
 > **Status: EXPERIMENTAL.** The unit has the status of the board that composes it,
-> whose processor is accepted and whose own gate has not run.
+> whose processor is accepted and whose own gate reads `incomplete`.
