@@ -655,7 +655,7 @@ incompatible CPU/environment assumption remains**.
   which no run could repeat; and a device that switches the board off, which this board does not have (`P5-BOARD.15` brings one).
 
 - ID: `P5-BOARD.15` — **a board for archogen's first machine**
-  Status: `proposed` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; brief first, after `.13`)
+  Status: `active` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; slice a done `2026-12-24`)
   Goal: a board that runs archogen's bare-metal spike, then its first generated OS: `rv64gc-lab-v0`, 128 MiB of RAM at `0x8000_0000`, a CLINT
   at `0x0200_0000`, a 16550-style UART at `0x1000_0000` and the test device at `0x0010_0000` (the facts and their source: `AG-OS.1`).
   Needs first: a processor contract version that admits a machine-timer source, since version 5 holds MTIP at zero. It belongs in the window
@@ -664,7 +664,7 @@ incompatible CPU/environment assumption remains**.
   verdict judges the new contract. No device of this board enters the netboard.
   Brief (`2026-12-24`):
   Documents: all are held by the document corpus, so no request is needed. The timer block: the FU540-C000 manual v1p5, chapter 9 (`RVI`/SiFive entry already in
-  `materials/catalog.sexp`). The serial port: TI's TL16C550C, SLLS177I, 51 pages, a 16550 with FIFOs (`peripherals/uart-tl16c550c`; to be added to the catalogue).
+  `materials/catalog.sexp`). The serial port: TI's TL16C550C, SLLS177I, 51 pages, a 16550 with FIFOs (`peripherals/uart-tl16c550c`; in the catalogue since slice a).
   The machine: QEMU's `virt` 11.1.50 manual page, its `virt.c` and the Linux v7.2 bindings (`qemu/riscv-virt`): the same addresses as archogen's `riscv-virt-up`.
   Not held: a document of the test device `sifive,test1` at 0x0010_0000. Its only statement here is virt.c. To ask for, or to declare as laboratory choice.
   That machine is also the usual first machine for Linux, so this board can grow into P6-LINUX's (PLIC at 0x0c00_0000, virtio at 0x1000_1000).
@@ -678,11 +678,19 @@ incompatible CPU/environment assumption remains**.
   - Rejected: asking the environment for its lines at every step head, a new request kind that every recorded trace would then hold.
   Cost: `state.sexp`, the engine and the contract move, so the version-2 decision and the 42 credits lapse and are captured again: one window, with P4-SYSTEM.24.
 
+  Order: the parts that need no new contract come first, so that the window opens on finished devices. a: the serial port's dossier. b: its model. c: the timer block's
+  dossier and model, over a counter that the test sets. d: the test device. e: the contract window. f: the board. g: archogen's spike on it.
+  Slice a (`2026-12-24`, `SEMULITH-P5-0043`; evidence target/p5-board-15/a): `tl16c550c-lab-v0`, the third device unit, from TI's data sheet SLLS177I: 46 rules, 16 of
+  them for a board to decide, the state census and 14 expected register reads, all written before a model exists. The statements were written once and put into the
+  profile, the requirements and the obligations by one script, since the three must agree word for word. The tables were read from the page images: the text layer
+  shifts the rows of the interrupt table by one and prints LSR bit 1 as bit 12. TI's terms prohibit reproduction, so the dossier quotes a few short phrases only.
+  Limit: the machine archogen describes says `ns16550a`, and its document is QEMU's `virt.c`, not this sheet; slice f compares the two.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.15` | `proposed` | archogen's machine: a timer, a 16550 serial port and a test device; the processor contract must admit the timer first |
+| 1 | `P5-BOARD.15` | `active` | archogen's machine: slice b, the 16550's model; then the timer block and the test device; the processor contract must admit the timer before the board |
 
 ## Decisions
 
@@ -1127,6 +1135,14 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.15` slice a (`2026-12-24`, `SEMULITH-P5-0043`):
+
+- [x] **ROOT CAUSE (the issue)** — `grep -c 16550 materials/catalog.sexp` found the word only in a note that the board's present serial port is not one: no unit described a 16550.
+- [x] **FIX** — `profiles/tl16c550c-lab-v0/` (seven documents, four expectation files), its source in `materials/catalog.sexp`, its facts in `doctrine/fact_ownership.tsv`.
+- [x] **ADDRESSED (verified)** — `python3 scripts/check_sexp_schema.py` on each of the ten forms: `grep -c ok target/p5-board-15/a/schemas.log` = 10; `RECORD-SCHEMA: ok`, which holds the three statements of each rule to one wording.
+- [x] **NO REGRESSION** — `FACT-OWNERSHIP --self-test` counts eleven catalogue pairs and six state pairs with the new unit, `grep -c '__CHECKED__ 11' xtask/src/check_fact_ownership.rs` = 1; no other unit's file moved.
+- [x] **LOCKSTEP** — the unit's DOSSIER.md, the P5 chapter, live documents.
+
 `P5-BOARD.18` (`2026-12-24`, `SEMULITH-P5-0042`):
 
 - [x] **ROOT CAUSE (the issue)** — the report read `incomplete`, with `B-RELEASE` open; `grep -c '(name status) (type symbol) (values experimental))' schema/board.sexp schema/platform.sexp` printed 1 for each, so no board could say anything else.
@@ -1249,6 +1265,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.15` slice a done (`SEMULITH-P5-0043`) — the 16550 serial port has a dossier: 46 rules from TI's data sheet, 16 of them for a board to decide.
 - `2026-12-24`: `.18` done (`SEMULITH-P5-0042`) — `netboard-lab-v0` version 0 is accepted; gate `BOARD` reads `passed`. The body of `.17` moved to `archive/P5-BOARD-8.md`.
 - `2026-12-24`: `.19` done with slice b (`SEMULITH-P5-0041`) — the command that runs a program, the exported description and the serial port's dossier corrected.
 - `2026-12-24`: `.19` opened, and its slice a done (`SEMULITH-P5-0040`) — an independent reading found seven differences between the network chip and its datasheet; all are repaired.

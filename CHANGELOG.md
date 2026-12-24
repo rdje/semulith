@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P5-0043 (leaf P5-BOARD.15 slice a) — the next board's serial port is described
+
+The next board is the machine archogen's first operating system expects. Its serial port is a 16550, the kind most boards and Linux use. Its contract is now written from the maker's data sheet: 46 rules, of which 16 say that the sheet leaves something open and the board must decide. There is no model yet; the readings it will be judged by were written first.
+
 ## SEMULITH-P5-0042 (leaf P5-BOARD.18) — the first board is accepted
 
 The network board, a processor with memory, a serial port and a network chip, is now accepted, like its processor before it. That means its gate's five questions all read green, on finite evidence and within limits that the report lists. The main limits: it has no timer, so it cannot boot Linux; what it receives is always a recording; and its code was tested on one Mac. The report now refuses a board that calls itself accepted while its gate does not agree.

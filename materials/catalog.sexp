@@ -1203,6 +1203,27 @@
            is a potential second implementation for differential checking. LAN9220 is the same
            family. Fulfilled from the official Microchip source."))
   (material
+    (id "TI-TL16C550C")
+    (title "TL16C550C Asynchronous Communications Element With Autoflow Control")
+    (revision "SLLS177I 2021-03")
+    (release-kind final)
+    (pages 51)
+    (licence "TI-terms-of-use")
+    (licence-evidence "the document's Important Notice, last page, read 2026-12-24 (P5-BOARD.15): \"TI grants you permission to use these
+                       resources only for development of an application that uses the TI products described in the resource. Other
+                       reproduction and display of these resources is prohibited.\" Nothing of it is redistributed: the
+                       dossier states facts by locator, in its own words.")
+    (corpus "chipdoc")
+    (corpus-path "peripherals/uart-tl16c550c/current/TL16C550C_SLLS177I_2021-03.pdf")
+    (cache-path "peripherals/tl16c550c-slls177i.pdf")
+    (sha256 "3ef2d68733a8599cc2d0d7300b69c3530bc714de3ebb0fcfda03df60a4c7694e")
+    (bytes 2353954)
+    (supplies "the 16550 register contract: the twelve registers, the two 16-byte FIFOs, the four interrupt levels, the line and
+               modem registers, the loop-back, autoflow control and the baud divisor")
+    (status wanted)
+    (note "The serial port of archogen's first machine and of QEMU's virt is a part of this kind. The sheet says nothing of a machine's
+           register spacing or of its clock."))
+  (material
     (id "UBLOX-SARA-R4-AT")
     (title "u-blox SARA-R4 series AT commands manual")
     (revision "UBX-17003787 2021-07-08")

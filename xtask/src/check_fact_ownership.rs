@@ -533,7 +533,7 @@ fn self_test(root: &Path, verbose: bool) -> bool {
     };
     // fixture corpus pair: obligations restate requirements — named in the GREEN fixture registry, omitted
     // from the RED one, so the completeness arm has something to catch. The pair spec globs the REAL corpus,
-    // so the GREEN fixture names every unit that carries the catalogues (six since P4-SYSTEM.1).
+    // so the GREEN fixture names every unit that carries the catalogues (seven since P5-BOARD.15).
     let fixture_pairs: &[(&str, &str)] = &[(
         "profiles/*/contract-obligations.sexp",
         "profiles/*/requirements.sexp",
@@ -547,6 +547,7 @@ obligations\tprofiles/rv64i-lab-v0/requirements.sexp\tprofiles/rv64i-lab-v0/cont
 obligations (dsp56300-lab-v0)\tprofiles/dsp56300-lab-v0/requirements.sexp\tprofiles/dsp56300-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (sifive-uart-lab-v0)\tprofiles/sifive-uart-lab-v0/requirements.sexp\tprofiles/sifive-uart-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (lan9118-lab-v0)\tprofiles/lan9118-lab-v0/requirements.sexp\tprofiles/lan9118-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
+obligations (tl16c550c-lab-v0)\tprofiles/tl16c550c-lab-v0/requirements.sexp\tprofiles/tl16c550c-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (netboard-lab-v0)\tgenerated/profiles/netboard-lab-v0/requirements.sexp\tgenerated/profiles/netboard-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (rv64gc-lab-v0)\tprofiles/rv64gc-lab-v0/requirements.sexp\tprofiles/rv64gc-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n");
     tally.arm(
@@ -555,7 +556,7 @@ obligations (rv64gc-lab-v0)\tprofiles/rv64gc-lab-v0/requirements.sexp\tprofiles/
         fixture_pairs,
         "GREEN a well-formed registry naming every fixture pair",
         0,
-        "__CHECKED__ 10",
+        "__CHECKED__ 11",
     );
     write("state\tprofiles/rv64i-lab-v0/state.sexp\tprofiles/rv64i-lab-v0/profile.sexp\tNOT-A-DOCTRINE\n");
     tally.arm(
@@ -618,14 +619,15 @@ obligations (rv64gc-lab-v0)\tprofiles/rv64gc-lab-v0/requirements.sexp\tprofiles/
 state (dsp56300-lab-v0)\tprofiles/dsp56300-lab-v0/state.sexp\tprofiles/dsp56300-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
 state (sifive-uart-lab-v0)\tprofiles/sifive-uart-lab-v0/state.sexp\tprofiles/sifive-uart-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
 state (lan9118-lab-v0)\tprofiles/lan9118-lab-v0/state.sexp\tprofiles/lan9118-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
+state (tl16c550c-lab-v0)\tprofiles/tl16c550c-lab-v0/state.sexp\tprofiles/tl16c550c-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
 state (rv64gc-lab-v0)\tprofiles/rv64gc-lab-v0/state.sexp\tprofiles/rv64gc-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n");
     tally.arm(
         root,
         &reg,
         same_unit,
-        "GREEN five units, each pair registered — no cross-unit pair invented",
+        "GREEN six units, each pair registered — no cross-unit pair invented",
         0,
-        "__CHECKED__ 5",
+        "__CHECKED__ 6",
     );
     write("state (rv64i-lab-v0)\tprofiles/rv64i-lab-v0/state.sexp\tprofiles/rv64i-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n");
     tally.arm(
