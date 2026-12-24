@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-RM-0061 (leaf ROADMAP-V3.4) — the README says where the project is going, and what exists
+
+The README named CPUs and DSPs only, and did not say that a board exists. It now opens with the whole aim: CPUs, DSPs, MCUs, GPUs, NPUs, and the boards built from
+them. A table under it says what each kind has today; for MCUs, GPUs and NPUs that is nothing yet. The roadmap, the book's introduction and the About text
+on GitHub say the same.
+
 ## SEMULITH-P5-0032 (leaf P5-BOARD.7) — the board has a gate report, and it says what is missing
 
 The board now has its own gate, measured from its files, and the first verdict is `incomplete`. Three of five questions are green: it uses the accepted processor, it answers everything that processor needs, and its firmware probes pass. Two are open. Its devices promise 148 checks that nothing links to a test yet, and nobody has decided to accept the board.

@@ -1,9 +1,17 @@
 # Semulith
 
-**Semulith builds trustworthy CPU and DSP software models in Rust, then composes validated
-processor profiles into boards and complete computers capable of running Linux.** The first
-deliverable is the processor: one canonical executable definition, a reference interpreter,
-and reproducible evidence for a precisely stated supported profile.
+**Semulith builds trustworthy, executable models of computer hardware in Rust: CPUs, DSPs, MCUs,
+GPUs, NPUs, and the boards composed from them, up to complete computers that run Linux.** It
+starts small. Each model is one canonical executable definition of a precisely stated scope,
+with reproducible evidence.
+
+| Kind | Today |
+| --- | --- |
+| CPU | `rv64gc-lab-v0`, a RISC-V processor for Linux; `rv64i-lab-v0`, the small first one |
+| DSP | `dsp56300-lab-v0`, a bounded subset |
+| Device | a serial port and an Ethernet chip |
+| Board | `netboard-lab-v0`: that CPU with both devices; `semulith board run` runs programs on it |
+| MCU, GPU, NPU | goals; no model yet |
 
 Semulith also has a concrete consumer: **archogen**, which generates specific-purpose
 operating systems from its eADL source of truth and needs explicit platform contracts to
@@ -24,34 +32,34 @@ execute and validate them against.
 | [`RULES.md`](RULES.md) | the short normative engineering rules, with stable IDs |
 | [`docs/`](docs/) | the detailed contracts — architecture, evidence and gates, CPU/environment, archogen |
 | [`CLAUDE.md`](CLAUDE.md) · [`AGENTS.md`](AGENTS.md) | the agent bootstrap: how work is tracked, evidenced, and committed here |
-| [`docs/book/`](docs/book/) | the mdBook — the reviewable narrative surface |
+| [`docs/book/`](docs/book/) | the mdBook |
 
 ## Layout
 
 | Path | What lives there |
 | --- | --- |
 | `crates/` · `xtask/` | the Rust workspace and its `cargo xtask` front door |
-| `profiles/` | one directory per processor profile — its dossier, pinned sources, and decisions |
+| `profiles/` | one directory per model: its dossier and pinned sources |
 | `evidence/` | case declarations and outcome records; captures stay local; [index](evidence/README.md) |
 | `schemas/` · `examples/` | starter data contracts and their synthetic, planned fixtures |
-| `docs/tasks/` · [`docs/TASK_TREE.md`](docs/TASK_TREE.md) | task-trees — every change is owned by a leaf **before** it is made |
-| [`docs/decisions/`](docs/decisions/) | durable cross-cutting decisions and facts (memory layer C) |
-| [`docs/models/`](docs/models/) | one mdBook per modelled unit — its materials bill and the route from documents to model |
-| `docs/provenance/` | frozen delivery records for supplied design inputs |
-| `scripts/` · `.githooks/` · `.github/workflows/` | the mechanical doctrine enforcement |
+| `docs/tasks/` · [`docs/TASK_TREE.md`](docs/TASK_TREE.md) | the task-trees that own every change |
+| [`docs/decisions/`](docs/decisions/) | durable decisions and facts |
+| [`docs/models/`](docs/models/) | one book per model: its sources, and the route from them to the model |
+| `docs/provenance/` | frozen delivery records |
+| `scripts/` · `.githooks/` · `.github/workflows/` | the mechanical enforcement |
 
 ## Commands
 
 | Command | Does |
 | --- | --- |
-| `make vendor` | populate the on-volume dependency store (`.cargo/config.toml` routes cargo there) |
+| `make vendor` | fill the dependency store that `.cargo/config.toml` names |
 | `make gate` | doctrine enforcer + synthetic handoff tests |
 | `make check` | `cargo fmt --check` + `clippy -D warnings` + `cargo test --all` |
 | `make book` | generated pages, then the mdBook and API reference |
 | `make hooks` | activate the git hooks once per clone (`core.hooksPath=.githooks`) |
-| `cargo xtask <target>` | the same Makefile target through the Rust front door (`XTASK`) |
-| `cargo xtask focused` | the focused check set every unit runs before its gated commit; never commits |
-| `cargo xtask commit-unit <dir>` | land a unit: that set, the gated commit, the message emptied, scratch swept |
+| `cargo xtask <target>` | the same target through the Rust front door |
+| `cargo xtask focused` | the checks every unit runs before its commit; never commits |
+| `cargo xtask commit-unit <dir>` | land a unit: that set, then the gated commit |
 | `cargo xtask build-bench` | build the bench's wasm module (`make bench` runs it) |
 
 ## How this repository works
@@ -68,8 +76,7 @@ execute and validate them against.
   Finite testing is tested evidence, never universal proof, and a reference that shares an
   ancestor is not a second opinion — [`docs/EVIDENCE_AND_GATES.md`](docs/EVIDENCE_AND_GATES.md).
 
-This landing page is governed by [`README_POLICY.md`](README_POLICY.md), capped in lines and
-bytes. Route changing detail to its canonical home above rather than growing this file.
+[`README_POLICY.md`](README_POLICY.md) caps this page: changing detail goes to its home above.
 
 ## License
 

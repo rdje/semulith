@@ -1,7 +1,10 @@
 # Introduction
 
-**Semulith builds trustworthy CPU and DSP software models in Rust, then composes validated
-processor profiles into boards and complete computers capable of running Linux.**
+**Semulith builds trustworthy, executable models of computer hardware in Rust: CPUs, DSPs, MCUs, GPUs, NPUs, and the
+boards composed from them, up to complete computers that run Linux.**
+
+Today it has two RISC-V processors, a subset of a DSP, a serial port, an Ethernet chip, and a first board that joins a processor to both
+devices and runs programs. No MCU, GPU or NPU is modelled yet.
 
 This book is the project's review surface. It is written to be read instead of the code: it
 carries the plan, the normative contracts, the data contracts, and the discipline that decides

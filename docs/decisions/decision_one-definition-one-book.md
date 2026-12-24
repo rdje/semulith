@@ -20,6 +20,9 @@ canonical definitions"* — so this decision adopts existing vocabulary rather t
 parallel one. What it adds is that a definition is not complete until the book that explains how it
 was built from its sources exists alongside it.
 
+**Extended by the director, `2026-12-24`:** the aim also names **GPUs and NPUs**. Neither has a model, a specification review or a start date. Which layer
+they take, and what they may own, is decided at such a review, as `DSP-REVIEW` did for the DSP before its first model.
+
 ## Kinds and layers
 
 A unit carries a **kind** (what it is) and a **layer** (what it may own). The layer is the boundary

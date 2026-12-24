@@ -62,11 +62,24 @@ first book increment alongside).
   Acceptance: byte ceiling 24,576 respected; v0.2 recoverable byte-exact; LIVE_STATUS
   re-derived counts corrected (the `3/10` format a gate cannot see); enforcer green.
 
+- ID: `ROADMAP-V3.4` — **the aim names every category, and the landing page says what exists**
+  Status: `done` (`2026-12-24`, `SEMULITH-RM-0061`; the director's request of the same day)
+  Defect: the README named CPUs and DSPs only, and its first deliverable was still the processor, while a board has run programs since `SEMULITH-P5-0028`. GitHub's
+  About text was empty.
+  Goal: the README, the roadmap, the book's introduction and the About text state one aim: CPUs, DSPs, MCUs, GPUs, NPUs, and the boards composed from them.
+  Result: the README opens with that aim and a table of what exists for each kind, where MCU, GPU and NPU read "no model yet". `ROADMAP.md` §1 and
+  `decision_one-definition-one-book.md` gain GPUs and NPUs. The About text says the same; it is a setting on GitHub, so no file here holds it.
+  Acceptance: no page claims a model that does not exist; the README stays within its caps.
+
+- [x] `.4` **ROOT CAUSE** — the aim was written when only processors were planned, and no step that finished a board owned the landing page: `git show 95a60f99:README.md | grep -ci board` was 1, the word in the old aim.
+- [x] `.4` **ADDRESSED** — `grep -c GPU README.md ROADMAP.md docs/book/src/introduction.md` reads 2, 1 and 2; each was 0.
+- [x] `.4` **NO REGRESSION** — `wc -lc README.md` reads `84 4819`, under the caps of 85 lines and 4,864 bytes; `check_readme_stability.sh` and `check_readme_routes.sh` rc=0, and no link left the page.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| — | — | — | the tree is complete (3/3 leaves done); its consumer is the v0.4 revision at P1 first-slice completion |
+| — | — | — | the tree is complete (4/4 leaves done); its consumer is the v0.4 revision at P1 first-slice completion |
 
 ## Acceptance Checklist (leaf ROADMAP-V3.2)
 

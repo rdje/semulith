@@ -1,6 +1,6 @@
 [book]
 title = "Semulith"
-description = "Trustworthy CPU and DSP software models in Rust, and the evidence discipline that makes their claims mean something."
+description = "Trustworthy, executable models of computer hardware in Rust, and the evidence discipline that makes their claims mean something."
 authors = ["Semulith maintainers"]
 language = "en"
 src = "src"
