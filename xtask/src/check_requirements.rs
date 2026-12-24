@@ -19,7 +19,7 @@ use crate::harness::{combined, on_path, scratch};
 
 /// The judge, verbatim: `python3 - <root>` from the repository root (`scripts/` on its path) — the findings, then
 /// `__CHECKED__ N`; exit 1 on a finding, 2 when it cannot judge.
-const JUDGE: &str = r####"import hashlib, json, pathlib, sys
+const JUDGE: &str = r####"import hashlib, json, os, pathlib, sys
 sys.path.insert(0, "scripts")
 from validate_records import validate_jsonl, UnsupportedSchema
 import sexp as S
@@ -164,8 +164,18 @@ def _excluded(p):
     rel = p.relative_to(root).parts
     return bool(rel) and rel[0] in ("target", "vendor")
 
+# One walk for every name (`XTASK.30`): `target/` and `vendor/` are left out before they are entered. A search per name
+# read them all and then dropped what it found: eleven times 2.8 million files, five minutes, for the same list.
+def _tree():
+    for here, folders, files in os.walk(root):
+        here = pathlib.Path(here)
+        if here == root:
+            folders[:] = [f for f in folders if f not in ("target", "vendor")]
+        yield from (here / name for name in folders + files)
+
+tree = [p for p in _tree() if p.suffix == ".jsonl" or p.name in SEXP_SCHEMA_FOR]
 # ---------------------------------------------------------------- the JSONL track (unchanged)
-jsonl_files = sorted(p for p in root.rglob("*.jsonl") if not _excluded(p))
+jsonl_files = sorted(p for p in tree if p.suffix == ".jsonl" and not _excluded(p))
 for rf in jsonl_files:
     schema_name = SCHEMA_FOR.get(rf.name)
     if schema_name is None:
@@ -189,8 +199,8 @@ for rf in jsonl_files:
 # under schema/ — the schemas themselves carry the same basenames, and judging a schema as its
 # own target is how a gate reports its own grammar as a records violation.
 schema_dir = root / "schema"
-catalogues = sorted({p for name in SEXP_SCHEMA_FOR for p in root.rglob(name)
-                     if not _excluded(p) and schema_dir not in p.parents})
+catalogues = sorted({p for p in tree if p.name in SEXP_SCHEMA_FOR
+                     and not _excluded(p) and schema_dir not in p.parents})
 if not jsonl_files and not catalogues:
     print("NO RECORDS no .jsonl record file and no converted catalogue found — "
           "this check cannot judge")
@@ -871,12 +881,16 @@ mir_ob = dict(own_ob[0]); mir_ob["profile_ids"] = ["m"]  # contract_id NOT remap
 (t / "m/contract-obligations.sexp").write_text(R.dump([mir_ob]))
 "####;
 /// `--audit`, verbatim: `python3 -` from the repository root, its report through.
-const AUDIT: &str = r####"import json, pathlib, sys
+const AUDIT: &str = r####"import json, os, pathlib, sys
 sys.path.insert(0, "scripts")
 import records_sexp as R
 _SKIP = {"target", "vendor", "schema"}
-dirs = sorted({p.parent for p in pathlib.Path(".").rglob("*")
-               if p.suffix in (".jsonl", ".sexp") and not _SKIP & set(p.parts)})
+dirs = set()
+for here, folders, files in os.walk("."):
+    folders[:] = [f for f in folders if f not in _SKIP]
+    if any(pathlib.PurePath(name).suffix in (".jsonl", ".sexp") for name in folders + files):
+        dirs.add(pathlib.Path(here))
+dirs = sorted(dirs)
 for d in dirs:
     rq = d / "requirements.sexp"
     ob = d / "contract-obligations.sexp"

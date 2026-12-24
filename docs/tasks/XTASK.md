@@ -636,6 +636,13 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   `pipefail` and names each such pipe. Two exceptions, both stated in it: `head -1`, which writes once, and the control that plants the shape in a copy.
   First guess, corrected by measurement: 6,500 runs of the pipe on a quiet host missed none, so the shape alone proves nothing; the paused writer does.
 
+- ID: `XTASK.30` — **the requirements check does not read the practice copies**
+  Status: `done` (`2026-12-24`, `SEMULITH-XTASK-0116`; evidence target/xtask/xt0116; taken early because it runs three times for each commit)
+  Defect: `RECORD-SCHEMA` took 294 to 327 s in the main folder and 42 s in a fresh copy of it.
+  Root cause: `root.rglob(name)`, once for each of eleven names, over the whole folder; what lay under `target/` was dropped only after it was found. `target/` held 2.8 million files that day.
+  Goal: the check's time depends on the project, not on what lies in `target/`.
+  Result: one walk that never enters `target/` or `vendor/`, for all names. The same 3 and 41 files as before, and `--audit` the same 104 folders. No arm of the self-test was changed.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
@@ -685,6 +692,12 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 
 - None. (`XTASK.5`'s blocker of 2026-10-24 — the pinned `gate_report.py` reading `check-examples` in the CLI source —
   was resolved by decision on 2026-10-26: the command stays in the CLI; see the leaf.)
+
+## Acceptance Checklist (leaf XTASK.30)
+
+- [x] **ROOT CAUSE** — `grep -c 'root.rglob' xtask/src/check_requirements.rs` printed 2, one of them inside a loop over ten names; `find target -type f | wc -l` counts 2.8 million files.
+- [x] **ADDRESSED** — `python3 -B target/xtask/xt0116/same.py .` prints `the same: True; 340.9 s before, 0.6 s after`; `RECORD-SCHEMA: ok (54 record file(s) validate and agree with their profile`.
+- [x] **NO REGRESSION** — `scripts/check_requirements.sh --self-test`: every arm as before, none added and none removed; `cargo clippy -p xtask` without a warning.
 
 ## Acceptance Checklist (leaf XTASK.29)
 
@@ -809,6 +822,7 @@ Slice q: [retained verbatim](archive/XTASK-15.md#acceptance-rows-13q).
 
 ## Changelog
 
+- `2026-12-24`: XTASK.30 done — the requirements check walks the project once and stays out of `target/`: 341 s of searching became 0.6 s.
 - `2026-12-24`: XTASK.29 done — no check reads a pipe with `grep -q` under `pipefail`; on a busy host 28 places could report a text missing that was there.
 - `2026-12-24`: XTASK.28 done — 14 of the gate's probes read the guest definition once instead of at every fixture, with every verdict unchanged.
 - `2026-12-24`: XTASK.27 done — the gate's checks run side by side again; every port to Rust had moved one more of them into the line beside the pool.
