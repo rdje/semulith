@@ -65,16 +65,16 @@ PROJECT_DOCTRINES=(
 
 # XTASK.8 (2026-10-26): the checks run through a bounded pool and are REPORTED in registry order, so the
 # output is what the serial loop printed — a failing check's complete output, nothing for a green one.
-# Each check owns its scratch (mktemp under target/doctrine-selftest, or a path only it uses), the
-# cargo-based checks serialize on cargo's lock, and no check writes the index, so the order of
-# EXECUTION is free; only the order of REPORTING is kept. The pool is `xargs -P` (POSIX), so the hook
-# runs under any bash. DOCTRINE_JOBS=1 is the old serial run; DOCTRINE_TIMES=<file> records each
-# check's wall time (id, rc, seconds) for the gate's own census.
-# One exception, measured 2026-10-27: cargo copies an uplifted binary to a FRESH inode on every
-# `cargo run`, so two concurrent runs of one binary race — the loser's exec finds no file ("never
-# executed") or the running one is killed. The checks whose script invokes cargo therefore run one
-# after another in a single LANE beside the pool; the lane is detected from the script's text, so a
-# check that starts using cargo joins it without a list to keep in step.
+# Each check owns its scratch (mktemp under target/doctrine-selftest, or a path only it uses), and no check
+# writes the index, so the order of EXECUTION is free; only the order of REPORTING is kept. The pool is
+# `xargs -P` (POSIX), so the hook runs under any bash. DOCTRINE_JOBS=1 runs them one after another;
+# DOCTRINE_TIMES=<file> records each check's wall time (id, rc, seconds) for the gate's own census.
+# XTASK.27 (2026-12-24): two `cargo run` of one binary race for it (measured 2026-10-27), so the checks whose
+# script names cargo used to run one after another in a lane beside the pool. By the last port to Rust that was
+# every check, and the pool was empty. Now xtask is built once, here, and a private copy of it stands first on
+# the checks' PATH under the name `cargo`: it runs `cargo xtask <check>` itself, and hands any other cargo
+# command to the real one, one at a time (xtask/src/gate_cargo.rs). So no check waits for another one's cargo
+# unless it needs cargo too, and a check that starts using it needs no list to be kept in step.
 # XTASK.8 slice d (2026-10-27, docs/decisions/decision_docs-only-gate-path.md), turned round at XTASK.16 (2026-11-10):
 # a check `scripts/doctrine_skip.sh` declares may be answered from its last GREEN run, but only on a commit whose
 # every staged path is LEDGER documentation — the short list that file keeps, less any document tracked data names —
@@ -107,13 +107,25 @@ if [ -n "$staged" ]; then
   gate_key="$(doctrine_inputs_key "$named_documents")"; [ -n "$gate_key" ] || gate_key="-"
 fi
 fails=0
-jobs="${DOCTRINE_JOBS:-$(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)}"
+# half the cores: the longest checks fill the rest with pools of their own
+cores="$(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 8)"
+case "$cores" in ''|*[!0-9]*) cores=8;; esac
+jobs="${DOCTRINE_JOBS:-$(( (cores + 1) / 2 ))}"
 case "$jobs" in ''|*[!0-9]*|0) jobs=4;; esac
 mkdir -p "$ROOT/target/tmp" || exit 2
 work="$(mktemp -d "$ROOT/target/tmp/doctrines.XXXXXX")" || exit 2
 trap 'rm -rf "$work"' EXIT
+if ! SEMULITH_GATE_CARGO="$(command -v cargo)"; then
+  echo "PROJECT: cargo is not on the PATH, and every check needs it" >&2; exit 2
+fi
+built="$(cargo build --quiet --offline --package xtask --message-format=json 2>"$work/build.err" | sed -n 's/.*"executable":"\([^"]*\)".*/\1/p')"
+if [ ! -x "$built" ] || ! mkdir "$work/front" || ! cp "$built" "$work/front/cargo"; then
+  echo "PROJECT: xtask, which runs every check, does not build:" >&2; cat "$work/build.err" >&2; exit 1
+fi
+SEMULITH_GATE_CARGO_LOCK="$work/cargo.lock"; export SEMULITH_GATE_CARGO SEMULITH_GATE_CARGO_LOCK
+unset SEMULITH_GATE_CARGO_HELD
 n=0
-: > "$work/queue"; : > "$work/lane"
+: > "$work/queue"
 for entry in "${PROJECT_DOCTRINES[@]}"; do
   id="${entry%%|*}"; rest="${entry#*|}"; proves="${rest%%|*}"; path="${rest##*|}"
   if [ ! -x "$path" ]; then
@@ -128,8 +140,6 @@ for entry in "${PROJECT_DOCTRINES[@]}"; do
     if [ "$skip" = 1 ]; then
       : > "$work/$n.out"; echo 0 > "$work/$n.rc"
       [ -n "${DOCTRINE_TIMES:-}" ] && printf '%s\tskipped\t0\n' "$id" >> "$DOCTRINE_TIMES"
-    elif grep -q cargo "$path" 2>/dev/null; then
-      printf '%s\t%s\t%s\t%s\n' "$n" "$id" "$path" "$key" >> "$work/lane"
     else
       printf '%s\t%s\t%s\t%s\n' "$n" "$id" "$path" "$key" >> "$work/queue"
     fi
@@ -139,7 +149,7 @@ done
 # one worker per queued check: its output and exit status to files named by its queue index
 run_doctrine() { # work index id path key
   local s; s=$(date +%s)
-  "$4" > "$1/$2.out" 2>&1; local rc=$?
+  PATH="$1/front:$PATH" "$4" > "$1/$2.out" 2>&1; local rc=$?
   printf '%s\n' "$rc" > "$1/$2.rc"
   [ -n "${DOCTRINE_TIMES:-}" ] && printf '%s\t%s\t%s\n' "$3" "$rc" "$(( $(date +%s) - s ))" >> "$DOCTRINE_TIMES"
   # a GREEN run of a check that may skip records the key it ran against — never a refusal
@@ -147,22 +157,13 @@ run_doctrine() { # work index id path key
   return 0
 }
 export -f run_doctrine; export DOCTRINE_TIMES
-run_lane() { # the cargo-invoking checks, one after another
-  local i id path key
-  while IFS="$(printf '\t')" read -r i id path key; do run_doctrine "$work" "$i" "$id" "$path" "$key"; done < "$work/lane"
-}
-lane_pid=""
-if [ -s "$work/lane" ]; then
-  if [ "$jobs" -eq 1 ]; then run_lane; else run_lane & lane_pid=$!; fi
-fi
 if [ -s "$work/queue" ]; then
   tr '\t' '\n' < "$work/queue" | xargs -P "$jobs" -L 4 bash -c 'run_doctrine "$0" "$1" "$2" "$3" "$4"' "$work"
 fi
-[ -n "$lane_pid" ] && wait "$lane_pid"
 i=0
 while [ "$i" -lt "$n" ]; do
   if [ ! -f "$work/$i.rc" ]; then
-    id="$(awk -F'\t' -v k="$i" '$1==k{print $2}' "$work/queue" "$work/lane")"
+    id="$(awk -F'\t' -v k="$i" '$1==k{print $2}' "$work/queue")"
     echo "PROJECT/$id: the check did not report (its worker left no exit status)" >&2
     fails=$((fails+1))
   elif [ "$(cat "$work/$i.rc")" != "0" ]; then

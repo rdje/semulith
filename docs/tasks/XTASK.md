@@ -632,6 +632,19 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   `settled_killpg` holds the three promises. When `P4-SYSTEM.24`'s window repairs the collector, both files go.
   Not explained: why macOS answers EPERM there. Listing every process in four loops beside 1,392 trials did not provoke it.
 
+- ID: `XTASK.27` — **the gate's checks run side by side again**
+  Status: `done` (`2026-12-24`, `SEMULITH-XTASK-0113`; evidence target/xtask/xt0113; the XTASK turn due after `P5-0035`, taken early
+  because it shortens every commit before it)
+  Defect: `XTASK.8` gave the gate a pool, and kept a lane beside it for the checks whose script names cargo, because two `cargo run` of
+  one binary race for it. Every port to Rust moved a check into the lane. Since the last port (`XTASK.6`) all 45 were in it and the
+  pool was empty, so the gate ran one check after another: in the commit of `P5-0027` they took about 2,370 of its 2,519 seconds, of which PROFILE-CONSISTENCY 1,218 and GUEST-GEN 294.
+  Goal: no check waits for another unless both need cargo, and the verdicts, their order and their text stay as they are.
+  Result: the gate builds xtask once and puts a private copy of it first on the checks' `PATH` under the name `cargo`
+  (`xtask/src/gate_cargo.rs`). `cargo xtask <check>` is then that copy; any other cargo command goes to the real one, one at a time, under
+  a kernel lock that ends with its holder. The pool is half the machine's cores wide, since the longest checks have pools of their own.
+  Measured: all 45 checks, 2,778 s of work, ended in 1,254 s on a machine that other projects kept busy (load 32 to 42 on 12 cores). PROFILE-CONSISTENCY alone took 1,253 s of them, so it is now the length of the gate; the next longest is GUEST-GEN. In that copy four checks were red for one reason, a build script compiled for another copy of the tree; after a rebuild three were run again and are green, and the fourth, PROFILE-CONSISTENCY, had missed only the self-test cases that build the engine. This commit's own gate runs all 45.
+  Found on the way: an earlier note of this session named `probe_div_policy.py` as the gate's cost. It was the lane.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
@@ -681,6 +694,15 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 
 - None. (`XTASK.5`'s blocker of 2026-10-24 — the pinned `gate_report.py` reading `check-examples` in the CLI source —
   was resolved by decision on 2026-10-26: the command stays in the CLI; see the leaf.)
+
+## Acceptance Checklist (leaf XTASK.27)
+
+- [x] **ROOT CAUSE** — `grep -c cargo scripts/check_*.sh` over the registry: 45 of 45 name cargo, each a shim of `cargo xtask`;
+  `target/xtask/xt0113/timeline.txt`, sampled every 5 s through two commits, never shows two of them at once.
+- [x] **ADDRESSED** — `DOCTRINE_TIMES=… bash scripts/check_doctrines.project.sh` → `XTASK-GATE-FRONT: 45 checks, 2,778 s of work, in 1,254 s`.
+- [x] **NO REGRESSION** — `cargo test -p xtask --test gate_front` → `test result: ok. 4 passed`; planted defects: `10 planted, 0 missed`
+  (`target/xtask/xt0113/mutations.log`): no lock, a second lock by the same cargo, a front outside the gate, a failure or a signal read as success and five more. On a tree with three damages the old gate and the new one, at one and at six checks at once, print the same 16 lines in the same order (`red.sh`).
+- [x] **LOCKSTEP** — `docs/toolbox/execution.md`, `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
 
 ## Acceptance Checklist (leaf XTASK.26)
 
@@ -782,6 +804,7 @@ Slices a to n: [retained verbatim](archive/XTASK-13.md#acceptance-checklist-xtas
 
 ## Changelog
 
+- `2026-12-24`: XTASK.27 done — the gate's checks run side by side again; every port to Rust had moved one more of them into the line beside the pool.
 - `2026-12-23`: XTASK.26 done — an EPERM that macOS answers under load no longer decides a probe that runs the collector, in its own process or a child; found by the refused push `SEMULITH-PUSH-0010`
 - `2026-12-23`: XTASK.13 slice r done — the two property probes run from a frozen root; the live cases' list and all 42 guests are pinned by `probe_matched_gpr_case.py`.
 - `2026-12-23`: XTASK.13 slice q done — `probe_div_capture_review.py` and `probe_div_authorities.py` judge slice n's frozen copy and read no live file; slices h to n's records archived (part 14).

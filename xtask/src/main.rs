@@ -215,6 +215,7 @@ mod check_wasm_build;
 mod commit_unit;
 mod composition;
 mod disjoint;
+mod gate_cargo;
 mod harness;
 #[cfg(test)]
 mod index_readers;
@@ -428,7 +429,14 @@ const PORTED: &[(&str, &str)] = &[
 
 /// Dispatches a native subcommand here and every other argument list to `make`.
 fn main() -> ExitCode {
-    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = match gate_cargo::own_call() {
+        Some(gate_cargo::Call::Cargo(arguments)) => return gate_cargo::alone(&arguments),
+        Some(gate_cargo::Call::Xtask(arguments)) => arguments
+            .iter()
+            .map(|argument| argument.to_string_lossy().into_owned())
+            .collect(),
+        None => std::env::args().skip(1).collect(),
+    };
     let root = repository_root();
     if let Some(name) = args.first().filter(|arg| NATIVE.contains(&arg.as_str())) {
         return match name.as_str() {
