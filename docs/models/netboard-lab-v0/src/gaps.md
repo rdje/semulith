@@ -24,9 +24,9 @@ with a CLINT and a test device is `P5-BOARD.15`.
   board is now a *checked* platform on an accepted processor.
 - ~~**The strap values**~~ **landed** with the verdict: D32 tied high (32-bit native
   mode), SPEED_SEL at its internal pull-up (`D-BOARD-NIC-STRAPS`).
-- **The firmware probes** — `P5-BOARD.5`: small
-  firmware that finds and interacts with the devices it expects, with failures
-  classified to an explicit owner — never an unattributed "emulator bug".
+- ~~**The firmware probes**~~ **landed** (`P5-BOARD.5`, 2026-12-24): three small programs find the
+  devices and use them, and a failure has a class and an owner — never an unattributed
+  "emulator bug" ([The firmware probes](the-probes.md)).
 - **The capability manifest** — `P5-BOARD.6`: the derived, never handwritten export for
   archogen's compatibility checker.
 

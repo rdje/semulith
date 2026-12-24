@@ -9,12 +9,13 @@
 //!
 //! [`uart`] is the serial console of `netboard-lab-v0` and [`lan9118`] its network chip.
 //! [`netboard`] is that board: its memory, its address map and its devices, as the processor
-//! sees them.
+//! sees them. [`probe`] runs the board's firmware probes and says whose fault a failure is.
 #![forbid(unsafe_code)]
 
 #[cfg(test)]
 mod expectations;
 pub mod lan9118;
 pub mod netboard;
+pub mod probe;
 mod ram;
 pub mod uart;

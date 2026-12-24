@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P5-0030 (leaf P5-BOARD.5 slice d) — small programs try the whole board, and a failure has an owner
+
+Three small programs now find the board's devices and use them: one prints on the serial port, one answers a network frame, and one checks what the board must refuse. Each has a list of required answers, written from the datasheets before it ran. When something is wrong, the first wrong answer decides whose fault it is: the processor, the contract, a device or the way the board joins them. We planted a fault at every access and wrote fourteen defects into the real code, and all went to the right owner. This closes the firmware probes; a command that runs any program on the board is next.
+
 ## SEMULITH-P5-0029 (leaf P5-BOARD.5 slice c) — the board's network chip has a model
 
 The network board now answers everywhere. A program can configure the network chip, send frames and receive recorded ones; the test program sends back every frame it gets. The chip drops a frame when its memory is full, so a careless driver loses frames here as it can on real hardware. Writing the model showed three points on which the manufacturer's datasheet says nothing, and the board now answers each by name. Loopback, power saving, wake-up and flow control are not built: a program that asks for one is stopped and told so.

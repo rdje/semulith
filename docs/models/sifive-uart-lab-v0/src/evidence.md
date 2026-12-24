@@ -23,8 +23,8 @@ checked to stay that way. The remaining tests hold the model to the board's own 
 silent). The suite was itself tried: each of 37 defects planted in the model, one at a time,
 fails at least one test.
 
-The firmware probes (`P5-BOARD.5`) come next, once a machine composes the model with the
-processor: they exercise the real accesses. The interaction matrix attaches with the probe
+The board's firmware probes (`serial` and `refusals`, `P5-BOARD.5` d) exercise the model through the
+processor. The interaction matrix attaches with the probe
 corpus, by the same declaration that derived its absence here.
 
 **What this unit's evidence never is:** a reference implementation's output adopted as

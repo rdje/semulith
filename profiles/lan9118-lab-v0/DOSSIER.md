@@ -11,8 +11,8 @@ needed; the by-declaration generalization
 
 > **Claim scope.** The unit is EXPERIMENTAL: the board that composes it is, although that
 > board's processor is accepted. This dossier is
-> the device's **contract**; its model is `crates/semulith-board/src/lan9118.rs`, which no
-> firmware probe has reached yet (`P5-BOARD.5`), so nothing here is a probe result. Expected
+> the device's **contract**; its model is `crates/semulith-board/src/lan9118.rs`, which the
+> board's firmware probes use (`profiles/netboard-lab-v0/probes/`). Expected
 > results are datasheet-derived predictions, recorded before the implementation existed
 > (EVD-05's shape at the device layer).
 
@@ -143,7 +143,7 @@ EEPROM is wired — the auto-load's absent path (§3.9.1) is this board's define
 | expected results (register-read expectations) | **present** — 3 documents: cold-reset reads, TX free-space accounting, the RX replay path — all datasheet-derived, pre-implementation |
 | unit registration (`materials/units.sexp`), the per-unit book | **deferred, owned** — registration day is `P5-BOARD.11` (all three units together) |
 | device model (Rust) | **present** — `crates/semulith-board/src/lan9118.rs` (`P5-BOARD.5` c), held to the three expectation documents above; eight records are `partial` (see below) |
-| firmware probes | **absent, owned** — `P5-BOARD.5` d |
+| firmware probes | **present** — `profiles/netboard-lab-v0/probes/`: `network` and `refusals` (`P5-BOARD.5` d) |
 
 The eight `partial` records name what the model lacks: loopback in the MAC and the PHY, the PHY's
 power-down and collision test, the D1 and D2 power states, wake-up frames, and pause frames with

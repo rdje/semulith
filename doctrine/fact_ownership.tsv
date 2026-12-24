@@ -69,6 +69,7 @@ composition-manifest (netboard-lab-v0)	profiles/netboard-lab-v0/board.sexp	gener
 board-map (netboard-lab-v0)	profiles/netboard-lab-v0/board.sexp	generated/profiles/netboard-lab-v0/hardware.sexp	BOARD-GEN
 board-map (netboard-lab-v0)	profiles/netboard-lab-v0/board.sexp	generated/profiles/netboard-lab-v0/map.md	BOARD-GEN
 board-map (netboard-lab-v0)	profiles/netboard-lab-v0/board.sexp	generated/profiles/netboard-lab-v0/map.rs	BOARD-GEN
+board-probes (netboard-lab-v0)	profiles/netboard-lab-v0/probes/	generated/profiles/netboard-lab-v0/probes.rs	BOARD-GEN
 platform-export (netboard-lab-v0)	profiles/netboard-lab-v0/board.sexp	generated/profiles/netboard-lab-v0/platform.sexp	PLATFORM-GEN
 platform-processor-facts (netboard-lab-v0)	profiles/rv64gc-lab-v0/profile.sexp	generated/profiles/netboard-lab-v0/platform.sexp	PLATFORM-GEN
 platform-environment-parameters (netboard-lab-v0)	profiles/rv64gc-lab-v0/contract-obligations.sexp	generated/profiles/netboard-lab-v0/platform.sexp	PLATFORM-GEN

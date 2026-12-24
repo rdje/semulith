@@ -403,6 +403,14 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         &out,
         "discharge_assumptions --self-test: ",
     );
+    let (rc, out) = own_tests(repo, "scripts/gen_probes.py");
+    tally.arm(
+        "GREEN gen_probes.py's own controls",
+        rc,
+        0,
+        &out,
+        "gen_probes --self-test: ",
+    );
     let (rc, out) = own_tests(repo, "scripts/compose_units.py");
     tally.arm(
         "GREEN compose_units.py's own controls",

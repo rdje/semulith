@@ -105,6 +105,6 @@ free-space accounting with TX_ON = 0 — §3.12.5's rules make TDFREE arithmetic
 without a wire; the recorded-trace RX path with pop/PEEK and the underrun → RXE →
 soft-reset discipline), derived from the datasheet **before any model existed**.
 
-**Does not supply:** probe results — the model is held to these values, and no firmware is; and
+**Does not supply:** probe results — the model is held to these values, and the board's probes have their own; and
 where the datasheet defers (the strap bit, the blank ID2 nibbles, the undefined MAC
 address), the documents deliberately pin nothing.

@@ -20,9 +20,8 @@ rejection, never a note.
 
 > **Status.** The board is EXPERIMENTAL. Its processor, `rv64gc-lab-v0` version 2, is accepted
 > since `2026-12-23` (`P4-SYSTEM.25`), but gate `BOARD` has not run, and the composition can never
-> outrank its processor (`D-BOARD-STATUS`). This verdict is a contract-design result: no device is
-> modelled in Rust yet, and nothing here is a firmware-probe result (probes are
-> `P5-BOARD.5`'s).
+> outrank its processor (`D-BOARD-STATUS`). This verdict is a contract-design result. What the
+> running board does is the firmware probes' result (`P5-BOARD.5`, `crates/semulith-board`).
 
 This document is the authored half of the verdict, and it is the board unit's evidence
 chapter — the board's own book includes it. The mechanical half is re-decided on every
@@ -80,7 +79,10 @@ behind each assumption, and how the verdict knows.
 What the check does not see: it judges declarations, not a running board. Since `P5-BOARD.5` b the
 board also runs (`crates/semulith-board`), and its tests measure three of the rows: the access policy
 on every address of the serial region and past both its edges, each refusal as the processor
-delivers it, and a fetch from RAM only. The probes of `P5-BOARD.5` d measure the rest.
+delivers it, and a fetch from RAM only. Since `P5-BOARD.5` d
+the firmware probes add what a program sees: both ends of RAM, each device found and used through its registers,
+and the refusals with the cause the processor reports. The rows on interrupts, reset and ordering stay arguments about the
+definition: no device raises an interrupt here, so nothing in a run can contradict them.
 
 One aspect the gate names does not arise and is recorded, not skipped: **source
 priorities** (no device or controller raises an interrupt).

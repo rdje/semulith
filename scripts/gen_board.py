@@ -23,6 +23,8 @@ generator emits eight artifacts into the board's own directory:
                               unit book includes it — one owner, two readers)
   map.rs                      the same regions as Rust constants, which `crates/semulith-board`
                               decodes an address with (P5-BOARD.5 b)
+  probes.rs                   the board's firmware probes, assembled, with what each must see
+                              (`gen_probes.py`, P5-BOARD.5 d); only for a board with probes/
 
 The generator REFUSES, by name, rather than emitting a map with a hole: an unreadable or
 schema-invalid board.sexp, a duplicate region name, an overlap between regions, an mmio
@@ -57,6 +59,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_sexp_schema as K                      # noqa: E402
 import compose_units as C                          # noqa: E402
+import gen_probes as P                             # noqa: E402
 import sexp as S                                   # noqa: E402
 import unit_documents as U                         # noqa: E402
 
@@ -69,10 +72,16 @@ GENERATOR = Path(__file__).resolve()
 COMPOSED = ("requirements.sexp", "contract-obligations.sexp", "sources.sexp",
             "encoding.sexp")
 ARTIFACTS = ("composition.sexp",) + COMPOSED + ("hardware.sexp", "map.md", "map.rs")
+PROBES = "probes.rs"          # for a board with a probes/ directory
 
 
 class GenError(Exception):
     """A refusal: the board definition does not generate, by the fact named."""
+
+
+def artifacts(board_dir: Path) -> tuple[str, ...]:
+    """The names of the files this generator writes for one board."""
+    return ARTIFACTS + ((PROBES,) if (board_dir / "probes").is_dir() else ())
 
 
 def sha256(path: Path) -> str:
@@ -404,16 +413,20 @@ def derive(board_dir: Path, scratch: Path) -> dict[str, bytes]:
 
     (scratch / "map.md").write_text(render_map(board))
     (scratch / "map.rs").write_text(render_rust_map(board))
-    return {name: (scratch / name).read_bytes() for name in ARTIFACTS}
+    if PROBES in artifacts(board_dir):
+        (scratch / PROBES).write_text(P.render(board, part_dirs(board)[0] / "encoding.sexp", _rel))
+    return {name: (scratch / name).read_bytes() for name in artifacts(board_dir)}
 
 
 def run(board_dirs: list[Path], out_dir: Path | None, check: bool) -> int:
     drift: list[str] = []
+    checked = 0
     for board_dir in board_dirs:
         dest = out_dir if out_dir is not None else U.home(board_dir)
         (REPO / "target").mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=REPO / "target") as tmp:
             derived = derive(board_dir, Path(tmp))
+        checked += len(derived)
         if check:
             for name, want in derived.items():
                 got = dest / name
@@ -434,7 +447,7 @@ def run(board_dirs: list[Path], out_dir: Path | None, check: bool) -> int:
         return 1
     if check:
         print(f"gen_board --check: ok ({len(board_dirs)} board(s), "
-              f"{len(ARTIFACTS)} artifact(s) each, byte-exact)")
+              f"{checked} artifact(s), byte-exact)")
     return 0
 
 
@@ -459,7 +472,7 @@ def main(argv: list[str]) -> int:
             return 2
     try:
         return run(board_dirs, args.out_dir, args.check)
-    except (GenError, C.ComposeError, S.SexpError) as exc:
+    except (GenError, C.ComposeError, P.ProbeError, S.SexpError) as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return 2
 

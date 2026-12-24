@@ -36,6 +36,6 @@ verdict.
 
 **5. The verdict is separate from the definition.** The composition verdict (`.4`) is
 the board's evidence chapter ([The composition verdict](the-verdict.md)) — ACCEPTED,
-re-decided on every commit by the BOARD-VERDICT doctrine — and the firmware probes
-(`.5`) remain ahead: the board can never outrank its processor, and an accepted
-processor does not accept the board, which has its own gate (`BOARD`).
+re-decided on every commit by the BOARD-VERDICT doctrine — and since 2026-12-24 the
+[firmware probes](the-probes.md) (`.5`) run on the board itself. The board can never outrank its
+processor, and an accepted processor does not accept the board, which has its own gate (`BOARD`).

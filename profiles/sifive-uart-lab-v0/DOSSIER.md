@@ -9,8 +9,8 @@ the machinery is exercised before the LAN9118 inherits it.
 
 > **Claim scope.** The unit is EXPERIMENTAL: the board that composes it is, although that
 > board's processor is accepted. This dossier is
-> the device's **contract**; its model is `crates/semulith-board/src/uart.rs`, which no
-> program has reached yet (`P5-BOARD.5`), so nothing here is a probe result. Expected results are datasheet-derived predictions, recorded before any
+> the device's **contract**; its model is `crates/semulith-board/src/uart.rs`, which the
+> board's firmware probes use (`profiles/netboard-lab-v0/probes/`). Expected results are datasheet-derived predictions, recorded before any
 > implementation exists (EVD-05's shape at the device layer).
 
 ## The source
@@ -95,4 +95,4 @@ host console, and a live host socket stays laboratory play at the `Environment` 
 | expected results (register-read expectations) | **present** — datasheet-derived, pre-implementation |
 | unit registration (`materials/units.sexp`), the per-unit book | **deferred, owned** — registration day is `P5-BOARD.11` (all three units together) |
 | device model (Rust) | **present** — `crates/semulith-board/src/uart.rs` (`P5-BOARD.5` a), held to the three expectation documents above |
-| firmware probes | **absent, owned** — `P5-BOARD.5`, once a machine composes the model with the processor |
+| firmware probes | **present** — `profiles/netboard-lab-v0/probes/`: `serial` and `refusals` (`P5-BOARD.5` d) |

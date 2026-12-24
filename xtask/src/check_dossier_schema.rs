@@ -57,6 +57,7 @@ docs = sorted(set(docs))
 # obligation-catalog parts. Everything else needs a
 # same-named schema or it is skipped — and counted by name in the verdict.
 SUFFIX_SCHEMAS = ((".expected.sexp", "expectations.sexp"),
+                   (".probe.sexp", "probe.sexp"),
                   (".override.sexp", "override.sexp"),
                   (".overlay.sexp", "overlay.sexp"),
                   (".alternative.sexp", "alternative.sexp"),

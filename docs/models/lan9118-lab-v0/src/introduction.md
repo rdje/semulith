@@ -12,7 +12,7 @@ The NIC is programmed-I/O only — no bus-master DMA — so every device effect 
 guest through its own MMIO accesses, exactly the shape the CPU contract's eight
 assumptions tolerate. The dossier under `profiles/lan9118-lab-v0/` is the device's
 **contract**. The model is `crates/semulith-board/src/lan9118.rs`, written in December 2026
-against that contract; no firmware probe has reached it yet.
+against that contract, and the board's firmware probes use it.
 
 > **Status: EXPERIMENTAL.** The unit has the status of the board that composes it,
 > whose processor is accepted and whose own gate has not run.

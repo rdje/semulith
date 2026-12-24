@@ -28,7 +28,7 @@ least one test.
 Writing that suite found an error in the reset document. Its step 11 told the reader to fetch a MAC
 register with a command that writes one. The expected values were right, and the command is corrected.
 
-The firmware probes (`P5-BOARD.5` d) come next and exercise the real accesses. The recorded-trace replay
+The board's firmware probes (`network` and `refusals`, `P5-BOARD.5` d) then exercise it through the processor. The recorded-trace replay
 backend (`D-BOARD-NET-BACKEND`) makes the RX expectations reproducible in a fresh clone,
 because the stimulus is a declared trace, never a live network.
 

@@ -6,4 +6,5 @@
 [The method: composition as the contract](methodology.md)
 [The generated map](the-map.md)
 [The composition verdict](the-verdict.md)
+[The firmware probes](the-probes.md)
 [The platform capability manifest](the-export.md)

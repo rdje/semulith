@@ -208,7 +208,7 @@ incompatible CPU/environment assumption remains**.
   source discipline already has its knowledge cards).
 
 - ID: `P5-BOARD.5` — **firmware probes**
-  Status: `active` (slices a, b and c done, `SEMULITH-P5-0027` to `0029`)
+  Status: `done` (`2026-12-24`; slices a to d, `SEMULITH-P5-0027` to `0030`)
   Goal: small firmware that finds and interacts with the devices it expects (catalog `C19`).
   Acceptance: a probe failure is classified as a CPU, contract, device or composition issue with an explicit owner — never as an unattributed emulator bug.
   Slices (`2026-12-23`): **a** the crate `semulith-board` and the UART's model; **b** the machine: memory, the two device regions from the
@@ -237,6 +237,12 @@ incompatible CPU/environment assumption remains**.
   guest asks about that direction: with the serial port's rule, a careful driver in the tests lost 6 of 27 frames to its own transmit polls. An EEPROM command never times out here,
   since the strap that selects the 32-bit bus also holds the EEPROM's data line high (§5.3.23, the note to bit 9). Eight records are `partial`: a store
   that asks for a missing function stops the run by name. Rejected: storing such a bit and going on, which would look like the chip.
+  Slice d (`2026-12-24`, `SEMULITH-P5-0030`; evidence target/p5-board-5/d): three probes, `serial`, `network` and `refusals`, and the judge
+  `crates/semulith-board/src/probe.rs`. A probe lists every access outside RAM with its required answer, so the first difference has a place, and the
+  place has an owner. Repeating a region's accesses on the device alone separates a device from its composition. Two corrections came from running it.
+  `refusals` had listed a misaligned load that the processor must stop itself. And the judge had used the board's own decoder, so a defect there
+  was blamed on the processor; it now computes RAM's bounds itself. Rejected: `gen_guests.py`'s format, which has registers for each step and no
+  accesses, so it could not tell a device from the board.
 
 - ID: `P5-BOARD.6` — **platform capability manifest**
   Status: `done` (`2026-10-02`, `SEMULITH-P5-0019`)
@@ -590,6 +596,13 @@ incompatible CPU/environment assumption remains**.
   Acceptance: the relative and absolute invocations write byte-identical manifests; PLATFORM-GEN unchanged.
   Result (`SEMULITH-P5-0021`, evidence target/p5-board-14): `main` resolves `--board-dir` and `--out-dir` against the working directory before `run`. The relative invocation that ended in the traceback now writes the manifest, byte-identical to the absolute one's and to the tracked one (`cmp`). The manifest names its generator's digest, so `platform.sexp` was regenerated for the generator's new bytes (line 7 only); PLATFORM-GEN, BOARD-GEN, MATERIALS-BILL and UNIT-BOOKS ok. Maintenance between feature units.
 
+- ID: `P5-BOARD.16` — **run any program on the board from the command line**
+  Status: `proposed` (opened `2026-12-24` by `.5` d; the user asked that day whether assembly already runs on the boards)
+  Goal: `semulith board run <program>` places a program in the board's RAM, runs it, and shows its console text, the frames it sent and what the
+  devices noted; `semulith board probe` runs the firmware probes and prints each finding. Until then only Rust code starts a program there.
+  Acceptance: an ELF file and an assembly source both run; the recorded inputs come from options; a program that never ends stops at the step budget
+  and says so; a store that asks for a function no model has is named.
+
 - ID: `P5-BOARD.15` — **a board for archogen's first machine**
   Status: `proposed` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; brief first, after `.13`)
   Goal: a board that runs archogen's bare-metal spike, then its first generated OS: `rv64gc-lab-v0`, 128 MiB of RAM at `0x8000_0000`, a CLINT
@@ -603,7 +616,7 @@ incompatible CPU/environment assumption remains**.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.5` | `active` | firmware probes. a done: the serial port has a model. b done: the board runs programs, and 204 laboratory guests agree on it step by step. c done: the network chip answers. d next: the probe programs, each with one planted fault |
+| 1 | `P5-BOARD.16` | `proposed` | run any program on the board from the command line; the board, its devices and its probes are done (`.5`), and only Rust code can start a program there |
 
 ## Decisions
 
@@ -1024,6 +1037,19 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.5` slice d (`2026-12-24`, `SEMULITH-P5-0030`):
+
+- [x] **REPRODUCE / ISSUE** — `git ls-files profiles/netboard-lab-v0` printed the definition, the dossier and the verdict: no program. A wrong answer on the
+  board ended in a wrong register, with nothing to say which part was wrong.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `Netboard::run` in `crates/semulith-board/src/netboard.rs` reports only how a run stopped: `grep -ci owner` on that file
+  printed 0, and nothing held the answers a program must get.
+- [x] **FIX** — `profiles/netboard-lab-v0/probes/`, `schema/probe.sexp`, `scripts/gen_probes.py` behind `gen_board.py`, `crates/semulith-board/src/probe.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 75 passed; 0 failed`, among them one fault in each part at every listed access, 356 runs, each
+  given to its owner; fourteen defects in the real sources, four of them in the processor, `14 of 14 given to the part that was broken` (`real-faults.log`).
+- [x] **NO REGRESSION** — `BOARD-GEN --self-test: 18 pass / 0 fail`, `gen_probes --self-test: 18 pass / 0 fail`, `BOARD-VERDICT --self-test: 9 pass / 0 fail`;
+  `crates/semulith-core` is untouched.
+- [x] **LOCKSTEP** — a page in the board's book, both devices' dossiers and books, the verdict, the toolbox, the doctrines' table, the P5 chapter, live documents.
+
 `P5-BOARD.5` slice c (`2026-12-23`, `SEMULITH-P5-0029`):
 
 - [x] **REPRODUCE / ISSUE** — `git grep -il lan9118 -- crates` printed only the board's own refusal: an access the chip would answer ended the run. With the five
@@ -1169,6 +1195,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.5` done with slice d (`SEMULITH-P5-0030`) — three firmware probes, and a judge that names the owner of a failure; `.16` opened.
 - `2026-12-23`: `.5` slice c done (`SEMULITH-P5-0029`) — the network chip's model; a program on the board sends back every frame it receives.
 - `2026-12-23`: `.5` slice b done (`SEMULITH-P5-0028`) — the board runs programs: its memory, its generated map and its serial port behind the processor.
 - `2026-12-23`: `.5` slice a done (`SEMULITH-P5-0027`) — the serial port's model, in the new crate `semulith-board`; the board answers the UART manual's six silences by name.

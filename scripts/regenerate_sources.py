@@ -35,7 +35,8 @@ Then each board, which declares itself by profiles/<board>/board.sexp as both of
 measured target/gen-untrack/gu0035). An xtask test reads two of its outputs, and the board's unit book includes two:
 
   profiles/<board>/composition.sexp, requirements.sexp, contract-obligations.sexp,
-    sources.sexp, encoding.sexp, hardware.sexp, map.md, map.rs        scripts/gen_board.py (BOARD-GEN)
+    sources.sexp, encoding.sexp, hardware.sexp, map.md, map.rs,
+    probes.rs for a board with probes/                                scripts/gen_board.py (BOARD-GEN)
   profiles/<board>/platform.sexp                                      scripts/gen_platform.py (PLATFORM-GEN)
 
 Both generators write the board's path into what they emit, so each reads the board's own directory and only its output
@@ -156,14 +157,14 @@ def boards() -> list[str]:
     return sorted(p.parent.relative_to(ROOT).as_posix() for p in (ROOT / "profiles").glob("*/board.sexp"))
 
 
-def board_artifacts() -> tuple[tuple[str, ...], str]:
-    """The artifact names, read from the generators themselves: gen_board.py's eight, then gen_platform.py's one."""
+def board_artifacts(board: str) -> tuple[tuple[str, ...], str]:
+    """One board's artifact names, read from the generators themselves: gen_board.py's, then gen_platform.py's one."""
     scripts = str(ROOT / "scripts")
     if scripts not in sys.path:
         sys.path.insert(0, scripts)
     import gen_board  # noqa: E402 — the one list of the board's artifacts
     import gen_platform  # noqa: E402 — and the platform export's name
-    return tuple(gen_board.ARTIFACTS), gen_platform.ARTIFACT
+    return gen_board.artifacts(ROOT / board), gen_platform.ARTIFACT
 
 
 def fixture_copies() -> list[str]:
@@ -238,18 +239,16 @@ def stages(scratch: Path) -> tuple[list[Job], list[Job], list[Job], list[Job], l
                          [*command, *(word for (flag, _), (temporary, _) in zip(outputs, fresh)
                                       for word in (flag, str(temporary)))], fresh))
     second: list[Job] = []
-    found = boards()
-    if found:
-        artifacts, export = board_artifacts()
-        for index, board in enumerate(found):
-            out = scratch / f"board-{index}"
-            first.append(Job(["python3", "-B", BOARD_GENERATOR, "--board-dir", board],
-                             [BOARD_GENERATOR, "--board-dir", board, "--out-dir", str(out)],
-                             [(out / name, ROOT / "generated" / board / name) for name in artifacts]))
-            out = scratch / f"platform-{index}"
-            second.append(Job(["python3", "-B", PLATFORM_GENERATOR, "--board-dir", board],
-                              [PLATFORM_GENERATOR, "--board-dir", board, "--out-dir", str(out)],
-                              [(out / export, ROOT / "generated" / board / export)]))
+    for index, board in enumerate(boards()):
+        artifacts, export = board_artifacts(board)
+        out = scratch / f"board-{index}"
+        first.append(Job(["python3", "-B", BOARD_GENERATOR, "--board-dir", board],
+                         [BOARD_GENERATOR, "--board-dir", board, "--out-dir", str(out)],
+                         [(out / name, ROOT / "generated" / board / name) for name in artifacts]))
+        out = scratch / f"platform-{index}"
+        second.append(Job(["python3", "-B", PLATFORM_GENERATOR, "--board-dir", board],
+                          [PLATFORM_GENERATOR, "--board-dir", board, "--out-dir", str(out)],
+                          [(out / export, ROOT / "generated" / board / export)]))
     for index, (name, artifacts) in enumerate(sorted(frozen_boards().items())):
         board, out = f"scripts/fixtures/{name}", scratch / f"frozen-board-{index}"
         first.append(Job(["python3", "-B", BOARD_GENERATOR, "--board-dir", board, "--out-dir", f"{FROZEN_BOARDS}/{name}"],

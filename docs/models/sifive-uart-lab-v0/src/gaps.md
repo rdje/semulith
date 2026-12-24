@@ -24,9 +24,8 @@ leaves one open. Those answers describe this board, not the part.
   are kept and read back, and change nothing else.
 - **What happens when a character arrives at a full receive FIFO** — §13 does not say, and this
   board never does it: the recorded input waits for room.
-- **Firmware probes** — absent, owned: `P5-BOARD.5`, once a machine composes the model with the
-  processor. The expectations corpus is recorded *before* any model exists precisely so
-  the probes have something independent to be measured against.
+- ~~**Firmware probes**~~ **landed** (`P5-BOARD.5` d): `serial` and `refusals`, in
+  `profiles/netboard-lab-v0/probes/`, each measured against values derived before it ran.
 - **A second, independent source for the watermark mode** — absent: QEMU's sifive_uart
   computes the bits combinationally, an independent reading but not a *source*; the
   dossier records the gap rather than adopting the reading.

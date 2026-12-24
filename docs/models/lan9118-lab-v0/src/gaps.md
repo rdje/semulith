@@ -41,7 +41,8 @@ The sharpest findings are not silences but conflicts the composition must verdic
 - **The wire's timing** — not modelled, and declared: frames move when the guest asks about
   them (`D-BOARD-NIC-WIRE`). Collisions, deferral and carrier loss never happen, so no status word
   reports one.
-- **Firmware probes** — absent, owned: `P5-BOARD.5` d.
+- ~~**Firmware probes**~~ **landed** (`P5-BOARD.5` d): `network` and `refusals`, in
+  `profiles/netboard-lab-v0/probes/`.
 - **An EEPROM** — absent *by board design* (board.sexp wires none): the auto-load's
   absent path (§3.9.1 — no `A5h` marker, initialization ends, the host programs
   ADDRL/ADDRH) is this board's defined path, not a gap.

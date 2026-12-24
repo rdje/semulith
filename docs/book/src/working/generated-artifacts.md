@@ -617,7 +617,8 @@ like a tracked file; untracked and not counted, those rows would read as moved, 
 
 ## The boards' outputs
 
-Since `GEN-UNTRACK.14` b (2026-12-23) these eight files are written to `generated/profiles/<board>/`. The listing below shows the
+`P5-BOARD.5` added two: `map.rs`, the same map as Rust constants (2026-12-23), and `probes.rs`, the board's firmware probes
+(2026-12-24), for a board that has any. Since `GEN-UNTRACK.14` b (2026-12-23) all these files are written to `generated/profiles/<board>/`. The listing below shows the
 places they had before. Four of them carry the names every other unit authors by hand, such as `requirements.sexp`, so a check
 that walks `profiles/*/` would have passed without seeing the board. `scripts/unit_documents.py` knows both places, each check
 asks it or looks in both, and a file that is in both places is refused by name.
