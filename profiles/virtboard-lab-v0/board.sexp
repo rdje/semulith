@@ -15,7 +15,7 @@
     (unit "rv64gc-lab-v0")
     (version "3")
     ;; the dossier content digest recorded in profiles/rv64gc-lab-v0/GS-REPORT.md: unit, version and digest are the pin
-    (dossier-sha256 "74a5caa8b94f66b4d808c1f44da6c61d38d9e2b138f61c2982ac8e0a04930de7")
+    (dossier-sha256 "27bde41d7ae2365a005710c515b6e00fea0480d09af826777ddb05f27c3232d6")
     (contract "rv64gc-lab-env-v7")
     (contract-version "7"))
 

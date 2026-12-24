@@ -268,9 +268,9 @@ These sat beside the profile override, named for their cases. The re-captures ca
 
 ## Cases whose captures stayed local
 
-Since 2026-11-24 a capture is not tracked: its outcome record is, with each file's size and digest and the command that makes it again. So the 41 cases
-that version 2 credited, and that left when `mcountinhibit` joined the CSR set (`P4-SYSTEM.26` c, 2026-12-24), are listed by that record (the forty-second,
-`rv64gc-m-forms-v9`, is the review tools' captured default and stays until its successor is captured). The commit holds it, and the
+Since 2026-11-24 a capture is not tracked: its outcome record is, with each file's size and digest and the command that makes it again. So the 42 cases
+that version 2 credited, and that left when `mcountinhibit` joined the CSR set (`P4-SYSTEM.26` c, 2026-12-24), are listed by that record (the last,
+`rv64gc-m-forms-v9`, left with slice e, which credited its successor). The commit holds it, and the
 declaration beside it. "Bytes" is what the record's files add up to; 13 of the records
 also hold the files of their case's measured effect or page walk. To run one again, check out the commit its record names as `declaration_commit`.
 
@@ -317,3 +317,4 @@ also hold the files of their case's measured effect or page walk. To run one aga
 | `rv64gc-wsuffix-v4` | `REQ-D-WSUFFIX` | `rv64gc-wsuffix-v5` | 98,885 | `95a60f99` | `6112e6dbd6189113362c6f120636010876200ff5ae59196f34fb16e638b3f885` |
 | `rv64gc-xlen-forms-v6` | `REQ-D-XLEN` | `rv64gc-xlen-forms-v7` | 109,143 | `95a60f99` | `8e258d04b0b701d91ab271cdc9faa7ad226be50171d6c8b1d3145655af21b184` |
 | `rv64gc-zicntr-v5` | `REQ-D-ZICNTR` | `rv64gc-zicntr-v6` | 315,551 | `95a60f99` | `5f0c2ed584300a39e0ca4b06dd109349bfffea8d41f43337b72e632a9ef39511` |
+| `rv64gc-m-forms-v9` | `REQ-GC-M` | `rv64gc-m-forms-v10` | 117,294 | `14f7fdbe` | `e6b4502735964325429c5de49560b217eec5d97887a87a4ea3c934a339d135c3` |

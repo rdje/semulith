@@ -431,9 +431,53 @@ class MethodTests(unittest.TestCase):
         # The CSR set's window did the same (P4-SYSTEM.23 c, d, e): each renewed case authenticates 4,207 B more than its
         # predecessor, the pinned inputs b1 to c moved, with its snapshot unchanged; the CSR-SET case, whose guest grew to the 38,
         # 58,218 B more, and 43,989 B more snapshot.
-        # P4-SYSTEM.26 c retired the other 41 rows' cases and declared all 42 again one id on; they rejoin, captured, in the next slice
-        # (their counts stand in history at 95a60f99). The default case stays until then.
-        authenticated = {"rv64gc-m-forms-v9": (88, 1033065, 40438)}
+        # Version 3's window did the same (P4-SYSTEM.26 c, d, e), each count measured again on its successor.
+        authenticated = {"rv64gc-m-forms-v10": (88, 1036580, 40459),
+                         "rv64gc-xlen-forms-v7": (88, 1031541, 35646),
+                         "rv64gc-csr-set-v6": (88, 1218302, 187798),
+                         "rv64gc-zicntr-v6": (88, 1236664, 207186),
+                         "rv64gc-sstc-v5": (88, 1245718, 216358),
+                         "rv64gc-alu-imm-v5": (88, 1025413, 29555),
+                         "rv64gc-alu-reg-v5": (88, 1022077, 27194),
+                         "rv64gc-lui-auipc-v5": (88, 1012748, 22161),
+                         "rv64gc-jalr-lsb-v5": (88, 1022891, 27996),
+                         "rv64gc-no-delay-slots-v5": (88, 1026476, 30489),
+                         "rv64gc-shamt-v5": (88, 1026105, 31315),
+                         "rv64gc-wsuffix-v5": (88, 1022390, 28414),
+                         "rv64gc-load-ext-v5": (88, 1030933, 36672),
+                         "rv64gc-load-x0-v5": (88, 1068259, 65957),
+                         "rv64gc-ecall-ebreak-v5": (88, 1100410, 94604),
+                         "rv64gc-csr-access-v5": (88, 1077497, 74103),
+                         "rv64gc-counters-v5": (88, 1068273, 70019),
+                         "rv64gc-fencei-v5": (88, 1015864, 26797),
+                         "rv64gc-ialign-16-v5": (88, 1011183, 22252),
+                         "rv64gc-atomics-v4": (88, 1216729, 187645),
+                         "rv64gc-c-forms-v4": (88, 1215218, 188474),
+                         "rv64gc-f-forms-v4": (88, 1293308, 249364),
+                         "rv64gc-d-forms-v4": (88, 1302259, 256669),
+                         # The seven with a switch (a50-4).
+                         "rv64gc-svade-v4": (88, 1117102, 111495),
+                         "rv64gc-atomic-misalign-v4": (88, 1159017, 145177),
+                         "rv64gc-fault-priority-v4": (88, 1228788, 207432),
+                         "rv64gc-priv-modes-v4": (88, 1092560, 90076),
+                         "rv64gc-sv39-v4": (88, 1116972, 111043),
+                         "rv64gc-reservation-v4": (88, 1158975, 145178),
+                         "rv64gc-sc-deterministic-v4": (88, 1136595, 125866),
+                         # The six `defined` of the last 17 (a51-3).
+                         "rv64gc-composition-v4": (88, 1036256, 42118),
+                         "rv64gc-ext-closure-v4": (88, 1053581, 57750),
+                         "rv64gc-priv-revision-v4": (88, 1031235, 38998),
+                         "rv64gc-rvwmo-v4": (88, 1028875, 37035),
+                         "rv64gc-priv-insns-v4": (88, 1025834, 33559),
+                         "rv64gc-priv-forms-v4": (88, 1280449, 252334),
+                         # The two with a switch of the last 17 (a51-6).
+                         "rv64gc-no-h-v4": (88, 1019297, 28573),
+                         "rv64gc-no-pmp-v4": (88, 1032776, 41165),
+                         # The four with no switch of the last 17 (a51-10).
+                         "rv64gc-endian-v4": (88, 1038256, 44359),
+                         "rv64gc-fence-v4": (88, 1038264, 44042),
+                         "rv64gc-walk-implicit-v4": (88, 1080837, 80585),
+                         "rv64gc-partial-progress-v4": (88, 1139673, 131597)}
         self.assertEqual(list(M.RETAINED_CAPTURES), list(authenticated))
         for case_id, counts in authenticated.items():
             with self.subTest(case=case_id):
