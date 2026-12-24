@@ -77,6 +77,22 @@ kernel banner alone is insufficient.**
 | --- | --- | --- | --- |
 | 1 | `P6-LINUX.1` | `pending` | nothing here is reproducible until the inputs are pinned |
 
+## Trial before the tree opened (`2026-12-24`)
+
+Run while `P4-SYSTEM.26` keeps version 3 of the processor open, to find what Linux needs from it before its evidence is measured again. Files in target/linux-trial, a scratch directory;
+`.1` makes them repeatable. Nothing below closes a leaf.
+
+- **Inputs, as published:** OpenSBI 1.7's release archive (sha256 `97a6f532…7164`, `generic/firmware/fw_dynamic.elf`, moved to `0x8000_0000`), Alpine's `linux-lts` 7.3.11-r0
+  (`98e7a83a…6b97`), Alpine's root filesystem 3.25.1 (`a063c755…cd72`, the hash its publisher gives) as an initial RAM disk with a shell script as `/init`, and a device tree written by hand.
+- **Result:** the kernel ran `/init` as process 1. The script read `/proc/cpuinfo`, slept one second by the kernel's clock, and called `poweroff`; the firmware wrote to the board's test
+  device, and `semulith board run` ended with exit code 0 after 1,441,428,518 steps, 213 s on a busy host. The kernel counted 132,156 timer interrupts.
+- **Found in the processor:** OpenSBI finds the privileged version by reading `mcounteren`, `mcountinhibit` and `menvcfg` in that order (`lib/sbi/sbi_hart.c` at `v1.7`, lines 941 to 949),
+  and stops at the first that traps. `mcountinhibit` is optional, and `D-CSR-SET` leaves it out. So OpenSBI took the hart for version 1.10 and never set `menvcfg.STCE`, while the device
+  tree said `sstc`, and Linux's first write of `stimecmp` was an illegal instruction (`riscv_timer_starting_cpu`). With the register present and all its bits reading zero, which WARL allows,
+  it says 1.12 and Linux uses the timer. `P4-SYSTEM.26` c owns the change. Without `sstc` in the device tree the kernel booted past its drivers on the firmware's timer, with no change.
+- **Not shown:** an interactive shell (serial input is a recording made before the run), preemption between two programs, a reboot, and a second run with the same output.
+- **For `.1` and `.2`:** OpenSBI is the firmware to choose, unless `.1` finds a reason against it. It needed no change.
+
 ## Decisions
 
 - `2026-09-13`: single-core console Linux reaching userspace and executing a program is the
@@ -115,4 +131,5 @@ Each leaf adds its own rows when it runs. These record one amendment to `.2`, fr
 
 ## Changelog
 
+- `2026-12-24`: a trial reached userspace and powered the board off; what it found is above (`SEMULITH-P5-0049`).
 - `2026-09-13`: Created from `ROADMAP.md` §P6 by `SEMULITH-TREES.3`.

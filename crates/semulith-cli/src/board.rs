@@ -35,6 +35,8 @@ const NETBOARD: &str = "netboard-lab-v0";
 const VIRTBOARD: &str = "virtboard-lab-v0";
 /// The processor has the C extension, so an instruction starts at any even address.
 const IALIGN_BITS: u64 = 16;
+/// Steps between two looks at the console: some milliseconds.
+const SHOW_EVERY: u64 = 1 << 16;
 
 pub fn command(args: &[String]) -> ExitCode {
     match args.split_first() {
@@ -168,7 +170,9 @@ trait Machine: Environment {
     /// Whether time alone can still bring `hart` an interrupt. The processor's own rules are asked,
     /// as if every timer the hart hears had expired.
     fn may_be_interrupted(&self, hart: &mut ArchitecturalState) -> bool;
-    /// The run is over: the program's console text.
+    /// What the program has written on its console so far.
+    fn said(&self) -> &[u8];
+    /// The run is over: the program's console text, whole.
     fn console(&mut self) -> &[u8];
     /// The run is over: what else there is to say about it, a line each.
     fn remarks(&mut self) -> Vec<String>;
@@ -211,6 +215,10 @@ impl Machine for Netboard {
     /// is the only one.
     fn may_be_interrupted(&self, hart: &mut ArchitecturalState) -> bool {
         supervisor_timer_expired(hart)
+    }
+
+    fn said(&self) -> &[u8] {
+        self.uart0().sent()
     }
 
     fn console(&mut self) -> &[u8] {
@@ -280,6 +288,10 @@ impl Machine for Virtboard {
         supervisor_timer_expired(hart)
     }
 
+    fn said(&self) -> &[u8] {
+        self.uart0().sent()
+    }
+
     fn console(&mut self) -> &[u8] {
         Virtboard::console(self)
     }
@@ -347,18 +359,53 @@ fn asked(ask: Ask, step: u64) -> Result<String, String> {
     }
 }
 
+/// The program's console text on its way to standard output, while the program still runs.
+struct Console<W> {
+    out: W,
+    written: usize,
+    failed: Option<std::io::Error>,
+}
+
+impl<W: Write> Console<W> {
+    fn new(out: W) -> Self {
+        Self {
+            out,
+            written: 0,
+            failed: None,
+        }
+    }
+
+    /// Write what `said`, the text so far, has gained. After a failure nothing more is written.
+    fn show(&mut self, said: &[u8]) {
+        if self.failed.is_some() || said.len() == self.written {
+            return;
+        }
+        let shown = self.out.write_all(&said[self.written..]);
+        self.failed = shown.and_then(|()| self.out.flush()).err();
+        self.written = said.len();
+    }
+}
+
 /// Run `hart` until its program ends, crashes, or has taken `budget` steps: how it ended, or why
-/// it did not.
+/// it did not. The console text goes to `console` as it comes.
 fn until_it_ends(
     board: &mut impl Machine,
     hart: &mut ArchitecturalState,
     budget: u64,
+    console: &mut Console<impl Write>,
 ) -> Result<String, String> {
     let mut events = Vec::new();
     let mut last: Option<Trap> = None;
     // The first of the traps that the latest steps took without a break.
     let mut chain: Option<Trap> = None;
     for step in 1..=budget {
+        if step % SHOW_EVERY == 0 {
+            console.show(board.said());
+            // Nobody reads on, as when the output is piped to `head`.
+            if console.failed.is_some() {
+                return Err(format!("stopped after {step} steps"));
+            }
+        }
         let from_pc = hart.pc();
         match board.step(hart, &mut events) {
             Step::Went => {}
@@ -467,11 +514,12 @@ fn run<M: Machine>(request: &Request, new: impl FnOnce(&[u8], &[Vec<u8>]) -> M) 
         return refused(&request.program, &why);
     }
     let mut hart = ArchitecturalState::zeroed_at(image.entry);
-    let end = until_it_ends(&mut board, &mut hart, request.steps);
+    let mut shown = Console::new(std::io::stdout());
+    let end = until_it_ends(&mut board, &mut hart, request.steps, &mut shown);
     let console = board.console();
     let unfinished = console.last().is_some_and(|&byte| byte != b'\n');
-    let mut out = std::io::stdout();
-    if let Err(why) = out.write_all(console).and_then(|()| out.flush()) {
+    shown.show(console);
+    if let Some(why) = shown.failed {
         return refused("standard output", &why);
     }
     if unfinished {

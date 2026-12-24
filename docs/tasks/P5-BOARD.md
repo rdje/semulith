@@ -655,7 +655,7 @@ incompatible CPU/environment assumption remains**.
   which no run could repeat; and a device that switches the board off, which this board does not have (`P5-BOARD.15` brings one).
 
 - ID: `P5-BOARD.15` — **a board for archogen's first machine**
-  Status: `active` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; slices a to g done `2026-12-24`)
+  Status: `active` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; slices a to h done `2026-12-24`)
   Goal: a board that runs archogen's bare-metal spike, then its first generated OS: `rv64gc-lab-v0`, 128 MiB of RAM at `0x8000_0000`, a CLINT
   at `0x0200_0000`, a 16550-style UART at `0x1000_0000` and the test device at `0x0010_0000` (the facts and their source: `AG-OS.1`).
   Needs first: a processor contract version that admits a machine-timer source, since version 5 holds MTIP at zero. It belongs in the window
@@ -712,18 +712,21 @@ incompatible CPU/environment assumption remains**.
   Found by its test: the timer block's model takes any width at a reserved offset, which its manual leaves open, and this board promises 4 or 8 bytes only. The board now refuses the rest.
   The clock, the levels and the serial line cost 63 host instructions a step beside about 1,935 (`/usr/bin/time -l`, 20 million steps of a five-instruction loop).
   The generators learned a board with a timer: the clock in `hardware.sexp`, and in the export its device, its rate and the test device as a way to end.
-  Order from here: g, `semulith board run` for this board, then archogen's spike on it; h, its firmware probes; i, its book and the registration of the four units.
+  Order from here: g, `semulith board run` for this board, then archogen's spike on it; i, its firmware probes; j, its book and the registration of the four units.
   Slice g (`2026-12-24`, `SEMULITH-P5-0048`; evidence target/p5-board-15/g): `semulith board run --board virtboard-lab-v0`. The command knows a board by six functions, and both boards
   give them. A program's request to the test device ends the run: passed is exit code 0; a failure, another status and a request for a reset are exit code 1, each named with its code. The
   codes themselves are not the command's exit code, since 2 already means a file or a command that cannot be used. "Nothing more can happen" now counts the board's timer.
   Found while reading archogen's spike (`targets/riscv-virt-up/spike/src/main.rs` at `70662d06`): it never writes LCR, and a 16550 after reset sends 5 data bits, so its lines would lose the
   top bits of every character here and on a real part. QEMU does not show it. Its session was told the same day, with the four stores that set the format.
+  Slice h (`2026-12-24`, `SEMULITH-P5-0049`; evidence target/p5-board-15/h): **the console is shown as it comes.** Linux was tried on the board (`P6-LINUX`, the trial): a boot takes
+  minutes, and the command printed nothing until the end, so a boot that hangs looked like one that works. The command now looks at the serial line every 65,536 steps, some
+  milliseconds, and writes what is new. When nobody reads its output any more it stops, as at the end of a run, with exit code 2.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.15` | `active` | archogen's machine: archogen's spike on the second board, once it sets the serial format; then slice h, the board's firmware probes |
+| 1 | `P5-BOARD.15` | `active` | archogen's machine: archogen's spike on the second board, once it sets the serial format; then slice i, the board's firmware probes |
 
 ## Decisions
 
@@ -935,6 +938,15 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.15` slice h (`2026-12-24`, `SEMULITH-P5-0049`):
+
+- [x] **ROOT CAUSE (the issue)** — `grep -c 'sent()' crates/semulith-cli/src/board.rs` was 0: the command read the serial line once, after the run, so a Linux boot of 330,000,000 steps showed its first character after 128 s, and a suspended one showed none.
+- [x] **FIX** — `crates/semulith-cli/src/board.rs`: `Console` writes what the serial line has gained, during the run and at its end; a failed write ends the run.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-cli --test board`: `test result: ok. 28 passed; 0 failed`. Three are new: a program that sends one character and then runs for ever is read while
+  it runs, a reader that leaves ends the run, and a run of some 400,000 steps shows its text once. 6 of 6 planted defects caught (`mutations.log`).
+- [x] **NO REGRESSION** — the 25 earlier tests of the command pass unchanged, `cargo test -p semulith-cli`: `0 failed` in all eight test programs.
+- [x] **LOCKSTEP** — the toolbox, the P5 chapter, `P6-LINUX.md`, live documents.
+
 `P5-BOARD.15` slice g (`2026-12-24`, `SEMULITH-P5-0048`):
 
 - [x] **ROOT CAUSE (the issue)** — `grep -c Virtboard crates/semulith-cli/src/board.rs` was 0: the second board ran from Rust tests only, and no file could be run on it.
@@ -1110,6 +1122,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.15` slice h done (`SEMULITH-P5-0049`) — `semulith board run` shows the console as it comes; the probes become slice i, the book slice j.
 - `2026-12-24`: `.15` slice g done (`SEMULITH-P5-0048`) — `semulith board run` runs a program on the second board, and the program's own verdict is the exit code.
 - `2026-12-24`: `.15` slice f done (`SEMULITH-P5-0047`) — the second board, `virtboard-lab-v0`, runs programs from Rust: it has a clock, and a program can end its run.
 - `2026-12-24`: `.15` slice d done (`SEMULITH-P5-0046`) — the device by which a program ends its run has a dossier and a model.

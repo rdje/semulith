@@ -2,7 +2,7 @@
 //! would be, the firmware probes' own among them.
 use semulith_board::probe::{netboard_lab_v0::PROBES, Probe};
 use std::path::PathBuf;
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 fn probe(name: &str) -> &'static Probe {
     PROBES.iter().find(|probe| probe.name == name).unwrap()
@@ -781,4 +781,94 @@ fn a_board_is_what_its_definition_says() {
         err.contains("virtboard-lab-v0 has no network chip"),
         "{err}"
     );
+}
+
+/// `semulith board run`, on the second board, of a program that sends "A" and ends with `last`. Its
+/// budget would last a day. The "A" has arrived when this returns, and nobody reads on.
+fn that_sends_a(name: &str, last: &[u32]) -> std::process::Child {
+    use std::io::Read;
+    let mut program = vec![
+        0x1000_0337, // lui x6, 0x10000: the serial port
+        0x0030_0413, // addi x8, x0, 3
+        0x0083_01a3, // sb x8, 3(x6): 8 data bits
+        0x0410_0413, // addi x8, x0, 65
+        0x0083_0023, // sb x8, 0(x6): "A"
+        0x0000_0013, // addi x0, x0, 0
+    ];
+    program.extend(last);
+    let program = words(name, &program);
+    let mut child = Command::new(env!("CARGO_BIN_EXE_semulith"))
+        .args(["board", "run", program.to_str().unwrap()])
+        .args(["--board", "virtboard-lab-v0", "--steps=1000000000000"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut out = child.stdout.take().unwrap();
+    let (tell, told) = std::sync::mpsc::channel();
+    let reader = std::thread::spawn(move || {
+        let mut first = [0];
+        let read = out.read_exact(&mut first).map(|()| first);
+        drop(out);
+        tell.send(read).unwrap();
+    });
+    let first = told.recv_timeout(std::time::Duration::from_secs(20));
+    if first.is_err() {
+        child.kill().unwrap();
+    }
+    reader.join().unwrap();
+    let first = first.expect("a character while the program runs");
+    assert_eq!(first.unwrap(), *b"A");
+    child
+}
+
+/// The console text comes while the program still runs, however little it is.
+#[test]
+fn the_console_is_shown_as_it_comes() {
+    // jal x0, -4: nothing more is sent.
+    let mut child = that_sends_a("silent.elf", &[0xffdf_f06f]);
+    child.kill().unwrap();
+    child.wait().unwrap();
+}
+
+/// A run that nobody reads any more stops.
+#[test]
+fn a_reader_that_leaves_ends_the_run() {
+    // jal x0, -24: again, for ever.
+    let mut child = that_sends_a("for-ever.elf", &[0xfe9f_f06f]);
+    let mut left = 200;
+    while child.try_wait().unwrap().is_none() && left > 0 {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        left -= 1;
+    }
+    if left == 0 {
+        child.kill().unwrap();
+    }
+    let run = child.wait_with_output().unwrap();
+    let err = String::from_utf8(run.stderr).unwrap();
+    assert_eq!(run.status.code(), Some(2), "{err}");
+    assert!(err.starts_with("board run: standard output: "), "{err}");
+}
+
+/// Text that was shown while the program ran is not shown again at its end.
+#[test]
+fn a_long_run_shows_its_text_once() {
+    let program = [
+        0x1000_0337, // lui x6, 0x10000: the serial port
+        0x0030_0413, // addi x8, x0, 3
+        0x0083_01a3, // sb x8, 3(x6): 8 data bits
+        0x0410_0413, // addi x8, x0, 65
+        0x0083_0023, // sb x8, 0(x6): "A"
+        0x0003_02b7, // lui x5, 0x30
+        0xfff2_8293, // addi x5, x5, -1
+        0xfe02_9ee3, // bne x5, x0, -4: some 400,000 steps
+        0x0010_04b7, // lui x9, 0x100: the test device
+        0x0420_0413, // addi x8, x0, 66
+        0x0083_0023, // sb x8, 0(x6): "B"
+        0x0000_5737, // lui x14, 5
+        0x5557_0713, // addi x14, x14, 1365
+        0x00e4_a023, // sw x14, 0(x9): 0x5555, passed
+    ];
+    let (code, out, err) = second("long.elf", &program, &["--steps=1000000"]);
+    assert_eq!((code, out.as_str()), (0, "AB"), "{err}");
 }
