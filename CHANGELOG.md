@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0451 (leaf P4-SYSTEM.26 slice a) — the processor model runs about 70 times faster
+
+The processor model executed about 0.2 million instructions a second. Booting Linux takes far more than that allows. Most of the time went into looking up registers and instructions by name, again and again; they are now looked up once, and the model executes about 13 million a second. On 2.4 million steps of random programs, the old and the new model did exactly the same. This opens version 3 of the processor: its recorded tests are run again before it is accepted, and until then the processor and the board that uses it read as experimental.
+
 ## SEMULITH-P5-0045 (leaf P5-BOARD.15 slice c) — the next board has a timer
 
 Operating systems need a timer that interrupts them. The next board's timer now has a written contract and a working model: a counter, a time at which each processor wants to be woken, and a bit by which one processor can call another. All 18 rules are tested on the model and on a deliberately broken one. The processor cannot receive these interrupts yet; that comes with its next version.

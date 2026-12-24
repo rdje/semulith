@@ -18,9 +18,9 @@ operating systems from its eADL source of truth and needs explicit platform cont
 execute and validate them against.
 
 > **Claim scope.** No conformance result is claimed. One processor profile, `rv64gc-lab-v0`
-> version 2, is accepted by its own gate within declared limits, on the host holding its captures;
-> a clone checks their outcome records. Versions 1 (`88a438c7`, qualified) and 0 (`194437d6`) came
-> before it. The other units are experimental. `schemas/` and `examples/` are data-contract starters whose evidence records
+> version 2, was accepted by its own gate at `ea249325` within declared limits, on the host with its
+> captures; a clone checks their records. Versions 1 (`88a438c7`, qualified) and 0 (`194437d6`)
+> came before; 3 is open. The other units are experimental. `schemas/` and `examples/` are data-contract starters whose evidence records
 > are deliberately `planned`. *Semulith* is a proposed name.
 > See [`LIVE_STATUS.md`](LIVE_STATUS.md) for what is actually built.
 

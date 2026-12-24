@@ -373,11 +373,25 @@ This gate authorises the planned next engineering stage: board implementation.
   The nine dead links of DOSSIER.md and ENVIRONMENT.md are repaired in the same move of the digest, so DOSSIER-SCHEMA owns none any more; the
   netboard's pin follows in the same commit. The bodies of the closed leaves `.15` and `.23` moved verbatim to `archive/P4-SYSTEM-54.md`.
 
+- ID: `P4-SYSTEM.26` — **version 3: a faster engine, and a machine that can interrupt the hart**
+  Status: `active` (opened `2026-12-24` for `P5-BOARD.15`, whose board needs a timer)
+  Goal: archogen's machine has a timer block, and contract version 5 holds MSIP, MTIP and MEIP at zero and makes the hart's own cycle count the only time. Version 6 lets a machine
+  drive the three lines, the interrupt controller's signal into SEIP, and `time`, between steps, through one typed input. A hart that nobody drives behaves as before.
+  Every recorded run and every credit lapses once, so the engine's speed and `.24` go in the same window.
+  Slices: a, the engine's speed; b, the inputs and contract version 6, which retires the 42 credits; c, `.24`, and the 42 cases declared again; d, each captured once;
+  e, the credits issued again; f, the recorded runs measured again (arch-test, workloads, portability; about 4 hours); g, the hosted run and version 3's decision. g needs a push.
+  Acceptance: the report reads `passed` under version 3's decision, and `netboard-lab-v0` has a new decision over it.
+  Slice a (`2026-12-24`, `SEMULITH-P4-0451`; evidence target/p4-system-26/a): **the engine executes about 13 million instructions a second, from 0.19 million**, on a busy host. Measured
+  first: about 600 string comparisons a step, 88% of the time, because the interrupt check read four registers by name and the decoder searched the table and rebuilt the operand list.
+  The step's own registers are now read by address. The generated table gets an index once (`exec_rv64gc/decoder.rs`), built from the two plain rules, which still serve every other
+  table and which its tests compare it with. Rejected: a generated decoder, a second statement of the encoding that would need its own proof. The laboratory's suite takes 11 s, from 26.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P4-SYSTEM.24` | `pending` | the matched Sail override's `Svbare`, at the next contract window |
+| 1 | `P4-SYSTEM.26` | `active` | version 3's window: b, the machine's inputs and contract version 6 |
+| 2 | `P4-SYSTEM.24` | `pending` | the matched Sail override's `Svbare`, in the same window (slice c) |
 
 ## Decisions
 
@@ -1320,6 +1334,11 @@ Rows .23 b1: [retained verbatim](archive/P4-SYSTEM-46.md#acceptance-rows-23-b1).
 Rows .23 b3: [retained verbatim](archive/P4-SYSTEM-47.md#acceptance-rows-23-b3).
 Rows .23 c: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-c).
 Rows .23 d: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-d).
+- [x] `.26` a **ROOT CAUSE** — a sampled profile of the release engine: about 88% of a step in string comparison, `meta_by_name`'s and the decoder's; 0.19 million steps a second. Registers read by name at every step:
+  `grep -c 'privilege::csr_state(hart, "' crates/semulith-core/src/interrupts.rs` = 7, and 2 in `translation.rs`.
+- [x] `.26` a **ADDRESSED** — the same program: `13.18 million steps a second` (busy host, ±20%). Two engines, one stream of random programs with traps, interrupts, translation and
+  waits: `0d7927cc0036bcaf; 2400000 steps, 1301793 events` from both, a digest of every register, CSR, TLB entry, event and memory request after each step. 32 of 32 planted defects caught (`faults.log`); `cargo test -p semulith-core`: `test result: ok. 179 passed; 0 failed`.
+- [x] `.26` a **NO REGRESSION** — `cargo test -p semulith-verify`: `test result: ok. 320 passed; 0 failed`, the 210 guests and their expectations unchanged; every 16-bit word and 200,000 random words decode as by the plain rules.
 - [x] `.25` b **ROOT CAUSE** — before, GS read `**Verdict: `incomplete`.** Open axes (1 of 10): `G-RELEASE``: the hosted record covered `crates/semulith-core/src` at `350fe8bd3aaac5a64bccae737f5cc91a699c9329e2c3129c128db16d3da583ec`, version 1's engine, where the tree holds `d7146139d730a15c20dd1c88e996f1a1e0e5f7eae64ca69422301f1e9ca678b9`.
 - [x] `.25` b **ADDRESSED** — `hosted_matrix: passed — run 51368485544 on d2cb39e083db`, for both units; GS reads `**Verdict: `passed`.**`, ten axes green, the decision `accepted` over the live digest; `DOSSIER-SCHEMA: ok`, the links of 11 documents followed and none owned.
 - [x] `.25` b **NO REGRESSION** — `BOARD-VERDICT: ok (1 board(s)`, `PLATFORM-GEN: ok (1 board(s)`, the moved pin verified live; `GATE-REPORT: ok (5 generated report(s)`; `rv64i-lab-v0`'s report keeps its verdict, with its hosted row current again.

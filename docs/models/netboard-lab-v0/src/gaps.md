@@ -22,7 +22,7 @@ snapshot: the runner has both for the processor alone. The board with a CLINT an
 - ~~**The composition verdict** — `P5-BOARD.4`~~ **landed** (`2026-10-02`): **ACCEPTED** —
   every CPU assumption matched to a named board/device guarantee, re-decided on every
   commit by the BOARD-VERDICT doctrine ([The composition verdict](the-verdict.md)). The
-  board is now a *checked* platform on an accepted processor.
+  board is a *checked* platform; its processor's version 3 is in preparation.
 - ~~**The strap values**~~ **landed** with the verdict: D32 tied high (32-bit native
   mode), SPEED_SEL at its internal pull-up (`D-BOARD-NIC-STRAPS`).
 - ~~**The firmware probes**~~ **landed** (`P5-BOARD.5`, 2026-12-24): four small programs find the

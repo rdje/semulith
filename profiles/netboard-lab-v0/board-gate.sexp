@@ -20,8 +20,8 @@
 (registry (unit "sifive-uart-lab-v0") (path "crates/semulith-board/src/uart/checks.rs"))
 (registry (unit "lan9118-lab-v0") (path "crates/semulith-board/src/lan9118/checks.rs"))
 
-(evidence (axis B-RELEASE) (kind decision) (record "docs/decisions/decision_release-netboard-lab-v0.md")
-  (statement "The board is accepted over this dossier's digest, after a reading of its devices, its command and its documents by two reviewers who had not written them (P5-BOARD.18, P5-BOARD.19)."))
+(open (axis B-RELEASE) (owner "P4-SYSTEM.26")
+  (statement "The board was accepted on 2026-12-24 with version 2 of its processor (P5-BOARD.18). Version 3 needs a decision of its own, and then so does the board."))
 
 (limit (statement "The board has no timer and no interrupt controller. No program that needs an interrupt or a clock tick runs on it, and it cannot boot Linux."))
 (limit (statement "The network chip is on its 32-bit bus, as the board straps it. The model of the 16-bit bus is tested apart from the board, and no program reaches it."))

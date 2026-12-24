@@ -18,7 +18,7 @@
 //!   bits (MSIP/MTIP/MEIP) stay read-only 0 by declaration (decision 5), so the
 //!   eligible set reduces to SSIP/STIP/SEIP and the single ordered walk covers both.
 //!
-//! The pending state read goes through `csr_state`, so mip's STIP arrives COMPUTED
+//! The pending state read goes through `pending_bits`, so mip's STIP arrives COMPUTED
 //! (time ≥ stimecmp — slice (a) made time move; the STIP-at-reset quirk is live).
 //! sip/sie expose the same bit positions as mip/mie for the three causes, so the
 //! views' own gating needs no separate read: the S-subset fields coincide at 1/5/9,
@@ -56,14 +56,21 @@ pub struct Pending {
 /// The (a)(b)(c) taken-rule with the global rule, the delegation mask and the fixed
 /// priorities: the highest-priority cause that must fire NOW, if any.
 pub fn pending<H: PrivilegedHart>(hart: &H) -> Option<Pending> {
+    // Every step asks this, and almost always nothing is both enabled and pending.
+    let enabled = privilege::stored(hart, privilege::at::MIE);
+    if enabled == 0 {
+        return None;
+    }
+    let ready = enabled & privilege::pending_bits(hart); // STIP computed live (time ≥ stimecmp)
+    if ready == 0 {
+        return None;
+    }
     let mode = hart.mode();
-    let mstatus = privilege::csr_state(hart, "mstatus");
-    let mie = privilege::csr_state(hart, "mie");
-    let mip = privilege::csr_state(hart, "mip"); // STIP computed live (time ≥ stimecmp)
-    let mideleg = privilege::csr_state(hart, "mideleg");
+    let mstatus = privilege::stored(hart, privilege::at::MSTATUS);
+    let mideleg = privilege::stored(hart, privilege::at::MIDELEG);
     for cause in PRIORITY {
         let bit = 1u64 << cause;
-        if mip & bit == 0 || mie & bit == 0 {
+        if ready & bit == 0 {
             continue; // not pending, or pending with the enable clear (b)
         }
         if mideleg & bit != 0 {
@@ -93,12 +100,10 @@ pub fn pending<H: PrivilegedHart>(hart: &H) -> Option<Pending> {
 /// enabled interrupts pending at any privilege level, regardless of the global
 /// interrupt enable at each privilege level"; the same sentence's should is honored
 /// ("should honor the individual interrupt enables"), so the condition is exactly
-/// `mip & mie != 0` — mip read through `csr_state`, so STIP arrives COMPUTED (the
+/// `mip & mie != 0` — mip read through `pending_bits`, so STIP arrives COMPUTED (the
 /// timer's arrival during the halt is the acceptance's wake source).
 pub fn wake_pending<H: PrivilegedHart>(hart: &H) -> bool {
-    let mip = privilege::csr_state(hart, "mip");
-    let mie = privilege::csr_state(hart, "mie");
-    mip & mie != 0
+    privilege::pending_bits(hart) & privilege::stored(hart, privilege::at::MIE) != 0
 }
 
 /// Deliver an interrupt (decision 3): mcause/scause carries the Interrupt bit (63)
@@ -206,6 +211,18 @@ mod tests {
             }),
             "in M with MIE set, (a)(b)(c) all hold"
         );
+    }
+
+    /// Another cause's enable does not serve: SSIP pends, and only the timer is enabled.
+    #[test]
+    fn a_pending_cause_needs_its_own_enable() {
+        let mut h = hart();
+        set(&mut h, CSR_MSTATUS, 1 << 3);
+        set(&mut h, CSR_MIP, 1 << SSI);
+        set(&mut h, CSR_MIE, 1 << STI);
+        assert_eq!(pending(&h), None);
+        set(&mut h, CSR_MIE, 1 << STI | 1 << SSI);
+        assert_eq!(pending(&h).map(|p| p.cause), Some(SSI));
     }
 
     #[test]

@@ -234,7 +234,7 @@ pub struct EffectiveMode {
 /// is 1. SUM/MXR are read from mstatus regardless of the effective mode — their
 /// effect is defined against it, and slice (c)'s walk reads them from here.
 pub fn effective_mode<H: PrivilegedHart>(hart: &H, kind: AccessKind) -> EffectiveMode {
-    let mstatus = privilege::csr_state(hart, "mstatus");
+    let mstatus = privilege::stored(hart, privilege::at::MSTATUS);
     let mode = match kind {
         AccessKind::Fetch => hart.mode(),
         AccessKind::Load | AccessKind::Store | AccessKind::Atomic => {
@@ -341,7 +341,7 @@ pub fn translate<H: PrivilegedHart>(
     if effective.mode == PrivilegeMode::M {
         return Translate::Identity(va);
     }
-    let satp = privilege::csr_state(hart, "satp");
+    let satp = privilege::stored(hart, privilege::at::SATP);
     match (satp >> SATP_MODE_LO) & 0xF {
         0 => Translate::Identity(va),
         8 => {

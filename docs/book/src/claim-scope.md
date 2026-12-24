@@ -7,9 +7,10 @@ gained by overstating it.
 
 ## Claimed today
 
-**One processor profile is accepted: `rv64gc-lab-v0` version 2, on 2026-12-23.** Gate `CPU-SYSTEM` reads `passed`
+**One processor profile was accepted: `rv64gc-lab-v0` version 2, on 2026-12-23 at commit `ea249325`.** There, gate `CPU-SYSTEM` reads `passed`
 over its dossier, all ten axes green, and the release decision (`decision_release-rv64gc-lab-v0-version-2.md`) pins
-that dossier's digest. The generated report, `profiles/rv64gc-lab-v0/GS-REPORT.md` (the unit's own
+that dossier's digest. The live tree is version 3's window (`P4-SYSTEM.26`), and its report reads `incomplete`: the engine
+changed on 2026-12-24, and every recorded run is measured again before a new decision. The generated report, `profiles/rv64gc-lab-v0/GS-REPORT.md` (the unit's own
 book shows it), verifies the decision at every commit, so a claim cannot outlive the bytes it was
 made about. Its regression axis holds all 391 arch-test files that apply, and hosted run 51368485544 ran its engine
 natively on x86-64 and arm64: 584 tests on each, and the same digests over the 210 guests.
@@ -85,7 +86,7 @@ The rest of the project's claims are smaller and named as such:
 | Anything past the declared limits | The report lists them: one hart; no board, boot, multicore or weak-memory exploration; one reference; `wfi`'s stall and injected suboperation faults uncredited; the ABI as the pinned compiler builds it; device regions checked on fixtures, and on both regions of the board that declares two; no interrupt source; and one hosted run as the native x86-64 leg. |
 | Every applicable arch-test suite, for versions 0 and 1 | Their records hold seven suites. The other files that apply at the pin, 13 of them for instructions the profile decodes and 55 privileged, had not run. Version 2's record holds all 391 that apply. |
 | Reference *independence* | Every case is matched against one pinned sail-riscv build whose ancestry is unexamined. The arch-test suites and workloads carry Sail-derived expectations, with spike as the control pair: one semantics answering twice, never a second opinion (`EVD-04`). |
-| A board, a boot or Linux | `netboard-lab-v0` composes the accepted version 2 and is accepted too since 2026-12-24, on finite evidence and within the limits its report lists (`decision_release-netboard-lab-v0.md`); its gate, `BOARD`, reads `passed`. The laboratory's guests, small programs and four firmware probes run on it. Linux is P6. |
+| A board, a boot or Linux | `netboard-lab-v0` was accepted on 2026-12-24 with version 2, on finite evidence and within the limits its report lists (`decision_release-netboard-lab-v0.md`); it is experimental again while version 3 is prepared. The laboratory's guests, small programs and four firmware probes run on it. Linux is P6. |
 | Acceptance of any other unit | `rv64i-lab-v0` and `dsp56300-lab-v0` stay experimental. |
 | Published evidence beyond this repository | The decision is a local commit until the director approves a push. |
 | The name | *Semulith* is proposed. No crate, repository, domain, or trademark has been reserved or cleared. |

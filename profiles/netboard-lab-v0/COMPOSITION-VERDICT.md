@@ -15,11 +15,11 @@ rejection, never a note.
 > `board.sexp`, and a board that leaves one unclaimed is rejected.
 
 > **Moved `2026-12-23` (`P5-BOARD.13` c2).** The board composed `rv64i-lab-v0` v0, with 8
-> assumptions, and now composes `rv64gc-lab-v0` version 2, with 10. The earlier verdict is
+> assumptions, and now composes `rv64gc-lab-v0`, version 2 then, with 10. The earlier verdict is
 > in this file's history.
 
-> **Status.** The board is accepted since `2026-12-24` (`P5-BOARD.18`, `decision_release-netboard-lab-v0.md`), and its
-> processor, `rv64gc-lab-v0` version 2, since `2026-12-23` (`P4-SYSTEM.25`). The composition can never
+> **Status.** The board was accepted on `2026-12-24` (`P5-BOARD.18`, `decision_release-netboard-lab-v0.md`) with version 2
+> of `rv64gc-lab-v0`. It is experimental again while version 3 is prepared (`P4-SYSTEM.26`). The composition can never
 > outrank its processor (`D-BOARD-STATUS`). This verdict is a contract-design result. What the
 > running board does is the firmware probes' result (`P5-BOARD.5`, `crates/semulith-board`).
 

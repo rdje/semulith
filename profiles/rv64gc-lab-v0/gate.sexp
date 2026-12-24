@@ -179,10 +179,14 @@
 ;; G-RELEASE: the named release decision, held to this unit, this version and this dossier's digest, and `accepted`
 ;; to the report (decision_a-release-decision-is-held-to-the-report.md; P4-SYSTEM.18 slice c2b). Version 0's decision
 ;; (decision_release-rv64gc-lab-v0.md) stands at commit 194437d6 and version 1's (P4-SYSTEM.20 slice h) at commit 88a438c7;
-;; this row names version 2's (P4-SYSTEM.25 slice b). The limits below are what version 2 is NOT evidence for; the report
-;; lists them.
-(evidence (axis G-RELEASE) (kind decision) (record "docs/decisions/decision_release-rv64gc-lab-v0-version-2.md")
-  (statement "The release decision for version 2: accepted within the limits below, pinned to the dossier's digest and verified by this report at every commit."))
+;; version 2's (P4-SYSTEM.25 slice b) at commit ea249325. Version 3's window is open (P4-SYSTEM.26). The limits below are
+;; what this unit is NOT evidence for; the report lists them.
+(open (axis G-RELEASE) (owner "P4-SYSTEM.26")
+  (statement "Version 2 is accepted at commit `ea249325`. Version 3 has no release decision yet: its window is open."))
+(open (axis G-REGRESSION) (owner "P4-SYSTEM.26")
+  (statement "The arch-test campaign and the workloads were recorded on the engine before P4-SYSTEM.26 a. They are measured again once, when the window's engine is final."))
+(open (axis G-PORTABILITY) (owner "P4-SYSTEM.26")
+  (statement "The portability legs and the hosted run were recorded on the engine before P4-SYSTEM.26 a. They are measured again once, when the window's engine is final."))
 (limit (statement "Finite evidence on named inputs: the model agrees with the pinned reference on the declared observations of the programs the evidence names, and no more (`EVD-01`). Each credit's own limits stand."))
 (limit (statement "One hart. No board, no boot, no multicore and no weak-memory exploration: the profile declares one hart, and multicore is `MC-MULTICORE`'s."))
 (limit (statement "One reference. The cases are matched against `sail-riscv` 0.14, whose lineage is unexamined, and the arch-test suites and workloads carry Sail-derived expectations with spike as the control pair: agreement, not independent confirmation (`EVD-04`)."))
@@ -193,5 +197,4 @@
 (limit (statement "The native x86-64 leg is one hosted run, 51368485544 of 2026-12-23. This laboratory's own x86-64 leg is Rosetta translation on an arm64 host, so an engine that moves needs another hosted run before a version is accepted on it."))
 (limit (statement "Not a conformance or compatibility claim: nothing here is certified by RISC-V International, and nothing is claimed about any physical implementation."))
 
-;; Version 2 holds no axis open: G-REGRESSION, which version 1's acceptance had measured by kinds, closed at P4-SYSTEM.22 f4,
-;; and G-RELEASE at P4-SYSTEM.25 b.
+;; Version 2 held no axis open at ea249325. The three open items above are version 3's.

@@ -53,4 +53,4 @@ Every cancelled job had run 0 steps, so no result was discarded: the passing res
 
 - Read the verdict from `profiles/rv64gc-lab-v0/GS-REPORT.md`, never from this page alone.
 - Any edit of the dossier moves its digest, `gate.sexp` included. The next change is a new version with its own decision (`P4-SYSTEM.24` holds its list).
-- Version 2 is the dossier at the commit of `SEMULITH-P4-0450`. Versions 0 and 1 stay verifiable at `194437d6` and `88a438c7`.
+- Version 2 is the dossier at commit `ea249325` (`SEMULITH-P4-0450`). The live report reads version 3's window since `P4-SYSTEM.26` a. Versions 0 and 1 stay verifiable at `194437d6` and `88a438c7`.

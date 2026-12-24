@@ -74,6 +74,9 @@ use crate::state_rv64gc::{ArchitecturalState, CSR_ELEMENTS};
 use crate::timekeeping;
 use crate::translation;
 
+mod decoder;
+use decoder::{Decoded, Operands, Table};
+
 /// Everything observable about one executed instruction: either the effect ran (any
 /// delivered trap included — delivery is execution on this composition), or the decode
 /// miss the diagnostic policy converts one layer up, or the model failed (SEM-02 —
@@ -208,7 +211,8 @@ pub fn step_observed_over(
     insns: &[InsnDef],
     obs: &mut dyn HartObserver,
 ) -> StepRv64gc {
-    let parcel_fetch = insns.iter().any(|insn| insn.length == 2);
+    let table = Table::new(insns);
+    let parcel_fetch = table.parcels();
     let pc = state.pc();
     // P4-SYSTEM.5 decision 4: the halted step. While WAITING the step head evaluates
     // the wake FIRST (§2.1.3.3 — a locally-enabled pending interrupt at any privilege,
@@ -315,7 +319,12 @@ pub fn step_observed_over(
             (lo | (hi << 16)) as u32
         }
     };
-    let Some(insn) = insns.iter().find(|i| word & i.mask == i.value) else {
+    let Some(Decoded {
+        insn,
+        touches_fp,
+        operands,
+    }) = table.decode(word)
+    else {
         // a step boundary without an instruction (the diagnostic policy converts one
         // layer up): time ticks, minstret does not (P4-SYSTEM.5 decision 1)
         timekeeping::advance(state, false);
@@ -325,7 +334,7 @@ pub fn step_observed_over(
     // or write the corresponding state will cause an illegal-instruction exception"
     // (RVP-MACHINE §2.1.1.6.7), judged before any effect of the rule. The public
     // FS-Off guests observe this priority (P4.13 c29b). Delivery retires nothing.
-    if touches_fp_state(insn.effect) && !privilege::fp_enabled(state) {
+    if touches_fp && !privilege::fp_enabled(state) {
         deliver(state, obs, 2, u64::from(word), pc);
         timekeeping::advance(state, false);
         return StepRv64gc::Executed;
@@ -337,7 +346,7 @@ pub fn step_observed_over(
         pc,
         word,
         instruction_bits: u32::from(insn.length) * 8,
-        operands: extract(insn, word),
+        operands,
         pre_regs: [0; 32],
         pre_fregs: [0; 32],
         pc_written: false,
@@ -358,14 +367,11 @@ pub fn step_observed_over(
         {
             frame.deliver(2, u64::from(word));
         } else {
-            let operands = expansion
-                .bindings
-                .iter()
-                .map(|binding| {
-                    let (value, width) = frame.run(binding.value);
-                    (binding.name, value, width)
-                })
-                .collect();
+            let mut operands = Operands::new();
+            for binding in expansion.bindings {
+                let (value, width) = frame.run(binding.value);
+                operands.push(binding.name, value, width);
+            }
             frame.operands = operands;
         }
     }
@@ -508,7 +514,7 @@ struct Frame<'a> {
     pc: u64,
     word: u32,
     instruction_bits: u32,
-    operands: Vec<(&'static str, u64, u32)>,
+    operands: Operands,
     pre_regs: [u64; 32],
     /// The pre-instruction f-file — `(freg x)` reads it (the READS-AND-WRITES contract).
     pre_fregs: [u64; 32],
@@ -520,14 +526,9 @@ struct Frame<'a> {
 
 impl Frame<'_> {
     fn operand(&self, name: &str) -> (u64, u32) {
-        self.operands
-            .iter()
-            .copied()
-            .find(|(n, _, _)| *n == name)
-            .map(|(_, v, w)| (v, w))
-            .unwrap_or_else(|| {
-                panic!("tree reads an operand the encoding does not provide: {name}")
-            })
+        self.operands.get(name).unwrap_or_else(|| {
+            panic!("tree reads an operand the encoding does not provide: {name}")
+        })
     }
 
     /// Deliver from inside an effect: the hart's pc moves to the handler, the transfer

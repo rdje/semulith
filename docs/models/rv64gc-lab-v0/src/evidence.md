@@ -11,7 +11,9 @@ Requirements, frozen records and acceptance have their own authorities.
 
 ## Where the release stands
 
-Version 2 is accepted since 2026-12-23 (`decision_release-rv64gc-lab-v0-version-2.md`): all ten axes green, all 391 applicable arch-test files recorded, and hosted run 51368485544 on record as its native x86-64 leg.
+The report above is version 3's window (`P4-SYSTEM.26`), opened on 2026-12-24 to make the engine faster and to let a machine drive the hart. Every recorded run is measured again before it closes.
+
+Version 2 was accepted on 2026-12-23 at commit `ea249325` (`decision_release-rv64gc-lab-v0-version-2.md`): all ten axes green, all 391 applicable arch-test files recorded, and hosted run 51368485544 on record as its native x86-64 leg.
 
 Version 1 was accepted on 2026-11-15 at commit `88a438c7` (`decision_release-rv64gc-lab-v0-version-1.md`): all 48 requirements settled, all ten axes green, and the decision pinned to the dossier's digest. A census the same day qualifies it. The pinned arch-test commit holds the Zcd, Zicsr, Zicntr and Zifencei suites, 13 files for instructions this profile decodes, and the campaign never ran them (`decision_the-applicable-arch-test-suites.md`). Version 2 records those files and the 55 privileged ones that apply. The capability limits the report lists stay part of the claim: one hart, one reference, device regions held by a fixture, and no interrupt source among them.
 

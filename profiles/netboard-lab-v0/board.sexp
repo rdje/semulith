@@ -1,8 +1,8 @@
 ;; board.sexp — the canonical board definition of netboard-lab-v0 (P5-BOARD.1, 2026-10-02).
 ;; Validate: python3 scripts/check_sexp_schema.py profiles/netboard-lab-v0/board.sexp schema/board.sexp
 ;;
-;; The first board, accepted 2026-12-24 (P5-BOARD.18): rv64gc-lab-v0 version 2 (accepted
-;; 2026-12-23, P4-SYSTEM.25) under contract version 5; it composed
+;; The first board: rv64gc-lab-v0 version 3 (its window is open, P4-SYSTEM.26) under contract version 5. It was
+;; accepted 2026-12-24 (P5-BOARD.18) on version 2 of that processor; it composed
 ;; rv64i-lab-v0 v0 until P5-BOARD.13 (2026-12-23). Plus exactly two devices, both
 ;; digest-pinned in materials/catalog.sexp: the SiFive UART
 ;; (serial console; FU540-C000 v1p5 §13) and the LAN9118 wired NIC (PIO host bus — no
@@ -14,14 +14,14 @@
 (board
   (id "netboard-lab-v0")
   (version "0")
-  (status accepted)
+  (status experimental)
 
   (processor
     (unit "rv64gc-lab-v0")
-    (version "2")
+    (version "3")
     ;; the dossier content digest recorded in profiles/rv64gc-lab-v0/GS-REPORT.md
     ;; (GATE-REPORT-gated): unit id + version + digest is the pin, not the name.
-    (dossier-sha256 "fac48259b10a1b0ab9f91d5435e30f80cac41a64cf420f0c3500d8523a8e832c")
+    (dossier-sha256 "5a3ff95517b3e77f1f1c4954dad595459b2eff46ec0c0e565504daaaa8ecc9ec")
     (contract "rv64gc-lab-env-v5")
     (contract-version "5"))
 
@@ -174,7 +174,7 @@
   (decision
     (id "D-BOARD-STATUS")
     (authority laboratory)
-    (statement "The board is accepted, by a release decision over this dossier's digest, within the limits of board-gate.sexp. Its processor, rv64gc-lab-v0 version 2, is accepted on its own evidence, and the composition can never outrank it. A change to this dossier needs a new decision, or the status experimental again, in the same commit: the gate's report refuses a board that reads accepted while its gate does not.")
+    (statement "The board was accepted on 2026-12-24, by a release decision over that day's dossier (P5-BOARD.18). It is experimental again while its processor, rv64gc-lab-v0, is between versions 2 and 3, because the composition can never outrank its processor. A change to this dossier needs a new decision, or the status experimental again, in the same commit: the gate's report refuses a board that reads accepted while its gate does not.")
     (source "P5-BOARD tree, Blockers (2026-10-02); ROADMAP.md §P5; P5-BOARD.18"))
 
   (decision

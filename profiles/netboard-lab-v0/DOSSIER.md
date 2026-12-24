@@ -1,14 +1,14 @@
 # DOSSIER — `netboard-lab-v0`
 
 The first board: a minimal virtual platform composing **`rv64gc-lab-v0`
-version 2** — accepted since `2026-12-23`, and the board itself since `2026-12-24` — with exactly two devices, both digest-pinned in
+version 3**, whose window is open — with exactly two devices, both digest-pinned in
 [`materials/catalog.sexp`](../../materials/catalog.sexp): the **SiFive UART** (serial console)
 and the **LAN9118 wired NIC**. Specified by `P5-BOARD.1` from the design brief recorded
 `2026-10-02` ([`docs/tasks/P5-BOARD.md`](../../docs/tasks/P5-BOARD.md), Decisions). Until
 `P5-BOARD.13` (`2026-12-23`) it composed `rv64i-lab-v0` v0; its devices and its map are the same.
 
-> **Claim scope.** The board is **accepted**, on finite evidence and within declared limits
-> ([the decision](../../docs/decisions/decision_release-netboard-lab-v0.md); [`board-gate.sexp`](board-gate.sexp) has the limits, and `make generated` writes the report), and the composition can never outrank its processor. The composition verdict has run — **ACCEPTED**, re-decided on every
+> **Claim scope.** The board is **experimental**: accepted on `2026-12-24` with version 2 of its processor (`P5-BOARD.18`), and experimental again while version 3 is prepared (`P4-SYSTEM.26`)
+> ([that decision](../../docs/decisions/decision_release-netboard-lab-v0.md); [`board-gate.sexp`](board-gate.sexp) has the limits, and `make generated` writes the report), and the composition can never outrank its processor. The composition verdict has run — **ACCEPTED**, re-decided on every
 > commit by the BOARD-VERDICT doctrine ([`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md))
 > — and it runs: `crates/semulith-board` composes the processor, RAM, the serial
 > port and the network chip. Its four firmware

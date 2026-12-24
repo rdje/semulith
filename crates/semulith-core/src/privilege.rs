@@ -251,17 +251,44 @@ fn computed<H: PrivilegedHart>(hart: &H, f: &FieldMeta) -> u64 {
             let vs = (mstatus >> 9) & 0b11; // VS, RVP-MACHINE Figure 7
             u64::from(fs == 3 || xs == 3 || vs == 3) << f.bit_lo
         }
-        ("mip", "STIP") | ("sip", "STIP") => {
-            if (csr_state_raw(hart, "menvcfg") >> STCE) & 1 == 0 {
-                csr_state_raw(hart, "mip") & field_mask(f)
-            } else {
-                let time = csr_state_raw(hart, "time");
-                let stimecmp = csr_state_raw(hart, "stimecmp");
-                u64::from(time >= stimecmp) << f.bit_lo
-            }
-        }
+        ("mip" | "sip", _) => pending_bits(hart) & field_mask(f),
         _ => hart.csr_raw(index_by_name(hart, f.csr).unwrap_or(0)) & field_mask(f),
     }
+}
+
+/// The stored bits of the CSR at `address`; zero where the profile has none. No name is looked up, so
+/// the reads that every step makes go through here.
+#[inline]
+pub(crate) fn stored<H: PrivilegedHart>(hart: &H, address: u16) -> u64 {
+    hart.csr_index(address)
+        .map_or(0, |index| hart.csr_raw(index))
+}
+
+/// The addresses of the registers that every step reads.
+pub(crate) mod at {
+    pub(crate) const MSTATUS: u16 = 0x300;
+    pub(crate) const MIDELEG: u16 = 0x303;
+    pub(crate) const MIE: u16 = 0x304;
+    pub(crate) const MENVCFG: u16 = 0x30A;
+    pub(crate) const MIP: u16 = 0x344;
+    pub(crate) const STIMECMP: u16 = 0x14D;
+    pub(crate) const SATP: u16 = 0x180;
+}
+
+/// `mip` as it reads now: the stored bits, and STIP from the comparator while STCE is set.
+pub(crate) fn pending_bits<H: PrivilegedHart>(hart: &H) -> u64 {
+    use crate::interrupts::STI;
+    let mut bits = stored(hart, at::MIP);
+    if (stored(hart, at::MENVCFG) >> STCE) & 1 == 1 {
+        let reached = time(hart) >= stored(hart, at::STIMECMP);
+        bits = (bits & !(1 << STI)) | u64::from(reached) << STI;
+    }
+    bits
+}
+
+/// `time`: the hart's own cycle count.
+fn time<H: PrivilegedHart>(hart: &H) -> u64 {
+    stored(hart, crate::timekeeping::MCYCLE_ADDRESS)
 }
 
 /// Raw storage read by NAME (no computed overlay) — the helper `computed` recurses on.
@@ -277,7 +304,7 @@ const FS_LO: u8 = 13;
 
 /// The current value of mstatus.FS, read from raw storage.
 pub fn fs<H: PrivilegedHart>(hart: &H) -> u64 {
-    (csr_state_raw(hart, "mstatus") >> FS_LO) & 0b11
+    (stored(hart, at::MSTATUS) >> FS_LO) & 0b11
 }
 
 /// May software touch the floating-point state? RVP-MACHINE §2.1.1.6.7 makes any
