@@ -27,7 +27,7 @@ board run: ended after 30 steps; pc = 0x8000002c, x10 = 0x0
 ```
 
 The project's own assembler reads the file, so the operands are written as in the board's
-[firmware probes](the-probes.md), which are three longer examples: `lw x6, x5, 0x18` and `sw x6, 0x18, x5`.
+[firmware probes](the-probes.md), which are longer examples: `lw x6, x5, 0x18` and `sw x6, 0x18, x5`.
 
 ## From an ELF file
 
@@ -64,4 +64,4 @@ The board cannot switch itself off, so a run ends when nothing more can happen o
 
 A file that cannot be read, is no RISC-V ELF or lies outside RAM is refused, with exit code 2.
 
-`semulith board probe` runs the three firmware probes and prints what each found.
+`semulith board probe` runs the four firmware probes and prints what each found.

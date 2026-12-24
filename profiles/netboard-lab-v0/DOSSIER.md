@@ -11,8 +11,8 @@ and the **LAN9118 wired NIC**. Specified by `P5-BOARD.1` from the design brief r
 > `BOARD`, reads `incomplete` ([`board-gate.sexp`](board-gate.sexp), and the report `make generated` writes), and the composition can never outrank its processor. The composition verdict has run — **ACCEPTED**, re-decided on every
 > commit by the BOARD-VERDICT doctrine ([`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md))
 > — and it runs: `crates/semulith-board` composes the processor, RAM, the serial
-> port and the network chip. Its three firmware
-> probes pass (`probes/`, `P5-BOARD.5`).
+> port and the network chip. Its four firmware
+> probes pass (`probes/`, `P5-BOARD.5`, `P5-BOARD.17`).
 
 ## The canonical definition
 

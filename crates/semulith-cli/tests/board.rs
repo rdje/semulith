@@ -282,7 +282,7 @@ fn the_probes_pass_and_say_so() {
     let (code, out, err) = semulith(&["board", "probe"]);
     assert_eq!(code, 0, "{err}");
     let lines: Vec<&str> = out.lines().collect();
-    assert_eq!(lines.len(), 3, "{out}");
+    assert_eq!(lines.len(), 4, "{out}");
     assert!(
         lines.iter().all(|line| line.contains(": passed, ")),
         "{out}"

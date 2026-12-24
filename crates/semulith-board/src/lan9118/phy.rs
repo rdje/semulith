@@ -6,9 +6,10 @@
 
 /// Basic Control bit 15: reset, self-clearing.
 const RESET: u16 = 1 << 15;
-/// Basic Control bits that need a function this model lacks: loopback, power down and the
-/// collision test.
-const NOT_MODELLED: u16 = (1 << 14) | (1 << 11) | (1 << 7);
+/// Basic Control bit 14: what the MAC sends comes back to it.
+const LOOPBACK: u16 = 1 << 14;
+/// Basic Control bits that need a function this model lacks: power down and the collision test.
+const NOT_MODELLED: u16 = (1 << 11) | (1 << 7);
 /// Basic Control as the straps leave it: 100 Mb/s, negotiation on (`D-BOARD-NIC-STRAPS`).
 const CONTROL: u16 = 0x3000;
 /// The abilities advertised under the same straps.
@@ -55,6 +56,11 @@ impl Phy {
         }
     }
 
+    /// Whether the PHY returns what the MAC sends instead of sending it.
+    pub fn is_looped(&self) -> bool {
+        self.control & LOOPBACK != 0
+    }
+
     /// Register `index`, or `None` when the manual names none there.
     pub fn read(&self, index: u32) -> Option<u16> {
         Some(match index {
@@ -93,7 +99,7 @@ impl Phy {
                 return Written::Defined;
             }
             // A restart of the negotiation (bit 9) completes at once, in the same scene.
-            0 => (&mut self.control, 0x3100, 1 << 9),
+            0 => (&mut self.control, LOOPBACK | 0x3100, 1 << 9),
             4 => (&mut self.advertised, 0x2DFF, 0),
             17 => (&mut self.mode, 1 << 13, 1 << 1),
             18 => (&mut self.modes, 0x00FF, 0),

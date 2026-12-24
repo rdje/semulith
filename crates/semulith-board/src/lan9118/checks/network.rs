@@ -49,6 +49,72 @@ fn buffer(chip: &mut Chip, a: u32, b: u32, bytes: &[u8]) -> Verdict {
         .try_for_each(|word| chip.write(TX_DATA, word))
 }
 
+pub fn mac_cr(wrong: Option<Wrong>) -> Verdict {
+    const EVERY_GROUP: u32 = 1 << 19;
+    const PROMISCUOUS: u32 = 1 << 18;
+    const INVERSE: u32 = 1 << 17;
+    const NO_BROADCAST: u32 = 1 << 11;
+    const STRIP: u32 = 1 << 8;
+    let mut chip = Chip::awake(&[], wrong)?;
+    chip.mac_reads(1, PROMISCUOUS, "PRMS alone is set at reset")?;
+    chip.set_mac(2, 0x3020)?;
+    chip.set_mac(3, 0x105E_0002)?;
+    let other = [2, 0, 0, 0, 0, 1];
+    for (mode, to, wanted, why) in [
+        (0, other, false, "another station's frame"),
+        (PROMISCUOUS, other, true, "PRMS accepts every address"),
+        (
+            INVERSE,
+            other,
+            true,
+            "INVFILT accepts what the filter refuses",
+        ),
+        (INVERSE, STATION, false, "and refuses what it accepts"),
+        (
+            1 << 31,
+            other,
+            true,
+            "RXALL passes on what the filter refuses",
+        ),
+        (0, LOW_GROUP, false, "a group that no filter names"),
+        (EVERY_GROUP, LOW_GROUP, true, "MCPAS accepts every group"),
+        (0, EVERYONE, true, "a broadcast"),
+        (NO_BROADCAST, EVERYONE, false, "BCAST refuses broadcasts"),
+    ] {
+        chip.set_mac(1, mode | RXEN)?;
+        passes(&mut chip, to, wanted, why)?;
+    }
+    let short = ethernet(STATION, 10, &counting(46));
+    let runt = ethernet(STATION, 0x0800, &counting(20));
+    for (mode, frame, length, why) in [
+        (0, &short, 64, "a filled frame, whole"),
+        (STRIP, &short, 24, "PADSTR strips the fill and the check"),
+        (0, &runt, 0, "a runt is not taken"),
+        (RUNTS, &runt, 38, "PASSBAD takes it"),
+    ] {
+        let mut chip = Chip::awake(&[], wrong)?;
+        chip.set_mac(1, mode | PROMISCUOUS | RXEN)?;
+        let status = status(&mut chip, frame)?;
+        held(status >> 16 == length, || {
+            format!("{why}: status {status:#010x}, not {length} bytes")
+        })?;
+    }
+    // Internal loopback: both directions are off when it is set, as §5.4.1 asks.
+    let mut chip = Chip::awake(&[], wrong)?;
+    chip.set_mac(1, EVERYTHING | LOOPBK)?;
+    chip.set_mac(1, EVERYTHING | LOOPBK | TXEN | RXEN)?;
+    chip.write(TX_CFG, TX_ON)?;
+    chip.queue(1, &counting(60))?;
+    chip.read(TX_FIFO_INF)?;
+    chip.sends(&[], "LOOPBK keeps the frame off the wire")?;
+    chip.reads(RX_FIFO_INF, 1 << 16 | 64, "and gives it to the receiver")?;
+    chip.reads(TX_STATUS, 1 << 16, "it was sent all the same")?;
+    for word in words(&frame::sent(counting(60), true, true)) {
+        chip.reads(RX_DATA, word, "whole, with its check sequence")?;
+    }
+    chip.mac_reads(1, EVERYTHING | LOOPBK | TXEN | RXEN, "its fields hold")
+}
+
 pub fn mac_addr(wrong: Option<Wrong>) -> Verdict {
     let mut chip = Chip::awake(&[], wrong)?;
     chip.mac_reads(2, 0xFFFF, "ADDRH as Table 5-6 lists it")?;

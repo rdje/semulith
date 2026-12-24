@@ -306,11 +306,13 @@ incompatible CPU/environment assumption remains**.
   (`.17`) and the release decision (`.18`).
 
 - ID: `P5-BOARD.17` — **the devices' declared checks are linked to tests**
-  Status: `active` (opened `2026-12-24` by `.7`'s first report; slice a done that day, `SEMULITH-P5-0033`, and b, `SEMULITH-P5-0034`; c, the network chip's 8 partial requirements, is next)
+  Status: `active` (opened `2026-12-24` by `.7`'s first report; slice a done that day, `SEMULITH-P5-0033`, b, `SEMULITH-P5-0034`, and c1, `SEMULITH-P5-0035`; c2, the PHY's power-down and collision test, is next)
   Goal: axis `B-DEVICES` closes. The two devices declare 148 checks (38 for the serial port, 110 for the network chip), a positive and a negative one for each
   obligation, and nothing says which test realizes which. The network chip also has 8 requirements at `partial`: power management, wake-up, flow control,
   loopback and the 16-bit bus are refused by name, not built.
-  Slices: a, the serial port's registry; b, the network chip's; c, the 8 partial requirements, each built or recorded as outside this board's scope by a decision.
+  Slices: a, the serial port's registry; b, the network chip's; c, the 8 partial requirements, each built or recorded as outside this board's scope by a decision:
+  c1, loopback (`-MAC-CR`); c2, the PHY's power-down and collision test (`-PHY-BASIC`); c3, pause frames and back pressure (`-AFC-CFG`, `-FLOW`); c4, the power
+  states and wake-up (`-PMT-CTRL`, `-BYTE-TEST`, `-WAKE`); c5, the 16-bit bus (`-HBI`), which the board's straps rule out.
   Acceptance: each entry's test fails when the behaviour it names is damaged; the report reads the axis green from the registries, never from a statement.
   Slice a (evidence target/p5-board-17/a): `crates/semulith-board/src/uart/checks.rs` realizes the serial port's 38 checks. A positive check examines the
   model. Its negative check gives the same examination a port that breaks that one obligation and is the model in everything else, and the examination has
@@ -321,6 +323,11 @@ incompatible CPU/environment assumption remains**.
   obligations whose requirement is `implemented`, by the same method. `checks/chip.rs` makes the 47 wrong chips, `checks/host.rs` examines the registers and
   FIFO ports, and `checks/network.rs` the MAC, the PHY and both frame paths. The places of the two hash-table addresses were computed apart from the model.
   The registry test reads the dossier: when c moves a requirement from `partial` to `implemented`, its two checks become due and the test fails without them.
+  Slice c1 (evidence target/p5-board-17/c): loopback in the MAC (§5.4.1) and in the PHY (§5.5.1), first because a driver uses it: the Linux driver for this chip
+  family tests the PHY's loopback when it starts. A looped packet reaches the receiver at the moment it leaves, nothing reaches the wire, and the recording waits
+  (`D-BOARD-NIC-WIRE`). Setting the MAC's loopback with a direction on, or in half duplex, is noted, since §5.4.1 forbids it. A fourth probe, `loopback`, is a
+  driver's self-test; its 69 accesses were derived from the datasheet, with zlib for the check sequence, before it ran. 8 defects planted in the loopback code: all caught.
+  Rejected: a loopback that moves each direction on its own question, since a driver that asks only about the receive side would wait for ever.
 
 - ID: `P5-BOARD.18` — **the release decision for the board**
   Status: `pending` (opened `2026-12-24` by `.7`; after `.17`)
@@ -648,7 +655,7 @@ incompatible CPU/environment assumption remains**.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.17` | `active` | slice c: the network chip's 8 partial requirements and their 16 checks, each built or put outside this board's scope by a decision |
+| 1 | `P5-BOARD.17` | `active` | slice c2: the PHY's power-down and collision test; then c3 pause frames, c4 power states and wake-up, c5 the 16-bit bus. 7 requirements and 14 checks are left |
 | 2 | `P5-BOARD.18` | `pending` | the board's release decision, once every other axis is green |
 | 3 | `P5-BOARD.15` | `proposed` | archogen's machine: a timer, a 16550 serial port and a test device; the processor contract must admit the timer first |
 
@@ -1095,6 +1102,14 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.17` slice c1 (`2026-12-24`, `SEMULITH-P5-0035`):
+
+- [x] **ROOT CAUSE (the issue)** — `a_function_the_model_lacks_is_refused_and_changes_nothing` held both loopback bits to `NoModel`; `grep -c 'fn is_looped' crates/semulith-board/src/lan9118.rs` printed 0.
+- [x] **FIX** — `is_looped`, `transmit` and `arrive` in `lan9118.rs`, `is_looped` in `lan9118/phy.rs`, `D-BOARD-NIC-WIRE`, `REQ-D-NIC-MAC-CR` at `implemented` with its two checks, and `probes/loopback.s` with its record.
+- [x] **ADDRESSED (verified)** — `every_probe_passes_on_the_board` runs four probes; the report reads `96 of 110 declared checks realized`; `grep -c 'caught' target/p5-board-17/c/mutations.log` = 8.
+- [x] **NO REGRESSION** — `cargo test -p semulith-board`: `test result: ok. 81 passed; 0 failed`; the other three probes' records are unchanged. The board-verdict fixture's pin followed one status word (`diff` of the two copies: 1 line), a field `board_verdict.py` does not read.
+- [x] **LOCKSTEP** — both dossiers, both device books, the board's pages on probes and gaps, the P5 chapter, the claim scope, live documents; the rows of `.7` and `.16` in archive/P5-BOARD-6.md.
+
 `P5-BOARD.17` slice b (`2026-12-24`, `SEMULITH-P5-0034`):
 
 - [x] **ROOT CAUSE (the issue)** — the `BOARD` report read `0 of 110 declared checks realized, no registry named` for `eth0`; `grep -c 'CHK-NIC' crates/semulith-board/src/lan9118/tests.rs` = 0.
@@ -1111,26 +1126,7 @@ incompatible CPU/environment assumption remains**.
 - [x] **NO REGRESSION** — `cargo test -p semulith-board`: `test result: ok. 77 passed; 0 failed`; `uart.rs` itself gained one test module line. `grep -c 'fn load' crates/semulith-board/src/uart.rs` = 1.
 - [x] **LOCKSTEP** — the serial port's dossier, both books' methodology pages, the P5 chapter, the claim scope, live documents; the rows of `.5` in archive/P5-BOARD-5.md.
 
-`P5-BOARD.7` (`2026-12-24`, `SEMULITH-P5-0032`):
-
-- [x] **REPRODUCE / ISSUE** — `scripts/gate_report.py netboard-lab-v0 --gate BOARD` answered `unknown gate 'BOARD' (G0, G1, GC, GS or BREADTH)`, exit 2.
-- [x] **FIX** — `scripts/board_gate.py`, `profiles/netboard-lab-v0/board-gate.sexp` and its schema; the generation step and GATE-REPORT take the new report.
-- [x] **ADDRESSED (verified)** — `python3 -B scripts/board_gate.py --self-test` → `BOARD-GATE --self-test: 20 pass / 0 fail`: on a whole board each of 18 damages
-  opens its own axis alone, and no verdict passes over an open one. `grep -c 'does not prove that an operating system' generated/profiles/netboard-lab-v0/BOARD-REPORT.md` = 1.
-- [x] **NO REGRESSION** — `cargo xtask check-gate-report` → `GATE-REPORT: ok (6 generated report(s) in sync with their inputs)`; the five earlier reports are unchanged.
-- [x] **LOCKSTEP** — both board pages that said the gate had not run, the device books, the claim scope, the P5 chapter, the toolbox, the doctrine's row, live documents.
-
-`P5-BOARD.16` (`2026-12-24`, `SEMULITH-P5-0031`):
-
-- [x] **REPRODUCE / ISSUE** — `semulith board` printed the usage and exited 2; `grep -c semulith-board` on `crates/semulith-cli/Cargo.toml` printed 0.
-- [x] **ROOT CAUSE (WHY + WHERE)** — `Netboard` had no caller outside its own crate's tests: `git grep -l 'Netboard::new' -- crates | grep -v semulith-board`
-  printed nothing, and `Netboard::run` reports neither a trap nor an end.
-- [x] **FIX** — `crates/semulith-cli/src/board.rs`, `scripts/run_on_board.py`, `Netboard::run_observed` and `lan9118::on_the_wire`.
-- [x] **ADDRESSED (verified)** — `cargo test -p semulith-cli --test board`: `test result: ok. 11 passed; 0 failed`: an ELF, an assembly file, recorded text and a
-  recorded frame, the budget, two crashes, five ways to stand still, what the devices noted and ten refusals; 23 of 23 planted defects caught (`mutations.log`).
-- [x] **NO REGRESSION** — `cargo test -p semulith-board`: `test result: ok. 75 passed; 0 failed`; `run` goes through `run_observed`, so the 204 laboratory
-  guests hold both. `crates/semulith-core` is untouched.
-- [x] **LOCKSTEP** — a page in the board's book, the command's usage, the toolbox, the P5 chapter, the live documents; the rows of `.13` in archive/P5-BOARD-4.md.
+Rows of .7 and .16: [retained verbatim](archive/P5-BOARD-6.md#acceptance-rows-of-7-and-16).
 
 Rows of .5: [retained verbatim](archive/P5-BOARD-5.md#acceptance-rows-of-5).
 
@@ -1172,6 +1168,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.17` slice c1 done (`SEMULITH-P5-0035`) — loopback in the network chip's MAC and PHY, and a fourth probe, a driver's self-test; 7 partial requirements are left.
 - `2026-12-24`: `.17` slice b done (`SEMULITH-P5-0034`) — 94 of the network chip's 110 declared checks run; the other 16 belong to its 8 partial requirements.
 - `2026-12-24`: `.17` slice a done (`SEMULITH-P5-0033`) — the serial port's 38 declared checks run, each negative one on a port that breaks its obligation.
 - `2026-12-24`: `.7` done (`SEMULITH-P5-0032`) — the `BOARD` report, `incomplete` with three of five axes green; `.17` and `.18` opened.

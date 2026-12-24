@@ -1,12 +1,13 @@
 # The firmware probes
 
-A probe is a small program that finds the board's devices and uses them, as a first driver would. The board has three,
+A probe is a small program that finds the board's devices and uses them, as a first driver would. The board has four,
 in `profiles/netboard-lab-v0/probes/`:
 
 | Probe | What it does |
 | --- | --- |
 | `serial` | recognises the serial port by the values a reset leaves, prints, and sends back what it receives |
 | `network` | recognises the network chip, checks the link, sets an address, receives one frame and answers it |
+| `loopback` | runs a driver's self-test: the network chip sends a frame to itself through its PHY, and none reaches the wire |
 | `refusals` | goes one step past each end of RAM, and asks the devices for accesses they must refuse |
 
 Each probe is two authored files. `<name>.s` is the program. `<name>.probe.sexp` lists every access it makes outside RAM, in order,
@@ -40,7 +41,7 @@ not Ok(Load(121)) (FU540-C000 v1p5 §13.9, Table 58)
 ## How the judge was tried
 
 A judge that always blames someone proves little, so faults were planted. The tests put one fault in each part at every
-listed access, 356 runs in all, and each is given to the part that has it. Fourteen defects were also written into the real sources, one
+listed access, 632 runs in all, and each is given to the part that has it. Fourteen defects were also written into the real sources, one
 at a time: four in the processor, four in the devices, five in the board and one in the contract. All fourteen went to the right owner.
 
 Two mistakes were found on the way. The first run of `refusals` stopped at a misaligned load: its list expected the board to

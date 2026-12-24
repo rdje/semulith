@@ -36,8 +36,10 @@ The sharpest findings are not silences but conflicts the composition must verdic
 
 ## The deferred and the absent, with their owners
 
-- **Functions the model lacks** — loopback, the D1 and D2 power states, wake-up frames, and pause
-  frames with back pressure. A store that asks for one stops the run by name.
+- **Functions the model lacks** — the PHY's power-down and collision test, the D1 and D2 power
+  states, wake-up frames, and pause frames with back pressure. A store that asks for one stops the
+  run by name. ~~Loopback~~ **landed** in the MAC and the PHY (`P5-BOARD.17` c1): what the chip sends
+  comes back to its receiver, and nothing reaches the wire.
 - **The wire's timing** — not modelled, and declared: frames move when the guest asks about
   them (`D-BOARD-NIC-WIRE`). Collisions, deferral and carrier loss never happen, so no status word
   reports one.

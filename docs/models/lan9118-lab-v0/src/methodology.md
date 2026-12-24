@@ -47,8 +47,8 @@ unpinned), the exact TDFREE accounting (§3.12.5's rules give closed arithmetic 
 declared broadcast frame, the pop/PEEK semantics, and the underrun → RXE discipline).
 
 **7. Test each promise both ways.** The contract declares two checks for each obligation, and
-`crates/semulith-board/src/lan9118/checks.rs` runs 94 of the 110. The positive check examines the
+`crates/semulith-board/src/lan9118/checks.rs` runs 96 of the 110. The positive check examines the
 model. The negative check gives the same examination a chip that breaks only that obligation: one
 looks in the wrong half of the hash table, another forgets a mode when its PHY is reset. The
-examination has to refuse it, or it proves nothing. The other 16 checks belong to the eight
+examination has to refuse it, or it proves nothing. The other 14 checks belong to the seven
 requirements the model builds in part, and they become due when a requirement is complete.

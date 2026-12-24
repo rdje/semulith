@@ -61,6 +61,8 @@ pub enum Wrong {
     TimesOut,
     /// The chip says it has loaded an address.
     LoadsAnAddress,
+    /// `LOOPBK` is ignored, and the frame leaves on the wire.
+    LoopsToTheWire,
     /// The filter compares the first four bytes of an address.
     MatchesTheLowHalf,
     /// The filter looks in `HASHL` for every address.
@@ -352,6 +354,16 @@ pub static CHECKS: &[ContractCheck<Wrong>] = &[
         evidence: Evidence::Refuses(host::eeprom_autoload, Wrong::LoadsAnAddress),
     },
     ContractCheck {
+        id: "CHK-NIC-MAC-CR-POS",
+        obligation: "OB-NIC-MAC-CR",
+        evidence: Evidence::Keeps(network::mac_cr),
+    },
+    ContractCheck {
+        id: "CHK-NIC-MAC-CR-NEG",
+        obligation: "OB-NIC-MAC-CR",
+        evidence: Evidence::Refuses(network::mac_cr, Wrong::LoopsToTheWire),
+    },
+    ContractCheck {
         id: "CHK-NIC-MAC-ADDR-POS",
         obligation: "OB-NIC-MAC-ADDR",
         evidence: Evidence::Keeps(network::mac_addr),
@@ -600,7 +612,7 @@ fn the_registry_is_what_the_contract_declares() {
         .filter(|record| record.contains("(implementation_status partial)"))
         .map(|record| format!("OB-{}", record.split('"').next().unwrap()))
         .collect();
-    assert_eq!(partial.len(), 8, "the functions the model lacks");
+    assert_eq!(partial.len(), 7, "the functions the model lacks");
     let mut wanted = declared(contract);
     assert_eq!(wanted.len(), 110);
     wanted.retain(|(obligation, _)| !partial.iter().any(|p| p == obligation));

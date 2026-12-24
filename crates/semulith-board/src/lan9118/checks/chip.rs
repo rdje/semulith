@@ -136,6 +136,9 @@ impl Chip {
             (Some(Wrong::NoLedPins), GPIO_CFG) => word &= !(7 << 28),
             (Some(Wrong::StaysBusy), MAC_CSR_CMD) => self.memory = word & BUSY,
             (Some(Wrong::TimesOut), E2P_CMD) if word & BUSY != 0 => self.memory = 1 << 9,
+            (Some(Wrong::LoopsToTheWire), MAC_CSR_CMD) if word == BUSY | 1 => {
+                self.model.registers.mac_csr_data &= !LOOPBK;
+            }
             (Some(Wrong::MiiNeverWrites), _) if cycle.is_some() => {
                 self.model.registers.mac_csr_data &= !0b10;
             }

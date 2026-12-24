@@ -1092,6 +1092,101 @@ fn the_phy_shows_the_declared_scene_and_keeps_what_is_written() {
     assert_eq!(chip.notes().off_map, 2);
 }
 
+/// `MAC_CR` for a loopback in the MAC, and the PHY's Basic Control for one in the PHY.
+const LOOPS: [(u32, u32); 2] = [(ON | LOOPBK, 0x3000), (ON, 0x4100)];
+
+#[test]
+fn a_looped_frame_comes_back_and_none_reaches_the_wire() {
+    let recorded = ethernet(STATION, 0x0800, &[7; 46]);
+    let own = [&STATION[..], &STATION, &[0x88, 0xB5], &counting(50)].concat();
+    for (control, basic) in LOOPS {
+        let mut chip = started(std::slice::from_ref(&recorded), 0);
+        try_phy(&mut chip, 0, basic).unwrap();
+        assert_eq!(read_phy(&mut chip, 0), basic, "the bit holds");
+        // As the datasheet asks: both directions are off while the mode changes.
+        write_mac(&mut chip, 1, control & !(TXEN | RXEN));
+        write_mac(&mut chip, 1, control);
+        for (tag, asked) in [(1, TX_FIFO_INF), (2, RX_FIFO_INF), (3, INT_STS)] {
+            queue(&mut chip, tag, &own);
+            read(&mut chip, asked);
+            assert_eq!(
+                read(&mut chip, TX_STATUS),
+                tag << 16,
+                "{asked:#x} moves the packet"
+            );
+            let (status, bytes) = take(&mut chip);
+            assert_eq!(status, 68 << 16 | 1 << 5, "{asked:#x}: an intact frame");
+            assert_eq!(bytes, frame::sent(own.clone(), true, true));
+        }
+        queue(&mut chip, 4, &own);
+        queue(&mut chip, 5, &own);
+        read(&mut chip, INT_STS);
+        assert_eq!(
+            read(&mut chip, RX_FIFO_INF) >> 16,
+            1,
+            "one question, one packet"
+        );
+        assert_eq!(chip.unread_frames(), 1, "the recording waits");
+        write(&mut chip, TX_CFG, STOP_TX);
+        write_mac(&mut chip, 1, control & !(TXEN | RXEN));
+        write_mac(&mut chip, 1, ON & !(TXEN | RXEN));
+        try_phy(&mut chip, 0, 0x3000).unwrap();
+        write(&mut chip, RX_CFG, RX_DUMP);
+        write_mac(&mut chip, 1, ON);
+        read(&mut chip, RX_FIFO_INF);
+        assert_eq!(take(&mut chip).1, recorded, "and arrives afterwards");
+        assert_eq!(
+            chip.finish(),
+            [] as [Vec<u8>; 0],
+            "nothing left on the wire"
+        );
+        assert_eq!(chip.notes(), Notes::default(), "and no rule was broken");
+    }
+}
+
+#[test]
+fn a_looped_frame_meets_the_receiver_as_any_other() {
+    let packet = [
+        &[2, 0, 0, 0, 0, 1][..],
+        &STATION,
+        &[0x88, 0xB5],
+        &counting(50),
+    ]
+    .concat();
+    for (what, control, received) in [
+        ("its address is another station's", 0, 0),
+        ("every address is accepted", 1 << 18, 1),
+        ("the MAC does not receive its own", 1 << 18 | RCVOWN, 0),
+    ] {
+        for (loopback, basic) in LOOPS {
+            let mut chip = started(&[], 0);
+            try_phy(&mut chip, 0, basic).unwrap();
+            write_mac(&mut chip, 1, loopback | control);
+            queue(&mut chip, 1, &packet);
+            read(&mut chip, TX_FIFO_INF);
+            assert_eq!(read(&mut chip, TX_STATUS), 1 << 16, "{what}: it was sent");
+            assert_eq!(read(&mut chip, RX_FIFO_INF) >> 16, received, "{what}");
+        }
+    }
+    let mut chip = started(&[], 0);
+    write_mac(&mut chip, 1, FDPX | 1 << 18 | LOOPBK);
+    write_mac(&mut chip, 1, FDPX | 1 << 18 | LOOPBK | TXEN);
+    assert_eq!(
+        chip.notes().broken_rules,
+        0,
+        "the order the datasheet asks for"
+    );
+    queue(&mut chip, 1, &packet);
+    read(&mut chip, TX_FIFO_INF);
+    write_mac(&mut chip, 1, FDPX | 1 << 18 | LOOPBK | TXEN | RXEN);
+    assert_eq!(read(&mut chip, RX_FIFO_INF), 0, "the receiver was off");
+    write_mac(&mut chip, 1, FDPX | 1 << 18 | TXEN | RXEN);
+    assert_eq!(chip.notes().broken_rules, 1, "both directions were on");
+    write_mac(&mut chip, 1, FDPX | 1 << 18);
+    write_mac(&mut chip, 1, 1 << 18 | LOOPBK);
+    assert_eq!(chip.notes().broken_rules, 2, "loopback is for full duplex");
+}
+
 #[test]
 fn a_function_the_model_lacks_is_refused_and_changes_nothing() {
     let mut chip = started(&[], ON);
@@ -1105,15 +1200,10 @@ fn a_function_the_model_lacks_is_refused_and_changes_nothing() {
         assert_eq!(store(&mut chip, register, word), Err(Refusal::NoModel));
         assert_eq!(chip, before);
     }
-    for (index, word) in [
-        (1, ON | LOOPBK),
-        (8, 0xFFFF_0002),
-        (12, 1 << 2),
-        (12, 1 << 1),
-    ] {
+    for (index, word) in [(8, 0xFFFF_0002), (12, 1 << 2), (12, 1 << 1)] {
         assert_eq!(try_mac(&mut chip, index, word), Err(Refusal::NoModel));
     }
-    for word in [0x7000, 0x3800, 0x3080] {
+    for word in [0x3800, 0x3080] {
         write_mac(&mut chip, 7, word);
         assert_eq!(try_mac(&mut chip, 6, 1 << 11 | 0b11), Err(Refusal::NoModel));
         assert_eq!(read_phy(&mut chip, 0), 0x3000);

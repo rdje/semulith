@@ -9,6 +9,8 @@
 //!   finds; then at most one recorded frame arrives. A read of `TX_FIFO_INF`, or of a transmit
 //!   status location that is empty, does the same for one packet leaving. `INT_STS` asks about
 //!   both. A frame waits for the receiver to be on, but not for room: with none it is dropped.
+//!   In loopback the wire is cut off: a packet that leaves comes back at once, and a read that
+//!   asks about either direction moves it.
 //! - `D-BOARD-NIC-SILENCES`: where the datasheet says nothing. An operation that clears its own
 //!   busy bit is complete when the write returns. A FIFO level interrupt stays set while its
 //!   condition holds. A packet whose commands contradict it is not sent.
@@ -16,7 +18,7 @@
 //!   the counters, the link and the pins.
 //!
 //! [`Notes`] counts what a guest did wrong and cannot observe. A write that asks for a function
-//! this model lacks (loopback, power saving, wake-up, flow control) is refused as
+//! this model lacks (power saving, wake-up, flow control) is refused as
 //! [`Refusal::NoModel`], because going on without it would look like the chip's behaviour.
 mod frame;
 mod phy;
@@ -157,8 +159,12 @@ const BUS_32: u32 = 1 << 2;
 const SRST: u32 = 1;
 /// `GPT_CFG` bit 29: the timer is enabled.
 const TIMER_EN: u32 = 1 << 29;
+/// `MAC_CR` bit 23: do not receive what this chip sends.
+const RCVOWN: u32 = 1 << 23;
 /// `MAC_CR` bit 21: internal loopback.
 const LOOPBK: u32 = 1 << 21;
+/// `MAC_CR` bit 20: full duplex.
+const FDPX: u32 = 1 << 20;
 /// `MAC_CR` bit 3: the MAC transmits.
 const TXEN: u32 = 1 << 3;
 /// `MAC_CR` bit 2: the MAC receives.
@@ -385,11 +391,18 @@ impl Lan9118 {
                 0
             }
         };
-        if asks_sent {
-            self.transmit();
-        }
-        if asks_received {
-            self.receive();
+        if self.is_looped() {
+            // What leaves is what arrives, so one question moves one packet.
+            if asks_sent || asks_received {
+                self.transmit();
+            }
+        } else {
+            if asks_sent {
+                self.transmit();
+            }
+            if asks_received {
+                self.receive();
+            }
         }
         self.raise_levels();
         Ok(u64::from(value))
@@ -656,13 +669,16 @@ impl Lan9118 {
     fn write_mac(&mut self, index: u32, word: u32) -> Result<(), Refusal> {
         match index {
             1 => {
-                if word & LOOPBK != 0 {
-                    return Err(Refusal::NoModel);
-                }
+                // Loopback is for full duplex, and both directions are off when it changes.
+                let old = self.registers.mac_cr;
+                let running = (old | word) & (TXEN | RXEN) != 0;
+                let changed = (old ^ word) & LOOPBK != 0;
+                let half = word & LOOPBK != 0 && word & FDPX == 0;
+                self.notes.broken_rules += u64::from((changed && running) || half);
                 if self.registers.mac_cr & !word & RXEN != 0 {
                     self.registers.int_sts |= interrupt::RXSTOP;
                 }
-                self.registers.mac_cr = self.fields(word, 0x809F_BDEC, 0);
+                self.registers.mac_cr = self.fields(word, 0x80BF_BDEC, 0);
             }
             2 => self.registers.addrh = self.fields(word, 0xFFFF, 0),
             3 => self.registers.addrl = word,
@@ -716,9 +732,17 @@ impl Lan9118 {
         Ok(())
     }
 
+    /// Whether the wire is cut off, and what the chip sends comes back to it: the loopback of the
+    /// MAC, or that of the PHY.
+    fn is_looped(&self) -> bool {
+        self.registers.mac_cr & LOOPBK != 0 || self.phy.is_looped()
+    }
+
     /// One packet leaves, if the transmitter is on in both places, a packet is whole, and its
-    /// status word has room or may be lost. Returns whether one did.
+    /// status word has room or may be lost. In loopback the receiver gets it instead of the
+    /// wire. Returns whether one did.
     fn transmit(&mut self) -> bool {
+        let looped = self.is_looped();
         let r = &mut self.registers;
         let on = r.tx_cfg & TX_ON != 0 && r.mac_cr & TXEN != 0;
         let full = self.tx_status.len() == TX_STATUS_WORDS;
@@ -730,27 +754,39 @@ impl Lan9118 {
         };
         if let Some(packet) = departure {
             self.notes.broken_rules += u64::from(!r.must_be_one);
-            self.sent.push(packet.frame);
+            let status = packet.tag << 16;
             if full {
                 r.int_sts |= interrupt::TXSO;
                 self.tx_status_overrun = true;
             } else {
                 // The scene has no collision, deferral or carrier loss: no other bit is set.
-                self.tx_status.push_back(packet.tag << 16);
+                self.tx_status.push_back(status);
+            }
+            if !looped {
+                self.sent.push(packet.frame);
+            } else if r.mac_cr & RCVOWN == 0 {
+                self.arrive(packet.frame);
             }
         }
         true
     }
 
-    /// One recorded frame arrives, if the receiver is on. It is dropped without room for it.
+    /// One recorded frame arrives, if the receiver is on.
     fn receive(&mut self) {
+        if self.registers.mac_cr & RXEN != 0 {
+            if let Some(frame) = self.arriving.pop_front() {
+                self.arrive(frame);
+            }
+        }
+    }
+
+    /// `frame` reaches the receiver. It is lost when the receiver is off, and dropped without
+    /// room for it.
+    fn arrive(&mut self, frame: Vec<u8>) {
         let r = &mut self.registers;
         if r.mac_cr & RXEN == 0 {
             return;
         }
-        let Some(frame) = self.arriving.pop_front() else {
-            return;
-        };
         let [a, b, c, d] = r.addrl.to_le_bytes();
         let [e, f, ..] = r.addrh.to_le_bytes();
         let filter = Filter {

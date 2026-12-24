@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P5-0035 (leaf P5-BOARD.17 slice c1) — the network chip can send a frame to itself
+
+A driver often starts with a self-test: it asks the network chip to return what it sends, and compares. The model used to refuse that. It now does it both ways the chip offers, and nothing reaches the wire meanwhile. A fourth small program runs such a test on the board, and passes.
+
 ## SEMULITH-P5-0034 (leaf P5-BOARD.17 slice b) — 94 promises of the network chip are tested, both ways
 
 The network chip's contract makes 55 promises. Our model keeps 47 of them in full, and both checks of each now run: the model passes, and a chip that breaks only that promise is refused. The other eight promises concern functions the model lacks, such as power saving and loopback. Each will be built, or put outside this board's scope by a recorded decision.

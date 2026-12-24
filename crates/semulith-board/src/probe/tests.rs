@@ -197,7 +197,7 @@ fn on(probe: &Probe, step: &mut Step<'_>, board: &mut dyn Board) -> Result<(), F
 #[test]
 fn every_probe_passes_on_the_board() {
     let names: Vec<&str> = PROBES.iter().map(|probe| probe.name).collect();
-    assert_eq!(names, ["network", "refusals", "serial"]);
+    assert_eq!(names, ["loopback", "network", "refusals", "serial"]);
     for probe in PROBES {
         assert_eq!(run(probe), Ok(()), "{}", probe.name);
     }
