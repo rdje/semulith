@@ -105,6 +105,12 @@ impl Queue {
         self.whole.iter().chain(&self.open).map(|p| p.space).sum()
     }
 
+    /// Whether the next word is a buffer's command A.
+    #[cfg(test)]
+    pub fn expects_a_buffer(&self) -> bool {
+        self.next == Next::CommandA
+    }
+
     /// The host writes `word`, with `free` bytes of the FIFO unused.
     pub fn write(&mut self, word: u32, free: u32) -> Loaded {
         let mut loaded = Loaded::default();

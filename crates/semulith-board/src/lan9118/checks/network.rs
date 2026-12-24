@@ -1,0 +1,582 @@
+//! What passes between the chip and the wire: the MAC, the PHY, both FIFO paths and their errors.
+use super::super::tests::{counting, ethernet, EVERYONE, STATION};
+use super::super::*;
+use super::chip::{words, Chip, EVERYTHING};
+use super::Wrong;
+use crate::contract::held;
+
+type Verdict = Result<(), String>;
+
+/// Two groups, with their place in the hash table as computed apart from the model: the upper six
+/// bits of the CRC register, 31 and 62.
+const LOW_GROUP: [u8; 6] = [0x01, 0, 0x5E, 0, 0, 1];
+const HIGH_GROUP: [u8; 6] = [0x33, 0x33, 0, 0, 0, 1];
+/// `MAC_CR` bits: runts are accepted, and groups by the hash table.
+const RUNTS: u32 = 1 << 16;
+const GROUPS_BY_HASH: u32 = 1 << 13;
+/// Command A: the packet's first and last buffer, and its completion interrupt.
+const FIRST: u32 = 1 << 13;
+const LAST: u32 = 1 << 12;
+const ON_COMPLETION: u32 = 1 << 31;
+
+/// The status word of the one frame that arrives, or zero when the chip takes no notice of it.
+fn status(chip: &mut Chip, frame: &[u8]) -> Result<u32, String> {
+    chip.model.arriving.push_back(frame.to_vec());
+    chip.read(INT_STS)?;
+    chip.read(RX_STATUS_PEEK)
+}
+
+/// Hold what the filter does with one frame under `control`.
+fn passes(chip: &mut Chip, to: [u8; 6], wanted: bool, why: &str) -> Verdict {
+    chip.read(INT_STS)?;
+    let before = chip.read(RX_FIFO_INF)? >> 16;
+    chip.model
+        .arriving
+        .push_back(ethernet(to, 0x0800, &counting(46)));
+    chip.read(RX_FIFO_INF)?;
+    let after = chip.read(RX_FIFO_INF)? >> 16;
+    held((after == before + 1) == wanted, || {
+        format!("{why}: {before} frames held, then {after}")
+    })
+}
+
+/// Write one buffer: its two commands, then its bytes from offset zero.
+fn buffer(chip: &mut Chip, a: u32, b: u32, bytes: &[u8]) -> Verdict {
+    chip.write(TX_DATA, a | bytes.len() as u32)?;
+    chip.write(TX_DATA, b)?;
+    words(bytes)
+        .into_iter()
+        .try_for_each(|word| chip.write(TX_DATA, word))
+}
+
+pub fn mac_addr(wrong: Option<Wrong>) -> Verdict {
+    let mut chip = Chip::awake(&[], wrong)?;
+    chip.mac_reads(2, 0xFFFF, "ADDRH as Table 5-6 lists it")?;
+    chip.mac_reads(3, u32::MAX, "ADDRL as Table 5-6 lists it")?;
+    // 02:00:5E:10:20:30, in the order it is received: ADDRL first, from its low byte.
+    chip.set_mac(2, 0x3020)?;
+    chip.set_mac(3, 0x105E_0002)?;
+    chip.set_mac(1, RXEN)?;
+    passes(&mut chip, STATION, true, "the station's own address")?;
+    for byte in 0..6 {
+        let mut other = STATION;
+        other[byte] ^= 4;
+        passes(&mut chip, other, false, "one byte of six differs")?;
+    }
+    Ok(())
+}
+
+pub fn hash(wrong: Option<Wrong>) -> Verdict {
+    let mut chip = Chip::awake(&[], wrong)?;
+    chip.mac_reads(4, 0, "HASHH at reset")?;
+    chip.mac_reads(5, 0, "HASHL at reset")?;
+    chip.set_mac(1, GROUPS_BY_HASH | RXEN)?;
+    for group in [LOW_GROUP, HIGH_GROUP] {
+        passes(&mut chip, group, false, "an empty table accepts no group")?;
+    }
+    chip.set_mac(4, 1 << (62 - 32))?;
+    passes(&mut chip, HIGH_GROUP, true, "bit 30 of HASHH is place 62")?;
+    passes(&mut chip, LOW_GROUP, false, "place 31 is still clear")?;
+    chip.set_mac(5, 1 << 31)?;
+    passes(&mut chip, LOW_GROUP, true, "bit 31 of HASHL is place 31")?;
+    chip.set_mac(4, 0)?;
+    chip.set_mac(5, 0)?;
+    chip.set_mac(1, GROUPS_BY_HASH | 1 << 19 | RXEN)?;
+    passes(&mut chip, LOW_GROUP, true, "MCPAS accepts every group")
+}
+
+pub fn mii(wrong: Option<Wrong>) -> Verdict {
+    let mut chip = Chip::awake(&[], wrong)?;
+    chip.mac_reads(6, 0, "MII_ACC at reset")?;
+    chip.mac_reads(7, 0, "MII_DATA at reset")?;
+    chip.set_phy(4, 0x0DE1)?;
+    chip.phy_reads(4, u16::MAX, 0x0DE1, "a write cycle reaches the PHY")?;
+    chip.phy_reads(2, u16::MAX, 0x0007, "a read cycle names its register")?;
+    chip.set_mac(7, 0x01E1)?;
+    chip.set_mac(6, 1 << 11 | 4 << 6 | 0b10)?;
+    chip.phy_reads(4, u16::MAX, 0x0DE1, "without MIIBZY no cycle starts")
+}
+
+pub fn vlan(wrong: Option<Wrong>) -> Verdict {
+    const TOO_LONG: u32 = 1 << 7;
+    let long = |kind, length: usize| ethernet(STATION, kind, &counting(length - 18));
+    for index in [9, 10] {
+        for (kind, length, flagged) in [
+            (0x8100, 1518, false),
+            (0x8100, 1522, false),
+            (0x8100, 1523, true),
+            (0x0800, 1519, true),
+        ] {
+            let mut chip = Chip::awake(&[], wrong)?;
+            chip.mac_reads(index, 0, "at reset")?;
+            chip.set_mac(index, 0x8100)?;
+            chip.set_mac(1, EVERYTHING | RXEN)?;
+            let status = status(&mut chip, &long(kind, length))?;
+            held((status & TOO_LONG != 0) == flagged, || {
+                format!("{length} bytes of type {kind:#06x}: status {status:#010x}")
+            })?;
+        }
+    }
+    Ok(())
+}
+
+pub fn phy_map(wrong: Option<Wrong>) -> Verdict {
+    let mut chip = Chip::awake(&[], wrong)?;
+    // The thirteen registers of §5.5, each told from the others by what it reads at reset.
+    let registers = [
+        (0, 0x3000),
+        (1, 0x782D),
+        (2, 0x0007),
+        (3, 0xC0D1),
+        (4, 0x01E1),
+        (5, 0x01E1),
+        (6, 0x0001),
+        (17, 0x0002),
+        (18, 0x00E1),
+        (27, 0x000B),
+        (29, 0),
+        (30, 0),
+        (31, 0x1058),
+    ];
+    for (index, value) in registers {
+        chip.phy_reads(index, u16::MAX, value, "a PHY register at its index")?;
+    }
+    held(chip.model.notes().off_map == 0, || {
+        "one of the thirteen is taken for no register".to_owned()
+    })?;
+    for index in (7..17).chain(19..27).chain([28]) {
+        chip.phy(index)?;
+    }
+    let off_map = chip.model.notes().off_map;
+    held(off_map == 19, || {
+        format!("nineteen indexes name no register, {off_map} are noted")
+    })
+}
+
+pub fn phy_id(wrong: Option<Wrong>) -> Verdict {
+    let mut chip = Chip::awake(&[], wrong)?;
+    for _ in 0..2 {
+        chip.phy_reads(2, u16::MAX, 0x0007, "bits 3 to 18 of the OUI")?;
+        chip.phy_reads(3, 0xFC00, 0xC000, "bits 19 to 24 of the OUI")?;
+        chip.set_phy(2, 0)?;
+        chip.set_phy(3, 0)?;
+    }
+    Ok(())
+}
+
+pub fn phy_ext(wrong: Option<Wrong>) -> Verdict {
+    let mut chip = Chip::awake(&[], wrong)?;
+    chip.phy_reads(4, 0x011F, 0x0101, "100BASE-TX, and the selector field")?;
+    chip.phy_reads(5, 1 << 15, 0, "never a next page")?;
+    chip.phy_reads(6, 1 << 4, 0, "no fault in the detection")?;
+    chip.phy_reads(17, 1 << 1, 1 << 1, "ENERGYON after a hardware reset")?;
+    chip.phy_reads(31, 1 << 12, 1 << 12, "the negotiation is done")?;
+    chip.phy_reads(29, u16::MAX, 0, "no interrupt source")?;
+    // ENERGYON, bit 1 of register 17, is read-only and stays set.
+    for (index, value) in [(17, 1 << 13 | 1 << 1), (18, 0b011 << 5 | 1), (30, 0x00FE)] {
+        chip.set_phy(index, value)?;
+        chip.phy_reads(index, u16::MAX, value, "it holds what is written")?;
+    }
+    chip.set_phy(0, 1 << 15)?;
+    chip.phy_reads(18, 0x00FF, 0b011 << 5 | 1, "MODE and PHYAD outlive a reset")?;
+    chip.phy_reads(30, u16::MAX, 0, "the interrupt mask does not")?;
+    chip.phy_reads(17, 1 << 1, 1 << 1, "ENERGYON is left alone by it")
+}
+
+pub fn tx_cmd(wrong: Option<Wrong>) -> Verdict {
+    const NO_CHECK: u32 = 1 << 13;
+    const NO_FILL: u32 = 1 << 12;
+    let mut chip = Chip::started(&[], wrong)?;
+    // Ten bytes from offset 5, in a buffer that ends on 16 bytes, then the rest of the packet.
+    let packet = counting(70);
+    chip.write(TX_DATA, 1 << 24 | 5 << 16 | FIRST | 10)?;
+    chip.write(TX_DATA, 7 << 16 | 70)?;
+    let padded: Vec<u8> = [&[0xEE; 5][..], &packet[..10], &[0xEE; 1]].concat();
+    for word in words(&padded) {
+        chip.write(TX_DATA, word)?;
+    }
+    chip.shows(INT_STS, interrupt::TX_IOC, 0, "no buffer asked for it")?;
+    buffer(&mut chip, ON_COMPLETION | LAST, 7 << 16 | 70, &packet[10..])?;
+    let asked = interrupt::TX_IOC;
+    chip.shows(
+        INT_STS,
+        asked | interrupt::TXE,
+        asked,
+        "the last buffer did",
+    )?;
+    buffer(&mut chip, FIRST | LAST, NO_CHECK | 70, &packet)?;
+    buffer(&mut chip, FIRST | LAST, NO_FILL | 20, &packet[..20])?;
+    buffer(&mut chip, FIRST | LAST, 20, &packet[..20])?;
+    let short = |fill| frame::sent(packet[..20].to_vec(), fill, true);
+    let whole = frame::sent(packet.clone(), true, true);
+    held((short(false).len(), short(true).len()) == (24, 64), || {
+        "a filled frame has 64 bytes".to_owned()
+    })?;
+    let sent = [whole, packet.clone(), short(false), short(true)];
+    chip.sends(&sent, "offset, padding, check and fill as commanded")
+}
+
+pub fn tx_status(wrong: Option<Wrong>) -> Verdict {
+    let mut chip = Chip::started(&[], wrong)?;
+    for tag in [0xBEEF, 0x0001] {
+        chip.queue(tag, &counting(60))?;
+    }
+    for _ in 0..2 {
+        chip.read(INT_STS)?;
+    }
+    chip.reads(TX_STATUS, 0xBEEF_0000, "the tag, and no error on this wire")?;
+    chip.reads(TX_STATUS, 0x0001_0000, "one word for each packet")?;
+    chip.write(TX_CFG, TX_ON | TXSAO)?;
+    for tag in 0..129 {
+        chip.queue(tag, &counting(4))?;
+        chip.read(INT_STS)?;
+    }
+    let sent = chip.model.sent().len();
+    held(sent == 131, || {
+        format!("with TXSAO set it goes on: {sent} sent, not 131")
+    })?;
+    chip.shows(TX_FIFO_INF, 0xFF << 16, 0, "TXSUSED stays at zero")?;
+    chip.shows(INT_STS, interrupt::TXE, 0, "and the overrun is no TXE")
+}
+
+pub fn tx_fifo_usage(wrong: Option<Wrong>) -> Verdict {
+    let mut chip = Chip::awake(&[], wrong)?;
+    let free = |chip: &mut Chip, taken: u32, why: &str| chip.reads(TX_FIFO_INF, 4608 - taken, why);
+    let packet = counting(24);
+    // Two whole words of offset are not stored, nor is the end padding.
+    chip.write(TX_DATA, 1 << 24 | 8 << 16 | FIRST | 7)?;
+    chip.write(TX_DATA, 24)?;
+    free(&mut chip, 8, "both commands of the first buffer")?;
+    let padded = [&[0xEE; 8][..], &packet[..7], &[0xEE; 1]].concat();
+    for word in words(&padded) {
+        chip.write(TX_DATA, word)?;
+    }
+    free(&mut chip, 8 + 8, "seven bytes keep two words")?;
+    buffer(&mut chip, 0, 24, &packet[7..11])?;
+    free(
+        &mut chip,
+        16 + 4 + 4,
+        "a middle buffer stores command A alone",
+    )?;
+    buffer(&mut chip, LAST, 24, &packet[11..])?;
+    free(&mut chip, 24 + 4 + 16, "and so does the last")?;
+    chip.set_mac(1, TXEN)?;
+    chip.write(TX_CFG, TX_ON)?;
+    let sent = frame::sent(packet, true, true);
+    chip.sends(&[sent], "the three buffers are one packet")?;
+    chip.reads(TX_FIFO_INF, 1 << 16 | 4608, "and give their space back")?;
+    // §3.12.3.1: 2036 bytes at the most.
+    buffer(&mut chip, FIRST | LAST, 2036, &counting(2036))?;
+    chip.shows(INT_STS, interrupt::TXE, 0, "a packet as large as allowed")?;
+    let last = chip.model.finish().last().map(Vec::len);
+    held(last == Some(2040), || format!("it leaves whole: {last:?}"))
+}
+
+pub fn tx_errors(wrong: Option<Wrong>) -> Verdict {
+    let raised = interrupt::TXE;
+    let bytes = counting(80);
+    let after = |chip: &mut Chip, why: &str| {
+        chip.shows(INT_STS, raised, raised, why)?;
+        chip.write(INT_STS, raised)?;
+        chip.write(TX_CFG, TX_ON | TXD_DUMP)?;
+        chip.queue(9, &counting(80))?;
+        chip.shows(INT_STS, raised, 0, "a good packet follows")?;
+        let sent = chip.model.finish().len();
+        held(sent == 1, || {
+            format!("{why}: the transmitter goes on, {sent} sent")
+        })
+    };
+    let mut chip = Chip::started(&[], wrong)?;
+    buffer(&mut chip, FIRST | LAST, 81, &bytes)?;
+    after(&mut chip, "the length does not match")?;
+    let mut chip = Chip::started(&[], wrong)?;
+    buffer(&mut chip, FIRST, 1 << 16 | 160, &bytes)?;
+    buffer(&mut chip, LAST, 2 << 16 | 160, &bytes)?;
+    after(&mut chip, "the commands B differ")?;
+    let mut chip = Chip::started(&[], wrong)?;
+    chip.write(TX_CFG, 0)?;
+    for first in [FIRST, 0, 0] {
+        buffer(&mut chip, first, 2000, &counting(2000))?;
+    }
+    chip.shows(
+        INT_STS,
+        interrupt::TDFO,
+        interrupt::TDFO,
+        "6000 bytes for 4608",
+    )?;
+    after(&mut chip, "the host overruns the data FIFO")
+}
+
+pub fn rx_status(wrong: Option<Wrong>) -> Verdict {
+    let frame = |kind, length: usize| ethernet(STATION, kind, &counting(length));
+    let mut spoiled = frame(0x0800, 100);
+    spoiled[30] ^= 4;
+    let to = |group| ethernet(group, 0x0800, &counting(46));
+    let (error, kind) = (1 << 15, 1 << 5);
+    let cases = [
+        ("a frame with a type", frame(0x0800, 46), 64 << 16 | kind),
+        ("one with a length", frame(60, 60), 78 << 16),
+        ("a wrong length", frame(60, 61), 79 << 16 | 1 << 12),
+        ("a broadcast", to(EVERYONE), 64 << 16 | kind | 1 << 13),
+        ("a group", to(LOW_GROUP), 64 << 16 | kind | 1 << 10),
+        (
+            "a runt",
+            frame(0x0800, 20),
+            38 << 16 | error | 1 << 11 | kind,
+        ),
+        (
+            "over 1518 bytes",
+            frame(0x0800, 1501),
+            1519 << 16 | error | 1 << 7 | kind,
+        ),
+        ("a wrong check", spoiled, 118 << 16 | error | kind | 1 << 1),
+    ];
+    for (what, frame, wanted) in cases {
+        let mut chip = Chip::started(&[], wrong)?;
+        chip.set_mac(1, EVERYTHING | RUNTS | RXEN)?;
+        let found = status(&mut chip, &frame)?;
+        held(found == wanted, || {
+            format!("{what}: {found:#010x}, not {wanted:#010x}")
+        })?;
+    }
+    let mut chip = Chip::awake(&[], wrong)?;
+    chip.set_mac(1, 1 << 31 | RXEN)?;
+    let found = status(&mut chip, &frame(0x0800, 46))?;
+    held(found == 1 << 30 | 64 << 16 | kind, || {
+        format!("a frame that fails the filter under RXALL: {found:#010x}")
+    })
+}
+
+pub fn rx_errors(wrong: Option<Wrong>) -> Verdict {
+    let raised = interrupt::RXE;
+    let good = ethernet(STATION, 0x0800, &counting(46));
+    for port in [RX_DATA, RX_STATUS] {
+        let mut chip = Chip::started(&[], wrong)?;
+        chip.shows(INT_STS, raised, 0, "no underrun yet")?;
+        chip.read(port)?;
+        chip.shows(INT_STS, raised, raised, "the host underruns a FIFO")?;
+        let status = status(&mut chip, &good)?;
+        held(status == 64 << 16 | 1 << 5, || {
+            format!("the receiver goes on: {status:#010x}")
+        })?;
+    }
+    // 14 KB for the transmitter leave 32 words of status; the data is skipped.
+    let mut chip = Chip::awake(&vec![good; 33], wrong)?;
+    chip.write(HW_CFG, MBO | 14 << 16)?;
+    chip.set_mac(1, EVERYTHING | RXEN)?;
+    for _ in 0..32 {
+        chip.read(RX_FIFO_INF)?;
+        chip.write(RX_DP_CTL, 1 << 31)?;
+    }
+    chip.shows(INT_STS, raised, 0, "32 words fit")?;
+    chip.shows(INT_STS, raised, raised, "the status FIFO overruns")
+}
+
+pub fn resets(wrong: Option<Wrong>) -> Verdict {
+    let mut chip = Chip::started(&[], wrong)?;
+    chip.write(IRQ_CFG, 0x0100_0111)?;
+    chip.write(FIFO_INT, 0x1234_0056)?;
+    chip.set_phy(30, 0x00FE)?;
+    chip.read(RX_DATA)?;
+    chip.shows(INT_STS, interrupt::RXE, interrupt::RXE, "an error to clear")?;
+    chip.write(HW_CFG, SRST)?;
+    chip.shows(HW_CFG, SRST, 0, "a soft reset clears its bit")?;
+    chip.reads(IRQ_CFG, 0x11, "it keeps the bits marked NASR")?;
+    chip.reads(FIFO_INT, 0x4800_0000, "and no others")?;
+    chip.reads(INT_STS, 0, "RXE goes with it")?;
+    chip.mac_reads(1, 0x0004_0000, "the MAC is reset")?;
+    chip.phy_reads(30, u16::MAX, 0x00FE, "the PHY is not")?;
+    chip.write(PMT_CTRL, 1 << 10)?;
+    chip.reads(PMT_CTRL, 1, "PHY_RST clears itself, and the chip is ready")?;
+    chip.phy_reads(30, u16::MAX, 0, "it resets the PHY")?;
+    chip.set_phy(30, 0x00FE)?;
+    chip.set_phy(0, 1 << 15)?;
+    chip.phy_reads(0, 1 << 15, 0, "the PHY's own reset clears itself")?;
+    chip.phy_reads(30, u16::MAX, 0, "and resets it too")
+}
+
+pub fn reserved(wrong: Option<Wrong>) -> Verdict {
+    let mut chip = Chip::awake(&[], wrong)?;
+    // The board's choice: a reserved bit is ignored, noted, and reads zero.
+    let registers = [
+        (FIFO_INT, 0xFFFF_00FF),
+        (INT_EN, interrupt::ALL),
+        (GPT_CFG, TIMER_EN | 0xFFFF),
+        (AFC_CFG, 0x00FF_FFF0),
+    ];
+    for (count, (offset, fields)) in (1..).zip(registers) {
+        chip.write(offset, !0xF | (fields & 0xF))?;
+        chip.reads(offset, fields, "its reserved bits read zero")?;
+        let noted = chip.model.notes().undefined_bits;
+        held(noted == count, || {
+            format!("{count} such writes, {noted} are noted")
+        })?;
+    }
+    let before = chip.model.clone();
+    let places = [0x60, 0x94].into_iter().chain((0xB8..=0xFC).step_by(4));
+    for offset in places.clone() {
+        chip.write(offset, u32::MAX)?;
+        chip.reads(offset, 0, "a reserved location")?;
+    }
+    let noted = chip.model.notes().off_map;
+    held(noted == 2 * places.count() as u64, || {
+        format!("{noted} accesses to reserved locations are noted")
+    })?;
+    chip.model.notes = before.notes();
+    held(chip.model == before, || {
+        "an access to a reserved location changed the chip".to_owned()
+    })
+}
+
+pub fn width(wrong: Option<Wrong>) -> Verdict {
+    let mut chip = Chip::started(&[], wrong)?;
+    let before = chip.model.clone();
+    let refused = |chip: &mut Chip, offset, width, failure| {
+        let answers = (
+            chip.load(offset, width),
+            chip.store(offset, width, u64::MAX),
+        );
+        held(
+            answers == (Err(failure), Err(Refusal::Fault(failure))),
+            || format!("{width:?} at {offset:#04x} is answered: {answers:?}"),
+        )
+    };
+    // The board's choice: only a whole, aligned word reaches the chip.
+    for register in (0..0x100).step_by(4) {
+        for other in [AccessWidth::B, AccessWidth::H, AccessWidth::D] {
+            refused(&mut chip, register, other, Failure::AccessFault)?;
+        }
+        for within in 1..4 {
+            refused(
+                &mut chip,
+                register + within,
+                AccessWidth::W,
+                Failure::Misaligned,
+            )?;
+        }
+    }
+    held(chip.model == before, || {
+        "a refused access changed the chip".to_owned()
+    })
+}
+
+pub fn levels(wrong: Option<Wrong>) -> Verdict {
+    let mut chip = Chip::awake(&[], wrong)?;
+    // The board's choice: the bit follows the level for as long as the level holds.
+    chip.write(FIFO_INT, 0x4700_0000)?;
+    chip.reads(INT_STS, interrupt::TDFA, "4608 bytes are free, above 4544")?;
+    chip.write(INT_STS, interrupt::TDFA)?;
+    chip.reads(
+        INT_STS,
+        interrupt::TDFA,
+        "clearing it while the level holds",
+    )?;
+    chip.write(FIFO_INT, 0x4800_0000)?;
+    chip.reads(
+        INT_STS,
+        interrupt::TDFA,
+        "it is sticky once the level is gone",
+    )?;
+    chip.write(INT_STS, interrupt::TDFA)?;
+    chip.reads(INT_STS, 0, "and then it clears")
+}
+
+pub fn bad_packet(wrong: Option<Wrong>) -> Verdict {
+    let mut chip = Chip::started(&[], wrong)?;
+    // The board's choice: such a packet is dropped whole, and noted.
+    buffer(&mut chip, FIRST | LAST, 5 << 16 | 81, &counting(80))?;
+    chip.queue(6, &counting(80))?;
+    let good = frame::sent(counting(80), true, true);
+    chip.sends(
+        &[good],
+        "nothing leaves for a packet that contradicts itself",
+    )?;
+    chip.reads(TX_FIFO_INF, 1 << 16 | 4608, "nor is a status word queued")?;
+    chip.reads(TX_STATUS, 6 << 16, "the one there is the good packet's")?;
+    let noted = chip.model.notes().unsendable;
+    held(noted == 1, || format!("one is dropped, {noted} are noted"))
+}
+
+pub fn empty_reads(wrong: Option<Wrong>) -> Verdict {
+    let frame = ethernet(STATION, 0x0800, &counting(47));
+    let mut chip = Chip::started(&[], wrong)?;
+    // The board's choice: zero, but for the EEPROM's data line, which a strap holds high.
+    for port in [
+        RX_DATA,
+        RX_STATUS,
+        RX_STATUS_PEEK,
+        TX_STATUS,
+        TX_STATUS_PEEK,
+    ] {
+        chip.reads(port, 0, "an empty FIFO")?;
+    }
+    chip.write(E2P_CMD, BUSY)?;
+    chip.reads(E2P_DATA, 0xFF, "an EEPROM that is not there")?;
+    chip.set_mac(6, 2 << 11 | 1 << 6 | 1)?;
+    chip.mac_reads(7, 0, "a PHY that is not there")?;
+    chip.write(RX_CFG, 4 << 8)?;
+    chip.model.arriving.push_back(frame);
+    chip.read(RX_FIFO_INF)?;
+    chip.reads(RX_DATA, 0, "the bytes before a frame")?;
+    for _ in 0..16 {
+        chip.read(RX_DATA)?;
+    }
+    chip.shows(RX_DATA, 0xFFFF_FF00, 0, "the bytes after it")
+}
+
+pub fn strap_resets(wrong: Option<Wrong>) -> Verdict {
+    let mut chip = Chip::awake(&[], wrong)?;
+    // The board's choice: a 32-bit bus, and SPEED_SEL high.
+    chip.shows(HW_CFG, 1 << 2, 1 << 2, "D32/nD16 is strapped to 32 bits")?;
+    chip.phy_reads(0, 0b11 << 12, 0b11 << 12, "100 Mb/s, with negotiation")?;
+    chip.phy_reads(4, 0b1111 << 5, 0b1111 << 5, "every ability is advertised")?;
+    chip.phy_reads(31, 0b111 << 2, 0b110 << 2, "100BASE-TX, full duplex")
+}
+
+pub fn time_sources(wrong: Option<Wrong>) -> Verdict {
+    let mut chip = Chip::started(&[], wrong)?;
+    chip.write(GPT_CFG, TIMER_EN | 2)?;
+    chip.write(IRQ_CFG, 0x0100_0000)?;
+    chip.write(INT_EN, interrupt::SW)?;
+    // The board's choice: no counter moves, however often a guest looks.
+    for _ in 0..70 {
+        chip.reads(GPT_CNT, 2, "the timer stands still")?;
+        chip.reads(FREE_RUN, 0, "so does the free-running counter")?;
+        chip.shows(IRQ_CFG, 1 << 13, 0, "no deassertion interval is under way")?;
+    }
+    chip.reads(INT_STS, interrupt::SW, "and the timer never expires")
+}
+
+pub fn phy_link(wrong: Option<Wrong>) -> Verdict {
+    let mut chip = Chip::awake(&[], wrong)?;
+    // The board's declared scene: up from before the first access, and never down.
+    for why in ["at first", "again", "after a PHY reset"] {
+        chip.phy_reads(
+            1,
+            0b10_0100,
+            0b10_0100,
+            &format!("link up, negotiated, {why}"),
+        )?;
+        chip.phy_reads(17, 1 << 1, 1 << 1, "the line has energy")?;
+        chip.phy_reads(31, 0b111 << 2, 0b110 << 2, "100BASE-TX, full duplex")?;
+        chip.phy_reads(29, u16::MAX, 0, "nothing changed, so nothing interrupts")?;
+        if why == "again" {
+            chip.write(PMT_CTRL, 1 << 10)?;
+        }
+    }
+    Ok(())
+}
+
+pub fn gpio_pins(wrong: Option<Wrong>) -> Verdict {
+    let mut chip = Chip::awake(&[], wrong)?;
+    // The board's choice: no pin is wired, and each reads zero, even one the guest drives.
+    for directions in [0, 0b111 << 8] {
+        chip.write(GPIO_CFG, directions | 0b1_1111)?;
+        chip.reads(
+            GPIO_CFG,
+            directions | 0b1_1000,
+            "GPIO0 to GPIO2 read their tie-off",
+        )?;
+    }
+    Ok(())
+}

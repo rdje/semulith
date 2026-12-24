@@ -306,7 +306,7 @@ incompatible CPU/environment assumption remains**.
   (`.17`) and the release decision (`.18`).
 
 - ID: `P5-BOARD.17` — **the devices' declared checks are linked to tests**
-  Status: `active` (opened `2026-12-24` by `.7`'s first report; slice a done that day, `SEMULITH-P5-0033`; b, the network chip's 110, is next)
+  Status: `active` (opened `2026-12-24` by `.7`'s first report; slice a done that day, `SEMULITH-P5-0033`, and b, `SEMULITH-P5-0034`; c, the network chip's 8 partial requirements, is next)
   Goal: axis `B-DEVICES` closes. The two devices declare 148 checks (38 for the serial port, 110 for the network chip), a positive and a negative one for each
   obligation, and nothing says which test realizes which. The network chip also has 8 requirements at `partial`: power management, wake-up, flow control,
   loopback and the 16-bit bus are refused by name, not built.
@@ -317,6 +317,10 @@ incompatible CPU/environment assumption remains**.
   to refuse it. The 19 wrong ports are all different, and each is refused for the reason it was made (`reasons.txt`). Six obligations record a silence of the
   manual; there the examination holds the model to the board's decision, `D-BOARD-UART-SILENCES`. A second test holds the registry to the contract: every
   declared pair, in order, and no other.
+  Slice b (evidence target/p5-board-17/b): `crates/semulith-board/src/lan9118/checks.rs` realizes 94 of the network chip's 110 checks, two for each of the 47
+  obligations whose requirement is `implemented`, by the same method. `checks/chip.rs` makes the 47 wrong chips, `checks/host.rs` examines the registers and
+  FIFO ports, and `checks/network.rs` the MAC, the PHY and both frame paths. The places of the two hash-table addresses were computed apart from the model.
+  The registry test reads the dossier: when c moves a requirement from `partial` to `implemented`, its two checks become due and the test fails without them.
 
 - ID: `P5-BOARD.18` — **the release decision for the board**
   Status: `pending` (opened `2026-12-24` by `.7`; after `.17`)
@@ -644,7 +648,7 @@ incompatible CPU/environment assumption remains**.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.17` | `active` | slice b: the network chip's 110 declared checks are not linked to tests; then c, its 8 partial requirements. The serial port's 38 are (a) |
+| 1 | `P5-BOARD.17` | `active` | slice c: the network chip's 8 partial requirements and their 16 checks, each built or put outside this board's scope by a decision |
 | 2 | `P5-BOARD.18` | `pending` | the board's release decision, once every other axis is green |
 | 3 | `P5-BOARD.15` | `proposed` | archogen's machine: a timer, a 16550 serial port and a test device; the processor contract must admit the timer first |
 
@@ -1091,6 +1095,14 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.17` slice b (`2026-12-24`, `SEMULITH-P5-0034`):
+
+- [x] **ROOT CAUSE (the issue)** — the `BOARD` report read `0 of 110 declared checks realized, no registry named` for `eth0`; `grep -c 'CHK-NIC' crates/semulith-board/src/lan9118/tests.rs` = 0.
+- [x] **FIX** — `lan9118/checks.rs` with `checks/chip.rs`, `checks/host.rs` and `checks/network.rs`; its `registry` row in `profiles/netboard-lab-v0/board-gate.sexp`.
+- [x] **ADDRESSED (verified)** — the report reads `94 of 110 declared checks realized`; `grep -c 'NEG' target/p5-board-17/b/reasons.txt` = 47, one reason for each wrong chip.
+- [x] **NO REGRESSION** — `cargo test -p semulith-board`: `test result: ok. 79 passed; 0 failed`; the model gained one test-only query, `grep -c 'expects_a_buffer' crates/semulith-board/src/lan9118/transmit.rs` = 1.
+- [x] **LOCKSTEP** — the network chip's dossier and book, the board's book, the P5 chapter, the claim scope, live documents.
+
 `P5-BOARD.17` slice a (`2026-12-24`, `SEMULITH-P5-0033`):
 
 - [x] **ROOT CAUSE (the issue)** — `grep -c 'CHK-UART' crates/semulith-board/src/uart/tests.rs` printed 0, and the `BOARD` report read `0 of 38 declared checks realized, no registry named`.
@@ -1160,6 +1172,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.17` slice b done (`SEMULITH-P5-0034`) — 94 of the network chip's 110 declared checks run; the other 16 belong to its 8 partial requirements.
 - `2026-12-24`: `.17` slice a done (`SEMULITH-P5-0033`) — the serial port's 38 declared checks run, each negative one on a port that breaks its obligation.
 - `2026-12-24`: `.7` done (`SEMULITH-P5-0032`) — the `BOARD` report, `incomplete` with three of five axes green; `.17` and `.18` opened.
 - `2026-12-24`: `.16` done (`SEMULITH-P5-0031`) — any program runs on the board from the command line; ideas of the director recorded: boards and processors of our own, and linters that hold their rules.

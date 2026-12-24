@@ -825,6 +825,8 @@ fn check(offset: u64, width: AccessWidth) -> Result<(), Failure> {
 }
 
 #[cfg(test)]
+mod checks;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 pub(crate) use tests::ethernet as test_frame;

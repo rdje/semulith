@@ -13,8 +13,8 @@ const RX_REPLAY: &str =
 /// `MAC_CR` with both directions on, in full duplex, filtering by address.
 const ON: u32 = 1 << 20 | TXEN | RXEN;
 /// The station address the tests program.
-const STATION: [u8; 6] = [0x02, 0x00, 0x5E, 0x10, 0x20, 0x30];
-const EVERYONE: [u8; 6] = [0xFF; 6];
+pub(super) const STATION: [u8; 6] = [0x02, 0x00, 0x5E, 0x10, 0x20, 0x30];
+pub(super) const EVERYONE: [u8; 6] = [0xFF; 6];
 /// Command A: a packet's first and last buffer.
 const FIRST: u32 = 1 << 13;
 const LAST: u32 = 1 << 12;
@@ -149,7 +149,7 @@ fn words(chip: &mut Lan9118, bytes: &[u8]) {
 }
 
 /// Counting bytes, so that a lost or moved one shows.
-fn counting(length: usize) -> Vec<u8> {
+pub(super) fn counting(length: usize) -> Vec<u8> {
     (0..length).map(|n| (n % 251) as u8).collect()
 }
 
