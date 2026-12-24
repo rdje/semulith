@@ -55,7 +55,9 @@ commit; the canonical inputs are `board.sexp` (the definition, with the `satisfi
    `D-BOARD-NIC-PIN-TIEOFFS` → `OB-NIC-GPIO-PINS`,
    `D-BOARD-ACCESS-POLICY` → `OB-UART-WIDTH`, and `D-BOARD-UART-SILENCES` →
    `OB-UART-RESERVED`, `OB-UART-RESET-X`, `OB-UART-FIFO-RESET`, `OB-UART-OFFMAP` and
-   `OB-UART-WM-MODE`.
+   `OB-UART-WM-MODE`. In the same way, `D-BOARD-ACCESS-POLICY` → `OB-NIC-WIDTH`, and
+   `D-BOARD-NIC-SILENCES` → `OB-NIC-RESERVED`, `OB-NIC-LEVELS`, `OB-NIC-BAD-PACKET` and
+   `OB-NIC-EMPTY-READS`.
 
 ## Per assumption: what satisfies it on this board
 
@@ -85,8 +87,9 @@ priorities** (no device or controller raises an interrupt).
 
 ## The composition dispositions
 
-The device dossiers defer ten points to the composing board: four values of the NIC's, and
-since 2026-12-23 the six points on which the UART's manual is silent (each obligation is
+The device dossiers defer fifteen points to the composing board: four values of the NIC's, and
+since 2026-12-23 the six points on which the UART's manual is silent and five on which the NIC's
+datasheet is (each obligation is
 marked `composition_disposition "required"`; each answer is a `board.sexp` decision, mirrored
 into `hardware.sexp` so the model route consumes it as data):
 
@@ -95,6 +98,12 @@ into `hardware.sexp` so the model route consumes it as data):
   writes. The model counts the accesses that relied on the last two, because a guest cannot
   see that it did. Another width is refused (`D-BOARD-ACCESS-POLICY`). Beside it,
   `D-BOARD-UART-WIRE` says when characters move: one each way after each polling read.
+- **`D-BOARD-NIC-SILENCES`** — a level interrupt returns while its condition holds; a packet whose
+  commands contradict it is dropped without a status word; a read with no data behind it returns
+  zero, except that an EEPROM read returns ones; reserved locations and bits read zero and ignore
+  writes. Another width is refused (`D-BOARD-ACCESS-POLICY`). Beside it, `D-BOARD-NIC-WIRE` says
+  when frames move: a direction moves by one frame when the guest asks about it. A frame that
+  finds no room is dropped and counted, as on the hardware.
 
 - **`D-BOARD-NIC-STRAPS`** — the configuration straps: **D32/nD16 tied HIGH** (32-bit
   host bus mode — the datasheet's native mode, "no special requirements", §3.6 — and the
@@ -153,13 +162,13 @@ and the guest smoke — were re-run with this verdict and are green; they exerci
 that RAM half. Since 2026-12-23 there is one, `Netboard` in `crates/semulith-board`: all 204
 laboratory guests that inject no fault run on it, step for step as in the laboratory, and its
 RAM answers every request as the laboratory's memory does at both edges. The serial half is
-tested against the access policy; the NIC's waits for its model.
+tested against the access policy, and since the same day so is the NIC's.
 
 ## What this verdict does not claim
 
 - Not a boot claim, and no Linux anything (`P6-LINUX`).
-- Not that the whole board runs: the NIC has no model, and an access it would answer stops the
-  run by name.
+- Not that every function of the NIC runs: its model lacks loopback, power saving, wake-up and flow
+  control, and a store that asks for one stops the run by name.
 - Not that the board is accepted with its processor: it stays EXPERIMENTAL until gate `BOARD`
   runs.
 - Not that a guest can say it finished: every trap goes to the guest's own handler and a run

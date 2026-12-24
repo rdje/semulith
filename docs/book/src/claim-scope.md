@@ -82,10 +82,10 @@ The rest of the project's claims are smaller and named as such:
 | Not claimed | Why it matters |
 | --- | --- |
 | A conformance result | Nothing here is certified by RISC-V International, and "supports RV64GC" appears nowhere. `CPU-SYSTEM` is this project's own gate, run on its own evidence. |
-| Anything past the declared limits | The report lists them: one hart; no board, boot, multicore or weak-memory exploration; one reference; `wfi`'s stall and injected suboperation faults uncredited; the ABI as the pinned compiler builds it; device regions checked on fixtures, and on the serial region of the board that declares two; no interrupt source; and one hosted run as the native x86-64 leg. |
+| Anything past the declared limits | The report lists them: one hart; no board, boot, multicore or weak-memory exploration; one reference; `wfi`'s stall and injected suboperation faults uncredited; the ABI as the pinned compiler builds it; device regions checked on fixtures, and on both regions of the board that declares two; no interrupt source; and one hosted run as the native x86-64 leg. |
 | Every applicable arch-test suite, for versions 0 and 1 | Their records hold seven suites. The other files that apply at the pin, 13 of them for instructions the profile decodes and 55 privileged, had not run. Version 2's record holds all 391 that apply. |
 | Reference *independence* | Every case is matched against one pinned sail-riscv build whose ancestry is unexamined. The arch-test suites and workloads carry Sail-derived expectations, with spike as the control pair: one semantics answering twice, never a second opinion (`EVD-04`). |
-| A board, a boot or Linux | `netboard-lab-v0` composes the accepted version 2 and stays experimental: its own gate, `BOARD`, has not run. The laboratory's guests and two small serial programs run on it; its network chip has no model. Linux is P6. |
+| A board, a boot or Linux | `netboard-lab-v0` composes the accepted version 2 and stays experimental: its own gate, `BOARD`, has not run. The laboratory's guests, two small serial programs and one that echoes network frames run on it; its network chip lacks loopback, power saving, wake-up and flow control. Linux is P6. |
 | Acceptance of any other unit | `rv64i-lab-v0` and `dsp56300-lab-v0` stay experimental. |
 | Published evidence beyond this repository | The decision is a local commit until the director approves a push. |
 | The name | *Semulith* is proposed. No crate, repository, domain, or trademark has been reserved or cleared. |

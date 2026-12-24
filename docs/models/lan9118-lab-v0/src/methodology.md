@@ -23,7 +23,9 @@ internally contradicted — so the dossier pins only the cleanly stated 22 ms PO
 **3. Record the contract as requirements — including the silences and the deferrals.**
 52 records: 46 defined statements, the reserved/unspecified silences, and the
 implementation-defined deferrals (the straps, the time sources, the link scene, the pin
-tie-offs) whose owners are named, not guessed.
+tie-offs) whose owners are named, not guessed. Writing the model in December 2026 found three
+more silences, so there are 55 today: a first reading asks what the text says, and a model asks
+what happens next.
 
 **4. Mirror mechanically.** The 52 obligations and 52 decisions were **generated** from
 requirements.sexp — the verbatim mirror discipline (one fact, three surfaces, one

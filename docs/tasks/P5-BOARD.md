@@ -208,7 +208,7 @@ incompatible CPU/environment assumption remains**.
   source discipline already has its knowledge cards).
 
 - ID: `P5-BOARD.5` — **firmware probes**
-  Status: `active` (slices a and b done `2026-12-23`, `SEMULITH-P5-0027` and `0028`)
+  Status: `active` (slices a, b and c done, `SEMULITH-P5-0027` to `0029`)
   Goal: small firmware that finds and interacts with the devices it expects (catalog `C19`).
   Acceptance: a probe failure is classified as a CPU, contract, device or composition issue with an explicit owner — never as an unattributed emulator bug.
   Slices (`2026-12-23`): **a** the crate `semulith-board` and the UART's model; **b** the machine: memory, the two device regions from the
@@ -230,6 +230,13 @@ incompatible CPU/environment assumption remains**.
   Found for slice c (`2026-12-23`): step 11 of `profiles/lan9118-lab-v0/expectations/reset.expected.sexp` tells its reader to read a MAC register with
   the command `0x80000001 | index`. DS00002266B §5.3.20 makes bit 30 (R/nW) the read bit, so that is a write to `index | 1`; a read is
   `0xC0000000 | index`. The pinned values come from Table 5-6 and stand. Slice c corrects the step before a model follows it.
+  Slice c (`2026-12-23`, `SEMULITH-P5-0029`; evidence target/p5-board-5/c): the LAN9118 with its four FIFOs, 24 direct registers, 12 MAC registers and
+  13 PHY registers. Writing it found three silences the dossier had not recorded (`REQ-D-NIC-LEVELS`, `-BAD-PACKET`, `-EMPTY-READS`); with
+  `-RESERVED` and `-WIDTH` they are now deferred to the board, which answers all five. `D-BOARD-NIC-WIRE` is the serial port's rule for frames, with two
+  differences. A recorded frame does not wait for room, because the datasheet has the chip drop and count it. And each direction moves only when the
+  guest asks about that direction: with the serial port's rule, a careful driver in the tests lost 6 of 27 frames to its own transmit polls. An EEPROM command never times out here,
+  since the strap that selects the 32-bit bus also holds the EEPROM's data line high (§5.3.23, the note to bit 9). Eight records are `partial`: a store
+  that asks for a missing function stops the run by name. Rejected: storing such a bit and going on, which would look like the chip.
 
 - ID: `P5-BOARD.6` — **platform capability manifest**
   Status: `done` (`2026-10-02`, `SEMULITH-P5-0019`)
@@ -596,7 +603,7 @@ incompatible CPU/environment assumption remains**.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.5` | `active` | firmware probes. a done: the serial port has a model. b done: the board runs programs, and 204 laboratory guests agree on it step by step. c next: the network chip's model, brief first |
+| 1 | `P5-BOARD.5` | `active` | firmware probes. a done: the serial port has a model. b done: the board runs programs, and 204 laboratory guests agree on it step by step. c done: the network chip answers. d next: the probe programs, each with one planted fault |
 
 ## Decisions
 
@@ -1017,6 +1024,20 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.5` slice c (`2026-12-23`, `SEMULITH-P5-0029`):
+
+- [x] **REPRODUCE / ISSUE** — `git grep -il lan9118 -- crates` printed only the board's own refusal: an access the chip would answer ended the run. With the five
+  obligations marked and the board unchanged, `board_verdict.py` REJECTS it with five `UNANSWERED COMPOSITION OBLIGATION` findings (`reject.txt`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `P5-BOARD.10` delivered `profiles/lan9118-lab-v0/` as a contract with the model left to this leaf; `grep -c '(implementation_status planned)'`
+  on its requirements printed 52, and its reset document gave a command DS00002266B §5.3.20 defines as a write.
+- [x] **FIX** — `crates/semulith-board/src/lan9118.rs` with `frame.rs`, `phy.rs`, `receive.rs` and `transmit.rs`; three records and the marker on five obligations;
+  `D-BOARD-NIC-SILENCES`, `D-BOARD-NIC-WIRE` and one `answers` edge on `D-BOARD-ACCESS-POLICY`; the corrected stimulus.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 68 passed; 0 failed`, the expected values read from the three documents; 148 of 148
+  planted defects caught (`mutations.log`); `BOARD-VERDICT: ok (1 board(s)`, fifteen dispositions answered.
+- [x] **NO REGRESSION** — `BOARD-VERDICT --self-test: 9 pass / 0 fail`, `BOARD-GEN --self-test: 17 pass / 0 fail`, `PLATFORM-GEN --self-test: 24 pass / 0 fail`;
+  `crates/semulith-core` is untouched, so `rv64gc-lab-v0` still reads `passed`.
+- [x] **LOCKSTEP** — both dossiers, COMPOSITION-VERDICT.md, the two units' books, the book's P5 chapter and claim scope, the materials census, live documents.
+
 `P5-BOARD.5` slice b (`2026-12-23`, `SEMULITH-P5-0028`):
 
 - [x] **REPRODUCE / ISSUE** — `git grep -l 'impl Environment for' -- crates` printed only the laboratory's fixtures: no board could answer a hart, and
@@ -1148,6 +1169,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-23`: `.5` slice c done (`SEMULITH-P5-0029`) — the network chip's model; a program on the board sends back every frame it receives.
 - `2026-12-23`: `.5` slice b done (`SEMULITH-P5-0028`) — the board runs programs: its memory, its generated map and its serial port behind the processor.
 - `2026-12-23`: `.5` slice a done (`SEMULITH-P5-0027`) — the serial port's model, in the new crate `semulith-board`; the board answers the UART manual's six silences by name.
 - `2026-12-23`: `.13` closed (`SEMULITH-P4-0450`) — `rv64gc-lab-v0` version 2 is accepted; `.5`, the firmware probes, is next.

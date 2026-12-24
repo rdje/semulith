@@ -237,6 +237,17 @@
     (answers "OB-UART-WM-MODE"))
 
   (decision
+    (id "D-BOARD-NIC-SILENCES")
+    (authority laboratory)
+    (statement "This self-test board's answers to the five points on which the NIC's datasheet is silent. profiles/netboard-lab-v0/board.sexp owns the real ones.")
+    (source "P5-BOARD.5")
+    (answers "OB-NIC-RESERVED")
+    (answers "OB-NIC-LEVELS")
+    (answers "OB-NIC-BAD-PACKET")
+    (answers "OB-NIC-EMPTY-READS")
+    (answers "OB-NIC-WIDTH"))
+
+  (decision
     (id "D-BOARD-NIC-STRAPS")
     (authority laboratory)
     (statement "The LAN9118's configuration straps: D32/nD16 is tied HIGH — 32-bit host bus mode, the datasheet's native mode with no special requirements (DS00002266B §3.6) and the 64-bit host's natural width; EEDIO has no internal pull (Table 2-4), so the tie is an explicit board choice — and SPEED_SEL is left unwired, so its internal pull-up (Table 2-3: I (PU)) latches 1 (Table 2-2: 100 Mbps with auto-negotiation enabled). Consequences: HW_CFG reads 0x00050004 at reset; PHY register 0 bits 13/12 (Speed Select, Auto-Negotiation Enable) read 1/1; PHY register 4 (the technology advertisement) reads 0x01E1; PHY register 31's HCDSPEED default is 100BASE-TX half-duplex (010b) before negotiation completes.")

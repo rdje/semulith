@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P5-0029 (leaf P5-BOARD.5 slice c) — the board's network chip has a model
+
+The network board now answers everywhere. A program can configure the network chip, send frames and receive recorded ones; the test program sends back every frame it gets. The chip drops a frame when its memory is full, so a careless driver loses frames here as it can on real hardware. Writing the model showed three points on which the manufacturer's datasheet says nothing, and the board now answers each by name. Loopback, power saving, wake-up and flow control are not built: a program that asks for one is stopped and told so.
+
 ## SEMULITH-P5-0028 (leaf P5-BOARD.5 slice b) — the board runs its first programs
 
 The network board is now a machine: the processor, 2 GiB of memory and the serial port, joined by an address map generated from the board's definition. One test program prints a line on the console and another echoes what it receives. The 204 laboratory programs that inject no fault run on the board too, and every step matches the laboratory. The network chip has no model yet, so a program that reaches it is stopped and told so.

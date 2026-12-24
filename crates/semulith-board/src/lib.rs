@@ -7,10 +7,14 @@
 //! What a datasheet leaves open is the board's decision, recorded in its `board.sexp`. A model
 //! never settles such a point silently: the rule is named where it is applied.
 //!
-//! [`uart`] is the first device, the serial console of `netboard-lab-v0`, and [`netboard`] is
-//! that board: its memory, its address map and its devices, as the processor sees them.
+//! [`uart`] is the serial console of `netboard-lab-v0` and [`lan9118`] its network chip.
+//! [`netboard`] is that board: its memory, its address map and its devices, as the processor
+//! sees them.
 #![forbid(unsafe_code)]
 
+#[cfg(test)]
+mod expectations;
+pub mod lan9118;
 pub mod netboard;
 mod ram;
 pub mod uart;

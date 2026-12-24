@@ -10,8 +10,8 @@ and the **LAN9118 wired NIC**. Specified by `P5-BOARD.1` from the design brief r
 > **Claim scope.** The board is EXPERIMENTAL. Its processor is accepted, but its own gate,
 > `BOARD`, has not run, and the composition can never outrank its processor. The composition verdict has run — **ACCEPTED**, re-decided on every
 > commit by the BOARD-VERDICT doctrine ([`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md))
-> — and it runs: `crates/semulith-board` composes the processor, RAM and the serial
-> port. The network chip has no model yet, and no firmware probe has run.
+> — and it runs: `crates/semulith-board` composes the processor, RAM, the serial
+> port and the network chip. No firmware probe has run.
 
 ## The canonical definition
 

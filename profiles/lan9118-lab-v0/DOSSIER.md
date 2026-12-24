@@ -11,9 +11,10 @@ needed; the by-declaration generalization
 
 > **Claim scope.** The unit is EXPERIMENTAL: the board that composes it is, although that
 > board's processor is accepted. This dossier is
-> the device's **contract** — no device model exists yet, and nothing here is a probe
-> result. Expected results are datasheet-derived predictions, recorded before any
-> implementation exists (EVD-05's shape at the device layer).
+> the device's **contract**; its model is `crates/semulith-board/src/lan9118.rs`, which no
+> firmware probe has reached yet (`P5-BOARD.5`), so nothing here is a probe result. Expected
+> results are datasheet-derived predictions, recorded before the implementation existed
+> (EVD-05's shape at the device layer).
 
 ## The source
 
@@ -69,12 +70,17 @@ requirement/obligation pair in [`requirements.sexp`](requirements.sexp) and
 ## What the datasheet does NOT say
 
 The measured silences and deferrals, recorded as requirements of non-commitment rather
-than papered over:
+than papered over. Where a model has to do something all the same, the record is deferred to
+the composing board, which must answer it with exactly one decision (BOARD-VERDICT). Writing the
+model found three silences the first reading had missed (`P5-BOARD.5` c, 2026-12-23):
 
 | Silence / deferral | Locator | Disposition |
 | --- | --- | --- |
-| Reserved bit read values "not supported"; RESERVED locations return "a random value", must not be written | §5.1 | `REQ-D-NIC-RESERVED` — a model never pins a reserved read value |
-| Access widths other than 32/16-bit have no stated effect | §1.10, §3.6 | `REQ-D-NIC-WIDTH` — the board makes them a board-reported contract violation (`D-BOARD-ACCESS-POLICY`) |
+| Reserved bit read values "not supported"; RESERVED locations return "a random value", must not be written | §5.1 | `REQ-D-NIC-RESERVED` — no value is pinned; the board's NIC reads zero, ignores the write and counts it for the harness (`D-BOARD-NIC-SILENCES`) |
+| Whether a FIFO level interrupt returns while its condition still holds | §5.3.3, §5.3.6 | `REQ-D-NIC-LEVELS` — **answered** by `D-BOARD-NIC-SILENCES`: it does |
+| What is sent, and what status is queued, for a packet whose commands contradict it | §3.12.3.1, §3.12.7 | `REQ-D-NIC-BAD-PACKET` — **answered** by `D-BOARD-NIC-SILENCES`: nothing, and none |
+| The value of a read with no data behind it | §3.13, §5.2, §5.3.23 | `REQ-D-NIC-EMPTY-READS` — **answered** by `D-BOARD-NIC-SILENCES`: zero, but ones for an EEPROM read |
+| Access widths other than 32/16-bit have no stated effect | §1.10, §3.6 | `REQ-D-NIC-WIDTH` — the board answers: an access fault (`D-BOARD-ACCESS-POLICY`) |
 | Strap-determined resets: HW_CFG bit 2 (D32/nD16), PHY 0.13/0.12, PHY 4.8/7/6/5, PHY 31.4:2 | Notes 5-1/5-3/5-4, Table 2-2 | `REQ-D-NIC-STRAP-RESETS` — the strap values are the board's composition choice; **answered** by `D-BOARD-NIC-STRAPS` (the `.4` verdict): D32 tied high, SPEED_SEL at its internal pull-up |
 | PHY ID2 model/revision nibbles | §5.5.4 (blank default column) | `REQ-D-NIC-PHY-ID` — only bits [15:10] = `C0D1h` pin |
 | ADDRH/ADDRL "undefined until loaded from the EEPROM" vs Table 5-6's listed defaults | §5.4.2/§5.4.3, Table 5-6 | `REQ-D-NIC-MAC-ADDR` — both statements recorded, nothing pinned at reset; no EEPROM on this board, the host programs the address |
@@ -130,10 +136,16 @@ EEPROM is wired — the auto-load's absent path (§3.9.1) is this board's define
 | Document | Status |
 | --- | --- |
 | `sources.sexp` | **present** — the DS00002266B pin, schema-validated |
-| `requirements.sexp` | **present** — 52 records: 46 defined + 1 reserved + 1 unspecified + 4 implementation-defined (the strap and composition deferrals) |
-| `contract-obligations.sexp` | **present** — 52 obligations, contract `lan9118-v0` v0, `device-guarantee` direction |
+| `requirements.sexp` | **present** — 55 records: 46 defined + 1 reserved + 4 unspecified + 4 implementation-defined (the strap and composition deferrals) |
+| `contract-obligations.sexp` | **present** — 55 obligations, contract `lan9118-v0` v0, `device-guarantee` direction |
 | `state.sexp` | **present** — 49 registers + 4 FIFO families + the earned census |
-| `profile.sexp` | **present** — 52 decision mirrors; scope = the 28-member direct host-bus surface |
+| `profile.sexp` | **present** — 55 decision mirrors; scope = the 28-member direct host-bus surface |
 | expected results (register-read expectations) | **present** — 3 documents: cold-reset reads, TX free-space accounting, the RX replay path — all datasheet-derived, pre-implementation |
 | unit registration (`materials/units.sexp`), the per-unit book | **deferred, owned** — registration day is `P5-BOARD.11` (all three units together) |
-| device model (Rust), firmware probes | **absent, owned** — the model route follows the dossier; probes are `P5-BOARD.5` |
+| device model (Rust) | **present** — `crates/semulith-board/src/lan9118.rs` (`P5-BOARD.5` c), held to the three expectation documents above; eight records are `partial` (see below) |
+| firmware probes | **absent, owned** — `P5-BOARD.5` d |
+
+The eight `partial` records name what the model lacks: loopback in the MAC and the PHY, the PHY's
+power-down and collision test, the D1 and D2 power states, wake-up frames, and pause frames with
+back pressure. A store that asks for one of them stops the run by name. It is never quietly
+ignored. The 16-bit bus mode is the eighth: the board's straps rule it out.

@@ -58,7 +58,7 @@ The dossier's own documents, with their record counts derived from the tracked f
 
 The unit's declaration: the 28-member scope census (the whole direct host-bus surface —
 4 FIFO port groups + 24 named CSRs, the RESERVED slots deliberately excluded as
-absences), the 52 decision mirrors, the `device-model` vehicle declaration.
+absences), the 55 decision mirrors, the `device-model` vehicle declaration.
 
 **Does not supply:** the indexed spaces as scope members — the 12 MAC CSRs and 13 PHY
 registers are MMIO-reachable state carried in `state.sexp`, reached through the
@@ -79,7 +79,7 @@ and the time-source registers carry the composition's frozen disposition
 
 ### `requirements.sexp`
 
-The 52 predeclared requirement records: 46 datasheet-defined statements plus the
+The 55 requirement records, 52 of them predeclared: 46 datasheet-defined statements plus the
 reserved/unspecified/implementation-defined silences and deferrals, each with its
 datasheet locator.
 
@@ -89,7 +89,7 @@ records promise what the model must NOT invent.
 
 ### `contract-obligations.sexp`
 
-The device contract `lan9118-v0` v0: 52 obligations in the `device-guarantee` direction —
+The device contract `lan9118-v0` v0: 55 obligations in the `device-guarantee` direction —
 what a composing board may rely on, and (for the silences) what it may not. The three
 composition dispositions (`OB-NIC-TIME-SOURCES`, `OB-NIC-PHY-LINK`, `OB-NIC-GPIO-PINS`)
 carry `laboratory` authority — the one place the contract speaks for the board's
@@ -103,8 +103,8 @@ and P5-BOARD.4's composition verdict consume these ids.
 The EVD-05 register-read corpus: three documents (cold-reset reads; the exact TX
 free-space accounting with TX_ON = 0 — §3.12.5's rules make TDFREE arithmetic pinable
 without a wire; the recorded-trace RX path with pop/PEEK and the underrun → RXE →
-soft-reset discipline), derived from the datasheet **before any model exists**.
+soft-reset discipline), derived from the datasheet **before any model existed**.
 
-**Does not supply:** probe results — nothing here ran against an implementation; and
+**Does not supply:** probe results — the model is held to these values, and no firmware is; and
 where the datasheet defers (the strap bit, the blank ID2 nibbles, the undefined MAC
 address), the documents deliberately pin nothing.

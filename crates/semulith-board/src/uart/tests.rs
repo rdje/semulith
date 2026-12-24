@@ -3,6 +3,7 @@
 //! The values come from the expectation files themselves, which were derived from the manual on
 //! 2026-10-02, before this model existed. Only the stimulus, prose there, is written here.
 use super::*;
+use crate::expectations::{pins, steps, Pinned};
 
 const RESET: &str =
     include_str!("../../../../profiles/sifive-uart-lab-v0/expectations/reset.expected.sexp");
@@ -10,50 +11,6 @@ const TX_FIFO: &str =
     include_str!("../../../../profiles/sifive-uart-lab-v0/expectations/tx-fifo.expected.sexp");
 const RX_WATERMARK: &str =
     include_str!("../../../../profiles/sifive-uart-lab-v0/expectations/rx-watermark.expected.sexp");
-
-/// One step of an expectation file: its register, and the bits it pins with their values.
-/// `None` is a step that pins nothing, on purpose.
-type Pinned<'a> = Option<(&'a str, u32, u32)>;
-
-/// The quoted text after `key` in `text`.
-fn quoted<'a>(text: &'a str, key: &str) -> Option<&'a str> {
-    text.split_once(key)?.1.split('"').next()
-}
-
-/// The mask and bits a value pins: a whole word (`0x...`), or a list of `bitN=V`.
-fn pins(value: &str) -> (u32, u32) {
-    if let Some(hex) = value.strip_prefix("0x") {
-        return (u32::MAX, u32::from_str_radix(hex, 16).unwrap());
-    }
-    let (mut mask, mut bits) = (0, 0);
-    for (bit, value) in value
-        .split("; ")
-        .filter_map(|part| part.strip_prefix("bit")?.split_once('='))
-    {
-        let bit: u32 = bit.parse().unwrap();
-        mask |= 1 << bit;
-        bits |= value.parse::<u32>().unwrap() << bit;
-    }
-    assert_ne!(mask, 0, "a named register with no pinned bit: {value}");
-    (mask, bits)
-}
-
-/// Every step of `file`, in order.
-fn steps(file: &str) -> Vec<Pinned<'_>> {
-    let mut steps = Vec::new();
-    for text in file.split("(step (n ").skip(1) {
-        let number = steps.len() + 1;
-        assert!(
-            text.starts_with(&format!("{number})")),
-            "steps count from 1"
-        );
-        steps.push(quoted(text, "(reg \"").map(|register| {
-            let (mask, bits) = pins(quoted(text, "(value \"").unwrap());
-            (register, mask, bits)
-        }));
-    }
-    steps
-}
 
 /// The offset of a register the expectation files name.
 fn offset(register: &str) -> u64 {
@@ -78,8 +35,11 @@ fn write(uart: &mut Uart, offset: u64, word: u32) {
 }
 
 /// Read the register a step names and hold it to the bits the step pins.
-fn observe(uart: &mut Uart, number: usize, pinned: Pinned<'_>) {
-    let (register, mask, bits) = pinned.expect("this step pins a value");
+fn observe(uart: &mut Uart, number: usize, pinned: &[Pinned<'_>]) {
+    let [(register, value)] = pinned else {
+        panic!("step {number} pins one value");
+    };
+    let (mask, bits) = pins(value);
     let value = read(uart, offset(register));
     assert_eq!(
         value & mask,
@@ -93,9 +53,9 @@ fn the_stated_reset_values() {
     let steps = steps(RESET);
     assert_eq!(steps.len(), 5);
     for (index, step) in steps[..4].iter().enumerate() {
-        observe(&mut Uart::new(&[]), index + 1, *step);
+        observe(&mut Uart::new(&[]), index + 1, step);
     }
-    assert_eq!(steps[4], None, "the X-marked flags stay unpinned");
+    assert!(steps[4].is_empty(), "the X-marked flags stay unpinned");
 }
 
 #[test]
@@ -104,15 +64,15 @@ fn the_transmit_fifo_fills_and_ignores_the_ninth_character() {
     assert_eq!(steps.len(), 4);
     let mut uart = Uart::new(&[]);
     write(&mut uart, TXDATA, 0x41);
-    observe(&mut uart, 1, steps[0]);
+    observe(&mut uart, 1, &steps[0]);
     for character in 0x42..=0x47 {
         write(&mut uart, TXDATA, character);
-        observe(&mut uart, 2, steps[1]);
+        observe(&mut uart, 2, &steps[1]);
     }
     write(&mut uart, TXDATA, 0x48);
-    observe(&mut uart, 3, steps[2]);
+    observe(&mut uart, 3, &steps[2]);
     write(&mut uart, TXDATA, 0x49);
-    observe(&mut uart, 4, steps[3]);
+    observe(&mut uart, 4, &steps[3]);
     assert_eq!(uart.notes().lost_characters, 1);
     write(&mut uart, TXCTRL, 1);
     assert_eq!(
@@ -132,14 +92,17 @@ fn received_characters_come_out_in_order_and_the_watermarks_follow() {
         read(&mut uart, IP);
     }
     for number in 1..=5 {
-        observe(&mut uart, number, steps[number - 1]);
+        observe(&mut uart, number, &steps[number - 1]);
     }
-    assert_eq!(steps[5], None, "the drained FIFO's watermark is unpinned");
+    assert!(
+        steps[5].is_empty(),
+        "the drained FIFO's watermark is unpinned"
+    );
     write(&mut uart, TXCTRL, 0x0001_0000);
-    observe(&mut uart, 7, steps[6]);
+    observe(&mut uart, 7, &steps[6]);
     write(&mut uart, TXDATA, 0x41);
-    assert_eq!(
-        steps[7], None,
+    assert!(
+        steps[7].is_empty(),
         "occupancy equal to the threshold is unpinned"
     );
 }

@@ -173,7 +173,7 @@
   (decision
     (id "D-BOARD-STATUS")
     (authority laboratory)
-    (statement "The board is EXPERIMENTAL: its processor, rv64gc-lab-v0 version 2, is accepted, but the board's own gate has not run, and its network chip has no model yet. The composition can never outrank its processor.")
+    (statement "The board is EXPERIMENTAL: its processor, rv64gc-lab-v0 version 2, is accepted, but the board's own gate has not run, and no firmware probe has either. The composition can never outrank its processor.")
     (source "P5-BOARD tree, Blockers (2026-10-02); ROADMAP.md §P5"))
 
   (decision
@@ -194,6 +194,7 @@
     (statement "The board declares two device regions, uart0 and eth0, and each answers a load or store of exactly the widths its datasheet defines (declared per device in access-widths), naturally aligned and wholly inside the region. Every other request that touches a region is refused with an access fault and no side effect: another width, an access that leaves the region, an atomic read, SC's permission check, an instruction fetch and a page-table walk. RAM is little-endian main memory and answers them all. A misaligned load or store never reaches a device: the CPU raises its address-misaligned exception first (OB-GC-FAULT-PRIORITY-V2).")
     (source "FU540-C000 v1p5 §13.3; DS00002266B §1.10; profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-DATA-ACCESS-V4)")
     (answers "OB-UART-WIDTH")
+    (answers "OB-NIC-WIDTH")
     (satisfies "OB-GC-ENV-DATA-ACCESS-V4"))
 
   (decision
@@ -257,6 +258,22 @@
     (authority laboratory)
     (statement "Characters move when the guest polls. Nothing in the contract relates the serial clock to the hart's steps, so the board declares when the wire advances: a read of txdata, rxdata or ip answers from the state it finds, and then one character time passes, in which at most one queued character leaves (txen set) and at most one recorded character arrives (rxen set, receive FIFO not full). No other access moves the wire, so a driver that ignores full loses characters, as it can on the hardware. The recording waits while the receiver is off or full, so no received character is lost. When a run ends, the queued characters leave if txen is set; no guest access can observe that.")
     (source "FU540-C000 v1p5 §13.4–§13.9; D-BOARD-NET-BACKEND (the same discipline for the NIC's receive side); P5-BOARD.5"))
+
+  (decision
+    (id "D-BOARD-NIC-SILENCES")
+    (authority laboratory)
+    (statement "Where DS00002266B says nothing, the board's NIC behaves as follows, and none of it is a fact about the part. A FIFO level interrupt is set again for as long as its condition holds, so clearing the bit is not enough. A packet whose commands contradict each other or its data, or that breaks the fragmentation rules, is dropped when its turn comes: nothing leaves on the wire and no status word is queued. A read with no data behind it returns zero, with one exception: an EEPROM read returns ones, because D-BOARD-NIC-STRAPS holds that data line high. A reserved location or bit reads zero and ignores writes, and a reserved value of the FIFO allocation is ignored. PHY register 6 says that the partner of D-BOARD-NIC-LINK-SCENE negotiates (bit 0). The guest cannot see that it relied on most of these, so the model counts them for the harness.")
+    (source "DS00002266B §3.12.3.1, §3.12.4, §3.12.7, §3.13, §5.1, §5.3.3, §5.3.6, §5.3.23, §5.5.7; P5-BOARD.5")
+    (answers "OB-NIC-RESERVED")
+    (answers "OB-NIC-LEVELS")
+    (answers "OB-NIC-BAD-PACKET")
+    (answers "OB-NIC-EMPTY-READS"))
+
+  (decision
+    (id "D-BOARD-NIC-WIRE")
+    (authority laboratory)
+    (statement "Each direction of the wire moves when the guest asks about it. A read of RX_FIFO_INF, or of a receive status location whose FIFO is empty, answers from the state it finds, and then at most one recorded frame arrives (RXEN set). A read of TX_FIFO_INF, or of a transmit status location whose FIFO is empty, does the same for one whole packet leaving (TX_ON and TXEN set, room for its status word or TXSAO set). A read of INT_STS asks about both. No other access moves the wire: a read that takes a status word asks nothing. So a driver that takes one frame each time it looks loses none, and one that looks without taking does lose them, since a recorded frame does not wait for room: with none it is dropped and counted in RX_DROP, as the datasheet has it. It does wait while the receiver is off. A packet's space in the TX data FIFO is free once the packet has left; the MIL's own FIFO is not visible, and is not modelled. A soft reset, a stop, a dump, a fast-forward and a synchronizer operation are complete when the write returns (D-BOARD-DEVICE-EFFECTS). When a run ends, the whole packets leave if the transmitter may send; no guest access can observe that.")
+    (source "DS00002266B §3.12, §3.13, §5.3.9.1, §5.3.19; D-BOARD-NET-BACKEND; D-BOARD-DEVICE-EFFECTS; P5-BOARD.5"))
 
   (decision
     (id "D-BOARD-NIC-STRAPS")

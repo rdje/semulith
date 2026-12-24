@@ -6,7 +6,10 @@ each with its owner.
 
 ## The datasheet's own silences and deferrals
 
-Six records carry what DS00002266B does not determine: reserved read values (§5.1's
+Nine records carry what DS00002266B does not determine. Three were found by writing the model:
+whether a level interrupt returns while its condition holds, what a contradictory packet leaves on
+the wire, and what a read returns with no data behind it. The board answers each
+(`D-BOARD-NIC-SILENCES`). The other six are reserved read values (§5.1's
 "random value"), non-32/16-bit access effects, the strap-determined resets (D32/nD16,
 SPEED_SEL — the board's composition choice, decided by the `.4` verdict:
 `D-BOARD-NIC-STRAPS`), the blank PHY ID2
@@ -33,9 +36,12 @@ The sharpest findings are not silences but conflicts the composition must verdic
 
 ## The deferred and the absent, with their owners
 
-- **The device model (Rust)** — absent, owned: the dossier is the contract the model
-  route consumes.
-- **Firmware probes** — absent, owned: `P5-BOARD.5`.
+- **Functions the model lacks** — loopback, the D1 and D2 power states, wake-up frames, and pause
+  frames with back pressure. A store that asks for one stops the run by name.
+- **The wire's timing** — not modelled, and declared: frames move when the guest asks about
+  them (`D-BOARD-NIC-WIRE`). Collisions, deferral and carrier loss never happen, so no status word
+  reports one.
+- **Firmware probes** — absent, owned: `P5-BOARD.5` d.
 - **An EEPROM** — absent *by board design* (board.sexp wires none): the auto-load's
   absent path (§3.9.1 — no `A5h` marker, initialization ends, the host programs
   ADDRL/ADDRH) is this board's defined path, not a gap.

@@ -55,7 +55,7 @@
     (writes (write (reg "e2p_cmd") (value "0x00000000")))
     (derivation "EPC Busy reads 1 immediately following reset until the EEPROM controller finishes reading or attempting to read the MAC address (§5.3.23 note); with no EEPROM wired, the read of address 00h finds no A5h marker and the controller ends initialization (§3.9.1) — so once the attempt completes the register reads 0: Busy clear, MAC Address Loaded clear. The transient itself pins no value (the attempt's duration is not MMIO-observable on this board).")
     (source "DS00002266B §5.3.23, §3.9.1"))
-  (step (n 11) (insn "read the MAC CSRs via the synchronizer (mac_csr_cmd = 0x80000001 | index << 0 … poll Busy, read mac_csr_data): mac_cr, hashh, hashl, mii_acc, flow")
+  (step (n 11) (insn "read the MAC CSRs via the synchronizer (mac_csr_cmd = 0xC0000000 | index: Busy, R/nW set for a read; poll Busy, read mac_csr_data): mac_cr, hashh, hashl, mii_acc, flow")
     (writes (write (reg "mac_cr") (value "0x00040000")) (write (reg "hashh") (value "0x00000000")) (write (reg "hashl") (value "0x00000000")) (write (reg "mii_acc") (value "0x00000000")) (write (reg "flow") (value "0x00000000")))
     (derivation "Table 5-6 lists the MAC CSR defaults — MAC_CR 00040000h (PRMS set out of reset), the rest zero — and §5.3.20/§5.3.21 define the synchronizer read protocol that observes them (write Busy + R/nW + CSR address, poll Busy clear, read data).")
     (source "DS00002266B Table 5-6, §5.3.20, §5.3.21"))
