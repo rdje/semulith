@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P5-0044 (leaf P5-BOARD.15 slice b) — the next board's serial port has a model
+
+The 16550 now works: it sends and receives through its two 16-character buffers, raises its interrupts in the documented order, and passes the self-test by which drivers recognise the part. Each of its 46 rules is tested on the model and on a deliberately broken port. No board uses it yet; the timer comes next.
+
 ## SEMULITH-P5-0043 (leaf P5-BOARD.15 slice a) — the next board's serial port is described
 
 The next board is the machine archogen's first operating system expects. Its serial port is a 16550, the kind most boards and Linux use. Its contract is now written from the maker's data sheet: 46 rules, of which 16 say that the sheet leaves something open and the board must decide. There is no model yet; the readings it will be judged by were written first.

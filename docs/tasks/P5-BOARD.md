@@ -655,7 +655,7 @@ incompatible CPU/environment assumption remains**.
   which no run could repeat; and a device that switches the board off, which this board does not have (`P5-BOARD.15` brings one).
 
 - ID: `P5-BOARD.15` — **a board for archogen's first machine**
-  Status: `active` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; slice a done `2026-12-24`)
+  Status: `active` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; slices a and b done `2026-12-24`)
   Goal: a board that runs archogen's bare-metal spike, then its first generated OS: `rv64gc-lab-v0`, 128 MiB of RAM at `0x8000_0000`, a CLINT
   at `0x0200_0000`, a 16550-style UART at `0x1000_0000` and the test device at `0x0010_0000` (the facts and their source: `AG-OS.1`).
   Needs first: a processor contract version that admits a machine-timer source, since version 5 holds MTIP at zero. It belongs in the window
@@ -685,12 +685,18 @@ incompatible CPU/environment assumption remains**.
   profile, the requirements and the obligations by one script, since the three must agree word for word. The tables were read from the page images: the text layer
   shifts the rows of the interrupt table by one and prints LSR bit 1 as bit 12. TI's terms prohibit reproduction, so the dossier quotes a few short phrases only.
   Limit: the machine archogen describes says `ns16550a`, and its document is QEMU's `virt.c`, not this sheet; slice f compares the two.
+  Slice b (`2026-12-24`, `SEMULITH-P5-0044`; evidence target/p5-board-15/b): `crates/semulith-board/src/tl16c550c.rs`, with all 92 declared checks. The model has no clock.
+  The board says when a character time has passed, so a timer interrupt and the serial port can later share one measure of time. The first serial port moves characters
+  when the program polls it; that rule would not do here, since a program that sleeps until an interrupt never polls. The sixteen open points are listed in the module's
+  head, one line each, and slice f puts them into `board.sexp`. Writing the model found one wrong stimulus: the FIFO expectations had not selected 8 data bits.
+  Planting defects found that the checks' own port answered reads of IIR in the model's place; now the model answers for itself.
+  Registration in `materials/units.sexp`, with a book for each new device, comes with the board (slice f), as it did for the first board.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.15` | `active` | archogen's machine: slice b, the 16550's model; then the timer block and the test device; the processor contract must admit the timer before the board |
+| 1 | `P5-BOARD.15` | `active` | archogen's machine: slice c, the timer block's dossier and model; then the test device; the processor contract must admit the timer before the board |
 
 ## Decisions
 
@@ -1135,6 +1141,15 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.15` slice b (`2026-12-24`, `SEMULITH-P5-0044`):
+
+- [x] **ROOT CAUSE (the issue)** — `grep -c '(implementation_status planned)' profiles/tl16c550c-lab-v0/requirements.sexp` = 46: the unit was a contract with no model.
+- [x] **FIX** — `crates/semulith-board/src/tl16c550c.rs` with `tl16c550c/tests.rs`, `checks.rs` and `checks/wrong.rs`; 44 requirements read `implemented`, two `partial`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board tl16c550c`: `test result: ok. 8 passed; 0 failed`: the 14 expected steps, the 92 checks, a driver that sleeps
+  between interrupts and echoes 500 characters at full speed, and 200,000 random steps that hold the registers and pins to each other. 104 of 104 planted defects caught (`mutations.log`).
+- [x] **NO REGRESSION** — `cargo test -p semulith-board`: `test result: ok. 105 passed; 0 failed`; no file of another unit moved, and `crates/semulith-core` is untouched.
+- [x] **LOCKSTEP** — the unit's DOSSIER.md, the P5 chapter, the subsystem map, live documents.
+
 `P5-BOARD.15` slice a (`2026-12-24`, `SEMULITH-P5-0043`):
 
 - [x] **ROOT CAUSE (the issue)** — `grep -c 16550 materials/catalog.sexp` found the word only in a note that the board's present serial port is not one: no unit described a 16550.
@@ -1265,6 +1280,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.15` slice b done (`SEMULITH-P5-0044`) — the 16550 has a model, and all 92 checks of its contract hold.
 - `2026-12-24`: `.15` slice a done (`SEMULITH-P5-0043`) — the 16550 serial port has a dossier: 46 rules from TI's data sheet, 16 of them for a board to decide.
 - `2026-12-24`: `.18` done (`SEMULITH-P5-0042`) — `netboard-lab-v0` version 0 is accepted; gate `BOARD` reads `passed`. The body of `.17` moved to `archive/P5-BOARD-8.md`.
 - `2026-12-24`: `.19` done with slice b (`SEMULITH-P5-0041`) — the command that runs a program, the exported description and the serial port's dossier corrected.

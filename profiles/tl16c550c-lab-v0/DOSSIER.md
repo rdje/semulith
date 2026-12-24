@@ -4,9 +4,9 @@ The third device unit: Texas Instruments' **TL16C550C**, the serial port that bo
 [archogen](../../docs/ARCHOGEN_INTEGRATION.md)'s first machine has one, and so has QEMU's `virt`, the usual first machine
 for Linux. Opened by `P5-BOARD.15` (`2026-12-24`, [`docs/tasks/P5-BOARD.md`](../../docs/tasks/P5-BOARD.md)).
 
-> **Claim scope.** EXPERIMENTAL. This dossier is the device's contract. No model of it exists yet and no board composes it, so
-> every requirement reads `planned`. The expected register reads were derived from the data sheet first, and the model will be
-> judged by them.
+> **Claim scope.** EXPERIMENTAL. This dossier is the device's contract, and its model is `crates/semulith-board/src/tl16c550c.rs`.
+> No board composes it yet, so no program has reached it. The expected register reads were derived from the data sheet before the
+> model existed, and the model is held to them.
 
 ## The source
 
@@ -32,21 +32,21 @@ What a program trips over:
 ## What the data sheet leaves open
 
 Sixteen records carry the mark `composition_disposition "required"`: a model has to do something there, so the board that
-composes the part has to answer each with exactly one decision.
+composes the part has to answer each with exactly one decision. Until a board does, the model makes the choice on the right.
 
-| Record | What is open |
-| --- | --- |
-| `BUS` | how far apart the registers are in a memory map, and what an access wider than a byte does |
-| `RESET-KEEPS` | what SCR, the divisor, RBR and THR hold after power-on |
-| `FCR-RESERVED`, `FCR-ERRORS` | a write of 1 to FCR bits 4 and 5; the errors LSR shows when the receiver FIFO is cleared |
-| `RBR-EMPTY`, `RBR-UPPER` | a read with no character waiting; the bits above a short character |
-| `THR-FULL` | a write with no place free |
-| `LSR-WRITE`, `MSR-WRITE` | a write to a status register |
-| `TIMEOUT`, `THRE-DELAY` | the measure of a character time, on a board without a serial clock |
-| `TIMEOUT-ENABLE`, `TIMEOUT-TIE` | which bit of IER enables the time-out; which interrupt IIR names when data is available too |
-| `AUTOFLOW-NO-FIFO` | autoflow control with the FIFOs off |
-| `INPUTS` | what drives SIN and the four modem inputs |
-| `DIVISOR-ZERO` | a divisor of 0 |
+| Record | What is open | What the model does |
+| --- | --- | --- |
+| `BUS` | how far apart the registers are in a memory map, and what an access wider than a byte does | counts three address lines, one byte each |
+| `RESET-KEEPS` | what SCR, the divisor, RBR and THR hold after power-on | they hold 0 |
+| `FCR-RESERVED`, `FCR-ERRORS` | a write of 1 to FCR bits 4 and 5; the errors LSR shows when the receiver FIFO is cleared | ignores the write and notes it; the errors stay until LSR is read |
+| `RBR-EMPTY`, `RBR-UPPER` | a read with no character waiting; the bits above a short character | gives the last character again and notes it; the bits read 0 |
+| `THR-FULL` | a write with no place free | loses the character and notes it |
+| `LSR-WRITE`, `MSR-WRITE` | a write to a status register | ignores it and notes it |
+| `TIMEOUT`, `THRE-DELAY` | the measure of a character time, on a board without a serial clock | the board says when a character time has passed; the time-out comes with the fourth, the transmitter interrupt at once |
+| `TIMEOUT-ENABLE`, `TIMEOUT-TIE` | which bit of IER enables the time-out; which interrupt IIR names when data is available too | bit 0; the received data interrupt |
+| `AUTOFLOW-NO-FIFO` | autoflow control with the FIFOs off | auto-CTS works, auto-RTS does not |
+| `INPUTS` | what drives SIN and the four modem inputs | they rest inactive until the board drives them |
+| `DIVISOR-ZERO` | a divisor of 0 | moves characters all the same, and notes each |
 
 Two passages of the sheet contradict themselves, and the records say how they were read: LSR bit 7 (`LSR-FIFO-ERROR`), and the
 "three least significant bits" of IIR, which are four (`IIR`).
@@ -57,11 +57,24 @@ Two passages of the sheet contradict themselves, and the records say how they we
 each character, the shift register's occupancy, and four marks that no register shows directly. The time a character takes, the
 chip selects, the crystal and the DMA pins are out of scope: no register read can show them.
 
+## The model
+
+The model has no clock and no pins that a register cannot show. Whoever composes it says when a character time has passed, what
+arrives on the line, and how the modem inputs stand. It counts what a guest did and cannot see: a character written with no place
+free, a read with none waiting, a write to a status register.
+
+Two records are `partial`. The model sends whole characters, so there are no stop bits and no parity in it, and the board reports
+whether a character arrived with an error (`LCR-FORMAT`). It holds the divisor and generates no rate from it (`DIVISOR`).
+
+Each of the 46 rules has two checks: the model passes an examination, and a port that breaks this one rule fails the same
+examination. Writing the model found one error here: the FIFO expectations had not selected 8 data bits, and after a reset the
+part receives 5. The step now says so; no expected value changed.
+
 ## Status
 
 | Document | Holds |
 | --- | --- |
 | `requirements.sexp` | 46 rules: 30 the sheet states and leaves alone, 16 that a board has to answer |
-| `contract-obligations.sexp` | the same 46 as promises, each with a positive and a negative check to build |
+| `contract-obligations.sexp` | the same 46 as promises, each with a positive and a negative check in `crates/semulith-board/src/tl16c550c/checks.rs` |
 | `expectations/` | 14 steps in four files: reset, the receiver FIFO, the transmitter interrupt, the loop-back |
 | `sources.sexp`, `state.sexp`, `profile.sexp`, `identity.sexp` | the pin, the state, the decisions, the release identity |

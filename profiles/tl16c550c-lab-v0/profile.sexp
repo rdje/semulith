@@ -4,8 +4,8 @@
 ;;   python3 scripts/check_sexp_schema.py profiles/tl16c550c-lab-v0/profile.sexp schema/profile.sexp
 
 (profile (id "tl16c550c-lab-v0") (chapter_version "SLLS177I") (spec_revision "SLLS177I")
-  (comment "No architecture, harts or fetch width: a serial port has none. EXPERIMENTAL: no board composes it yet, and no"
-           "model of it exists; the model is this leaf's next slice.")
+  (comment "No architecture, harts or fetch width: a serial port has none. EXPERIMENTAL: no board composes it yet."
+           "The model is crates/semulith-board/src/tl16c550c.rs.")
   (sources "TI-TL16C550C")
   (state (authority architecture) (source "SLLS177I §7.7, Tables 7-1 to 7-3")
          (comment "Twelve registers behind eight addresses, two 16-byte FIFOs and two shift registers; state.sexp has the census."))
