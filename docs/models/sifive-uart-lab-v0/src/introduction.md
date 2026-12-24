@@ -10,8 +10,9 @@ decide this one, with applicability derived from the unit's declared vehicle
 The dossier under `profiles/sifive-uart-lab-v0/` is the device's **contract**: seven
 32-bit registers, two 8-entry FIFOs, the pop-on-read discipline, the watermark level
 conditions — and the six measured silences the datasheet never fills, recorded as
-requirements of non-commitment rather than papered over. No device model exists yet;
-this book is about what the unit is *built from* and how a reader can trust it.
+requirements of non-commitment rather than papered over. The model is
+`crates/semulith-board/src/uart.rs`, written in December 2026 against that contract; no
+program has reached it yet. This book is about what the unit is *built from* and how a reader can trust it.
 
 > **Status: EXPERIMENTAL.** The unit has the status of the board that composes it,
 > whose processor is accepted and whose own gate has not run.

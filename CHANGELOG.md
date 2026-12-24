@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P5-0027 (leaf P5-BOARD.5 slice a) — the board's serial port has a model
+
+A new crate, `semulith-board`, holds the first device model: the serial port. It is checked against values taken from the manufacturer's manual in October, before the model was written. The manual leaves six points open, and the board now has to answer each of them by name. Characters move only when the program polls the port, so a careless driver loses characters here just as it can on real hardware. No program runs on the board yet; the next step joins the processor, the memory and the devices.
+
 ## SEMULITH-P4-0450 (leaf P4-SYSTEM.25 slice b) — version 2 of the processor is accepted
 
 GitHub ran the pushed commit on a real x86-64 machine and a real arm64 Mac: 584 tests passed on each, and all 210 guest programs gave the same results on both and here. That was the last thing missing, so `rv64gc-lab-v0` version 2 is accepted and its report reads `passed` on all ten axes. The network board is therefore on an accepted processor. The board itself stays experimental: no program has run on it yet.

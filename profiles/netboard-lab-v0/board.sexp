@@ -193,6 +193,7 @@
     (authority laboratory)
     (statement "The board declares two device regions, uart0 and eth0, and each answers a load or store of exactly the widths its datasheet defines (declared per device in access-widths), naturally aligned and wholly inside the region. Every other request that touches a region is refused with an access fault and no side effect: another width, an access that leaves the region, an atomic read, SC's permission check, an instruction fetch and a page-table walk. RAM is little-endian main memory and answers them all. A misaligned load or store never reaches a device: the CPU raises its address-misaligned exception first (OB-GC-FAULT-PRIORITY-V2).")
     (source "FU540-C000 v1p5 §13.3; DS00002266B §1.10; profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-DATA-ACCESS-V4)")
+    (answers "OB-UART-WIDTH")
     (satisfies "OB-GC-ENV-DATA-ACCESS-V4"))
 
   (decision
@@ -240,6 +241,23 @@
   ;; to the composing board (the obligations are marked composition_disposition "required"),
   ;; and the BOARD-VERDICT doctrine checks the binding both ways. Mirrored into
   ;; hardware.sexp by gen_board.py — the model route consumes them as data.
+  (decision
+    (id "D-BOARD-UART-SILENCES")
+    (authority laboratory)
+    (statement "Where FU540-C000 §13 says nothing, the board's UART behaves as follows, and none of it is a fact about the part. Both FIFOs are empty after the cold reset, so full reads 0, empty reads 1 and both watermark bits read 0. A watermark bit is the level of its FIFO's occupancy against its threshold, with no memory: the dossier's state census holds no bit that could remember one. rxdata's data field reads zero when the FIFO was empty. Reserved bits read zero and ignore writes. An aligned 32-bit access at an offset that holds no register reads zero and ignores writes, because the processor's contract has a device region answer every access of its declared width. The guest cannot see that it relied on one of the last two, so the model counts them for the harness.")
+    (source "FU540-C000 v1p5 §13.3–§13.8, Tables 59–65; profiles/sifive-uart-lab-v0/state.sexp (the hidden-state census); rv64gc-lab-env-v5 OB-GC-ENV-DATA-ACCESS-V4; P5-BOARD.5")
+    (answers "OB-UART-RESERVED")
+    (answers "OB-UART-RESET-X")
+    (answers "OB-UART-FIFO-RESET")
+    (answers "OB-UART-OFFMAP")
+    (answers "OB-UART-WM-MODE"))
+
+  (decision
+    (id "D-BOARD-UART-WIRE")
+    (authority laboratory)
+    (statement "Characters move when the guest polls. Nothing in the contract relates the serial clock to the hart's steps, so the board declares when the wire advances: a read of txdata, rxdata or ip answers from the state it finds, and then one character time passes, in which at most one queued character leaves (txen set) and at most one recorded character arrives (rxen set, receive FIFO not full). No other access moves the wire, so a driver that ignores full loses characters, as it can on the hardware. The recording waits while the receiver is off or full, so no received character is lost. When a run ends, the queued characters leave if txen is set; no guest access can observe that.")
+    (source "FU540-C000 v1p5 §13.4–§13.9; D-BOARD-NET-BACKEND (the same discipline for the NIC's receive side); P5-BOARD.5"))
+
   (decision
     (id "D-BOARD-NIC-STRAPS")
     (authority laboratory)

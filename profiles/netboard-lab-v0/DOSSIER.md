@@ -10,7 +10,8 @@ and the **LAN9118 wired NIC**. Specified by `P5-BOARD.1` from the design brief r
 > **Claim scope.** The board is EXPERIMENTAL. Its processor is accepted, but its own gate,
 > `BOARD`, has not run, and the composition can never outrank its processor. The composition verdict has run — **ACCEPTED**, re-decided on every
 > commit by the BOARD-VERDICT doctrine ([`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md))
-> — but no device is modelled yet, and nothing here is a firmware-probe result.
+> — but of its devices only the serial port is modelled yet, and nothing here is a
+> firmware-probe result.
 
 ## The canonical definition
 

@@ -208,9 +208,20 @@ incompatible CPU/environment assumption remains**.
   source discipline already has its knowledge cards).
 
 - ID: `P5-BOARD.5` — **firmware probes**
-  Status: `pending`
+  Status: `active` (slice a done `2026-12-23`, `SEMULITH-P5-0027`)
   Goal: small firmware that finds and interacts with the devices it expects (catalog `C19`).
   Acceptance: a probe failure is classified as a CPU, contract, device or composition issue with an explicit owner — never as an unattributed emulator bug.
+  Slices (`2026-12-23`): **a** the crate `semulith-board` and the UART's model; **b** the machine: memory, the two device regions from the
+  generated hardware description, and the refusals of contract version 5, judged by the auditors that judge the laboratory's own fixtures;
+  **c** the LAN9118's model; **d** the probe programs, with one planted fault each in the processor, the contract, a device and the composition.
+  The new crate is outside `semulith-core`, `definitions/` and the guests, so version 2's recorded evidence still describes the engine.
+  Slice a (`2026-12-23`, `SEMULITH-P5-0027`; evidence target/p5-board-5/a): the model carries the seven registers, the two FIFOs and nothing
+  else, as the state census says. Its tests take the pinned bits from the three expectation documents of `2026-10-02`. Six points on which the
+  manual is silent are now marked for the board to answer, by the mechanism the LAN9118 already used: `D-BOARD-UART-SILENCES` answers five and
+  `D-BOARD-ACCESS-POLICY` the width. The dossier had said an off-map access is a reported contract violation; contract version 5 has a
+  region answer every access of its declared width, so it reads zero and is counted for the harness instead. `D-BOARD-UART-WIRE` is new:
+  characters move when the guest polls, one each way after the answer, because nothing relates the serial clock to the hart's steps. Rejected:
+  sending at once, which would hide a driver that ignores `full`.
 
 - ID: `P5-BOARD.6` — **platform capability manifest**
   Status: `done` (`2026-10-02`, `SEMULITH-P5-0019`)
@@ -577,7 +588,7 @@ incompatible CPU/environment assumption remains**.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.5` | `pending` | firmware probes, brief first: they need the two device models in Rust and a machine that composes them with the processor; the processor is accepted since 2026-12-23 |
+| 1 | `P5-BOARD.5` | `active` | firmware probes. a done: the serial port has a model, judged by the values written before it. b next: the machine that joins the processor, the memory and the devices |
 
 ## Decisions
 
@@ -998,6 +1009,19 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.5` slice a (`2026-12-23`, `SEMULITH-P5-0027`):
+
+- [x] **REPRODUCE / ISSUE** — `git grep -il uart -- crates` printed nothing: no model, so no program could reach the board's console. With the six
+  obligations marked and the board unchanged, `board_verdict.py` REJECTS it with six `UNANSWERED COMPOSITION OBLIGATION` findings (`reject.txt`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `P5-BOARD.2` delivered `profiles/sifive-uart-lab-v0/` as a contract with the model left to the probes' leaf; `grep -c '(category unspecified)'`
+  on its requirements prints 6, and `grep -c '(name composition_disposition)'` on its obligations printed 0 (4 for the LAN9118): no board had to answer.
+- [x] **FIX** — `crates/semulith-board`; the marker on six obligations; `D-BOARD-UART-SILENCES`, `D-BOARD-UART-WIRE` and one `answers` edge on `D-BOARD-ACCESS-POLICY`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 14 passed; 0 failed`, the expected values read from the three documents; 37 of 37
+  planted defects caught (`mutations.log`); `BOARD-VERDICT: ok (1 board(s)`, ten dispositions answered.
+- [x] **NO REGRESSION** — `BOARD-VERDICT --self-test: 9 pass / 0 fail`, `BOARD-GEN --self-test: 17 pass / 0 fail`, `PLATFORM-GEN --self-test: 24 pass / 0 fail`;
+  `GATE-REPORT: ok (5 generated report(s)`, `rv64gc-lab-v0` still `passed`: its dossier and engine are untouched.
+- [x] **LOCKSTEP** — both dossiers, COMPOSITION-VERDICT.md, the two units' books, the book's P5 chapter, ARCHITECTURE.md §4, the materials census, live documents.
+
 `P5-BOARD.13` slice c2b (`2026-12-23`, `SEMULITH-P5-0026`):
 
 - [x] **REPRODUCE / ISSUE** — the board of `SEMULITH-P5-0025` with only its processor pin moved: `board_verdict.py` REJECTS it with 18 findings, 8
@@ -1103,6 +1127,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-23`: `.5` slice a done (`SEMULITH-P5-0027`) — the serial port's model, in the new crate `semulith-board`; the board answers the UART manual's six silences by name.
 - `2026-12-23`: `.13` closed (`SEMULITH-P4-0450`) — `rv64gc-lab-v0` version 2 is accepted; `.5`, the firmware probes, is next.
 - `2026-12-23`: `.13` slice c2b done (`SEMULITH-P5-0026`) — the netboard composes `rv64gc-lab-v0` version 2 under contract version 5; the leaf closes when that version is accepted.
 - `2026-12-23`: `.13` slice c2a done (`SEMULITH-P5-0025`) — the platform export reads two contracts and can state the accepted processor's time, events, completion and access facts.

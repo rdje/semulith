@@ -12,15 +12,20 @@ access effects, and the watermark mode (`REQ-D-UART-WM-MODE`: §13.8 gives each 
 bit a strict-inequality *raised* condition and a strict-inequality *cleared* condition,
 and never says whether the bit is a pure level of occupancy or holds between them — the
 `==` boundary and any pre-first-condition value are undetermined). These are not bugs in
-the dossier; they are the dossier being honest about the source. A model that invents
-behaviour here is describing a device the source does not define.
+the dossier; they are the dossier being honest about the source. A model still has to do
+something there, so the board that composes the device decides each one by name
+(`D-BOARD-UART-SILENCES`, `D-BOARD-ACCESS-POLICY`), and BOARD-VERDICT refuses a board that
+leaves one open. Those answers describe this board, not the part.
 
 ## The deferred and the absent, with their owners
 
-- **The device model (Rust)** — absent, owned: the dossier is the contract the model
-  route consumes; implementation follows it, gated by EXTRACTION's device leg.
-- **Firmware probes** — absent, owned: `P5-BOARD.5`, gated on the CPU's acceptance
-  trajectory. The expectations corpus is recorded *before* any model exists precisely so
+- **The wire's timing** — not modelled, and declared: nothing relates the serial clock to the
+  hart's steps, so characters move when the guest polls (`D-BOARD-UART-WIRE`). `div` and `nstop`
+  are kept and read back, and change nothing else.
+- **What happens when a character arrives at a full receive FIFO** — §13 does not say, and this
+  board never does it: the recorded input waits for room.
+- **Firmware probes** — absent, owned: `P5-BOARD.5`, once a machine composes the model with the
+  processor. The expectations corpus is recorded *before* any model exists precisely so
   the probes have something independent to be measured against.
 - **A second, independent source for the watermark mode** — absent: QEMU's sifive_uart
   computes the bits combinationally, an independent reading but not a *source*; the

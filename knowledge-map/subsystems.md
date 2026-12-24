@@ -9,7 +9,8 @@
   guest corpora as generated fixtures, the runners, replay / snapshot / reduce, the record
   graph and schema checks, bench, mutation, the wasm bench exports), `semulith-cli` (the
   `semulith` binary: run, replay, snapshot, resume, reduce, bundle, bench, demo,
-  check-examples) and `semulith-dsp56300` (the DSP slice).
+  check-examples), `semulith-board` (the device models: the serial port) and
+  `semulith-dsp56300` (the DSP slice).
 - `definitions/riscv/` — the canonical definition FRAGMENTS (`<ext>.sexp`, generated from
   the pinned riscv-opcodes tables) beside their hand-written, cited semantics
   (`<ext>.sem.sexp`); `profiles/<unit>/encoding.sexp` composes them.

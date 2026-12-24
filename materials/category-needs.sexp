@@ -114,7 +114,7 @@
 (category-need (category "C21") (layer board) (kind "datasheet") (unit "sifive-uart-lab-v0") (disposition out-of-scope) (reason "The serial wire is the environment's: RX recorded input and TX host console are the board's declared backend (board.sexp), not a material this unit acquires."))
 (category-need (category "C22") (layer device) (kind "datasheet") (unit "sifive-uart-lab-v0") (disposition covered) (material "SIFIVE-FU540-C000"))
 (category-need (category "C23") (layer device) (kind "datasheet") (unit "sifive-uart-lab-v0") (disposition covered) (material "SIFIVE-FU540-C000"))
-(category-need (category "C24") (layer device) (kind "model-contract") (unit "sifive-uart-lab-v0") (disposition out-of-scope) (reason "No device model exists yet — the dossier owes no model-operation surface; the model route owns the category when it lands."))
+(category-need (category "C24") (layer device) (kind "model-contract") (unit "sifive-uart-lab-v0") (disposition partial) (reason "The model's operations are a load, a store, the end of a run and its notes, documented in crates/semulith-board. Snapshot, replay and versioning are not built for a device."))
 (category-need (category "C01") (layer device) (kind "datasheet") (unit "lan9118-lab-v0") (disposition covered) (material "MICROCHIP-LAN9118"))
 (category-need (category "C02") (layer device) (kind "datasheet") (unit "lan9118-lab-v0") (disposition covered) (material "MICROCHIP-LAN9118"))
 (category-need (category "C03") (layer device) (kind "isa-manual") (unit "lan9118-lab-v0") (disposition out-of-scope) (reason "A NIC has no instruction fetch or encodings; its register map and FIFO-port contract are the contract."))

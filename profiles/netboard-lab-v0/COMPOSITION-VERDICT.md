@@ -52,7 +52,10 @@ commit; the canonical inputs are `board.sexp` (the definition, with the `satisfi
    decision: `D-BOARD-NIC-STRAPS` → `OB-NIC-STRAP-RESETS`,
    `D-BOARD-NIC-TIME-FROZEN` → `OB-NIC-TIME-SOURCES`,
    `D-BOARD-NIC-LINK-SCENE` → `OB-NIC-PHY-LINK`,
-   `D-BOARD-NIC-PIN-TIEOFFS` → `OB-NIC-GPIO-PINS`.
+   `D-BOARD-NIC-PIN-TIEOFFS` → `OB-NIC-GPIO-PINS`,
+   `D-BOARD-ACCESS-POLICY` → `OB-UART-WIDTH`, and `D-BOARD-UART-SILENCES` →
+   `OB-UART-RESERVED`, `OB-UART-RESET-X`, `OB-UART-FIFO-RESET`, `OB-UART-OFFMAP` and
+   `OB-UART-WM-MODE`.
 
 ## Per assumption: what satisfies it on this board
 
@@ -78,11 +81,18 @@ a running board. The device models and the probes of `P5-BOARD.5` are where that
 One aspect the gate names does not arise and is recorded, not skipped: **source
 priorities** (no device or controller raises an interrupt).
 
-## The four composition dispositions
+## The composition dispositions
 
-The device dossier defers four values to the composing board (each obligation is marked
-`composition_disposition "required"`; each answer is a `board.sexp` decision, mirrored
+The device dossiers defer ten points to the composing board: four values of the NIC's, and
+since 2026-12-23 the six points on which the UART's manual is silent (each obligation is
+marked `composition_disposition "required"`; each answer is a `board.sexp` decision, mirrored
 into `hardware.sexp` so the model route consumes it as data):
+
+- **`D-BOARD-UART-SILENCES`** — the UART's FIFOs start empty; a watermark bit is the plain
+  level of its FIFO; reserved bits, and an offset that holds no register, read zero and ignore
+  writes. The model counts the accesses that relied on the last two, because a guest cannot
+  see that it did. Another width is refused (`D-BOARD-ACCESS-POLICY`). Beside it,
+  `D-BOARD-UART-WIRE` says when characters move: one each way after each polling read.
 
 - **`D-BOARD-NIC-STRAPS`** — the configuration straps: **D32/nD16 tied HIGH** (32-bit
   host bus mode — the datasheet's native mode, "no special requirements", §3.6 — and the
@@ -131,8 +141,8 @@ this board shape: **a board needs its own claims beside the union**, one for eac
 ## The interface-test leg
 
 The leaf's second acceptance: the laboratory's interface tests re-run against the board
-provider where meaningful. There is no board provider in Rust yet (the device models are
-the model route), so the meaningful half today is the one the board preserves: the RAM
+provider where meaningful. There is no board provider in Rust yet (the UART's model exists,
+the NIC's and the machine that composes them do not), so the meaningful half today is the one the board preserves: the RAM
 region — the same base and size (`0x8000_0000`, 2 GiB) as the laboratory harness, so a
 guest built for the laboratory runs unchanged on the board (`D-BOARD-MEMORY-MAP`). The
 laboratory's boundary and fixture suites — the `Environment` contract tests
@@ -144,8 +154,8 @@ probed by `P5-BOARD.5` — named owners, never silently skipped.
 ## What this verdict does not claim
 
 - Not a boot claim, and no Linux anything (`P6-LINUX`).
-- Not that any device model exists — the dossiers, the definition and this verdict are
-  the contracts the model route consumes.
+- Not that the board runs: the UART has a model (`crates/semulith-board`), the NIC has none,
+  and nothing composes them with the processor yet.
 - Not that the board is accepted with its processor: it stays EXPERIMENTAL until gate `BOARD`
   runs.
 - Not that a guest can say it finished: every trap goes to the guest's own handler and a run

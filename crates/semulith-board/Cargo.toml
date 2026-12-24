@@ -1,0 +1,16 @@
+# semulith-board — device models, and later the machine that composes them with a processor
+# (docs/ARCHITECTURE.md §4, "Later board/device implementations"; P5-BOARD.5).
+# Dependency rule: consumes semulith-core's versioned boundary types; never semulith-verify's
+# test-only fixtures, so a board is judged by the same auditors as any other environment.
+[package]
+name = "semulith-board"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Experimental device models at semulith-core's environment boundary (netboard-lab-v0's devices)"
+
+[lints]
+workspace = true
+
+[dependencies]
+semulith-core = { version = "0.1.0", path = "../semulith-core" }

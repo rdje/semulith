@@ -9,8 +9,8 @@ the machinery is exercised before the LAN9118 inherits it.
 
 > **Claim scope.** The unit is EXPERIMENTAL: the board that composes it is, although that
 > board's processor is accepted. This dossier is
-> the device's **contract** — no device model exists yet, and nothing here is a probe
-> result. Expected results are datasheet-derived predictions, recorded before any
+> the device's **contract**; its model is `crates/semulith-board/src/uart.rs`, which no
+> program has reached yet (`P5-BOARD.5`), so nothing here is a probe result. Expected results are datasheet-derived predictions, recorded before any
 > implementation exists (EVD-05's shape at the device layer).
 
 ## The source
@@ -49,17 +49,18 @@ requirement/obligation pair in [`requirements.sexp`](requirements.sexp) and
 
 ## What the datasheet does NOT say
 
-Five measured silences, recorded as requirements of non-commitment (the records whose
+Six measured silences, recorded as requirements of non-commitment (the records whose
 `source_semantics` category is `unspecified`)
 rather than papered over — a dossier that invents behaviour here is describing a device
-the source does not define:
+the source does not define. A model has to do something there, so each is deferred to the
+composing board, which must answer it with exactly one decision (BOARD-VERDICT):
 
 | Silence | Locator | Disposition |
 | --- | --- | --- |
 | Reserved bit fields have no stated read/write semantics | Tables 60–65 | `REQ-D-UART-RESERVED` — an implementation's choice is laboratory, never architecture |
 | `txdata.full`, `rxdata.*`, `ip.*` reset values are X | Tables 60, 61, 65 | `REQ-D-UART-RESET-X` — no expected result may pin an X-marked value |
 | FIFO contents and occupancy at reset are never stated | §13 (whole chapter) | `REQ-D-UART-FIFO-RESET` — consistent with the X flags, not proof of them |
-| Off-map and non-aligned-32-bit access effects are undefined | §13.3 | `REQ-D-UART-OFFMAP` / `REQ-D-UART-WIDTH` — the board dispositions: a board-reported contract violation, never silently serviced (`D-BOARD-ACCESS-POLICY`) |
+| Off-map and non-aligned-32-bit access effects are undefined | §13.3 | `REQ-D-UART-OFFMAP` / `REQ-D-UART-WIDTH` — the board answers: another width is an access fault (`D-BOARD-ACCESS-POLICY`); an offset with no register reads zero, ignores writes and is counted for the harness (`D-BOARD-UART-SILENCES`) |
 | Watermark bit mode (pure level vs hold-between-conditions); the `==` boundary | §13.8 | `REQ-D-UART-WM-MODE` — a polled driver drains to `empty` / fills to `full` instead of trusting the bit at the boundary |
 
 ## The state inventory, and why the census matters here
@@ -93,4 +94,5 @@ host console, and a live host socket stays laboratory play at the `Environment` 
 | `profile.sexp` | **present** — the decision dossier; the schema's device-shaped generalization lands with this dossier |
 | expected results (register-read expectations) | **present** — datasheet-derived, pre-implementation |
 | unit registration (`materials/units.sexp`), the per-unit book | **deferred, owned** — registration day is `P5-BOARD.11` (all three units together) |
-| device model (Rust), firmware probes | **absent, owned** — the model route follows the dossier; probes are `P5-BOARD.5`, gated on the CPU's acceptance trajectory |
+| device model (Rust) | **present** — `crates/semulith-board/src/uart.rs` (`P5-BOARD.5` a), held to the three expectation documents above |
+| firmware probes | **absent, owned** — `P5-BOARD.5`, once a machine composes the model with the processor |
