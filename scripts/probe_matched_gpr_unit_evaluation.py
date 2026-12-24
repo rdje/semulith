@@ -15,6 +15,7 @@ import types
 import unittest
 from unittest.mock import patch
 
+import definition_memo
 import matched_gpr_identity as Identity
 import matched_gpr_unit_collector as U
 import probe_matched_gpr_property_evaluation as PropertyFixture
@@ -515,6 +516,7 @@ MUTATIONS = {
 
 
 def main():
+    definition_memo.install()
     global U
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mutation", choices=MUTATIONS)

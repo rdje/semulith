@@ -13,6 +13,7 @@ import types
 import unittest
 from unittest.mock import patch
 
+import definition_memo
 import matched_gpr_evaluation as E
 import matched_gpr_manifest as M
 import probe_matched_gpr_property_evaluation as P
@@ -319,6 +320,7 @@ MUTATIONS = {
 
 
 def main():
+    definition_memo.install()
     global E, M
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mutation", choices=sorted(MUTATIONS))

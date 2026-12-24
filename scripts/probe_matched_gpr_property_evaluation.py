@@ -13,6 +13,7 @@ import types
 import unittest
 from unittest import mock
 
+import definition_memo
 import frozen_probe
 import matched_gpr_evaluation as E
 import probe_matched_gpr_evaluation as B
@@ -699,6 +700,7 @@ def retained_excerpt_smoke():
 
 
 def main():
+    definition_memo.install()
     global E
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mutation", choices=MUTATIONS)

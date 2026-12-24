@@ -13,6 +13,7 @@ import unittest
 from unittest import mock
 
 import change_impact as I
+import definition_memo
 import matched_gpr_impact as H
 import matched_gpr_input_review as T
 import matched_gpr_evaluation as E
@@ -360,6 +361,7 @@ MUTATIONS = {'role-fingerprint': ('helper',
 
 
 def main():
+    definition_memo.install()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mutation', choices=MUTATIONS)
     args = parser.parse_args()

@@ -357,46 +357,7 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   | `schema/expectations.sexp` deleted | 0 tests run; 25 | `rc=0` | DOSSIER-SCHEMA, which refuses to judge without naming the file |
 
   **What the move would have lost.** The property probe also pinned the list of 42 live cases, and it was one of two probes that read a recorded case's live guest: `probe_div_capture_inputs.py` reads four of the 42 guests, `derive_rv64gc_expectations.py --check-owned` none of them (its 42 guests are others). `probe_matched_gpr_case.py`, whose subject is the live declarations, now pins the list and compares all 42 live guests with the size and digest their cases recorded; a changed `fence-forms.s` is refused by guest and case. The `derived-status` count no longer follows the live status of `REQ-GC-M`. Every seam at the driver's count, plain and `-O` (112 of 112). Next at the 5:1 turn: `probe_div_capture_inputs.py` (256 live reads), then `probe_div_policy.py` (620).
-  Slice q (`2026-12-23`, `SEMULITH-XTASK-0110`; evidence target/xtask/xt0110): `probe_div_capture_review.py` and `probe_div_authorities.py` judge the frozen copy too. The 5:1 turn, after `P4-SYSTEM.23` f2 and `.22` f3 to h. **What measuring found.** `live_reads.py` counted 15 live reads in each, the same 15 files: the 13 authority views, the default case's declaration and its schema. Slice n's frozen copy already held 14 of them; its own case, `rv64gc-signed-div-truncation-v2`, stands in for the fifteenth, so no fixture was added. **The change.** The authorities probe takes each control's runtime from the frozen copy and names the frozen case to its child and to `capture_div.py --case`. The capture review runs in process, so its class setup points the four modules that resolve the views from their own root (`capture_div`, `matched_gpr_case`, `record_catalog`, `effective_contract`) at the copy. The first draft moved only the first two; the recount still showed 3 live reads, the registry and two contract parts, which is how the other two were found. The authorities probe's closing line now says `frozen views`, and the driver's two pins follow. **Measured in clones** (`damage.log`, `owner.log`), each probe's failures and errors before and after, and who still names the damage:
-
-  | Damaged live state | Before: review; authorities | After, both | Still named by |
-  | --- | --- | --- | --- |
-  | none | `rc=0`; `rc=0` | `rc=0` | — |
-  | the profile's `references.sexp` garbled | 6; 24 | `rc=0` | `probe_div_command.py` |
-  | the profile's `contract.sexp` garbled | 6; 23 | `rc=0` | `probe_div_command.py` |
-  | `REQ-GC-M`'s risk changed | 6; 7 | `rc=0` | `probe_div_command.py` |
-  | `schema/references.sexp` deleted | 6; 19 | `rc=0` | `probe_div_command.py` |
-  | the default case's `case.sexp` deleted | 12; 0 tests run | `rc=0` | `probe_div_command.py`, `probe_div_capture_inputs.py` |
-
-  **Its first chain was refused** by PROFILE-CONSISTENCY's own controls, not by the slice: under load macOS answered EPERM to the capture guard's real spawn probe (`target/xtask/xt0110/re/refused-selftest.log`). `host_ready` holds and asks again on that answer; the test asked once. It now asks up to 20 times, and a probe that never succeeds or fails otherwise still fails it (`decision_capture-guard-measured-at-load.md`).
-
-  Live reads after: 0 and 0 (`after-live-*.json`). Same 33 and 19 tests, and every seam at the driver's count, plain and `-O` (52 of 52, `mutations.log`). Next at the 5:1 turn, by live reads: `probe_matched_gpr_property.py` (36), `probe_matched_gpr_property_evaluation.py` (38), `probe_div_capture_inputs.py` (256), `probe_div_policy.py` (620); `probe_m_statement_retention.py` read none unstable (`plan.md`).
-  Slice p (`2026-12-10`, `SEMULITH-XTASK-0109`; on clean 61621ebb; evidence target/xtask/xt0109): `probe_div_method.py`'s synthetic controls judge the frozen copy too. The 5:1 turn, after `LAB-BENCH.2` a to d and `P4-SYSTEM.23` f1. **What measuring found.** `live_reads.py` counted 160 live reads, a floor, since 104 child processes are not traced (`live-reads-before.json`): the template authenticated the live default case's 106 reviewed files, a population the probe pinned, and copied them; one control re-read the copy's declaration against the live `schema/matched-case.sexp`. In clones of 61621ebb each of six damaged live states refused the probe whole (table). **The change.** The template is slice n's frozen copy as slice o's builder makes it, its four prepared inputs built inside the copy, plus the method's two modules beyond `code.txt`; the copy's method review takes the frozen case `rv64gc-signed-div-truncation-v2` as its retained case (`RETAINED_CASE_ID` rewritten, singular, before the synthetic capture; its measured pins after, as before), and the population guard counts the copy's own 90 files. The control that withdraws the declaration's control id does it in a child rooted at the copy (`withdraw_control`), as `declare_control` writes one. The real-tree arm, the 42 cases' manifests against the method, stays live by design. Same 24 tests and the same mutation losses, so the driver does not change. **Measured in clones** (`before-*.txt`, `after-*.txt`):
-
-  | Damaged live state | Before | After |
-  | --- | --- | --- |
-  | none | `rc=0` 24 / 0 | `rc=0` 24 / 0 |
-  | `state.sexp` garbled | 0 tests run | the real-tree arm's 42 subtests error |
-  | `definitions/riscv/m.sexp` deleted | 0 tests run | the real-tree arm's 42 subtests fail |
-  | the profile's `references.sexp` garbled | 0 tests run | the real-tree arm's 42 subtests fail |
-  | the default case's `guest.elf` deleted | 0 tests run | the real-tree arm fails on that case alone |
-  | `schema/references.sexp` deleted | 0 tests run | the real-tree arm's 42 subtests fail |
-  | `schema/matched-case.sexp` garbled | 0 tests run | the real-tree arm's 42 subtests error |
-
-  In process the class setup and the 23 synthetic controls open no live file (`attribute-method.txt`); the 140 live reads left are the real-tree arm's, and 49 frozen files are read (`live-reads-after.json`). Both probes' GREEN arms and every seam match the driver's lines, plain and `-O` (46 of 46, `mutations.log`).
-  Slice o (`2026-12-09`, `SEMULITH-XTASK-0108`; on clean 2a6fd39c; evidence target/xtask/xt0108): `probe_div_command.py`'s synthetic controls judge the frozen copy slice n made, and the copy builds its own inputs. The 5:1 turn, after `P4-SYSTEM.23` b1, b3, c, d and e. **What measuring found.** `live_reads.py` counted 50 live reads, a floor, since 24 child processes are not traced (`live-reads-before.json`): every runtime copied the default case's 87 reviewed files from the live tree, and `synthesize_reference` authored the guest through modules rooted there. In clones of 2a6fd39c each of six damaged live states refused the probe whole (table). **Found, and owned here.** Since `P4-SYSTEM.23` c the retention probe built its four prepared inputs with the live preparer over the live tree, so a garbled `state.sexp` or a deleted `m.sexp` again refused all 12 of its controls, undoing slice n. Its frozen copy had never held the guest's expectation, the profile override or the override's schema, which that preparer read live. And the case reader validates a copy's declaration against the live `schema/matched-case.sexp`, so `declare_control` read it in every control of both probes. **The change.** One builder, in `probe_div_command.py` beside the helpers three probes already share: a runtime is the frozen data and the live code (`code.txt`); the four prepared inputs are built by the copy's own preparer in a root of the frozen data and held to the reviewed bytes, `build/` holding what only the preparer reads (the override and its schema frozen from 40518d3b, the expectation a generated copy `make sources` writes at its pin); `synthesize_reference` authors, and `declare_control` declares, inside the copy. 18 of the 20 controls run on the frozen case `rv64gc-signed-div-truncation-v2`, which the child now names (its offline evaluation had defaulted to the tools' default case). Two stay the live tree's by design, named: the default case's retained declarations against their regeneration, and its retained capture. The retention probe uses the builder. Same 20 and 12 tests and the same mutation losses, so the driver does not change. **Measured in clones** (`before-summary.txt`, `after-summary.txt`; the command probe, then the retention probe):
-
-  | Damaged live state | Before | After |
-  | --- | --- | --- |
-  | none | `rc=0` 20 / 0; `rc=0` 12 / 0 | `rc=0` 20 / 0; `rc=0` 12 / 0 |
-  | `state.sexp` garbled | 0 tests run; 0 tests run | the two live arms error; `rc=0` 12 / 0 |
-  | `definitions/riscv/m.sexp` deleted | 0 tests run; 0 tests run | the two live arms error; `rc=0` 12 / 0 |
-  | the profile's `references.sexp` garbled | 0 tests run; `rc=0` 12 / 0 | the two live arms error; `rc=0` 12 / 0 |
-  | the default case's `guest.elf` deleted | 20 errors; `rc=0` 12 / 0 | the two live arms error, naming the regeneration step; `rc=0` 12 / 0 |
-  | `schema/references.sexp` deleted | 0 tests run; `rc=0` 12 / 0 | the two live arms error; `rc=0` 12 / 0 |
-  | `schema/matched-case.sexp` garbled | 0 tests run; 0 tests run | the two live arms error; `rc=0` 12 / 0 |
-
-  In process the 18 synthetic controls and the retention probe's 12 open no live file (`attribute-*.txt`); the 50 live reads left are the two live arms', the default case's reviewed package. With `state.sexp` garbled those arms read `canonical GC assembler context is unavailable or invalid`, without the file's name: `matched_gpr_image.py` raises it `from None`, and every case's manifest pins that module, so it is recorded here, not changed. Book: `capture-plan.md` and `canonical-division.md` said 19 tests a mode, true until a43b-2b (2026-11-02); they say 20 and name the frozen copy. Next at the 5:1 turn: `probe_div_method.py`, whose runtime is still a live copy of the default case.
+  Slices 13o–13q: [retained verbatim](archive/XTASK-15.md#slice-paragraphs-13o-to-13q).
   Slices 13h–13j and 13l–13n: [retained verbatim](archive/XTASK-14.md#slice-paragraphs-13h-to-13n).
   Slices 13d–13g: [retained verbatim](archive/XTASK-9.md#slice-paragraphs-13d-to-13g).
 
@@ -645,6 +606,23 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   Measured: all 45 checks, 2,778 s of work, ended in 1,254 s on a machine that other projects kept busy (load 32 to 42 on 12 cores). PROFILE-CONSISTENCY alone took 1,253 s of them, so it is now the length of the gate; the next longest is GUEST-GEN. In that copy four checks were red for one reason, a build script compiled for another copy of the tree; after a rebuild three were run again and are green, and the fourth, PROFILE-CONSISTENCY, had missed only the self-test cases that build the engine. This commit's own gate runs all 45.
   Found on the way: an earlier note of this session named `probe_div_policy.py` as the gate's cost. It was the lane.
 
+- ID: `XTASK.28` — **the gate's probes read the definition once**
+  Status: `done` (`2026-12-24`, `SEMULITH-XTASK-0114`; evidence target/xtask/xt0114; the 5:1 turn, after `P4-0450` and `P5-0027` to `P5-0030`)
+  Defect: PROFILE-CONSISTENCY's self-test makes 1,583 probe runs at every commit, and the gate of `SEMULITH-GU-0068` spent 37 min on a host at load 28,
+  nearly all of it there. Root cause for a third of those runs: `matched_gpr_image.canonical_guest_assembler` reads the 23 files of the guest
+  definition at every call. `probe_matched_gpr_unit_evaluation.py` calls it for each fixture and so parsed the same files 118 times: 20.5 of its 41.7 s under
+  the profiler (`ue.txt`). The module is pinned by the 42 cases' manifests, so the repair cannot be made there.
+  Goal: the same probes, tests, planted defects and verdicts, without the repeated reads.
+  Result: `scripts/definition_memo.py` keeps the last context while the 23 files hold the same bytes; it compares them at every call. Any change is a new
+  read, and a refusal is never kept. 14 probes whose subject lies after the context install it at the start of `main`; the probes of the assembler and of the
+  definition do not. Over the 14, one run of each costs 25 s of CPU instead of 56 s (`before.txt`, `after.txt`), so the 522 runs they make at a commit go
+  from about 2,130 s to about 1,010 s, an estimate from those runs. **Nothing else moved**: all 522 runs give the verdict line, exit status and failing tests the
+  gate itself recorded without the memo (`compare.txt`).
+  Not done: `probe_div_policy.py`'s real-tree test and `probe_matched_gpr_unit_evaluation.py`'s own child processes are the largest costs left.
+  Tried and rejected: the memo inside the children that `probe_div_command.py`, `probe_div_capture_retention.py` and `probe_div_method.py` start. Each child reads the
+  context twice, on purpose, while the review watches which files a preparation opens; run side by side, the three cost 3 to 6 % less (27.6 to 26.1, 20.9 to 19.6 and
+  108.4 to 105.0 s of CPU), too little for one more rule to keep.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
@@ -694,6 +672,16 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 
 - None. (`XTASK.5`'s blocker of 2026-10-24 — the pinned `gate_report.py` reading `check-examples` in the CLI source —
   was resolved by decision on 2026-10-26: the command stays in the CLI; see the leaf.)
+
+## Acceptance Checklist (leaf XTASK.28)
+
+- [x] **ROOT CAUSE** — `grep -h canonical_guest target/xtask/xt0114/ue.txt` prints `118    0.008    0.000   20.498`, of 41.7 s for the whole probe under
+  the profiler; an audit hook on one call of `canonical_guest_assembler` lists 23 opened files, and no schema.
+- [x] **ADDRESSED** — `cat target/xtask/xt0114/compare.txt` → `compared 522 runs (before 522, after 522): 522 pass / 0 fail; 494 of them planted defects still refused`.
+- [x] **NO REGRESSION** — `python3 scripts/definition_memo.py --self-test` → `DEFINITION-MEMO --self-test: 6 tests / 0 failures / 0 errors`, plain and `-O`, held by the
+  xtask test `definition_memo`; seven defects planted in the memo → `7 planted, 0 missed` (`memo-mutations.log`). No manifest pins a changed file (`grep -l` over
+  `evidence/*/dependencies.sexp` prints 0 for each).
+- [x] **LOCKSTEP** — `docs/toolbox/execution.md`, `docs/TASK_TREE.md`, MEMORY, CHANGELOG; slices o to q of `XTASK.13` archived (part 15).
 
 ## Acceptance Checklist (leaf XTASK.27)
 
@@ -784,9 +772,7 @@ Slices a to n: [retained verbatim](archive/XTASK-13.md#acceptance-checklist-xtas
 - [x] slice r **ROOT CAUSE** — `python3 -B scripts/live_reads.py scripts/probe_matched_gpr_property.py` → 36 live reads, 38 for the evaluation probe; `grep -c '^before .* rc=1' target/xtask/xt0112/damage.log` = 12, both probes in all six damaged states.
 - [x] slice r **ADDRESSED** — `grep -c '^after .* rc=0' target/xtask/xt0112/damage.log` = 14: both probes pass undamaged and in the same six states, each of which a check that reads the live file still names.
 - [x] slice r **NO REGRESSION** — `mutations.py` → `112 of 112 at the driver's count`, plain and `-O`; `MATCHED-GPR-PROPERTY: 36 tests / 0 failures / 0 errors`, `MATCHED-GPR-PROPERTY-EVALUATION: 25 tests / 0 failures / 0 errors`, `MATCHED-GPR-CASE: 11 tests / 0 failures / 0 errors`.
-- [x] slice q **ROOT CAUSE** — both probes copied or opened the live dossier: `python3 -B scripts/live_reads.py scripts/probe_div_authorities.py` → 15 live reads, the same 15 for `probe_div_capture_review.py` (`target/xtask/xt0110/live-div_*.json`); `grep -c '^before .* rc=1' target/xtask/xt0110/damage.log` = 10, both probes in all five damaged states.
-- [x] slice q **ADDRESSED** — `grep -c '^after .* rc=0' target/xtask/xt0110/damage.log` = 12: both probes pass in the undamaged clone and in the same five damaged ones; `after-live-div_*.json`: 0 live reads each; `owner.log`: `probe_div_command.py` `rc=1` in each of the five, so a damaged live file is still named.
-- [x] slice q **NO REGRESSION** — `tail -1 target/xtask/xt0110/mutations.log` → `52 of 52 match`: every seam of both probes at the driver's pinned count, plain and `-O`; `DIV-CAPTURE-REVIEW: 33 tests / 0 failures / 0 errors` and `DIV-AUTHORITIES: 19 tests / 0 failures / 0 errors`, plain and `-O`; `PROFILE-CONSISTENCY: ok (5 profile dossier(s) internally consistent)`.
+Slice q: [retained verbatim](archive/XTASK-15.md#acceptance-rows-13q).
 - [x] slice p **ROOT CAUSE** — the template copied the live default case: `python3 -B scripts/live_reads.py scripts/probe_div_method.py` → 160 live reads, 0 frozen (`live-reads-before.json`); in clones of 61621ebb `grep -l 'DIV-METHOD: 0 tests / 0 failures / 1 errors' target/xtask/xt0109/before-*.txt | wc -l` = 6, every damaged state (`before-none`: 24 / 0).
 - [x] slice p **ADDRESSED** — `python3 -B scripts/probe_div_method.py` → `DIV-METHOD: 24 tests / 0 failures / 0 errors` on the real tree; `attribute-method.txt`: the class setup and 23 tests `none`, the real-tree arm 140; after the change in the damaged clones every `ERROR:`/`FAIL:` line is `test_actual_retained_method_is_satisfied_or_stale_as_its_manifest_predicts` (`grep -E '^(ERROR|FAIL):' after-*.txt`).
 - [x] slice p **NO REGRESSION** — `grep -c ' MATCH ' target/xtask/xt0109/mutations.log` = 46, 0 MISS: both probes' GREEN arms and every seam at the driver's pinned lines, plain and `-O`; `cargo xtask check-profile-consistency` → `PROFILE-CONSISTENCY: ok (5 profile dossier(s) internally consistent)` (`slot-profile-consistency.out`, 674 s).
@@ -804,6 +790,7 @@ Slices a to n: [retained verbatim](archive/XTASK-13.md#acceptance-checklist-xtas
 
 ## Changelog
 
+- `2026-12-24`: XTASK.28 done — 14 of the gate's probes read the guest definition once instead of at every fixture, with every verdict unchanged.
 - `2026-12-24`: XTASK.27 done — the gate's checks run side by side again; every port to Rust had moved one more of them into the line beside the pool.
 - `2026-12-23`: XTASK.26 done — an EPERM that macOS answers under load no longer decides a probe that runs the collector, in its own process or a child; found by the refused push `SEMULITH-PUSH-0010`
 - `2026-12-23`: XTASK.13 slice r done — the two property probes run from a frozen root; the live cases' list and all 42 guests are pinned by `probe_matched_gpr_case.py`.

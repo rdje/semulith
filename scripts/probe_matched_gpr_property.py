@@ -14,6 +14,7 @@ import types
 import unittest
 from unittest import mock
 
+import definition_memo
 import dossier_sexp as D
 import experiment_verification as V
 import frozen_probe
@@ -1215,6 +1216,7 @@ MUTATIONS = {
 
 
 def main():
+    definition_memo.install()
     global G
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mutation", choices=MUTATIONS)

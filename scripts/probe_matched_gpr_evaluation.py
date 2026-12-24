@@ -15,6 +15,7 @@ import types
 import unittest
 from unittest import mock
 
+import definition_memo
 import matched_gpr_evaluation as E
 import matched_gpr_image as G
 import matched_gpr_artifacts as F
@@ -460,6 +461,7 @@ MUTATIONS = {
 
 
 def main():
+    definition_memo.install()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mutation", choices=MUTATIONS); args = parser.parse_args()
     if args.mutation:

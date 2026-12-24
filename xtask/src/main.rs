@@ -214,6 +214,8 @@ mod check_upstream_index;
 mod check_wasm_build;
 mod commit_unit;
 mod composition;
+#[cfg(test)]
+mod definition_memo;
 mod disjoint;
 mod gate_cargo;
 mod harness;

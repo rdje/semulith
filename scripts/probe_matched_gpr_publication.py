@@ -14,6 +14,7 @@ import types
 import unittest
 from unittest import mock
 
+import definition_memo
 import matched_gpr_collector as C
 import matched_gpr_artifacts as F
 import matched_gpr_receipt as R
@@ -506,6 +507,7 @@ def real_sail_smoke():
 
 
 def main():
+    definition_memo.install()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mutation", choices=sorted(MUTATIONS))
     parser.add_argument("--real-sail-smoke", action="store_true")

@@ -16,6 +16,7 @@ import unittest
 from unittest import mock
 import argparse
 
+import definition_memo
 import matched_gpr_collector as C
 import probe_matched_gpr_evaluation as B
 import settle_killpg  # noqa: F401  (also for the probes that import this one's Fixture)
@@ -795,6 +796,7 @@ def real_sail_smoke():
 
 
 def main():
+    definition_memo.install()
     global C
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mutation", choices=MUTATIONS)
