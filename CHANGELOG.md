@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-XTASK-0117 (leaf XTASK.31) — A commit's quick checks run side by side
+
+Before each commit 31 quick commands run. Most of them only read the project, yet they waited for each other. Now they run several at a time, and the report says the same, in the same order: 383 and 480 s before, 213 and 317 s after.
+
 ## SEMULITH-P5-0037 (leaf P5-BOARD.17 slice c3) — the network chip can ask the other side to wait
 
 When its memory fills up, the chip now sends the standard "please pause" frame, and a "go on" frame when there is room again. It also obeys such a frame when one arrives. In the older half-duplex mode it keeps new frames out instead. The model used to refuse all three.
@@ -159,12 +163,4 @@ rv64i's four portability legs ran again on the grown engine (1 h 42 min): native
 ## SEMULITH-P4-0443 (leaf P4-SYSTEM.23 slice f1) — the recorded runs measured again on the grown engine
 
 The CSR set's growth and the hart's new observer moved `crates/semulith-core/src`, so every recorded run that covers it had stopped counting as evidence. Run again on today's engine: the arch-test campaigns (318 of 318 files for rv64gc, 51 of 51 for rv64i), the four compiled workloads, and rv64gc's four portability legs (native arm64, x86-64 under Rosetta with a byte-identical manifest, Miri, big-endian powerpc64), 1 h 44 min in all, every one passing as before. The gate rows cover the grown engine again and rv64gc's `G-PORTABILITY` closes: 2 of 10 axes open, `G-REGRESSION` and `G-RELEASE`, both `.22`'s. rv64i's portability record is next (f2); the hosted matrix waits for a push.
-
-## SEMULITH-AC-0109 (leaf ARTIFACT-CLEANUP.52) — the recurring cleanup: 6 approved outputs removed, no orphan session
-
-Run at 2026-12-09T22:05–22:14Z on a clean tree with `handoff: OK`, in `target/artifact-cleanup/AC0109` (mode 700), 25.5 h after the last run because it waited for a slot on the shared host. The orphan act found no orphan session directory. The guarded core removed the 6 approved outputs (16,180,103 B), residue 0, and kept 217 unrecorded candidates (1,100,692,427 B): 141 of AC0108's 160 are gone, 19 remain, and the 198 new ones are the day's Cargo sessions under roots AC0108 already held. The scratch repositories under `target/` are the 4 known keepers. `.53` is next, due 24 h after this run.
-
-## SEMULITH-LB-0007 (leaf LAB-BENCH.2 slice d) — the engine seen live: the bench's runtime view
-
-`bench/runtime.html` steps an rv64gc program in the engine itself, in the page, and draws who talks to whom as it happens: the hart in its mode, each region of the platform's map, the traps and returns, the edges each step crosses lit with what crossed them, the counts, the newest events and the registers. A tracked guest, an ELF of one's own (a 16 MiB laboratory at `0x80000000`, up to 1,000,000 steps) or a stream recorded with `semulith run --events` replayed. `semulith-verify::session` is the stepping session behind it, plain Rust: stepped in any chunks it hands out exactly the lines one whole run writes, which the tests hold for the 210 guests and the CLI for the same ELF. The wasm exports reuse one reply buffer instead of leaking a string a step. Leaf `.2` done; `.3`, a device on the view, is proposed.
 

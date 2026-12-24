@@ -17,11 +17,11 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 
 /// The real cargo, and the mark that this is a gate's front and not a cargo that someone renamed.
-const REAL: &str = "SEMULITH_GATE_CARGO";
+pub const REAL: &str = "SEMULITH_GATE_CARGO";
 /// The file whose lock a real cargo runs under.
-const LOCK: &str = "SEMULITH_GATE_CARGO_LOCK";
+pub const LOCK: &str = "SEMULITH_GATE_CARGO_LOCK";
 /// Set for what a real cargo starts.
-const HELD: &str = "SEMULITH_GATE_CARGO_HELD";
+pub const HELD: &str = "SEMULITH_GATE_CARGO_HELD";
 
 /// What a call by the name of cargo asks for.
 #[derive(Debug, PartialEq, Eq)]

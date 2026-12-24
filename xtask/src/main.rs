@@ -8,7 +8,8 @@
 //!   exactly one definition — the Makefile — until a later leaf moves one, shim first. `cargo xtask`
 //!   alone runs `make help`.
 //! - `cargo xtask focused [--out DIR]` runs the focused check set every unit runs before its gated
-//!   commit (`XTASK.2`): each check in order, its output kept in `DIR` (default `target/focused`),
+//!   commit (`XTASK.2`): each check, its output kept in `DIR` (default `target/focused`), those that only
+//!   read the project beside each other (`XTASK.31`, `beside.rs`), reported in the list's order,
 //!   one line per check, a summary and a JSON record, exit 1 if any check is red. It never commits.
 //! - `cargo xtask commit-unit <evidence-dir>` is the commit chain every unit lands through (`XTASK.15`,
 //!   `commit_unit.rs`): it refuses an empty or misshapen `git_message_brief.txt`, runs the focused set, commits
@@ -167,6 +168,7 @@
 //! test holds each shim, listed in `PORTED`, to exactly that — three commands, or the same with the
 //! repository-volume scratch preamble that `probe_temporary_locality.py` requires of some scripts.
 
+mod beside;
 mod check_artifact_cleanup;
 mod check_board_gen;
 mod check_board_verdict;
@@ -531,6 +533,12 @@ fn exit_code(code: Option<i32>) -> ExitCode {
     }
 }
 
+/// Whether a focused command is a check that only reads the project, and so may run beside others of its kind. The
+/// gate runs most of them so; the rest are the spine's own scripts, which it runs in a line.
+fn side_by_side(command: &[&str]) -> bool {
+    command[0] == "bash"
+}
+
 /// The log name of a focused check: its script's stem, or `book` for `make book`.
 fn log_name(command: &[&str]) -> String {
     // A cargo step is named by its subcommand (`cargo-fmt`), never by its last flag.
@@ -584,18 +592,26 @@ fn focused_set(root: &Path, out: &Path, tmp: Option<&Path>) -> Option<usize> {
             return None;
         }
     }
-    let mut red = 0;
-    let mut record = String::from("[\n");
-    for (index, command) in FOCUSED.iter().enumerate() {
-        let (program, rest) = command
-            .split_first()
-            .expect("a focused command is never empty");
-        let mut check = Command::new(program);
-        check.args(rest).current_dir(root).stdin(Stdio::null());
+    let front = match beside::Front::new(tmp.unwrap_or(out)) {
+        Ok(front) => front,
+        Err(error) => {
+            eprintln!("xtask focused: {error}");
+            return None;
+        }
+    };
+    let run = |command: &&[&str]| {
+        let mut check = Command::new(command[0]);
+        check
+            .args(&command[1..])
+            .current_dir(root)
+            .stdin(Stdio::null());
         if let Some(tmp) = tmp {
             check.env("TMPDIR", tmp);
         }
-        let (code, text) = match check.output() {
+        if side_by_side(command) {
+            front.before(&mut check);
+        }
+        match check.output() {
             Ok(output) => {
                 let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
                 text.push_str(&String::from_utf8_lossy(&output.stderr));
@@ -603,9 +619,18 @@ fn focused_set(root: &Path, out: &Path, tmp: Option<&Path>) -> Option<usize> {
             }
             Err(error) => (
                 None,
-                format!("xtask focused: cannot run {program}: {error}\n"),
+                format!("xtask focused: cannot run {}: {error}\n", command[0]),
             ),
-        };
+        }
+    };
+    let mut red = 0;
+    let mut record = String::from("[\n");
+    // What compiles or writes runs alone and in order; the checks between run beside each other, and all are
+    // reported in the list's order.
+    let outcomes = FOCUSED
+        .chunk_by(|one, next| side_by_side(one) && side_by_side(next))
+        .flat_map(|group| beside::each(group, beside::workers(), run));
+    for (index, (command, (code, text))) in FOCUSED.iter().zip(outcomes).enumerate() {
         let shown = code.map_or_else(|| "signal".to_owned(), |c| c.to_string());
         if code != Some(0) {
             red += 1;

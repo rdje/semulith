@@ -643,6 +643,14 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   Goal: the check's time depends on the project, not on what lies in `target/`.
   Result: one walk that never enters `target/` or `vendor/`, for all names. The same 3 and 41 files as before, and `--audit` the same 104 folders. No arm of the self-test was changed.
 
+- ID: `XTASK.31` — **the focused checks run side by side**
+  Status: `done` (`2026-12-24`, `SEMULITH-XTASK-0117`; evidence target/xtask/xt0117; taken early because it runs for each commit)
+  Finding: of the focused set's 31 commands 25 only read the project, and they ran one after another. The gate has run the same checks side by side since `XTASK.27`.
+  Goal: the same 31 commands, the same report in the same order, in less time.
+  Result: `xtask/src/beside.rs`. The checks run in a pool of half the cores behind the gate's own front, so each is this program and none waits for another one's cargo. What compiles or
+  writes still runs alone and in order. Measured in turns on one tree: 383 and 480 s before, 213 and 317 s after, with the same record, and the same report but for cargo's own
+  seconds. One check was red each time, before and after: a report of a later step lay in the practice copy. Without it the check is green.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
@@ -692,6 +700,12 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 
 - None. (`XTASK.5`'s blocker of 2026-10-24 — the pinned `gate_report.py` reading `check-examples` in the CLI source —
   was resolved by decision on 2026-10-26: the command stays in the CLI; see the leaf.)
+
+## Acceptance Checklist (leaf XTASK.31)
+
+- [x] **ROOT CAUSE** — `grep -c 'for (index, command) in FOCUSED' xtask/src/main.rs` printed 1: one loop ran every command, the checks that only read as well.
+- [x] **ADDRESSED** — `grep -c ' s, load' target/xtask/xt0117/measure.log` printed 4: 383 and 480 s before, 213 and 317 s after, on a busy host.
+- [x] **NO REGRESSION** — `cmp` found the two `focused-checks.json` the same, and `diff` the two reports but for cargo's seconds: 30 green, and one red over a file left in the practice copy; `cargo test -p xtask` prints `0 failed`.
 
 ## Acceptance Checklist (leaf XTASK.30)
 
@@ -822,6 +836,7 @@ Slice q: [retained verbatim](archive/XTASK-15.md#acceptance-rows-13q).
 
 ## Changelog
 
+- `2026-12-24`: XTASK.31 done — the focused checks that only read the project run side by side.
 - `2026-12-24`: XTASK.30 done — the requirements check walks the project once and stays out of `target/`: 341 s of searching became 0.6 s.
 - `2026-12-24`: XTASK.29 done — no check reads a pipe with `grep -q` under `pipefail`; on a busy host 28 places could report a text missing that was there.
 - `2026-12-24`: XTASK.28 done — 14 of the gate's probes read the guest definition once instead of at every fixture, with every verdict unchanged.
