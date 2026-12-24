@@ -79,6 +79,10 @@ const FCR_RESERVED: u8 = 0x30;
 /// The bits of FCR that stay: the trigger level, the DMA mode and the enable.
 const FCR_KEPT: u8 = 0xC9;
 
+/// LCR bit 2: more than one stop bit.
+const STOP: u8 = 1 << 2;
+/// LCR bit 3: a parity bit.
+const PARITY: u8 = 1 << 3;
 /// LCR bit 6: hold SOUT at the spacing level.
 const BREAK: u8 = 1 << 6;
 /// LCR bit 7: addresses 0 and 1 are the divisor.
@@ -299,6 +303,27 @@ impl Tl16c550c {
     #[must_use]
     pub fn divisor(&self) -> u16 {
         self.divisor
+    }
+
+    /// How long a character is on the line, in half bit times: its start bit, its word, its parity
+    /// bit and its stop bits, as LCR has them (§7.7.7).
+    #[must_use]
+    pub fn half_bits(&self) -> u8 {
+        let word = 5 + (self.lcr & 3);
+        let parity = u8::from(self.lcr & PARITY != 0);
+        let stop = match (self.lcr & STOP != 0, word) {
+            (false, _) => 2,
+            (true, 5) => 3,
+            (true, _) => 4,
+        };
+        2 * (1 + word + parity) + stop
+    }
+
+    /// Whether a character that arrives now is kept: the receiver has a free place, and SIN is
+    /// connected.
+    #[must_use]
+    pub fn has_a_place(&self) -> bool {
+        self.mcr & LOOP == 0 && self.receiver.len() < self.places()
     }
 
     /// What the guest did that no register reports.

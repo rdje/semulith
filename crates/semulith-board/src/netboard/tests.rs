@@ -1,35 +1,11 @@
 //! The board against the laboratory, against its own access policy, and running programs.
 use super::map::{ETH0, RAM0, UART0};
 use super::*;
+use crate::laboratory::{self, requests, Board};
 use crate::{lan9118, uart};
+use semulith_core::env::AccessWidth;
 use semulith_core::state_rv64gc::{PrivilegeMode, CSR_MCAUSE, CSR_MEPC, CSR_MTVAL, CSR_SATP};
-use semulith_verify::fixtures::FlatMemory;
 use semulith_verify::guests_rv64gc::GUESTS;
-use semulith_verify::run_rv64gc;
-
-const WIDTHS: [AccessWidth; 4] = [
-    AccessWidth::B,
-    AccessWidth::H,
-    AccessWidth::W,
-    AccessWidth::D,
-];
-
-/// Every request there is at `addr`.
-fn requests(addr: u64) -> Vec<Request> {
-    let data = 0x8899_AABB_CCDD_EEFF;
-    let mut requests = vec![
-        Request::Fetch { addr },
-        Request::FetchParcel { addr },
-        Request::WalkAccess { addr },
-    ];
-    for width in WIDTHS {
-        requests.push(Request::Store { width, addr, data });
-        requests.push(Request::Load { width, addr });
-        requests.push(Request::AtomicLoad { width, addr });
-        requests.push(Request::StorePermission { width, addr });
-    }
-    requests
-}
 
 /// The laboratory's guests start at the board's RAM and touch no device, so the board promises
 /// (`D-BOARD-MEMORY-MAP`) that they run on it unchanged. Six inject faults the laboratory's own
@@ -38,29 +14,8 @@ fn requests(addr: u64) -> Vec<Request> {
 fn every_laboratory_guest_runs_unchanged() {
     let mut ran = 0;
     for guest in GUESTS.iter().filter(|guest| guest.refusals.is_empty()) {
-        let (laboratory, memory) = run_rv64gc::run_guest(guest);
         let mut board = Netboard::new(&[], &[]);
-        board.load_image(guest.entry, guest.image).unwrap();
-        let mut hart = ArchitecturalState::zeroed_at(guest.entry);
-        for (number, step) in laboratory.steps.iter().enumerate() {
-            let before: Vec<u64> = (0..32).map(|x| hart.read_x(x)).collect();
-            assert_eq!(hart.pc(), step.pc, "{} step {number}", guest.name);
-            assert_eq!(board.run(&mut hart, 1), Stop::Steps, "{}", guest.name);
-            let writes: Vec<(u8, u64)> = (0..32)
-                .map(|x| (x, hart.read_x(x)))
-                .filter(|(x, now)| before[usize::from(*x)] != *now)
-                .collect();
-            let seen = (hart.mode(), &writes);
-            assert_eq!(
-                seen,
-                (step.mode, &step.writes),
-                "{} step {number}",
-                guest.name
-            );
-        }
-        let written = memory.bytes();
-        let held = held(&board, guest.entry, written.len());
-        assert_eq!(held, written, "{}", guest.name);
+        laboratory::runs_unchanged(guest, &mut board);
         assert_eq!(board.uart0(), &Uart::new(&[]), "{}", guest.name);
         assert_eq!(board.eth0(), &Lan9118::new(&[]), "{}", guest.name);
         ran += 1;
@@ -68,35 +23,23 @@ fn every_laboratory_guest_runs_unchanged() {
     assert_eq!((ran, GUESTS.len()), (204, 210));
 }
 
-/// `len` bytes of the board's RAM from `addr`.
-fn held(board: &Netboard, addr: u64, len: usize) -> Vec<u8> {
-    let mut bytes = vec![0; len];
-    board.read_ram(addr, &mut bytes).unwrap();
-    bytes
+impl Board for Netboard {
+    fn step(&mut self, hart: &mut ArchitecturalState) {
+        assert_eq!(self.run(hart, 1), Stop::Steps);
+    }
+    fn place(&mut self, addr: u64, image: &[u8]) {
+        self.load_image(addr, image).unwrap();
+    }
+    fn held(&self, addr: u64, len: usize) -> Vec<u8> {
+        let mut bytes = vec![0; len];
+        self.read_ram(addr, &mut bytes).unwrap();
+        bytes
+    }
 }
 
-/// RAM answers as the laboratory's memory does, request by request, at both its edges. The
-/// laboratory's region is as small as each edge needs.
 #[test]
 fn ram_answers_as_the_laboratory_memory() {
-    const WINDOW: usize = 0x2000;
-    let end = RAM0.base + RAM0.size;
-    let mut board = Netboard::new(&[], &[]);
-    for (base, edge) in [(RAM0.base, RAM0.base), (end - WINDOW as u64, end)] {
-        let mut laboratory = FlatMemory::with_fetch_align(base, WINDOW, 2);
-        let middle = base + 0x1000;
-        let near = |address: u64| address - 9..address + 10;
-        for addr in near(edge)
-            .chain(near(middle))
-            .chain([0, 1, u64::MAX - 7, u64::MAX])
-        {
-            for request in requests(addr) {
-                let answer = board.request(request);
-                assert_eq!(answer, laboratory.request(request), "{request:x?}");
-            }
-        }
-        assert_eq!(held(&board, base, WINDOW), laboratory.bytes());
-    }
+    laboratory::ram_answers_alike(&mut Netboard::new(&[], &[]), RAM0);
 }
 
 /// `D-BOARD-ACCESS-POLICY` over the whole serial region and past both its edges. An answered
@@ -358,6 +301,6 @@ fn an_image_outside_ram_is_refused_whole() {
         );
     }
     assert_eq!(board.load_image(end - 4, &[7; 4]), Ok(()));
-    assert_eq!(held(&board, end - 5, 5), [0, 7, 7, 7, 7]);
+    assert_eq!(board.held(end - 5, 5), [0, 7, 7, 7, 7]);
     assert_eq!(board.read_ram(end - 5, &mut [0; 6]), Err(OutsideRam));
 }

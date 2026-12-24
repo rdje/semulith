@@ -64,20 +64,21 @@
 (construct (name device)
   (field (name id) (type string) (min-length 1))
   (field (name unit) (type string) (min-length 1))
-  (field (name kind) (type symbol) (values sifive-uart) (values lan9118))
+  (field (name kind) (type symbol) (values sifive-uart) (values lan9118)
+         (values tl16c550c) (values sifive-clint) (values sifive-test))
   (field (name material) (type string) (min-length 1))
   (field (name revision) (type string) (min-length 1))
   (field (name sha256) (type string) (pattern "^[0-9a-f]{64}\\Z"))
   (field (name access-widths) (type integer) (repeat yes) (min 1) (unique yes))
-  (field (name interrupt) (type symbol) (values unconnected))
+  (field (name interrupt) (type symbol) (values unconnected) (values machine-levels) (values none))
   (field (name backend) (type form) (head backend)))
 
 ;; Where the device's effects go. The evidence leg is recorded and deterministic; a live
 ;; host socket is laboratory play at the Environment boundary and may never enter an
 ;; evidence claim — declared so it is a choice on record, not an accident of wiring.
 (construct (name backend)
-  (field (name rx) (type symbol) (values recorded-input) (values recorded-trace-replay))
-  (field (name tx) (type symbol) (values host-console) (values recording-sink))
+  (field (name rx) (type symbol) (values recorded-input) (values recorded-trace-replay) (values none))
+  (field (name tx) (type symbol) (values host-console) (values recording-sink) (values run-outcome) (values none))
   (field (name live-host-socket) (type symbol) (values laboratory-only) (optional yes)))
 
 ;; The one memory map — the map `.3` generates every downstream map from. Addresses are
@@ -105,8 +106,13 @@
 ;; a timer or an interrupt controller, its CPU contract has counter/interrupt assumptions
 ;; to satisfy instead, and the schema grows a `true` vocabulary with that board — never
 ;; ahead of it (the units-registry doctrine applied to platform elements).
+;; A board with a timer block names it, the rate of its clock, and how many ticks one step of the hart is (P5-BOARD.15).
+;; scripts/gen_board.py refuses the three without `present true`, and `present true` without the three.
 (construct (name timers)
-  (field (name present) (type symbol) (values false))
+  (field (name present) (type symbol) (values true) (values false))
+  (field (name device) (type string) (min-length 1) (optional yes))
+  (field (name frequency-hz) (type integer) (optional yes))
+  (field (name ticks-per-step) (type integer) (optional yes))
   (field (name reason) (type string) (min-length 1))
   (field (name satisfies) (type string) (pattern "^OB-[A-Z0-9-]+\\Z") (repeat yes) (min 1)))
 
@@ -143,7 +149,8 @@
 ;; block to declare cold only.
 (construct (name test-control)
   (field (name console-capture) (type symbol) (values host-console))
-  (field (name completion) (type symbol) (values typed-outcome-stop) (values step-budget-only) (values idle-or-step-budget))
+  (field (name completion) (type symbol) (values typed-outcome-stop) (values step-budget-only) (values idle-or-step-budget)
+         (values test-device-or-idle-or-step-budget))
   (field (name reset) (type symbol) (values cold-reload))
   (field (name input-injection) (type symbol) (values recorded-backends))
   (field (name execution-budget) (type symbol) (values step-budget))

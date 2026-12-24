@@ -8,7 +8,7 @@
 //! frozen tree, never the real board or its units, so a damaged real one fails by its own name (ruling 5): `BOARD-VERDICT`'s
 //! frozen definition and three tiny part units, which the generator prefers to the repository's: the eight artifacts emitted,
 //! two derivations byte-identical, a faithful generation in sync, three hand-edited artifacts and a moved definition
-//! named as DRIFT, an overlapping region, an undeclared device and a composed catalogue its schema refuses (`GEN-UNTRACK.6`)
+//! named as DRIFT, an overlapping region, an undeclared device, a clock declared in part and a composed catalogue its schema refuses (`GEN-UNTRACK.6`)
 //! refused at generation, "no board" told apart from a board whose definition was deleted, and the own controls of the three
 //! tools a board composes through (`merge_records.py`, `discharge_assumptions.py`, `compose_units.py`). HONEST LIMIT, the script's: it
 //! says nothing about whether the definition is TRUE. Each self-test arm is one `tally.arm(` call, the idiom the
@@ -141,6 +141,81 @@ impl Tally {
             self.report(format!("BOARD-GEN self-test MISS: {name} — expected rc={expected} (reason: {want}), got rc={rc}\n{out}"));
         }
     }
+}
+
+/// The controls of a board's clock (`P5-BOARD.15`): the frozen board with a timer block emits it, and a clock declared in
+/// part, driven by another device than the one named, or standing still is refused by name.
+fn clock_controls(repo: &Path, t: &Path, tally: &mut Tally) {
+    let clocked = |case: &str, extra: &[(&str, &str)]| -> (i32, String) {
+        let (dir, out) = (
+            t.join(format!("clock-{case}")),
+            t.join(format!("clock-{case}-out")),
+        );
+        let _ = fs::create_dir_all(&dir);
+        let mut text = fs::read_to_string(repo.join(FROZEN_BOARD)).unwrap_or_default();
+        let clock = [
+            ("(interrupt unconnected)", "(interrupt machine-levels)"),
+            (
+                "(timers\n    (present false)",
+                "(timers\n    (present true)\n    (device \"uart0\")\n    (frequency-hz 1000)\n    (ticks-per-step 1)",
+            ),
+        ];
+        for (from, to) in clock.iter().chain(extra) {
+            // an edit whose text is gone would leave the control judging another board
+            if !text.contains(from) {
+                return (-1, format!("the text to change is gone: {from}"));
+            }
+            text = text.replacen(from, to, 1);
+        }
+        let _ = fs::write(dir.join("board.sexp"), text);
+        let (dir, shown) = (dir.display().to_string(), out.display().to_string());
+        let (rc, said) = generator(repo, &["--board-dir", &dir, "--out-dir", &shown]);
+        let hardware = fs::read_to_string(out.join("hardware.sexp")).unwrap_or_default();
+        (rc, format!("{said}{hardware}"))
+    };
+    let (rc, out) = clocked("whole", &[]);
+    tally.arm(
+        "GREEN a board with a timer block emits its clock",
+        rc,
+        0,
+        &out,
+        "(timers (device \"uart0\") (frequency-hz 1000) (ticks-per-step 1))",
+    );
+    let (rc, out) = clocked("part", &[("    (frequency-hz 1000)\n", "")]);
+    tally.arm(
+        "RED a clock declared in part is refused, naming what is missing",
+        rc,
+        2,
+        &out,
+        "timers present true, and frequency-hz is missing",
+    );
+    let (rc, out) = clocked("absent", &[("(present true)", "(present false)")]);
+    tally.arm(
+        "RED a clock declared and denied is refused, named",
+        rc,
+        2,
+        &out,
+        "timers present false, and device, frequency-hz, ticks-per-step is declared",
+    );
+    let (rc, out) = clocked(
+        "levels",
+        &[("(interrupt machine-levels)", "(interrupt none)")],
+    );
+    tally.arm(
+        "RED a timer block that drives no level is refused, named",
+        rc,
+        2,
+        &out,
+        "timers names ['uart0'], and the devices that drive the hart's machine levels are none",
+    );
+    let (rc, out) = clocked("still", &[("(ticks-per-step 1)", "(ticks-per-step 0)")]);
+    tally.arm(
+        "RED a clock that stands still is refused, named",
+        rc,
+        2,
+        &out,
+        "a clock has a rate and ticks at every step",
+    );
 }
 
 /// The RED/GREEN controls over a scratch copy of the frozen tree.
@@ -326,6 +401,7 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         captured(&out),
         "undeclared device",
     );
+    clock_controls(repo, &t, &mut tally);
     // RED: a part whose requirement loads but composes into a catalogue its schema refuses is refused at generation, by
     // the composed file's name. An untracked board directory is in no index-scoped gate's corpus, so the composer judges
     // what it writes (`GEN-UNTRACK.6`). The parts sit beside their own copy of the definition, which prefers them.

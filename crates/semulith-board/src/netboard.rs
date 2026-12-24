@@ -5,32 +5,15 @@
 //! generated from that definition, so no address is written twice. The rule for answering is
 //! its `D-BOARD-ACCESS-POLICY`: RAM answers every request; a device answers a load or a store
 //! of the width its datasheet defines; anything else is an access fault with no side effect.
+use crate::bus;
+pub use crate::bus::{OutsideRam, Region};
 use crate::lan9118::Lan9118;
 use crate::ram::Ram;
 use crate::uart::Uart;
-use semulith_core::env::{AccessWidth, BoundaryError, Environment, Failure, Request, Response};
-use semulith_core::exec_rv64gc::{self, HartEvent, HartObserver, NoHartObserver, StepRv64gc};
+use semulith_core::env::{BoundaryError, Environment, Failure, Request, Response};
+use semulith_core::exec_rv64gc::{HartObserver, NoHartObserver};
 use semulith_core::outcome::ModelError;
-use semulith_core::privilege;
 use semulith_core::state_rv64gc::ArchitecturalState;
-
-/// One region of the physical address map.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Region {
-    /// The region's first byte.
-    pub base: u64,
-    /// Its length in bytes.
-    pub size: u64,
-}
-
-impl Region {
-    /// The offset of `addr` in the region, when all `len` bytes from it lie inside.
-    #[must_use]
-    pub fn offset(self, addr: u64, len: u64) -> Option<u64> {
-        let offset = addr.checked_sub(self.base)?;
-        (len <= self.size && offset <= self.size - len).then_some(offset)
-    }
-}
 
 /// The board's address map, generated from its definition.
 pub mod map {
@@ -49,10 +32,6 @@ pub enum Stop {
     /// The processor's model or its contract failed. Never the guest's doing.
     Failed(ModelError),
 }
-
-/// An address range that does not lie wholly inside the board's RAM.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OutsideRam;
 
 /// The board after its cold reset, and as a run leaves it.
 pub struct Netboard {
@@ -97,24 +76,8 @@ impl Netboard {
         seen: &mut dyn HartObserver,
     ) -> Stop {
         for _ in 0..steps {
-            match exec_rv64gc::step_observed(hart, self, seen) {
-                StepRv64gc::Executed => {}
-                // D-RESERVED-DECODE: the profile delivers a word with no meaning as an illegal
-                // instruction, and leaves that act to the layer that runs the hart.
-                StepRv64gc::ReservedDecode { at, word } => {
-                    let from = hart.mode();
-                    let handler = privilege::trap_deliver(hart, 2, u64::from(word), at);
-                    seen.event(HartEvent::Trap {
-                        cause: 2,
-                        tval: u64::from(word),
-                        epc: at,
-                        from,
-                        to: hart.mode(),
-                        handler,
-                    });
-                    hart.set_pc(handler);
-                }
-                StepRv64gc::Failed(error) => return Stop::Failed(error),
+            if let Err(error) = bus::step(self, hart, seen) {
+                return Stop::Failed(error);
             }
         }
         Stop::Steps
@@ -163,48 +126,19 @@ impl Netboard {
             _ => Err(Failure::AccessFault.into()),
         }
     }
-
-    /// RAM's answer to `request`, which touches the `len` bytes from offset `at`.
-    fn memory(&mut self, request: Request, at: usize, len: usize) -> Response {
-        let mut word = [0; 8];
-        self.ram.read(at, &mut word[..len]);
-        let value = u64::from_le_bytes(word);
-        match request {
-            Request::Fetch { .. } => Response::Fetch(value as u32),
-            Request::FetchParcel { .. } => Response::FetchParcel(value as u16),
-            Request::Load { .. } | Request::AtomicLoad { .. } => Response::Load(value),
-            Request::WalkAccess { .. } => Response::WalkAccess(value),
-            Request::StorePermission { .. } => Response::StorePermitted,
-            Request::Store { data, .. } => {
-                self.ram.write(at, &data.to_le_bytes()[..len]);
-                Response::StoreDone
-            }
-        }
-    }
 }
 
 impl Environment for Netboard {
     fn request(&mut self, request: Request) -> Result<Response, BoundaryError> {
-        let (addr, width) = match request {
-            Request::Fetch { addr } => (addr, AccessWidth::W),
-            Request::FetchParcel { addr } => (addr, AccessWidth::H),
-            Request::WalkAccess { addr } => (addr, AccessWidth::D),
-            Request::Load { width, addr }
-            | Request::AtomicLoad { width, addr }
-            | Request::Store { width, addr, .. }
-            | Request::StorePermission { width, addr } => (addr, width),
-        };
+        let (addr, width) = bus::target(request)?;
         let len = width.bytes();
-        // An instruction starts at any even address: the processor has the C extension.
-        let align = match request {
-            Request::Fetch { .. } => 2,
-            _ => len,
-        };
-        if !addr.is_multiple_of(align) {
-            return Err(Failure::Misaligned.into());
-        }
         if let Some(offset) = map::RAM0.offset(addr, len) {
-            return Ok(self.memory(request, offset as usize, len as usize));
+            return Ok(bus::memory(
+                &mut self.ram,
+                request,
+                offset as usize,
+                len as usize,
+            ));
         }
         if let Some(offset) = map::UART0.offset(addr, len) {
             return match request {

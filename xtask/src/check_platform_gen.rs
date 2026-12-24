@@ -406,6 +406,92 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
         &out,
         "rv64gc-lab-v0 has no Sstc",
     );
+    // A board with a timer block (`P5-BOARD.15`): `mtime` is its clock and a test device its end, on the second contract alone.
+    let clock = |interrupt: &'static str| {
+        [
+            ("(interrupt unconnected)", interrupt),
+            (
+                "(timers\n    (present false)",
+                "(timers\n    (present true)\n    (device \"uart0\")\n    (frequency-hz 1000)\n    (ticks-per-step 1)",
+            ),
+        ]
+    };
+    let on = |case: &str, from: &Path, unit: Option<&Path>, extra: &[(&str, &str)]| {
+        let dir = t.join(format!("clocked-{case}"));
+        copy(
+            from,
+            &dir.join("board"),
+            &["board.sexp", "contract-obligations.sexp"],
+        );
+        if let Some(unit) = unit {
+            let name = unit.file_name().unwrap_or_default();
+            copy(unit, &dir.join(name), &["profile.sexp", "identity.sexp"]);
+        }
+        let mut pairs = clock("(interrupt machine-levels)").to_vec();
+        pairs.extend_from_slice(extra);
+        if edit(&dir.join("board/board.sexp"), &pairs) {
+            let (rc, out, manifest) = run(&dir.join("board"));
+            (rc, format!("{out}{manifest}"))
+        } else {
+            (-1, "a text to change is gone".to_owned())
+        }
+    };
+    let (rc, out) = on("bare", &board, Some(&unit), &[]);
+    let whole = [
+        "(time (time-source timer-block) (device \"uart0\") (frequency-hz 1000) (ticks-per-step 1)",
+        "(asynchronous-interrupts hart-and-timer-block) (interrupt-controller none)",
+        "(completion idle-or-step-budget)",
+        "a guest cannot report that it finished",
+    ];
+    let lost: Vec<&&str> = whole.iter().filter(|want| !out.contains(**want)).collect();
+    let (rc, out) = if lost.is_empty() {
+        (rc, out)
+    } else {
+        (1, format!("not in the manifest: {lost:?}\n{out}"))
+    };
+    tally.arm(
+        "GREEN a timer block is the board's clock",
+        rc,
+        0,
+        &out,
+        "platform.sexp generated",
+    );
+    let ends = [
+        ("(kind lan9118)", "(kind sifive-test)"),
+        (
+            "(completion idle-or-step-budget)",
+            "(completion test-device-or-idle-or-step-budget)",
+        ),
+    ];
+    let (rc, out) = on("test", &board, Some(&unit), &ends);
+    tally.arm(
+        "GREEN a test device is a way to end a run",
+        rc,
+        0,
+        &out,
+        "a guest that does not use the test device ends its run",
+    );
+    let (rc, out) = on("end", &board, Some(&unit), &ends[..1]);
+    tally.arm(
+        "RED a test device the board's test control does not name is refused, named",
+        rc,
+        2,
+        &out,
+        "completion 'idle-or-step-budget' is not what processor 'rv64gc-lab-v0' offers",
+    );
+    let (rc, out) = on(
+        "first",
+        &t.join("netboard-lab-v0"),
+        Some(&t.join("rv64i-lab-v0")),
+        &[],
+    );
+    tally.arm(
+        "RED a timer block on the processor without interrupts is refused, named",
+        rc,
+        2,
+        &out,
+        "the board declares no absence of timers, and this export does not describe that yet",
+    );
 }
 
 /// The RED/GREEN controls over a scratch copy of the real board: the definition and the composed obligations the export

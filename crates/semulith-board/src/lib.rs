@@ -10,19 +10,23 @@
 //! [`uart`] is the serial console of `netboard-lab-v0` and [`lan9118`] its network chip.
 //! [`netboard`] is that board: its memory, its address map and its devices, as the processor
 //! sees them. [`probe`] runs the board's firmware probes and says whose fault a failure is.
-//! [`tl16c550c`], [`clint`] and [`finisher`] are the next board's serial port, its timer and the device by
-//! which a program ends its run. No board composes them yet.
+//! [`virtboard`] is the second board, `virtboard-lab-v0`: it has a clock. [`tl16c550c`] is its serial port,
+//! [`clint`] its timer, and [`finisher`] the device by which a program ends its run.
 #![forbid(unsafe_code)]
 
+mod bus;
 pub mod clint;
 #[cfg(test)]
 mod contract;
 #[cfg(test)]
 mod expectations;
 pub mod finisher;
+#[cfg(test)]
+mod laboratory;
 pub mod lan9118;
 pub mod netboard;
 pub mod probe;
 mod ram;
 pub mod tl16c550c;
 pub mod uart;
+pub mod virtboard;

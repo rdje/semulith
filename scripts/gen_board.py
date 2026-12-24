@@ -179,6 +179,8 @@ def read_board(board_dir: Path) -> dict:
         "regions": regions,
         "reset_kinds": _strings(S.children(doc, "reset")[0], "kinds"),
         "console": str(S.field(S.children(doc, "serial-console")[0], "device")),
+        # P5-BOARD.15: the machine's clock, where a timer block has it
+        "timers": read_timers(S.children(doc, "timers")[0]),
         "absences": [
             {"element": name,
              "satisfies": _strings(S.children(doc, name)[0], "satisfies")}
@@ -206,6 +208,18 @@ def read_board(board_dir: Path) -> dict:
                                       "input-injection", "execution-budget",
                                       "trace-selection", "snapshots")},
     }
+
+
+def read_timers(form) -> dict | None:
+    """The timer block a board names and the clock it holds, or None where the board declares no timer."""
+    given = {n: S.children(form, n) for n in ("device", "frequency-hz", "ticks-per-step")}
+    present = str(S.field(form, "present")) == "true"
+    wrong = [n for n, found in given.items() if bool(found) != present]
+    if wrong:
+        raise GenError(f"timers present {str(present).lower()}, and {', '.join(wrong)} is "
+                       f"{'missing' if present else 'declared'}: a clock is declared whole or not at all")
+    return {"device": str(given["device"][0][1]), "frequency_hz": int(given["frequency-hz"][0][1]),
+            "ticks_per_step": int(given["ticks-per-step"][0][1])} if present else None
 
 
 def check_consistency(board: dict) -> None:
@@ -250,6 +264,13 @@ def check_consistency(board: dict) -> None:
         if d["id"] not in served:
             raise GenError(f"device '{d['id']}' has no mmio region — a wired device "
                            f"the map does not reach")
+    levels = [d["id"] for d in devices if d["interrupt"] == "machine-levels"]
+    clock = [board["timers"]["device"]] if board["timers"] else []
+    if levels != clock:
+        raise GenError(f"timers names {clock or 'no device'}, and the devices that drive the hart's machine levels "
+                       f"are {levels or 'none'}: they are the same one")
+    if clock and min(board["timers"]["frequency_hz"], board["timers"]["ticks_per_step"]) < 1:
+        raise GenError("timers: a clock has a rate and ticks at every step")
     if board["console"] not in served:
         raise GenError(f"serial console names '{board['console']}', which is not a "
                        f"wired device")
@@ -317,6 +338,10 @@ def render_hardware(board: dict) -> str:
                    f' (backend-tx {d["backend_tx"]}))')
     out.append(f'  (serial-console (device "{board["console"]}"))')
     out.append("  (reset" + "".join(f" (kinds {k})" for k in board["reset_kinds"]) + ")")
+    if board["timers"]:
+        t = board["timers"]
+        out.append(f'  (timers (device "{t["device"]}") (frequency-hz {t["frequency_hz"]}) '
+                   f'(ticks-per-step {t["ticks_per_step"]}))')
     for a in board["absences"]:
         sat = " ".join(f'(satisfies "{s}")' for s in a["satisfies"])
         out.append(f'  (absence (element {a["element"]}) {sat})')
@@ -366,8 +391,11 @@ def render_map(board: dict) -> str:
         widths = "/".join(str(w) for w in d["access_widths"])
         out.append(f"| `{d['id']}` | `{d['unit']}` | {d['kind']} | `{region_of[d['id']]}` "
                    f"| {widths}-bit | {d['interrupt']} | {d['backend_rx']} | {d['backend_tx']} |")
+    t = board["timers"]
+    clock = (f" Clock: `{t['device']}`, {t['frequency_hz']:,} Hz, {t['ticks_per_step']} tick at each step of the hart."
+             if t else "")
     out += ["", f"Serial console: `{board['console']}`. Reset: "
-            + ", ".join(board["reset_kinds"]) + " only.\n",
+            + ", ".join(board["reset_kinds"]) + f" only.{clock}\n",
             "## Declared absences\n",
             "| Element | Present | Satisfies |", "| --- | --- | --- |"]
     for a in board["absences"]:

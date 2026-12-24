@@ -29,6 +29,7 @@
   (field (name wiring) (type form) (head wiring) (repeat yes) (min 1))
   (field (name serial-console) (type form) (head serial-console))
   (field (name reset) (type form) (head reset))
+  (field (name timers) (type form) (head timers) (optional yes))
   (field (name absence) (type form) (head absence) (repeat yes) (min 1))
   (field (name disposition) (type form) (head disposition) (repeat yes) (optional yes)))
 
@@ -59,12 +60,13 @@
 (construct (name wiring)
   (field (name device) (type string) (min-length 1))
   (field (name unit) (type string) (min-length 1))
-  (field (name kind) (type symbol) (values sifive-uart) (values lan9118))
+  (field (name kind) (type symbol) (values sifive-uart) (values lan9118)
+         (values tl16c550c) (values sifive-clint) (values sifive-test))
   (field (name region) (type string) (min-length 1))
   (field (name access-widths) (type integer) (repeat yes) (min 1) (unique yes))
-  (field (name interrupt) (type symbol) (values unconnected))
-  (field (name backend-rx) (type symbol) (values recorded-input) (values recorded-trace-replay))
-  (field (name backend-tx) (type symbol) (values host-console) (values recording-sink)))
+  (field (name interrupt) (type symbol) (values unconnected) (values machine-levels) (values none))
+  (field (name backend-rx) (type symbol) (values recorded-input) (values recorded-trace-replay) (values none))
+  (field (name backend-tx) (type symbol) (values host-console) (values recording-sink) (values run-outcome) (values none)))
 
 (construct (name serial-console)
   (field (name device) (type string) (min-length 1)))
@@ -74,6 +76,11 @@
 
 ;; A declared absence, carried from the board definition with the obligation ids it
 ;; satisfies — the composition verdict's pre-wired edges, preserved through generation.
+(construct (name timers)
+  (field (name device) (type string) (min-length 1))
+  (field (name frequency-hz) (type integer))
+  (field (name ticks-per-step) (type integer)))
+
 (construct (name absence)
   (field (name element) (type symbol) (values timers) (values interrupt-controller))
   (field (name satisfies) (type string) (pattern "^OB-[A-Z0-9-]+\\Z") (repeat yes) (min 1)))

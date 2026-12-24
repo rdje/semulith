@@ -533,7 +533,7 @@ fn self_test(root: &Path, verbose: bool) -> bool {
     };
     // fixture corpus pair: obligations restate requirements — named in the GREEN fixture registry, omitted
     // from the RED one, so the completeness arm has something to catch. The pair spec globs the REAL corpus,
-    // so the GREEN fixture names every unit that carries the catalogues (nine since P5-BOARD.15).
+    // so the GREEN fixture names every unit that carries the catalogues (ten since P5-BOARD.15).
     let fixture_pairs: &[(&str, &str)] = &[(
         "profiles/*/contract-obligations.sexp",
         "profiles/*/requirements.sexp",
@@ -551,6 +551,7 @@ obligations (tl16c550c-lab-v0)\tprofiles/tl16c550c-lab-v0/requirements.sexp\tpro
 obligations (sifive-clint-lab-v0)\tprofiles/sifive-clint-lab-v0/requirements.sexp\tprofiles/sifive-clint-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (sifive-test-lab-v0)\tprofiles/sifive-test-lab-v0/requirements.sexp\tprofiles/sifive-test-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (netboard-lab-v0)\tgenerated/profiles/netboard-lab-v0/requirements.sexp\tgenerated/profiles/netboard-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
+obligations (virtboard-lab-v0)\tgenerated/profiles/virtboard-lab-v0/requirements.sexp\tgenerated/profiles/virtboard-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (rv64gc-lab-v0)\tprofiles/rv64gc-lab-v0/requirements.sexp\tprofiles/rv64gc-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n");
     tally.arm(
         root,
@@ -558,7 +559,7 @@ obligations (rv64gc-lab-v0)\tprofiles/rv64gc-lab-v0/requirements.sexp\tprofiles/
         fixture_pairs,
         "GREEN a well-formed registry naming every fixture pair",
         0,
-        "__CHECKED__ 13",
+        "__CHECKED__ 14",
     );
     write("state\tprofiles/rv64i-lab-v0/state.sexp\tprofiles/rv64i-lab-v0/profile.sexp\tNOT-A-DOCTRINE\n");
     tally.arm(

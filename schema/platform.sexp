@@ -92,15 +92,16 @@
 (construct (name device)
   (field (name id) (type string) (min-length 1))
   (field (name unit) (type string) (min-length 1))
-  (field (name kind) (type symbol) (values sifive-uart) (values lan9118))
+  (field (name kind) (type symbol) (values sifive-uart) (values lan9118)
+         (values tl16c550c) (values sifive-clint) (values sifive-test))
   (field (name material) (type string) (min-length 1))
   (field (name revision) (type string) (min-length 1))
   (field (name sha256) (type string) (pattern "^[0-9a-f]{64}\\Z"))
   (field (name region) (type string) (min-length 1))
   (field (name access-widths) (type integer) (repeat yes) (min 1) (unique yes))
-  (field (name interrupt) (type symbol) (values unconnected))
-  (field (name backend-rx) (type symbol) (values recorded-input) (values recorded-trace-replay))
-  (field (name backend-tx) (type symbol) (values host-console) (values recording-sink))
+  (field (name interrupt) (type symbol) (values unconnected) (values machine-levels) (values none))
+  (field (name backend-rx) (type symbol) (values recorded-input) (values recorded-trace-replay) (values none))
+  (field (name backend-tx) (type symbol) (values host-console) (values recording-sink) (values run-outcome) (values none))
   (field (name presence) (type symbol) (values offered)))
 
 ;; A declared absence is a fact with its evidence edge, not an omission.
@@ -138,7 +139,9 @@
 ;; host time, so the fidelity stays functional-only. The generator refuses any shape it
 ;; cannot judge rather than guessing a fidelity.
 (construct (name time)
-  (field (name time-source) (type symbol) (values none) (values hart-virtual))
+  (field (name time-source) (type symbol) (values none) (values hart-virtual) (values timer-block))
+  (field (name device) (type string) (min-length 1) (optional yes))
+  (field (name frequency-hz) (type integer) (optional yes))
   (field (name ticks-per-step) (type integer) (optional yes))
   (field (name frozen-counter-disposition) (type string) (pattern "^D-[A-Z0-9-]+\\Z") (optional yes))
   (field (name timing-fidelity) (type symbol) (values functional-only))
@@ -150,7 +153,7 @@
 (construct (name events)
   (field (name synchronous-exceptions) (type symbol) (values yes))
   (field (name requested-traps) (type symbol) (values yes))
-  (field (name asynchronous-interrupts) (type symbol) (values no) (values hart-internal))
+  (field (name asynchronous-interrupts) (type symbol) (values no) (values hart-internal) (values hart-and-timer-block))
   (field (name interrupt-controller) (type symbol) (values none))
   (field (name presence) (type symbol) (values limited)))
 
@@ -167,7 +170,8 @@
 ;; never by this document.
 (construct (name test-control)
   (field (name console-capture) (type symbol) (values host-console))
-  (field (name completion) (type symbol) (values typed-outcome-stop) (values step-budget-only) (values idle-or-step-budget))
+  (field (name completion) (type symbol) (values typed-outcome-stop) (values step-budget-only) (values idle-or-step-budget)
+         (values test-device-or-idle-or-step-budget))
   (field (name reset) (type symbol) (values cold-reload))
   (field (name input-injection) (type symbol) (values recorded-backends))
   (field (name execution-budget) (type symbol) (values step-budget))

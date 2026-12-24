@@ -1,0 +1,66 @@
+# DOSSIER — `virtboard-lab-v0` (EXPERIMENTAL)
+
+The second board: one **`rv64gc-lab-v0`** hart, 128 MiB of RAM and three devices. It is the first with a clock of its own, so a program on it
+can be interrupted by a timer, and the first on which a program can say that it has finished. Opened by `P5-BOARD.15` (`2026-12-24`,
+[`docs/tasks/P5-BOARD.md`](../../docs/tasks/P5-BOARD.md)) for [archogen](../../docs/ARCHOGEN_INTEGRATION.md)'s first machine. Its addresses are those
+of QEMU's RISC-V `virt` machine, from which that target is described.
+
+> **Claim scope.** EXPERIMENTAL. The board is defined, judged against the processor's contract, and runs programs from Rust
+> (`crates/semulith-board/src/virtboard.rs`). `P5-BOARD.15` gives it a command next. It is not QEMU's machine: it has
+> none of that machine's other devices, and where the two differ the table below says so.
+
+## The canonical definition
+
+[`board.sexp`](board.sexp) is the source, checked against [`schema/board.sexp`](../../schema/board.sexp). It pins each part by version and digest.
+
+| Part | Unit | Its source |
+| --- | --- | --- |
+| processor | `rv64gc-lab-v0` version 3, contract `rv64gc-lab-env-v6` | its own dossier |
+| `uart0`, the serial port | `tl16c550c-lab-v0` | TI's data sheet `SLLS177I` |
+| `clint0`, the timer and the software interrupt | `sifive-clint-lab-v0` | FU540-C000 manual v1p5, chapter 9 |
+| `test0`, by which a program ends its run | `sifive-test-lab-v0` | QEMU's `sifive_test.c` |
+
+`make sources` generates from it the address map ([`map.md`](../../generated/profiles/virtboard-lab-v0/map.md)), the hardware description
+([`hardware.sexp`](../../generated/profiles/virtboard-lab-v0/hardware.sexp)), the four composed catalogues and the export for a compatibility checker
+([`platform.sexp`](../../generated/profiles/virtboard-lab-v0/platform.sexp)). None of them is tracked.
+
+## Time
+
+The machine has one clock, `mtime` in `clint0`, at 10 MHz. One step of the hart is one tick, and a waiting hart steps too (`D-VIRT-TIME`). The
+serial line runs on the same clock: at 230,400 baud, the fastest its divisor gives, a character of ten bits takes 435 ticks (`D-VIRT-UART-WIRE`).
+So two runs of one program are the same, tick for tick, and no host time reaches the guest. How long the program takes on hardware is not
+modelled.
+
+An example: a program sets `mtimecmp` to `mtime` plus 100,000, enables the timer interrupt and executes `wfi`. 100,000 ticks, 10 ms, after it
+read `mtime`, the interrupt is taken.
+
+What the serial line does at each character time: one character may leave and one recorded character may arrive. A recording waits for a place in
+the receiver, so nothing that arrives is overrun. With everything at its reset value the port sends 5 data bits at 230,400 baud, so a program must
+set the format, as a driver does.
+
+## How a run ends
+
+A program stores `0x5555` at `0x10_0000` to say that it has finished, or `(code << 16) | 0x3333` to say that it has failed, and executes nothing
+after that store (`D-VIRT-END`). A program that never does ends as on the first board: when nothing more can happen, when no handler runs, or at the
+step budget. A request for a reset (`0x7777`) ends the run too. The board has a cold reset only, so whoever runs it starts it again
+(`D-VIRT-RESET`).
+
+## Where it differs from QEMU's machine
+
+| Point | Here | QEMU `virt`, commit `9c88811b` |
+| --- | --- | --- |
+| other devices | none | PLIC, virtio, flash, RTC, PCIe, a second serial port |
+| start | at the image's entry, all registers 0 | in its own ROM, with the hart's number and a device tree in `a0` and `a1` |
+| time | one tick for each step | the host's clock |
+| the serial region | 8 bytes | `0x100` bytes reserved |
+| a wider access of the serial port | access fault | split into bytes by QEMU |
+| `0x7777` at the test device | ends the run | restarts the machine |
+
+## Dossier status
+
+| Document | Status |
+| --- | --- |
+| `board.sexp` | the definition: ten assumptions of the processor claimed, 25 open points of the devices answered |
+| [`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md) | ACCEPTED, decided again at every commit by BOARD-VERDICT |
+| the board in Rust | `crates/semulith-board/src/virtboard.rs`, with 203 of the laboratory's 210 programs run on it unchanged |
+| the command, firmware probes, its book, its gate report | to come, `P5-BOARD.15` |

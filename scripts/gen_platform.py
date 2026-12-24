@@ -284,8 +284,23 @@ def environment_facts(board: dict, prof: dict, params: dict[str, dict]) -> dict:
                      "alone"],
                  "traps": "no firmware services and no environment ABI: ECALL and EBREAK trap to the guest's own handler"}
     _expect(params, O, "harts", prof["harts"], f"the profile declares {prof['harts']}")
-    if present:  # the facts above are a board's on which nothing drives the hart
-        raise GenError(f"the board declares no absence of {' or '.join(present)}, and this export describes neither yet")
+    if present == ["timers"] and "OB-ENV-VIRTUAL-TIME" not in params:
+        t = board["timers"]
+        ends = "test-device-or-" if any(d["kind"] == "sifive-test" for d in board["devices"]) else ""
+        facts.update(
+            time=f'(time-source timer-block) (device "{t["device"]}") (frequency-hz {t["frequency_hz"]}) '
+                 f'(ticks-per-step {t["ticks_per_step"]})',
+            asynchronous="hart-and-timer-block", completion=ends + facts["completion"], limitations=[
+                f"the only clock is mtime in {t['device']}: {t['ticks_per_step']} tick per step of the hart, never host time; "
+                f"it says nothing about how long anything takes on hardware",
+                f"{t['device']} is the only device that interrupts the guest, by its timer and software interrupts; drivers of "
+                f"the others poll",
+                ("a guest that does not use the test device ends its run as nothing more can happen on the board, as no "
+                 "handler runs, or at its step budget" if ends else facts["limitations"][2]),
+                facts["limitations"][3]])
+    elif present:  # the facts above are a board's on which nothing drives the hart
+        raise GenError(f"the board declares no absence of {' or '.join(present)}, and this export does not describe "
+                       f"{'that' if len(present) == 1 else 'both'} yet")
     return facts
 
 
@@ -362,12 +377,12 @@ def render_platform(board: dict, prof: dict, params: dict[str, dict],
         out.append(line + " (presence offered))")
     out[-1] += ")"
     for d in board["devices"]:
-        widths = " ".join(str(w) for w in d["access_widths"])
+        widths = " ".join(f"(access-widths {w})" for w in d["access_widths"])
         out.append(
             f'  (device (id "{d["id"]}") (unit "{d["unit"]}") (kind {d["kind"]}) '
             f'(material "{d["material"]}") (revision "{d["revision"]}") '
             f'(sha256 "{d["sha256"]}")\n'
-            f'    (region "{region_of[d["id"]]}") (access-widths {widths}) '
+            f'    (region "{region_of[d["id"]]}") {widths} '
             f'(interrupt {d["interrupt"]}) (backend-rx {d["backend_rx"]}) '
             f'(backend-tx {d["backend_tx"]}) (presence offered))')
     for a in board["absences"]:
@@ -403,7 +418,7 @@ def render_platform(board: dict, prof: dict, params: dict[str, dict],
         f'    (execution-budget {t["execution-budget"]}) '
         f'(trace-selection {t["trace-selection"]}) (snapshots {t["snapshots"]}) '
         f'(presence offered))')
-    widths = sorted({w for d in board["devices"] for w in d["access_widths"]})
+    widths = ", ".join(f"{d['id']} {'/'.join(map(str, d['access_widths']))}-bit" for d in board["devices"])
     limitations = [
         (f'ACCEPTED on finite evidence, within the limits its gate report (BOARD) lists, on its processor '
          f'{p["unit"]} v{p["version"]}; no conformance claim'
@@ -414,9 +429,7 @@ def render_platform(board: dict, prof: dict, params: dict[str, dict],
             a["element"].replace("-", " "), facts["absence"].replace("-", " "), ", ".join(a["satisfies"]), facts["absent"])
           for a in board["absences"]),
         *facts["limitations"],
-        'MMIO accesses honour exactly the declared widths ('
-        + "/".join(str(w) for w in widths)
-        + f'-bit on this board); {facts["refused_width"]}',
+        f'each device answers exactly its declared widths ({widths}); {facts["refused_width"]}',
         facts["traps"],
     ]
     if frozen:
