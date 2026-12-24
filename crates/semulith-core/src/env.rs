@@ -5,10 +5,10 @@
 //! Scope: the `rv64i-lab-env-v0` dispositions (`profiles/rv64i-lab-v0/ENVIRONMENT.md`
 //! §"The boundary inventory") — fetch supply, data access, reset, code visibility — plus,
 //! for the rv64gc composition, the page-table walk's own read kind ([`Request::WalkAccess`];
-//! `rv64gc-lab-env-v1`'s `OB-GC-ENV-TRANSLATION-INPUTS`). What a machine drives into the hart, its
+//! `OB-GC-ENV-TRANSLATION-INPUTS-V7`). What a machine drives into the hart, its
 //! interrupt levels and its time, does not cross here: it is set between two steps
-//! ([`crate::inputs`]; `OB-GC-ENV-EVENT-DELIVERY-V6`). No reservation invalidation exists
-//! (`OB-GC-ENV-RESERVATION-EVENTS`).
+//! ([`crate::inputs`]; `OB-GC-ENV-EVENT-DELIVERY-V7`). So is the report of a device's write to
+//! memory, which can end a reservation (`OB-GC-ENV-RESERVATION-EVENTS-V7`).
 //!
 //! The contract pins, as types rather than prose:
 //!

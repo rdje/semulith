@@ -36,7 +36,7 @@ class Fixture(B.Fixture):
             frozenset({"REQ-GC-M"}),
             frozenset({"OB-GC-M"}),
         )
-        # The default case's program, claims and control (rv64gc-m-forms-v9 since P4-SYSTEM.23 c moved the default off the
+        # The default case's program, claims and control (rv64gc-m-forms-v10 now; P4-SYSTEM.23 c moved the default off the
         # retired one-claim rv64gc-signed-div-truncation-v2): one graph property per declared claim, in the case's order.
         case = self.case = E.G.reviewed_case(E.G.CASE_ID)
         self.experiment.update(program=case.program, instructions=case.instructions)

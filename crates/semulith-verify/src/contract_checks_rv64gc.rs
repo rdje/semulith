@@ -38,28 +38,28 @@ pub struct ContractCheck {
 pub static CHECKS: &[ContractCheck] = &[
     ContractCheck {
         id: "CHK-SC-DETERMINISTIC-POS",
-        obligation: "OB-GC-SC-DETERMINISTIC-V2",
+        obligation: "OB-GC-SC-DETERMINISTIC-V7",
         evidence: Evidence::Execution(
             crate::contract_execution_rv64gc::ExecutionCheck::ScDeterministicPositive,
         ),
     },
     ContractCheck {
         id: "CHK-SC-DETERMINISTIC-NEG",
-        obligation: "OB-GC-SC-DETERMINISTIC-V2",
+        obligation: "OB-GC-SC-DETERMINISTIC-V7",
         evidence: Evidence::Execution(
             crate::contract_execution_rv64gc::ExecutionCheck::ScDeterministicNegative,
         ),
     },
     ContractCheck {
         id: "CHK-RESERVATION-POS",
-        obligation: "OB-GC-RESERVATION-V2",
+        obligation: "OB-GC-RESERVATION-V7",
         evidence: Evidence::Execution(
             crate::contract_execution_rv64gc::ExecutionCheck::ReservationPositive,
         ),
     },
     ContractCheck {
         id: "CHK-RESERVATION-NEG",
-        obligation: "OB-GC-RESERVATION-V2",
+        obligation: "OB-GC-RESERVATION-V7",
         evidence: Evidence::Execution(
             crate::contract_execution_rv64gc::ExecutionCheck::ReservationNegative,
         ),
@@ -418,39 +418,39 @@ pub static CHECKS: &[ContractCheck] = &[
         ]),
     },
     ContractCheck {
-        id: "CHK-GC-ENV-RESET-V6-POS",
-        obligation: "OB-GC-ENV-RESET-V6",
+        id: "CHK-GC-ENV-RESET-V7-POS",
+        obligation: "OB-GC-ENV-RESET-V7",
         evidence: Evidence::Boundary(crate::contract_boundary_rv64gc::BoundaryCheck::ResetPositive),
     },
     ContractCheck {
-        id: "CHK-GC-ENV-RESET-V6-NEG",
-        obligation: "OB-GC-ENV-RESET-V6",
+        id: "CHK-GC-ENV-RESET-V7-NEG",
+        obligation: "OB-GC-ENV-RESET-V7",
         evidence: Evidence::Boundary(crate::contract_boundary_rv64gc::BoundaryCheck::ResetNegative),
     },
     ContractCheck {
-        id: "CHK-GC-ENV-ORDERING-POS",
-        obligation: "OB-GC-ENV-ORDERING",
+        id: "CHK-GC-ENV-ORDERING-V7-POS",
+        obligation: "OB-GC-ENV-ORDERING-V7",
         evidence: Evidence::Boundary(
             crate::contract_boundary_rv64gc::BoundaryCheck::OrderingPositive,
         ),
     },
     ContractCheck {
-        id: "CHK-GC-ENV-ORDERING-NEG",
-        obligation: "OB-GC-ENV-ORDERING",
+        id: "CHK-GC-ENV-ORDERING-V7-NEG",
+        obligation: "OB-GC-ENV-ORDERING-V7",
         evidence: Evidence::Boundary(
             crate::contract_boundary_rv64gc::BoundaryCheck::OrderingNegative,
         ),
     },
     ContractCheck {
-        id: "CHK-GC-ENV-EVENT-DELIVERY-V6-POS",
-        obligation: "OB-GC-ENV-EVENT-DELIVERY-V6",
+        id: "CHK-GC-ENV-EVENT-DELIVERY-V7-POS",
+        obligation: "OB-GC-ENV-EVENT-DELIVERY-V7",
         evidence: Evidence::Boundary(
             crate::contract_boundary_rv64gc::BoundaryCheck::EventDeliveryPositive,
         ),
     },
     ContractCheck {
-        id: "CHK-GC-ENV-EVENT-DELIVERY-V6-NEG",
-        obligation: "OB-GC-ENV-EVENT-DELIVERY-V6",
+        id: "CHK-GC-ENV-EVENT-DELIVERY-V7-NEG",
+        obligation: "OB-GC-ENV-EVENT-DELIVERY-V7",
         evidence: Evidence::Boundary(
             crate::contract_boundary_rv64gc::BoundaryCheck::EventDeliveryNegative,
         ),
@@ -588,13 +588,13 @@ pub static CHECKS: &[ContractCheck] = &[
         evidence: Evidence::Scope,
     },
     ContractCheck {
-        id: "CHK-CSR-SET-V5-POS",
-        obligation: "OB-CSR-SET-V5",
+        id: "CHK-CSR-SET-V7-POS",
+        obligation: "OB-CSR-SET-V7",
         evidence: Evidence::Scope,
     },
     ContractCheck {
-        id: "CHK-CSR-SET-V5-NEG",
-        obligation: "OB-CSR-SET-V5",
+        id: "CHK-CSR-SET-V7-NEG",
+        obligation: "OB-CSR-SET-V7",
         evidence: Evidence::Scope,
     },
     ContractCheck {
@@ -698,13 +698,13 @@ pub static CHECKS: &[ContractCheck] = &[
         evidence: Evidence::Guests(&["m-div", "m-alias"]),
     },
     ContractCheck {
-        id: "CHK-GC-ENV-TRANSLATION-INPUTS-POS",
-        obligation: "OB-GC-ENV-TRANSLATION-INPUTS",
+        id: "CHK-GC-ENV-TRANSLATION-INPUTS-V7-POS",
+        obligation: "OB-GC-ENV-TRANSLATION-INPUTS-V7",
         evidence: Evidence::Guests(&["sv39-translate-4k", "sv39-svade"]),
     },
     ContractCheck {
-        id: "CHK-GC-ENV-TRANSLATION-INPUTS-NEG",
-        obligation: "OB-GC-ENV-TRANSLATION-INPUTS",
+        id: "CHK-GC-ENV-TRANSLATION-INPUTS-V7-NEG",
+        obligation: "OB-GC-ENV-TRANSLATION-INPUTS-V7",
         evidence: Evidence::Guests(&["inj-walk-l2", "inj-walk-l1", "inj-walk-l0"]),
     },
     ContractCheck {
@@ -732,14 +732,18 @@ pub static CHECKS: &[ContractCheck] = &[
         ),
     },
     ContractCheck {
-        id: "CHK-GC-ENV-RESERVATION-EVENTS-POS",
-        obligation: "OB-GC-ENV-RESERVATION-EVENTS",
-        evidence: Evidence::Guests(&["a-lrsc-loop", "a-lrsc-pair"]),
+        id: "CHK-GC-ENV-RESERVATION-EVENTS-V7-POS",
+        obligation: "OB-GC-ENV-RESERVATION-EVENTS-V7",
+        evidence: Evidence::Boundary(
+            crate::contract_boundary_rv64gc::BoundaryCheck::ReservationEventsPositive,
+        ),
     },
     ContractCheck {
-        id: "CHK-GC-ENV-RESERVATION-EVENTS-NEG",
-        obligation: "OB-GC-ENV-RESERVATION-EVENTS",
-        evidence: Evidence::Guests(&["a-lrsc-mustfail"]),
+        id: "CHK-GC-ENV-RESERVATION-EVENTS-V7-NEG",
+        obligation: "OB-GC-ENV-RESERVATION-EVENTS-V7",
+        evidence: Evidence::Boundary(
+            crate::contract_boundary_rv64gc::BoundaryCheck::ReservationEventsNegative,
+        ),
     },
     ContractCheck {
         id: "CHK-GC-PARTIAL-PROGRESS-POS",

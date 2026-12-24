@@ -76,9 +76,9 @@ RESIDUALS = (
     ("cycle", "M", READS, ZICNTR),
     ("time", "M", READS, ZICNTR),
     ("instret", "M", READS, ZICNTR),
-    ("mcountinhibit", "M", LABELS,
-     "optional and outside the laboratory's set, which traps it, and implemented by Sail (the reference row's "
-     "residual)"),
+    ("mcountinhibit", "M", AFTER,
+     "a WARL register, whose every bit reads zero here, no counter being inhibitable, and Sail keeps CY, IR and the "
+     "bits of its writable HPM counters writable (RVP-MACHINE §2.1.1.12)"),
     ("tselect", "M", LABELS,
      "the debug trigger module is optional and outside the laboratory's set, which traps it, and Sail implements "
      "tselect (the reference row's residual)"),

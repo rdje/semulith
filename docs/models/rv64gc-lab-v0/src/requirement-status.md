@@ -1,13 +1,9 @@
 # Requirement status derived
 
-> **`P4-SYSTEM.23`'s window.** The outputs on this page were measured before the CSR set grew to the pinned
-> minimum of 38; the catalogue that credited them stands at commit `b11ec8d0`. Every case pins the state table, so
-> slice b1 (2026-12-07) retired the 42 case-backed credits, declared `rv64gc-csr-set-v5` and retired
-> `rv64gc-csr-set-v4` ([cases retired from the tree](retired-cases.md)); slice c (2026-12-08) declared the other 41
-> again one id on and retired 40 predecessors and the two legacy cases, `rv64gc-m-forms-v8` staying until its
-> successor is credited; slice d (2026-12-08) captured all 42 once, each of the 41's traces byte-identical to its
-> predecessor's, and e re-issues the credits and measures these examples again under the successors. Until then a
-> command naming a retired case refuses, and the cases still in the tree read stale or uncredited.
+> **Version 3's window, open since 2026-12-24 (`P4-SYSTEM.26` c).** The CSR set gained `mcountinhibit`. Every case pins the state table, so the
+> 42 case credits were retired and the cases declared again, one id on. What this page measured, it measured on their predecessors
+> ([cases retired from the tree](retired-cases.md); the catalogue that credited them stands at commit `95a60f99`), and it is measured
+> again when the successors are captured. Until then a command that names a retired case refuses.
 
 The catalogue's `implementation_status` is not carried; it is derived from the
 evidence graph and drift-checked, as the policy's "Status and supersession"

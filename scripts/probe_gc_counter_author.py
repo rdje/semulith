@@ -123,7 +123,7 @@ def terminal_control(root, positive):
 
 def check(author, root, *, positive=sstc_positive):
     # menvcfg holds STCE and FIOM, senvcfg FIOM alone (P4-SYSTEM.23 b1: the pinned minimum requires FIOM writable).
-    for name, mask in (('mcounteren', 7), ('scounteren', 7), ('menvcfg', (1 << 63) | 1), ('senvcfg', 1)):
+    for name, mask in (('mcounteren', 7), ('scounteren', 7), ('menvcfg', (1 << 63) | 1), ('senvcfg', 1), ('mcountinhibit', 0)):
         hart = author.Hart()
         for value in (0xffffffffffffffff, 0, 2):
             author.csr_write_value(hart, name, value)
@@ -259,6 +259,7 @@ def main():
                            'h.csr[name] = (old & ~keep) | (v & keep); h.csr["mip"] &= ~32'),
         'enable-mask': ('(old & ~0xffffffff) | (v & 7)', 'v'),
         'stce-mask': ('keep = (1 << 63) | 1 ', 'keep = (1 << 64) - 1 '),
+        'inhibit-mask': ('h.csr[name] = old & ~0xffffffff ', 'h.csr[name] = v '),
         'fiom-mask': ('h.csr[name] = (old & ~1) | (v & 1)', 'h.csr[name] = v'),
         'timer-tm': ('if not tm or not stce:', 'if not stce:'),
         'timer-stce': ('if not tm or not stce:', 'if not tm:'),

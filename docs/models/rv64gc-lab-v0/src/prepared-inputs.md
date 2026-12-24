@@ -3,7 +3,7 @@
 > **The two legacy cases left at `P4-SYSTEM.23` c (2026-12-08).** `rv64gc-signed-div-truncation-v2` and
 > `rv64gc-m-forms-v3`, which this page describes, were the tools' default case and fixture until the CSR set's window moved
 > `scripts/matched_gpr_property.py`; they retired then ([cases retired from the tree](retired-cases.md)) and read back
-> from history. The default is now `rv64gc-m-forms-v9`, declared in that commit and captured at slice d. The measurements
+> from history. The default became `rv64gc-m-forms-v9`, and is `rv64gc-m-forms-v10` since `P4-SYSTEM.26` c. The measurements
 > below stay as what was measured; the commands that run today name the current case.
 
 The first proposed canonical case now has four retained inputs under
@@ -217,8 +217,8 @@ wrong rounding the retained case's control carries. The source author reports th
 boundary 12 and nowhere else.
 
 ```bash
-python3 scripts/prepare_div_inputs.py --verify --case rv64gc-m-forms-v9
-python3 scripts/prepare_div_inputs.py --show --case rv64gc-m-forms-v9
+python3 scripts/prepare_div_inputs.py --verify --case rv64gc-m-forms-v10
+python3 scripts/prepare_div_inputs.py --show --case rv64gc-m-forms-v10
 python3 scripts/probe_div_capture_inputs.py
 ```
 

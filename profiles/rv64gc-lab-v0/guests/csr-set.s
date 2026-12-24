@@ -1,5 +1,5 @@
 auipc x1, 0                  #: the handler's base: this instruction's own address. | RVI-RV32I §1.1.4
-addi x1, x1, 628             #: the handler sits right after the main body. | RVI-RV32I §1.1.4
+addi x1, x1, 636             #: the handler sits right after the main body. | RVI-RV32I §1.1.4
 csrrw x0, mtvec, x1          #: direct-mode mtvec = the handler; no GPR written. | RVP-MACHINE §2.1.1.7
 lui x31, 0x2                 #: bit 13: mstatus.FS = Initial, so the FP CSRs are accessible. | RVP-MACHINE §2.1.1.6.7
 csrrs x0, mstatus, x31       #: set FS; no GPR written. | RVI-ZICSR §5.1.1
@@ -77,6 +77,8 @@ addi x18, x0, -1             #: a sentinel the read of mimpid must replace (the 
 csrrs x18, mimpid, x0        #: mimpid is implemented and reads 0, the value of a field that is not implemented: the value replaces the sentinel; rs1 = x0 writes nothing. | RVI-ZICSR §5.1.1; RVP-CSR §1.1.1; RVP-MACHINE §2.1.1.4
 addi x19, x0, -1             #: a sentinel the read of mconfigptr must replace (the set grew to 38 at P4-SYSTEM.23). | RVI-RV32I §1.1.4
 csrrs x19, mconfigptr, x0    #: mconfigptr is implemented and reads 0, no configuration data structure exists: the value replaces the sentinel; rs1 = x0 writes nothing. | RVI-ZICSR §5.1.1; RVP-CSR §1.1.1; RVP-MACHINE §2.1.1.17
+addi x20, x0, -1             #: a sentinel the read of mcountinhibit must replace (it joined the set at P4-SYSTEM.26). | RVI-RV32I §1.1.4
+csrrs x20, mcountinhibit, x0 #: mcountinhibit is implemented and reads 0, no counter being inhibited: the value replaces the sentinel; rs1 = x0 writes nothing. | RVI-ZICSR §5.1.1; RVP-CSR §1.1.1; RVP-MACHINE §2.1.1.12
 csrrsi x0, menvcfg, 1        #: menvcfg.FIOM <- 1: on a hart with S-mode the bit is writable, not read-only zero. | RVI-ZICSR §5.1.1; RVP-MACHINE §2.1.1.18
 addi x20, x0, -1             #: sentinel. | RVI-RV32I §1.1.4
 csrrs x20, menvcfg, x0       #: menvcfg reads its FIOM back, 1, above a reset value of 0: the write held. | RVI-ZICSR §5.1.1; RVP-MACHINE §2.1.1.18

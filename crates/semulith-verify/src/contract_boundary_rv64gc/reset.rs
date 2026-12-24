@@ -27,7 +27,7 @@ const IMAGE: [u8; 4] = [0x13, 0x03, 0x70, 0x00];
 // CSR identity is by architectural address, independent of generated storage order.
 // mcause=0 is the laboratory's declared power-on cause; misa/mstatus are the
 // only nonzero raw owners. Cold STCE=0 selects zero software mip.STIP.
-const RAW: [(&str, u16, u64); 31] = [
+const RAW: [(&str, u16, u64); 32] = [
     ("mvendorid", 0xf11, 0),
     ("marchid", 0xf12, 0),
     ("mimpid", 0xf13, 0),
@@ -46,6 +46,7 @@ const RAW: [(&str, u16, u64); 31] = [
     ("mtval", 0x343, 0),
     ("menvcfg", 0x30a, 0),
     ("mcounteren", 0x306, 0),
+    ("mcountinhibit", 0x320, 0),
     ("mcycle", 0xb00, 0),
     ("minstret", 0xb02, 0),
     ("stvec", 0x105, 0),
@@ -86,7 +87,7 @@ fn cold_state(
     memory: &FlatMemory,
 ) -> Result<(), ContractViolation> {
     require(
-        INTEGER_COUNT == 32 && FP_COUNT == 32 && CSR_COUNT == 31 && CSR_ELEMENTS.len() == 38,
+        INTEGER_COUNT == 32 && FP_COUNT == 32 && CSR_COUNT == 32 && CSR_ELEMENTS.len() == 39,
         "owner inventory",
         None,
     )?;
@@ -401,10 +402,10 @@ mod tests {
         positive().unwrap();
         let cases = cases();
         // 133 since P4-SYSTEM.23 b1: five CSR owners joined (mvendorid, marchid, mimpid, mconfigptr, senvcfg).
-        // 135 since P4-SYSTEM.26: a line the machine left high, and a time it left driven.
+        // 136 since P4-SYSTEM.26: a line the machine left high, a time it left driven, and mcountinhibit.
         assert_eq!(
             cases.len(),
-            135,
+            136,
             "every register/CSR and retained owner stays represented"
         );
         for case in cases {

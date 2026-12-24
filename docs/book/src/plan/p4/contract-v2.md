@@ -696,6 +696,21 @@ the hart waits, and hold `time` and the `stimecmp` comparison to a driven clock 
 Four records are superseded by four, so the count stays at 58 effective obligations and 116 realized checks. A hart that nobody drives behaves as before,
 so no credit lapsed.
 
+## Version 7: one more register, because firmware asks for it
+
+Version 7 (`P4-SYSTEM.26` c, `decision_the-csr-set-meets-its-pinned-minimum.md`) adds `mcountinhibit` to the CSR set. The register lets
+software stop a counter. The architecture leaves it optional and lets every bit read zero, and here every bit does. What matters is that it answers at all.
+OpenSBI, the firmware that starts Linux, finds a processor's age by reading registers that newer versions added:
+
+| Register that answers | OpenSBI concludes |
+| --- | --- |
+| `mcounteren` | 1.10 or later |
+| and `mcountinhibit` | 1.11 or later |
+| and `menvcfg` | 1.12 or later |
+
+A processor without the second one is taken for 1.10, whatever the third would say. OpenSBI then keeps the supervisor's timer switched off, and Linux stops at its
+first use of it. With the register present and reading zero, the same kernel starts its first program.
+
 ## Historical verification receipts
 
 Dated progress counts, pre-bind identity checks and exact provenance receipts

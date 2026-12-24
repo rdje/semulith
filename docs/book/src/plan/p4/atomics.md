@@ -30,7 +30,8 @@ physical address and width all match; otherwise it returns 1 without storing.
 This laboratory chooses no spurious failure and exact-width matching. These
 are declared profile policies within the architecture's permitted latitude;
 public reference agreement does not make them universal ISA requirements.
-Ordinary instructions do not provide external invalidation events here.
+Ordinary instructions do not end it. A device that writes to the reserved bytes does
+([below](#when-a-device-writes-to-the-reserved-bytes)).
 
 AMOs translate once with store/AMO permissions, then issue consecutive Load
 and Store requests at the same physical address. The returned value precedes
@@ -240,7 +241,8 @@ environment pairs cover their declared boundary rules; these add no extra credit
 
 The frozen `OB-RESERVATION` said invalidation was exactly the specification's
 one-hart set. That wording overstated the authority of the selected policy.
-`OB-GC-RESERVATION-V2` supersedes it without changing frozen v0/v1. The live
+`OB-GC-RESERVATION-V2` supersedes it without changing frozen v0/v1, and contract version 7
+adds a device's write (`OB-GC-RESERVATION-V7`). The live
 profile decision and requirement use the same qualified statement. This was
 v2's thirteenth member; its two executable bindings landed together.
 
@@ -248,13 +250,14 @@ This laboratory chooses an exact physical address, byte width and validity bit.
 Virtual aliases can pair when their physical address and width agree. Exact-width
 matching, preserving the reservation across ordinary same-hart instructions,
 and retaining it across traps are declared choices, rather than the ISA's only
-permitted realization. The environment supplies no other-hart or device writes.
+permitted realization. There is no other hart, and the laboratory has no device that writes memory.
 
 | Boundary | Selected reservation effect |
 | --- | --- |
 | Completed LR | Replace address/width and set valid |
 | Completed SC, success or failure, at any address | Clear valid; retain address/width bookkeeping |
 | LR/SC alignment, translation or physical access fault | Preserve prior valid/address/width and suppress destination writes |
+| A device's write that touches a reserved byte | Clear valid; retain address/width bookkeeping |
 | Ordinary instruction | Preserve the reservation; direct histories include SW, SD, FSD, AMOADD, ADDI and FENCE |
 | Cold reset | Address=0, width=0, valid=false |
 
@@ -286,9 +289,41 @@ That reservation binding changed no CPU semantics, guest data or reference
 lineage. The SC pair below shares its observations; final freeze and the
 remaining CPU evidence gates still follow.
 
+## When a device writes to the reserved bytes
+
+A disk or a network chip can write to main memory by itself. The architecture is firm on what
+that means for a program that is between its LR and its SC: "The SC must fail if a write from
+some other device to the bytes accessed by the LR can be observed to occur between the LR and
+SC" (RVI-A §12.1.2). An SC that succeeded there would store over the device's data, and the
+program would believe that nobody had touched the word.
+
+Until contract version 7 the contract said that no such write exists. That was true of the
+laboratory and of both boards. It was found to be untrue of the next machine when the model of
+its disk was written (`P7-COMPUTER.2` b).
+
+The rule is small. A device writes between two steps, and before the next step the machine
+tells the hart where and how much: `ArchitecturalState::memory_written(address, length)`.
+
+| LR.W at `0x1800` holds | The device then writes | The SC.W at `0x1800` |
+| --- | --- | --- |
+| `0x1800` to `0x1803` | `0x1600` to `0x17ff`, a sector that ends just before | succeeds, returns 0 |
+| `0x1800` to `0x1803` | `0x1604` to `0x1803`, a sector whose last four bytes are these | fails, returns 1, stores nothing |
+| `0x1800` to `0x1803` | `0x1803`, one byte | fails, returns 1, stores nothing |
+| `0x1800` to `0x1803` | `0x1804` to `0x1807` | succeeds, returns 0 |
+
+The report does nothing else. It wakes no waiting hart and raises no interrupt; those are the
+device's interrupt line. The hart cannot notice a machine that keeps silent about a write, so
+the contract names that as the machine's violation, and the check's fixture watches the device
+(`crates/semulith-verify/src/contract_boundary_rv64gc/reservation_events.rs`). It works out
+byte by byte whether a write touches the reservation, for ten lengths up to a sector at every
+position around the word, and never asks the rule that it judges.
+
+Rejected: letting a device wait while a reservation is held. A program whose comparison fails
+leaves its reservation behind and never issues the SC, so the device could wait for ever.
+
 ## Qualified deterministic SC policy
 
-`OB-GC-SC-DETERMINISTIC-V2` supersedes the frozen statement that described the
+`OB-GC-SC-DETERMINISTIC-V2`, and version 7's successor of it, supersede the frozen statement that described the
 reservation match as the whole SC outcome. Its decision and requirement now
 state the same qualified laboratory policy. Alignment, Store translation and
 physical permission come before a completed success or failure. A valid exact

@@ -154,7 +154,7 @@ MUTATION_TESTS = {
     "absent-walk-held": "test_an_absent_walk_comparison_its_record_reads_not_held_is_pending",
     "absent-risk": "test_an_absent_capture_leaves_the_adversarial_execution_unavailable",
 }
-XLEN_CASE_ID = "rv64gc-xlen-forms-v6"  # the XLEN case's reviewed capture: xlen-v1 (a43a-2f), xlen-v2 (a43b-2e), xlen-v3 (a43e-5), xlen-v4 (a49-3), xlen-v5 (P4-SYSTEM.20 f2), xlen-v6 (P4-SYSTEM.23 d)
+XLEN_CASE_ID = "rv64gc-xlen-forms-v7"  # the XLEN case's reviewed capture: xlen-v1 (a43a-2f), xlen-v2 (a43b-2e), xlen-v3 (a43e-5), xlen-v4 (a49-3), xlen-v5 (P4-SYSTEM.20 f2), xlen-v6 (P4-SYSTEM.23 d)
 
 
 RESULT_NAMES = ("verification.json", "measured-experiment.sexp")  # a capture's results, in the order the review names them
@@ -181,22 +181,25 @@ def control_text(case_id: str, step: int, register: str) -> str:
     return f"the step and registers it diverged at are the absent receipt's; witness step {step} {register}"
 
 
-CSR_CASE_ID = "rv64gc-csr-set-v5"  # the first implementation-defined case (a43b-3g), re-captured as v2 (a43e-5), v3 (a49-3) and v4 (P4-SYSTEM.20 f2);
+CSR_CASE_ID = "rv64gc-csr-set-v6"  # the first implementation-defined case (a43b-3g), re-captured as v2 (a43e-5), v3 (a49-3) and v4 (P4-SYSTEM.20 f2);
 # v5 is the 38-CSR program (P4-SYSTEM.23 b1, captured at d, credited at e)
-ZICNTR_CASE_ID = "rv64gc-zicntr-v5"  # the second, on the same configuration (a43c-5), re-captured as v2 (a43e-5), v3 (a49-3) and v4 (P4-SYSTEM.20 f2)
-SSTC_CASE_ID = "rv64gc-sstc-v4"  # the third, and the first with a delivered interrupt (a43e-5), re-captured as v2 (a49-3) and v3 (P4-SYSTEM.20 f2)
+ZICNTR_CASE_ID = "rv64gc-zicntr-v6"  # the second, on the same configuration (a43c-5), re-captured as v2 (a43e-5), v3 (a49-3) and v4 (P4-SYSTEM.20 f2)
+SSTC_CASE_ID = "rv64gc-sstc-v5"  # the third, and the first with a delivered interrupt (a43e-5), re-captured as v2 (a49-3) and v3 (P4-SYSTEM.20 f2)
 # G-OBLIGATIONS' Batches I, II-a and II-b, re-issued or credited at a49-3: the requirement each case binds, and the forms that write no GPR, so a later read predeclares them.
-BATCH_I = {"rv64gc-alu-imm-v4": ("REQ-D-ALU-IMM", "OB-ALU-IMM", "low"), "rv64gc-alu-reg-v4": ("REQ-D-ALU-REG", "OB-ALU-REG", "low"), "rv64gc-lui-auipc-v4": ("REQ-D-LUI-AUIPC", "OB-LUI-AUIPC", "medium"), "rv64gc-jalr-lsb-v4": ("REQ-D-JALR-LSB", "OB-JALR-LSB", "medium"), "rv64gc-no-delay-slots-v4": ("REQ-D-NO-DELAY-SLOTS", "OB-NO-DELAY-SLOTS", "low"), "rv64gc-shamt-v4": ("REQ-D-SHAMT", "OB-SHAMT", "high"), "rv64gc-wsuffix-v4": ("REQ-D-WSUFFIX", "OB-WSUFFIX", "high"), "rv64gc-load-ext-v4": ("REQ-D-LOAD-EXT", "OB-LOAD-EXT", "high"), "rv64gc-load-x0-v4": ("REQ-D-LOAD-X0", "OB-LOAD-X0", "high"), "rv64gc-ecall-ebreak-v4": ("REQ-D-ECALL-EBREAK", "OB-GC-ECALL-EBREAK-V3", "high"), "rv64gc-csr-access-v4": ("REQ-GC-CSR-ACCESS", "OB-GC-CSR-ACCESS", "high"), "rv64gc-counters-v4": ("REQ-GC-COUNTERS", "OB-GC-COUNTERS", "medium"), "rv64gc-fencei-v4": ("REQ-GC-FENCEI", "OB-GC-FENCEI", "low"), "rv64gc-ialign-16-v4": ("REQ-D-IALIGN-16", "OB-IALIGN-16", "medium"), "rv64gc-atomics-v3": ("REQ-GC-ATOMICS", "OB-GC-ATOMICS", "high"), "rv64gc-c-forms-v3": ("REQ-GC-C", "OB-GC-C", "medium"), "rv64gc-f-forms-v3": ("REQ-GC-F", "OB-GC-F", "high"), "rv64gc-d-forms-v3": ("REQ-GC-D", "OB-GC-D", "high")}
+BATCH_I = {"rv64gc-alu-imm-v5": ("REQ-D-ALU-IMM", "OB-ALU-IMM", "low"), "rv64gc-alu-reg-v5": ("REQ-D-ALU-REG", "OB-ALU-REG", "low"), "rv64gc-lui-auipc-v5": ("REQ-D-LUI-AUIPC", "OB-LUI-AUIPC", "medium"), "rv64gc-jalr-lsb-v5": ("REQ-D-JALR-LSB", "OB-JALR-LSB", "medium"), "rv64gc-no-delay-slots-v5": ("REQ-D-NO-DELAY-SLOTS", "OB-NO-DELAY-SLOTS", "low"), "rv64gc-shamt-v5": ("REQ-D-SHAMT", "OB-SHAMT", "high"), "rv64gc-wsuffix-v5": ("REQ-D-WSUFFIX", "OB-WSUFFIX", "high"), "rv64gc-load-ext-v5": ("REQ-D-LOAD-EXT", "OB-LOAD-EXT", "high"), "rv64gc-load-x0-v5": ("REQ-D-LOAD-X0", "OB-LOAD-X0", "high"), "rv64gc-ecall-ebreak-v5": ("REQ-D-ECALL-EBREAK", "OB-GC-ECALL-EBREAK-V3", "high"), "rv64gc-csr-access-v5": ("REQ-GC-CSR-ACCESS", "OB-GC-CSR-ACCESS", "high"), "rv64gc-counters-v5": ("REQ-GC-COUNTERS", "OB-GC-COUNTERS", "medium"), "rv64gc-fencei-v5": ("REQ-GC-FENCEI", "OB-GC-FENCEI", "low"), "rv64gc-ialign-16-v5": ("REQ-D-IALIGN-16", "OB-IALIGN-16", "medium"), "rv64gc-atomics-v4": ("REQ-GC-ATOMICS", "OB-GC-ATOMICS", "high"), "rv64gc-c-forms-v4": ("REQ-GC-C", "OB-GC-C", "medium"), "rv64gc-f-forms-v4": ("REQ-GC-F", "OB-GC-F", "high"), "rv64gc-d-forms-v4": ("REQ-GC-D", "OB-GC-D", "high")}
 # The seven with a switch, credited at a50-4: each binds its requirement and reads its first difference from the retained effect.
-SWITCHES = {"rv64gc-svade-v3": ("REQ-D-SVADE", "OB-SVADE", "medium", "its declared alternative", "step 93 (csrrs x22, scause, x0): Sail {}, expectations {'x22': 13}"), "rv64gc-atomic-misalign-v3": ("REQ-D-ATOMIC-MISALIGN", "OB-ATOMIC-MISALIGN", "medium", "its declared alternative", "step 24 (csrrs x30, mcause, x0): Sail {'x30': 4}, expectations {'x30': 5}"), "rv64gc-fault-priority-v3": ("REQ-D-FAULT-PRIORITY", "OB-GC-FAULT-PRIORITY-V2", "medium", "its declared alternative", "step 159 (csrrs x22, scause, x0): Sail {'x22': 13}, expectations {'x22': 4}"), "rv64gc-priv-modes-v3": ("REQ-D-PRIV-MODES", "OB-PRIV-MODES", "high", "its declared alternative", "step 5 (csrrs x5, misa, x0): Sail {'x5': 9223372036855828781}, expectations {'x5': 9223372036856090925}"), "rv64gc-sv39-v3": ("REQ-D-SV39", "OB-SV39", "high", "its declared alternative", "step 17 (csrrs x5, satp, x0): Sail {'x5': 10376293541462147075}, expectations {'x5': 0}"), "rv64gc-reservation-v3": ("REQ-D-RESERVATION", "OB-GC-RESERVATION-V2", "medium", "the profile override", "step 23 (sc.w x15, x6, (x3)): Sail {'x15': 0}, expectations {'x15': 1}"), "rv64gc-sc-deterministic-v3": ("REQ-D-SC-DETERMINISTIC", "OB-GC-SC-DETERMINISTIC-V2", "medium", "the profile override", "step 21 (sc.w x15, x6, (x3)): Sail {'x15': 0}, expectations {'x15': 1}")}
+SWITCHES = {"rv64gc-svade-v4": ("REQ-D-SVADE", "OB-SVADE", "medium", "its declared alternative", "step 93 (csrrs x22, scause, x0): Sail {}, expectations {'x22': 13}"), "rv64gc-atomic-misalign-v4": ("REQ-D-ATOMIC-MISALIGN", "OB-ATOMIC-MISALIGN", "medium", "its declared alternative", "step 24 (csrrs x30, mcause, x0): Sail {'x30': 4}, expectations {'x30': 5}"), "rv64gc-fault-priority-v4": ("REQ-D-FAULT-PRIORITY", "OB-GC-FAULT-PRIORITY-V2", "medium", "its declared alternative", "step 159 (csrrs x22, scause, x0): Sail {'x22': 13}, expectations {'x22': 4}"), "rv64gc-priv-modes-v4": ("REQ-D-PRIV-MODES", "OB-PRIV-MODES", "high", "its declared alternative", "step 5 (csrrs x5, misa, x0): Sail {'x5': 9223372036855828781}, expectations {'x5': 9223372036856090925}"), "rv64gc-sv39-v4": ("REQ-D-SV39", "OB-SV39", "high", "its declared alternative", "step 17 (csrrs x5, satp, x0): Sail {'x5': 10376293541462147075}, expectations {'x5': 0}"), "rv64gc-reservation-v4": ("REQ-D-RESERVATION", "OB-GC-RESERVATION-V7", "medium", "the profile override", "step 23 (sc.w x15, x6, (x3)): Sail {'x15': 0}, expectations {'x15': 1}"), "rv64gc-sc-deterministic-v4": ("REQ-D-SC-DETERMINISTIC", "OB-GC-SC-DETERMINISTIC-V7", "medium", "the profile override", "step 21 (sc.w x15, x6, (x3)): Sail {'x15': 0}, expectations {'x15': 1}")}
 # The six `defined` of the last 17, credited at a51-3.
-LAST_DEFINED = {"rv64gc-composition-v3": ("REQ-D-GC-COMPOSITION", "OB-GC-COMPOSITION", "low"), "rv64gc-ext-closure-v3": ("REQ-D-EXT-CLOSURE", "OB-EXT-CLOSURE", "medium"), "rv64gc-priv-revision-v3": ("REQ-D-PRIV-REVISION", "OB-PRIV-REVISION", "low"), "rv64gc-rvwmo-v3": ("REQ-D-RVWMO", "OB-RVWMO", "medium"), "rv64gc-priv-insns-v3": ("REQ-D-PRIV-INSNS", "OB-PRIV-INSNS", "medium"), "rv64gc-priv-forms-v3": ("REQ-GC-PRIV-INSNS", "OB-GC-PRIV-INSNS-V3", "high")}
+LAST_DEFINED = {"rv64gc-composition-v4": ("REQ-D-GC-COMPOSITION", "OB-GC-COMPOSITION", "low"), "rv64gc-ext-closure-v4": ("REQ-D-EXT-CLOSURE", "OB-EXT-CLOSURE", "medium"), "rv64gc-priv-revision-v4": ("REQ-D-PRIV-REVISION", "OB-PRIV-REVISION", "low"), "rv64gc-rvwmo-v4": ("REQ-D-RVWMO", "OB-RVWMO", "medium"), "rv64gc-priv-insns-v4": ("REQ-D-PRIV-INSNS", "OB-PRIV-INSNS", "medium"), "rv64gc-priv-forms-v4": ("REQ-GC-PRIV-INSNS", "OB-GC-PRIV-INSNS-V3", "high")}
 # The two with a switch of the last 17, credited at a51-6.
-LAST_SWITCHES = {"rv64gc-no-h-v3": ("REQ-D-NO-H", "OB-NO-H", "low", "its declared alternative", "step 5 (csrrs x5, misa, x0): Sail {'x5': 9223372036856091053}, expectations {'x5': 9223372036856090925}"), "rv64gc-no-pmp-v3": ("REQ-D-NO-PMP", "OB-NO-PMP", "low", "its declared alternative", "step 22 (ld x7, x1, 0): Sail {}, expectations {'x7': 66}")}
+LAST_SWITCHES = {"rv64gc-no-h-v4": ("REQ-D-NO-H", "OB-NO-H", "low", "its declared alternative", "step 5 (csrrs x5, misa, x0): Sail {'x5': 9223372036856091053}, expectations {'x5': 9223372036856090925}"), "rv64gc-no-pmp-v4": ("REQ-D-NO-PMP", "OB-NO-PMP", "low", "its declared alternative", "step 22 (ld x7, x1, 0): Sail {}, expectations {'x7': 66}")}
 # The four with no switch of the last 17, credited at a51-10: each row reads a declared disposition in place of an effect.
-NO_SWITCH = {"rv64gc-endian-v3": ("REQ-D-ENDIAN", "OB-ENDIAN", "medium", "DS-ENDIAN", "byte-0"), "rv64gc-fence-v3": ("REQ-D-FENCE", "OB-FENCE", "medium", "DS-FENCE", "fence-fm-reserved"), "rv64gc-walk-implicit-v3": ("REQ-D-WALK-IMPLICIT", "OB-WALK-IMPLICIT", "high", "DS-WALK-IMPLICIT", "walk-three"), "rv64gc-partial-progress-v3": ("REQ-GC-PARTIAL-PROGRESS", "OB-GC-PARTIAL-PROGRESS", "high", "DS-PARTIAL-PROGRESS", "load-rd-kept")}
-READ_AFTER = {"rv64gc-no-delay-slots-v4": ["beq", "bge", "bgeu", "blt", "bltu", "bne"], "rv64gc-load-ext-v4": ["sb", "sd", "sh", "sw"], "rv64gc-load-x0-v4": ["lb", "lbu", "ld", "lh", "lhu", "lw", "lwu"], "rv64gc-ecall-ebreak-v4": ["ebreak", "ecall"], "rv64gc-fencei-v4": ["fence.i"], "rv64gc-c-forms-v3": ["c.beqz", "c.bnez", "c.ebreak", "c.fld", "c.fldsp", "c.fsd", "c.fsdsp", "c.j", "c.jr", "c.nop", "c.sd", "c.sdsp", "c.sw", "c.swsp"], "rv64gc-f-forms-v3": ["fadd.s", "fcvt.s.l", "fcvt.s.lu", "fcvt.s.w", "fcvt.s.wu", "fdiv.s", "flw", "fmadd.s", "fmax.s", "fmin.s", "fmsub.s", "fmul.s", "fmv.w.x", "fnmadd.s", "fnmsub.s", "fsgnj.s", "fsgnjn.s", "fsgnjx.s", "fsqrt.s", "fsub.s", "fsw"], "rv64gc-d-forms-v3": ["fadd.d", "fcvt.d.l", "fcvt.d.lu", "fcvt.d.s", "fcvt.d.w", "fcvt.d.wu", "fcvt.s.d", "fdiv.d", "fld", "fmadd.d", "fmax.d", "fmin.d", "fmsub.d", "fmul.d", "fmv.d.x", "fnmadd.d", "fnmsub.d", "fsd", "fsgnj.d", "fsgnjn.d", "fsgnjx.d", "fsqrt.d", "fsub.d"], "rv64gc-priv-insns-v3": ["mret", "sfence.vma", "sret", "wfi"], "rv64gc-priv-forms-v3": ["mret", "sfence.vma", "sret", "wfi"]}
+NO_SWITCH = {"rv64gc-endian-v4": ("REQ-D-ENDIAN", "OB-ENDIAN", "medium", "DS-ENDIAN", "byte-0"), "rv64gc-fence-v4": ("REQ-D-FENCE", "OB-FENCE", "medium", "DS-FENCE", "fence-fm-reserved"), "rv64gc-walk-implicit-v4": ("REQ-D-WALK-IMPLICIT", "OB-WALK-IMPLICIT", "high", "DS-WALK-IMPLICIT", "walk-three"), "rv64gc-partial-progress-v4": ("REQ-GC-PARTIAL-PROGRESS", "OB-GC-PARTIAL-PROGRESS", "high", "DS-PARTIAL-PROGRESS", "load-rd-kept")}
+READ_AFTER = {"rv64gc-no-delay-slots-v5": ["beq", "bge", "bgeu", "blt", "bltu", "bne"], "rv64gc-load-ext-v5": ["sb", "sd", "sh", "sw"], "rv64gc-load-x0-v5": ["lb", "lbu", "ld", "lh", "lhu", "lw", "lwu"], "rv64gc-ecall-ebreak-v5": ["ebreak", "ecall"], "rv64gc-fencei-v5": ["fence.i"], "rv64gc-c-forms-v4": ["c.beqz", "c.bnez", "c.ebreak", "c.fld", "c.fldsp", "c.fsd", "c.fsdsp", "c.j", "c.jr", "c.nop", "c.sd", "c.sdsp", "c.sw", "c.swsp"], "rv64gc-f-forms-v4": ["fadd.s", "fcvt.s.l", "fcvt.s.lu", "fcvt.s.w", "fcvt.s.wu", "fdiv.s", "flw", "fmadd.s", "fmax.s", "fmin.s", "fmsub.s", "fmul.s", "fmv.w.x", "fnmadd.s", "fnmsub.s", "fsgnj.s", "fsgnjn.s", "fsgnjx.s", "fsqrt.s", "fsub.s", "fsw"], "rv64gc-d-forms-v4": ["fadd.d", "fcvt.d.l", "fcvt.d.lu", "fcvt.d.s", "fcvt.d.w", "fcvt.d.wu", "fcvt.s.d", "fdiv.d", "fld", "fmadd.d", "fmax.d", "fmin.d", "fmsub.d", "fmul.d", "fmv.d.x", "fnmadd.d", "fnmsub.d", "fsd", "fsgnj.d", "fsgnjn.d", "fsgnjx.d", "fsqrt.d", "fsub.d"], "rv64gc-priv-insns-v4": ["mret", "sfence.vma", "sret", "wfi"], "rv64gc-priv-forms-v4": ["mret", "sfence.vma", "sret", "wfi"]}
 # The groups above name the CSR set's window's successors (P4-SYSTEM.23 c to e), as version 1's named its own (P4-SYSTEM.20 f3).
+# P4-SYSTEM.26 c declared them again one id on, uncaptured: until the next slice captures them, the method review retains one, its default case. That
+# slice empties this.
+WINDOW_RETAINED = ("rv64gc-m-forms-v9",)
 OVERRIDE = "profiles/rv64gc-lab-v0/reference/sail-rv64gc-lab-v0.override.sexp"
 BINARY = "b" * 64
 METHOD = dict(disposition="satisfied", capture_binding="matched", record_disposition="valid",
@@ -1106,7 +1109,7 @@ class PolicyTests(unittest.TestCase):
         done = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / "review_div_policy.py"), "--every-retained", "--json"],
                               capture_output=True, text=True, cwd=str(ROOT))
         tables = json.loads(done.stdout)
-        self.assertEqual([t["case_id"] for t in tables], [self.M.CASE_ID, XLEN_CASE_ID, CSR_CASE_ID, ZICNTR_CASE_ID, SSTC_CASE_ID, *BATCH_I, *SWITCHES, *LAST_DEFINED, *LAST_SWITCHES, *NO_SWITCH])
+        self.assertEqual([t["case_id"] for t in tables], list(WINDOW_RETAINED) or [self.M.CASE_ID, XLEN_CASE_ID, CSR_CASE_ID, ZICNTR_CASE_ID, SSTC_CASE_ID, *BATCH_I, *SWITCHES, *LAST_DEFINED, *LAST_SWITCHES, *NO_SWITCH])
         moved = {t["case_id"]: moved_inputs(ROOT, t["case_id"]) for t in tables}
         catalogue = ROOT / "profiles" / "rv64gc-lab-v0" / "credits.sexp"
         forms = self.M.S.parse(catalogue.read_text()) if catalogue.is_file() else []
@@ -1154,6 +1157,8 @@ class PolicyTests(unittest.TestCase):
                     self.assertIsNone(t["invalidated_by"])
                     self.assertEqual(self.M.summary(t), (0, "DIV-POLICY: satisfied — 11 of 11 legs satisfied; " + (
                         "credited by " + ", ".join(ids) if ids else "no qualification credit")))
+        if WINDOW_RETAINED:
+            return  # the groups' detail judges the successors, once the next slice retains them
         table, xlen, csr, zicntr, sstc, *batch = tables
         no_switch = batch[-len(NO_SWITCH):]; batch = batch[:-len(NO_SWITCH)]
         for t in no_switch:
@@ -1203,17 +1208,17 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual((xlen["requirement_id"], xlen["obligation_ids"], xlen["category"], xlen["risk"]),
                          ("REQ-D-XLEN", ["OB-XLEN"], "defined", "low"))
         self.assertEqual((csr["requirement_id"], csr["obligation_ids"], csr["category"], csr["risk"]),
-                         ("REQ-D-CSR-SET", ["OB-CSR-SET-V5"], "implementation-defined", "high"))
+                         ("REQ-D-CSR-SET", ["OB-CSR-SET-V7"], "implementation-defined", "high"))
         self.assertIn(effect_text(CSR_CASE_ID, "the profile override", "step 34 (csrrs x20, mcycle, x0): Sail {}, expectations {'x20': 34}"),
                       self.legs_text(csr, "matched-reference-comparison"))
-        self.assertIn("coverage is vacuous, its 68 predeclared witnesses", self.legs_text(csr, "form-coverage"))
+        self.assertIn("coverage is vacuous, its 69 predeclared witnesses", self.legs_text(csr, "form-coverage"))
         self.assertIn("independent-exact-expectation", self.legs_text(csr, "risk-method"))
-        self.assertIn(control_text(CSR_CASE_ID, 186, "x28"), self.legs_text(csr, "discriminating-control"))
+        self.assertIn(control_text(CSR_CASE_ID, 188, "x28"), self.legs_text(csr, "discriminating-control"))
         # The feature disposition names properties; each is one this case declares (its declaration, captured or not).
         declared = {str(self.M._one(p, "id")) for p in self.M.S.children(self.M.S.children(self.M._one_form(
             ROOT / "evidence" / CSR_CASE_ID / "planned-experiment.sexp", "experiment"), "verification")[0], "property")}
-        self.assertEqual(len(declared), 68)
-        words = {word.strip("(),.;:") for word in self.M.FEATURE_DISPOSITIONS["OB-CSR-SET-V5"].split()}
+        self.assertEqual(len(declared), 69)
+        words = {word.strip("(),.;:") for word in self.M.FEATURE_DISPOSITIONS["OB-CSR-SET-V7"].split()}
         cited = {word for word in words if word.startswith(("s-", "u-", "refused-", "alias-", "csr-", "mhartid-", "fs-", "fiom-"))}
         self.assertEqual(len(cited), 30, sorted(cited))
         self.assertEqual(cited - declared, set())

@@ -48,7 +48,7 @@ REVIEWED_MODULES = frozenset(
 REVIEWED_EXTERNALS = frozenset(
     """__future__ argparse ast collections contextlib copy csv dataclasses decimal errno
     fractions functools hashlib itertools json math os pathlib platform re shutil
-    signal stat struct subprocess sys tempfile tomllib unittest""".split()
+    signal stat struct subprocess sys tempfile time tomllib unittest""".split()
 )
 FRAGMENTS = ("a", "c", "d", "f", "m", "rv64i", "system", "zicntr", "zicsr", "zifencei")
 DATA_PATHS = frozenset(

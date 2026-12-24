@@ -119,6 +119,7 @@ def load_cases(root: Path) -> list[dict]:
         if not planned.exists() and not receipt_path.exists():
             continue  # not an experiment case; never descended into further
         exp, bindings = _planned(planned)
+        _agrees(case, bindings)
         if not receipt_path.exists():
             # A declared case awaiting its capture (P4-SYSTEM.14 a42au): the declaration binds
             # requirements but carries no receipt, so it credits nothing. Its profile is the one its
@@ -166,6 +167,15 @@ def _planned(planned: Path) -> tuple[list, list[tuple[str, tuple[str, ...]]]]:
         _require(req is not None, f"property without requirement_id in {planned}")
         bindings.append((req, tuple(_strings(prop, "obligation_ids"))))
     return exp, bindings
+
+
+def _agrees(case: Path, bindings: list[tuple[str, tuple[str, ...]]]) -> None:
+    """A planned record is rendered from its case's declaration and is not tracked, so an older one can stand beside a declaration that has
+    moved since, and hide it here while a fresh clone reads it (P4-SYSTEM.26 c). What the two bind must be one set."""
+    named = {(req, ob) for req, obs in _declared_bindings(case) for ob in obs}
+    bound = {(req, ob) for req, obs in bindings for ob in obs}
+    _require(not named or named == bound, f"{case.name}: its planned record binds {sorted(bound - named)} and its declaration {sorted(named - bound)}; "
+             "remove the planned record and render it again (scripts/case_outcome.py --regenerate)")
 
 
 def _captured(root: Path, case: Path) -> dict | None:

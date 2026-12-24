@@ -27,7 +27,7 @@ import check_sexp_schema as K
 import measure_config_effect as M
 
 ROOT = Path(__file__).resolve().parent.parent
-CASE = "rv64gc-csr-set-v5"
+CASE = "rv64gc-csr-set-v6"
 CASE_DIR = ROOT / "evidence" / CASE
 REGENERATE = "python3 -B scripts/case_outcome.py --regenerate"
 STEP, REGISTER, OBSERVED, EXPECTED = 34, "x20", [], 34
@@ -35,18 +35,9 @@ STEP, REGISTER, OBSERVED, EXPECTED = 34, "x20", [], 34
 # (P4-SYSTEM.20) measured all twelve again under the successors' names at f2, each trace byte-identical to its predecessor's.
 # The CSR set's window (P4-SYSTEM.23) measured them again at d, when it captured the successors: eleven traces byte-identical
 # to their predecessors', and CASE's, whose guest b1 grew to the 38 CSRs, with the same first difference.
-RETAINED = ((CASE, STEP, REGISTER, OBSERVED, EXPECTED),
-            ("rv64gc-zicntr-v5", 6, "x5", [], 6),
-            ("rv64gc-sstc-v4", 8, "x5", [], 8),
-            ("rv64gc-svade-v3", 93, "x22", [], 13),
-            ("rv64gc-atomic-misalign-v3", 24, "x30", [("x30", 4)], 5),
-            ("rv64gc-fault-priority-v3", 159, "x22", [("x22", 13)], 4),
-            ("rv64gc-priv-modes-v3", 5, "x5", [("x5", 9223372036855828781)], 9223372036856090925),
-            ("rv64gc-sv39-v3", 17, "x5", [("x5", 10376293541462147075)], 0),
-            ("rv64gc-reservation-v3", 23, "x15", [("x15", 0)], 1),
-            ("rv64gc-sc-deterministic-v3", 21, "x15", [("x15", 0)], 1),
-            ("rv64gc-no-h-v3", 5, "x5", [("x5", 9223372036856091053)], 9223372036856090925),
-            ("rv64gc-no-pmp-v3", 22, "x7", [], 66))
+# P4-SYSTEM.26 c retired all twelve with their cases; the successors are declared, and each effect is measured again when they are captured.
+# Until then no effect is retained, and none may be present unjudged.
+RETAINED = ()
 MUTATIONS = {
     "reuse": ("if record_path.exists() or trace_path.exists():", "if False:"),
     "recorded": ("    if Outcome.recorded(root, case_id):\n", "    if False:\n"),  # GEN-UNTRACK.3 a: the never-rerun guard
@@ -155,7 +146,7 @@ class EffectTests(unittest.TestCase):
         binary = self.binary()
         code, detail = M.measure(self.root, CASE, binary)
         self.assertEqual(code, 0, detail)
-        self.assertIn("step 186", detail)  # the control's step in the 38-CSR program (P4-SYSTEM.23 b1)
+        self.assertIn("step 188", detail)  # the control's step in the program of P4-SYSTEM.26 c, mcountinhibit read
         record, trace = M.effect_paths(self.root, CASE)
         self.assertEqual(trace.read_bytes(), self.trace.read_bytes())
         constructs, operators = K.load_schema(ROOT / "schema" / "config-effect.sexp")
@@ -179,7 +170,7 @@ class EffectTests(unittest.TestCase):
         M.measure(self.root, CASE, self.binary())
         self.assertEqual(self.seen.read_bytes(), M.profile_config(self.root))
         self.assertNotEqual(self.seen.read_bytes(), (CASE_DIR / "reference-config.json").read_bytes())
-        self.assertIn(f"--inst-limit 213", self.ran.read_text())
+        self.assertIn("--inst-limit 215", self.ran.read_text())
 
     def declare(self, switches):
         (self.root / M.Prep.alternative_path(CASE)).write_text(f'(alternative (case_id "{CASE}") (reason "Selects otherwise."){switches})\n')

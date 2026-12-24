@@ -1,4 +1,4 @@
-# The composition verdict — `virtboard-lab-v0` v0 against `rv64gc-lab-env-v6`
+# The composition verdict — `virtboard-lab-v0` v0 against `rv64gc-lab-env-v7`
 
 **Verdict: ACCEPTED** (`P5-BOARD.15`, `2026-12-24`). Each of the 10 assumptions of the processor's contract is claimed by exactly one part of the
 board, and each of the 25 points that the devices leave to a board is answered by exactly one decision. The **BOARD-VERDICT** doctrine
@@ -10,16 +10,16 @@ What it judges are declarations, not a running board. The verdict is about the d
 
 | Assumption | Satisfied by |
 | --- | --- |
-| `OB-GC-ENV-RESET-V6` | `reset`: one cold reset, complete before the first access |
+| `OB-GC-ENV-RESET-V7` | `reset`: one cold reset, complete before the first access |
 | `OB-GC-ENV-VIRTUAL-TIME-V6` | `timers`: `mtime` in `clint0`, one tick at each step, and `time` reads it |
 | `OB-GC-ENV-INTERRUPT-SOURCES-V6` | `timers`: `clint0` drives MSIP and MTIP; MEIP and the signal into SEIP stay low |
-| `OB-GC-ENV-EVENT-DELIVERY-V6` | `interrupt-controller`: there is none, and the levels of `clint0` change between two steps only |
+| `OB-GC-ENV-EVENT-DELIVERY-V7` | `interrupt-controller`: there is none, and the levels of `clint0` change between two steps only |
 | `OB-GC-ENV-ADDRESS-UNITS` | `D-VIRT-MEMORY-MAP`: one space of bytes, four regions that do not overlap |
 | `OB-GC-ENV-DATA-ACCESS-V4` | `D-VIRT-ACCESS-POLICY`: each device answers its declared widths, and everything else is refused without a side effect |
 | `OB-GC-ENV-FETCH-SUPPLY` | `D-VIRT-FETCH`: from RAM only |
-| `OB-GC-ENV-TRANSLATION-INPUTS` | `D-VIRT-PAGE-TABLES`: in RAM only, written by the hart alone |
-| `OB-GC-ENV-ORDERING` | `D-VIRT-DEVICE-EFFECTS`: no second agent; an access is complete when it returns |
-| `OB-GC-ENV-RESERVATION-EVENTS` | `D-VIRT-DEVICE-EFFECTS`: nothing but the hart writes memory |
+| `OB-GC-ENV-TRANSLATION-INPUTS-V7` | `D-VIRT-PAGE-TABLES`: in RAM only, written by the hart alone |
+| `OB-GC-ENV-ORDERING-V7` | `D-VIRT-DEVICE-EFFECTS`: no second agent; an access is complete when it returns |
+| `OB-GC-ENV-RESERVATION-EVENTS-V7` | `D-VIRT-DEVICE-EFFECTS`: nothing but the hart writes memory |
 
 This is the first board that uses what version 6 of the contract added: a machine that drives the hart.
 

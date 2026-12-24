@@ -20,7 +20,6 @@ import matched_gpr_identity as Identity
 import matched_gpr_unit_collector as U
 import probe_matched_gpr_property_evaluation as PropertyFixture
 import records_sexp as R
-import settle_killpg  # noqa: F401  (these tests run the collector)
 
 ROOT = Path(__file__).resolve().parent.parent
 CHILD = '''import json,pathlib,sys
@@ -260,7 +259,7 @@ class CombinedTests(unittest.TestCase):
 
     def test_the_capture_names_the_case_it_binds(self):
         """The default case is only a default; naming another declared case over this record collects, then refuses by name."""
-        result = self.run_unit("refused", case_id="rv64gc-csr-set-v5")
+        result = self.run_unit("refused", case_id="rv64gc-csr-set-v6")
         self.assertIn("property claim", result.reason)
         self.assertEqual(result.collection.disposition, "recorded")
         self.assertEqual(result.evaluation.source_values.disposition, "matched")

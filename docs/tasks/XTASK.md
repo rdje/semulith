@@ -590,7 +590,7 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   probes the driver names, 8 reach `killpg`. Before, 3 of the 7 that run the collector failed, the three of the push. After,
   all 7 pass with one EPERM per group and with three. The eighth, `probe_capture_guarded.py`, fails under this imitation by
   construction, since each of its attempts makes new groups; it repeats the attempt itself (XTASK.13 q). The xtask test
-  `settled_killpg` holds the three promises. When `P4-SYSTEM.24`'s window repairs the collector, both files go.
+  `settled_killpg` holds the three promises. When `P4-SYSTEM.24`'s window repairs the collector, both files go (they went on `2026-12-24`, `SEMULITH-P4-0453`).
   Not explained: why macOS answers EPERM there. Listing every process in four loops beside 1,392 trials did not provoke it.
 
 - ID: `XTASK.27` — **the gate's checks run side by side again**

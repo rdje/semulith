@@ -1,4 +1,5 @@
-//! Direct event-location and step-boundary witnesses, for the hart's own timer and for a driven level.
+//! Direct event-location and step-boundary witnesses, for the hart's own timer, for a driven level
+//! and for the report of a device's write.
 
 use semulith_core::definition_rv64gc::INSNS;
 use semulith_core::env::{
@@ -82,8 +83,29 @@ fn a_driven_level() -> Result<(), String> {
     Ok(())
 }
 
+/// The report of a device's write is no interrupt: a waiting hart waits on, and nothing is fetched.
+fn a_device_write() -> Result<(), String> {
+    let mut memory = memory_with_word(0x1050_0073); // wfi
+    let mut hart = ArchitecturalState::zeroed_at(ENTRY);
+    for cycle in 1..=3 {
+        if exec_rv64gc::step(&mut hart, &mut memory) != StepRv64gc::Executed
+            || !hart.hart_state().is_waiting()
+            || hart.pc() != ENTRY + 4
+            || hart.read_csr(CSR_MCYCLE) != cycle
+            || hart.read_csr(CSR_MCAUSE) != 0
+            || memory.fetch_count() != 2
+        {
+            return Err(format!("a report woke the hart before step {cycle}"));
+        }
+        memory.load_image(0x20, &[0xEE; 8]);
+        hart.memory_written(DATA, 8);
+    }
+    Ok(())
+}
+
 pub(super) fn positive() -> Result<(), String> {
     a_driven_level()?;
+    a_device_write()?;
     check_event_delivery(EventDeliveryPoint::BetweenInstructions)
         .map_err(|error| format!("legal location refused: {error:?}"))?;
     // ADDI x6,x0,1; ADDI x7,x0,2. The threshold becomes pending only

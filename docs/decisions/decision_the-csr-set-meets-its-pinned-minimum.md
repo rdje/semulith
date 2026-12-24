@@ -79,6 +79,25 @@ G-STATE, G-TRACE and G-OBLIGATIONS close. G-PORTABILITY stayed open, since the p
 moved, until slice f measured every recorded run again on 2026-12-10: rv64gc's at f1, rv64i's at f2, each giving the same
 verdicts; both units' axes close, and the leaf with them. The hosted matrix is not re-run: it needs a push.
 
+## Addendum: `mcountinhibit` joins the set, at `P4-SYSTEM.26` c (2026-12-24, `SEMULITH-P4-0453`)
+
+The first open question is answered: **yes, because firmware asks for it.** A trial booted OpenSBI 1.7 and an unmodified Alpine Linux 7.3.11 kernel on
+`virtboard-lab-v0` (`docs/tasks/P6-LINUX.md`). OpenSBI does not read the version of the privileged architecture anywhere, since no register states it. It
+probes: a hart where `mcounteren` answers is 1.10 or later, `mcountinhibit` 1.11, `menvcfg` 1.12. The probe is a chain, so without `mcountinhibit` it stops
+at 1.10, and OpenSBI then leaves `menvcfg.STCE` clear. Linux found Sstc in the device tree, wrote `stimecmp`, and the write trapped: "Oops - illegal instruction".
+
+| Trial | Result |
+| --- | --- |
+| no `mcountinhibit`, Sstc in the device tree | Linux stops at its first write of `stimecmp` |
+| `mcountinhibit` present, reads 0 | Linux starts process 1, runs programs and powers the board off, exit 0 |
+
+**Every bit reads zero, and that is the whole register.** The fields are WARL (RVP-MACHINE §2.1.1.12), so a bit that cannot be set is a legal one. A writable
+`CY` was rejected: a hart that no machine drives takes `time` from `mcycle`, and the chapter does not let `time` stop. Writable `IR` and `HPM` bits
+would add state that nothing here reads. Pinned Sail keeps the bits writable, so the read-backs of a written value are a named residual, and the reset value agrees.
+
+**The contract needs version 7**, for the same two records as version 5: `OB-CSR-SET-V7` and `OB-GC-ENV-RESET-V7` (32 storage owners). `tselect` and the performance
+monitor registers stay out, since no program has asked for one.
+
 ## How to apply
 
 A CSR set, or any closed list the laboratory commits to, is checked against its pinned chapter's "must" sentences before it is called a minimum. A measuring guest ends in a self-loop, so "no trap" cannot read as a trap.

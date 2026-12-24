@@ -6,7 +6,8 @@ use semulith_core::env::{
 use semulith_core::exec_rv64gc::{self, StepRv64gc};
 use semulith_core::outcome::ModelError;
 use semulith_core::state_rv64gc::{
-    ArchitecturalState, CSR_MCAUSE, CSR_MCYCLE, CSR_MEPC, CSR_MINSTRET, CSR_MTVAL,
+    ArchitecturalState, CSR_MCAUSE, CSR_MCYCLE, CSR_MEPC, CSR_MINSTRET, CSR_MSTATUS, CSR_MTVAL,
+    CSR_SATP,
 };
 
 use crate::fixtures::{FlatMemory, ScriptedEnv};
@@ -217,7 +218,111 @@ fn code_visibility(
     (hart, env, outcome)
 }
 
+/// Between two steps a device rewrites a word and the instruction that comes after its load.
+fn a_device_write(mode: Mode, audit: bool) -> (ArchitecturalState, AuditedMemory, StepRv64gc) {
+    let old = 0x0010_0613; // ADDI x12,x0,1
+    let new = 0x0070_0613_u32; // ADDI x12,x0,7
+    let words = [0x0062_a023, 0x0002_e383, old]; // SW x6,0(x5); LWU x7,0(x5)
+    let mut script = vec![];
+    fetch(&mut script, ENTRY, words[0]);
+    script.push((
+        Request::Store {
+            width: AccessWidth::W,
+            addr: DATA,
+            data: 0x1122_3344,
+        },
+        Ok(Response::StoreDone),
+    ));
+    fetch(&mut script, ENTRY + 4, words[1]);
+    script.push((
+        Request::Load {
+            width: AccessWidth::W,
+            addr: DATA,
+        },
+        Ok(Response::Load(0xEE22_3344)),
+    ));
+    fetch(&mut script, ENTRY + 8, new);
+    let mut env = AuditedMemory::new(&words, script, mode, audit);
+    let mut hart = ArchitecturalState::zeroed_at(ENTRY);
+    hart.write_x(5, DATA);
+    hart.write_x(6, 0x1122_3344);
+    let mut outcome = steps(&mut hart, &mut env, 1);
+    for (address, bytes) in [(DATA + 3, &[0xEE][..]), (ENTRY + 8, &new.to_le_bytes())] {
+        env.memory.load_image((address - ENTRY) as usize, bytes);
+        hart.memory_written(address, bytes.len() as u64);
+    }
+    if outcome == StepRv64gc::Executed {
+        outcome = steps(&mut hart, &mut env, 2);
+    }
+    (hart, env, outcome)
+}
+
+/// Between two steps a device points two page-table entries at another page. A walk that has not
+/// been made sees the new entry; a translation that the hart holds stays until SFENCE.VMA.
+fn a_device_writes_a_page_table() -> Result<(), String> {
+    const FIRST: u64 = 0x5000;
+    const SECOND: u64 = 0x6000;
+    let mut memory = FlatMemory::with_fetch_align(ENTRY, 0x6000, 2);
+    let mut put = |address: u64, bytes: &[u8]| {
+        memory.load_image((address - ENTRY) as usize, bytes);
+    };
+    // LD x7,0(x5); LD x8,0(x5); LD x9,0(x6); SFENCE.VMA; LD x10,0(x5)
+    for (i, word) in (0_u64..).zip([
+        0x0002_b383_u32,
+        0x0002_b403,
+        0x0003_3483,
+        0x1200_0073,
+        0x0002_b503,
+    ]) {
+        put(ENTRY + 4 * i, &word.to_le_bytes());
+    }
+    let leaf = |page: u64| ((page >> 12) << 10) | 0xC7; // V, R, W, A and D
+    for (address, value) in [
+        (0x2000, 0xC01),
+        (0x3000, 0x1001),
+        (0x4080, leaf(FIRST)),
+        (0x4088, leaf(FIRST)),
+        (FIRST, 1),
+        (SECOND, 2),
+    ] {
+        put(address, &u64::to_le_bytes(value));
+    }
+    let mut hart = ArchitecturalState::zeroed_at(ENTRY);
+    // Fetches stay physical; loads are S-mode's (MPRV, MPP = S) and are translated.
+    hart.write_csr(CSR_MSTATUS, 0xA_0002_0800);
+    hart.write_csr(CSR_SATP, 0x8000_0000_0000_0002);
+    hart.write_x(5, 0x1_0000);
+    hart.write_x(6, 0x1_1000);
+    let mut outcome = exec_rv64gc::step(&mut hart, &mut memory);
+    for entry in [0x4080, 0x4088] {
+        memory.load_image((entry - ENTRY) as usize, &leaf(SECOND).to_le_bytes());
+        hart.memory_written(entry, 8);
+    }
+    for _ in 0..4 {
+        if outcome == StepRv64gc::Executed {
+            outcome = exec_rv64gc::step(&mut hart, &mut memory);
+        }
+    }
+    let seen = [7, 8, 9, 10].map(|x| hart.read_x(x));
+    if outcome != StepRv64gc::Executed || seen != [1, 1, 2, 2] || hart.read_csr(CSR_MCAUSE) != 0 {
+        return Err(format!(
+            "a device's write to a page table: {seen:?}, {outcome:?}"
+        ));
+    }
+    Ok(())
+}
+
 pub(super) fn positive() -> Result<(), String> {
+    a_device_writes_a_page_table()?;
+    let (hart, env, outcome) = a_device_write(Mode::Exact, true);
+    if outcome != StepRv64gc::Executed
+        || env.script.remaining() != 0
+        || hart.read_x(7) != 0xEE22_3344
+        || hart.read_x(12) != 7
+        || hart.read_csr(CSR_MCAUSE) != 0
+    {
+        return Err(format!("a device's write between two steps: {outcome:?}"));
+    }
     for aqrl in [0, 1 << 25, 1 << 26, 3 << 25] {
         let (hart, env, outcome) = data_order(aqrl, Mode::Exact, true, 5);
         if outcome != StepRv64gc::Executed
@@ -300,7 +405,26 @@ fn stale_code(fence: bool, audit: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// Parcels kept from before the device's write.
+fn stale_after_a_device(audit: bool) -> Result<(), String> {
+    let (hart, _, outcome) = a_device_write(Mode::StaleParcels, audit);
+    let violation = ContractViolation::ResponseValueMismatch {
+        request: Request::FetchParcel { addr: ENTRY + 10 },
+        expected: Response::FetchParcel(0x0070),
+        arrived: Response::FetchParcel(0x0010),
+    };
+    if outcome != StepRv64gc::Failed(ModelError::ContractViolation(violation))
+        || hart.pc() != ENTRY + 8
+        || hart.read_x(7) != 0xEE22_3344
+        || hart.read_csr(CSR_MCAUSE) != 0
+    {
+        return Err(format!("code from before a device's write: {outcome:?}"));
+    }
+    Ok(())
+}
+
 pub(super) fn negative() -> Result<(), String> {
+    stale_after_a_device(true)?;
     discarded_store(true)?;
     stale_code(false, true)?;
     stale_code(true, true)
@@ -310,7 +434,10 @@ pub(super) fn negative() -> Result<(), String> {
 mod tests {
     #[test]
     fn disabling_value_auditing_loses_all_ordering_violations() {
-        let mut results = vec![super::discarded_store(false)];
+        let mut results = vec![
+            super::discarded_store(false),
+            super::stale_after_a_device(false),
+        ];
         results.extend([false, true].map(|fence| super::stale_code(fence, false)));
         for result in results {
             let error = result.expect_err("negative fixture must discriminate");

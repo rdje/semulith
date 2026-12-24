@@ -15,7 +15,7 @@ of QEMU's RISC-V `virt` machine, from which that target is described.
 
 | Part | Unit | Its source |
 | --- | --- | --- |
-| processor | `rv64gc-lab-v0` version 3, contract `rv64gc-lab-env-v6` | its own dossier |
+| processor | `rv64gc-lab-v0` version 3, contract `rv64gc-lab-env-v7` | its own dossier |
 | `uart0`, the serial port | `tl16c550c-lab-v0` | TI's data sheet `SLLS177I` |
 | `clint0`, the timer and the software interrupt | `sifive-clint-lab-v0` | FU540-C000 manual v1p5, chapter 9 |
 | `test0`, by which a program ends its run | `sifive-test-lab-v0` | QEMU's `sifive_test.c` |

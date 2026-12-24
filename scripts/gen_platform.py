@@ -81,8 +81,8 @@ ARTIFACT = "platform.sexp"
 # composed obligation missing, or a parameter with a value no reader below expects, is a refusal too — the generator
 # never guesses a platform fact (OWN-06: one owner; the owner is silent or changed = the export cannot be derived).
 UNPRIVILEGED = ("OB-ENV-VIRTUAL-TIME", "OB-ENV-EVENT-DELIVERY", "OB-ENV-ORDERING")
-PRIVILEGED = ("OB-GC-ENV-VIRTUAL-TIME-V6", "OB-GC-ENV-EVENT-DELIVERY-V6", "OB-GC-ENV-INTERRUPT-SOURCES-V6",
-              "OB-GC-ENV-ORDERING", "OB-GC-ENV-DATA-ACCESS-V4")
+PRIVILEGED = ("OB-GC-ENV-VIRTUAL-TIME-V6", "OB-GC-ENV-EVENT-DELIVERY-V7", "OB-GC-ENV-INTERRUPT-SOURCES-V6",
+              "OB-GC-ENV-ORDERING-V7", "OB-GC-ENV-DATA-ACCESS-V4")
 CONTRACTS = (UNPRIVILEGED, PRIVILEGED)
 
 

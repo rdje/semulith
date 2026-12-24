@@ -24,7 +24,6 @@ import probe_div_command as Command
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "scripts/fixtures/profile-consistency"
 MARK = ".frozen-root"
-HOOK = "scripts/settled_killpg/usercustomize.py"  # what settle_killpg hands to every child it starts
 
 
 def loaded_scripts() -> list[str]:
@@ -35,7 +34,7 @@ def loaded_scripts() -> list[str]:
 
 def build(root: Path, fixture: str) -> None:
     """The frozen data, the fixture's additions and the loaded code, at `root`."""
-    Command.copy_frozen(root, *loaded_scripts(), HOOK)
+    Command.copy_frozen(root, *loaded_scripts())
     additions = sorted(path for path in (FIXTURES / fixture).rglob("*") if path.is_file())
     if not additions or any(path.suffix != ".frozen" for path in additions):
         raise RuntimeError(f"the fixture {fixture} is empty or holds a file without its .frozen suffix")

@@ -24,7 +24,7 @@ import records_sexp as Records
 
 ROOT = Path(__file__).resolve().parent.parent
 GUESTS = ROOT / "profiles/rv64gc-lab-v0/guests"
-# The default case's control claim (rv64gc-m-forms-v9 since P4-SYSTEM.23 c moved the default off the retired
+# The default case's control claim (rv64gc-m-forms-v10 now; P4-SYSTEM.23 c moved the default off the retired
 # rv64gc-signed-div-truncation-v2, whose one claim this was, as a signed-DIV witness at boundary 2 in x7).
 STATEMENT = (
     "For DIV with x5 = -7 and x6 = 2, the x15 change at boundary 12 "
@@ -295,7 +295,7 @@ class PropertyTests(unittest.TestCase):
             (case.requirement_id, case.obligation_ids), ("REQ-GC-M", ("OB-GC-M",))
         )
         self.assertEqual(
-            (case.contract_id, case.contract_version), ("rv64gc-lab-env-v5", "5")
+            (case.contract_id, case.contract_version), ("rv64gc-lab-env-v7", "7")
         )
         self.assertEqual(
             (case.source_id, case.source_locator, case.category, case.risk),
@@ -402,8 +402,8 @@ class PropertyTests(unittest.TestCase):
     def test_m_forms_case_declares_every_form_and_every_table1_cell(self):
         case = G.reviewed_case(G.M_FORMS_CASE_ID)
         # The frozen copy's own two cases; the live population is pinned by probe_matched_gpr_case.py.
-        self.assertEqual(G.reviewed_case_ids(), ("rv64gc-m-forms-v9", "rv64gc-signed-div-truncation-v2"))
-        self.assertEqual(case.case_id, "rv64gc-m-forms-v9")
+        self.assertEqual(G.reviewed_case_ids(), ("rv64gc-m-forms-v10", "rv64gc-signed-div-truncation-v2"))
+        self.assertEqual(case.case_id, "rv64gc-m-forms-v10")
         self.assertEqual((case.program, case.instructions), ("m-forms.s", 33))
         source = (GUESTS / case.program).read_bytes()
         self.assertEqual(

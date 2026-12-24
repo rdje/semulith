@@ -15,9 +15,9 @@
 //!
 //! `minstret` counts GENUINELY: +1 per retired instruction — a step that delivers a
 //! trap, decodes reserved (no instruction exists), or halts does not increment (the
-//! `.8`-candidate unit discipline). `mcountinhibit` is excluded by the spec's own
-//! equivalence (§2.1.1.12: an unimplemented register behaves as though zero), so the
-//! counters always count (decision 7).
+//! `.8`-candidate unit discipline). `mcountinhibit` is present and every bit of it reads
+//! zero (`D-CSR-SET`; §2.1.1.12, a WARL register), so the counters always count
+//! (decision 7).
 
 use crate::privilege::PrivilegedHart;
 

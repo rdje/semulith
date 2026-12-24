@@ -352,7 +352,7 @@ This gate authorises the planned next engineering stage: board implementation.
   Record: [retained verbatim](archive/P4-SYSTEM-54.md#leaf-23).
 
 - ID: `P4-SYSTEM.24` — **the matched Sail override declares satp's Bare mode**
-  Status: `pending` (opened `2026-12-22` by `.22` f4, `SEMULITH-P4-0446`)
+  Status: `active` (opened `2026-12-22` by `.22` f4, `SEMULITH-P4-0446`; the override, its check and the collector's repair done in `.26` c, `SEMULITH-P4-0453`; the 55 files run in `.26` e)
   Defect: `profiles/rv64gc-lab-v0/sail-rv64gc-lab-v0.override.sexp` says `Svbare` is not supported, while `state.sexp` declares `satp` MODE {0, 8}. **Reproduce:** run `Sv_sv39_satp_access_Smode-00` without the suite overlay: Sail ignores each Bare write. **Impact:** Sail and the unit disagree on a Bare write wherever the base override runs; the 391 arch-test files do not depend on it since f4.
   Goal: at the next contract window, which captures every credited case again anyway, correct the base override, drop the privileged suites' overlay, and hold the override's extensions to the unit's facts with a check.
   Same window (`2026-12-23`, `SEMULITH-GU-0067`): `matched_gpr_collector._stop_group` asks again on EPERM after the reap, as `capture_guarded.py`'s hold does; then `settle_killpg` goes (`XTASK.26`; `decision_capture-guard-measured-at-load.md`).
@@ -390,13 +390,26 @@ This gate authorises the planned next engineering stage: board implementation.
   wrote back what it read would store the controller's signal for ever, so the engine modifies software's bit alone. **No credit lapsed**, against the plan: the table of `mip` in `state.sexp`
   says what the hart stores, and that is unchanged. Its census must be reopened, so `G-STATE` reads open until c. The netboard answers version 6 by driving nothing, and the
   platform export refuses a board that has a timer until it can describe one.
+  Slice c (`2026-12-24`, `SEMULITH-P4-0453`; evidence target/p4-system-26/c): **`mcountinhibit`, and every case declared again.** Linux stopped without it: OpenSBI reads the register to
+  decide which privileged version the hart has, and with no `mcountinhibit` it withholds `stimecmp` from the kernel (`P6-LINUX`). It reads zero and ignores writes, since the unit inhibits no counter
+  (RVP-MACHINE §2.1.1.12). The CSR set has 39 names behind 32 owners, under contract version 7 (eight members). Every case pins the state table, so the 42 credits left and the 42 requirements read `planned`
+  until d. In the same step, since each needed a pinned file: `.24`'s repair of the Sail override, held by `scripts/check_reference_override.py`; the collector's own patience with a macOS
+  EPERM, for which `settle_killpg` goes; the census of hidden state answered for a hart that a machine drives. 41 programs are unchanged; the CSR case's grew by two instructions, to 215
+  steps and 69 properties. Two checks misread a window, and are repaired: the gate report's decision controls had no case left to list, so eight of them judged nothing, and now list a captured
+  one; the status check believed a planned record, which is untracked, over the declaration beside it that had moved, and now refuses when the two bind different obligations.
+  A third was silent since `.20` d: `probe_gc_sail_atomic_align.py`, which no gate runs, had lost its control when the misaligned-AMO fault went global; it diverges again, over 242 cases.
+  In the same version, **a device of the machine may write memory** (found by `P7-COMPUTER.2` b, whose disk does): an SC has to fail if a device has written to the reserved bytes since the LR
+  (RVI-A §12.1.2), and six records of the contract said that no such write exists, one of them for page tables. `ArchitecturalState::memory_written` tells the hart between two steps, and `CHK-GC-ENV-RESERVATION-EVENTS-V7`
+  holds it. It goes here because the census says so too, which every case pins: a slice of its own would have withdrawn the 42 credits a second time. Rejected: a device that waits while
+  a reservation is held, since a comparison that fails leaves one behind that nothing ends.
+  The predecessors' captures were never tracked, so [the page of retired cases](../models/rv64gc-lab-v0/src/retired-cases.md) names each by its outcome record, and a test reads all 41 back.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P4-SYSTEM.26` | `active` | version 3's window: c, the census and the cases, after the board of `P5-BOARD.15` runs |
-| 2 | `P4-SYSTEM.24` | `pending` | the matched Sail override's `Svbare`, in the same window (slice c) |
+| 1 | `P4-SYSTEM.26` | `active` | version 3's window: d, each of the 42 cases captured once and credited again |
+| 2 | `P4-SYSTEM.24` | `active` | the Sail override is repaired and checked (`.26` c); the 55 privileged files run on it in `.26` e |
 
 ## Decisions
 
@@ -1339,6 +1352,11 @@ Rows .23 b1: [retained verbatim](archive/P4-SYSTEM-46.md#acceptance-rows-23-b1).
 Rows .23 b3: [retained verbatim](archive/P4-SYSTEM-47.md#acceptance-rows-23-b3).
 Rows .23 c: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-c).
 Rows .23 d: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-d).
+- [x] `.26` c **ROOT CAUSE** — `grep -c mcountinhibit profiles/rv64gc-lab-v0/state.sexp` = 0 at `95a60f99`: a read of CSR 0x320 was refused, so OpenSBI 1.7 took the hart for privileged version 1.10.
+- [x] `.26` c **ADDRESSED** — `python3 scripts/check_reference_override.py`: `REFERENCE-OVERRIDE: 14 of 111 extensions on, 15 selected, 1 not offered, 0 differ`; `probe_csr_author_engine.py`: 124 write cases
+  over 29 CSRs, 0 differ; `probe_csr_engine_sail.py`: 144 guests over 48 CSRs against Sail, 0 differ outside the 13 named reasons; `scripts/prepare_div_inputs.py --verify` passes for the 42 declared cases;
+  `gate_report --self-test: 61 pass / 0 fail`; nine planted defects, `9 of 9 caught` (target/p4-system-26/c/faults.txt); thirteen more planted in the device's write, all caught (target/p4-system-26/c/writes_faults.log).
+- [x] `.26` c **NO REGRESSION** — `cargo test -p semulith-core -p semulith-verify`: every `test result: ok`; the probes of the gate, run one by one: `grep -v rc=0 target/p4-system-26/c/probes.txt` prints nothing.
 - [x] `.26` b **ROOT CAUSE** — `grep -c 'fn drive' crates/semulith-core/src/state_rv64gc.rs` = 0: nothing outside the hart could raise a bit of `mip`, and `time` read `mcycle` whatever a board held.
 - [x] `.26` b **ADDRESSED** — `cargo test -p semulith-core`: `test result: ok. 188 passed; 0 failed`; `cargo test -p semulith-verify`: `test result: ok. 320 passed; 0 failed`, with the eight cases of the
   specification's SEIP example, each level alone and together, a level raised after an instruction and during a wait, and a driven clock. 20 of 20 planted defects caught (`faults.log`).

@@ -1669,7 +1669,7 @@ def _selftest() -> int:
                          (every, len(all_declared & registered)))))
         arm("RED superseding a realized record removes its declared and realized credit",
             supersede_realized)
-        wrong = reg_src.replace('obligation: "OB-GC-ENV-RESERVATION-EVENTS"', 'obligation: "OB-SVADE"', 1)
+        wrong = reg_src.replace('obligation: "OB-GC-ENV-RESERVATION-EVENTS-V7"', 'obligation: "OB-SVADE"', 1)
         arm("RED a check registered under an obligation that does not declare it is not counted (-1)",
             lambda: delta(unit("wrong", registry=wrong), 0, -1))
         odd = reg_src.replace("pub static CHECKS: &[ContractCheck] = &[\n",
@@ -1875,16 +1875,22 @@ def _selftest() -> int:
         # green whatever the real unit's credits read, every listed case stubbed current and every requirement recorded
         # implemented, at the unit's own version. A window that retires credits leaves them standing (P4-SYSTEM.20 slice a).
         listed_cases = [_one(f, "experiment") for f in _forms(real / "gate.sexp", "evidence") if _one(f, "axis") == "G-TRACE"]
+        # A window that retires every credit lists no case, and G-TRACE would read open under every control below: the scratch then lists
+        # one captured case of the unit, by its outcome record, as the manifest will again (P4-SYSTEM.26 c).
+        stand_in = "" if listed_cases else sorted((ROOT / "evidence").glob("rv64gc-*/outcome.sexp"))[0].parent.name
+        listed_cases = listed_cases or [stand_in]
         unit_version = release_identity(real, "rv64gc-lab-v0")["version"]
         next_version = str(int(unit_version) + 1)
 
         def evidenced(name, edits, extra_files):
             current = CR.current_credits
             CR.current_credits = lambda root, unit: [dict(case_id=c, disposition="current") for c in listed_cases]
+            asked = edits.get("gate.sexp", lambda s: s)
+            listing = ev(f'(evidence (axis G-TRACE) (kind experiment) (experiment "{stand_in}") (statement "s"))') if stand_in else (lambda s: s)
             try:
                 return gs(name, {"requirements.sexp": lambda s: s.replace("(implementation_status planned)",
-                                                                          "(implementation_status implemented)"), **edits},
-                          extra_files)
+                                                                          "(implementation_status implemented)"), **edits,
+                                 "gate.sexp": lambda s: asked(listing(s))}, extra_files)
             finally:
                 CR.current_credits = current
 

@@ -65,6 +65,7 @@ scripts/probe_artifact_cleanup.py	'''for command in (["ls-files", "--cached", "-
 scripts/probe_artifact_cleanup.py	elif 'ls-files' in args:sys.stdout.buffer.write((root/'fixture-index').read_bytes())	fixture	—	—	a fake Git in a probe
 scripts/probe_artifact_cleanup.py	elif 'ls-tree' in args:sys.stdout.buffer.write((root/'fixture-head').read_bytes())	fixture	—	—	a fake Git in a probe
 scripts/probe_div_capture_inputs.py	listing = git("ls-tree", "-r", "-l", tree).decode().splitlines()	history	—	—	ls-tree of a tree
+scripts/probe_div_capture_inputs.py	self.assertEqual(git("ls-tree", "--name-only", f"{commit}:evidence/{case}").decode().split(), ["case.sexp", "outcome.sexp"])	history	—	—	ls-tree of a commit
 scripts/probe_doctrine_skip.sh	[ -z "$(git ls-files profiles/u/generated.sexp)" ] || { echo "probe_doctrine_skip: the generated file is indexed" >&2; exit 2; }	excluded	—	—	the probe's guard: the scratch repository's generated file is not indexed (.12 b)
 scripts/probe_gc_parcel_guest.py	# not tracked (GEN-UNTRACK.9 a): `git ls-files` alone would leave the frozen tree without them.	text	—	—	comment: the cold probe now lists through index_corpus (.9 a)
 scripts/probe_ledger_independence.sh	done < <(git ls-files)	ungated	—	—	runs in no gate, hook, workflow or Makefile (census)

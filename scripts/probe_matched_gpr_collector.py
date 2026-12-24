@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import subprocess
 import sys
 import tempfile
 import time
@@ -19,7 +20,6 @@ import argparse
 import definition_memo
 import matched_gpr_collector as C
 import probe_matched_gpr_evaluation as B
-import settle_killpg  # noqa: F401  (also for the probes that import this one's Fixture)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -439,6 +439,21 @@ class CollectorTests(unittest.TestCase):
                 except ProcessLookupError:
                     pass
 
+    def test_a_group_that_is_gone_is_asked_for_until_the_host_settles(self):
+        """XTASK.26: EPERM twice, then ESRCH, is a finished run; an EPERM that stays is raised."""
+        process = subprocess.Popen([sys.executable, "-I", "-S", "-c", "pass"], start_new_session=True)
+        process.wait()
+        passing = [PermissionError(1, "refused"), PermissionError(1, "refused"), ProcessLookupError(3, "gone")]
+        with mock.patch.object(C.os, "killpg", side_effect=passing) as killpg:
+            try:
+                C._stop_group(process)
+            except PermissionError:
+                self.fail("an EPERM that passes is raised")
+        self.assertEqual(killpg.call_count, 3)
+        with mock.patch.object(C.os, "killpg", side_effect=PermissionError(1, "refused")), mock.patch.object(C, "SETTLE_SECONDS", 0.05):
+            with self.assertRaises(PermissionError):
+                C._stop_group(process)
+
     def test_pin_and_total_budgets_refuse_before_payload_reads(self):
         request = self.f.request()
         with mock.patch.object(C, "FILE_BYTES", 1):
@@ -571,6 +586,8 @@ MUTATIONS = {
         "                process.wait()",
     ),
     "deadline": ("process.wait(timeout=PROCESS_SECONDS)", "process.wait(timeout=None)"),
+    "group-settles": ("if time.monotonic() >= deadline:\n                    raise\n                process.poll()", "if True:\n                    raise\n                process.poll()"),
+    "group-refusal": ("if time.monotonic() >= deadline:\n                    raise\n                process.poll()", "if time.monotonic() >= deadline:\n                    return\n                process.poll()"),
 }
 
 

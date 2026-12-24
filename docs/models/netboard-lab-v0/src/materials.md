@@ -19,7 +19,7 @@ are the bill's specification surface.
 ### `rv64gc-lab-v0`
 
 The processor: pinned by unit id + version `2` + the dossier content digest recorded in
-its GATE-REPORT-gated `GS-REPORT.md`. Its CPU/environment contract (`rv64gc-lab-env-v6`) is the
+its GATE-REPORT-gated `GS-REPORT.md`. Its CPU/environment contract (`rv64gc-lab-env-v7`) is the
 contract this board must satisfy — the ten environment assumptions the composition verdict
 (`P5-BOARD.4`, re-judged at `P5-BOARD.13`: **ACCEPTED**) matches against board and device
 guarantees.
@@ -68,7 +68,7 @@ The canonical board definition: the composition pins, the memory map (2 GiB RAM 
 harness's existing base, the UART at its sourced instance address, the NIC in its
 datasheet span), cold-only reset, the serial console, and the two declared absences —
 timers and interrupt controllers, each carrying its reason and the obligations it
-satisfies (`OB-GC-ENV-VIRTUAL-TIME-V6`; `OB-GC-ENV-INTERRUPT-SOURCES-V6`, `OB-GC-ENV-EVENT-DELIVERY-V6`) — with `satisfies` fields
+satisfies (`OB-GC-ENV-VIRTUAL-TIME-V6`; `OB-GC-ENV-INTERRUPT-SOURCES-V6`, `OB-GC-ENV-EVENT-DELIVERY-V7`) — with `satisfies` fields
 pre-wiring the composition verdict. Gated by `schema/board.sexp` via DOSSIER-SCHEMA.
 
 **Does not supply:** the verdict itself — a definition declares; it does not discharge.

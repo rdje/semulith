@@ -28,7 +28,6 @@ import unittest
 
 import capture_div as A
 import case_outcome as Outcome
-import settle_killpg  # noqa: F401  (these tests run the collector in children; two probes import this module)
 
 ROOT = Path(__file__).resolve().parent.parent
 MUTATION = None
@@ -195,6 +194,10 @@ NEUTRAL_PROSE = frozenset((
 
 
 REGENERATE = "python3 -B scripts/case_outcome.py --regenerate"
+
+
+# P4-SYSTEM.26 c moved the default case to rv64gc-m-forms-v10, declared in that commit and captured in the next slice, which sets this False.
+UNCAPTURED_DEFAULT = True
 
 
 def recorded_replays(case_id: str) -> dict:
@@ -538,6 +541,12 @@ class CommandTests(unittest.TestCase):
     def test_actual_canonical_capture_is_intact_and_its_declaration_prepares(self):
         from unittest.mock import patch
 
+        if UNCAPTURED_DEFAULT:
+            # Declared and uncaptured: no result is present, no outcome record lists one to vouch for it, and the declaration prepares.
+            self.assertFalse((ROOT / A.PREFIX / "verification.json").exists())
+            self.assertIsNone(Outcome.read(ROOT, A.P.CASE_ID))
+            self.assertEqual(A.prepare_capture().authorities.case_id, A.P.CASE_ID)
+            return
         skip_if_absent(self, "verification.json")
 
         with patch.object(subprocess, "Popen", side_effect=AssertionError("unexpected retained-check process")):

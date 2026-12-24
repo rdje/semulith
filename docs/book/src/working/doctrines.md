@@ -352,7 +352,7 @@ version chain supersedes it with an effective mirror of that same requirement.
 Each supersession replaces an inherited record with its own version's member.
 
 For example, correcting the reservation policy retains frozen `OB-RESERVATION`.
-V2's `OB-GC-RESERVATION-V2` mirrors the current `REQ-D-RESERVATION`. A missing
+`OB-GC-RESERVATION-V7`, which supersedes V2's record, mirrors the current `REQ-D-RESERVATION`. A missing
 route, altered pin, wrong requirement or drifting replacement still rejects.
 CONTRACT-FREEZE checks the complete version inventory.
 

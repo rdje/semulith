@@ -132,8 +132,10 @@ def run(output: Path, supplied_config: Path | None = None) -> dict:
                 or observed['tval'] != tval or observed['data'] != data):
             raise S.SailError(f'{case["name"]}: alignment mismatch: {observed}')
         results.append({'case': case['name'], **observed})
-    # A present 16-byte MAG permits contained AMOs despite amo=AccessFault.
+    # A present 16-byte MAG permits contained AMOs despite the region's amo=AccessFault. Since P4-SYSTEM.20 d the profile also selects the fault
+    # for every region, before translation, which no granule moves: the control puts that back to the reference's default (P4-SYSTEM.26 c).
     wrong = json.loads(config.read_text())
+    wrong['memory']['misaligned']['exceptions']['amo'] = {'None': None}
     wrong['memory']['regions'][0]['attributes']['misaligned_atomicity_granule_size_exp'] = 4
     wrong_path = output / 'wrong-granule-16.json'
     wrong_path.write_text(json.dumps(wrong, indent=2) + '\n')

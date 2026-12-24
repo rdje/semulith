@@ -21,19 +21,22 @@
 //!   that TRAPS preserves it under the declared trap-retention policy. The public
 //!   a-lrsc-fault experiment observes a later aligned SC succeeding after a trapped
 //!   misaligned SC; this supports the named cell, not reference implementation details;
+//! - **a device's write to any reserved byte CLEARS** it: "The SC must fail if a write from
+//!   some other device to the bytes accessed by the LR can be observed to occur between the
+//!   LR and SC" (§12.1.2). The machine reports each write between two steps
+//!   (`rv64gc-lab-env-v7`'s `OB-GC-ENV-RESERVATION-EVENTS-V7`); the laboratory has no such
+//!   device;
 //! - **nothing else touches it** — the context-switch scratch-SC guidance is software's
-//!   duty, not machinery, and the external invalidation event (another hart's store, a
-//!   device write) cannot arise at harts=1 with no devices — `rv64gc-lab-env-v1`'s
-//!   `OB-GC-ENV-RESERVATION-EVENTS` states it (P4-SYSTEM.9); a multi-agent environment
-//!   that delivers one is a later contract version (`MC-MULTICORE`).
+//!   duty, not machinery, and another hart's store cannot arise at harts=1
+//!   (`MC-MULTICORE`).
 //!
 //! The deterministic SC policy is selected laboratory data (decision 3). After
 //! alignment, translation and physical permission pass, SC succeeds when the
 //! reservation is valid and both physical address and width match. Exact-width
 //! matching and no spurious failure choose one permitted behavior; the predicate
 //! alone does not authorize retirement or a memory store. The reservation is a
-//! pure function of this laboratory hart's LR/SC history and cold reset, so the
-//! same cold-restored execution retains the selected deterministic behavior.
+//! pure function of the hart's LR/SC history, the writes reported to it and cold reset, so
+//! the same cold-restored execution retains the selected deterministic behavior.
 
 /// The reservation itself: three fields, no allocation (RUST-03).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,6 +72,16 @@ impl Reservation {
     /// sentence — success or failure, any address).
     pub fn clear(&mut self) {
         self.valid = false;
+    }
+
+    /// A device has written `length` bytes from `address`: the reservation is gone if one of its
+    /// bytes is among them. Addresses are those of the one 64-bit byte space, without an end.
+    pub fn written(&mut self, address: u64, length: u64) {
+        let ahead = address.wrapping_sub(self.physical_address);
+        let behind = self.physical_address.wrapping_sub(address);
+        if behind < length || (length > 0 && ahead < u64::from(self.width)) {
+            self.valid = false;
+        }
     }
 
     /// The selected reservation condition: valid, equal physical address and
@@ -173,6 +186,24 @@ mod tests {
         // and a second clear is a no-op — the empty reservation stays empty
         r.clear();
         assert!(!r.matches(A, 4));
+    }
+
+    #[test]
+    fn a_write_that_touches_a_reserved_byte_clears() {
+        for (address, length, kept) in [
+            (A - 1, 1, true),
+            (A - 1, 2, false),
+            (A + 3, 1, false),
+            (A + 4, 1, true),
+            (A, 0, true),
+            (A + 1, 0, true),
+            (A - 256, 512, false),
+        ] {
+            let mut r = Reservation::new();
+            r.establish(A, 4);
+            r.written(address, length);
+            assert_eq!(r.snapshot(), (A, 4, kept), "{address:#x}, {length} bytes");
+        }
     }
 
     #[test]

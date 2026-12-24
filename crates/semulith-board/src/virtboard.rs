@@ -1,7 +1,7 @@
 //! `virtboard-lab-v0`: a board with a clock, for one `rv64gc-lab-v0` hart.
 //!
 //! [`Virtboard`] is the environment that board's definition describes
-//! (`profiles/virtboard-lab-v0/board.sexp`, under contract `rv64gc-lab-env-v6`): 128 MiB of RAM, a
+//! (`profiles/virtboard-lab-v0/board.sexp`, under contract `rv64gc-lab-env-v7`): 128 MiB of RAM, a
 //! 16550 serial port, a core-local interruptor and the device by which a program ends its run.
 //! [`map`] is generated from that definition. Each step of the hart is one tick of the machine's one
 //! clock, `mtime` (`D-VIRT-TIME`), and the serial line runs on it too ([`Line`]).

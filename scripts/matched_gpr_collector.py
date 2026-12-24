@@ -12,6 +12,7 @@ import signal
 import stat
 import subprocess
 import sys
+import time
 
 import experiment_artifacts as A
 from experiment_verification import is_canonical_path
@@ -22,6 +23,7 @@ TOTAL_BYTES = 128 * 1024 * 1024
 TRACE_BYTES = 4 * 1024 * 1024
 STREAM_BYTES = 64 * 1024
 PROCESS_SECONDS = 30
+SETTLE_SECONDS = 5.0
 # No shell or caller code: this new process becomes the reference with exact argv.
 _EXEC = (
     "import os,resource,sys; n=int(sys.argv[1]); "
@@ -306,10 +308,24 @@ def _check_parents(chain):
 
 
 def _stop_group(process):
+    """Kill what the child's group still holds, and reap the child.
+
+    A loaded macOS host can answer EPERM for a moment for a group that is already gone, where ESRCH is due (XTASK.26). Ask
+    again until it settles; an EPERM that stays is raised."""
+    deadline = time.monotonic() + SETTLE_SECONDS
     try:
-        os.killpg(process.pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
+        while True:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                return
+            except PermissionError:
+                if time.monotonic() >= deadline:
+                    raise
+                process.poll()
+                time.sleep(0.01)
+            else:
+                return
     finally:
         process.wait()
 

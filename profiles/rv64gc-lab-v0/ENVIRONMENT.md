@@ -3,7 +3,9 @@
 Contract ids: `rv64gc-lab-env-v0`, `rv64gc-lab-env-v1` (extends v0), `rv64gc-lab-env-v2`
 (extends v1), `rv64gc-lab-env-v3` (frozen, extends v2), `rv64gc-lab-env-v4` (frozen, extends
 v3: declared device regions, the atomic read, and the read-once guarantee), `rv64gc-lab-env-v5` (frozen,
-extends v4: the CSR set at its pinned minimum of 38), and `rv64gc-lab-env-v6` (frozen, extends v5: a machine may drive the hart).
+extends v4: the CSR set at its pinned minimum of 38), `rv64gc-lab-env-v6` (frozen, extends v5: a machine may drive the hart), and
+`rv64gc-lab-env-v7` (frozen, extends v6: the optional `mcountinhibit` joins the CSR set,
+and a device of the machine may write memory).
 The records live one per line in [`contract-obligations.sexp`](contract-obligations.sexp)
 and its explicitly included [v0](contract-v0.obligations.sexp) and
 [v1](contract-v1.obligations.sexp) parts; which
@@ -96,24 +98,25 @@ negative controls and platform limits: `docs/book/src/plan/p4/c.md`.
 | v4 | frozen at `.20` slice e | 3 pinned members; two supersessions | declared device regions and `AtomicLoad` (`OB-GC-ENV-DATA-ACCESS-V4`), the atomic read in the event rule (`OB-GC-ENV-EVENT-DELIVERY-V4`), and the read-once CPU guarantee (`OB-GC-READ-ONCE`) |
 | v5 | frozen at `.23` b1 | 2 pinned members; two supersessions | the CSR set of 38 (`OB-CSR-SET-V5`) and its reset (`OB-GC-ENV-RESET-V5`) |
 | v6 | frozen at `.26` b | 4 pinned members; four supersessions | a machine may drive the interrupt levels and `time` between steps; nothing else is new |
+| v7 | frozen at `.26` c | 8 pinned members; eight supersessions | `mcountinhibit` joins the CSR set and reads zero (`OB-CSR-SET-V7`); the reset covers 32 owners (`OB-GC-ENV-RESET-V7`); a device may write memory between steps, and its report ends a reservation that it touches (`OB-GC-ENV-RESERVATION-EVENTS-V7` and five records that knew no such write) |
 
 ## The boundary inventory, dispositioned (`docs/CPU_ENVIRONMENT.md` §2)
 
 | Boundary item | Disposition | Where |
 | --- | --- | --- |
-| Translation | **in scope** | `OB-GC-ENV-TRANSLATION-INPUTS` (v1); `OB-SV39`, `OB-SVADE`, `OB-WALK-IMPLICIT` (v0) |
+| Translation | **in scope** | `OB-GC-ENV-TRANSLATION-INPUTS-V7` (v7): walk reads see the latest bytes, a device's too; `OB-SV39`, `OB-SVADE`, `OB-WALK-IMPLICIT` (v0) |
 | Interrupts | **in scope — a machine may drive four levels** | `OB-GC-ENV-INTERRUPT-SOURCES-V6` (v6): MSIP, MTIP, MEIP and the controller's signal into SEIP; the laboratory drives none. STCE=0 selects software STIP, STCE=1 the hart's comparator; raw software pending is retained behind that view |
 | Counter input | **in scope** | `OB-GC-ENV-VIRTUAL-TIME-V6` (v6): `time` is the machine's `mtime` where it drives one, else the cycle count |
-| Reservations | **in scope — no external event** | `OB-GC-ENV-RESERVATION-EVENTS` (v1); qualified `OB-GC-RESERVATION-V2`, `OB-GC-SC-DETERMINISTIC-V2` (v2) |
+| Reservations | **in scope — a device's write ends one** | `OB-GC-ENV-RESERVATION-EVENTS-V7` (v7): the machine reports each write between two steps, and one that touches a reserved byte makes the next SC fail; the laboratory has no such device; `OB-GC-RESERVATION-V7`, `OB-GC-SC-DETERMINISTIC-V7` (v7) |
 | Waiting | **in scope** | `OB-GC-PRIV-INSNS-V3` (v3): a legal wfi enters the wait; the wake needs no retirement |
 | Partial progress | **in scope** | `OB-GC-PARTIAL-PROGRESS` (v0, `.8`): every instruction completes or faults as a unit |
 | Fetch | **in scope — 16-bit parcels** | `OB-GC-ENV-FETCH-SUPPLY` (v2): exact requested executable bytes or a declared access failure; no extraneous fetch or side effect |
 | Address units | **in scope — physical 8-bit bytes** | `OB-GC-ENV-ADDRESS-UNITS` (v2): full unsigned 64-bit addresses; translated instruction/data accesses and physical PTE reads; direct typed pair |
 | Data widths/attributes | **in scope — B/H/W/D, little-endian main memory; declared device regions admitted** | `OB-GC-ENV-DATA-ACCESS-V4` (v4): whole responses, low-width stores, executable main memory; an atomic read is its own kind, answered as a load; a device region answers declared-width loads and stores and refuses atomic reads, store-permission checks, fetches and walks without side effect; the laboratory declares none; direct typed pair with a device fixture and auditor |
-| Event delivery | **in scope — between steps** | `OB-GC-ENV-EVENT-DELIVERY-V6` (v6): the machine's levels and time change between steps only; pending/wake before fetch; typed guard rejects in-request attempts during every request kind, `AtomicLoad` included |
+| Event delivery | **in scope — between steps** | `OB-GC-ENV-EVENT-DELIVERY-V7` (v7): the machine's levels and time change, and a device's write is reported, between steps only; pending/wake before fetch; typed guard rejects in-request attempts during every request kind, `AtomicLoad` included |
 | Data reads | **in scope — once per explicit read** | `OB-GC-READ-ONCE` (v4): at most one `Load` per load, one `AtomicLoad` per LR or AMO, none for anything else; realized by a census over every step of the tracked corpus |
-| Ordering | **in scope — synchronous one-hart realization** | `OB-GC-ENV-ORDERING` (v2): latest preceding stores, consecutive AMO suboperations, coherent parcels; direct typed pair, no exhaustive weak-outcome claim |
-| Reset | **in scope — full cold state** | `OB-GC-ENV-RESET-V6` (v6; v5's with no input driven): complete owner/view and image witnesses before fetch; no warm reset |
+| Ordering | **in scope — synchronous one-hart realization** | `OB-GC-ENV-ORDERING-V7` (v7): latest preceding stores, a device's write between two steps seen by the next, consecutive AMO suboperations, coherent parcels; direct typed pair, no exhaustive weak-outcome claim |
+| Reset | **in scope — full cold state** | `OB-GC-ENV-RESET-V7` (v7; v6's with 32 CSR owners): complete owner/view and image witnesses before fetch; no warm reset |
 
 ## The four frozen v1 assumptions — historical statements
 
@@ -143,8 +146,8 @@ The registry realizes `CHK-GC-C-POS` / `-NEG` over all 28 new C guests and
 `CHK-GC-ENV-FETCH-SUPPLY-POS` / `-NEG` over page-end/link and straddle/fetch-fault
 fixtures. Across the full registry, [GS-REPORT.md](GS-REPORT.md) derives the
 effective realization census from the canonical catalog and registered checks.
-All 116 effective checks are realized; G-CONTRACT is green with frozen v6.
-Frozen v0 to v5 text and pins are unchanged. The GS report owns the CPU-SYSTEM verdict.
+All 116 effective checks are realized; G-CONTRACT is green with frozen v7.
+Frozen v0 to v6 text and pins are unchanged. The GS report owns the CPU-SYSTEM verdict.
 
 ## Supersessions (v1 corrects v0 without rewriting it)
 
@@ -310,7 +313,7 @@ copies match the unchanged pins; only absent evidence permits a named skip.
 ### Qualified reservation and physical permission
 
 OB-GC-RESERVATION-V2 supersedes the frozen invalidation wording with selected
-physical/width/trap policies. Its two Execution checks run 62176 direct boundaries/
+physical/width/trap policies, and v7's OB-GC-RESERVATION-V7 adds a device's write to them. Its two Execution checks run 62176 direct boundaries/
 124352 parcels/194688 requests, including 1536 architectural physical-permission
 cases; three unchanged companions add 85 boundaries/170 parcels. Full state,
 retained reservation fields, memory and exact requests are observed.
@@ -328,7 +331,7 @@ frozen v0/v1 remain exact, with no conformance or reference-lineage credit.
 
 ### Qualified deterministic SC
 
-OB-GC-SC-DETERMINISTIC-V2 replaces the frozen whole-outcome wording with
+OB-GC-SC-DETERMINISTIC-V2, and v7's successor of it, replace the frozen whole-outcome wording with
 permission-checked completed outcomes: exact physical/width match stores the
 original source and returns 0, nonmatch returns 1 without a data Load/Store, both
 clear validity; target faults preserve destination/reservation. Exact-width,
@@ -341,5 +344,5 @@ that is overlapping coverage with the reservation pair, not new unique cells.
 Pair+loop and mustfail+fault companions add 96 boundaries/192 parcels. The atomics
 chapter gives the worked alias history, 35 actual guard/route controls and finite
 author/reference limits. Registry 118 realizes all 116 effective checks under 58
-obligations; v2 has 14 byte-pinned frozen members, v3 has 4, v4 has 3, v5 has 2, and the latest, v6, has 4. Full five-leg CI
+obligations; v2 has 14 byte-pinned frozen members, v3 has 4, v4 has 3, v5 has 2, v6 has 4, and the latest, v7, has 8. Full five-leg CI
 passed at .13 signoff. GS-REPORT owns the current measure and the CPU-SYSTEM verdict.

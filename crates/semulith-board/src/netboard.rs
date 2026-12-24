@@ -1,7 +1,7 @@
 //! `netboard-lab-v0`: the memory and the devices one `rv64gc-lab-v0` hart runs on.
 //!
 //! [`Netboard`] is the environment that board's definition describes
-//! (`profiles/netboard-lab-v0/board.sexp`, under contract `rv64gc-lab-env-v6`). [`map`] is
+//! (`profiles/netboard-lab-v0/board.sexp`, under contract `rv64gc-lab-env-v7`). [`map`] is
 //! generated from that definition, so no address is written twice. The rule for answering is
 //! its `D-BOARD-ACCESS-POLICY`: RAM answers every request; a device answers a load or a store
 //! of the width its datasheet defines; anything else is an access fault with no side effect.

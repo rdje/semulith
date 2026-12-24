@@ -120,10 +120,6 @@ SUITE_REFERENCE = {
         "sail_overlay": {"extensions": ["Zicntr"], "clint_base": 0x2000000, "clint_size": 0xC000,
                          "instructions_per_tick": 1},
     },
-    # state.sexp selects satp's Bare MODE, and the profile override says Sail does not support it, so Sail ignores every
-    # Bare write (measured: 2 of the 55 privileged files; P4-SYSTEM.22 slice f4). The override itself waits for the next
-    # contract window, since the credited cases were captured under it.
-    **{("rv64gc-lab-v0", suite): {"sail_overlay": {"extensions": ["Svbare"]}} for suite in sorted(PRIVILEGED)},
 }
 # The suites that raise misaligned atomics. The architecture lets one report address-misaligned (4, 6) or access-fault
 # (5, 7); spike reports the first, and the unit and its Sail configuration the second (D-ATOMIC-MISALIGN).
@@ -604,8 +600,8 @@ def self_test() -> int:
         "", json.dumps(counters["platform"]["clint"]))
     plain = sail_config("rv64gc-lab-v0", "I")
     arm("GREEN every other suite runs the profile override itself",
-        plain == D.materialize_sail_override(ROOT, "rv64gc-lab-v0") and spike_isa("rv64gc-lab-v0", "I") == "rv64gc",
-        "", str(plain))
+        plain == D.materialize_sail_override(ROOT, "rv64gc-lab-v0") == sail_config("rv64gc-lab-v0", "Svbare")
+        and spike_isa("rv64gc-lab-v0", "I") == "rv64gc", "", str(plain))
     SUITE_REFERENCE[("rv64gc-lab-v0", "I")] = {"sail_overlay": {"extensions": []}}
     try:
         arm("RED   an overlay that changes nothing is refused", True, "changes nothing",
@@ -662,9 +658,9 @@ def self_test() -> int:
             and first_mismatch(spike_trap, sail_side, ("spike", "sail")) is not None, "", "")
 
     plain, took = {"file": "I-add-00.S", "latitude": 0}, {"file": "ExceptionsSvZaamo_x_Smode-00.S", "latitude": 2}
-    arm("GREEN a record that used no latitude and no privileged suite says nothing of either", reference_notes([plain]) == "", "", "")
+    arm("GREEN a record that used no latitude says nothing of it", reference_notes([plain]) == "", "", "")
     arm("RED   a record names each file whose causes were read as Sail's, and how many", "In 1 file(s)" in (n := reference_notes([plain, took]))
-        and "with 2 such causes" in n and "ExceptionsSvZaamo_x_Smode-00.S 2" in n and "Svbare" in n, "", n)
+        and "with 2 such causes" in n and "ExceptionsSvZaamo_x_Smode-00.S 2" in n, "", n)
 
     # Files in parallel (P4-SYSTEM.22 slice f3): rows keep the order given whichever file ends first, a file's failed checks
     # reach the campaign's, and a refusal in a worker is the campaign's refusal.
@@ -710,8 +706,8 @@ def _answer(fn) -> str:
 
 
 def reference_notes(results: list[dict]) -> str:
-    """What a record's rows rest on beyond the plain comparison, said in its note: every cause read as Sail's, by file, and
-    the privileged suites' Sail configuration. Empty for a record that used neither."""
+    """What a record's rows rest on beyond the plain comparison, said in its note: every cause read as Sail's, by file.
+    Empty for a record that read none so."""
     taken = [(r["file"], r["latitude"]) for r in results if r.get("latitude")]
     note = ""
     if taken:
@@ -719,9 +715,6 @@ def reference_notes(results: list[dict]) -> str:
                  " semulith report an access fault (5 or 7), a choice the architecture leaves open (D-ATOMIC-MISALIGN): their"
                  f" control rows agree with {sum(n for _, n in taken)} such causes read as Sail's, every other word compared as it"
                  f" stands: {', '.join(f'{f} {n}' for f, n in taken)}.")
-    if any(suite_of(r["file"]) in PRIVILEGED for r in results):
-        note += (" The privileged suites ran with Svbare declared to Sail, as state.sexp declares satp's Bare MODE; the profile's"
-                 " Sail override does not declare it yet.")
     return note
 
 

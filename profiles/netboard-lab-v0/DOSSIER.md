@@ -22,7 +22,7 @@ pins **versions, not names** (OWN-05):
 
 | Part | Pin |
 | --- | --- |
-| Processor | unit `rv64gc-lab-v0`, version `2`, dossier content digest as `dossier-sha256` in `board.sexp` gives it, never copied here (recorded in [`profiles/rv64gc-lab-v0/GS-REPORT.md`](../../profiles/rv64gc-lab-v0/GS-REPORT.md), GATE-REPORT-gated; verified against the live dossier at export derivation by PLATFORM-GEN, `P5-BOARD.6`), contract `rv64gc-lab-env-v6` |
+| Processor | unit `rv64gc-lab-v0`, version `3`, dossier content digest as `dossier-sha256` in `board.sexp` gives it, never copied here (recorded in [`profiles/rv64gc-lab-v0/GS-REPORT.md`](../../profiles/rv64gc-lab-v0/GS-REPORT.md), GATE-REPORT-gated; verified against the live dossier at export derivation by PLATFORM-GEN, `P5-BOARD.6`), contract `rv64gc-lab-env-v7` |
 | `uart0` | material `SIFIVE-FU540-C000`, revision `v1p5`, sha256 `5fa68a67…cab79c` |
 | `eth0` | material `MICROCHIP-LAN9118`, revision `DS00002266B 2018-11-30`, sha256 `72fe68f2…1bf6ee` |
 
@@ -62,7 +62,7 @@ has a side effect (`OB-GC-ENV-FETCH-SUPPLY`). Page tables live in RAM only (`D-B
 
 Cold reset only. The entry state is the CPU contract's, cited rather than restated:
 M mode, `pc` at the loaded image's entry address, `x1..x31` and `f0..f31` zero, every CSR at
-its declared reset value, RAM zero outside the loaded image (`OB-GC-ENV-RESET-V6`). There is no warm reset and no
+its declared reset value, RAM zero outside the loaded image (`OB-GC-ENV-RESET-V7`). There is no warm reset and no
 retained state to order.
 
 ## Serial console

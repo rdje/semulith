@@ -22,6 +22,7 @@ mod device_regions;
 mod event_delivery;
 mod interrupt_sources;
 mod ordering;
+mod reservation_events;
 mod reset;
 mod virtual_time;
 
@@ -71,7 +72,12 @@ pub enum BoundaryCheck {
     EventDeliveryPositive,
     /// An adapter's attempted in-request delivery is a typed contract violation.
     EventDeliveryNegative,
-    /// One-hart store/load/AMO order and immediate instruction visibility.
+    /// A device's reported write ends a reservation exactly if it touches a reserved byte.
+    ReservationEventsPositive,
+    /// A write that is not reported, or not as it was made, gives an SC the wrong answer.
+    ReservationEventsNegative,
+    /// One-hart store/load/AMO order, immediate instruction visibility, and a device's write
+    /// between two steps.
     OrderingPositive,
     /// Acknowledged discarded stores and a stale fetch cache are typed violations.
     OrderingNegative,
@@ -93,6 +99,8 @@ impl BoundaryCheck {
             Self::EventDeliveryNegative => event_delivery::negative(),
             Self::VirtualTimePositive => virtual_time::positive(),
             Self::VirtualTimeNegative => virtual_time::negative(),
+            Self::ReservationEventsPositive => reservation_events::positive(),
+            Self::ReservationEventsNegative => reservation_events::negative(),
             Self::OrderingPositive => ordering::positive(),
             Self::OrderingNegative => ordering::negative(),
         }

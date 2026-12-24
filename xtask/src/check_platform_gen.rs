@@ -222,7 +222,7 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
             ),
             (
                 "(contract \"rv64i-lab-env-v0\")\n    (contract-version \"0\")",
-                "(contract \"rv64gc-lab-env-v6\")\n    (contract-version \"6\")",
+                "(contract \"rv64gc-lab-env-v7\")\n    (contract-version \"7\")",
             ),
             (
                 "(register-state zeroed-x1-x31)",
@@ -331,7 +331,7 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
     let (rc, out) = changed(
         "version",
         "contract-obligations.sexp",
-        "(id \"OB-GC-ENV-EVENT-DELIVERY-V6\")",
+        "(id \"OB-GC-ENV-EVENT-DELIVERY-V7\")",
         "(id \"OB-GC-ENV-EVENT-DELIVERY-V9\")",
     );
     tally.arm(
@@ -339,7 +339,7 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
         rc,
         2,
         &out,
-        "obligation 'OB-GC-ENV-EVENT-DELIVERY-V6' is absent",
+        "obligation 'OB-GC-ENV-EVENT-DELIVERY-V7' is absent",
     );
     let (rc, out) = changed(
         "fetch",
@@ -357,7 +357,7 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
     let (rc, out) = changed(
         "two",
         "contract-obligations.sexp",
-        "(id \"OB-GC-ENV-ORDERING\")",
+        "(id \"OB-GC-ENV-ORDERING-V7\")",
         "(id \"OB-ENV-ORDERING\")",
     );
     tally.arm(

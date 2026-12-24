@@ -1,5 +1,10 @@
 # Checking the retained finite method
 
+> **Version 3's window, open since 2026-12-24 (`P4-SYSTEM.26` c).** The CSR set gained `mcountinhibit`. Every case pins the state table, so the
+> 42 case credits were retired and the cases declared again, one id on. What this page measured, it measured on their predecessors
+> ([cases retired from the tree](retired-cases.md); the catalogue that credited them stands at commit `95a60f99`), and it is measured
+> again when the successors are captured. Until then a command that names a retired case refuses.
+
 The retained matched cases have a read-only method consumer. It composes the
 existing declaration, source review and authenticated evaluation owners, then
 checks the supplied findings against the independently selected finite method.

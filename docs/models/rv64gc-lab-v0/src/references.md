@@ -1,5 +1,10 @@
 # References and comparison limits
 
+> **Version 3's window, open since 2026-12-24 (`P4-SYSTEM.26` c).** The CSR set gained `mcountinhibit`. Every case pins the state table, so the
+> 42 case credits were retired and the cases declared again, one id on. What this page measured, it measured on their predecessors
+> ([cases retired from the tree](retired-cases.md); the catalogue that credited them stands at commit `95a60f99`), and it is measured
+> again when the successors are captured. Until then a command that names a retired case refuses.
+
 The generated [reference table](materials.md#reference-candidates) identifies each
 candidate and its recorded matching scope. `references.sexp` is canonical;
 `reference/sail-rv64gc-lab-v0.override.sexp` declares the public configuration.
@@ -801,16 +806,16 @@ is reserved:
 
 | The access | The author |
 | --- | --- |
-| a CSR address `state.sexp` does not declare (the closed set of 38 since `P4-SYSTEM.23` b1, `D-CSR-SET`) | illegal-instruction, `xtval` the word, no register or CSR effect |
+| a CSR address `state.sexp` does not declare (the closed set of 39 since `P4-SYSTEM.26` c, `D-CSR-SET`) | illegal-instruction, `xtval` the word, no register or CSR effect |
 | a SYSTEM-opcode word no row of the encoding decodes | the same |
 | an instruction the profile has whose semantics the author does not model, such as a write to `mcycle` | refuses, as before |
 
-The probe's second family holds this: each of the eighteen (`senvcfg` and `mconfigptr` joined the state table at
-`P4-SYSTEM.23` b1), and every `funct7 << 25 | 0x73` the encoding does not decode, run under a handler on both producers
-(144 accesses), with a control that restores the refusal:
+The probe's second family holds this: each of the seventeen (`senvcfg` and `mconfigptr` joined the state table at
+`P4-SYSTEM.23` b1, `mcountinhibit` at `P4-SYSTEM.26` c), and every `funct7 << 25 | 0x73` the encoding does not decode, run under a handler on both producers
+(143 accesses), with a control that restores the refusal:
 
 ```text
-CSR-AUTHOR-ENGINE: 120 write cases over 28 CSRs and 144 reserved accesses, 0 differ
+CSR-AUTHOR-ENGINE: 124 write cases over 29 CSRs and 143 reserved accesses, 0 differ
 ```
 
 Under the profile override the reference implements `mcountinhibit` and `tselect`: an earlier reading that it trapped on
@@ -837,11 +842,24 @@ twelve retained configuration effects compared their case with the override, or 
 now name a configuration that no longer exists; a retained effect is never measured again under its name, so they
 stay, and the probe predicts them stale until slice f captures their cases again.
 
+### The extensions the override turns on are the unit's own (`P4-SYSTEM.24`)
+
+The override denied `Svbare` until `P4-SYSTEM.26` c, while the unit's `satp.MODE` accepts Bare. Sail then ignored every write of Bare, and the
+privileged arch-test suites needed an overlay to run. Nothing compared the two files. Now `scripts/check_reference_override.py` derives the list: the profile's
+extensions, the modes `mstatus.MPP` can hold, and the translation modes `satp.MODE` accepts.
+
+```text
+REFERENCE-OVERRIDE: 14 of 111 extensions on, 15 selected, 1 not offered, 0 differ
+```
+
+The one not offered is `Zicntr`: the pinned binary has no time without its CLINT, so a case that needs the counters carries an overlay.
+`PROFILE-CONSISTENCY` runs the check at every commit with four controls. Putting the old denial back is one of them.
+
 ## Each CSR access, on the engine and Sail (`P4-SYSTEM.23` slice b3)
 
 The author probe holds the expectations author to the engine; nothing held the engine to the pinned reference CSR by
 CSR until the set grew to 38 (`decision_the-csr-set-meets-its-pinned-minimum.md`). `scripts/probe_csr_engine_sail.py`
-does. Each of the 38, and each of the author probe's ten reserved CSRs, gets one guest per mode, M, S and U: the reset
+does. Each of the 39, and each of the author probe's nine reserved CSRs, gets one guest per mode, M, S and U: the reset
 value read, then zero, all ones and the two alternating patterns written and each read back. Every access runs under a
 handler that records `mcause` and `mtval` and returns by `mret` to the mode the trap came from. Both producers run the
 image under the profile's matched configuration, and each trace is read as one outcome per access: a trap with its
@@ -858,10 +876,11 @@ fails as stale:
 | `mcause`, `scause` | M (and S for `scause`), three read-backs | the Exception Code is WLRL, guaranteed to hold only supported codes |
 | `mcounteren`, `scounteren` | M (and S for `scounteren`), three read-backs | `HPM3` to `HPM31` are WARL: read-only zero here, writable under Sail's default |
 | `mcycle`, `minstret`, `cycle`, `time`, `instret` | M | Zicntr is disabled in the matched configuration; the counters case's overlay holds them |
-| `mcountinhibit`, `tselect` | M, every access | optional; Sail implements both and the laboratory's set leaves both out |
+| `mcountinhibit` | M, three read-backs | its bits are WARL: read-only zero here, writable in Sail but for bit 1 |
+| `tselect` | M, every access | optional; Sail implements it and the laboratory's set leaves it out |
 
 ```text
-CSR-ENGINE-SAIL: 144 guests over 48 CSRs from M, S and U, 1296 accesses: 0 differ, 72 named residual (13 residuals)
+CSR-ENGINE-SAIL: 144 guests over 48 CSRs from M, S and U, 1296 accesses: 0 differ, 66 named residual (13 residuals)
 ```
 
 `PROFILE-CONSISTENCY` runs it at every commit, with four controls. Two change the reference through its published

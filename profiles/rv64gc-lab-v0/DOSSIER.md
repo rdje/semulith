@@ -32,7 +32,7 @@ locator, and the dependency closure is measured against the pinned publication.
 | S-mode timer | Sstc (`stimecmp`, `menvcfg.STCE`) | `RVP-SSTC` 12.1; `D-SSTC` |
 | Memory model | RVWMO 2.0 (load-bearing already at one hart: the A extension's AMOs) | `RVI-RVWMO` 17.1; `D-RVWMO` |
 | Privileged instructions | `mret`, `sret`, `wfi`, `sfence.vma` | `RVP-INSNS` 18.1; `D-PRIV-INSNS` |
-| CSRs | the pinned architecture's minimum of 38 (named in `profile.sexp`'s state block) | `D-CSR-SET` |
+| CSRs | the pinned architecture's minimum of 38 and the optional `mcountinhibit` (named in `profile.sexp`'s state block) | `D-CSR-SET` |
 | PMP / hypervisor | both excluded at v0 (PMP is architecturally optional; no virtualization workload) | `RVP-MACHINE` §2.1.7; `D-NO-PMP`, `D-NO-H` |
 | Toolchain ABI | LP64D (the standard RV64G ABI — requires D); clang/lld 21.1.8, `rv64gc` target | `RVI-PSABI` §2.4–§2.5; `D-ABI` |
 | Firmware contract | SBI 2.0 — real M-mode firmware for the P6 route, never a silently substituted host-modelled SBI | `RVI-SBI`; `ROADMAP.md` §P6; `D-SBI` |
@@ -130,9 +130,10 @@ implementation: earlier successful runs are not automatically requalified.
 
 ## Complete state and current contract
 
-The canonical census accounts for x/PC/mode, the FP file, 26 CSR owners behind
-33 names, main memory, four TLB entries plus FIFO position, reservation and
-ACTIVE/WAITING state. Time is stored in mcycle; views add no independent storage.
+The canonical census accounts for x/PC/mode, the FP file, 32 CSR owners behind
+39 names, main memory, four TLB entries plus FIFO position, reservation and
+ACTIVE/WAITING state. Time is read from mcycle unless a machine drives it; views add no independent storage. The levels and
+the time a machine drives are held until it sets them again (contract version 6).
 Requirement statuses are derived from credited cases (.14). P4.16 provides bounded
 laboratory JSON snapshot/resume, model-aware replay bundles including all census owners,
 and finite divergence reduction. Two named full-table fault controls exercise the text

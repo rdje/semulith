@@ -438,8 +438,8 @@ class OutcomeTests(unittest.TestCase):
     def test_the_real_tools_derive_what_the_records_and_pins_name(self):
         """Host-independent: the prepared inputs the live tool derives from tracked sources equal what the case's record
         names, and what its declaration pins (what a fresh clone holds them to before the case is captured)."""
-        case = "rv64gc-m-forms-v9"  # the default case, captured at P4-SYSTEM.23 d (m-forms-v8 between that window's c and d)
-        record = Live.read(ROOT, case)
+        case = "rv64gc-m-forms-v10"  # the default case, declared at P4-SYSTEM.26 c; it has no record until the next slice captures it
+        record = Live.read(ROOT, case) or {"files": []}
         derived = Live.offline_bytes(ROOT, case, "prepared")
         pins = [e for e in Live.pinned(ROOT, case) if e["cls"] == "prepared"]
         self.assertEqual(len(pins), 4)

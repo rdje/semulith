@@ -15,9 +15,9 @@
     (unit "rv64gc-lab-v0")
     (version "3")
     ;; the dossier content digest recorded in profiles/rv64gc-lab-v0/GS-REPORT.md: unit, version and digest are the pin
-    (dossier-sha256 "65bcc1b71ddec7144f1d06c76af58e86287ccd4a341623769ee38ad66c25b2f5")
-    (contract "rv64gc-lab-env-v6")
-    (contract-version "6"))
+    (dossier-sha256 "74a5caa8b94f66b4d808c1f44da6c61d38d9e2b138f61c2982ac8e0a04930de7")
+    (contract "rv64gc-lab-env-v7")
+    (contract-version "7"))
 
   (device
     (id "uart0")
@@ -92,10 +92,10 @@
 
   (reset
     (kinds cold)
-    (entry "the loaded image's entry address, in M mode — rv64gc-lab-env-v6, OB-GC-ENV-RESET-V6")
+    (entry "the loaded image's entry address, in M mode — rv64gc-lab-env-v7, OB-GC-ENV-RESET-V7")
     (comment "the cold state of the hart is the processor's own, cited and not restated")
     (retained-state none)
-    (satisfies "OB-GC-ENV-RESET-V6"))
+    (satisfies "OB-GC-ENV-RESET-V7"))
 
   (timers
     (present true)
@@ -108,8 +108,8 @@
 
   (interrupt-controller
     (present false)
-    (reason "The board has no PLIC. The serial port's interrupt pin is therefore unconnected and declared so, and drivers poll. clint0 reaches the hart directly, and its levels change between two steps only, never while the hart waits for the answer to a request (OB-GC-ENV-EVENT-DELIVERY-V6).")
-    (satisfies "OB-GC-ENV-EVENT-DELIVERY-V6"))
+    (reason "The board has no PLIC. The serial port's interrupt pin is therefore unconnected and declared so, and drivers poll. clint0 reaches the hart directly, and its levels change between two steps only, never while the hart waits for the answer to a request (OB-GC-ENV-EVENT-DELIVERY-V7).")
+    (satisfies "OB-GC-ENV-EVENT-DELIVERY-V7"))
 
   (serial-console
     (device "uart0"))
@@ -119,7 +119,7 @@
     (load-region "ram0")
     (entry image-entry)
     (register-state cold-reset-state)
-    (comment "OB-GC-ENV-RESET-V6. QEMU's machine starts in its own ROM and passes the hart's number and a device tree in a0"
+    (comment "OB-GC-ENV-RESET-V7. QEMU's machine starts in its own ROM and passes the hart's number and a device tree in a0"
              "and a1; here both read 0, which is also the hart's number")
     (argument-convention none)
     (firmware-services none)
@@ -201,16 +201,16 @@
     (id "D-VIRT-PAGE-TABLES")
     (authority laboratory)
     (statement "Page tables live in RAM only. No device writes memory, and nothing on the board writes a page-table entry. A walk that reaches a device region is refused, and the CPU reports the access fault of the original access.")
-    (source "profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-TRANSLATION-INPUTS)")
-    (satisfies "OB-GC-ENV-TRANSLATION-INPUTS"))
+    (source "profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-TRANSLATION-INPUTS-V7)")
+    (satisfies "OB-GC-ENV-TRANSLATION-INPUTS-V7"))
 
   (decision
     (id "D-VIRT-DEVICE-EFFECTS")
     (authority laboratory)
     (statement "No device is a bus master, so the board adds no second agent to memory, and nothing but the hart can end a reservation. What a load or a store does to a device is complete when it returns. What time does to one, a tick of mtime or a character on the line, happens between two steps.")
-    (source "FU540-C000 v1p5 §9; SLLS177I §7; profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-ORDERING, OB-GC-ENV-RESERVATION-EVENTS)")
-    (satisfies "OB-GC-ENV-ORDERING")
-    (satisfies "OB-GC-ENV-RESERVATION-EVENTS"))
+    (source "FU540-C000 v1p5 §9; SLLS177I §7; profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-ORDERING-V7, OB-GC-ENV-RESERVATION-EVENTS-V7)")
+    (satisfies "OB-GC-ENV-ORDERING-V7")
+    (satisfies "OB-GC-ENV-RESERVATION-EVENTS-V7"))
 
   (decision
     (id "D-VIRT-UART-WIRE")

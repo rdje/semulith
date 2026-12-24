@@ -8246,7 +8246,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         if optimized {
             argv.insert(0, "-O".to_owned());
         }
-        tally.score(&format!("GREEN fresh process collector {mode}"), prober.probe(repo, argv.clone()), 0, "MATCHED-GPR-COLLECTOR: 25 tests / 0 failures / 0 errors; synthetic child processes, no Sail capture credit");
+        tally.score(&format!("GREEN fresh process collector {mode}"), prober.probe(repo, argv.clone()), 0, "MATCHED-GPR-COLLECTOR: 26 tests / 0 failures / 0 errors; synthetic child processes, no Sail capture credit");
         for (mutation, losses) in [
             ("physical-input-alias", "1"),
             ("physical-output-alias", "1"),
@@ -8266,10 +8266,12 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             ("hard-file-bound", "1"),
             ("group-cleanup", "1"),
             ("deadline", "1"),
+            ("group-settles", "1"),
+            ("group-refusal", "1"),
         ] {
             let mut mutated = argv.clone();
             mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);
-            tally.score(&format!("RED fresh process collector {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("MATCHED-GPR-COLLECTOR: 25 tests / {losses} failures / 0 errors; synthetic child processes, no Sail capture credit"));
+            tally.score(&format!("RED fresh process collector {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("MATCHED-GPR-COLLECTOR: 26 tests / {losses} failures / 0 errors; synthetic child processes, no Sail capture credit"));
         }
     }
     for (mode, optimized) in [("normal", false), ("optimized", true)] {
@@ -8519,7 +8521,8 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         // hosted CI), since those arms skip: (mutation, failures, errors, skipped), chosen by `host_reading`.
         // `declared-ignored` there: its three synthetic arms, and all twelve real effects skipped (none ran or skipped between
         // P4-SYSTEM.23 c, which retired them with their cases, and d, which measured the successors').
-        let absent = [("declared-ignored", "3", "0", "12")];
+        // P4-SYSTEM.26 c retired them the same way: until the next slice measures the successors', no real arm runs or skips.
+        let absent: [(&str, &str, &str, &str); 0] = [];
         for (mutation, failures, errors) in [
             ("reuse", "0", "2"),
             ("recorded", "1", "0"), // GEN-UNTRACK.3 a: an outcome record refuses, its bytes absent
@@ -8533,8 +8536,8 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             ("binary-pin", "1", "0"),
             // Three synthetic arms, and one per real retained effect against a declared alternative that is current: seven
             // since P4-SYSTEM.20 f2 measured the successors' effects (two before the window's f1, none between f1 and f2), and
-            // again since P4-SYSTEM.23 d measured the next successors' (none between that window's c and d).
-            ("declared-ignored", "10", "0"),
+            // again since P4-SYSTEM.23 d measured the next successors' (none between that window's c and d); none since P4-SYSTEM.26 c.
+            ("declared-ignored", "3", "0"),
             ("declared-refusal", "0", "1"),
         ] {
             let mut mutated = argv.clone();
@@ -8964,7 +8967,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         if optimized {
             argv.insert(1, "-O".to_owned());
         }
-        tally.score(&format!("GREEN requirement status derivation {mode}"), prober.probe(repo, argv.clone()), 0, "REQUIREMENT-STATUS-PROBE: 29 tests / 0 failures / 0 errors; derivation only, no qualification credit");
+        tally.score(&format!("GREEN requirement status derivation {mode}"), prober.probe(repo, argv.clone()), 0, "REQUIREMENT-STATUS-PROBE: 30 tests / 0 failures / 0 errors; derivation only, no qualification credit");
         for mutation in [
             "credit-pending",
             "ignore-drift",
@@ -8983,6 +8986,8 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             // GEN-UNTRACK.3 c2b: a captured case whose receipt is absent here reads unavailable, bound by what it declares.
             "receipt-absent-declared",
             "declaration-binding",
+            // P4-SYSTEM.26 c: a planned record older than the declaration it was rendered from.
+            "planned-agreement",
         ] {
             let mut mutated = argv.clone();
             mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);
@@ -9000,7 +9005,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         "GREEN the author keeps what the engine keeps, every CSR it writes, and traps what the profile leaves out",
         prober.probe(repo, argv.clone()),
         0,
-        "CSR-AUTHOR-ENGINE: 120 write cases over 28 CSRs and 144 reserved accesses, 0 differ",
+        "CSR-AUTHOR-ENGINE: 124 write cases over 29 CSRs and 143 reserved accesses, 0 differ",
     );
     let mut mutated = argv.clone();
     mutated.extend(["--mutation".to_owned(), "tvec-mode-bit0".to_owned()]);
@@ -9008,7 +9013,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         "RED the author's pre-b1 tvec rule is named",
         prober.probe(repo, mutated),
         1,
-        "CSR-AUTHOR-ENGINE: 120 write cases over 28 CSRs and 144 reserved accesses, 6 differ",
+        "CSR-AUTHOR-ENGINE: 124 write cases over 29 CSRs and 143 reserved accesses, 6 differ",
     );
     // P4-SYSTEM.20 slice b2: the author's pre-b2 refusal of what the profile leaves out, which every reserved case names.
     let mut mutated = argv.clone();
@@ -9017,10 +9022,50 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         "RED the author's pre-b2 refusal of a reserved access is named",
         prober.probe(repo, mutated),
         1,
-        "CSR-AUTHOR-ENGINE: 120 write cases over 28 CSRs and 144 reserved accesses, 144 differ",
+        "CSR-AUTHOR-ENGINE: 124 write cases over 29 CSRs and 143 reserved accesses, 143 differ",
     );
+    // P4-SYSTEM.24: what the matched Sail override turns on is what the unit's own files select, derived; each control
+    // changes one input, and the check must name it.
+    let argv: Vec<String> = vec![
+        "-B".to_owned(),
+        "scripts/check_reference_override.py".to_owned(),
+    ];
+    let count = "REFERENCE-OVERRIDE: 14 of 111 extensions on, 15 selected, 1 not offered, 0 differ";
+    tally.score(
+        "GREEN the Sail override turns on what the unit selects",
+        prober.probe(repo, argv.clone()),
+        0,
+        count,
+    );
+    for (mutation, names) in [
+        (
+            "svbare-off",
+            "the unit selects Svbare, and the override does not turn it on",
+        ),
+        (
+            "sv48-on",
+            "the override turns Sv48 on, and the unit does not select it",
+        ),
+        (
+            "zicntr-on",
+            "Zicntr is named as not offered, and the override turns it on",
+        ),
+        (
+            "mode-lost",
+            "the override turns S on, and the unit does not select it",
+        ),
+    ] {
+        let mut asked = argv.clone();
+        asked.extend(["--mutation".to_owned(), mutation.to_owned()]);
+        tally.score(
+            &format!("RED Sail override control {mutation} is named"),
+            prober.probe(repo, asked),
+            1,
+            names,
+        );
+    }
     // P4-SYSTEM.23 slice b3 (decision_the-csr-set-meets-its-pinned-minimum.md): the engine and the pinned Sail, under the
-    // profile's matched configuration, on every access of the 38 and of the ten reserved CSRs, read and written from M, S
+    // profile's matched configuration, on every access of the 39 and of the nine reserved CSRs, read and written from M, S
     // and U. An access may differ only where the probe's residual list names it, and a named access that agrees is stale.
     // Two controls inject a difference through Sail's published configuration keys, two through the list itself; each is
     // held to its count and to one access it must name. Where the pinned Sail binary is absent (a fresh clone, hosted CI)
@@ -9031,29 +9076,29 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
     ];
     let where_ = "CSR-ENGINE-SAIL: 144 guests over 48 CSRs from M, S and U";
     for (mutation, expected, counts, names) in [
-        ("", 0, "0 differ, 72 named residual (13 residuals)", ""),
+        ("", 0, "0 differ, 66 named residual (13 residuals)", ""),
         (
             "sail-vendorid",
             1,
-            "5 differ, 72 named residual (13 residuals)",
+            "5 differ, 66 named residual (13 residuals)",
             "  mvendorid M reset read: engine reads 0x0, Sail reads 0x1",
         ),
         (
             "sail-medeleg",
             1,
-            "2 differ, 72 named residual (13 residuals)",
+            "2 differ, 66 named residual (13 residuals)",
             "  medeleg M read-back ones: engine reads 0xb3ff, Sail reads 0xb3fe",
         ),
         (
             "residual-dropped",
             1,
-            "9 differ, 63 named residual (12 residuals)",
-            "  mcountinhibit M write ones: engine trap cause 2 tval 0x32011073, Sail done",
+            "3 differ, 63 named residual (12 residuals)",
+            "  mcountinhibit M read-back ones: engine reads 0x0, Sail reads 0xfffffffd",
         ),
         (
             "residual-stale",
             1,
-            "1 differ, 72 named residual (14 residuals)",
+            "1 differ, 66 named residual (14 residuals)",
             "  mhartid M reset read: named residual, but both reads 0x0 (stale)",
         ),
     ] {
