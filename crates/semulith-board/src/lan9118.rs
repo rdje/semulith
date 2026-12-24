@@ -25,6 +25,7 @@
 //!
 //! [`Notes`] counts what a guest did wrong and cannot observe.
 mod frame;
+pub mod narrow;
 mod phy;
 mod receive;
 mod transmit;
@@ -190,7 +191,7 @@ const WUEN: u32 = 1 << 2;
 const MPEN: u32 = 1 << 1;
 /// `HW_CFG` bit 20: must be one for normal operation.
 const MBO: u32 = 1 << 20;
-/// `HW_CFG` bit 2: the board straps the bus to 32 bits.
+/// `HW_CFG` bit 2: the bus is strapped to 32 bits. [`narrow`] is the chip strapped to 16.
 const BUS_32: u32 = 1 << 2;
 /// `HW_CFG` bit 1: the last soft reset timed out.
 const SRST_TO: u32 = 1 << 1;
@@ -436,41 +437,26 @@ impl Lan9118 {
     /// A guest load of `width` at `offset`, in raw bits.
     ///
     /// # Errors
-    /// [`Failure::AccessFault`] for a width other than 32 bits, which the straps select, and
+    /// [`Failure::AccessFault`] for a width other than 32 bits, the bus this chip is on, and
     /// [`Failure::Misaligned`] for an offset that is not a multiple of four. A refused load
     /// changes nothing.
     pub fn load(&mut self, offset: u64, width: AccessWidth) -> Result<u64, Failure> {
-        check(offset, width)?;
-        if !self.registers.is_awake() && !matches!(offset, PMT_CTRL | HW_CFG) {
-            self.notes.broken_rules += 1;
-            return Ok(0);
+        check(offset, width, AccessWidth::W)?;
+        let value = self.shown(offset).unwrap_or(0);
+        self.read(offset);
+        Ok(u64::from(value))
+    }
+
+    /// What a read of `offset` shows, before it does anything; `None` where there is no register.
+    fn shown(&self, offset: u64) -> Option<u32> {
+        let r = &self.registers;
+        if !r.is_awake() && !matches!(offset, PMT_CTRL | HW_CFG) {
+            return Some(0);
         }
-        self.listening = true;
-        // What this read asks about, before it takes anything (D-BOARD-NIC-WIRE).
-        let asks_sent = match offset {
-            INT_STS | TX_FIFO_INF => true,
-            TX_STATUS | TX_STATUS_PEEK => self.tx_status.is_empty(),
-            _ => false,
-        };
-        let asks_received = match offset {
-            INT_STS | RX_FIFO_INF => true,
-            RX_STATUS | RX_STATUS_PEEK => self.rx.statuses() == 0,
-            PMT_CTRL => !self.registers.is_awake(),
-            _ => false,
-        };
-        let r = &mut self.registers;
-        let value = match offset {
-            RX_DATA..TX_DATA => self.read_data(),
-            RX_STATUS => self.rx.pop_status().unwrap_or_else(|| {
-                r.int_sts |= interrupt::RXE;
-                0
-            }),
-            RX_STATUS_PEEK => self.rx.peek_status().unwrap_or(0),
-            TX_STATUS => {
-                self.tx_status_overrun = false;
-                self.tx_status.pop_front().unwrap_or(0)
-            }
-            TX_STATUS_PEEK => self.tx_status.front().copied().unwrap_or(0),
+        Some(match offset {
+            RX_DATA..TX_DATA => self.rx.peek_word(r.rx_cfg).unwrap_or(0),
+            RX_STATUS | RX_STATUS_PEEK => self.rx.peek_status().unwrap_or(0),
+            TX_STATUS | TX_STATUS_PEEK => self.tx_status.front().copied().unwrap_or(0),
             ID_REV => 0x0118_0001,
             IRQ_CFG => r.irq_cfg | (u32::from(r.int_sts & r.int_en != 0) << 12),
             INT_STS => r.int_sts,
@@ -490,7 +476,7 @@ impl Lan9118 {
             GPT_CFG => r.gpt_cfg,
             GPT_CNT => r.gpt_cnt,
             WORD_SWAP => r.word_swap,
-            RX_DROP => std::mem::take(&mut r.rx_drop),
+            RX_DROP => r.rx_drop,
             MAC_CSR_CMD => r.mac_csr_cmd,
             MAC_CSR_DATA => r.mac_csr_data,
             AFC_CFG => r.afc_cfg,
@@ -498,11 +484,43 @@ impl Lan9118 {
             E2P_DATA => r.e2p_data,
             // The transmit port is write-only; the fast-forward is over; the counter is frozen.
             TX_DATA..RX_STATUS | RX_DP_CTL | FREE_RUN => 0,
-            _ => {
-                self.notes.off_map += 1;
-                0
-            }
+            _ => return None,
+        })
+    }
+
+    /// What a read of `offset` does: it takes what it showed, and moves the wire.
+    fn read(&mut self, offset: u64) {
+        if !self.registers.is_awake() && !matches!(offset, PMT_CTRL | HW_CFG) {
+            self.notes.broken_rules += 1;
+            return;
+        }
+        self.listening = true;
+        // What this read asks about, before it takes anything (D-BOARD-NIC-WIRE).
+        let asks_sent = match offset {
+            INT_STS | TX_FIFO_INF => true,
+            TX_STATUS | TX_STATUS_PEEK => self.tx_status.is_empty(),
+            _ => false,
         };
+        let asks_received = match offset {
+            INT_STS | RX_FIFO_INF => true,
+            RX_STATUS | RX_STATUS_PEEK => self.rx.statuses() == 0,
+            PMT_CTRL => !self.registers.is_awake(),
+            _ => false,
+        };
+        match offset {
+            RX_DATA..TX_DATA => self.take_data(),
+            RX_STATUS => {
+                if self.rx.pop_status().is_none() {
+                    self.registers.int_sts |= interrupt::RXE;
+                }
+            }
+            TX_STATUS => {
+                self.tx_status_overrun = false;
+                self.tx_status.pop_front();
+            }
+            RX_DROP => self.registers.rx_drop = 0,
+            _ => self.notes.off_map += u64::from(self.shown(offset).is_none()),
+        }
         if self.is_looped() {
             // What leaves is what arrives, so one question moves one packet.
             if asks_sent || asks_received {
@@ -518,7 +536,6 @@ impl Lan9118 {
         }
         self.control_flow();
         self.raise_levels();
-        Ok(u64::from(value))
     }
 
     /// A guest store of the low `width` bits of `data` at `offset`.
@@ -526,7 +543,7 @@ impl Lan9118 {
     /// # Errors
     /// As [`Lan9118::load`]. A refused store changes nothing.
     pub fn store(&mut self, offset: u64, width: AccessWidth, data: u64) -> Result<(), Failure> {
-        check(offset, width)?;
+        check(offset, width, AccessWidth::W)?;
         if !self.registers.is_awake() {
             // The one write a sleeping chip takes, whatever its data, wakes it (Note 3-5).
             if offset == BYTE_TEST {
@@ -656,19 +673,18 @@ impl Lan9118 {
     }
 
     /// One read of the receive data port.
-    fn read_data(&mut self) -> u32 {
+    fn take_data(&mut self) {
         let r = &mut self.registers;
-        let Some(word) = self.rx.pop_word(r.rx_cfg) else {
+        if !self.rx.take_word(r.rx_cfg) {
             r.int_sts |= interrupt::RXE;
-            return 0;
-        };
+            return;
+        }
         if r.rx_cfg & RX_DMA_CNT != 0 {
             r.rx_cfg -= 1 << 16;
             if r.rx_cfg & RX_DMA_CNT == 0 {
                 r.int_sts |= interrupt::RXD;
             }
         }
-        word
     }
 
     /// One write to the transmit data port.
@@ -1081,9 +1097,9 @@ pub fn on_the_wire(frame: &[u8]) -> Vec<u8> {
     frame::sent(frame.to_vec(), true, true)
 }
 
-/// The accesses the 32-bit bus defines: 32 bits wide, naturally aligned.
-fn check(offset: u64, width: AccessWidth) -> Result<(), Failure> {
-    if width != AccessWidth::W {
+/// The accesses a bus of width `bus` defines: as wide as the bus, naturally aligned.
+fn check(offset: u64, width: AccessWidth, bus: AccessWidth) -> Result<(), Failure> {
+    if width != bus {
         return Err(Failure::AccessFault);
     }
     if !offset.is_multiple_of(width.bytes()) {

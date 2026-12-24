@@ -41,9 +41,9 @@ re-decided on every commit by the BOARD-VERDICT doctrine — and since 2026-12-2
 processor, and an accepted processor does not accept the board, which has its own gate (`BOARD`).
 
 **6. The gate is measured, not declared.** `make generated` writes the gate's report,
-`generated/profiles/netboard-lab-v0/BOARD-REPORT.md`. Three of its five questions read green: the processor is
-the accepted one, the composition holds, and the firmware probes reach both devices. Two are
-open. Both devices' declared checks are linked to tests: all 38 of the serial port, and 108 of the network
-chip's 110. Each negative one examines a device that breaks one promise, and has to refuse it. The other
-2 belong to the network chip's 16-bit bus, which the straps rule out, and no release decision exists. The report also says what it cannot show: a compatible manifest proves neither
+`generated/profiles/netboard-lab-v0/BOARD-REPORT.md`. Four of its five questions read green: the processor is
+the accepted one, the composition holds, the firmware probes reach both devices, and both devices keep
+what they promise. All 148 declared checks are linked to tests, 38 for the serial port and 110 for the network
+chip. Each negative one examines a device that breaks one promise, and has to refuse it.
+The fifth is open: no release decision exists. The report also says what it cannot show: a compatible manifest proves neither
 that an operating system is correct nor that the manifest matches the implementation.

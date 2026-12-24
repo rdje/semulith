@@ -1,5 +1,6 @@
 //! The LAN9118 against its dossier's expected values and the datasheet's own examples, then
 //! against the board's decisions.
+use super::narrow::Narrow;
 use super::*;
 use crate::expectations::{pins, steps, Pinned};
 
@@ -2086,4 +2087,182 @@ fn a_polled_driver_answers_every_frame_it_is_sent() {
     );
     assert_eq!(read(&mut chip, RX_DROP), 0);
     assert_eq!(chip.notes(), Notes::default());
+}
+
+/// One chip on each bus, given the same transfers. The narrow one gets each in two halves.
+struct Pair {
+    wide: Lan9118,
+    narrow: Narrow,
+    /// The high half goes first in every other transfer.
+    turn: bool,
+}
+
+impl Pair {
+    fn new(frames: &[Vec<u8>]) -> Self {
+        Self {
+            wide: Lan9118::new(frames),
+            narrow: Narrow::new(frames),
+            turn: false,
+        }
+    }
+
+    /// The two halves in this transfer's order: the address of each, and its place in the word.
+    fn halves(&mut self) -> [(u64, u32); 2] {
+        self.turn = !self.turn;
+        let swapped = self.wide.registers.word_swap == u32::MAX;
+        let low = (if swapped { 2 } else { 0 }, 0);
+        let high = (if swapped { 0 } else { 2 }, 16);
+        if self.turn {
+            [low, high]
+        } else {
+            [high, low]
+        }
+    }
+
+    fn read(&mut self, offset: u64) -> u32 {
+        let mut value = 0;
+        for (at, place) in self.halves() {
+            let half = self.narrow.load(offset + at, AccessWidth::H).unwrap();
+            value |= u32::from(u16::try_from(half).unwrap()) << place;
+        }
+        let whole = read(&mut self.wide, offset);
+        let strap = if offset == HW_CFG { BUS_32 } else { 0 };
+        assert_eq!(value, whole & !strap, "{offset:#x}");
+        assert_eq!(
+            self.narrow.chip(),
+            &self.wide,
+            "after a read of {offset:#x}"
+        );
+        value
+    }
+
+    fn write(&mut self, offset: u64, word: u32) {
+        for (at, place) in self.halves() {
+            // What lies above the 16 bits is not the store's.
+            let data = u64::from(word >> place) | 0xABCD << 32;
+            self.narrow
+                .store(offset + at, AccessWidth::H, data)
+                .unwrap();
+        }
+        write(&mut self.wide, offset, word);
+        assert_eq!(
+            self.narrow.chip(),
+            &self.wide,
+            "after a write to {offset:#x}"
+        );
+    }
+}
+
+#[test]
+fn a_transfer_in_two_halves_is_the_whole_transfer() {
+    let frames = [
+        ethernet(STATION, 0x0800, &counting(75)),
+        ethernet(EVERYONE, 0x0806, &counting(46)),
+    ];
+    for swap in [0, u32::MAX, 0xFFFF_0000] {
+        let mut pair = Pair::new(&frames);
+        assert_eq!(pair.read(BYTE_TEST), 0x8765_4321);
+        pair.write(WORD_SWAP, swap);
+        assert_eq!(pair.read(WORD_SWAP), swap);
+        pair.write(HW_CFG, MBO | 5 << 16);
+        pair.write(MAC_CSR_DATA, FDPX | 1 << 18 | TXEN | RXEN);
+        pair.write(MAC_CSR_CMD, BUSY | 1);
+        pair.write(RX_CFG, 2 << 8);
+        pair.write(TX_CFG, TX_ON);
+        for length in [60, 61] {
+            pair.write(TX_DATA, FIRST | LAST | length);
+            pair.write(TX_DATA, length << 16 | length);
+            for word in 0..length.div_ceil(4) {
+                pair.write(TX_DATA + 4 * u64::from(word % 8), 0x0101_0101 * word);
+            }
+        }
+        // Every register, the ones that take something by being read among them.
+        for _ in 0..40 {
+            for offset in (0..0x100).step_by(4) {
+                pair.read(offset);
+            }
+        }
+        pair.write(PMT_CTRL, D1);
+        for register in [PMT_CTRL, HW_CFG, BYTE_TEST] {
+            pair.read(register);
+        }
+        pair.write(BYTE_TEST, 0);
+        assert_eq!(pair.read(BYTE_TEST), 0x8765_4321);
+        assert_eq!(pair.narrow.finish(), pair.wide.finish());
+        assert_eq!(pair.wide.sent().len(), 2);
+    }
+}
+
+#[test]
+fn half_a_transfer_does_nothing() {
+    let half = AccessWidth::H;
+    let frame = ethernet(STATION, 0x0800, &counting(46));
+    let mut chip = Narrow::new(&[]);
+    chip.chip = started(&[frame], ON);
+    read(&mut chip.chip, RX_FIFO_INF);
+    let status = read(&mut chip.chip, RX_STATUS_PEEK);
+    let before = chip.chip.clone();
+    let unchanged = |chip: &Narrow, broken| {
+        let mut wanted = before.clone();
+        wanted.notes.broken_rules = broken;
+        assert_eq!(chip.chip(), &wanted);
+    };
+    // The same half twice: the second answer is invalid, and the transfer starts over.
+    assert_eq!(chip.load(RX_STATUS, half), Ok(u64::from(status & 0xFFFF)));
+    assert_eq!(chip.load(RX_STATUS, half), Ok(0));
+    unchanged(&chip, 1);
+    // A transfer that another one breaks off, in each of the four ways.
+    assert_eq!(chip.load(RX_STATUS + 2, half), Ok(u64::from(status >> 16)));
+    assert_eq!(chip.load(BYTE_TEST, half), Ok(0x4321));
+    unchanged(&chip, 2);
+    assert_eq!(chip.store(BYTE_TEST + 2, half, 1), Ok(()));
+    unchanged(&chip, 3);
+    assert_eq!(chip.store(FIFO_INT, half, 2), Ok(()));
+    unchanged(&chip, 4);
+    assert_eq!(chip.load(FIFO_INT + 2, half), Ok(0x4800));
+    unchanged(&chip, 5);
+    assert_eq!(chip.load(FIFO_INT, half), Ok(0));
+    unchanged(&chip, 5);
+    // The same half written twice: the first one counts.
+    for (offset, data) in [
+        (FIFO_INT + 2, 0x1234),
+        (FIFO_INT + 2, 0x5678),
+        (FIFO_INT, 9),
+    ] {
+        assert_eq!(chip.store(offset, half, data), Ok(()));
+    }
+    assert_eq!(chip.chip.notes.broken_rules, 6);
+    assert_eq!(read(&mut chip.chip, FIFO_INT), 0x1234_0009);
+    // The accesses the bus does not have.
+    let before = chip.clone();
+    for (offset, width, failure) in [
+        (BYTE_TEST, AccessWidth::B, Failure::AccessFault),
+        (BYTE_TEST, AccessWidth::W, Failure::AccessFault),
+        (BYTE_TEST, AccessWidth::D, Failure::AccessFault),
+        (BYTE_TEST + 1, AccessWidth::H, Failure::Misaligned),
+        (BYTE_TEST + 3, AccessWidth::H, Failure::Misaligned),
+    ] {
+        assert_eq!(chip.load(offset, width), Err(failure));
+        assert_eq!(chip.store(offset, width, 0), Err(failure));
+    }
+    assert_eq!(chip, before);
+}
+
+/// §5.3.7: the offset is added to the beginning of a packet, so one that changes while a packet
+/// is read counts from the next. The two low bits may not change then, and stay zero here.
+#[test]
+fn a_new_offset_counts_from_the_next_frame() {
+    let frame = ethernet(STATION, 0x0800, &counting(46));
+    let mut chip = started(&[frame.clone(), frame.clone()], ON);
+    for _ in 0..2 {
+        read(&mut chip, RX_FIFO_INF);
+    }
+    let word = |at: usize| u32::from_le_bytes([0, 1, 2, 3].map(|lane| frame[at + lane]));
+    assert_eq!(read(&mut chip, RX_DATA), word(0));
+    write(&mut chip, RX_CFG, 8 << 8);
+    for at in (4..64).step_by(4) {
+        assert_eq!(read(&mut chip, RX_DATA), word(at), "byte {at}");
+    }
+    let next = [0, 0, word(0), word(4)];
+    assert_eq!([0; 4].map(|_| read(&mut chip, RX_DATA)), next);
 }

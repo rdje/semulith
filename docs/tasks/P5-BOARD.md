@@ -306,7 +306,7 @@ incompatible CPU/environment assumption remains**.
   (`.17`) and the release decision (`.18`).
 
 - ID: `P5-BOARD.17` — **the devices' declared checks are linked to tests**
-  Status: `active` (opened `2026-12-24` by `.7`'s first report; slice a done that day, `SEMULITH-P5-0033`, b, `SEMULITH-P5-0034`, c1, `SEMULITH-P5-0035`, c2, `SEMULITH-P5-0036`, c3, `SEMULITH-P5-0037`, and c4, `SEMULITH-P5-0038`; c5, the 16-bit bus, is next)
+  Status: `done` (`2026-12-24`: a `SEMULITH-P5-0033`, b `SEMULITH-P5-0034`, c1 `SEMULITH-P5-0035`, c2 `SEMULITH-P5-0036`, c3 `SEMULITH-P5-0037`, c4 `SEMULITH-P5-0038`, c5 `SEMULITH-P5-0039`)
   Goal: axis `B-DEVICES` closes. The two devices declare 148 checks (38 for the serial port, 110 for the network chip), a positive and a negative one for each
   obligation, and nothing says which test realizes which. The network chip also has 8 requirements at `partial`: power management, wake-up, flow control,
   loopback and the 16-bit bus are refused by name, not built.
@@ -346,6 +346,13 @@ incompatible CPU/environment assumption remains**.
   With this the chip lacks no function, so `Refusal::NoModel`, `Stop::NoModel` and the run's `stopped` ending are gone. 49 planted defects, all caught; four passed
   at first (a source whose enable is off, a filter that borrows another's offset, two kinds of reserved bits), and the tests were tightened.
   Rejected: leaving wake-up unbuilt because of the missing polynomial, since a driver that sets a filter would then stop, and a named decision is honest about it.
+  Slice c5 (evidence target/p5-board-17/c5): the 16-bit bus (§3.6), first meant to be ruled out by a decision. It is small, and it completes the chip for a later board, so it is
+  built: `lan9118/narrow.rs` pairs two half-word accesses in either order, `WORD_SWAP` says which half is which, and a repeated half is disregarded or invalid as §3.6.1
+  and §3.6.2 say. Nothing happens to the chip before a pair is complete, so a broken pair loses no data. For that, what a read shows was parted from what it does
+  (`shown` and `read` in `lan9118.rs`). One test gives the same transfers to a chip on each bus and compares the two whole chips after each. The netboard keeps its
+  32-bit strap, and no program reaches the narrow bus. 27 planted defects, all caught; one passed at first, a frame laid out anew in the middle, which no older test
+  covered either (§5.3.7). Axis `B-DEVICES` is green: 74 requirements implemented, 148 of 148 declared checks realized.
+  Rejected: `not-applicable` for this requirement, since the unit describes the part and not only this board.
 
 - ID: `P5-BOARD.18` — **the release decision for the board**
   Status: `pending` (opened `2026-12-24` by `.7`; after `.17`)
@@ -673,9 +680,8 @@ incompatible CPU/environment assumption remains**.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.17` | `active` | slice c5: the 16-bit bus, which the straps rule out. 1 requirement and 2 checks are left |
-| 2 | `P5-BOARD.18` | `pending` | the board's release decision, once every other axis is green |
-| 3 | `P5-BOARD.15` | `proposed` | archogen's machine: a timer, a 16550 serial port and a test device; the processor contract must admit the timer first |
+| 1 | `P5-BOARD.18` | `pending` | the board's release decision: every other axis is green |
+| 2 | `P5-BOARD.15` | `proposed` | archogen's machine: a timer, a 16550 serial port and a test device; the processor contract must admit the timer first |
 
 ## Decisions
 
@@ -1120,6 +1126,14 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.17` slice c5, and the leaf (`2026-12-24`, `SEMULITH-P5-0039`):
+
+- [x] **ROOT CAUSE (the issue)** — the report read `108 of 110 declared checks realized` and `open REQ-D-NIC-HBI`; `grep -c 'partial)' profiles/lan9118-lab-v0/requirements.sexp` printed 1.
+- [x] **FIX** — `lan9118/narrow.rs`; `shown`, `read` and `take_data` in `lan9118.rs`, `peek_word` and `take_word` in `lan9118/receive.rs`; `REQ-D-NIC-HBI` at `implemented` with its two checks; no open item for `B-DEVICES` in `board-gate.sexp`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 93 passed; 0 failed`, three of them new; the report reads `110 of 110 declared checks realized` and `B-DEVICES` **green**; `grep -c '^caught' target/p5-board-17/c5/mutations.log` = 27.
+- [x] **NO REGRESSION** — `test result: ok. 93 passed; 0 failed` has the four probes and the laboratory's programs among it, their records unchanged, after the read was parted in two. The board-verdict fixture's pin followed one status word, a field `board_verdict.py` does not read.
+- [x] **LOCKSTEP** — both dossiers, both device books, the P5 chapter, the claim scope and live documents.
+
 `P5-BOARD.17` slice c4 (`2026-12-24`, `SEMULITH-P5-0038`):
 
 - [x] **ROOT CAUSE (the issue)** — `a_function_no_model_has_is_named` held a program that sets `PMT_CTRL`'s D1 to exit code 1 and `stopped at step 4`; `grep -c 'NoModel' crates/semulith-board/src/lan9118.rs` printed 5.
@@ -1210,6 +1224,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.17` done with slice c5 (`SEMULITH-P5-0039`) — the network chip on a 16-bit bus; every requirement of both devices is implemented, 148 of 148 checks run, and `B-DEVICES` is green.
 - `2026-12-24`: `.17` slice c4 done (`SEMULITH-P5-0038`) — the network chip sleeps and wakes; the model lacks no function, and 1 partial requirement is left.
 - `2026-12-24`: `.17` slice c3 done (`SEMULITH-P5-0037`) — flow control in both duplex modes; 4 partial requirements are left.
 - `2026-12-24`: `.17` slice c2 done (`SEMULITH-P5-0036`) — the PHY's power-down and collision test, its interrupt, and the soft reset that times out; 6 partial requirements are left.

@@ -236,25 +236,40 @@ impl Fifos {
         self.status.pop_front()
     }
 
-    /// The next word of the data FIFO, laid out as `configuration` asks when the frame's first
-    /// word is read. Bytes that are not the frame's read zero.
-    pub fn pop_word(&mut self, configuration: u32) -> Option<u32> {
-        let frame = self.frames.front()?;
-        let reading = self.head.get_or_insert(Reading {
+    /// How far the first frame is read. `configuration` lays it out when its first word is read.
+    fn reading(&self, configuration: u32) -> Reading {
+        self.head.unwrap_or_else(|| Reading {
             layout: Layout::of(configuration),
             words: 0,
-        });
+        })
+    }
+
+    /// The next word of the data FIFO, left in place. Bytes that are not the frame's read zero.
+    pub fn peek_word(&self, configuration: u32) -> Option<u32> {
+        let frame = self.frames.front()?;
+        let reading = self.reading(configuration);
         let first = reading.words * 4;
         let byte = |at: usize| {
             let at = at.checked_sub(reading.layout.offset)?;
             frame.get(at).copied()
         };
         let word = [0, 1, 2, 3].map(|lane| byte(first + lane).unwrap_or(0));
+        Some(u32::from_le_bytes(word))
+    }
+
+    /// Take that word. Returns whether there was one.
+    pub fn take_word(&mut self, configuration: u32) -> bool {
+        let Some(frame) = self.frames.front() else {
+            return false;
+        };
+        let mut reading = self.reading(configuration);
         reading.words += 1;
         if reading.words >= reading.layout.words(frame.len()) {
             self.skip_frame();
+        } else {
+            self.head = Some(reading);
         }
-        Some(u32::from_le_bytes(word))
+        true
     }
 
     /// Drop what is left of the first frame in the data FIFO. Its status word stays.

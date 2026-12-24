@@ -36,7 +36,8 @@ The sharpest findings are not silences but conflicts the composition must verdic
 
 ## The deferred and the absent, with their owners
 
-- **The 16-bit bus** — not built. The board's straps select the 32-bit one, so no program can ask for it.
+- ~~**The 16-bit bus**~~ **landed** (`P5-BOARD.17` c5): two half-word accesses make one transfer, in either
+  order. The board's straps select the 32-bit bus, so no program reaches it yet.
 - ~~**Loopback**~~ **landed** in the MAC and the PHY (`P5-BOARD.17` c1): what the chip sends comes back
   to its receiver, and nothing reaches the wire.
 - ~~**The PHY's power-down and collision test**~~ **landed** (`P5-BOARD.17` c2). Without the PHY there is

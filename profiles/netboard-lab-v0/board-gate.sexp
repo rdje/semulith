@@ -20,11 +20,9 @@
 (registry (unit "sifive-uart-lab-v0") (path "crates/semulith-board/src/uart/checks.rs"))
 (registry (unit "lan9118-lab-v0") (path "crates/semulith-board/src/lan9118/checks.rs"))
 
-(open (axis B-DEVICES) (owner "P5-BOARD.17")
-  (statement "One requirement of the network chip is partial, and its 2 declared checks are not realized: the board's straps select the 32-bit bus, and the 16-bit bus is not built."))
 (open (axis B-RELEASE) (owner "P5-BOARD.18")
-  (statement "No release decision is recorded for the board. It comes after the devices' axis closes."))
+  (statement "No release decision is recorded for the board."))
 
 (limit (statement "The board has no timer and no interrupt controller. No program that needs an interrupt or a clock tick runs on it, and it cannot boot Linux."))
-(limit (statement "The network chip has its 32-bit bus alone; the board's straps rule the 16-bit one out."))
+(limit (statement "The network chip is on its 32-bit bus, as the board straps it. The model of the 16-bit bus is tested apart from the board, and no program reaches it."))
 (limit (statement "Serial input and network frames are recorded inputs. No live network or console was measured."))

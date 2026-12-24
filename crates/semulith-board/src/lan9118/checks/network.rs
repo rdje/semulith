@@ -1,4 +1,5 @@
 //! What passes between the chip and the wire: the MAC, the PHY, both FIFO paths and their errors.
+use super::super::narrow::Narrow;
 use super::super::tests::{counting, ethernet, EVERYONE, STATION};
 use super::super::*;
 use super::chip::{words, Chip, EVERYTHING};
@@ -666,6 +667,66 @@ pub fn reserved(wrong: Option<Wrong>) -> Verdict {
     held(chip.model == before, || {
         "an access to a reserved location changed the chip".to_owned()
     })
+}
+
+pub fn hbi(wrong: Option<Wrong>) -> Verdict {
+    // A 32-bit bus moves a word in one access, which every other examination here relies on.
+    Chip::started(&[], wrong)?.reads(BYTE_TEST, 0x8765_4321, "one 32-bit transfer")?;
+    let full = ethernet(STATION, 0x88B5, &counting(46));
+    let mut chip = Narrow::new(std::slice::from_ref(&full));
+    let mut last = None;
+    let mut access = |chip: &mut Narrow, offset: u64, wanted: Result<u64, u64>, why: &str| {
+        let half = AccessWidth::H;
+        let answer = match wanted {
+            Ok(_) => chip.load(offset, half),
+            Err(data) => {
+                let again = last.replace(offset) == Some(offset);
+                let taken = again && wrong == Some(Wrong::PairsAnyTwoWrites);
+                let place = if taken { offset ^ 2 } else { offset };
+                chip.store(place, half, data).map(|()| data)
+            }
+        };
+        held(answer == Ok(wanted.unwrap_or_else(|data| data)), || {
+            format!("{why}: {offset:#04x} answers {answer:x?}, not {wanted:x?}")
+        })
+    };
+    for (offset, wanted, why) in [
+        (BYTE_TEST, Ok(0x4321), "the low half first"),
+        (BYTE_TEST + 2, Ok(0x8765), "then the high half"),
+        (BYTE_TEST + 2, Ok(0x8765), "or the other way round"),
+        (BYTE_TEST, Ok(0x4321), "or the other way round"),
+        (BYTE_TEST, Ok(0x4321), "a new transfer"),
+        (
+            BYTE_TEST,
+            Ok(0),
+            "the same half again is invalid (zero is the board's choice)",
+        ),
+        (BYTE_TEST, Ok(0x4321), "and is read again"),
+        (BYTE_TEST + 2, Ok(0x8765), "to the end"),
+        (HW_CFG, Ok(0), "the strap reads zero"),
+        (HW_CFG + 2, Ok(5), "beside the reset value"),
+        (FIFO_INT, Err(0x0056), "a half"),
+        (FIFO_INT, Err(0x0078), "the same half again is disregarded"),
+        (FIFO_INT + 2, Err(0x1234), "the other half"),
+        (FIFO_INT, Ok(0x0056), "the first write of the half counts"),
+        (FIFO_INT + 2, Ok(0x1234), "with the other half"),
+    ] {
+        access(&mut chip, offset, wanted, why)?;
+    }
+    // The receiver on, through MAC_CSR_DATA and MAC_CSR_CMD, and one frame word by word.
+    let control = EVERYTHING | RXEN;
+    for (offset, word) in [(MAC_CSR_DATA, control), (MAC_CSR_CMD, BUSY | 1)] {
+        access(&mut chip, offset, Err(u64::from(word & 0xFFFF)), "a write")?;
+        access(&mut chip, offset + 2, Err(u64::from(word >> 16)), "a write")?;
+    }
+    access(&mut chip, RX_FIFO_INF, Ok(0), "no frame yet")?;
+    access(&mut chip, RX_FIFO_INF + 2, Ok(0), "no frame yet")?;
+    for (count, word) in words(&full).into_iter().enumerate() {
+        let port = 4 * (count as u64 % 8);
+        access(&mut chip, port, Ok(u64::from(word & 0xFFFF)), "the frame")?;
+        access(&mut chip, port + 2, Ok(u64::from(word >> 16)), "the frame")?;
+    }
+    Ok(())
 }
 
 pub fn width(wrong: Option<Wrong>) -> Verdict {

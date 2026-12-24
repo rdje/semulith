@@ -109,6 +109,8 @@ pub enum Wrong {
     NeverSaysGoOn,
     /// `FCEN` is ignored, and so is a PAUSE frame that arrives.
     IgnoresAPause,
+    /// On a 16-bit bus, a second write of the same half completes the transfer.
+    PairsAnyTwoWrites,
     /// A write to `BYTE_TEST` does not wake the chip.
     SleepsOn,
     /// `READY` is set in every power state.
@@ -134,6 +136,16 @@ pub static CHECKS: &[ContractCheck<Wrong>] = &[
         id: "CHK-NIC-MAP-NEG",
         obligation: "OB-NIC-MAP",
         evidence: Evidence::Refuses(host::map, Wrong::Swapped),
+    },
+    ContractCheck {
+        id: "CHK-NIC-HBI-POS",
+        obligation: "OB-NIC-HBI",
+        evidence: Evidence::Keeps(network::hbi),
+    },
+    ContractCheck {
+        id: "CHK-NIC-HBI-NEG",
+        obligation: "OB-NIC-HBI",
+        evidence: Evidence::Refuses(network::hbi, Wrong::PairsAnyTwoWrites),
     },
     ContractCheck {
         id: "CHK-NIC-RXDATA-PORT-POS",
@@ -684,7 +696,7 @@ fn the_registry_is_what_the_contract_declares() {
         .filter(|record| record.contains("(implementation_status partial)"))
         .map(|record| format!("OB-{}", record.split('"').next().unwrap()))
         .collect();
-    assert_eq!(partial, ["OB-NIC-HBI"], "the straps select the other bus");
+    assert!(partial.is_empty(), "the model lacks {partial:?}");
     let mut wanted = declared(contract);
     assert_eq!(wanted.len(), 110);
     wanted.retain(|(obligation, _)| !partial.iter().any(|p| p == obligation));

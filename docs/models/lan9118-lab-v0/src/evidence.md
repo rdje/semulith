@@ -22,7 +22,7 @@ copied. The datasheet's two worked transmit examples (§3.12.6) are run as well,
 sequence is compared with values computed elsewhere. Other tests hold the model to the board's
 decisions: `D-BOARD-NIC-WIRE` (a direction moves by one frame when the guest asks about it, and a
 frame with no room is dropped) and `D-BOARD-NIC-SILENCES` (what the model does where the datasheet is silent).
-The suite was itself tried: each of 148 defects planted in the model, one at a time, fails at
+The suite was itself tried: each of 270 defects planted in the model, one at a time, fails at
 least one test.
 
 Writing that suite found an error in the reset document. Its step 11 told the reader to fetch a MAC

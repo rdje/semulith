@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P5-0039 (leaf P5-BOARD.17 slice c5) — both devices of the board now keep every promise
+
+The network chip can also be wired to a narrower bus, where each transfer comes in two halves. The model now has that mode too, for a later board. It was the last open requirement: both devices do all that their manuals define, and each of their 148 declared checks runs. Only one question of the board's gate is left, the decision to accept it.
+
 ## SEMULITH-P5-0038 (leaf P5-BOARD.17 slice c4) — the network chip can sleep, and wakes for the right frame
 
 A program can now put the network chip to sleep. It then answers almost nothing, until it is woken by a write, by a frame the program described beforehand, by a "magic packet", or by a signal on the cable. This was the last function the model lacked, so no program is stopped for asking any more. One detail is missing from the manual, and the board says which choice it made.
