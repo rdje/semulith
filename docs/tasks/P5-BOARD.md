@@ -655,7 +655,7 @@ incompatible CPU/environment assumption remains**.
   which no run could repeat; and a device that switches the board off, which this board does not have (`P5-BOARD.15` brings one).
 
 - ID: `P5-BOARD.15` — **a board for archogen's first machine**
-  Status: `active` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; slices a to h done `2026-12-24`)
+  Status: `active` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; slices a to i done `2026-12-24`)
   Goal: a board that runs archogen's bare-metal spike, then its first generated OS: `rv64gc-lab-v0`, 128 MiB of RAM at `0x8000_0000`, a CLINT
   at `0x0200_0000`, a 16550-style UART at `0x1000_0000` and the test device at `0x0010_0000` (the facts and their source: `AG-OS.1`).
   Needs first: a processor contract version that admits a machine-timer source, since version 5 holds MTIP at zero. It belongs in the window
@@ -721,12 +721,19 @@ incompatible CPU/environment assumption remains**.
   Slice h (`2026-12-24`, `SEMULITH-P5-0049`; evidence target/p5-board-15/h): **the console is shown as it comes.** Linux was tried on the board (`P6-LINUX`, the trial): a boot takes
   minutes, and the command printed nothing until the end, so a boot that hangs looked like one that works. The command now looks at the serial line every 65,536 steps, some
   milliseconds, and writes what is new. When nobody reads its output any more it stops, as at the end of a run, with exit code 2.
+  Slice i (`2026-12-24`, `SEMULITH-P5-0050`; evidence target/p5-board-15/i): **the board's firmware probes**, five of them in `profiles/virtboard-lab-v0/probes/`: `serial`, `loopback`, `timer`,
+  `refusals` and `power-off`, 75 accesses with the answer each must get. The judge knew one board; it now takes any, and `semulith board probe --board` names it. New for a board with
+  a clock: every device runs alone beside the board, on the same clock; the levels and the time handed to the processor are judged between two steps, and so is a request to
+  end the run; and each access states its step. The steps were counted by hand, then from the program's text by a script that runs no model (`s/count.py`), which found two of the 75 wrong.
+  Found by `loopback`, in the board: `Line` raised the terminal's lines after the reset, so the first read of MSR showed three changes that never happened. A test had masked those bits.
+  Found by planting defects, in the probes: a processor that never wakes was called the timer's fault, which is why an access states its step; and the board's own refusal of a halfword at a
+  reserved offset was not tried, since the timer block refuses one at `msip` by itself. Limit: no probe fetches an instruction or walks a page table through a device's region.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.15` | `active` | archogen's machine: archogen's spike on the second board, once it sets the serial format; then slice i, the board's firmware probes |
+| 1 | `P5-BOARD.15` | `active` | archogen's machine: archogen's spike on the second board, once it sets the serial format; then slice j, the board's book and the registration of its four units |
 
 ## Decisions
 
@@ -938,6 +945,17 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.15` slice i (`2026-12-24`, `SEMULITH-P5-0050`):
+
+- [x] **ROOT CAUSE (the issue)** — `ls profiles/virtboard-lab-v0/probes` found no such directory, and `grep -c 'netboard::' crates/semulith-board/src/probe.rs` was 1: the judge could run the first board alone.
+- [x] **FIX** — `crates/semulith-board/src/probe.rs` judges any board, with one file for each beside it; `schema/probe.sexp` and `scripts/gen_probes.py` learn steps, levels and a request to end; five
+  probes; `crates/semulith-board/src/virtboard/line.rs` raises the lines before the reset ends; `semulith board probe --board`.
+- [x] **ADDRESSED (verified)** — `semulith board probe --board virtboard-lab-v0`: five times `passed`. `cargo test -p semulith-board`: `test result: ok. 140 passed; 0 failed`, among them 288 planted
+  faults at the 75 accesses, 17 between two steps, and a processor that loses one step anywhere. `gen_probes --self-test: 29 pass / 0 fail`. 17 of 17 defects written into the real
+  sources are given to the part that has them (`faults.txt`).
+- [x] **NO REGRESSION** — the first board's four probes pass with their 632 planted faults unchanged; `cargo test -p semulith-cli --test board`: `test result: ok. 28 passed; 0 failed`.
+- [x] **LOCKSTEP** — the first board's book, the toolbox, the P5 chapter, the ownership register, live documents.
+
 `P5-BOARD.15` slice h (`2026-12-24`, `SEMULITH-P5-0049`):
 
 - [x] **ROOT CAUSE (the issue)** — `grep -c 'sent()' crates/semulith-cli/src/board.rs` was 0: the command read the serial line once, after the run, so a Linux boot of 330,000,000 steps showed its first character after 128 s, and a suspended one showed none.
@@ -1122,6 +1140,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.15` slice i done (`SEMULITH-P5-0050`) — the second board's five firmware probes; a judge for any board; one fault found in the board and repaired.
 - `2026-12-24`: `.15` slice h done (`SEMULITH-P5-0049`) — `semulith board run` shows the console as it comes; the probes become slice i, the book slice j.
 - `2026-12-24`: `.15` slice g done (`SEMULITH-P5-0048`) — `semulith board run` runs a program on the second board, and the program's own verdict is the exit code.
 - `2026-12-24`: `.15` slice f done (`SEMULITH-P5-0047`) — the second board, `virtboard-lab-v0`, runs programs from Rust: it has a clock, and a program can end its run.

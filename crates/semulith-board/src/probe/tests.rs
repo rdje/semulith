@@ -1,5 +1,6 @@
 //! Every probe passes on the board, and a fault planted in each part is given to its owner.
-use super::netboard_lab_v0::PROBES;
+use super::netboard_lab_v0::SUBJECT as NETBOARD;
+use super::virtboard_lab_v0::SUBJECT as VIRTBOARD;
 use super::*;
 
 type Raw = Result<Response, BoundaryError>;
@@ -17,7 +18,7 @@ enum Fault {
     Board,
 }
 
-fn made_outside_ram(request: Request) -> bool {
+fn made_outside(ram: Region, request: Request) -> bool {
     let (Request::Fetch { addr }
     | Request::FetchParcel { addr }
     | Request::WalkAccess { addr }
@@ -25,7 +26,7 @@ fn made_outside_ram(request: Request) -> bool {
     | Request::AtomicLoad { addr, .. }
     | Request::Store { addr, .. }
     | Request::StorePermission { addr, .. }) = request;
-    map::RAM0.offset(addr, 1).is_none()
+    ram.offset(addr, 1).is_none()
 }
 
 /// An answer the contract allows, and another than `answer`.
@@ -40,7 +41,8 @@ fn another(request: Request, answer: Raw) -> Raw {
 
 /// A board that changes its answer to one access outside RAM.
 struct Changed {
-    board: Netboard,
+    ram: Region,
+    board: Box<dyn Board>,
     at: Option<usize>,
     how: fn(Request, Raw) -> Raw,
     made: usize,
@@ -49,7 +51,7 @@ struct Changed {
 impl Environment for Changed {
     fn request(&mut self, request: Request) -> Raw {
         let answer = self.board.request(request);
-        if !made_outside_ram(request) {
+        if !made_outside(self.ram, request) {
             return answer;
         }
         self.made += 1;
@@ -62,6 +64,18 @@ impl Environment for Changed {
 }
 
 impl Board for Changed {
+    fn inputs(&self) -> Inputs {
+        self.board.inputs()
+    }
+
+    fn tick(&mut self) {
+        self.board.tick();
+    }
+
+    fn asked(&self) -> Option<Ask> {
+        self.board.asked()
+    }
+
     fn output(&mut self, place: Place) -> Vec<Vec<u8>> {
         self.board.output(place)
     }
@@ -75,8 +89,8 @@ struct Broken {
 }
 
 impl Device for Broken {
-    fn answer(&mut self, offset: u64, data: Option<u64>) -> Result<Response, Failure> {
-        let answer = self.device.answer(offset, data);
+    fn answer(&mut self, offset: u64, width: AccessWidth, data: Option<u64>) -> Answer {
+        let answer = self.device.answer(offset, width, data);
         self.made += 1;
         if self.at != Some(self.made - 1) {
             return answer;
@@ -85,6 +99,18 @@ impl Device for Broken {
             Ok(Response::Load(value)) => Ok(Response::Load(value ^ 1)),
             _ => Err(Failure::AccessFault),
         }
+    }
+
+    fn tick(&mut self) {
+        self.device.tick();
+    }
+
+    fn inputs(&self) -> Option<Inputs> {
+        self.device.inputs()
+    }
+
+    fn asked(&self) -> Option<Ask> {
+        self.device.asked()
     }
 
     fn output(&mut self) -> Vec<Vec<u8>> {
@@ -101,7 +127,8 @@ struct Misled<'a, 'b> {
 impl Environment for Misled<'_, '_> {
     fn request(&mut self, request: Request) -> Raw {
         let changed = match request {
-            _ if !made_outside_ram(request) || self.memory.made != self.at => request,
+            _ if self.memory.made != self.at => request,
+            _ if !made_outside(self.memory.subject.ram, request) => request,
             Request::Store { width, addr, data } => Request::Store {
                 width,
                 addr,
@@ -118,28 +145,11 @@ impl Environment for Misled<'_, '_> {
     }
 }
 
-fn frames(probe: &Probe) -> Vec<Vec<u8>> {
-    probe.arrives.iter().map(|frame| frame.to_vec()).collect()
-}
-
-fn board(probe: &Probe) -> Netboard {
-    let mut board = Netboard::new(probe.serial_input, &frames(probe));
-    board.load_image(map::RAM0.base, probe.image).unwrap();
-    board
-}
-
-fn device(probe: &Probe, place: Place) -> Option<Box<dyn Device>> {
-    match place {
-        Place::Uart0 => Some(Box::new(Uart::new(probe.serial_input))),
-        Place::Eth0 => Some(Box::new(Lan9118::new(&frames(probe)))),
-        Place::Nowhere => None,
-    }
-}
-
 /// `probe` with `fault` at access `at`.
-fn planted(probe: &Probe, fault: Fault, at: usize) -> Result<(), Finding> {
+fn planted(subject: &Subject, probe: &Probe, fault: Fault, at: usize) -> Result<(), Finding> {
     let mut changed = Changed {
-        board: board(probe),
+        ram: subject.ram,
+        board: (subject.new)(probe),
         at: (fault != Fault::Processor).then_some(at),
         how: match fault {
             Fault::Contract => |request, _| match request {
@@ -159,7 +169,7 @@ fn planted(probe: &Probe, fault: Fault, at: usize) -> Result<(), Finding> {
     let nth = probe.accesses[..at].iter().filter(reached).count();
     let alone = |asked: Place| -> Option<Box<dyn Device>> {
         Some(Box::new(Broken {
-            device: device(probe, asked)?,
+            device: (subject.device)(probe, asked)?,
             at: (fault == Fault::Device && asked == place).then_some(nth),
             made: 0,
         }))
@@ -173,6 +183,7 @@ fn planted(probe: &Probe, fault: Fault, at: usize) -> Result<(), Finding> {
         exec_rv64gc::step(hart, &mut Misled { memory, at })
     };
     judge(
+        subject,
         probe,
         Parts {
             step: &mut step,
@@ -183,23 +194,41 @@ fn planted(probe: &Probe, fault: Fault, at: usize) -> Result<(), Finding> {
 }
 
 /// `probe` with other parts than the board's own.
-fn on(probe: &Probe, step: &mut Step<'_>, board: &mut dyn Board) -> Result<(), Finding> {
+fn on(
+    subject: &Subject,
+    probe: &Probe,
+    step: &mut Step<'_>,
+    board: &mut dyn Board,
+) -> Result<(), Finding> {
     judge(
+        subject,
         probe,
         Parts {
             step: &mut |hart, memory| step(hart, memory),
             board,
-            device: &|place| device(probe, place),
+            device: &|place| (subject.device)(probe, place),
         },
     )
 }
 
 #[test]
 fn every_probe_passes_on_the_board() {
-    let names: Vec<&str> = PROBES.iter().map(|probe| probe.name).collect();
-    assert_eq!(names, ["loopback", "network", "refusals", "serial"]);
-    for probe in PROBES {
-        assert_eq!(run(probe), Ok(()), "{}", probe.name);
+    let names = |subject: &Subject| -> Vec<&str> {
+        subject.probes.iter().map(|probe| probe.name).collect()
+    };
+    assert_eq!(
+        names(&NETBOARD),
+        ["loopback", "network", "refusals", "serial"]
+    );
+    assert_eq!(
+        names(&VIRTBOARD),
+        ["loopback", "power-off", "refusals", "serial", "timer"]
+    );
+    for subject in SUBJECTS {
+        for probe in subject.probes {
+            let found = run(subject, probe);
+            assert_eq!(found, Ok(()), "{} {}", subject.board, probe.name);
+        }
     }
 }
 
@@ -207,41 +236,73 @@ fn every_probe_passes_on_the_board() {
 /// part's, and the judge stops at that access.
 #[test]
 fn a_fault_at_any_access_is_given_to_its_owner() {
-    let mut planted_faults = 0;
-    for probe in PROBES {
-        for (at, access) in probe.accesses.iter().enumerate() {
-            for fault in [
-                Fault::Processor,
-                Fault::Contract,
-                Fault::Device,
-                Fault::Board,
-            ] {
-                // What the board must refuse never reaches a device.
-                if fault == Fault::Device && access.answer.is_err() {
-                    continue;
+    let mut planted_faults = Vec::new();
+    for subject in SUBJECTS {
+        let mut count = 0;
+        for probe in subject.probes {
+            for (at, access) in probe.accesses.iter().enumerate() {
+                for fault in [
+                    Fault::Processor,
+                    Fault::Contract,
+                    Fault::Device,
+                    Fault::Board,
+                ] {
+                    // What the board must refuse never reaches a device.
+                    if fault == Fault::Device && access.answer.is_err() {
+                        continue;
+                    }
+                    let expected = match (fault, access.place) {
+                        (Fault::Processor, _) => (Class::Cpu, "rv64gc-lab-v0"),
+                        (Fault::Contract, _) => (Class::Contract, "rv64gc-lab-env-v7"),
+                        (Fault::Device, place) => (Class::Device, unit(subject, place)),
+                        (Fault::Board, _) => (Class::Composition, subject.board),
+                    };
+                    let found = planted(subject, probe, fault, at);
+                    let seen = found
+                        .as_ref()
+                        .map_err(|found| (found.class, found.owner, found.after));
+                    let expected = (expected.0, expected.1, at);
+                    let name = probe.name;
+                    assert_eq!(
+                        seen,
+                        Err(expected),
+                        "{} {name} {fault:?} {at}",
+                        subject.board
+                    );
+                    count += 1;
                 }
-                let expected = match (fault, access.place) {
-                    (Fault::Processor, _) => (Class::Cpu, "rv64gc-lab-v0"),
-                    (Fault::Contract, _) => (Class::Contract, "rv64gc-lab-env-v7"),
-                    (Fault::Device, Place::Uart0) => (Class::Device, "sifive-uart-lab-v0"),
-                    (Fault::Device, _) => (Class::Device, "lan9118-lab-v0"),
-                    (Fault::Board, _) => (Class::Composition, "netboard-lab-v0"),
-                };
-                let found = planted(probe, fault, at);
-                let seen = found
-                    .as_ref()
-                    .map_err(|found| (found.class, found.owner, found.after));
-                let expected = (expected.0, expected.1, at);
-                assert_eq!(seen, Err(expected), "{} {fault:?} {at}", probe.name);
-                planted_faults += 1;
             }
         }
+        planted_faults.push(count);
     }
-    assert!(planted_faults > 300, "{planted_faults}");
+    // Three at each access, and one more where a device answers: 75 accesses and 63 answers on the second.
+    assert_eq!(planted_faults, [632, 288]);
 }
 
+/// The unit at each place, written here and not read from the table the judge uses.
+fn unit(subject: &Subject, place: Place) -> &'static str {
+    match (subject.board, place) {
+        ("netboard-lab-v0", Place::Uart0) => "sifive-uart-lab-v0",
+        ("netboard-lab-v0", Place::Eth0) => "lan9118-lab-v0",
+        ("virtboard-lab-v0", Place::Uart0) => "tl16c550c-lab-v0",
+        ("virtboard-lab-v0", Place::Clint0) => "sifive-clint-lab-v0",
+        ("virtboard-lab-v0", Place::Test0) => "sifive-test-lab-v0",
+        (board, place) => panic!("{board} has nothing at {place:?}"),
+    }
+}
+
+/// A probe of the first board.
 fn probe(name: &str) -> &'static Probe {
-    PROBES.iter().find(|probe| probe.name == name).unwrap()
+    named(&NETBOARD, name)
+}
+
+fn named(subject: &Subject, name: &str) -> &'static Probe {
+    let mut probes = subject.probes.iter();
+    probes.find(|probe| probe.name == name).unwrap()
+}
+
+fn board(probe: &Probe) -> Box<dyn Board> {
+    (NETBOARD.new)(probe)
 }
 
 /// `Ok` for no finding, or the class and what the finding says.
@@ -261,12 +322,12 @@ fn a_processor_that_errs_without_an_access_is_still_found() {
         }
         step
     };
-    let (class, what) = said(on(serial, &mut late, &mut board(serial))).unwrap_err();
+    let (class, what) = said(on(&NETBOARD, serial, &mut late, &mut *board(serial))).unwrap_err();
     assert_eq!(class, Class::Cpu);
     assert!(what.contains("x10 is 0x5, not 0x0"), "{what}");
 
     let mut stuck = |_: &mut ArchitecturalState, _: &mut Witness<'_>| StepRv64gc::Executed;
-    let (class, what) = said(on(serial, &mut stuck, &mut board(serial))).unwrap_err();
+    let (class, what) = said(on(&NETBOARD, serial, &mut stuck, &mut *board(serial))).unwrap_err();
     assert_eq!(class, Class::Cpu);
     assert!(what.contains("not at its end after 120 steps"), "{what}");
 
@@ -277,7 +338,7 @@ fn a_processor_that_errs_without_an_access_is_still_found() {
         }
         step
     };
-    let (class, what) = said(on(serial, &mut short, &mut board(serial))).unwrap_err();
+    let (class, what) = said(on(&NETBOARD, serial, &mut short, &mut *board(serial))).unwrap_err();
     assert_eq!(class, Class::Cpu);
     assert!(what.contains("ended without Store"), "{what}");
 }
@@ -288,10 +349,12 @@ struct Late<'a, 'b>(&'a mut Witness<'b>);
 impl Environment for Late<'_, '_> {
     fn request(&mut self, request: Request) -> Raw {
         self.0.request(match request {
-            Request::Load { width, addr } if !made_outside_ram(request) => Request::Load {
-                width,
-                addr: addr + 1,
-            },
+            Request::Load { width, addr } if !made_outside(self.0.subject.ram, request) => {
+                Request::Load {
+                    width,
+                    addr: addr + 1,
+                }
+            }
             other => other,
         })
     }
@@ -303,7 +366,7 @@ fn a_misaligned_request_is_the_processor_s() {
     let mut step = |hart: &mut ArchitecturalState, memory: &mut Witness<'_>| {
         exec_rv64gc::step(hart, &mut Late(memory))
     };
-    let (class, what) = said(on(probe, &mut step, &mut board(probe))).unwrap_err();
+    let (class, what) = said(on(&NETBOARD, probe, &mut step, &mut *board(probe))).unwrap_err();
     assert_eq!(class, Class::Cpu);
     assert!(what.contains("which is misaligned"), "{what}");
 }
@@ -317,21 +380,21 @@ fn an_access_past_the_list_is_the_processor_s() {
     };
     let mut step =
         |hart: &mut ArchitecturalState, memory: &mut Witness<'_>| exec_rv64gc::step(hart, memory);
-    let (class, what) = said(on(&shorter, &mut step, &mut board(serial))).unwrap_err();
+    let (class, what) = said(on(&NETBOARD, &shorter, &mut step, &mut *board(serial))).unwrap_err();
     assert_eq!(class, Class::Cpu);
     assert!(what.contains("past the end of the probe's list"), "{what}");
 }
 
 /// The faults a board can have that no single answer shows.
 struct Miswired {
-    board: Netboard,
-    wrong: fn(&mut Netboard, Request) -> Raw,
+    board: Box<dyn Board>,
+    wrong: fn(&mut dyn Board, Request) -> Raw,
     output: fn(Vec<Vec<u8>>) -> Vec<Vec<u8>>,
 }
 
 impl Environment for Miswired {
     fn request(&mut self, request: Request) -> Raw {
-        (self.wrong)(&mut self.board, request)
+        (self.wrong)(&mut *self.board, request)
     }
 }
 
@@ -344,7 +407,7 @@ impl Board for Miswired {
 /// `request` with the two device regions exchanged.
 fn exchanged(request: Request) -> Request {
     let other = |addr: u64| {
-        if made_outside_ram(request) && (0x1001_0000..0x1003_0000).contains(&addr) {
+        if made_outside(NETBOARD.ram, request) && (0x1001_0000..0x1003_0000).contains(&addr) {
             addr ^ 0x3_0000
         } else {
             addr
@@ -366,7 +429,7 @@ fn exchanged(request: Request) -> Request {
 
 #[test]
 fn a_board_that_joins_its_parts_wrongly_is_found() {
-    type Wiring = fn(&mut Netboard, Request) -> Raw;
+    type Wiring = fn(&mut dyn Board, Request) -> Raw;
     let right: Wiring = |board, request| board.request(request);
     let lost: Wiring = |board, request| match request {
         // The store that turns the transmitter on is answered and never arrives.
@@ -378,7 +441,7 @@ fn a_board_that_joins_its_parts_wrongly_is_found() {
     let swapped: Wiring = |board, request| board.request(exchanged(request));
     let leaky: Wiring = |board, request| match (request, board.request(request)?) {
         (Request::Load { width, .. }, Response::Load(value))
-            if !made_outside_ram(request) && width == AccessWidth::W =>
+            if !made_outside(NETBOARD.ram, request) && width == AccessWidth::W =>
         {
             Ok(Response::Load(value ^ 0x100))
         }
@@ -404,7 +467,7 @@ fn a_board_that_joins_its_parts_wrongly_is_found() {
         let mut step = |hart: &mut ArchitecturalState, memory: &mut Witness<'_>| {
             exec_rv64gc::step(hart, memory)
         };
-        let found = on(probe, &mut step, &mut board).unwrap_err();
+        let found = on(&NETBOARD, probe, &mut step, &mut board).unwrap_err();
         assert_eq!(
             (found.class, found.owner),
             (Class::Composition, "netboard-lab-v0"),
@@ -417,8 +480,8 @@ fn a_board_that_joins_its_parts_wrongly_is_found() {
 struct Garbled(Box<dyn Device>);
 
 impl Device for Garbled {
-    fn answer(&mut self, offset: u64, data: Option<u64>) -> Result<Response, Failure> {
-        self.0.answer(offset, data)
+    fn answer(&mut self, offset: u64, width: AccessWidth, data: Option<u64>) -> Answer {
+        self.0.answer(offset, width, data)
     }
 
     fn output(&mut self) -> Vec<Vec<u8>> {
@@ -448,14 +511,320 @@ fn a_device_that_sends_something_else_is_found() {
         let mut step = |hart: &mut ArchitecturalState, memory: &mut Witness<'_>| {
             exec_rv64gc::step(hart, memory)
         };
-        let alone =
-            |place| -> Option<Box<dyn Device>> { Some(Box::new(Garbled(device(probe, place)?))) };
+        let alone = |place| -> Option<Box<dyn Device>> {
+            Some(Box::new(Garbled((NETBOARD.device)(probe, place)?)))
+        };
         let parts = Parts {
             step: &mut step,
             board: &mut board,
             device: &alone,
         };
-        let found = judge(probe, parts).unwrap_err();
+        let found = judge(&NETBOARD, probe, parts).unwrap_err();
         assert_eq!((found.class, found.owner), (Class::Device, unit), "{found}");
     }
+}
+
+/// What a board does between two steps, with a fault in it.
+#[derive(Clone, Copy)]
+struct Between {
+    inputs: fn(Inputs, u64) -> Inputs,
+    asked: fn(Option<Ask>) -> Option<Ask>,
+    /// How many ticks pass at a step.
+    ticks: fn(u64) -> u64,
+}
+
+const RIGHT: Between = Between {
+    inputs: |inputs, _| inputs,
+    asked: |asked| asked,
+    ticks: |_| 1,
+};
+
+/// The second board, or one of its devices alone, with a fault between two steps.
+struct Mistimed<T: ?Sized> {
+    fault: Between,
+    steps: u64,
+    part: Box<T>,
+}
+
+fn mistimed<T: ?Sized>(fault: Between, part: Box<T>) -> Mistimed<T> {
+    Mistimed {
+        fault,
+        steps: 0,
+        part,
+    }
+}
+
+impl Environment for Mistimed<dyn Board> {
+    fn request(&mut self, request: Request) -> Raw {
+        self.part.request(request)
+    }
+}
+
+impl Board for Mistimed<dyn Board> {
+    fn inputs(&self) -> Inputs {
+        (self.fault.inputs)(self.part.inputs(), self.steps)
+    }
+
+    fn tick(&mut self) {
+        for _ in 0..(self.fault.ticks)(self.steps) {
+            self.part.tick();
+        }
+        self.steps += 1;
+    }
+
+    fn asked(&self) -> Option<Ask> {
+        (self.fault.asked)(self.part.asked())
+    }
+
+    fn output(&mut self, place: Place) -> Vec<Vec<u8>> {
+        self.part.output(place)
+    }
+}
+
+impl Device for Mistimed<dyn Device> {
+    fn answer(&mut self, offset: u64, width: AccessWidth, data: Option<u64>) -> Answer {
+        self.part.answer(offset, width, data)
+    }
+
+    fn tick(&mut self) {
+        for _ in 0..(self.fault.ticks)(self.steps) {
+            self.part.tick();
+        }
+        self.steps += 1;
+    }
+
+    fn inputs(&self) -> Option<Inputs> {
+        let inputs = self.part.inputs()?;
+        Some((self.fault.inputs)(inputs, self.steps))
+    }
+
+    fn asked(&self) -> Option<Ask> {
+        (self.fault.asked)(self.part.asked())
+    }
+
+    fn output(&mut self) -> Vec<Vec<u8>> {
+        self.part.output()
+    }
+}
+
+/// A processor that loses one step sees every later answer of a clock too late, and all of them are
+/// its own fault.
+#[test]
+fn a_processor_that_loses_a_step_is_found() {
+    let mut found = 0;
+    for probe in VIRTBOARD.probes {
+        let last = probe.accesses.last().unwrap().step.unwrap();
+        for lost in (0..=last).step_by(if last > 200 { 41 } else { 1 }) {
+            let mut steps = 0;
+            let mut step = |hart: &mut ArchitecturalState, memory: &mut Witness<'_>| {
+                steps += 1;
+                if steps == lost + 1 {
+                    return StepRv64gc::Executed;
+                }
+                exec_rv64gc::step(hart, memory)
+            };
+            let mut board = (VIRTBOARD.new)(probe);
+            let finding = on(&VIRTBOARD, probe, &mut step, &mut *board).err();
+            let name = probe.name;
+            // A program that waits for the timer loses nothing by it.
+            let waits = name == "timer" && (26..100).contains(&lost);
+            let class = finding.as_ref().map(|finding| finding.class);
+            assert_eq!(
+                class,
+                (!waits).then_some(Class::Cpu),
+                "{name} {lost}: {finding:?}"
+            );
+            found += usize::from(!waits);
+        }
+    }
+    assert!(found > 200, "{found}");
+}
+
+/// A fault in time, in a level or in the request to end belongs to the board when the device alone
+/// is right, and to the device when it has the fault too.
+#[test]
+fn a_fault_between_two_steps_is_given_to_its_owner() {
+    let timer = "sifive-clint-lab-v0";
+    let late: Between = Between {
+        // The level comes one step late: mtime has passed mtimecmp by then.
+        inputs: |inputs, steps| Inputs {
+            machine_timer: inputs.machine_timer && steps != 100,
+            ..inputs
+        },
+        ..RIGHT
+    };
+    let swapped = Between {
+        inputs: |inputs, _| Inputs {
+            machine_timer: inputs.machine_software,
+            machine_software: inputs.machine_timer,
+            ..inputs
+        },
+        ..RIGHT
+    };
+    let stuck = Between {
+        inputs: |inputs, _| Inputs {
+            machine_software: false,
+            ..inputs
+        },
+        ..RIGHT
+    };
+    let external = Between {
+        inputs: |inputs, _| Inputs {
+            machine_external: true,
+            ..inputs
+        },
+        ..RIGHT
+    };
+    let slow = Between {
+        ticks: |steps| u64::from(steps != 50),
+        ..RIGHT
+    };
+    let fast = Between {
+        ticks: |steps| 1 + u64::from(steps == 50),
+        ..RIGHT
+    };
+    let lost = Between {
+        asked: |_| None,
+        ..RIGHT
+    };
+    let failed = Between {
+        asked: |asked| asked.map(|_| Ask::Fail(0)),
+        ..RIGHT
+    };
+    let early = Between {
+        asked: |asked| asked.or(Some(Ask::Reset)),
+        ..RIGHT
+    };
+    // The fault, the probe that meets it, the device that can have it, and after how many accesses.
+    let cases = [
+        ("the timer level is late", late, "timer", Some(timer), 6),
+        ("the levels are exchanged", swapped, "timer", Some(timer), 0),
+        ("msip reaches nobody", stuck, "timer", Some(timer), 9),
+        ("a level nobody drives", external, "timer", Some(timer), 0),
+        ("the clock misses a tick", slow, "timer", Some(timer), 6),
+        ("the clock ticks twice", fast, "timer", Some(timer), 6),
+        (
+            "a request is lost",
+            lost,
+            "power-off",
+            Some("sifive-test-lab-v0"),
+            4,
+        ),
+        (
+            "a pass is a failure",
+            failed,
+            "power-off",
+            Some("sifive-test-lab-v0"),
+            4,
+        ),
+        ("a request nobody made", early, "power-off", None, 0),
+    ];
+    for (what, fault, name, device_unit, after) in cases {
+        let probe = named(&VIRTBOARD, name);
+        for in_device in [false, true] {
+            let Some(owner) = (if in_device {
+                device_unit
+            } else {
+                Some(VIRTBOARD.board)
+            }) else {
+                continue;
+            };
+            let mut board = mistimed(fault, (VIRTBOARD.new)(probe));
+            let alone = |place| -> Option<Box<dyn Device>> {
+                let device = (VIRTBOARD.device)(probe, place)?;
+                let faulty = in_device && place != Place::Uart0;
+                Some(Box::new(mistimed(
+                    if faulty { fault } else { RIGHT },
+                    device,
+                )))
+            };
+            let mut step = |hart: &mut ArchitecturalState, memory: &mut Witness<'_>| {
+                exec_rv64gc::step(hart, memory)
+            };
+            let parts = Parts {
+                step: &mut step,
+                board: &mut board,
+                device: &alone,
+            };
+            let found = judge(&VIRTBOARD, probe, parts).unwrap_err();
+            let class = if in_device {
+                Class::Device
+            } else {
+                Class::Composition
+            };
+            assert_eq!(
+                (found.class, found.owner, found.after),
+                (class, owner, after),
+                "{what}: {found}"
+            );
+        }
+    }
+}
+
+/// The time the board hands over is the timer block's, at every step and not only where a level
+/// follows from it.
+#[test]
+fn a_time_of_its_own_is_the_board_s_fault() {
+    let fault = Between {
+        inputs: |inputs, steps| Inputs {
+            time: inputs.time.map(|time| time + u64::from(steps == 60)),
+            ..inputs
+        },
+        ..RIGHT
+    };
+    let probe = named(&VIRTBOARD, "serial");
+    let mut board = mistimed(fault, (VIRTBOARD.new)(probe));
+    let mut step =
+        |hart: &mut ArchitecturalState, memory: &mut Witness<'_>| exec_rv64gc::step(hart, memory);
+    let found = on(&VIRTBOARD, probe, &mut step, &mut board).unwrap_err();
+    let seen = (found.class, found.owner);
+    assert_eq!(seen, (Class::Composition, "virtboard-lab-v0"), "{found}");
+    assert!(
+        found.what.starts_with("after 60 steps the processor gets"),
+        "{found}"
+    );
+}
+
+/// The serial line belongs to the board: with a line that is slower than the format says, the part
+/// alone is right.
+#[test]
+fn a_slow_line_is_the_board_s_fault() {
+    struct Slow(Box<dyn Board>, u64);
+    impl Environment for Slow {
+        fn request(&mut self, request: Request) -> Raw {
+            // Characters are late, so the line status shows them later than it must.
+            match (request, self.0.request(request)?) {
+                (
+                    Request::Load {
+                        addr: 0x1000_0005, ..
+                    },
+                    Response::Load(0x61),
+                ) if self.1 < 1300 => Ok(Response::Load(0x01)),
+                (_, answer) => Ok(answer),
+            }
+        }
+    }
+    impl Board for Slow {
+        fn inputs(&self) -> Inputs {
+            self.0.inputs()
+        }
+        fn tick(&mut self) {
+            self.0.tick();
+            self.1 += 1;
+        }
+        fn output(&mut self, place: Place) -> Vec<Vec<u8>> {
+            self.0.output(place)
+        }
+    }
+    let probe = named(&VIRTBOARD, "serial");
+    let mut board = Slow((VIRTBOARD.new)(probe), 0);
+    let mut step =
+        |hart: &mut ArchitecturalState, memory: &mut Witness<'_>| exec_rv64gc::step(hart, memory);
+    let found = on(&VIRTBOARD, probe, &mut step, &mut board).unwrap_err();
+    let seen = (found.class, found.owner, found.after);
+    assert_eq!(
+        seen,
+        (Class::Composition, "virtboard-lab-v0", 16),
+        "{found}"
+    );
 }

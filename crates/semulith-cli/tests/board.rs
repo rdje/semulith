@@ -571,7 +571,7 @@ fn what_cannot_be_run_is_refused() {
             &["board", "run", serial, "--frames", outside],
             "outside.elf: ",
         ),
-        (&["board", "probe", "x"], "takes no operand"),
+        (&["board", "probe", "x"], "takes --board and nothing else"),
     ] {
         let (code, out, err) = semulith(&[args, &[ENOUGH]].concat());
         assert_eq!((code, out.as_str()), (2, ""), "{args:?}: {err}");
@@ -581,14 +581,26 @@ fn what_cannot_be_run_is_refused() {
 
 #[test]
 fn the_probes_pass_and_say_so() {
-    let (code, out, err) = semulith(&["board", "probe"]);
-    assert_eq!(code, 0, "{err}");
-    let lines: Vec<&str> = out.lines().collect();
-    assert_eq!(lines.len(), 4, "{out}");
-    assert!(
-        lines.iter().all(|line| line.contains(": passed, ")),
-        "{out}"
-    );
+    let first = &["loopback", "network", "refusals", "serial"][..];
+    let second = &["loopback", "power-off", "refusals", "serial", "timer"][..];
+    for (args, names) in [
+        (&["board", "probe"][..], first),
+        (&["board", "probe", "--board", "netboard-lab-v0"], first),
+        (&["board", "probe", "--board", "virtboard-lab-v0"], second),
+    ] {
+        let (code, out, err) = semulith(args);
+        assert_eq!(code, 0, "{err}");
+        let passed: Vec<&str> = out
+            .lines()
+            .filter_map(|line| Some(line.split_once(": passed, ")?.0))
+            .collect();
+        assert_eq!(passed, names, "{out}");
+        assert_eq!(out.lines().count(), names.len(), "{out}");
+    }
+    let (code, out, err) = semulith(&["board", "probe", "--board", "x"]);
+    assert_eq!((code, out.as_str()), (2, ""), "{err}");
+    let why = "board probe: no board x: netboard-lab-v0 or virtboard-lab-v0";
+    assert!(err.contains(why), "{err}");
 }
 
 // ---- `virtboard-lab-v0`, the board with a clock

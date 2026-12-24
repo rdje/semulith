@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P5-0050 (leaf P5-BOARD.15 slice i) — the second board tests its own devices
+
+Five small programs now test the second board: its serial port, its timer, what it must refuse, and switching itself off. When one fails, the tool says which part is at fault: the processor, a device, or the way the board joins them. They found one fault in the board, which is repaired: after a reset the serial port reported a change on its lines that had not happened. `semulith board probe --board virtboard-lab-v0` runs them.
+
 ## SEMULITH-P4-0455 (leaf P4-SYSTEM.26 slice e) — the 42 comparisons count again
 
 The 42 comparisons measured in the previous change now count: 46 of the processor's 48 requirements read `implemented` again, each backed by a recorded result. Before version 3 can be accepted, the long test
@@ -188,16 +192,4 @@ Run at 2026-12-23T15:28 to 15:41Z on a clean tree with `handoff: OK`, in `target
 ## SEMULITH-XTASK-0111 (leaf XTASK.26) — a busy host no longer decides the gate's own probes
 
 The approved push of 2026-12-23 was refused: on a machine at load 150, macOS briefly refused a clean-up call in the capture collector, and three of the gate's 1,637 control runs failed. GU-0067 had repaired the same thing for four probes; three more run the collector in a child program, where that repair did not reach and its check did not look. `scripts/settle_killpg.py` now covers a probe and every Python it starts. With the refusal imitated across all processes, the seven probes that run the collector pass, and a test holds the behaviour.
-
-## SEMULITH-GU-0067 (leaf GEN-UNTRACK.14 slice a) — generated files get one directory, and the knowledge map moves there first
-
-The director ruled that files the repository can regenerate belong in one directory Git ignores, not beside the sources. A generated file whose path would be `P` now lives at `generated/P`. The brief measured what each of the 15 classes costs to move: five (79 files) can go now, and six (73 files) wait for a version window because a dossier, a credit or a recorded run names their path. The knowledge map is first, at `generated/KNOWLEDGE_MAP.md`; its links, its check and its independent qualifier follow it, with the same 22 observations as before. The ruling on November's old copies is recorded too: published once, no history rewritten. The first commit run was stopped by a rare macOS refusal in the capture collector's tests under load; those tests now ask again, and the collector's own repair is scheduled for the next contract window.
-
-## SEMULITH-XTASK-0110 (leaf XTASK.13 slice q) — the capture-review and authorities probes judge a frozen copy
-
-Both probes read the same 15 files of the live dossier, so one damaged live file failed them alongside the check that owns it: ten failures in five damaged clones. They now judge the frozen copy the other capture probes use, which already held everything they need. In the same clones both pass, neither opens a live file, and `probe_div_command.py`'s live arms still name every one of the five. All 52 mutation runs match the driver's counts. The capture guard's real spawn test, which macOS refused once under load and so stopped this commit, now holds and asks again as the guard itself does.
-
-## SEMULITH-P4-0449 (leaf P4-SYSTEM.25 slice a) — every shell script parses under a hosted Mac's bash, and a manifest that fails is red
-
-The push of 2026-12-23 started the portability run that version 2's acceptance needs. Its two x86-64 jobs passed, and its two macOS jobs stopped before any test: Apple's bash 3.2 cannot parse `scripts/fetch_references.sh`, which bash 5 accepts. That script and `scripts/check_table_arity.sh` are repaired, and a test now holds every tracked shell script to bash 3.2. Rehearsing the Mac job here also showed that the native leg stayed green when a guest of its digest manifest failed to run; it now reads red. The hosted run has to pass as a whole, so version 2 stays experimental until one more push.
 

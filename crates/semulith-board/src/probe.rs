@@ -9,31 +9,43 @@
 //! 1. The board gives an answer the contract does not allow: [`Class::Contract`].
 //! 2. RAM does not return what was stored: [`Class::Composition`], since RAM is the board's.
 //! 3. The processor makes another access than the probe lists, though every answer so far was
-//!    the listed one, or a misaligned one, which it must never make: [`Class::Cpu`].
-//! 4. An access gets another answer than the listed one. The accesses that region has seen are
-//!    repeated on the device alone. If it gives the same wrong answer, or another wrong one, the
-//!    fault is its own: [`Class::Device`]. If it gives the listed answer, the fault is in how the
-//!    board joins the two: [`Class::Composition`].
-//! 5. Every access was right, and the registers or the end are wrong: [`Class::Cpu`]. If what
-//!    left on the wires is wrong, the device alone decides again, as in 4.
+//!    the listed one, or a misaligned one, which it must never make: [`Class::Cpu`]. On a board
+//!    with a clock an access made in another step than its own is one too: a processor that is
+//!    late sees other answers, and the devices are not to blame for them.
+//! 4. An access gets another answer than the listed one. Every device also runs alone, with the
+//!    listed accesses and the same clock and no board around it. If it gives the same wrong
+//!    answer, or another wrong one, the fault is its own: [`Class::Device`]. If it gives the listed
+//!    answer, the fault is in how the board joins the two: [`Class::Composition`].
+//! 5. Between two steps the board hands the processor its interrupt levels and its time, and may
+//!    have been asked to end the run. If a level or the request is not the listed one, the device
+//!    alone decides again, as in 4. The time must be what the device alone shows.
+//! 6. All of that was right, and the registers or the end are wrong: [`Class::Cpu`]. If what left
+//!    on the wires is wrong, the device alone decides again, as in 4.
 //!
 //! These cover every way a run can differ, so no failure is without an owner. The judge relies on
 //! the probe's own list: a mistake there is reported as one of the classes too, and the source
-//! printed with the finding is where to check it.
-use crate::lan9118::Lan9118;
-use crate::netboard::{map, Netboard, Region};
-use crate::uart::Uart;
+//! printed with the finding is where to check it. A clock that is wrong in the device itself is
+//! seen where a program loads it, and not where it only reads its own `time`.
+use crate::bus::Region;
+use crate::finisher::Ask;
 use semulith_core::env::{
     request_checked, AccessWidth, BoundaryError, Environment, Failure, Request, Response,
 };
 use semulith_core::exec_rv64gc::{self, StepRv64gc};
+use semulith_core::inputs::Inputs;
 use semulith_core::privilege;
 use semulith_core::state_rv64gc::ArchitecturalState;
 use std::collections::BTreeMap;
 use std::fmt;
 
+pub mod netboard_lab_v0;
+pub mod virtboard_lab_v0;
+
+/// Every board that has probes.
+pub const SUBJECTS: &[&Subject] = &[&netboard_lab_v0::SUBJECT, &virtboard_lab_v0::SUBJECT];
+
 /// An answer as the processor may see it.
-type Answer = Result<Response, Failure>;
+pub type Answer = Result<Response, Failure>;
 
 /// Where an access outside RAM goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -42,6 +54,10 @@ pub enum Place {
     Uart0,
     /// The network chip.
     Eth0,
+    /// The timer block.
+    Clint0,
+    /// The device by which a program ends its run.
+    Test0,
     /// An address that belongs to no region.
     Nowhere,
 }
@@ -54,7 +70,31 @@ pub struct Access {
     /// The access itself.
     pub request: Request,
     /// The answer the source requires.
-    pub answer: Result<Response, Failure>,
+    pub answer: Answer,
+    /// How many steps have passed when it is made, on a board with a clock.
+    pub step: Option<u64>,
+    /// The datasheet's section, or the board's decision.
+    pub source: &'static str,
+}
+
+/// An interrupt level that a board drives into its processor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Line {
+    /// The machine software interrupt.
+    MachineSoftware,
+    /// The machine timer interrupt.
+    MachineTimer,
+}
+
+/// A level the processor must be handed from one moment of the run on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Signal {
+    /// How many steps have passed at that moment.
+    pub after: u64,
+    /// The line. Until its first signal it is low.
+    pub line: Line,
+    /// Whether it is high.
+    pub high: bool,
     /// The datasheet's section, or the board's decision.
     pub source: &'static str,
 }
@@ -76,6 +116,10 @@ pub struct Probe {
     pub arrives: &'static [&'static [u8]],
     /// Every access outside RAM, in order.
     pub accesses: &'static [Access],
+    /// The levels the processor is handed, in order.
+    pub signals: &'static [Signal],
+    /// What the last access asks of the machine.
+    pub asks: Option<Ask>,
     /// Registers at the end.
     pub registers: &'static [(u8, u64)],
     /// What the program wrote on the console.
@@ -84,16 +128,25 @@ pub struct Probe {
     pub sent: &'static [&'static [u8]],
 }
 
-/// `netboard-lab-v0`'s probes, and the unit that owns each part of the board.
-pub mod netboard_lab_v0 {
-    use super::{map, Access, Place, Probe, Region};
-    use semulith_core::env::{AccessWidth, Failure, Request, Response};
-    include!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../generated/profiles/netboard-lab-v0/probes.rs"
-    ));
+/// A board to probe: what its definition says of it, its probes, and how to make its parts.
+pub struct Subject {
+    /// The board, which owns its composition.
+    pub board: &'static str,
+    /// The unit that owns the processor.
+    pub processor: &'static str,
+    /// The contract between the two.
+    pub contract: &'static str,
+    /// Its RAM, where a probe's image is placed and starts.
+    pub ram: Region,
+    /// Each device region's place, and the unit that owns the device.
+    pub devices: &'static [(Place, Region, &'static str)],
+    /// Its probes, by name.
+    pub probes: &'static [Probe],
+    /// The board after its cold reset, with a probe's image in RAM and its inputs recorded.
+    pub new: fn(&Probe) -> Box<dyn Board>,
+    /// A new device of the kind at a place, with a probe's inputs recorded.
+    pub device: fn(&Probe, Place) -> Option<Box<dyn Device>>,
 }
-use netboard_lab_v0::{BOARD, CONTRACT, DEVICES, PROCESSOR};
 
 /// What kind of fault a failed probe shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -139,60 +192,40 @@ impl fmt::Display for Finding {
 
 /// A board a probe can run on.
 pub trait Board: Environment {
+    /// What it hands the processor before the next step.
+    fn inputs(&self) -> Inputs {
+        Inputs::default()
+    }
+    /// A step has passed.
+    fn tick(&mut self) {}
+    /// What the program has asked of the machine.
+    fn asked(&self) -> Option<Ask> {
+        None
+    }
     /// The run is over: what each place has sent on its wire, one entry a frame.
     fn output(&mut self, place: Place) -> Vec<Vec<u8>>;
 }
 
-impl Board for Netboard {
-    fn output(&mut self, place: Place) -> Vec<Vec<u8>> {
-        match place {
-            Place::Uart0 => vec![self.console().to_vec()],
-            Place::Eth0 => self.network().to_vec(),
-            Place::Nowhere => Vec::new(),
-        }
-    }
-}
-
 /// A device on its own, with no board around it.
 pub trait Device {
-    /// Its answer to a 32-bit load, or to a 32-bit store of `data`, at `offset`.
+    /// Its answer to a load of `width`, or to a store of `data`, at `offset`.
     ///
     /// # Errors
     /// The refusal, where the device refuses.
-    fn answer(&mut self, offset: u64, data: Option<u64>) -> Result<Response, Failure>;
+    fn answer(&mut self, offset: u64, width: AccessWidth, data: Option<u64>) -> Answer;
+    /// A step has passed.
+    fn tick(&mut self) {}
+    /// What the processor must be handed, if this device drives it.
+    fn inputs(&self) -> Option<Inputs> {
+        None
+    }
+    /// What the program has asked of the machine through it.
+    fn asked(&self) -> Option<Ask> {
+        None
+    }
     /// The run is over: what it has sent on its wire, one entry a frame.
-    fn output(&mut self) -> Vec<Vec<u8>>;
-}
-
-impl Device for Uart {
-    fn answer(&mut self, offset: u64, data: Option<u64>) -> Result<Response, Failure> {
-        match data {
-            None => self.load(offset, AccessWidth::W).map(Response::Load),
-            Some(data) => {
-                self.store(offset, AccessWidth::W, data)?;
-                Ok(Response::StoreDone)
-            }
-        }
-    }
-
     fn output(&mut self) -> Vec<Vec<u8>> {
-        vec![self.finish().to_vec()]
-    }
-}
-
-impl Device for Lan9118 {
-    fn answer(&mut self, offset: u64, data: Option<u64>) -> Result<Response, Failure> {
-        match data {
-            None => self.load(offset, AccessWidth::W).map(Response::Load),
-            Some(data) => {
-                self.store(offset, AccessWidth::W, data)?;
-                Ok(Response::StoreDone)
-            }
-        }
-    }
-
-    fn output(&mut self) -> Vec<Vec<u8>> {
-        self.finish().to_vec()
+        Vec::new()
     }
 }
 
@@ -203,71 +236,68 @@ pub type Step<'a> = dyn FnMut(&mut ArchitecturalState, &mut Witness<'_>) -> Step
 pub struct Parts<'a> {
     /// The processor.
     pub step: &'a mut Step<'a>,
-    /// The board after its cold reset, with the probe's image in RAM and its inputs recorded.
+    /// The board, as [`Subject::new`] makes it.
     pub board: &'a mut dyn Board,
-    /// A new device of the kind at a place, with the probe's inputs recorded.
+    /// A device alone, as [`Subject::device`] makes it.
     pub device: &'a dyn Fn(Place) -> Option<Box<dyn Device>>,
 }
 
 /// The memory a probe's processor sees: the board, and a judge that watches every access.
 pub struct Witness<'a> {
+    subject: &'a Subject,
     probe: &'a Probe,
     board: &'a mut dyn Board,
-    device: &'a dyn Fn(Place) -> Option<Box<dyn Device>>,
+    /// Every device alone, which sees the listed accesses and the same clock.
+    alone: BTreeMap<Place, Box<dyn Device>>,
     /// What each byte of RAM must hold; a byte that is absent holds zero.
     memory: BTreeMap<u64, u8>,
     /// How many of the probe's accesses have been made.
     made: usize,
+    /// How many steps have passed.
+    steps: u64,
     finding: Option<Finding>,
 }
 
-/// Run `probe` on `netboard-lab-v0`.
+/// Run `probe` on `subject`, whose probe it is.
 ///
 /// # Errors
 /// The first difference from what the probe requires, with its class and owner.
-pub fn run(probe: &Probe) -> Result<(), Finding> {
-    let frames: Vec<Vec<u8>> = probe.arrives.iter().map(|frame| frame.to_vec()).collect();
-    let mut board = Netboard::new(probe.serial_input, &frames);
+pub fn run(subject: &Subject, probe: &Probe) -> Result<(), Finding> {
     let mut step =
         |hart: &mut ArchitecturalState, memory: &mut Witness<'_>| exec_rv64gc::step(hart, memory);
-    let device = |place| -> Option<Box<dyn Device>> {
-        match place {
-            Place::Uart0 => Some(Box::new(Uart::new(probe.serial_input))),
-            Place::Eth0 => Some(Box::new(Lan9118::new(&frames))),
-            Place::Nowhere => None,
-        }
+    let parts = Parts {
+        step: &mut step,
+        board: &mut *(subject.new)(probe),
+        device: &|place| (subject.device)(probe, place),
     };
-    // An image that does not fit leaves RAM empty, and the first fetch reports it.
-    let _ = board.load_image(map::RAM0.base, probe.image);
-    judge(
-        probe,
-        Parts {
-            step: &mut step,
-            board: &mut board,
-            device: &device,
-        },
-    )
+    judge(subject, probe, parts)
 }
 
 /// Run `probe` on `parts`.
 ///
 /// # Errors
 /// The first difference from what the probe requires, with its class and owner.
-pub fn judge(probe: &Probe, parts: Parts<'_>) -> Result<(), Finding> {
-    let mut hart = ArchitecturalState::zeroed_at(map::RAM0.base);
+pub fn judge(subject: &Subject, probe: &Probe, parts: Parts<'_>) -> Result<(), Finding> {
+    let mut hart = ArchitecturalState::zeroed_at(subject.ram.base);
+    let places = subject.devices.iter().map(|(place, ..)| *place);
     let mut witness = Witness {
+        subject,
         probe,
         board: parts.board,
-        device: parts.device,
-        memory: (map::RAM0.base..)
+        alone: places
+            .filter_map(|place| Some((place, (parts.device)(place)?)))
+            .collect(),
+        memory: (subject.ram.base..)
             .zip(probe.image.iter().copied())
             .collect(),
         made: 0,
+        steps: 0,
         finding: None,
     };
-    for _ in 0..probe.steps {
-        if hart.pc() == probe.end {
-            break;
+    loop {
+        hart.drive(witness.between()?);
+        if hart.pc() == probe.end || witness.steps == probe.steps {
+            return witness.end(&hart);
         }
         let step = (parts.step)(&mut hart, &mut witness);
         if let Some(finding) = witness.finding.take() {
@@ -279,32 +309,22 @@ pub fn judge(probe: &Probe, parts: Parts<'_>) -> Result<(), Finding> {
                 let handler = privilege::trap_deliver(&mut hart, 2, u64::from(word), at);
                 hart.set_pc(handler);
             }
-            StepRv64gc::Failed(error) => {
-                return Err(witness.found(Class::Cpu, PROCESSOR, format!("no step: {error:?}")));
-            }
+            StepRv64gc::Failed(error) => return Err(witness.cpu(format!("no step: {error:?}"))),
         }
+        witness.tick();
     }
-    witness.end(&hart)
 }
 
 /// Whether RAM holds all `len` bytes from `addr`. The judge computes this from the map itself: with
 /// the board's own decoder, a fault in that decoder would mislead both.
-fn in_ram(addr: u64, len: u64) -> bool {
-    let end = u128::from(map::RAM0.base) + u128::from(map::RAM0.size);
-    addr >= map::RAM0.base && u128::from(addr) + u128::from(len) <= end
+fn in_ram(ram: Region, addr: u64, len: u64) -> bool {
+    let end = u128::from(ram.base) + u128::from(ram.size);
+    addr >= ram.base && u128::from(addr) + u128::from(len) <= end
 }
 
 /// The value `data` as an access of `width` stores it.
 fn stored(width: AccessWidth, data: u64) -> u64 {
     data & (u64::MAX >> (64 - 8 * width.bytes()))
-}
-
-/// The unit that owns the device at `place`.
-fn owner(place: Place) -> &'static str {
-    DEVICES
-        .iter()
-        .find(|(at, ..)| *at == place)
-        .map_or(BOARD, |(.., unit)| *unit)
 }
 
 impl Witness<'_> {
@@ -317,69 +337,123 @@ impl Witness<'_> {
         }
     }
 
+    /// The processor's fault.
+    fn cpu(&self, what: String) -> Finding {
+        self.found(Class::Cpu, self.subject.processor, what)
+    }
+
+    /// `place` gave something else than it must, and alone it `is_right` or not.
+    fn blame(&self, place: Place, is_right: bool, what: String) -> Finding {
+        let owner = self.subject.devices.iter().find(|(at, ..)| *at == place);
+        match owner {
+            Some((.., unit)) if !is_right => self.found(Class::Device, unit, what),
+            _ => self.found(Class::Composition, self.subject.board, what),
+        }
+    }
+
+    /// A step has passed, on the board and for each device alone.
+    fn tick(&mut self) {
+        self.steps += 1;
+        self.board.tick();
+        for device in self.alone.values_mut() {
+            device.tick();
+        }
+    }
+
+    /// Between two steps: what the processor is handed, and what the program has asked for.
+    fn between(&self) -> Result<Inputs, Finding> {
+        let steps = self.steps;
+        let next = self.probe.accesses.get(self.made);
+        if let Some(late) = next.filter(|next| next.step.is_some_and(|step| step < steps)) {
+            return Err(self.cpu(format!("did not make {:x?} in its step", late.request)));
+        }
+        let mut drivers = self
+            .alone
+            .iter()
+            .filter_map(|(place, device)| Some((*place, device.inputs()?)));
+        let (place, alone) = drivers
+            .next()
+            .unwrap_or((Place::Nowhere, Inputs::default()));
+        let mut expected = Inputs {
+            time: alone.time,
+            ..Inputs::default()
+        };
+        for signal in self.probe.signals.iter().filter(|it| it.after <= steps) {
+            match signal.line {
+                Line::MachineSoftware => expected.machine_software = signal.high,
+                Line::MachineTimer => expected.machine_timer = signal.high,
+            }
+        }
+        let handed = self.board.inputs();
+        if handed != expected {
+            let what =
+                format!("after {steps} steps the processor gets {handed:?}, not {expected:?}");
+            return Err(self.blame(place, alone == expected, what));
+        }
+        // Only an access can ask, and only the last one may.
+        let last = self.made.checked_sub(1).map(|at| &self.probe.accesses[at]);
+        let place = last.map_or(Place::Nowhere, |access| access.place);
+        let all_made = self.made == self.probe.accesses.len();
+        let expected = self.probe.asks.filter(|_| all_made);
+        let asked = self.board.asked();
+        if asked != expected {
+            let alone = self.alone.get(&place).and_then(|device| device.asked());
+            let what =
+                format!("after {steps} steps the program has asked {asked:x?}, not {expected:x?}");
+            return Err(self.blame(place, alone == expected, what));
+        }
+        Ok(handed)
+    }
+
     /// The program is over: what it left behind.
-    fn end(self, hart: &ArchitecturalState) -> Result<(), Finding> {
+    fn end(mut self, hart: &ArchitecturalState) -> Result<(), Finding> {
         let probe = self.probe;
-        let cpu = |witness: &Self, what| Err(witness.found(Class::Cpu, PROCESSOR, what));
         if hart.pc() != probe.end {
             let (at, steps) = (hart.pc(), probe.steps);
-            return cpu(
-                &self,
-                format!("not at its end after {steps} steps, but at {at:#x}"),
-            );
+            return Err(self.cpu(format!(
+                "not at its end after {steps} steps, but at {at:#x}"
+            )));
         }
         if let Some(next) = probe.accesses.get(self.made) {
-            return cpu(&self, format!("ended without {:x?}", next.request));
+            return Err(self.cpu(format!("ended without {:x?}", next.request)));
         }
         for &(register, value) in probe.registers {
             let held = hart.read_x(register);
             if held != value {
-                return cpu(&self, format!("x{register} is {held:#x}, not {value:#x}"));
+                return Err(self.cpu(format!("x{register} is {held:#x}, not {value:#x}")));
             }
         }
-        let serial = vec![probe.console.to_vec()];
-        let frames = probe.sent.iter().map(|frame| frame.to_vec()).collect();
-        for (place, expected) in [(Place::Uart0, serial), (Place::Eth0, frames)] {
-            let sent = self.board.output(place);
+        for (place, ..) in self.subject.devices {
+            let expected: Vec<Vec<u8>> = match place {
+                Place::Uart0 => vec![probe.console.to_vec()],
+                Place::Eth0 => probe.sent.iter().map(|frame| frame.to_vec()).collect(),
+                _ => Vec::new(),
+            };
+            let sent = self.board.output(*place);
             if sent != expected {
-                let alone = self.alone(place).map(|(_, mut device)| device.output());
+                let alone = self.alone.get_mut(place).map(|device| device.output());
                 let what = format!("{place:?} sent {sent:x?}, not {expected:x?}");
-                return Err(self.blame(place, alone == Some(expected), what));
+                return Err(self.blame(*place, alone == Some(expected), what));
             }
         }
         Ok(())
     }
 
-    /// `place` gave something else than it must, and alone it `is_right` or not.
-    fn blame(&self, place: Place, is_right: bool, what: String) -> Finding {
-        if is_right || place == Place::Nowhere {
-            self.found(Class::Composition, BOARD, what)
-        } else {
-            self.found(Class::Device, owner(place), what)
-        }
-    }
-
-    /// Repeat on a new device alone every access made so far at `place`: its last answer, and
-    /// the device as that leaves it.
-    fn alone(&self, place: Place) -> Option<(Option<Answer>, Box<dyn Device>)> {
-        let mut device = (self.device)(place)?;
-        let (_, region, _) = DEVICES.iter().find(|(at, ..)| *at == place)?;
-        let mut last = None;
-        for access in &self.probe.accesses[..self.made] {
-            if access.place != place {
-                continue;
+    /// The device's answer to a listed access when it is alone.
+    fn answer_alone(&mut self, listed: &Access) -> Option<Answer> {
+        let region =
+            |(at, region, _): &(Place, Region, _)| (*at == listed.place).then_some(*region);
+        let base = self.subject.devices.iter().find_map(region)?.base;
+        let device = self.alone.get_mut(&listed.place)?;
+        Some(match (listed.request, listed.answer) {
+            // What the board must refuse never reaches the device.
+            (_, Err(refusal)) => Err(refusal),
+            (Request::Store { width, addr, data }, _) => {
+                device.answer(addr - base, width, Some(data))
             }
-            // What the board must refuse never reaches the device (D-BOARD-ACCESS-POLICY).
-            last = Some(match (access.request, access.answer) {
-                (_, Err(refusal)) => Err(refusal),
-                (Request::Store { addr, data, .. }, _) => {
-                    device.answer(addr - region.base, Some(data))
-                }
-                (Request::Load { addr, .. }, _) => device.answer(addr - region.base, None),
-                (_, answer) => answer,
-            });
-        }
-        Some((last, device))
+            (Request::Load { width, addr }, _) => device.answer(addr - base, width, None),
+            (_, answer) => answer,
+        })
     }
 
     /// What RAM must answer to `request`, which touches `len` bytes from `addr`.
@@ -421,9 +495,9 @@ impl Witness<'_> {
         };
         if !addr.is_multiple_of(align) {
             let what = format!("made {request:x?}, which is misaligned");
-            return Err(self.found(Class::Cpu, PROCESSOR, what));
+            return Err(self.cpu(what));
         }
-        let in_ram = in_ram(addr, width.bytes());
+        let in_ram = in_ram(self.subject.ram, addr, width.bytes());
         let listed = if in_ram {
             None
         } else {
@@ -437,11 +511,17 @@ impl Witness<'_> {
             };
             let Some(listed) = self.probe.accesses.get(self.made) else {
                 let what = format!("made {request:x?}, past the end of the probe's list");
-                return Err(self.found(Class::Cpu, PROCESSOR, what));
+                return Err(self.cpu(what));
             };
             if listed.request != request {
                 let what = format!("made {request:x?}, not {:x?}", listed.request);
-                return Err(self.found(Class::Cpu, PROCESSOR, what));
+                return Err(self.cpu(what));
+            }
+            if listed.step.is_some_and(|step| step != self.steps) {
+                let (steps, step) = (self.steps, listed.step);
+                return Err(self.cpu(format!(
+                    "made {request:x?} after {steps} steps, not {step:?}"
+                )));
             }
             Some(listed)
         };
@@ -450,28 +530,25 @@ impl Witness<'_> {
             Err(BoundaryError::Target(failure)) => Err(failure),
             Err(BoundaryError::Violation(broken)) => {
                 let what = format!("the answer to {request:x?} breaks it: {broken:?}");
-                return Err(self.found(Class::Contract, CONTRACT, what));
+                return Err(self.found(Class::Contract, self.subject.contract, what));
             }
         };
-        let (expected, place, source) = match listed {
-            None => (
-                Ok(self.ram(request, addr, width.bytes())),
-                None,
-                "what was stored",
-            ),
-            Some(listed) => (listed.answer, Some(listed.place), listed.source),
+        let Some(listed) = listed else {
+            let expected = Ok(self.ram(request, addr, width.bytes()));
+            if answer != expected {
+                let what =
+                    format!("{request:x?} got {answer:x?}, not {expected:x?} (what was stored)");
+                return Err(self.blame(Place::Nowhere, true, what));
+            }
+            return Ok(answer);
         };
+        let (expected, source) = (listed.answer, listed.source);
+        let alone = self.answer_alone(listed);
         if answer != expected {
             let what = format!("{request:x?} got {answer:x?}, not {expected:x?} ({source})");
-            let Some(place) = place else {
-                return Err(self.found(Class::Composition, BOARD, what));
-            };
-            self.made += 1;
-            let alone = self.alone(place).and_then(|(last, _)| last);
-            self.made -= 1;
-            return Err(self.blame(place, alone == Some(expected), what));
+            return Err(self.blame(listed.place, alone == Some(expected), what));
         }
-        self.made += usize::from(listed.is_some());
+        self.made += 1;
         Ok(answer)
     }
 }

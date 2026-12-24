@@ -203,7 +203,7 @@ use semulith_verify::snapshot::Snapshot;
 const USAGE: &str = "semulith — the laboratory control surface\n\
                      usage: semulith check-examples [--root DIR]\n\
                      \x20       semulith run <elf> [--profile NAME] [--steps N] [--base ADDR] [--size BYTES] [--trace-stores] [--trace-walks] [--events FILE]\n\
-                     \x20       semulith board run <elf> [--board NAME] [--steps N] [--serial-input TEXT] [--frames FILE] · semulith board probe\n\
+                     \x20       semulith board run <elf> [--board NAME] [--steps N] [--serial-input TEXT] [--frames FILE] · semulith board probe [--board NAME]\n\
                      \x20       semulith events summary <file.jsonl> · semulith events chrome-trace <file.jsonl>\n\
 \x20       semulith demo [--profile NAME] [--guest NAME] [--mutate NAME] [--json]\n\
                      \x20       semulith bundle --guest NAME [--mutate NAME] [--profile NAME]\n\

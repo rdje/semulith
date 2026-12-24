@@ -8,8 +8,9 @@ expectations hold no address of their own.
 
 Refused, by name: a program without its expectations or the reverse, a program that does not assemble or has not exactly
 one jump to itself, a region the board does not have, an offset outside it, a value wider than its access, an access with
-neither a value nor a refusal, a refused load that states a value, a register that is not x1 to x31, and a frame whose
-check sequence is wrong (checked with zlib, which no model uses).
+neither a value nor a refusal, a refused load that states a value, a register that is not x1 to x31, a level that is
+neither 0 nor 1 or comes before the one listed above it, an access without its step on a board with a clock, a request to the machine whose last access is no store or that
+gives a reset a code, and a frame whose check sequence is wrong (checked with zlib, which no model uses).
 """
 from __future__ import annotations
 
@@ -31,6 +32,7 @@ ENTRY = 0x8000_0000           # where the reset vector of the processor's labora
 STAY = 0x0000_006F            # jal x0, 0: where a probe ends
 WIDTHS = {"B": 1, "H": 2, "W": 4, "D": 8}
 REFUSALS = {"access-fault": "Failure::AccessFault"}
+LINES = {"machine-software": "Line::MachineSoftware", "machine-timer": "Line::MachineTimer"}
 
 
 class ProbeError(Exception):
@@ -69,7 +71,7 @@ def _frame(text: str, what: str) -> bytes:
     return frame
 
 
-def _accesses(form, regions: dict[str, dict], what: str) -> list[dict]:
+def _accesses(form, regions: dict[str, dict], clock: bool, what: str) -> list[dict]:
     """The accesses one `access` form stands for, as addresses and answers."""
     region, kind = str(S.field(form, "region")), str(S.field(form, "kind"))
     offset, width = _number(str(S.field(form, "offset")), what), _optional(form, "width") or "W"
@@ -86,9 +88,40 @@ def _accesses(form, regions: dict[str, dict], what: str) -> list[dict]:
         raise ProbeError(f"{what}: neither a value nor a refusal says what happens")
     if values and refused and kind != "store":
         raise ProbeError(f"{what}: a refused load returns no value")
+    step = _optional(form, "step")
+    if clock and (step is None or len(values) > 1):
+        raise ProbeError(f"{what}: the board has a clock, so each access states its one step")
     base = 0 if region == "none" else regions[region]["base"]
     return [{"place": region, "kind": kind, "width": width, "addr": base + offset, "value": v, "refused": refused,
-             "source": str(S.field(form, "source"))} for v in values or [None]]
+             "step": step, "source": str(S.field(form, "source"))} for v in values or [None]]
+
+
+def _signals(form, what: str) -> list[dict]:
+    """The levels the processor is handed, in the order in which they come."""
+    signals = [{"line": str(S.field(f, "line")), "level": int(S.field(f, "level")), "after": int(S.field(f, "after")),
+                "source": str(S.field(f, "source"))} for f in S.children(form, "signal")]
+    for before, signal in zip([{"after": 0}] + signals, signals):
+        if signal["level"] not in (0, 1):
+            raise ProbeError(f"{what}: a level is 0 or 1, not {signal['level']}")
+        if signal["after"] < before["after"]:
+            raise ProbeError(f"{what}: the level after {signal['after']} steps is listed below one after {before['after']}")
+    return signals
+
+
+def _asks(form, accesses: list[dict], what: str) -> str:
+    """What the last access asks of the machine, in Rust."""
+    if not (found := S.children(form, "asks")):
+        return "None"
+    status, code = str(S.field(found[0], "status")), _optional(found[0], "code")
+    if accesses[-1]["kind"] != "store" or accesses[-1]["refused"]:
+        raise ProbeError(f"{what}: the program asks something of the machine, and its last access is no store")
+    if status == "reset":
+        if code is not None:
+            raise ProbeError(f"{what}: a reset has no code")
+        return "Some(Ask::Reset)"
+    if not 0 <= int(code or 0) <= 0xFFFF:
+        raise ProbeError(f"{what}: the code {code} has more than 16 bits")
+    return f"Some(Ask::{status.capitalize()}({int(code or 0)}))"
 
 
 def read(board: dict, name: str, asm: Assembler) -> dict:
@@ -116,9 +149,13 @@ def read(board: dict, name: str, asm: Assembler) -> dict:
         if not (reg[:1] == "x" and reg[1:].isdigit() and 1 <= int(reg[1:]) <= 31):
             raise ProbeError(f"{document.name}: '{reg}' is not a register x1 to x31")
         registers.append((int(reg[1:]), _number(str(S.field(register, "value")), document.name)))
+    accesses = [a for f in S.children(form, "access") for a in _accesses(f, regions, bool(board.get("timers")), document.name)]
+    made = [int(a["step"]) for a in accesses if a["step"] is not None]
+    if any(late >= early for late, early in zip(made, made[1:])):
+        raise ProbeError(f"{document.name}: the steps of its accesses do not rise")
     return {
         "name": name, "image": image, "end": ends[0], "steps": int(S.field(form, "steps")), "registers": registers,
-        "accesses": [a for f in S.children(form, "access") for a in _accesses(f, regions, document.name)],
+        "accesses": accesses, "signals": _signals(form, document.name), "asks": _asks(form, accesses, document.name),
         "serial_input": (_optional(form, "serial_input") or "").encode(), "console": (_optional(form, "console") or "").encode(),
         "arrives": [_frame(str(f[1]), document.name) for f in S.children(form, "arrives")],
         "sent": [_frame(str(f[1]), document.name) for f in S.children(form, "sent")],
@@ -146,8 +183,14 @@ def _access(a: dict) -> str:
     data = f", data: {_hex(a['value'])}" if kind == "Store" else ""
     answer = (f"Err({REFUSALS[a['refused']]})" if a["refused"] else "Ok(Response::StoreDone)" if kind == "Store"
               else f"Ok(Response::Load({_hex(a['value'])}))")
+    step = "None" if a["step"] is None else f"Some({a['step']})"
     return (f"            Access {{ place: {_place(a['place'])}, request: Request::{kind} {{ width: AccessWidth::{a['width']}, "
-            f"addr: {_hex(a['addr'])}{data} }}, answer: {answer}, source: {json.dumps(a['source'], ensure_ascii=False)} }},")
+            f"addr: {_hex(a['addr'])}{data} }}, answer: {answer}, step: {step}, source: {json.dumps(a['source'], ensure_ascii=False)} }},")
+
+
+def _signal(s: dict) -> str:
+    return (f"            Signal {{ after: {s['after']}, line: {LINES[s['line']]}, high: {str(s['level'] == 1).lower()}, "
+            f"source: {json.dumps(s['source'], ensure_ascii=False)} }},")
 
 
 def render(board: dict, encoding: Path, rel) -> str:
@@ -171,7 +214,8 @@ def render(board: dict, encoding: Path, rel) -> str:
                 f"        steps: {p['steps']},", f"        serial_input: {_bytes(p['serial_input'])},",
                 f"        arrives: &[{', '.join(_bytes(f) for f in p['arrives'])}],", "        accesses: &["]
         out += [_access(a) for a in p["accesses"]]
-        out += ["        ],", f"        registers: &[{', '.join(f'({r}, {_hex(v)})' for r, v in p['registers'])}],",
+        out += ["        ],", "        signals: &["] + [_signal(s) for s in p["signals"]]
+        out += ["        ],", f"        asks: {p['asks']},", f"        registers: &[{', '.join(f'({r}, {_hex(v)})' for r, v in p['registers'])}],",
                 f"        console: {_bytes(p['console'])},", f"        sent: &[{', '.join(_bytes(f) for f in p['sent'])}],", "    },"]
     return "\n".join(out + ["];"]) + "\n"
 
@@ -187,6 +231,9 @@ GOOD = """(probe (program "p.s") (steps 9)
   (access (region "uart0") (kind load) (offset "0x18") (value "0x121") (derivation "d") (source "s"))
   (register (reg "x6") (value "0x121") (derivation "d")))
 """
+SIGNAL = '(signal (line machine-timer) (level 1) (after 4) (derivation "d") (source "s"))'
+ASKS = '(asks (status pass) (code 7) (derivation "d") (source "s"))'
+STORE = '(access (region "uart0") (kind store) (offset "0x18") (value "0x1") (derivation "d") (source "s"))'
 
 
 def _selftest() -> int:
@@ -196,6 +243,14 @@ def _selftest() -> int:
     board = {"id": "b", "processor": {"unit": "p", "contract": "c"}, "devices": [{"id": "uart0", "unit": "u"}], "regions": [
         {"name": "ram0", "base": ENTRY, "size": 0x1000, "device": None}, {"name": "uart0", "base": 0x1001_0000, "size": 0x1000, "device": "uart0"}]}
     value = '(value "0x121") (derivation'
+
+    def at(first: str, second: str, clock: bool = False) -> str:
+        text = also(STORE.replace("(deriv", second + " (deriv")).replace(value, '(value "0x121") ' + first + " (derivation", 1)
+        return text + (";; clock\n" if clock else "")
+
+    def also(*forms: str) -> str:
+        return good.replace("  (register", "  " + " ".join(forms) + "\n  (register")
+
     arms = [   # what is wrong, the program, the document, and the refusal's words
         ("nothing", GOOD_PROGRAM, good, None),
         ("no expectations", GOOD_PROGRAM, None, "has no expectations"),
@@ -215,6 +270,17 @@ def _selftest() -> int:
         ("a register that does not exist", GOOD_PROGRAM, good.replace('"x6"', '"x32"'), "not a register"),
         ("a register that cannot change", GOOD_PROGRAM, good.replace('"x6"', '"x0"'), "not a register"),
         ("a frame with a wrong check sequence", GOOD_PROGRAM, good.replace('(arrives "00', '(arrives "01'), "check sequence"),
+        ("steps that rise", GOOD_PROGRAM, at("(step 1)", "(step 2)"), None),
+        ("steps that do not rise", GOOD_PROGRAM, at("(step 2)", "(step 2)"), "do not rise"),
+        ("no step on a board with a clock", GOOD_PROGRAM, at("", "", clock=True), "states its one step"),
+        ("two values in one step", GOOD_PROGRAM, at("(step 1)", '(step 2) (value "0x2")', clock=True), "states its one step"),
+        ("levels in order and a request", GOOD_PROGRAM, also(STORE, SIGNAL, SIGNAL.replace("level 1", "level 0"), ASKS), None),
+        ("a level that is neither 0 nor 1", GOOD_PROGRAM, also(SIGNAL.replace("level 1", "level 2")), "a level is 0 or 1"),
+        ("levels out of order", GOOD_PROGRAM, also(SIGNAL, SIGNAL.replace("after 4", "after 3")), "after 3 steps is listed below one after 4"),
+        ("a request without a store", GOOD_PROGRAM, also(ASKS), "its last access is no store"),
+        ("a request by a refused store", GOOD_PROGRAM, also(STORE.replace("(deriv", "(refused access-fault) (deriv"), ASKS), "its last access is no store"),
+        ("a reset with a code", GOOD_PROGRAM, also(STORE, ASKS.replace("pass", "reset")), "a reset has no code"),
+        ("a code that is too wide", GOOD_PROGRAM, also(STORE, ASKS.replace("code 7", "code 65536")), "more than 16 bits"),
         ("a document the schema refuses", GOOD_PROGRAM, good.replace("(steps 9)", ""), "refused by probe.sexp")]
     failed = []
     (REPO / "target").mkdir(exist_ok=True)
@@ -228,8 +294,12 @@ def _selftest() -> int:
             if document is not None:
                 (folder / f"p{SUFFIX}").write_text(document)
             try:
-                text = render({**board, "dir": Path(tmp)}, REPO / "profiles/rv64gc-lab-v0/encoding.sexp", lambda path: path.name)
-                said = None if 'name: "p"' in text and "addr: 0x1001_0018" in text and "end: 0x8000_0008" in text else "a wrong table"
+                timers = {"device": "uart0"} if ";; clock" in (document or "") else None
+                text = render({**board, "timers": timers, "dir": Path(tmp)}, REPO / "profiles/rv64gc-lab-v0/encoding.sexp", lambda path: path.name)
+                parts = ['name: "p"', "addr: 0x1001_0018", "end: 0x8000_0008"]
+                parts += ["Signal { after: 4, line: Line::MachineTimer, high: true"] if SIGNAL in (document or "") else ["signals: &[\n        ]"]
+                parts += ["asks: Some(Ask::Pass(7))"] if ASKS in (document or "") else ["asks: None"]
+                said = None if all(part in text for part in parts) else "a wrong table"
             except ProbeError as exc:
                 said = str(exc)
         if (said is None) != (words is None) or (words and words not in said):

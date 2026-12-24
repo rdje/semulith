@@ -21,7 +21,9 @@ pub struct Line {
 impl Line {
     pub(super) fn new(recorded: &[u8]) -> Self {
         let mut part = Tl16c550c::new();
+        // The terminal was ready before the reset ended, so MSR reports no change.
         part.drive(CTS | DSR | DCD);
+        part.master_reset();
         let left = character_ticks(&part);
         Self {
             part,
@@ -147,7 +149,8 @@ mod tests {
     #[test]
     fn a_recording_arrives_one_character_time_apart() {
         let mut line = Line::new(&[1, 2]);
-        assert_eq!(read(&mut line, MSR) & 0xF0, u64::from(CTS | DSR | DCD));
+        // All eight bits: nothing has changed since the reset.
+        assert_eq!(read(&mut line, MSR), u64::from(CTS | DSR | DCD));
         for character in [1, 2] {
             for _ in 0..303 {
                 line.tick();

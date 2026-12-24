@@ -73,6 +73,7 @@ board-probes (netboard-lab-v0)	profiles/netboard-lab-v0/probes/	generated/profil
 platform-export (netboard-lab-v0)	profiles/netboard-lab-v0/board.sexp	generated/profiles/netboard-lab-v0/platform.sexp	PLATFORM-GEN
 platform-processor-facts (netboard-lab-v0)	profiles/rv64gc-lab-v0/profile.sexp	generated/profiles/netboard-lab-v0/platform.sexp	PLATFORM-GEN
 platform-environment-parameters (netboard-lab-v0)	profiles/rv64gc-lab-v0/contract-obligations.sexp	generated/profiles/netboard-lab-v0/platform.sexp	PLATFORM-GEN
+board-probes (virtboard-lab-v0)	profiles/virtboard-lab-v0/probes/	generated/profiles/virtboard-lab-v0/probes.rs	BOARD-GEN
 obligations (virtboard-lab-v0)	generated/profiles/virtboard-lab-v0/requirements.sexp	generated/profiles/virtboard-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 encodings (virtboard-lab-v0)	definitions/riscv/	generated/profiles/virtboard-lab-v0/encoding.sexp	BOARD-GEN
 composed-catalogues (virtboard-lab-v0)	profiles/virtboard-lab-v0/board.sexp	generated/profiles/virtboard-lab-v0/requirements.sexp	BOARD-GEN

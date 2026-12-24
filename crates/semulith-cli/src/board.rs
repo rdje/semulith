@@ -1,4 +1,4 @@
-//! `semulith board` — run a program on one of the boards, or the first board's own firmware probes
+//! `semulith board` — run a program on one of the boards, or a board's own firmware probes
 //! (`P5-BOARD.16`).
 //!
 //! `semulith board run <elf>` places the program in RAM, starts the processor at its entry, and
@@ -11,8 +11,8 @@
 //! what became of the run goes to standard error. Exit codes: 0 the program ended, and did not say
 //! that it failed; 1 otherwise; 2 usage, or a file that cannot be used.
 //!
-//! `semulith board probe` runs each firmware probe and prints what it found. Exit codes: 0 all
-//! passed; 1 otherwise.
+//! `semulith board probe` runs each firmware probe of the board, which `--board` names as well, and
+//! prints what it found. Exit codes: 0 all passed; 1 otherwise; 2 usage.
 use crate::usage;
 use semulith_board::finisher::Ask;
 use semulith_board::netboard::{self, Netboard, Region};
@@ -47,8 +47,11 @@ pub fn command(args: &[String]) -> ExitCode {
             Ok(request) => run(&request, Netboard::new),
             Err(why) => usage(&format!("board run: {why}")),
         },
-        Some((action, [])) if action == "probe" => probes(),
-        Some((action, _)) if action == "probe" => usage("board probe: takes no operand"),
+        Some((action, rest)) if action == "probe" => match rest {
+            [] => probes(NETBOARD),
+            [option] if option.starts_with("--board=") => probes(&option["--board=".len()..]),
+            _ => usage("board probe: takes --board and nothing else"),
+        },
         _ => usage("board: run <elf> | probe"),
     }
 }
@@ -76,7 +79,7 @@ impl Request {
                 request.steps = steps.parse().map_err(|_| "--steps wants an integer")?;
             } else if let Some(name) = arg.strip_prefix("--board=") {
                 if ![NETBOARD, VIRTBOARD].contains(&name) {
-                    return Err(format!("no board {name}: {NETBOARD} or {VIRTBOARD}"));
+                    return Err(no_board(name));
                 }
                 request.board = name.to_owned();
             } else if let Some(text) = arg.strip_prefix("--serial-input=") {
@@ -95,6 +98,10 @@ impl Request {
         request.program = program.ok_or("a program is required, as an ELF file")?;
         Ok(request)
     }
+}
+
+fn no_board(name: &str) -> String {
+    format!("no board {name}: {NETBOARD} or {VIRTBOARD}")
 }
 
 /// The frames a file lists, one a line in hexadecimal, without their check sequence: the wire adds
@@ -546,10 +553,14 @@ fn report(
     ExitCode::from(u8::from(end.is_err()))
 }
 
-fn probes() -> ExitCode {
+fn probes(board: &str) -> ExitCode {
+    let mut subjects = probe::SUBJECTS.iter();
+    let Some(subject) = subjects.find(|subject| subject.board == board) else {
+        return usage(&format!("board probe: {}", no_board(board)));
+    };
     let mut failed = 0;
-    for probe in probe::netboard_lab_v0::PROBES {
-        match probe::run(probe) {
+    for probe in subject.probes {
+        match probe::run(subject, probe) {
             Ok(()) => println!(
                 "{}: passed, {} device accesses",
                 probe.name,

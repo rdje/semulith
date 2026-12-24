@@ -10,7 +10,17 @@
 ;; the board must refuse; a refused load has no value. `region` is a region of board.sexp, and `offset`
 ;; is from its base; "none" is an address that belongs to no region, and `offset` is then that address.
 ;; A misaligned access is not listed: the processor traps before it asks the board.
+;; `step` is how many steps have passed when the access is made, counted from the program's text. On a
+;; board with a clock each access states it, because a processor that is late sees other answers, and
+;; the devices are not to blame for them.
 ;; An access to RAM is not listed: RAM returns what was stored, and the judge follows the stores itself.
+;;
+;; `signal` is an interrupt level that the board hands the processor: `line` is `level` (1 or 0) from the
+;; moment when `after` steps have passed. A line is low until its first signal. One step is one
+;; instruction, one interrupt taken, or one step waited. A board that drives no line lists none.
+;;
+;; `asks` is what the last access asks of the machine, on a board with a device for that: to end the run
+;; as passed or failed, with a code, or to reset. The program executes nothing after it.
 ;;
 ;; `steps` bounds the run: the program must reach its one jump to itself within that many. `arrives` and
 ;; `sent` are whole Ethernet frames in hexadecimal, check sequence included.
@@ -23,6 +33,8 @@
   (field (name serial_input) (type string) (optional yes))
   (field (name arrives) (type string) (repeat yes) (optional yes))
   (field (name access) (type form) (head access) (repeat yes) (min 1))
+  (field (name signal) (type form) (head signal) (repeat yes) (optional yes))
+  (field (name asks) (type form) (head asks) (optional yes))
   (field (name register) (type form) (head register) (repeat yes) (min 1))
   (field (name console) (type string) (optional yes))
   (field (name sent) (type string) (repeat yes) (optional yes)))
@@ -31,9 +43,23 @@
   (field (name region) (type string) (min-length 1))
   (field (name kind) (type symbol) (values load) (values store) (values atomic-load))
   (field (name offset) (type string) (min-length 1))
+  (field (name step) (type integer) (optional yes))
   (field (name width) (type symbol) (values B) (values H) (values W) (values D) (optional yes))
   (field (name value) (type string) (repeat yes) (optional yes))
   (field (name refused) (type symbol) (values access-fault) (optional yes))
+  (field (name derivation) (type string) (min-length 1))
+  (field (name source) (type string) (min-length 1)))
+
+(construct (name signal)
+  (field (name line) (type symbol) (values machine-software) (values machine-timer))
+  (field (name level) (type integer))
+  (field (name after) (type integer))
+  (field (name derivation) (type string) (min-length 1))
+  (field (name source) (type string) (min-length 1)))
+
+(construct (name asks)
+  (field (name status) (type symbol) (values pass) (values fail) (values reset))
+  (field (name code) (type integer) (optional yes))
   (field (name derivation) (type string) (min-length 1))
   (field (name source) (type string) (min-length 1)))
 

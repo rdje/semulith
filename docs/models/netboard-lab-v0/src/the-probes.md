@@ -28,8 +28,8 @@ appears:
 | what RAM returns | composition | `netboard-lab-v0` |
 | only the registers or the end of the program | CPU | `rv64gc-lab-v0` |
 
-"The device alone" is the step that separates a device from its board. The accesses made so far are repeated on a new device
-with no board around it. For what left on a wire, the same repetition decides.
+"The device alone" is the step that separates a device from its board. Beside the board, the judge runs a second device of each kind
+with no board around it, and gives it the same accesses. For what left on a wire, that device decides too.
 
 A finding says what was seen, what should have been, and where that is written:
 

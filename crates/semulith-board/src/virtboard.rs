@@ -96,7 +96,7 @@ impl Virtboard {
         steps: u64,
         seen: &mut dyn HartObserver,
     ) -> Stop {
-        self.drive(hart);
+        hart.drive(self.inputs());
         for _ in 0..steps {
             // A run that has ended stays ended.
             if let Some(ask) = self.test0.asked() {
@@ -105,21 +105,26 @@ impl Virtboard {
             if let Err(error) = bus::step(self, hart, seen) {
                 return Stop::Failed(error);
             }
-            self.clint0.tick(1);
-            self.uart0.tick();
-            self.drive(hart);
+            self.tick();
+            hart.drive(self.inputs());
         }
         self.test0.asked().map_or(Stop::Steps, Stop::Asked)
     }
 
-    /// Hand the hart what the timer block shows: its two levels, and the machine's time.
-    fn drive(&self, hart: &mut ArchitecturalState) {
-        hart.drive(Inputs {
+    /// One step of the hart has passed, which is one tick of the machine's clock.
+    pub(crate) fn tick(&mut self) {
+        self.clint0.tick(1);
+        self.uart0.tick();
+    }
+
+    /// What the hart is handed before its next step: the timer block's two levels, and the time.
+    pub(crate) fn inputs(&self) -> Inputs {
+        Inputs {
             machine_software: self.clint0.software_pending(0),
             machine_timer: self.clint0.timer_pending(0),
             time: Some(self.clint0.mtime()),
             ..Inputs::default()
-        });
+        }
     }
 
     /// The serial line, for what it noted and what it has sent so far.
