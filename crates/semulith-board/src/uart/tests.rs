@@ -270,10 +270,45 @@ fn read_only_registers_ignore_writes() {
     let mut uart = Uart::new(b"k");
     write(&mut uart, RXCTRL, 1);
     read(&mut uart, IP);
-    let before = uart.clone();
-    write(&mut uart, RXDATA, u32::MAX);
-    write(&mut uart, IP, u32::MAX);
-    assert_eq!(uart, before);
+    let mut expected = uart.clone();
+    write(&mut uart, RXDATA, EMPTY | 0xFF);
+    write(&mut uart, IP, TXWM | RXWM);
+    assert_eq!(uart, expected);
+    assert_eq!(uart.left_over(), (0, 1));
+    assert_eq!(Uart::new(b"abc").left_over(), (0, 3), "still on the wire");
+    // A bit no table defines is noted here as in any other register.
+    for (register, bit) in [(RXDATA, 8), (RXDATA, 30), (IP, 2), (IP, 31)] {
+        write(&mut uart, register, 1 << bit);
+        expected.notes.undefined_bits += 1;
+        assert_eq!(uart, expected, "bit {bit} at {register:#x}");
+    }
+}
+
+/// §13.9: the receiver samples a bit 16 times, so it needs a divide ratio of 16 or more.
+#[test]
+fn a_divisor_too_small_for_the_receiver_is_noted() {
+    let mut uart = Uart::new(b"k");
+    for (register, value, noted) in [
+        (DIV, 0, 0),
+        (TXCTRL, 1, 0),
+        (RXCTRL, 1, 1),
+        (IE, 2, 1),
+        (DIV, 14, 2),
+        (DIV, 15, 2),
+        (RXCTRL, 1, 2),
+        (DIV, 3, 3),
+        (RXCTRL, 0, 3),
+    ] {
+        write(&mut uart, register, value);
+        assert_eq!(uart.notes().broken_rules, noted, "{register:#x}: {value}");
+    }
+    write(&mut uart, RXCTRL, 1);
+    read(&mut uart, IP);
+    assert_eq!(
+        read(&mut uart, RXDATA),
+        u32::from(b'k'),
+        "and nothing else happens"
+    );
 }
 
 #[test]

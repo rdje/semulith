@@ -13,8 +13,9 @@ unconnected *and declared so*; drivers poll. The NIC's MMIO-readable counters (F
 GPT_CNT) are frozen by the composition (`D-BOARD-NIC-TIME-FROZEN`), never wired to wall-clock and
 not to the hart's clock either: a declared limit of the board.
 
-A guest also has no way to report that it finished: a run ends at its step budget. The board
-with a CLINT and a test device is `P5-BOARD.15`.
+A guest also has no way to report that it finished: a run ends when nothing more can happen on the
+board, when no handler runs, or at its step budget. Nor does a run on the board give a trace or a
+snapshot: the runner has both for the processor alone. The board with a CLINT and a test device is `P5-BOARD.15`.
 
 ## The pending verdicts, with their owners
 
@@ -24,11 +25,11 @@ with a CLINT and a test device is `P5-BOARD.15`.
   board is now a *checked* platform on an accepted processor.
 - ~~**The strap values**~~ **landed** with the verdict: D32 tied high (32-bit native
   mode), SPEED_SEL at its internal pull-up (`D-BOARD-NIC-STRAPS`).
-- ~~**The firmware probes**~~ **landed** (`P5-BOARD.5`, 2026-12-24): three small programs find the
+- ~~**The firmware probes**~~ **landed** (`P5-BOARD.5`, 2026-12-24): four small programs find the
   devices and use them, and a failure has a class and an owner — never an unattributed
   "emulator bug" ([The firmware probes](the-probes.md)).
-- **The capability manifest** — `P5-BOARD.6`: the derived, never handwritten export for
-  archogen's compatibility checker.
+- ~~**The capability manifest**~~ **landed** (`P5-BOARD.6`): the derived, never handwritten export
+  for archogen's compatibility checker.
 
 ## What the board never owed
 

@@ -174,12 +174,12 @@ tested against the access policy, and since the same day so is the NIC's.
 ## What this verdict does not claim
 
 - Not a boot claim, and no Linux anything (`P6-LINUX`).
-- Not that the NIC runs in every mode: its model has the 32-bit bus alone, the one the
-  straps select.
+- Not that a program can put the NIC in every mode: the straps select its 32-bit bus, so the
+  16-bit one is tested on the model alone.
 - Not that the board is accepted with its processor: it stays EXPERIMENTAL until gate `BOARD`
   passes.
-- Not that a guest can say it finished: every trap goes to the guest's own handler and a run
-  ends at its step budget. A test device for that is `P5-BOARD.15`'s.
+- Not that a guest can say it finished: every trap goes to the guest's own handler. A run
+  ends when nothing more can happen, when no handler runs, or at its step budget. A test device for that is `P5-BOARD.15`'s.
 - Not that the laboratory's evidence transfers blindly: the laboratory validated the CPU
   on main memory alone; this verdict is the *board's* demonstration
   that the same assumptions hold here, by named board and device guarantees.

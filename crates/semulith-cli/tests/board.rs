@@ -15,26 +15,37 @@ fn scratch(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("board-{name}"))
 }
 
-/// `payload` at `entry` as an ELF the loader reads: a header, one segment, and an empty section
-/// table.
+/// `payload` at `entry` as an ELF the loader reads.
 fn elf(name: &str, entry: u64, payload: &[u8]) -> PathBuf {
-    let text = 64 + 56;
-    let sections = text + payload.len() as u64;
+    elf_of(name, entry, &[(entry, payload)])
+}
+
+/// An ELF of several segments, each at its address: a header, the segments' own headers, their
+/// bytes, and an empty section table.
+fn elf_of(name: &str, entry: u64, segments: &[(u64, &[u8])]) -> PathBuf {
+    let mut text = 64 + 56 * segments.len() as u64;
+    let total: usize = segments.iter().map(|(_, payload)| payload.len()).sum();
+    let sections = text + total as u64;
     let mut out = vec![0x7f, b'E', b'L', b'F', 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     out.extend([2, 0, 243, 0, 1, 0, 0, 0]);
     for word in [entry, 64, sections] {
         out.extend(word.to_le_bytes());
     }
     out.extend([0; 4]);
-    for half in [64_u16, 56, 1, 64, 2, 1] {
+    for half in [64, 56, segments.len() as u16, 64, 2, 1] {
         out.extend(half.to_le_bytes());
     }
-    out.extend([1, 0, 0, 0, 7, 0, 0, 0]);
-    let size = payload.len() as u64;
-    for word in [text, entry, entry, size, size, 4096] {
-        out.extend(word.to_le_bytes());
+    for (address, payload) in segments {
+        out.extend([1, 0, 0, 0, 7, 0, 0, 0]);
+        let size = payload.len() as u64;
+        for word in [text, *address, *address, size, size, 4096] {
+            out.extend(word.to_le_bytes());
+        }
+        text += size;
     }
-    out.extend(payload);
+    for (_, payload) in segments {
+        out.extend(*payload);
+    }
     out.extend([0; 128]);
     let path = scratch(name);
     std::fs::write(&path, out).unwrap();
@@ -140,22 +151,291 @@ fn a_program_that_waits_has_ended_when_no_interrupt_can_come() {
     const MIE_ALL: [u32; 2] = [0x0ff0_0293, 0x3042_9073]; // li x5, 255; csrw mie, x5
     const MSTATUS_MIE: u32 = 0x3004_6073; // csrsi mstatus, 8
     const LOOP: u32 = 0x0000_006f;
+    const DELEGATED: u32 = 0x3032_9073; // csrw mideleg, x5
     let [li, csrw] = MIE_ALL;
-    for (name, code, ends) in [
-        ("wait.elf", &[WFI][..], true),
-        ("wait-enabled.elf", &[li, csrw, WFI], false),
-        ("loop.elf", &[LOOP], true),
-        ("loop-masked.elf", &[li, csrw, LOOP], true),
-        ("loop-enabled.elf", &[li, csrw, MSTATUS_MIE, LOOP], false),
+    let timer = |rest: &[u32]| [&TIMER_AT_200[..], &[csrw], rest].concat();
+    let ended = (0, "ended after");
+    let running = (1, "still running after 50 steps");
+    for (name, code, steps, expected) in [
+        ("wait.elf", vec![WFI], "50", ended),
+        // No source outside the processor exists, and its own timer is off.
+        ("wait-enabled.elf", vec![li, csrw, WFI], "50", ended),
+        ("loop.elf", vec![LOOP], "50", ended),
+        (
+            "loop-enabled.elf",
+            vec![li, csrw, MSTATUS_MIE, LOOP],
+            "50",
+            ended,
+        ),
+        // With the timer on, a wait ends when it expires, taken or not.
+        ("wait-timer.elf", timer(&[WFI, LOOP]), "50", running),
+        (
+            "wait-timer-over.elf",
+            timer(&[WFI, LOOP]),
+            "300",
+            (0, "ended after 20"),
+        ),
+        ("loop-timer-masked.elf", timer(&[LOOP]), "50", ended),
+        ("loop-timer.elf", timer(&[MSTATUS_MIE, LOOP]), "50", running),
+        // An interrupt handed to supervisor mode is never taken in machine mode.
+        (
+            "loop-delegated.elf",
+            timer(&[DELEGATED, MSTATUS_MIE, LOOP]),
+            "50",
+            ended,
+        ),
+        (
+            "wait-delegated.elf",
+            timer(&[DELEGATED, WFI, LOOP]),
+            "50",
+            running,
+        ),
     ] {
-        let (code, said) = outcome(name, code, "50");
-        let expected = if ends {
-            (0, "ended after")
-        } else {
-            (1, "still running after 50 steps")
-        };
+        let (code, said) = outcome(name, &code, steps);
         assert_eq!(code, expected.0, "{name}: {said}");
         assert!(said.contains(expected.1), "{name}: {said}");
+    }
+    // The timer's interrupt is taken, and no handler was set.
+    let code = timer(&[MSTATUS_MIE, LOOP]);
+    let (code, said) = outcome("loop-timer-taken.elf", &code, "300");
+    assert_eq!(code, 1, "{said}");
+    assert!(
+        said.contains(": instruction access fault at 0x0, "),
+        "{said}"
+    );
+}
+
+/// The processor's timer on, due when its clock reads 200, and `x5` left at the bit of its
+/// interrupt.
+const TIMER_AT_200: [u32; 6] = [
+    0x0c80_0313, // addi x6, x0, 200
+    0x14d3_1073, // csrw stimecmp, x6
+    0x0010_0293, // addi x5, x0, 1
+    0x03f2_9293, // slli x5, x5, 63: STCE
+    0x30a2_9073, // csrw menvcfg, x5
+    0x0200_0293, // addi x5, x0, 32: STIE
+];
+
+/// A jump through the register it writes comes back to itself once, and not twice.
+#[test]
+fn a_jump_that_moves_on_is_no_end() {
+    let code = [
+        0x0000_0097, // auipc x1, 0
+        0x0080_8093, // addi x1, x1, 8: the next instruction
+        0x0000_80e7, // jalr x1, x1, 0
+        0x04d0_0513, // addi x10, x0, 77
+        0x0000_006f, // jal x0, 0
+    ];
+    let (code, said) = outcome("moves-on.elf", &code, "100");
+    assert_eq!(code, 0, "{said}");
+    assert!(
+        said.contains("ended after 6 steps") && said.contains("x10 = 0x4d"),
+        "{said}"
+    );
+    // The second look costs the program nothing: both of its counters read four steps.
+    for counter in [0xb000_2573, 0xb020_2573] {
+        let code = [0x0000_0097, 0x0080_8093, 0x0000_80e7, counter, 0x0000_006f];
+        let (code, said) = outcome("counted.elf", &code, "100");
+        assert_eq!(code, 0, "{said}");
+        assert!(said.contains("x10 = 0x4"), "{said}");
+    }
+    // With an offset of -4 it does come back, every time.
+    let code = [0x0000_0097, 0x00c0_8093, 0xffc0_80e7, 0x0000_0013];
+    let (code, said) = outcome("comes-back.elf", &code, "100");
+    assert_eq!(code, 0, "{said}");
+    assert!(said.contains("pc = 0x80000008"), "{said}");
+}
+
+/// The handler is a load that a page table refuses to the mode in `mstatus.MPP`. Its first trap
+/// puts machine mode there, and the second attempt succeeds.
+#[test]
+fn a_handler_that_works_the_second_time_is_no_crash() {
+    let code = [
+        0x0000_0297, // auipc x5, 0
+        0x02c2_8293, // addi x5, x5, 44: the lw below
+        0x3052_9073, // csrw mtvec, x5
+        0x0080_0313, // addi x6, x0, 8
+        0x03c3_1313, // slli x6, x6, 60: Sv39
+        0x0008_03b7, // lui x7, 0x80
+        0x0013_8393, // addi x7, x7, 1: the page at 0x80001000, which is empty
+        0x0073_6333, // or x6, x6, x7
+        0x1803_1073, // csrw satp, x6
+        0x0002_03b7, // lui x7, 0x20
+        0x3003_a073, // csrs mstatus, x7: MPRV
+        0x0002_a403, // lw x8, 0(x5)
+        0x0010_0513, // addi x10, x0, 1
+        0x0000_006f, // jal x0, 0
+    ];
+    let (code, said) = outcome("second-time.elf", &code, "100");
+    assert_eq!(code, 0, "{said}");
+    assert!(
+        said.contains("ended after 15 steps") && said.contains("x10 = 0x1"),
+        "{said}"
+    );
+}
+
+/// Both modes have the same handler, whose first instruction is for machine mode alone: it traps
+/// in supervisor mode, and that trap leads to machine mode, where it works.
+#[test]
+fn a_handler_that_two_modes_share_is_no_crash() {
+    let code = [
+        0x0000_0297, // auipc x5, 0
+        0x0382_8293, // addi x5, x5, 56: the csrr below
+        0x3052_9073, // csrw mtvec, x5
+        0x1052_9073, // csrw stvec, x5
+        0x2000_0313, // addi x6, x0, 512
+        0x3023_1073, // csrw medeleg, x6: a call from supervisor mode stays there
+        0x0010_0313, // addi x6, x0, 1
+        0x00b3_1313, // slli x6, x6, 11
+        0x3003_2073, // csrs mstatus, x6: MPP is supervisor mode
+        0x0000_0317, // auipc x6, 0
+        0x0103_0313, // addi x6, x6, 16: the ecall below
+        0x3413_1073, // csrw mepc, x6
+        0x3020_0073, // mret
+        0x0000_0073, // ecall
+        0x3400_2373, // csrr x6, mscratch
+        0x0010_0513, // addi x10, x0, 1
+        0x0000_006f, // jal x0, 0
+    ];
+    let (code, said) = outcome("shared-handler.elf", &code, "100");
+    assert_eq!(code, 0, "{said}");
+    assert!(
+        said.contains("ended after 18 steps") && said.contains("x10 = 0x1"),
+        "{said}"
+    );
+}
+
+/// Supervisor mode has no handler, but the timer belongs to machine mode, which has one.
+#[test]
+fn a_crash_that_the_timer_ends_is_none() {
+    let mut code = vec![
+        0x0000_0297, // auipc x5, 0
+        0x0442_8293, // addi x5, x5, 68: the handler below
+        0x3052_9073, // csrw mtvec, x5
+    ];
+    code.extend(TIMER_AT_200);
+    code.extend([
+        0x3042_9073, // csrw mie, x5
+        0xfff0_0293, // addi x5, x0, -1
+        0x3022_9073, // csrw medeleg, x5
+        0x0010_0293, // addi x5, x0, 1
+        0x00b2_9293, // slli x5, x5, 11: MPP is supervisor mode
+        0x3002_a073, // csrs mstatus, x5
+        0x3410_1073, // csrw mepc, x0
+        0x3020_0073, // mret
+        0x0010_0513, // the handler: addi x10, x0, 1
+        0x0000_006f, // jal x0, 0
+    ]);
+    let (exit, said) = outcome("rescued.elf", &code, "400");
+    assert_eq!(exit, 0, "{said}");
+    assert!(said.contains("x10 = 0x1"), "{said}");
+    // Without the timer's enable it is a crash like any other.
+    code[9] = 0x0000_0013;
+    let (exit, said) = outcome("not-rescued.elf", &code, "400");
+    assert_eq!(exit, 1, "{said}");
+    assert!(
+        said.contains(": instruction access fault at 0x0, "),
+        "{said}"
+    );
+}
+
+/// The trap a crash report names is the one that began it, not one that was handled long before.
+#[test]
+fn a_crash_names_its_own_trap() {
+    let code = [
+        0x0000_0297, // auipc x5, 0
+        0x01c2_8293, // addi x5, x5, 28: the handler below
+        0x3052_9073, // csrw mtvec, x5
+        0x0000_0073, // ecall
+        0x3050_1073, // csrw mtvec, x0
+        0x0000_0067, // jalr x0, x0, 0: to address zero
+        0x0000_0013,
+        0x3410_2373, // the handler: csrr x6, mepc
+        0x0043_0313, // addi x6, x6, 4
+        0x3413_1073, // csrw mepc, x6
+        0x3020_0073, // mret
+    ];
+    let (code, said) = outcome("own-trap.elf", &code, "100");
+    assert_eq!(code, 1, "{said}");
+    assert!(
+        said.contains(": instruction access fault at 0x0, "),
+        "{said}"
+    );
+}
+
+#[test]
+fn an_empty_part_of_a_file_lies_nowhere() {
+    let jump: &[u8] = &[0x6f, 0, 0, 0];
+    let program = elf_of(
+        "empty-part.elf",
+        0x8000_0000,
+        &[(0x8000_0000, jump), (0, &[])],
+    );
+    let (code, _, err) = semulith(&["board", "run", program.to_str().unwrap(), ENOUGH]);
+    assert_eq!(code, 0, "{err}");
+    // Two parts may touch, in either order.
+    let mut parts = [(0x8000_0000, jump), (0x8000_0004, jump)];
+    for name in ["touching.elf", "touching-back.elf"] {
+        let program = elf_of(name, 0x8000_0000, &parts);
+        let (code, _, err) = semulith(&["board", "run", program.to_str().unwrap(), ENOUGH]);
+        assert_eq!(code, 0, "{err}");
+        parts.reverse();
+    }
+}
+
+/// A reader that has left is reported, and is never a panic.
+#[test]
+fn a_closed_standard_output_is_said() {
+    let serial = elf("closed.elf", 0x8000_0000, probe("serial").image);
+    let serial = serial.to_str().unwrap();
+    for args in [
+        &["board", "probe"][..],
+        &["board", "run", serial, ENOUGH, "--serial-input", "hi"],
+        &["demo", "--guest", "smoke-arith"],
+    ] {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let out = Command::new(env!("CARGO_BIN_EXE_semulith"))
+            .args(args)
+            .stdout(writer)
+            .output()
+            .unwrap();
+        let err = String::from_utf8(out.stderr).unwrap();
+        assert_eq!(out.status.code(), Some(2), "{args:?}: {err}");
+        assert!(err.contains("standard output: "), "{args:?}: {err}");
+    }
+}
+
+#[test]
+fn an_argument_that_is_no_text_is_refused() {
+    use std::os::unix::ffi::OsStrExt;
+    let out = Command::new(env!("CARGO_BIN_EXE_semulith"))
+        .args(["board", "run", "x.elf", "--serial-input"])
+        .arg(std::ffi::OsStr::from_bytes(&[0xff]))
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr).into_owned();
+    assert_eq!(out.status.code(), Some(2), "{err}");
+    assert!(err.starts_with("not UTF-8 text: "), "{err}");
+}
+
+#[test]
+fn characters_left_over_are_said() {
+    let code = [
+        0x1001_02b7, // lui x5, 0x10010
+        0x0410_0313, // addi x6, x0, 65
+        0x0062_a023, // sw x6, 0(x5): txdata, with the transmitter off
+        0x0000_006f, // jal x0, 0
+    ];
+    let program = words("left-over.elf", &code);
+    let program = program.to_str().unwrap();
+    let (code, out, err) = semulith(&["board", "run", program, ENOUGH, "--serial-input", "abc"]);
+    assert_eq!((code, out.as_str()), (0, ""), "{err}");
+    for line in [
+        "\ncharacters never sent, with the transmitter off: 1\n",
+        "\ncharacters of the serial input never read: 3\n",
+    ] {
+        assert!(err.contains(line), "{line}: {err}");
     }
 }
 
@@ -255,6 +535,13 @@ fn what_cannot_be_run_is_refused() {
     bytes[104..112].copy_from_slice(&(4_u64 << 30).to_le_bytes());
     std::fs::write(&vast, bytes).unwrap();
     let vast = vast.to_str().unwrap();
+    let jump: &[u8] = &[0x6f, 0, 0, 0];
+    let twice = [(0x8000_0000, &[0; 12][..]), (0x8000_0008, jump)];
+    let overlap = elf_of("overlap.elf", 0x8000_0000, &twice);
+    let overlap = overlap.to_str().unwrap();
+    // Linked for one address and loaded at another.
+    let nowhere = elf_of("nowhere.elf", 0x8000_0004, &[(0x8000_0000, jump)]);
+    let nowhere = nowhere.to_str().unwrap();
     let serial = elf("refused.elf", 0x8000_0000, probe("serial").image);
     let serial = serial.to_str().unwrap();
     for (args, why) in [
@@ -271,6 +558,14 @@ fn what_cannot_be_run_is_refused() {
         (
             &["board", "run", vast],
             "4294967296 bytes at 0x80000000 lie outside RAM",
+        ),
+        (
+            &["board", "run", overlap],
+            "two of its parts overlap at 0x80000008",
+        ),
+        (
+            &["board", "run", nowhere],
+            "it starts at 0x80000004, where it loads nothing",
         ),
         (
             &["board", "run", serial, "--frames", outside],

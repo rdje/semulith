@@ -143,12 +143,12 @@
 ;; block to declare cold only.
 (construct (name test-control)
   (field (name console-capture) (type symbol) (values host-console))
-  (field (name completion) (type symbol) (values typed-outcome-stop) (values step-budget-only))
+  (field (name completion) (type symbol) (values typed-outcome-stop) (values step-budget-only) (values idle-or-step-budget))
   (field (name reset) (type symbol) (values cold-reload))
   (field (name input-injection) (type symbol) (values recorded-backends))
   (field (name execution-budget) (type symbol) (values step-budget))
-  (field (name trace-selection) (type symbol) (values step-and-store))
-  (field (name snapshots) (type symbol) (values snapshot-resume)))
+  (field (name trace-selection) (type symbol) (values step-and-store) (values absent))
+  (field (name snapshots) (type symbol) (values snapshot-resume) (values absent)))
 
 ;; The decision idiom of schema/profile.sexp, unchanged: every element of the spec that
 ;; was a choice carries its authority and its source. `answers` (`P5-BOARD.4`) binds a

@@ -5,7 +5,7 @@
 //! runs until the program ends, crashes, or has spent its step budget. The board has no way to
 //! switch off, so a program ends when nothing more can happen: it jumps to itself, or waits, and
 //! no interrupt can come. It has crashed when a trap leads to a handler whose first instruction
-//! traps to itself, as when no handler was ever set. The program's console text goes to standard
+//! traps to itself for ever, as when no handler was ever set. The program's console text goes to standard
 //! output and nothing else does, so it can be redirected; what became of the run goes to standard
 //! error. Exit codes: 0 the program ended; 1 it did not; 2 usage, or a file that cannot be used.
 //!
@@ -15,8 +15,9 @@ use crate::usage;
 use semulith_board::netboard::{map, Netboard, Stop};
 use semulith_board::{lan9118, probe};
 use semulith_core::exec_rv64gc::HartEvent;
-use semulith_core::privilege::{csr_state, PrivilegeMode, PrivilegedHart};
-use semulith_core::state_rv64gc::ArchitecturalState;
+use semulith_core::interrupts;
+use semulith_core::privilege::PrivilegedHart;
+use semulith_core::state_rv64gc::{ArchitecturalState, CSR_MCYCLE, CSR_MINSTRET, CSR_STIMECMP};
 use semulith_verify::elf;
 use semulith_verify::events::summary::cause_name;
 use std::io::Write;
@@ -90,7 +91,10 @@ fn frames(text: &str) -> Result<Vec<Vec<u8>>, String> {
             .as_bytes()
             .chunks(2)
             .map(|pair| match pair {
-                [_, _] => u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok(),
+                // `from_str_radix` alone would take a sign for a digit.
+                [high, low] if high.is_ascii_hexdigit() && low.is_ascii_hexdigit() => {
+                    u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok()
+                }
                 _ => None,
             })
             .collect();
@@ -122,12 +126,41 @@ impl std::fmt::Display for Trap {
     }
 }
 
-/// Whether an interrupt may still move a processor that stays where it is. A waiting one wakes
-/// for any enabled interrupt, whether or not it would be taken.
+/// Whether time alone can still bring `hart` an interrupt. Only its own timer can turn up without
+/// an instruction (`OB-GC-ENV-INTERRUPT-SOURCES-V2`), so the processor's own rules are asked as if
+/// the timer had expired. A waiting processor wakes for any enabled interrupt, whether or not it
+/// would be taken.
 fn may_be_interrupted(hart: &mut ArchitecturalState) -> bool {
-    const MIE: u64 = 1 << 3;
-    let masked = hart.mode() == PrivilegeMode::M && csr_state(hart, "mstatus") & MIE == 0;
-    csr_state(hart, "mie") != 0 && (hart.hart_state().is_waiting() || !masked)
+    let due = hart.csr_raw(CSR_STIMECMP);
+    hart.csr_write_raw(CSR_STIMECMP, 0);
+    let may = if hart.hart_state().is_waiting() {
+        interrupts::wake_pending(hart)
+    } else {
+        interrupts::pending(hart).is_some()
+    };
+    hart.csr_write_raw(CSR_STIMECMP, due);
+    may
+}
+
+/// Whether `hart`, which has just stayed where it was, stays there for ever. A jump to itself may
+/// have written the register it jumps through, so it is tried once more. The second jump writes
+/// the same value again, so the pc and the two counters are all there is to put back, and a jump
+/// reaches no device.
+fn stays_for_ever(board: &mut Netboard, hart: &mut ArchitecturalState) -> bool {
+    if may_be_interrupted(hart) {
+        return false;
+    }
+    if hart.hart_state().is_waiting() {
+        return true;
+    }
+    let pc = hart.pc();
+    let counters = [CSR_MCYCLE, CSR_MINSTRET].map(|counter| (counter, hart.csr_raw(counter)));
+    let stayed = matches!(board.run(hart, 1), Stop::Steps) && hart.pc() == pc;
+    hart.set_pc(pc);
+    for (counter, value) in counters {
+        hart.csr_write_raw(counter, value);
+    }
+    stayed
 }
 
 /// Run `hart` until its program ends, crashes, or has taken `budget` steps: how it ended, or why
@@ -139,6 +172,8 @@ fn until_it_ends(
 ) -> Result<String, String> {
     let mut events = Vec::new();
     let mut last: Option<Trap> = None;
+    // The first of the traps that the latest steps took without a break.
+    let mut chain: Option<Trap> = None;
     for step in 1..=budget {
         let from_pc = hart.pc();
         match board.run_observed(hart, 1, &mut events) {
@@ -146,6 +181,7 @@ fn until_it_ends(
             Stop::Failed(error) => return Err(format!("the model failed: {error:?}")),
         }
         let quiet = events.is_empty();
+        let before = chain.take();
         for event in events.drain(..) {
             let HartEvent::Trap {
                 cause,
@@ -163,20 +199,58 @@ fn until_it_ends(
                 value: tval,
                 at: epc,
             };
-            if epc == handler && from == to {
-                let first = last.unwrap_or(trap);
+            last = Some(trap);
+            let first = before.unwrap_or(trap);
+            // A second trap in a row is at the first instruction of a handler. When it stays in
+            // its mode it leads there again and changes nothing that matters, so the next will be
+            // the same. After a first one that instruction may yet succeed: a trap changes the
+            // mode that `mstatus.MPRV` selects.
+            if before.is_some() && from == to && !may_be_interrupted(hart) {
                 return Err(format!(
                     "crashed after {step} steps: {first}, and no handler runs at {handler:#x}"
                 ));
             }
-            last = Some(trap);
+            chain = Some(first);
         }
-        if quiet && hart.pc() == from_pc && !may_be_interrupted(hart) {
+        if quiet && hart.pc() == from_pc && stays_for_ever(board, hart) {
             return Ok(format!("ended after {step} steps"));
         }
     }
     let trap = last.map_or_else(String::new, |trap| format!("; its last trap: {trap}"));
     Err(format!("still running after {budget} steps{trap}"))
+}
+
+/// Place what `image` loads in the board's RAM.
+fn load(board: &mut Netboard, image: &elf::Image, bytes: &[u8]) -> Result<(), String> {
+    let mut placed: Vec<std::ops::Range<u64>> = Vec::new();
+    // An empty segment has no bytes to lie anywhere.
+    for segment in image.segments.iter().filter(|segment| segment.memsz > 0) {
+        let part = &bytes[segment.offset..segment.offset + segment.filesz];
+        // RAM reads zero where the file has nothing, so only the end of the segment matters.
+        let fits = map::RAM0.offset(segment.paddr, segment.memsz).is_some();
+        if !fits || board.load_image(segment.paddr, part).is_err() {
+            return Err(format!(
+                "{} bytes at {:#x} lie outside RAM, {:#x} to {:#x}",
+                segment.memsz,
+                segment.paddr,
+                map::RAM0.base,
+                map::RAM0.base + map::RAM0.size
+            ));
+        }
+        let range = segment.paddr..segment.paddr + segment.memsz;
+        if placed
+            .iter()
+            .any(|p| p.start < range.end && range.start < p.end)
+        {
+            return Err(format!("two of its parts overlap at {:#x}", range.start));
+        }
+        placed.push(range);
+    }
+    if !placed.iter().any(|part| part.contains(&image.entry)) {
+        let entry = image.entry;
+        return Err(format!("it starts at {entry:#x}, where it loads nothing"));
+    }
+    Ok(())
 }
 
 fn run(request: &Request) -> ExitCode {
@@ -203,20 +277,8 @@ fn run(request: &Request) -> ExitCode {
         Err(why) => return refused(&request.program, &why),
     };
     let mut board = Netboard::new(request.serial_input.as_bytes(), &recorded);
-    for segment in &image.segments {
-        let part = &bytes[segment.offset..segment.offset + segment.filesz];
-        // RAM reads zero where the file has nothing, so only the end of the segment matters.
-        let fits = map::RAM0.offset(segment.paddr, segment.memsz).is_some();
-        if !fits || board.load_image(segment.paddr, part).is_err() {
-            let why = format!(
-                "{} bytes at {:#x} lie outside RAM, {:#x} to {:#x}",
-                segment.memsz,
-                segment.paddr,
-                map::RAM0.base,
-                map::RAM0.base + map::RAM0.size
-            );
-            return refused(&request.program, &why);
-        }
+    if let Err(why) = load(&mut board, &image, &bytes) {
+        return refused(&request.program, &why);
     }
     let mut hart = ArchitecturalState::zeroed_at(image.entry);
     let end = until_it_ends(&mut board, &mut hart, request.steps);
@@ -253,6 +315,13 @@ fn report(
             "recorded frames that never arrived: {}",
             board.eth0().unread_frames()
         );
+    }
+    let (unsent, unread) = board.uart0().left_over();
+    if unsent > 0 {
+        eprintln!("characters never sent, with the transmitter off: {unsent}");
+    }
+    if unread > 0 {
+        eprintln!("characters of the serial input never read: {unread}");
     }
     let (serial, network) = (board.uart0().notes(), board.eth0().notes());
     if serial != Default::default() {
@@ -304,6 +373,7 @@ mod tests {
             ("0011", "line 1: shorter"),
             ("\n001", "line 2: not pairs"),
             ("zz", "line 1: not pairs"),
+            ("+1+2+3+4+5+6 020000000002 88b5", "line 1: not pairs"),
         ] {
             let said = frames(text).unwrap_err();
             assert!(said.starts_with(why), "{said}");

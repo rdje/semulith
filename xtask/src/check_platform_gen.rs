@@ -230,7 +230,7 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
             ),
             (
                 "(completion typed-outcome-stop)",
-                "(completion step-budget-only)",
+                "(completion idle-or-step-budget)",
             ),
         ],
     );
@@ -259,7 +259,7 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
         "(timing-fidelity functional-only) (presence offered)",
         "(asynchronous-interrupts hart-internal) (interrupt-controller none)",
         "(register-state cold-reset-state)",
-        "(completion step-budget-only)",
+        "(completion idle-or-step-budget)",
         "is an access fault with no side effect",
         "a guest cannot report that it finished",
         "ECALL and EBREAK trap to the guest's own handler",
@@ -370,7 +370,7 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
     let (rc, out) = changed(
         "stop",
         "board.sexp",
-        "(completion step-budget-only)",
+        "(completion idle-or-step-budget)",
         "(completion typed-outcome-stop)",
     );
     tally.arm(

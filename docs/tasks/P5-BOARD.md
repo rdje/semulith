@@ -360,7 +360,7 @@ incompatible CPU/environment assumption remains**.
   Acceptance: the report reads `passed` with the decision and `incomplete` without it.
 
 - ID: `P5-BOARD.19` — **an independent reading's findings, repaired before the decision**
-  Status: `active` (opened `2026-12-24`, before `.18`; slice a done that day, `SEMULITH-P5-0040`; b, the command and the documents, is next)
+  Status: `done` (`2026-12-24`: a `SEMULITH-P5-0040`, b `SEMULITH-P5-0041`)
   Goal: the decision of `.18` rests on a reading of the board that its author did not make. Two reviewers who had not written the code read it on `2026-12-24`: one the
   network chip against DS00002266B, one the serial port, the board, the `semulith board` command and the documents. Every finding is repaired, or declared with its reason.
   Slices: a, the network chip; b, the command and the documents.
@@ -373,6 +373,16 @@ incompatible CPU/environment assumption remains**.
   Root cause: the tests came from the same reading as the model, so they agreed with it where it was wrong. One test, `a_pause_frame_holds_back_one_question_s_packet`, expected
   the error. 38 planted defects, all caught; three passed at first, and each showed a condition that could never matter, which is gone.
   Rejected: declaring the PHY's fixed speed as part of the scene, since a driver that forces a speed reads back whether it was obeyed.
+  Slice b (evidence target/p5-board-19/b): the command and the documents. `semulith board run` said "still running" of a finished program that had enabled an interrupt no
+  source can raise; "ended" of a jump through the register it writes; and "crashed" of a handler whose first instruction works at the second attempt. It now asks the
+  processor's own rules, as if its timer had expired, tries a jump once more, and calls it a crash only when a second trap in a row stays in its mode. A crash report could name
+  a trap handled long before. An ELF whose parts overlap, or that starts where it loads nothing, is refused; an empty part is not. A sign no longer passes for a hexadecimal
+  digit, and neither an argument that is no text nor a reader that leaves makes the program panic, in any of its commands. The exported description offered traces and
+  snapshots, which a run on the board does not have: both read `absent`, and `completion` says how a run ends. The serial port's dossier lacked two statements of §13.9:
+  bits 31 to 20 of `div`, and the divide ratio of 16 a receiver needs, which the port now notes. 33 planted defects, all caught; eight passed at first: four were conditions that
+  could not matter, which are gone, and four got a test.
+  Left alone, with the reason: `profiles/rv64gc-lab-v0/ENVIRONMENT.md` stops at contract version 4, and an edit there would lapse the version-2 decision, so it is
+  `P4-SYSTEM.24`'s; a misaligned request to a device is told apart from an access fault in the model, which no program can see, since the processor traps first.
 
 - ID: `P5-BOARD.8` — **the network-connected board's documentation, researched**
   Status: `done` (`2026-10-01`, `SEMULITH-P5-0002` — the requests are filed and the
@@ -710,9 +720,8 @@ incompatible CPU/environment assumption remains**.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.19` | `active` | slice b: what an independent reading found in the command and the documents |
-| 2 | `P5-BOARD.18` | `pending` | the board's release decision, after `.19`: every other axis is green |
-| 3 | `P5-BOARD.15` | `proposed` | archogen's machine: a timer, a 16550 serial port and a test device; the processor contract must admit the timer first |
+| 1 | `P5-BOARD.18` | `pending` | the board's release decision: every other axis is green, and `.19`'s findings are repaired |
+| 2 | `P5-BOARD.15` | `proposed` | archogen's machine: a timer, a 16550 serial port and a test device; the processor contract must admit the timer first |
 
 ## Decisions
 
@@ -1157,6 +1166,14 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.19` slice b, and the leaf (`2026-12-24`, `SEMULITH-P5-0041`):
+
+- [x] **ROOT CAUSE (the issue)** — the reviewer ran each case: `mie` = 800h, then `wfi`, gave "still running after 1000000 steps" and exit code 1; `semulith board probe | true` ended with exit code 101; `grep -c 'trace-selection step-and-store' profiles/netboard-lab-v0/board.sexp` printed 1.
+- [x] **FIX** — `may_be_interrupted`, `stays_for_ever`, `until_it_ends` and `load` in `crates/semulith-cli/src/board.rs`; `say` in `main.rs`; the notes and `left_over` in `uart.rs`; `absent` and `idle-or-step-budget` in both schemas and `gen_platform.py`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-cli --test board`: `test result: ok. 20 passed; 0 failed`, nine of them new; `grep -h -c '^caught' target/p5-board-19/b/mutations-*.log` adds up to 33.
+- [x] **NO REGRESSION** — `cargo test -p semulith-board`: `test result: ok. 97 passed; 0 failed`, the four probes and the laboratory's programs among them. The board-verdict fixture's pins followed the two statements of the serial port's dossier, which `board_verdict.py` does not read.
+- [x] **LOCKSTEP** — both dossiers, the composition verdict, both device books, the board's book, the P5 chapter and live documents.
+
 `P5-BOARD.19` slice a (`2026-12-24`, `SEMULITH-P5-0040`):
 
 - [x] **ROOT CAUSE (the issue)** — the reviewer printed each value from the old model: `FLOW`=6 delivered a PAUSE frame that `FLOW`=2 did not; register 0 := 0000h left register 31 at 1058h; a Magic Packet for another station woke the chip under `PRMS`. The new tests on the old model: `grep -c panicked target/p5-board-19/a/red.log` = 13.
@@ -1263,6 +1280,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.19` done with slice b (`SEMULITH-P5-0041`) — the command that runs a program, the exported description and the serial port's dossier corrected.
 - `2026-12-24`: `.19` opened, and its slice a done (`SEMULITH-P5-0040`) — an independent reading found seven differences between the network chip and its datasheet; all are repaired.
 - `2026-12-24`: `.17` done with slice c5 (`SEMULITH-P5-0039`) — the network chip on a 16-bit bus; every requirement of both devices is implemented, 148 of 148 checks run, and `B-DEVICES` is green.
 - `2026-12-24`: `.17` slice c4 done (`SEMULITH-P5-0038`) — the network chip sleeps and wakes; the model lacks no function, and 1 partial requirement is left.

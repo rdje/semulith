@@ -269,7 +269,7 @@ def environment_facts(board: dict, prof: dict, params: dict[str, dict]) -> dict:
             raise GenError(f"{A} pins device_refuses {refused} — the export names each kind a device refuses, and "
                            f"these are not the ones it was taught")
         facts = {"time": "(time-source hart-virtual) (ticks-per-step 1)", "time_presence": "offered",
-                 "asynchronous": "hart-internal", "completion": "step-budget-only", "register_state": "cold-reset-state",
+                 "asynchronous": "hart-internal", "completion": "idle-or-step-budget", "register_state": "cold-reset-state",
                  "absent": "no such device exists on this board",
                  "refused_width": "any other width, an atomic, an instruction fetch or a page-table walk that reaches a "
                                   "device is an access fault with no side effect",
@@ -278,8 +278,10 @@ def environment_facts(board: dict, prof: dict, params: dict[str, dict]) -> dict:
                      "long anything takes on hardware",
                      "no device interrupts the guest: drivers poll, and only the hart's own timer or software interrupt "
                      "wakes a waiting guest",
-                     "a guest cannot report that it finished: a run ends at its step budget, and the harness reads the "
-                     "recorded trace and console"],
+                     "a guest cannot report that it finished: a run ends when nothing more can happen on the board, when "
+                     "no handler runs, or at its step budget, and the harness reads the console and the frames sent",
+                     "a run on the board gives neither a trace nor a snapshot; the runner has both for the processor "
+                     "alone"],
                  "traps": "no firmware services and no environment ABI: ECALL and EBREAK trap to the guest's own handler"}
     _expect(params, O, "harts", prof["harts"], f"the profile declares {prof['harts']}")
     if not absent:

@@ -142,11 +142,12 @@
   (test-control
     (console-capture host-console)
     (comment "uart0's TX backend: the guest's serial output reaches the host console")
-    (completion step-budget-only)
-    (comment "every trap goes to the guest's own handler, so no guest act stops a run: it"
-             "ends at the step budget, or on a typed ModelError or UndefinedCase, which are"
-             "Semulith's own. A guest cannot report that it finished; the harness reads the"
-             "recorded trace and console. A test device for that is P5-BOARD.15's")
+    (completion idle-or-step-budget)
+    (comment "every trap goes to the guest's own handler, so a guest cannot report that it"
+             "finished. `semulith board run` ends a run when nothing more can happen (a jump to"
+             "itself or a wait that no interrupt can end), when no handler runs, or at the step"
+             "budget; a typed ModelError or UndefinedCase, Semulith's own, ends it too. The"
+             "harness reads the console and the frames sent. A test device is P5-BOARD.15's")
     (reset cold-reload)
     (comment "the reset block owns the kinds (cold only); test control resets by a"
              "fresh cold boot and image reload")
@@ -155,14 +156,14 @@
              "evidence-grade; a live host socket stays laboratory play"
              "(D-BOARD-NET-BACKEND)")
     (execution-budget step-budget)
-    (comment "semulith run --steps N: the run stops at the budget as a target"
+    (comment "semulith board run --steps N: the run stops at the budget as a target"
              "observation, not an error")
-    (trace-selection step-and-store)
-    (comment "the per-step (pc, word, writes, trap) observation by default;"
-             "--trace-stores surfaces the data-store crossings")
-    (snapshots snapshot-resume)
-    (comment "semulith snapshot --at N / resume: mid-execution state records with"
-             "identity pins and a memory digest (G-REPLAY)"))
+    (trace-selection absent)
+    (comment "semulith run traces the processor alone, with RAM and no device; a run on the"
+             "board gives no trace")
+    (snapshots absent)
+    (comment "semulith snapshot and resume are the processor's too: neither holds the state"
+             "of a device"))
 
   (decision
     (id "D-BOARD-SCOPE")
@@ -191,8 +192,8 @@
   (decision
     (id "D-BOARD-ACCESS-POLICY")
     (authority laboratory)
-    (statement "The board declares two device regions, uart0 and eth0, and each answers a load or store of exactly the widths its datasheet defines (declared per device in access-widths), naturally aligned and wholly inside the region. Every other request that touches a region is refused with an access fault and no side effect: another width, an access that leaves the region, an atomic read, SC's permission check, an instruction fetch and a page-table walk. RAM is little-endian main memory and answers them all. A misaligned load or store never reaches a device: the CPU raises its address-misaligned exception first (OB-GC-FAULT-PRIORITY-V2).")
-    (source "FU540-C000 v1p5 §13.3; DS00002266B §1.10; profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-DATA-ACCESS-V4)")
+    (statement "The board declares two device regions, uart0 and eth0, and each answers a load or store of exactly the widths its datasheet defines (declared per device in access-widths), naturally aligned and wholly inside the region. Every other request that touches a region is refused with an access fault and no side effect: another width, an access that leaves the region, an atomic read, SC's permission check, an instruction fetch and a page-table walk. So the amoor.w that FU540-C000 §13.4 offers for txdata does not work here: a driver reads the full flag, then writes. RAM is little-endian main memory and answers them all. A misaligned load or store never reaches a device: the CPU raises its address-misaligned exception first (OB-GC-FAULT-PRIORITY-V2).")
+    (source "FU540-C000 v1p5 §13.3, §13.4; DS00002266B §1.10; profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-DATA-ACCESS-V4)")
     (answers "OB-UART-WIDTH")
     (answers "OB-NIC-WIDTH")
     (satisfies "OB-GC-ENV-DATA-ACCESS-V4"))
@@ -245,8 +246,8 @@
   (decision
     (id "D-BOARD-UART-SILENCES")
     (authority laboratory)
-    (statement "Where FU540-C000 §13 says nothing, the board's UART behaves as follows, and none of it is a fact about the part. Both FIFOs are empty after the cold reset, so full reads 0, empty reads 1 and both watermark bits read 0. A watermark bit is the level of its FIFO's occupancy against its threshold, with no memory: the dossier's state census holds no bit that could remember one. rxdata's data field reads zero when the FIFO was empty. Reserved bits read zero and ignore writes. An aligned 32-bit access at an offset that holds no register reads zero and ignores writes, because the processor's contract has a device region answer every access of its declared width. The guest cannot see that it relied on one of the last two, so the model counts them for the harness.")
-    (source "FU540-C000 v1p5 §13.3–§13.8, Tables 59–65; profiles/sifive-uart-lab-v0/state.sexp (the hidden-state census); rv64gc-lab-env-v5 OB-GC-ENV-DATA-ACCESS-V4; P5-BOARD.5")
+    (statement "Where FU540-C000 §13 says nothing, the board's UART behaves as follows, and none of it is a fact about the part. Both FIFOs are empty after the cold reset, so full reads 0, empty reads 1 and both watermark bits read 0. A watermark bit is the level of its FIFO's occupancy against its threshold, with no memory: the dossier's state census holds no bit that could remember one. rxdata's data field reads zero when the FIFO was empty. Reserved bits read zero and ignore writes. An aligned 32-bit access at an offset that holds no register reads zero and ignores writes, because the processor's contract has a device region answer every access of its declared width. No serial clock is modelled, so a divide ratio under 16, which §13.9 rules out for the receiver, changes nothing here. The guest cannot see that it relied on one of the last three, so the model counts them for the harness.")
+    (source "FU540-C000 v1p5 §13.3–§13.9, Tables 59–67; profiles/sifive-uart-lab-v0/state.sexp (the hidden-state census); rv64gc-lab-env-v5 OB-GC-ENV-DATA-ACCESS-V4; P5-BOARD.5")
     (answers "OB-UART-RESERVED")
     (answers "OB-UART-RESET-X")
     (answers "OB-UART-FIFO-RESET")

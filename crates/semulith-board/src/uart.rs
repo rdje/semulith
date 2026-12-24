@@ -68,6 +68,9 @@ pub struct Notes {
     pub off_map: u64,
     /// Writes that set a bit no table defines (`REQ-D-UART-RESERVED`).
     pub undefined_bits: u64,
+    /// Writes that leave the receiver on with a divide ratio under 16, too few samples to tell
+    /// a bit from noise (§13.9).
+    pub broken_rules: u64,
 }
 
 /// One UART with its two ends: the registers a guest reaches, and the recorded wire.
@@ -150,8 +153,17 @@ impl Uart {
             RXCTRL => self.rxctrl = self.fields(word, RXCTRL_FIELDS),
             IE => self.ie = self.fields(word, IE_FIELDS),
             DIV => self.div = self.fields(word, DIV_FIELDS),
-            RXDATA | IP => {}
+            // Read-only registers: the write does nothing, and is noted as any other is.
+            RXDATA => {
+                self.fields(word, EMPTY | 0xFF);
+            }
+            IP => {
+                self.fields(word, IE_FIELDS);
+            }
             _ => self.notes.off_map += 1,
+        }
+        if matches!(offset, RXCTRL | DIV) && self.rxctrl & ENABLE != 0 && self.div + 1 < 16 {
+            self.notes.broken_rules += 1;
         }
         Ok(())
     }
@@ -169,6 +181,13 @@ impl Uart {
             self.sent.extend(self.tx.drain(..));
         }
         &self.sent
+    }
+
+    /// The characters that are left over: those queued to be sent, and those of the recorded
+    /// input that no read of `rxdata` has taken.
+    #[must_use]
+    pub fn left_over(&self) -> (usize, usize) {
+        (self.tx.len(), self.rx.len() + self.arriving.len())
     }
 
     /// What the guest did that no register reports.

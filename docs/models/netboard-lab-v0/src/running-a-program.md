@@ -47,7 +47,8 @@ register zero: there is no boot loader and no operating system on this board.
 | `--steps N` | the step budget, 100,000,000 unless it is given |
 
 Standard output has the program's console text and nothing else. Standard error says how the run ended, every frame the program sent,
-and what the devices noted, such as a character that was lost.
+what was left over (characters never sent, serial input or frames never read), and what the devices noted, such as a character that
+was lost or a divisor the serial port's manual rules out.
 
 The inputs are recorded, never live, so the same command always gives the same run.
 
@@ -57,10 +58,11 @@ The board cannot switch itself off, so a run ends when nothing more can happen o
 
 | What is said | When | Exit code |
 | --- | --- | --- |
-| `ended` | the program jumps to itself or waits, and no interrupt can come | 0 |
-| `crashed` | a trap leads to a handler that traps at its own first instruction, as when no handler was set; the first trap is named with its place | 1 |
+| `ended` | the program jumps to itself or waits, and no interrupt can come: the only one that comes by itself is the processor's own timer | 0 |
+| `crashed` | a trap leads to a handler that traps at its own first instruction, again and again, as when no handler was set; the trap that began it is named with its place | 1 |
 | `still running` | the step budget is spent | 1 |
 
-A file that cannot be read, is no RISC-V ELF or lies outside RAM is refused, with exit code 2.
+A file that cannot be read, is no RISC-V ELF or lies outside RAM is refused, with exit code 2. So is one whose parts overlap, or whose
+start address is in none of them, as when it was linked for one address and loaded at another.
 
 `semulith board probe` runs the four firmware probes and prints what each found.

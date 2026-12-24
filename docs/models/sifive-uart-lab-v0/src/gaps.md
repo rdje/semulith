@@ -21,7 +21,8 @@ leaves one open. Those answers describe this board, not the part.
 
 - **The wire's timing** — not modelled, and declared: nothing relates the serial clock to the
   hart's steps, so characters move when the guest polls (`D-BOARD-UART-WIRE`). `div` and `nstop`
-  are kept and read back, and change nothing else.
+  are kept and read back, and change nothing else; a divide ratio under 16 with the receiver on, which
+  §13.9 rules out, is noted for the harness.
 - **What happens when a character arrives at a full receive FIFO** — §13 does not say, and this
   board never does it: the recorded input waits for room.
 - ~~**Firmware probes**~~ **landed** (`P5-BOARD.5` d): `serial` and `refusals`, in

@@ -108,9 +108,11 @@ exception first (`OB-GC-FAULT-PRIORITY-V2`).
 
 ## How a run ends
 
-At its step budget. ECALL and EBREAK trap to the guest's own handler, as on hardware, so a guest
-on this board cannot tell the harness that it finished; the harness reads the recorded trace and
-the console. On `rv64i-lab-v0` a requested trap stopped the run.
+When nothing more can happen on the board, when no handler runs, or at its step budget. ECALL and
+EBREAK trap to the guest's own handler, as on hardware, so a guest on this board cannot tell the
+harness that it finished; `semulith board run` sees that it jumps to itself, or waits, and that no
+interrupt can come. The harness reads the console and the frames sent: a run on the board gives
+neither a trace nor a snapshot. On `rv64i-lab-v0` a requested trap stopped the run.
 
 ## The platform capability manifest
 

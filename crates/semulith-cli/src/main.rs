@@ -92,6 +92,17 @@
 //!   relaxed atomic adds per allocation for every command, the price of RUST-03
 //!   being a number.
 
+/// `print!`, for a program whose reader may leave: the standard one panics when standard output
+/// is closed. This one says so, and the command ends with exit code 2.
+macro_rules! print {
+    ($($text:tt)*) => { $crate::say(format_args!($($text)*)) };
+}
+/// `println!`, in the same way.
+macro_rules! println {
+    () => { $crate::say(format_args!("\n")) };
+    ($($text:tt)*) => { $crate::say(format_args!("{}\n", format_args!($($text)*))) };
+}
+
 mod board;
 
 use std::path::{Path, PathBuf};
@@ -257,8 +268,24 @@ const DEFAULT_BASE: u64 = 0x8000_0000;
 const DEFAULT_SIZE: u64 = 0x8000_0000;
 const DEFAULT_STEPS: usize = 1_000_000;
 
+/// Write `text` to standard output, or end the command.
+fn say(text: std::fmt::Arguments<'_>) {
+    use std::io::Write;
+    if let Err(why) = std::io::stdout().write_fmt(text) {
+        eprintln!("standard output: {why}");
+        std::process::exit(2);
+    }
+}
+
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Result<Vec<String>, _> = std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.into_string())
+        .collect();
+    let args = match args {
+        Ok(args) => args,
+        Err(arg) => return usage(&format!("not UTF-8 text: {}", arg.display())),
+    };
     let args = match joined_option_values(&args) {
         Ok(args) => args,
         Err(why) => return usage(&why),
