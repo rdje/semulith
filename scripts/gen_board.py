@@ -5,7 +5,7 @@
 GENERATES consistent maps and wiring; nothing downstream of `profiles/<board>/board.sexp`
 is handwritten. Boards are discovered BY DECLARATION — any `profiles/*/board.sexp` — never
 from a hardcoded id (the `unit_shape` idiom). Per board, from board.sexp alone, this
-generator emits seven artifacts into the board's own directory:
+generator emits eight artifacts into the board's own directory:
 
   composition.sexp            the manifest — the part list derived from the processor +
                               device unit pins, never a handwritten duplicate of them
@@ -21,6 +21,8 @@ generator emits seven artifacts into the board's own directory:
                               P5-BOARD.4) mirrored for the model route
   map.md                      the human-readable generated map (the DOSSIER links to it, the
                               unit book includes it — one owner, two readers)
+  map.rs                      the same regions as Rust constants, which `crates/semulith-board`
+                              decodes an address with (P5-BOARD.5 b)
 
 The generator REFUSES, by name, rather than emitting a map with a hole: an unreadable or
 schema-invalid board.sexp, a duplicate region name, an overlap between regions, an mmio
@@ -66,7 +68,7 @@ GENERATOR = Path(__file__).resolve()
 
 COMPOSED = ("requirements.sexp", "contract-obligations.sexp", "sources.sexp",
             "encoding.sexp")
-ARTIFACTS = ("composition.sexp",) + COMPOSED + ("hardware.sexp", "map.md")
+ARTIFACTS = ("composition.sexp",) + COMPOSED + ("hardware.sexp", "map.md", "map.rs")
 
 
 class GenError(Exception):
@@ -365,6 +367,19 @@ def render_map(board: dict) -> str:
     return "\n".join(out) + "\n"
 
 
+def render_rust_map(board: dict) -> str:
+    """The regions as the constants `crates/semulith-board` decodes an address with (P5-BOARD.5 b)."""
+    rel = _rel(board["dir"] / "board.sexp")
+    out = [f"// GENERATED from {rel} (sha256 {sha256(board['dir'] / 'board.sexp')}) by scripts/gen_board.py; do not edit",
+           "// (OWN-03). `make sources` writes it, and the BOARD-GEN doctrine refuses drift."]
+    for r in board["regions"]:
+        what = f"the device `{r['device']}`" if r["device"] else r["kind"].upper()
+        out += ["", f"/// `{r['name']}`: {what}, `{fmt_hex(r['base'])}` up to `{fmt_hex(r['base'] + r['size'])}`.",
+                f"pub const {r['name'].upper()}: Region = Region {{", f"    base: {fmt_hex(r['base'])},",
+                f"    size: {fmt_hex(r['size'])},", "};"]
+    return "\n".join(out) + "\n"
+
+
 # --------------------------------------------------------------------------- the derivation
 
 def derive(board_dir: Path, scratch: Path) -> dict[str, bytes]:
@@ -388,6 +403,7 @@ def derive(board_dir: Path, scratch: Path) -> dict[str, bytes]:
     _validate(hpath, HARDWARE_SCHEMA)
 
     (scratch / "map.md").write_text(render_map(board))
+    (scratch / "map.rs").write_text(render_rust_map(board))
     return {name: (scratch / name).read_bytes() for name in ARTIFACTS}
 
 

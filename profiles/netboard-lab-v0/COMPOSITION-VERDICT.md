@@ -75,8 +75,10 @@ behind each assumption, and how the verdict knows.
 | `OB-GC-ENV-FETCH-SUPPLY` (instruction visibility) | Fetch is served from RAM only, one 16-bit parcel for each request: every MMIO region is declared non-executable and the generator *refuses* an executable MMIO region | The executability flags are data, generator-enforced (`D-BOARD-FETCH`) |
 | `OB-GC-ENV-TRANSLATION-INPUTS` (page tables) | Page tables live in RAM only and nothing on the board writes one; a walk that reaches a device region is refused, and the CPU reports the original access's access fault | A named decision, `D-BOARD-PAGE-TABLES` |
 
-What the check does not see: no program runs on this board yet, so no row is a measurement of
-a running board. The device models and the probes of `P5-BOARD.5` are where that comes from.
+What the check does not see: it judges declarations, not a running board. Since `P5-BOARD.5` b the
+board also runs (`crates/semulith-board`), and its tests measure three of the rows: the access policy
+on every address of the serial region and past both its edges, each refusal as the processor
+delivers it, and a fetch from RAM only. The probes of `P5-BOARD.5` d measure the rest.
 
 One aspect the gate names does not arise and is recorded, not skipped: **source
 priorities** (no device or controller raises an interrupt).
@@ -141,21 +143,23 @@ this board shape: **a board needs its own claims beside the union**, one for eac
 ## The interface-test leg
 
 The leaf's second acceptance: the laboratory's interface tests re-run against the board
-provider where meaningful. There is no board provider in Rust yet (the UART's model exists,
-the NIC's and the machine that composes them do not), so the meaningful half today is the one the board preserves: the RAM
+provider where meaningful. On 2026-10-02 there was no board provider in Rust,
+so the meaningful half was the one the board preserves: the RAM
 region — the same base and size (`0x8000_0000`, 2 GiB) as the laboratory harness, so a
 guest built for the laboratory runs unchanged on the board (`D-BOARD-MEMORY-MAP`). The
 laboratory's boundary and fixture suites — the `Environment` contract tests
 (`semulith-core`), the `FlatMemory`/`ScriptedEnv` fixture suites (`semulith-verify`),
 and the guest smoke — were re-run with this verdict and are green; they exercise exactly
-that RAM half. The MMIO halves attach with the device models (the model route) and are
-probed by `P5-BOARD.5` — named owners, never silently skipped.
+that RAM half. Since 2026-12-23 there is one, `Netboard` in `crates/semulith-board`: all 204
+laboratory guests that inject no fault run on it, step for step as in the laboratory, and its
+RAM answers every request as the laboratory's memory does at both edges. The serial half is
+tested against the access policy; the NIC's waits for its model.
 
 ## What this verdict does not claim
 
 - Not a boot claim, and no Linux anything (`P6-LINUX`).
-- Not that the board runs: the UART has a model (`crates/semulith-board`), the NIC has none,
-  and nothing composes them with the processor yet.
+- Not that the whole board runs: the NIC has no model, and an access it would answer stops the
+  run by name.
 - Not that the board is accepted with its processor: it stays EXPERIMENTAL until gate `BOARD`
   runs.
 - Not that a guest can say it finished: every trap goes to the guest's own handler and a run

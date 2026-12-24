@@ -6,7 +6,7 @@
 //! committed artifact stops byte-matching its derivation — a hand-edited or stale artifact is a running total. The
 //! generator is spawned exactly as the driver spawned it and is not ported. Since `XTASK.13` the controls judge a small
 //! frozen tree, never the real board or its units, so a damaged real one fails by its own name (ruling 5): `BOARD-VERDICT`'s
-//! frozen definition and three tiny part units, which the generator prefers to the repository's: the seven artifacts emitted,
+//! frozen definition and three tiny part units, which the generator prefers to the repository's: the eight artifacts emitted,
 //! two derivations byte-identical, a faithful generation in sync, three hand-edited artifacts and a moved definition
 //! named as DRIFT, an overlapping region, an undeclared device and a composed catalogue its schema refuses (`GEN-UNTRACK.6`)
 //! refused at generation, "no board" told apart from a board whose definition was deleted, and the own controls of the three
@@ -161,14 +161,14 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         verbose,
         misses: Vec::new(),
     };
-    // GREEN: the generator emits all seven artifacts from the real definition.
+    // GREEN: the generator emits all eight artifacts from the real definition.
     let (rc, out) = generator(repo, &["--board-dir", &p("board"), "--out-dir", &p("out")]);
     tally.arm(
         "GREEN the generator emits the artifacts from the frozen definition",
         rc,
         0,
         captured(&out),
-        "7 artifact(s)",
+        "8 artifact(s)",
     );
     // GREEN: determinism — a second derivation is byte-identical.
     let _ = Command::new("python3")

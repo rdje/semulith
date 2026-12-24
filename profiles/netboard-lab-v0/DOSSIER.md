@@ -10,8 +10,8 @@ and the **LAN9118 wired NIC**. Specified by `P5-BOARD.1` from the design brief r
 > **Claim scope.** The board is EXPERIMENTAL. Its processor is accepted, but its own gate,
 > `BOARD`, has not run, and the composition can never outrank its processor. The composition verdict has run — **ACCEPTED**, re-decided on every
 > commit by the BOARD-VERDICT doctrine ([`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md))
-> — but of its devices only the serial port is modelled yet, and nothing here is a
-> firmware-probe result.
+> — and it runs: `crates/semulith-board` composes the processor, RAM and the serial
+> port. The network chip has no model yet, and no firmware probe has run.
 
 ## The canonical definition
 
@@ -43,14 +43,15 @@ with region ends computed. The machine-readable half is [`hardware.sexp`](../../
 (schema [`schema/hardware.sexp`](../../schema/hardware.sexp)). This dossier narrates the
 choices; it does not restate the table.
 
-Every file this board generates (the map, the hardware description, the manifest, the four
+Every file this board generates (the map, twice, the hardware description, the manifest, the four
 composed catalogues and the platform export below) is untracked, like every generated file
 here (`GEN-UNTRACK.6`). `make sources` writes them from `board.sexp` and the units it pins,
 so the links in this dossier resolve on a checkout after that step, not on the hosted web
 view.
 
 RAM is the laboratory harness's existing load base and size, so a guest built for the
-laboratory runs unchanged on the board. `uart0`'s base is the FU540-C000 UART0 instance
+laboratory runs unchanged on the board; a test runs all 204 of them that inject no fault,
+and compares every step. `uart0`'s base is the FU540-C000 UART0 instance
 address (v1p5 Table 58); `eth0`'s 256-byte window is the LAN9118 direct register map span
 (DS00002266B Table 5-1, offsets `0x00`–`0xFC`). Instruction fetch is served from RAM only —
 every MMIO region is declared non-executable, so no fetch can reach a device and no fetch
@@ -134,6 +135,6 @@ conformance and §3 coverage — never archogen acceptance.
 | `board.sexp` | **present** — the canonical definition, schema-validated (`P5-BOARD.1`); boot contract and test-control surface added as data (`P5-BOARD.6`) |
 | device unit dossiers (`sifive-uart-lab-v0`, `lan9118-lab-v0`) | **present** — both landed fully gated (`P5-BOARD.2`, `P5-BOARD.10`) |
 | unit registration (`materials/units.sexp`), the `kind` edit, the per-unit book | **present** — registration day landed all three units together (`P5-BOARD.11`) |
-| composition manifest, generated maps | **present** — `composition.sexp`, the composed catalogues, `hardware.sexp` and `map.md`, all generated from `board.sexp` and drift-gated by BOARD-GEN (`P5-BOARD.3`) |
+| composition manifest, generated maps | **present** — `composition.sexp`, the composed catalogues, `hardware.sexp`, `map.md` and `map.rs`, all generated from `board.sexp` and drift-gated by BOARD-GEN (`P5-BOARD.3`) |
 | composition verdict against the CPU contract | **present** — [`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md): ACCEPTED, every assumption matched to a named board/device guarantee; re-decided on every commit by the BOARD-VERDICT doctrine (`P5-BOARD.4`) |
 | platform capability manifest | **present** — [`platform.sexp`](../../generated/profiles/netboard-lab-v0/platform.sexp), generated from the canonical inputs and drift-gated by PLATFORM-GEN; the dossier pin verified live at derivation (`P5-BOARD.6`) |

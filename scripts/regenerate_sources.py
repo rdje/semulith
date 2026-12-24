@@ -35,7 +35,7 @@ Then each board, which declares itself by profiles/<board>/board.sexp as both of
 measured target/gen-untrack/gu0035). An xtask test reads two of its outputs, and the board's unit book includes two:
 
   profiles/<board>/composition.sexp, requirements.sexp, contract-obligations.sexp,
-    sources.sexp, encoding.sexp, hardware.sexp, map.md                scripts/gen_board.py (BOARD-GEN)
+    sources.sexp, encoding.sexp, hardware.sexp, map.md, map.rs        scripts/gen_board.py (BOARD-GEN)
   profiles/<board>/platform.sexp                                      scripts/gen_platform.py (PLATFORM-GEN)
 
 Both generators write the board's path into what they emit, so each reads the board's own directory and only its output
@@ -157,7 +157,7 @@ def boards() -> list[str]:
 
 
 def board_artifacts() -> tuple[tuple[str, ...], str]:
-    """The artifact names, read from the generators themselves: gen_board.py's seven, then gen_platform.py's one."""
+    """The artifact names, read from the generators themselves: gen_board.py's eight, then gen_platform.py's one."""
     scripts = str(ROOT / "scripts")
     if scripts not in sys.path:
         sys.path.insert(0, scripts)

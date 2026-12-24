@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P5-0028 (leaf P5-BOARD.5 slice b) — the board runs its first programs
+
+The network board is now a machine: the processor, 2 GiB of memory and the serial port, joined by an address map generated from the board's definition. One test program prints a line on the console and another echoes what it receives. The 204 laboratory programs that inject no fault run on the board too, and every step matches the laboratory. The network chip has no model yet, so a program that reaches it is stopped and told so.
+
 ## SEMULITH-XTASK-0113 (leaf XTASK.27) — the commit checks run side by side
 
 Every commit runs 45 checks. They used to run side by side, but each check that moved to Rust joined a queue, because two of them could not use cargo at once, and in the end all 45 stood in it. The gate now builds the tool once and gives every check its own way to it, so they run side by side again. Measured on a busy machine: 2,778 seconds of checking in 1,254. The longest single check now sets the time, and is the next thing to shorten. No check was removed or weakened, and the messages are the same, in the same order.

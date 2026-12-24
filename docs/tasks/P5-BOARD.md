@@ -208,7 +208,7 @@ incompatible CPU/environment assumption remains**.
   source discipline already has its knowledge cards).
 
 - ID: `P5-BOARD.5` — **firmware probes**
-  Status: `active` (slice a done `2026-12-23`, `SEMULITH-P5-0027`)
+  Status: `active` (slices a and b done `2026-12-23`, `SEMULITH-P5-0027` and `0028`)
   Goal: small firmware that finds and interacts with the devices it expects (catalog `C19`).
   Acceptance: a probe failure is classified as a CPU, contract, device or composition issue with an explicit owner — never as an unattributed emulator bug.
   Slices (`2026-12-23`): **a** the crate `semulith-board` and the UART's model; **b** the machine: memory, the two device regions from the
@@ -222,6 +222,14 @@ incompatible CPU/environment assumption remains**.
   region answer every access of its declared width, so it reads zero and is counted for the harness instead. `D-BOARD-UART-WIRE` is new:
   characters move when the guest polls, one each way after the answer, because nothing relates the serial clock to the hart's steps. Rejected:
   sending at once, which would hide a driver that ignores `full`.
+  Slice b (`2026-12-23`, `SEMULITH-P5-0028`; evidence target/p5-board-5/b): `Netboard` is the board as an `Environment`, with a run loop that stops
+  at the step budget, at a register no model answers, or at a model failure. `gen_board.py` writes the map a third time, as Rust constants, so the
+  crate holds no address of its own. RAM keeps a page only once it is written: with 2 GiB allocated outright the tests peaked at 5.9 GB, and at
+  42 MB since. The six refusals are the processor's own contract cases, put to this board. The auditors themselves stay private to the
+  laboratory's crate, so the access policy is tested here request by request instead of through them.
+  Found for slice c (`2026-12-23`): step 11 of `profiles/lan9118-lab-v0/expectations/reset.expected.sexp` tells its reader to read a MAC register with
+  the command `0x80000001 | index`. DS00002266B §5.3.20 makes bit 30 (R/nW) the read bit, so that is a write to `index | 1`; a read is
+  `0xC0000000 | index`. The pinned values come from Table 5-6 and stand. Slice c corrects the step before a model follows it.
 
 - ID: `P5-BOARD.6` — **platform capability manifest**
   Status: `done` (`2026-10-02`, `SEMULITH-P5-0019`)
@@ -588,7 +596,7 @@ incompatible CPU/environment assumption remains**.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.5` | `active` | firmware probes. a done: the serial port has a model, judged by the values written before it. b next: the machine that joins the processor, the memory and the devices |
+| 1 | `P5-BOARD.5` | `active` | firmware probes. a done: the serial port has a model. b done: the board runs programs, and 204 laboratory guests agree on it step by step. c next: the network chip's model, brief first |
 
 ## Decisions
 
@@ -1009,6 +1017,19 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.5` slice b (`2026-12-23`, `SEMULITH-P5-0028`):
+
+- [x] **REPRODUCE / ISSUE** — `git grep -l 'impl Environment for' -- crates` printed only the laboratory's fixtures: no board could answer a hart, and
+  `D-BOARD-MEMORY-MAP`'s sentence that a laboratory guest runs unchanged was held by no test.
+- [x] **ROOT CAUSE (WHY + WHERE)** — COMPOSITION-VERDICT.md's own words, "There is no board provider in Rust yet"; `grep -c 'pub const'` on
+  the board's generated files printed 0, so a provider would have had to restate the addresses.
+- [x] **FIX** — `crates/semulith-board/src/netboard.rs` and `ram.rs`; `map.rs` from `scripts/gen_board.py`, with its ownership row.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 25 passed; 0 failed`, among them 204 laboratory guests step for step, the
+  policy over 4,112 addresses and 19 requests each, and a program that prints; 31 of 31 planted defects caught (`mutations.log`).
+- [x] **NO REGRESSION** — `BOARD-GEN --self-test: 17 pass / 0 fail`, `BOARD-VERDICT: ok (1 board(s)`, `PLATFORM-GEN: ok (1 board(s)`; `crates/semulith-core` is
+  untouched, so `rv64gc-lab-v0` still reads `passed`.
+- [x] **LOCKSTEP** — COMPOSITION-VERDICT.md, DOSSIER.md, the book's P5 chapter and claim scope, ARCHITECTURE.md §4, the materials census, live documents.
+
 `P5-BOARD.5` slice a (`2026-12-23`, `SEMULITH-P5-0027`):
 
 - [x] **REPRODUCE / ISSUE** — `git grep -il uart -- crates` printed nothing: no model, so no program could reach the board's console. With the six
@@ -1127,6 +1148,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-23`: `.5` slice b done (`SEMULITH-P5-0028`) — the board runs programs: its memory, its generated map and its serial port behind the processor.
 - `2026-12-23`: `.5` slice a done (`SEMULITH-P5-0027`) — the serial port's model, in the new crate `semulith-board`; the board answers the UART manual's six silences by name.
 - `2026-12-23`: `.13` closed (`SEMULITH-P4-0450`) — `rv64gc-lab-v0` version 2 is accepted; `.5`, the firmware probes, is next.
 - `2026-12-23`: `.13` slice c2b done (`SEMULITH-P5-0026`) — the netboard composes `rv64gc-lab-v0` version 2 under contract version 5; the leaf closes when that version is accepted.

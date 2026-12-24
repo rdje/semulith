@@ -1,0 +1,81 @@
+//! Main memory that costs the host only what a guest writes.
+//!
+//! A board declares gigabytes and a probe touches kilobytes, so a page exists once something
+//! is stored in it. Until then it reads zero, as the cold reset declares.
+
+/// The bytes of one page. Only the host sees pages; the guest sees one range of bytes.
+const PAGE: usize = 0x1000;
+
+/// `size` bytes of memory, addressed by offset.
+pub(crate) struct Ram {
+    pages: Vec<Option<Box<[u8; PAGE]>>>,
+}
+
+impl Ram {
+    /// `size` zeroed bytes, a whole number of pages.
+    pub(crate) fn new(size: u64) -> Self {
+        let pages = usize::try_from(size).expect("the host can address the memory") / PAGE;
+        let mut table = Vec::new();
+        table.resize_with(pages, || None);
+        Self { pages: table }
+    }
+
+    /// Copy the bytes from `at` into `out`. The caller has checked that they are inside.
+    pub(crate) fn read(&self, at: usize, out: &mut [u8]) {
+        let mut done = 0;
+        while done < out.len() {
+            let (page, start) = ((at + done) / PAGE, (at + done) % PAGE);
+            let len = (out.len() - done).min(PAGE - start);
+            let part = &mut out[done..done + len];
+            match &self.pages[page] {
+                Some(bytes) => part.copy_from_slice(&bytes[start..start + len]),
+                None => part.fill(0),
+            }
+            done += len;
+        }
+    }
+
+    /// Copy `bytes` to `at`. The caller has checked that they fit.
+    pub(crate) fn write(&mut self, at: usize, bytes: &[u8]) {
+        let mut done = 0;
+        while done < bytes.len() {
+            let (page, start) = ((at + done) / PAGE, (at + done) % PAGE);
+            let len = (bytes.len() - done).min(PAGE - start);
+            let target = self.pages[page].get_or_insert_with(|| Box::new([0; PAGE]));
+            target[start..start + len].copy_from_slice(&bytes[done..done + len]);
+            done += len;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_exists_once_it_is_written() {
+        let mut ram = Ram::new(8 * PAGE as u64);
+        let mut out = [9; 6];
+        ram.read(3 * PAGE - 3, &mut out);
+        assert_eq!(out, [0; 6]);
+        assert!(
+            ram.pages.iter().all(Option::is_none),
+            "a read allocated a page"
+        );
+        ram.write(3 * PAGE - 3, &[1, 2, 3, 4, 5, 6]);
+        ram.read(3 * PAGE - 4, &mut out);
+        assert_eq!(out, [0, 1, 2, 3, 4, 5]);
+        let held: Vec<bool> = ram.pages.iter().map(Option::is_some).collect();
+        assert_eq!(held, [false, false, true, true, false, false, false, false]);
+    }
+
+    #[test]
+    fn a_copy_longer_than_a_page_is_whole() {
+        let mut ram = Ram::new(4 * PAGE as u64);
+        let image: Vec<u8> = (0..2 * PAGE + 7).map(|i| (i % 251) as u8).collect();
+        ram.write(5, &image);
+        let mut out = vec![0; image.len()];
+        ram.read(5, &mut out);
+        assert_eq!(out, image);
+    }
+}

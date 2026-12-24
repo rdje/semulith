@@ -638,7 +638,7 @@ profiles/netboard-lab-v0/platform.sexp	python3 -B scripts/gen_platform.py --boar
 ```
 
 The step runs in two stages, because the platform export reads one of the board's outputs, the composed obligations.
-The first stage writes the crates' files and each board's seven artifacts, whole or not at all. The second writes each
+The first stage writes the crates' files and each board's eight artifacts, whole or not at all. The second writes each
 platform export. If the second fails, the first stays written and the step names what is missing. The likeliest cause
 is a stale processor pin. The board pins its processor's dossier by digest, so an edit under `profiles/rv64i-lab-v0`
 stops the step until the board is re-pinned:
