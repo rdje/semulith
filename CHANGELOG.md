@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P5-0045 (leaf P5-BOARD.15 slice c) — the next board has a timer
+
+Operating systems need a timer that interrupts them. The next board's timer now has a written contract and a working model: a counter, a time at which each processor wants to be woken, and a bit by which one processor can call another. All 18 rules are tested on the model and on a deliberately broken one. The processor cannot receive these interrupts yet; that comes with its next version.
+
 ## SEMULITH-P5-0044 (leaf P5-BOARD.15 slice b) — the next board's serial port has a model
 
 The 16550 now works: it sends and receives through its two 16-character buffers, raises its interrupts in the documented order, and passes the self-test by which drivers recognise the part. Each of its 46 rules is tested on the model and on a deliberately broken port. No board uses it yet; the timer comes next.

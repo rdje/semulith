@@ -655,7 +655,7 @@ incompatible CPU/environment assumption remains**.
   which no run could repeat; and a device that switches the board off, which this board does not have (`P5-BOARD.15` brings one).
 
 - ID: `P5-BOARD.15` — **a board for archogen's first machine**
-  Status: `active` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; slices a and b done `2026-12-24`)
+  Status: `active` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; slices a to c done `2026-12-24`)
   Goal: a board that runs archogen's bare-metal spike, then its first generated OS: `rv64gc-lab-v0`, 128 MiB of RAM at `0x8000_0000`, a CLINT
   at `0x0200_0000`, a 16550-style UART at `0x1000_0000` and the test device at `0x0010_0000` (the facts and their source: `AG-OS.1`).
   Needs first: a processor contract version that admits a machine-timer source, since version 5 holds MTIP at zero. It belongs in the window
@@ -691,12 +691,21 @@ incompatible CPU/environment assumption remains**.
   head, one line each, and slice f puts them into `board.sexp`. Writing the model found one wrong stimulus: the FIFO expectations had not selected 8 data bits.
   Planting defects found that the checks' own port answered reads of IIR in the model's place; now the model answers for itself.
   Registration in `materials/units.sexp`, with a book for each new device, comes with the board (slice f), as it did for the first board.
+  Slice c (`2026-12-24`, `SEMULITH-P5-0045`; evidence target/p5-board-15/c): `sifive-clint-lab-v0`, the timer block, with its dossier and its model
+  (`crates/semulith-board/src/clint.rs`) in one step, since it is small: 18 rules, 6 of them for a board to decide, and 36 checks. The manual's chapter 9 gives the registers; the
+  RISC-V machine-level ISA gives the unsigned comparison, the wrap-around and the 32-bit writes, which the manual leaves out. Table 37 has a misprint: its first reserved
+  row repeats the addresses of the second. The model shows each hart two levels and holds nothing else, so the contract window needs only a way to hand them to the processor.
+  Choice worth naming: `mtimecmp` starts at 0, so a program that enables the timer interrupt before it sets a time is interrupted at once. Rejected: the largest value,
+  which would hide that mistake here and let it show on a machine.
+  The test device's values, for slice d: archogen's spike stores `0x5555` to end with status 0 and `(code << 16) | 0x3333` to end with a failure's code, 32 bits at offset 0,
+  and never reads the device (its session, `2026-12-24`; `targets/riscv-virt-up/spike/src/main.rs` at `70662d06`). QEMU's own file, which defines both, is asked of the
+  document corpus (`REQ-QEMU-VIRT-DEVICES`, filed with `SEMULITH-P5-0029`).
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.15` | `active` | archogen's machine: slice c, the timer block's dossier and model; then the test device; the processor contract must admit the timer before the board |
+| 1 | `P5-BOARD.15` | `active` | archogen's machine: slice d, the test device; then the processor contract must admit the timer |
 
 ## Decisions
 
@@ -1141,6 +1150,15 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.15` slice c (`2026-12-24`, `SEMULITH-P5-0045`):
+
+- [x] **ROOT CAUSE (the issue)** — `grep -rc mtimecmp crates/semulith-board/src` counted 0 in every file: no device could raise a timer interrupt.
+- [x] **FIX** — `profiles/sifive-clint-lab-v0/` (seven documents, three expectation files); `crates/semulith-board/src/clint.rs` with `clint/tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board clint`: `test result: ok. 8 passed; 0 failed`: the 14 expected steps, the 36 checks, a handler called once for each
+  of ten periods, and every offset of the block at every width for machines of 1, 5 and 4,095 harts. 35 of 35 planted defects caught (`mutations.log`).
+- [x] **NO REGRESSION** — `cargo test -p semulith-board`: `test result: ok. 113 passed; 0 failed`; `FACT-OWNERSHIP --self-test` counts twelve catalogue pairs and seven state pairs.
+- [x] **LOCKSTEP** — the unit's DOSSIER.md, the P5 chapter, the subsystem map, live documents.
+
 `P5-BOARD.15` slice b (`2026-12-24`, `SEMULITH-P5-0044`):
 
 - [x] **ROOT CAUSE (the issue)** — `grep -c '(implementation_status planned)' profiles/tl16c550c-lab-v0/requirements.sexp` = 46: the unit was a contract with no model.
@@ -1280,6 +1298,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.15` slice c done (`SEMULITH-P5-0045`) — the timer block has a dossier and a model.
 - `2026-12-24`: `.15` slice b done (`SEMULITH-P5-0044`) — the 16550 has a model, and all 92 checks of its contract hold.
 - `2026-12-24`: `.15` slice a done (`SEMULITH-P5-0043`) — the 16550 serial port has a dossier: 46 rules from TI's data sheet, 16 of them for a board to decide.
 - `2026-12-24`: `.18` done (`SEMULITH-P5-0042`) — `netboard-lab-v0` version 0 is accepted; gate `BOARD` reads `passed`. The body of `.17` moved to `archive/P5-BOARD-8.md`.

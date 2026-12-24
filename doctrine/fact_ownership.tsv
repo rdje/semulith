@@ -93,4 +93,10 @@ pinned-sources (tl16c550c-lab-v0)	profiles/tl16c550c-lab-v0/sources.sexp	-	-
 requirements (tl16c550c-lab-v0)	profiles/tl16c550c-lab-v0/profile.sexp	profiles/tl16c550c-lab-v0/requirements.sexp	RECORD-SCHEMA
 obligations (tl16c550c-lab-v0)	profiles/tl16c550c-lab-v0/requirements.sexp	profiles/tl16c550c-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 expected-results (tl16c550c-lab-v0)	profiles/tl16c550c-lab-v0/expectations/	-	-
+configuration (sifive-clint-lab-v0)	profiles/sifive-clint-lab-v0/profile.sexp	-	-
+state (sifive-clint-lab-v0)	profiles/sifive-clint-lab-v0/state.sexp	profiles/sifive-clint-lab-v0/profile.sexp	PROFILE-CONSISTENCY
+pinned-sources (sifive-clint-lab-v0)	profiles/sifive-clint-lab-v0/sources.sexp	-	-
+requirements (sifive-clint-lab-v0)	profiles/sifive-clint-lab-v0/profile.sexp	profiles/sifive-clint-lab-v0/requirements.sexp	RECORD-SCHEMA
+obligations (sifive-clint-lab-v0)	profiles/sifive-clint-lab-v0/requirements.sexp	profiles/sifive-clint-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
+expected-results (sifive-clint-lab-v0)	profiles/sifive-clint-lab-v0/expectations/	-	-
 book index (semulith-book)	docs/book/src/	docs/book/src/index.md	BOOK-INDEX

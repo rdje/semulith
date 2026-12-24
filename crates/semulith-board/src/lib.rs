@@ -10,9 +10,11 @@
 //! [`uart`] is the serial console of `netboard-lab-v0` and [`lan9118`] its network chip.
 //! [`netboard`] is that board: its memory, its address map and its devices, as the processor
 //! sees them. [`probe`] runs the board's firmware probes and says whose fault a failure is.
-//! [`tl16c550c`] is the serial port of the next board. No board composes it yet.
+//! [`tl16c550c`] and [`clint`] are the serial port and the timer of the next board. No board composes
+//! them yet.
 #![forbid(unsafe_code)]
 
+pub mod clint;
 #[cfg(test)]
 mod contract;
 #[cfg(test)]
