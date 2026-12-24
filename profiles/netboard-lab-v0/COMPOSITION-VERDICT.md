@@ -131,7 +131,7 @@ into `hardware.sexp` so the model route consumes it as data):
   recorded as data: a polled driver never needs these counters; a guest busy-waiting on one
   would hang, and should wait on the hart's clock.
 - **`D-BOARD-NIC-LINK-SCENE`** — the recorded-trace replay's declared link scene is
-  **static and complete**: the wire is up at 100BASE-TX full-duplex with auto-negotiation
+  **static and complete** as long as the guest leaves the PHY alone: the wire is up at 100BASE-TX full-duplex with auto-negotiation
   complete, from before the guest's first access — the board's cold reset completes
   before any guest access exists (`D-BOARD-RESET`), the same discipline the reset
   expectations already use for READY and EPC_BSY. Every guest-observable read sees the
@@ -139,9 +139,11 @@ into `hardware.sexp` so the model route consumes it as data):
   Link Status and Auto-Negotiate Complete; the latch-low Link bit never trips on its own,
   because the scene never fails), PHY 17 ENERGYON = 1, PHY 31 Autodone = 1 with HCDSPEED = `110b`,
   PHY 5 = `0x01E1` (the declared partner scene). Note 3-11's wait-for-link succeeds at
-  the first read — never a live host link. A guest loses the link only by powering the PHY down,
-  and then the MAC's clocks stand still too: packets wait on both sides, and a soft reset times
-  out. Powered up, the PHY is reset and the link is back at once (`P5-BOARD.17` c2).
+  the first read — never a live host link. A guest can force
+  another speed, or negotiate on what it advertises, and the PHY's registers say what came of it. It
+  loses the link by offering nothing, or by powering the PHY down, and then the MAC's clocks stand
+  still too: packets wait on both sides, and a soft reset times out. Powered up, the PHY is reset
+  and the link is back at once (`P5-BOARD.17` c2, `P5-BOARD.19` a).
 - **`D-BOARD-NIC-PIN-TIEOFFS`** — no GPIO/LED/EEPROM pins are wired: `GPIODn` reads 0
   regardless of direction, and the `EEPR_EN`-muxed MII monitor signals read 0 — declared
   tie-offs, never live host signals.

@@ -359,6 +359,21 @@ incompatible CPU/environment assumption remains**.
   Goal: a recorded decision over this board's version and dossier digest, with its limits, as `P4-SYSTEM.25` did for its processor.
   Acceptance: the report reads `passed` with the decision and `incomplete` without it.
 
+- ID: `P5-BOARD.19` — **an independent reading's findings, repaired before the decision**
+  Status: `active` (opened `2026-12-24`, before `.18`; slice a done that day, `SEMULITH-P5-0040`; b, the command and the documents, is next)
+  Goal: the decision of `.18` rests on a reading of the board that its author did not make. Two reviewers who had not written the code read it on `2026-12-24`: one the
+  network chip against DS00002266B, one the serial port, the board, the `semulith board` command and the documents. Every finding is repaired, or declared with its reason.
+  Slices: a, the network chip; b, the command and the documents.
+  Acceptance: each repaired finding has a test that fails on the old code; each open reading of the datasheet has a decision in `board.sexp`.
+  Slice a (evidence target/p5-board-19/a): seven differences, all in settings no probe or laboratory program uses. `FCPASS` chose which frames the host gets (§5.4.8 says it
+  does not); a forced speed, a restricted advertisement and `MODE` in register 18 changed nothing (§4.7.2, §5.5.13, Table 5-9); the PHY answered at address 1 whatever
+  `PHYAD` said; the receive filter modes decided who is woken (§3.5.1, Table 3-4); a runt had no Length Error; a VLAN register at zero matched a frame; and a read at an
+  absent PHY kept the old data, against the board's own `D-BOARD-NIC-SILENCES`. Three readings were changed as well: a PAUSE frame needs `TX_ON` too, `SW_INT` is raised
+  when its enable is set and not while it stays set, and a runt is stripped. What the manual leaves open is declared in `D-BOARD-NIC-READINGS`.
+  Root cause: the tests came from the same reading as the model, so they agreed with it where it was wrong. One test, `a_pause_frame_holds_back_one_question_s_packet`, expected
+  the error. 38 planted defects, all caught; three passed at first, and each showed a condition that could never matter, which is gone.
+  Rejected: declaring the PHY's fixed speed as part of the scene, since a driver that forces a speed reads back whether it was obeyed.
+
 - ID: `P5-BOARD.8` — **the network-connected board's documentation, researched**
   Status: `done` (`2026-10-01`, `SEMULITH-P5-0002` — the requests are filed and the
   channel's pickup measured)
@@ -675,13 +690,29 @@ incompatible CPU/environment assumption remains**.
   `P4-SYSTEM.24` waits for, so that the processor changes version once. Then a dossier and a model for each of the three devices.
   Acceptance: the spike prints its lines and ends with status 0; its corrupted build is caught and ends with status 2; the board's composition
   verdict judges the new contract. No device of this board enters the netboard.
+  Brief (`2026-12-24`):
+  Documents: all are held by the document corpus, so no request is needed. The timer block: the FU540-C000 manual v1p5, chapter 9 (`RVI`/SiFive entry already in
+  `materials/catalog.sexp`). The serial port: TI's TL16C550C, SLLS177I, 51 pages, a 16550 with FIFOs (`peripherals/uart-tl16c550c`; to be added to the catalogue).
+  The machine: QEMU's `virt` 11.1.50 manual page, its `virt.c` and the Linux v7.2 bindings (`qemu/riscv-virt`): the same addresses as archogen's `riscv-virt-up`.
+  Not held: a document of the test device `sifive,test1` at 0x0010_0000. Its only statement here is virt.c. To ask for, or to declare as laboratory choice.
+  That machine is also the usual first machine for Linux, so this board can grow into P6-LINUX's (PLIC at 0x0c00_0000, virtio at 0x1000_1000).
+
+  Processor contract, version 6, once for every interrupt a board may need:
+  - The four levels MSIP, MTIP, MEIP and the external half of SEIP become inputs. A board sets them only between steps, the one place the event rule already allows
+    (`OB-GC-ENV-EVENT-DELIVERY-V4`, `EventDeliveryPoint::BetweenInstructions`). The laboratory keeps them at zero, so its evidence says what it said.
+  - mip.SEIP reads the software bit OR the line; a CSR read-modify-write must not write the line back (RVP-MACHINE 2.1.1.9).
+  - `time` is a view of mtime (RVP-MACHINE 2.1.10): one counter. The hart advances it once per step; the timer block shows it, and a write to mtime moves it at the
+    next boundary. MTIP = mtime >= mtimecmp, computed by the board at each boundary.
+  - Rejected: asking the environment for its lines at every step head, a new request kind that every recorded trace would then hold.
+  Cost: `state.sexp`, the engine and the contract move, so the version-2 decision and the 42 credits lapse and are captured again: one window, with P4-SYSTEM.24.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.18` | `pending` | the board's release decision: every other axis is green |
-| 2 | `P5-BOARD.15` | `proposed` | archogen's machine: a timer, a 16550 serial port and a test device; the processor contract must admit the timer first |
+| 1 | `P5-BOARD.19` | `active` | slice b: what an independent reading found in the command and the documents |
+| 2 | `P5-BOARD.18` | `pending` | the board's release decision, after `.19`: every other axis is green |
+| 3 | `P5-BOARD.15` | `proposed` | archogen's machine: a timer, a 16550 serial port and a test device; the processor contract must admit the timer first |
 
 ## Decisions
 
@@ -1126,6 +1157,14 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.19` slice a (`2026-12-24`, `SEMULITH-P5-0040`):
+
+- [x] **ROOT CAUSE (the issue)** — the reviewer printed each value from the old model: `FLOW`=6 delivered a PAUSE frame that `FLOW`=2 did not; register 0 := 0000h left register 31 at 1058h; a Magic Packet for another station woke the chip under `PRMS`. The new tests on the old model: `grep -c panicked target/p5-board-19/a/red.log` = 13.
+- [x] **FIX** — `lan9118/phy.rs` (`link`, `strapped`, `address`), `lan9118/receive.rs`, `examine`, `transmit` and the PAUSE conditions in `lan9118.rs`; `D-BOARD-NIC-READINGS`, and four decisions made more exact.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 96 passed; 0 failed`, three of them new; `grep -h -c '^caught' target/p5-board-19/a/mutations-*.log` adds up to 38.
+- [x] **NO REGRESSION** — `test result: ok. 96 passed; 0 failed` has the four probes and the laboratory's programs among it, their records unchanged; the 148 declared checks still hold, two of them made stricter (`CHK-NIC-FLOW`, `CHK-NIC-PHY-BASIC`).
+- [x] **LOCKSTEP** — `board.sexp`, the composition verdict, the network chip's book, the P5 chapter and live documents.
+
 `P5-BOARD.17` slice c5, and the leaf (`2026-12-24`, `SEMULITH-P5-0039`):
 
 - [x] **ROOT CAUSE (the issue)** — the report read `108 of 110 declared checks realized` and `open REQ-D-NIC-HBI`; `grep -c 'partial)' profiles/lan9118-lab-v0/requirements.sexp` printed 1.
@@ -1224,6 +1263,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.19` opened, and its slice a done (`SEMULITH-P5-0040`) — an independent reading found seven differences between the network chip and its datasheet; all are repaired.
 - `2026-12-24`: `.17` done with slice c5 (`SEMULITH-P5-0039`) — the network chip on a 16-bit bus; every requirement of both devices is implemented, 148 of 148 checks run, and `B-DEVICES` is green.
 - `2026-12-24`: `.17` slice c4 done (`SEMULITH-P5-0038`) — the network chip sleeps and wakes; the model lacks no function, and 1 partial requirement is left.
 - `2026-12-24`: `.17` slice c3 done (`SEMULITH-P5-0037`) — flow control in both duplex modes; 4 partial requirements are left.

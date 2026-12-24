@@ -22,8 +22,14 @@ copied. The datasheet's two worked transmit examples (§3.12.6) are run as well,
 sequence is compared with values computed elsewhere. Other tests hold the model to the board's
 decisions: `D-BOARD-NIC-WIRE` (a direction moves by one frame when the guest asks about it, and a
 frame with no room is dropped) and `D-BOARD-NIC-SILENCES` (what the model does where the datasheet is silent).
-The suite was itself tried: each of 270 defects planted in the model, one at a time, fails at
+The suite was itself tried: each of 308 defects planted in the model, one at a time, fails at
 least one test.
+
+Then the model was read against the datasheet, chapter by chapter, by a reader who had not written it. That
+reading found seven differences that every test had missed, because the tests shared the author's reading:
+for instance, forcing a speed changed nothing the PHY reported, and `FCPASS` chose which frames the host got.
+All are repaired (`P5-BOARD.19`), each with a test that failed before. Where the datasheet can be read in more
+than one way, `D-BOARD-NIC-READINGS` says which reading the board takes.
 
 Writing that suite found an error in the reset document. Its step 11 told the reader to fetch a MAC
 register with a command that writes one. The expected values were right, and the command is corrected.

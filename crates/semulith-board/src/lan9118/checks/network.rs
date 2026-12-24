@@ -172,12 +172,13 @@ pub fn afc_cfg(wrong: Option<Wrong>) -> Verdict {
 }
 
 pub fn flow(wrong: Option<Wrong>) -> Verdict {
+    const RXALL: u32 = 1 << 31;
     let other = [2, 0, 0, 0, 0, 9];
-    for (setting, time, held_back, passed) in [
-        (FCEN, 7, true, 0),
-        (FCEN | FCPASS, 7, true, 1),
-        (FCEN, 0, false, 0),
-        (0, 7, false, 0),
+    for (setting, time, held_back) in [
+        (FCEN, 7, true),
+        (FCEN | FCPASS, 7, true),
+        (FCEN, 0, false),
+        (0, 7, false),
     ] {
         let mut chip = Chip::started(&[pause(other, time)], wrong)?;
         chip.mac_reads(8, 0, "at reset")?;
@@ -185,7 +186,7 @@ pub fn flow(wrong: Option<Wrong>) -> Verdict {
         chip.set_mac(8, setting)?;
         chip.queue(1, &counting(60))?;
         chip.read(RX_FIFO_INF)?;
-        chip.shows(RX_FIFO_INF, 0xFF << 16, passed << 16, "FCPASS passes it on")?;
+        chip.shows(RX_FIFO_INF, 0xFF << 16, 0, "it is not for this station")?;
         chip.read(TX_FIFO_INF)?;
         let sent = chip.model.sent().len();
         held(sent == usize::from(!held_back), || {
@@ -194,6 +195,14 @@ pub fn flow(wrong: Option<Wrong>) -> Verdict {
         chip.read(TX_FIFO_INF)?;
         chip.reads(TX_STATUS, 1 << 16, "the packet leaves after the pause")?;
         chip.mac_reads(8, setting, "its fields hold, and FCBSY is clear")?;
+    }
+    // FCPASS is about the status of a pause, never about which frames the host gets.
+    for (setting, failed) in [(FCEN, 1 << 30), (FCEN | FCPASS, 0)] {
+        let mut chip = Chip::started(&[pause(other, 7)], wrong)?;
+        chip.set_mac(1, FDPX | TXEN | RXEN | RXALL)?;
+        chip.set_mac(8, setting)?;
+        chip.read(RX_FIFO_INF)?;
+        chip.shows(RX_STATUS, 1 << 30, failed, "Filtering Fail, as FCPASS says")?;
     }
     Ok(())
 }
@@ -371,6 +380,21 @@ pub fn phy_basic(wrong: Option<Wrong>) -> Verdict {
         chip.set_phy(0, value)?;
         chip.phy_reads(0, u16::MAX, value, "a field holds what is written")?;
     }
+    for (value, speed) in [
+        (0, 0b001),
+        (1 << 8, 0b101),
+        (1 << 13, 0b010),
+        (0x2100, 0b110),
+    ] {
+        chip.set_phy(0, value)?;
+        chip.phy_reads(1, LINK_AND_NEGOTIATION, 1 << 2, "a link, not negotiated")?;
+        chip.phy_reads(
+            31,
+            1 << 12 | 0b111 << 2,
+            speed << 2,
+            "it has the forced speed",
+        )?;
+    }
     chip.set_phy(0, 0x3200)?;
     chip.phy_reads(0, u16::MAX, 0x3000, "bit 9 clears itself")?;
     chip.set_phy(0, 0x0100)?;
@@ -420,6 +444,7 @@ pub fn phy_ext(wrong: Option<Wrong>) -> Verdict {
     }
     chip.set_phy(0, 1 << 15)?;
     chip.phy_reads(18, 0x00FF, 0b011 << 5 | 1, "MODE and PHYAD outlive a reset")?;
+    chip.phy_reads(0, 0x3500, 0x2100, "and MODE chooses what it leaves")?;
     chip.phy_reads(30, u16::MAX, 0, "the interrupt mask does not")?;
     chip.phy_reads(17, 1 << 1, 1 << 1, "ENERGYON is left alone by it")
 }

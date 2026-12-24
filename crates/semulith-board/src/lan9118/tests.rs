@@ -13,6 +13,11 @@ const RX_REPLAY: &str =
 
 /// `MAC_CR` with both directions on, in full duplex, filtering by address.
 const ON: u32 = 1 << 20 | TXEN | RXEN;
+/// The modes of `MAC_CR` that take every frame, all but this station's, and what the hash table
+/// has.
+const PRMS: u32 = 1 << 18;
+const INVFILT: u32 = 1 << 17;
+const HO: u32 = 1 << 15;
 /// The station address the tests program.
 pub(super) const STATION: [u8; 6] = [0x02, 0x00, 0x5E, 0x10, 0x20, 0x30];
 pub(super) const EVERYONE: [u8; 6] = [0xFF; 6];
@@ -681,10 +686,7 @@ fn a_full_receive_status_fifo_is_an_error() {
 
 #[test]
 fn the_address_filter_follows_table_3_1() {
-    const PRMS: u32 = 1 << 18;
     const MCPAS: u32 = 1 << 19;
-    const INVFILT: u32 = 1 << 17;
-    const HO: u32 = 1 << 15;
     const HPFILT: u32 = 1 << 13;
     const BCAST: u32 = 1 << 11;
     let other = [0x02, 0, 0, 0, 0, 1];
@@ -788,6 +790,30 @@ fn a_status_word_says_what_the_frame_is() {
             runt.clone(),
             38 << 16 | error | 1 << 11 | typed,
         ),
+        (
+            "a runt that says it is longer",
+            PASSBAD,
+            ethernet(STATION, 100, &counting(20)),
+            38 << 16 | error | 1 << 11 | 1 << 12,
+        ),
+        (
+            "a runt of the length it says",
+            PASSBAD,
+            ethernet(STATION, 20, &counting(20)),
+            38 << 16 | error | 1 << 11,
+        ),
+        (
+            "a runt, stripped",
+            PASSBAD | PADSTR,
+            ethernet(STATION, 10, &counting(20)),
+            24 << 16 | error | 1 << 11 | 1 << 12,
+        ),
+        (
+            "a runt without a length",
+            PASSBAD,
+            [&STATION[..], &counting(6)].concat(),
+            12 << 16 | error | 1 << 11,
+        ),
         ("an ignored runt", 0, runt, 0),
         (
             "a wrong check",
@@ -802,6 +828,12 @@ fn a_status_word_says_what_the_frame_is() {
             1519 << 16 | error | 1 << 7 | typed,
         ),
         ("a tagged frame", 0, long(0x8100), 1519 << 16 | typed),
+        (
+            "a register at zero names no tag",
+            0,
+            long(0),
+            1519 << 16 | error | 1 << 7 | 1 << 12,
+        ),
         (
             "stripped",
             PADSTR,
@@ -1048,14 +1080,14 @@ fn the_phy_shows_the_declared_scene_and_keeps_what_is_written() {
     }
     assert_eq!(chip.notes(), Notes::default());
     let changes = [
-        (0, 0x2100, 0x2100, 0x3000, 0x3000),
+        (0, 0x2100, 0x2100, 0x0000, 0x3000),
         (4, 0x0DE1, 0x0DE1, 0x01E1, 0x01E1),
         (17, 0x2000, 0x2002, 0x0002, 0x0002),
         (18, 0x0001, 0x0001, 0x0001, 0x00E1),
         (27, 0x0400, 0x040B, 0x040B, 0x000B),
         (30, 0x00FF, 0x00FF, 0, 0),
-        (31, 0x0020, 0x1038, 0x1058, 0x1058),
-        (1, 0xFFFF, 0x782D, 0x782D, 0x782D),
+        (31, 0x0020, 0x0038, 0x0044, 0x1058),
+        (1, 0xFFFF, 0x780D, 0x780D, 0x782D),
     ];
     // A reset through Basic Control keeps the bits marked NASR; one through PMT_CTRL does not.
     for through_mii in [true, false] {
@@ -1088,9 +1120,12 @@ fn the_phy_shows_the_declared_scene_and_keeps_what_is_written() {
     assert_eq!(read_phy(&mut chip, 7), 0);
     assert_eq!(chip.notes().off_map, 1);
     write_mac(&mut chip, 7, 0x77);
-    write_mac(&mut chip, 6, 2 << 11 | 1);
-    assert_eq!(read_mac(&mut chip, 7), 0x77, "no PHY answers at address 2");
-    assert_eq!(chip.notes().off_map, 2);
+    write_mac(&mut chip, 6, 2 << 11 | 4 << 6 | 1 << 1 | 1);
+    assert_eq!(read_mac(&mut chip, 7), 0x77, "a write changes no data");
+    assert_eq!(read_phy(&mut chip, 4), 0x01E1, "and reaches no PHY");
+    write_mac(&mut chip, 6, 2 << 11 | 3 << 6 | 1);
+    assert_eq!(read_mac(&mut chip, 7), 0, "no PHY answers at address 2");
+    assert_eq!(chip.notes().off_map, 3);
 }
 
 /// `MAC_CR` for a loopback in the MAC, and the PHY's Basic Control for one in the PHY.
@@ -1201,7 +1236,7 @@ fn a_powered_down_phy_loses_the_link_and_its_clocks() {
     assert_eq!(received, 1, "the recorded frame came before");
     chip.arriving.push_back(recorded.clone());
     try_phy(&mut chip, 0, 0x3800).unwrap();
-    for (index, value) in [(0, 0x3800), (1, 0x7809), (17, 0), (31, 0x0058), (2, 7)] {
+    for (index, value) in [(0, 0x3800), (1, 0x7809), (17, 0), (31, 0x0048), (2, 7)] {
         assert_eq!(read_phy(&mut chip, index), value, "PHY register {index}");
     }
     assert_eq!(read(&mut chip, IRQ_CFG) >> 12 & 1, 1, "the link went down");
@@ -1235,6 +1270,118 @@ fn a_powered_down_phy_loses_the_link_and_its_clocks() {
     assert_eq!(read(&mut chip, TX_STATUS), 9 << 16);
     assert_eq!(read(&mut chip, RX_FIFO_INF) >> 16, received + 1);
     assert_eq!(chip.finish().len(), 2);
+}
+
+#[test]
+fn the_link_is_what_both_sides_offer_or_what_the_guest_forces() {
+    let negotiates = 1 << 12 | 1 << 9;
+    // Register 31, bits 4 to 2: 101 and 001 are 10BASE-T, 110 and 010 100BASE-TX, and the top
+    // bit of the three full duplex. Bit 12 is Autodone; bits 5 and 2 of register 1 follow.
+    for (offers, control, done, speed) in [
+        (0x01E1, negotiates, true, 0b110),
+        (0x00E1, negotiates, true, 0b010),
+        (0x0061, negotiates, true, 0b101),
+        (0x0021, negotiates, true, 0b001),
+        (0x01E1, 0, false, 0b001),
+        (0x01E1, 1 << 8, false, 0b101),
+        (0x0021, 1 << 13, false, 0b010),
+        (0x0021, 1 << 13 | 1 << 8, false, 0b110),
+    ] {
+        let mut chip = started(&[ethernet(STATION, 0x0800, &[7; 46])], ON);
+        try_phy(&mut chip, 4, offers).unwrap();
+        assert_eq!(read_phy(&mut chip, 31), 0x1058, "a write offers nothing");
+        try_phy(&mut chip, 0, control).unwrap();
+        let what = format!("{offers:#x}, {control:#x}");
+        let shown = 1 << 6 | u32::from(done) << 12 | speed << 2;
+        assert_eq!(read_phy(&mut chip, 31), shown, "{what}");
+        let status = 0x7809 | u32::from(done) << 5 | 1 << 2;
+        assert_eq!(read_phy(&mut chip, 1), status, "{what}");
+        assert_eq!(read_phy(&mut chip, 0), control & !(1 << 9), "{what}");
+        assert_eq!(read_phy(&mut chip, 29), 0, "the link is never lost");
+        queue(&mut chip, 1, &counting(60));
+        assert_eq!(read(&mut chip, INT_STS) & interrupt::PHY, 0);
+        assert_eq!((chip.sent().len(), chip.unread_frames()), (1, 0), "{what}");
+    }
+    // Switched on again, it negotiates on what is advertised by then.
+    let mut chip = started(&[], ON);
+    try_phy(&mut chip, 0, 0).unwrap();
+    try_phy(&mut chip, 4, 0x0061).unwrap();
+    try_phy(&mut chip, 0, 1 << 12).unwrap();
+    assert_eq!(read_phy(&mut chip, 31), 1 << 12 | 1 << 6 | 0b101 << 2);
+    try_phy(&mut chip, 4, 0x01E1).unwrap();
+    try_phy(&mut chip, 0, 1 << 12).unwrap();
+    assert_eq!(read_phy(&mut chip, 31), 1 << 12 | 1 << 6 | 0b101 << 2);
+}
+
+#[test]
+fn a_guest_that_offers_nothing_has_no_link() {
+    let recorded = ethernet(STATION, 0x0800, &[7; 46]);
+    let mut chip = started(std::slice::from_ref(&recorded), ON);
+    try_phy(&mut chip, 4, 0x0C01).unwrap();
+    try_phy(&mut chip, 0, 0x3200).unwrap();
+    assert_eq!(read_phy(&mut chip, 1), 0x7809);
+    assert_eq!(read_phy(&mut chip, 31), 1 << 6 | 0b010 << 2, "the default");
+    assert_eq!(read_phy(&mut chip, 17), 1 << 1, "the line has energy");
+    assert_eq!(read_phy(&mut chip, 29), 1 << 4, "the link went down");
+    try_phy(&mut chip, 0, 0x3200).unwrap();
+    assert_eq!(read_phy(&mut chip, 29), 0, "it was down already");
+    // The clocks run: a packet leaves, is lost, and says that there was no carrier.
+    queue(&mut chip, 3, &counting(60));
+    read(&mut chip, INT_STS);
+    assert_eq!(read(&mut chip, TX_STATUS), 3 << 16 | 1 << 15 | 1 << 10);
+    assert_eq!((chip.sent().len(), chip.unread_frames()), (0, 1));
+    assert_eq!(read(&mut chip, RX_FIFO_INF), 0, "and nothing arrives");
+    // A loopback needs no link.
+    write_mac(&mut chip, 1, ON | LOOPBK);
+    queue(&mut chip, 4, &recorded[..60]);
+    read(&mut chip, INT_STS);
+    assert_eq!(read(&mut chip, TX_STATUS), 4 << 16);
+    assert_eq!(take(&mut chip).1, recorded);
+    write_mac(&mut chip, 1, ON);
+    // With something to offer, the link is back and so is the recording.
+    try_phy(&mut chip, 4, 0x0101).unwrap();
+    try_phy(&mut chip, 0, 0x3200).unwrap();
+    assert_eq!(read_phy(&mut chip, 1), 0x782D);
+    read(&mut chip, INT_STS);
+    assert_eq!(chip.unread_frames(), 0);
+}
+
+#[test]
+fn special_modes_choose_what_a_phy_reset_leaves_and_where_it_answers() {
+    // Table 5-9: register 0, register 4, and the speed that follows.
+    for (mode, control, offers, speed) in [
+        (0b000, 0x0000, 0x01E1, 0b001),
+        (0b001, 0x0100, 0x01E1, 0b101),
+        (0b010, 0x2000, 0x01E1, 0b010),
+        (0b011, 0x2100, 0x01E1, 0b110),
+        (0b100, 0x3000, 0x0081, 0b010),
+        (0b101, 0x3000, 0x0081, 0b010),
+        (0b110, 0x3000, 0x01E1, 0b110),
+        (0b111, 0x3000, 0x01E1, 0b110),
+    ] {
+        let mut chip = started(&[], ON);
+        try_phy(&mut chip, 18, mode << 5 | 1).unwrap();
+        assert_eq!(read_phy(&mut chip, 0), 0x3000, "nothing before a reset");
+        assert_eq!(read_phy(&mut chip, 31), 0x1058);
+        try_phy(&mut chip, 0, 1 << 15).unwrap();
+        assert_eq!(read_phy(&mut chip, 0), control, "mode {mode:03b}");
+        assert_eq!(read_phy(&mut chip, 4), offers, "mode {mode:03b}");
+        let done = control >> 12 & 1;
+        let shown = done << 12 | 1 << 6 | speed << 2;
+        assert_eq!(read_phy(&mut chip, 31), shown, "mode {mode:03b}");
+        assert_eq!(read_phy(&mut chip, 18), mode << 5 | 1);
+        // A hardware reset reads the straps again.
+        write(&mut chip, PMT_CTRL, 1 << 10);
+        assert_eq!(read_phy(&mut chip, 18), 0x00E1);
+        assert_eq!(read_phy(&mut chip, 0), 0x3000);
+    }
+    let mut chip = started(&[], ON);
+    try_phy(&mut chip, 18, 0x00E2).unwrap();
+    assert_eq!(read_phy(&mut chip, 3), 0, "nothing answers at address 1");
+    assert_eq!(chip.notes().off_map, 1);
+    write_mac(&mut chip, 6, 2 << 11 | 3 << 6 | 1);
+    assert_eq!(read_mac(&mut chip, 7), 0xC0D1, "the PHY is at address 2");
+    assert_eq!(chip.notes().off_map, 1);
 }
 
 #[test]
@@ -1337,7 +1484,10 @@ fn a_full_receiver_asks_for_a_pause_and_then_for_more() {
         write(&mut chip, AFC_CFG, 4 << 16 | 3 << 8 | FCANY);
         assert_eq!(chip.sent().len(), 4, "{control:#x}");
     }
+    write(&mut chip, TX_CFG, STOP_TX);
     write_mac(&mut chip, 1, ON);
+    assert_eq!(chip.sent().len(), 4, "TX_ON is the transmitter's too");
+    write(&mut chip, TX_CFG, TX_ON);
     assert_eq!(chip.sent().len(), 5, "the level is still reached");
     write(&mut chip, AFC_CFG, 4 << 16 | 3 << 8 | 0xE);
     assert_eq!(chip.sent().len(), 5, "FCANY alone is for full duplex");
@@ -1364,12 +1514,12 @@ fn a_pause_frame_holds_back_one_question_s_packet() {
     for (what, frame, control, flow, held, taken) in [
         ("a pause", &long, ON, enabled, true, 0),
         (
-            "one that is passed on",
+            "FCPASS does not choose what is received",
             &long,
             ON,
             enabled | FCPASS,
             true,
-            1,
+            0,
         ),
         (
             "a pause of no time",
@@ -1404,6 +1554,22 @@ fn a_pause_frame_holds_back_one_question_s_packet() {
         read(&mut chip, TX_FIFO_INF);
         assert_eq!(chip.sent().len(), 1, "{what}: it lasts for one question");
     }
+    // What it does choose is the status of a pause that the address filter would not take.
+    const RXALL: u32 = 1 << 31;
+    let passed = |frame: &Vec<u8>, control: u32, flow: u32| {
+        let mut chip = started(std::slice::from_ref(frame), control);
+        write_mac(&mut chip, 8, flow);
+        read(&mut chip, INT_STS);
+        read(&mut chip, RX_STATUS) & 1 << 30 == 0
+    };
+    assert!(!passed(&long, ON | RXALL, enabled));
+    assert!(passed(&long, ON | RXALL, enabled | FCPASS));
+    assert!(!passed(&long, ON | RXALL, FCPASS), "not decoded");
+    assert!(!passed(&broken, ON | RXALL, enabled | FCPASS), "not valid");
+    assert!(
+        passed(&long, ON | RXALL | PRMS, enabled),
+        "a mode comes first"
+    );
     let mut chip = started(&[long.clone(), pause_frame(other, 0)], ON);
     write_mac(&mut chip, 8, enabled);
     queue(&mut chip, 1, &counting(60));
@@ -1450,6 +1616,13 @@ fn back_pressure_keeps_the_next_frame_out() {
         assert_eq!(chip.unread_frames(), 0, "{what}: it is sent again");
         assert_eq!(chip.notes(), Notes::default(), "{what}");
     }
+    let mut chip = started(&[first.clone(), first], half);
+    write_mac(&mut chip, 8, FCEN);
+    write(&mut chip, AFC_CFG, 2 << 16 | 1 << 8 | FCANY);
+    write(&mut chip, TX_CFG, STOP_TX);
+    read(&mut chip, RX_FIFO_INF);
+    read(&mut chip, RX_FIFO_INF);
+    assert_eq!(chip.unread_frames(), 0, "no back pressure without TX_ON");
 }
 
 /// The eight words of `WUFF` for a filter 0 with `command` that compares the bytes of `mask` from
@@ -1565,12 +1738,44 @@ fn a_frame_that_passes_a_filter_wakes_the_chip() {
         ),
         ("a group", for_groups, ON | 1 << 19, 0, ip(group), true),
         (
-            "a group not listened to",
+            "a group, whatever MAC_CR receives",
             for_groups,
             ON,
             0,
             ip(group),
+            true,
+        ),
+        (
+            "another station, received by PRMS",
+            spaced,
+            ON | PRMS,
+            0,
+            ip(other),
             false,
+        ),
+        (
+            "another station, for GUE",
+            off,
+            ON | PRMS,
+            GUE,
+            ip(other),
+            false,
+        ),
+        (
+            "this station, kept out by INVFILT",
+            spaced,
+            ON | INVFILT,
+            0,
+            ip(STATION),
+            true,
+        ),
+        (
+            "this station, absent from the hash table",
+            off,
+            ON | HO,
+            GUE,
+            ip(STATION),
+            true,
         ),
         ("the filter is off", off, ON, 0, ip(STATION), false),
         ("past the end", late, ON, 0, ip(STATION), false),
@@ -1706,6 +1911,21 @@ fn a_magic_packet_wakes_the_chip() {
             assert_eq!(chip.unread_frames(), 0);
         }
     }
+    // The modes that choose what is received have no part in it (§3.5.1).
+    for (mode, to, wakes) in [
+        (PRMS, STATION, true),
+        (PRMS, other, false),
+        (INVFILT, STATION, true),
+        (INVFILT, other, false),
+        (HO, STATION, true),
+        (1 << 11, [0xFF; 6], true),
+    ] {
+        let mut chip = started(&[ethernet(to, 0x0842, &whole)], ON | mode);
+        write_mac(&mut chip, 12, MPEN);
+        read(&mut chip, INT_STS);
+        let found = read_mac(&mut chip, 12) & MPR != 0;
+        assert_eq!(found, wakes, "MAC_CR bit {mode:#x}, to {to:x?}");
+    }
     // Awake, each enable finds its own kind and no other.
     let frame = ethernet(STATION, 0x0842, &whole);
     for (enable, found) in [(WUEN, 0), (WUEN | GUE, WUFR), (WUEN | MPEN, MPR)] {
@@ -1839,6 +2059,18 @@ fn the_interrupt_line_is_status_and_enable() {
     assert_eq!(read(&mut chip, IRQ_CFG), 0);
     write(&mut chip, INT_STS, interrupt::SW);
     assert_eq!(read(&mut chip, INT_STS), 0);
+    // Software raises it by setting the enable, not by leaving it set.
+    for (enables, raised) in [
+        (interrupt::SW, interrupt::SW),
+        (interrupt::SW | interrupt::RXE, 0),
+        (0, 0),
+        (interrupt::SW, interrupt::SW),
+        (0, 0),
+    ] {
+        write(&mut chip, INT_EN, enables);
+        assert_eq!(read(&mut chip, INT_STS), raised, "INT_EN {enables:#x}");
+        write(&mut chip, INT_STS, interrupt::SW);
+    }
     write(&mut chip, TX_DATA, 1 << 31 | FIRST | LAST | 4);
     write(&mut chip, TX_DATA, 4);
     assert_eq!(read(&mut chip, INT_STS), 0);

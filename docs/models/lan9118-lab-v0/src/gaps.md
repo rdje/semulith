@@ -31,7 +31,8 @@ The sharpest findings are not silences but conflicts the composition must verdic
 - **The wire-domain link scene.** Note 3-11 makes the PHY's Link Status load-bearing
   (drivers wait for it after any PHY reset); on this board the wire is the
   recorded-trace replay backend, so the link scene is declared, never live
-  (`REQ-D-NIC-PHY-LINK`), and only a guest that powers the PHY down loses the link. GPIO pin reads are the same class on a board that wires no
+  (`REQ-D-NIC-PHY-LINK`), and a guest loses the link only by powering the PHY down
+  or by advertising nothing. GPIO pin reads are the same class on a board that wires no
   pins (`REQ-D-NIC-GPIO-PINS`).
 
 ## The deferred and the absent, with their owners
@@ -49,8 +50,8 @@ The sharpest findings are not silences but conflicts the composition must verdic
   filters, so the board declares one (`D-BOARD-NIC-SLEEP`). A program whose filters never match on real
   hardware may need another.
 - **The wire's timing** — not modelled, and declared: frames move when the guest asks about
-  them (`D-BOARD-NIC-WIRE`). Deferral and carrier loss never happen, so no status word
-  reports one, and a collision happens only in the PHY's collision test.
+  them (`D-BOARD-NIC-WIRE`). Deferral and a carrier lost on the way never happen, so no
+  status word reports one, a packet sent without a link reports No Carrier, and a collision happens only in the PHY's collision test.
 - ~~**Firmware probes**~~ **landed** (`P5-BOARD.5` d): `network` and `refusals`, in
   `profiles/netboard-lab-v0/probes/`.
 - **An EEPROM** — absent *by board design* (board.sexp wires none): the auto-load's

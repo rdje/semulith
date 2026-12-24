@@ -223,6 +223,8 @@ const RXEN: u32 = 1 << 2;
 
 /// Transmit status bits 15 and 8: an error, and it is that every attempt met a collision.
 const EXCESSIVE_COLLISIONS: u32 = (1 << 15) | (1 << 8);
+/// The transmit status of a packet sent without a link: No Carrier, and the error bit it sets.
+const NO_CARRIER: u32 = 1 << 15 | 1 << 10;
 
 /// Words in the transmit status FIFO, whatever the allocation (§5.3.9.1).
 const TX_STATUS_WORDS: usize = 128;
@@ -392,7 +394,8 @@ impl Registers {
             _ if destination == self.station() => FCADD,
             _ => 0,
         };
-        let on = self.flow & FCEN != 0 && self.mac_cr & (FDPX | TXEN) == TXEN;
+        let sends = self.tx_cfg & TX_ON != 0 && self.mac_cr & TXEN != 0;
+        let on = self.flow & FCEN != 0 && self.mac_cr & FDPX == 0 && sends;
         on && self.afc_cfg & (class | FCANY) != 0
     }
 }
@@ -565,8 +568,10 @@ impl Lan9118 {
             IRQ_CFG => self.registers.irq_cfg = self.fields(word, 0xFF00_0111, 0x7000),
             INT_STS => self.registers.int_sts &= !self.fields(word, interrupt::ALL, 0),
             INT_EN => {
+                let was_set = self.registers.int_en & interrupt::SW;
                 self.registers.int_en = self.fields(word, interrupt::ALL, 0);
-                self.registers.int_sts |= word & interrupt::SW;
+                // Setting the enable is what raises it; one that stays set raises nothing.
+                self.registers.int_sts |= word & interrupt::SW & !was_set;
             }
             FIFO_INT => self.registers.fifo_int = self.fields(word, 0xFFFF_00FF, 0),
             RX_CFG => self.configure_receive(word),
@@ -874,11 +879,14 @@ impl Lan9118 {
         }
     }
 
-    /// The operation a write of `command` to `MII_ACC` starts. Only address 1 has a PHY.
+    /// The operation a write of `command` to `MII_ACC` starts. One address has a PHY.
     fn phy_operation(&mut self, command: u32) {
         let index = (command >> 6) & 31;
-        if (command >> 11) & 31 != 1 {
+        if (command >> 11) & 31 != self.phy.address() {
             self.notes.off_map += 1;
+            if command & 0b10 == 0 {
+                self.registers.mii_data = 0;
+            }
         } else if command & 0b10 == 0 {
             let value = self.phy.read(index);
             self.notes.off_map += u64::from(value.is_none());
@@ -909,6 +917,7 @@ impl Lan9118 {
         if !self.is_clocked() || !self.registers.is_awake() {
             return false;
         }
+        let cut_off = !self.is_looped() && !self.phy.is_linked();
         let r = &mut self.registers;
         let collided = r.mac_cr & (FDPX | LOOPBK) == 0 && self.phy.collides();
         let on = r.tx_cfg & TX_ON != 0 && r.mac_cr & TXEN != 0;
@@ -923,12 +932,17 @@ impl Lan9118 {
         };
         if let Some(packet) = departure {
             self.notes.broken_rules += u64::from(!r.must_be_one);
-            let status = (packet.tag << 16) | (u32::from(collided) * EXCESSIVE_COLLISIONS);
+            let trouble = match (collided, cut_off) {
+                (true, _) => EXCESSIVE_COLLISIONS,
+                (_, true) => NO_CARRIER,
+                _ => 0,
+            };
+            let status = (packet.tag << 16) | trouble;
             if full {
                 r.int_sts |= interrupt::TXSO;
                 self.tx_status_overrun = true;
             } else {
-                // The scene has no deferral or carrier loss: no other bit is set.
+                // The scene has no deferral and no lost carrier: no other bit is set.
                 self.tx_status.push_back(status);
             }
             if collided {
@@ -939,10 +953,13 @@ impl Lan9118 {
         true
     }
 
-    /// `frame` goes out on the wire, or in loopback to this chip's own receiver.
+    /// `frame` goes out on the wire, or in loopback to this chip's own receiver. Without a link
+    /// it goes nowhere.
     fn leave(&mut self, frame: Vec<u8>) {
         if !self.is_looped() {
-            self.sent.push(frame);
+            if self.phy.is_linked() {
+                self.sent.push(frame);
+            }
         } else if self.registers.mac_cr & RCVOWN == 0 {
             self.arrive(frame);
         }
@@ -956,7 +973,8 @@ impl Lan9118 {
         let r = &mut self.registers;
         let used = self.rx.used();
         let (high, low) = r.flow_levels();
-        let on = r.afc_cfg & FCANY != 0 && r.mac_cr & (FDPX | TXEN) == FDPX | TXEN;
+        let sends = r.tx_cfg & TX_ON != 0 && r.mac_cr & TXEN != 0;
+        let on = r.afc_cfg & FCANY != 0 && r.mac_cr & FDPX != 0 && sends;
         if !on || !running {
             (r.level_reached, r.partner_paused) = (false, false);
             return;
@@ -973,14 +991,15 @@ impl Lan9118 {
         }
     }
 
-    /// One recorded frame arrives, if the MAC is clocked and the receiver is on. Under back
+    /// One recorded frame arrives, if there is a link and the receiver is on. Under back
     /// pressure it waits, as a station that saw the collision would send it again later.
     fn receive(&mut self) {
         let r = &self.registers;
         let destination = self.arriving.front().and_then(|frame| frame.get(..6));
         let above = self.rx.used() >= r.flow_levels().0;
         let jammed = above && !r.watches() && destination.is_some_and(|to| r.jams(to));
-        let off = !self.is_clocked() || r.pmt_ctrl & PM_MODE == D2;
+        // A PHY that is off has no link either.
+        let off = !self.phy.is_linked() || r.pmt_ctrl & PM_MODE == D2;
         if !off && r.mac_cr & RXEN != 0 && !jammed {
             if let Some(frame) = self.arriving.pop_front() {
                 self.arrive(frame);
@@ -998,11 +1017,13 @@ impl Lan9118 {
         if frame.len() < frame::SHORTEST || !frame::is_intact(frame) {
             return;
         }
+        // The modes of MAC_CR choose what is received, and have no part here: a wake-up frame is
+        // for this station, for everyone (Note 3-3), or for a group that a filter or a Magic
+        // Packet names (Table 3-4, §3.5.1).
         let group = to[0] & 1 != 0;
-        // A broadcast counts, whatever `BCAST` says (Note 3-3).
-        let addressed = r.filter(false).accepts(to) || to == [0xFF; 6];
+        let addressed = group || to == r.station();
         let known = (r.wucsr & GUE != 0 && !group) || r.wake_filters.pass(frame);
-        let magic = (addressed || group) && wake::is_magic(frame, r.station());
+        let magic = addressed && wake::is_magic(frame, r.station());
         let looks_for = |enable: u32| !r.is_awake() || r.wucsr & enable != 0;
         let mut arrived = 0;
         if looks_for(WUEN) && addressed && known {

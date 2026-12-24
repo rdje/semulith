@@ -58,7 +58,8 @@ pub(super) struct Filter {
     pub address: [u8; 6],
     /// `HASHH` above `HASHL`.
     pub hash: u64,
-    /// The frame is one of flow control's, which `FCPASS` passes whatever its address.
+    /// The frame is one of flow control's, and `FCPASS` has its status say that it passed. That
+    /// decides nothing about which frames the host gets (§5.4.8).
     pub control_frame: bool,
     /// `VLAN1` and `VLAN2`.
     pub tags: [u16; 2],
@@ -95,12 +96,12 @@ impl Filter {
             return None;
         }
         let destination = frame.first_chunk::<6>().copied();
-        let accepted =
-            self.control_frame || destination.is_some_and(|address| self.accepts(address));
+        let accepted = destination.is_some_and(|address| self.accepts(address));
         if !accepted && !is(EVERYTHING) {
             return None;
         }
-        let mut status = if accepted { 0 } else { FILTER_FAILED };
+        let passed = accepted || self.control_frame;
+        let mut status = if passed { 0 } else { FILTER_FAILED };
         status |= match destination {
             Some([0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]) => BROADCAST,
             Some([first, ..]) if first & 1 != 0 => MULTICAST,
@@ -119,7 +120,8 @@ impl Filter {
         if let Some(&[high, low]) = frame.get(HEADER - 2..HEADER) {
             let kind = u16::from_be_bytes([high, low]);
             let stated = usize::from(kind);
-            let longest = if self.tags.contains(&kind) {
+            // A tag is a type. A register at zero, its reset value, names none.
+            let longest = if stated > LARGEST_LENGTH && self.tags.contains(&kind) {
                 1522
             } else {
                 1518
@@ -129,9 +131,10 @@ impl Filter {
             }
             if stated > LARGEST_LENGTH {
                 status |= TYPED;
-            } else if !runt {
-                let data = frame.len() - HEADER - frame::CHECK;
-                if data != stated.max(LEAST_DATA) {
+            } else {
+                let data = frame.len().saturating_sub(HEADER + frame::CHECK);
+                // A sender fills short data up; a runt can still have the length it states.
+                if data != stated && data != stated.max(LEAST_DATA) {
                     status |= WRONG_LENGTH;
                 }
                 if is(STRIP) && stated < LEAST_DATA {
