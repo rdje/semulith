@@ -233,8 +233,9 @@
 
 (request
   (id "REQ-QEMU-VIRT-DEVICES")
-  (status open)
+  (status resolved)
   (wanted "four more files of the QEMU commit already held (11.1.50, 9c88811b): include/hw/misc/sifive_test.h, hw/misc/sifive_test.c, hw/char/serial.c and hw/intc/riscv_aclint.c with its header")
   (why "P5-BOARD.15: a board that runs archogen's spike. virt.c places the test device and does not define the values a program writes to it, and no other held document does (hw/misc/sifive_test.c is sha256 ca569290...c449 at tag v11.1.1). The other two say what QEMU's serial port and timer do where TI's data sheet and SiFive's manual leave a choice; the board's choices are to be compared with them")
   (doc "QEMU source files, at the commit of qemu/riscv-virt/current/virt.c")
+  (answer "FULFILLED 2026-12-24 by the corpus (its REQ-059), at the commit asked for: the four files and the timer's header. sifive_test.c and its header are adopted as QEMU-SIFIVE-TEST-C and -H, sha256 verified; serial.c and riscv_aclint.c are held there for the board's comparison (P5-BOARD.15 slice f)")
   (updated "2026-12-24"))

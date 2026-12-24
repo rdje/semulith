@@ -99,4 +99,10 @@ pinned-sources (sifive-clint-lab-v0)	profiles/sifive-clint-lab-v0/sources.sexp	-
 requirements (sifive-clint-lab-v0)	profiles/sifive-clint-lab-v0/profile.sexp	profiles/sifive-clint-lab-v0/requirements.sexp	RECORD-SCHEMA
 obligations (sifive-clint-lab-v0)	profiles/sifive-clint-lab-v0/requirements.sexp	profiles/sifive-clint-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 expected-results (sifive-clint-lab-v0)	profiles/sifive-clint-lab-v0/expectations/	-	-
+configuration (sifive-test-lab-v0)	profiles/sifive-test-lab-v0/profile.sexp	-	-
+state (sifive-test-lab-v0)	profiles/sifive-test-lab-v0/state.sexp	profiles/sifive-test-lab-v0/profile.sexp	PROFILE-CONSISTENCY
+pinned-sources (sifive-test-lab-v0)	profiles/sifive-test-lab-v0/sources.sexp	-	-
+requirements (sifive-test-lab-v0)	profiles/sifive-test-lab-v0/profile.sexp	profiles/sifive-test-lab-v0/requirements.sexp	RECORD-SCHEMA
+obligations (sifive-test-lab-v0)	profiles/sifive-test-lab-v0/requirements.sexp	profiles/sifive-test-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
+expected-results (sifive-test-lab-v0)	profiles/sifive-test-lab-v0/expectations/	-	-
 book index (semulith-book)	docs/book/src/	docs/book/src/index.md	BOOK-INDEX

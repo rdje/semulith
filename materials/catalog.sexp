@@ -1224,6 +1224,38 @@
     (note "The serial port of archogen's first machine and of QEMU's virt is a part of this kind. The sheet says nothing of a machine's
            register spacing or of its clock."))
   (material
+    (id "QEMU-SIFIVE-TEST-C")
+    (title "QEMU SiFive Test Finisher (hw/misc/sifive_test.c)")
+    (revision "11.1.50, commit 9c88811b81a935a172c5c873b2ada2d9b38a5f74")
+    (release-kind final)
+    (licence "GPL-2.0-or-later")
+    (licence-evidence "the notice at the head of the file, read 2026-12-24 (P5-BOARD.15). Nothing of it is redistributed: the
+                       dossier states facts by the name of a function, in its own words.")
+    (corpus "chipdoc")
+    (corpus-path "qemu/riscv-virt/current/sifive_test.c")
+    (cache-path "qemu/riscv-virt/sifive_test.c")
+    (sha256 "ca5692906ceea8015018b1e770f488b4af4bbab7d3df2295b88d8c67ae2ec449")
+    (bytes 2997)
+    (supplies "the device by which a program ends its run: the size of its region, the parts of a write, what a read returns, the sizes of access")
+    (status wanted)
+    (note "The device of archogen's first machine at 0x0010_0000. SiFive published no document of it that is held here."))
+  (material
+    (id "QEMU-SIFIVE-TEST-H")
+    (title "QEMU Test Finisher interface (include/hw/misc/sifive_test.h)")
+    (revision "11.1.50, commit 9c88811b81a935a172c5c873b2ada2d9b38a5f74")
+    (release-kind final)
+    (licence "GPL-2.0-or-later")
+    (licence-evidence "the notice at the head of the file, read 2026-12-24 (P5-BOARD.15). Nothing of it is redistributed: the
+                       dossier states facts by the name of a function, in its own words.")
+    (corpus "chipdoc")
+    (corpus-path "qemu/riscv-virt/current/sifive_test.h")
+    (cache-path "qemu/riscv-virt/sifive_test.h")
+    (sha256 "c0e23f39bba02f42853215944e4a1d54e3672510e82b25c790935e6390574f64")
+    (bytes 1250)
+    (supplies "the three status values of the test device")
+    (status wanted)
+    (note "Read with QEMU-SIFIVE-TEST-C."))
+  (material
     (id "UBLOX-SARA-R4-AT")
     (title "u-blox SARA-R4 series AT commands manual")
     (revision "UBX-17003787 2021-07-08")
