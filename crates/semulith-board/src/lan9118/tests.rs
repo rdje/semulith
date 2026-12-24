@@ -1284,24 +1284,185 @@ fn the_collision_test_stops_a_half_duplex_packet_and_no_other() {
     }
 }
 
+/// A PAUSE frame for `time` slot times, written out by hand from §3.2.1 and IEEE 802.3.
+fn pause_frame(source: [u8; 6], time: u16) -> Vec<u8> {
+    let mut bytes = vec![0x01, 0x80, 0xC2, 0, 0, 1];
+    bytes.extend(source);
+    bytes.extend([0x88, 0x08, 0x00, 0x01, (time >> 8) as u8, time as u8]);
+    bytes.resize(60, 0);
+    frame::sent(bytes, false, true)
+}
+
+#[test]
+fn a_full_receiver_asks_for_a_pause_and_then_for_more() {
+    // Frames of 128 bytes; AFC_HI is 256 bytes and AFC_LO 192.
+    let frames = vec![ethernet(STATION, 0x88B5, &counting(110)); 4];
+    let mut chip = started(&frames, ON);
+    write_mac(&mut chip, 8, 0x1234_0000);
+    write(&mut chip, AFC_CFG, 4 << 16 | 3 << 8 | FCANY);
+    assert_eq!(read(&mut chip, AFC_CFG), 4 << 16 | 3 << 8 | FCANY);
+    let mut wanted = Vec::new();
+    read(&mut chip, RX_FIFO_INF);
+    assert_eq!(chip.sent(), wanted, "nothing at 128 bytes");
+    read(&mut chip, RX_FIFO_INF);
+    wanted.push(pause_frame(STATION, 0x1234));
+    assert_eq!(chip.sent(), wanted, "one frame at 256");
+    read(&mut chip, RX_FIFO_INF);
+    assert_eq!(chip.sent(), wanted, "and no other at 384");
+    assert_eq!(read_mac(&mut chip, 8), 0x1234_0000, "FCBSY is clear again");
+    let take_words = |chip: &mut Lan9118, count: usize| {
+        for _ in 0..count {
+            read(chip, RX_DATA);
+        }
+    };
+    read(&mut chip, RX_STATUS);
+    take_words(&mut chip, 32);
+    read(&mut chip, RX_STATUS);
+    take_words(&mut chip, 16);
+    assert_eq!(chip.sent(), wanted, "192 bytes are not below 192");
+    take_words(&mut chip, 1);
+    wanted.push(pause_frame(STATION, 0));
+    assert_eq!(chip.sent(), wanted, "below AFC_LO the other may go on");
+    take_words(&mut chip, 15);
+    assert_eq!(chip.sent(), wanted, "and is told once");
+    read(&mut chip, RX_FIFO_INF);
+    assert_eq!(chip.sent().len(), 3, "256 bytes again");
+    // Software asks by writing the register, and has to ask with a transmitter.
+    write(&mut chip, AFC_CFG, 4 << 16 | 3 << 8 | FCANY);
+    assert_eq!(chip.sent().len(), 4);
+    assert_eq!(read(&mut chip, TX_FIFO_INF) >> 16, 0, "no status word");
+    for control in [ON & !TXEN, ON & !FDPX] {
+        write_mac(&mut chip, 1, control);
+        write(&mut chip, AFC_CFG, 4 << 16 | 3 << 8 | FCANY);
+        assert_eq!(chip.sent().len(), 4, "{control:#x}");
+    }
+    write_mac(&mut chip, 1, ON);
+    assert_eq!(chip.sent().len(), 5, "the level is still reached");
+    write(&mut chip, AFC_CFG, 4 << 16 | 3 << 8 | 0xE);
+    assert_eq!(chip.sent().len(), 5, "FCANY alone is for full duplex");
+    assert_eq!(chip.notes(), Notes::default());
+    for (flow, word) in [
+        (0x1234_0000, 3 << 16 | 3 << 8 | FCANY),
+        (0, 4 << 16 | 3 << 8 | FCANY),
+    ] {
+        let before = chip.notes().broken_rules;
+        write_mac(&mut chip, 8, flow);
+        write(&mut chip, AFC_CFG, word);
+        assert_eq!(chip.notes().broken_rules, before + 1, "{flow:#x} {word:#x}");
+    }
+}
+
+#[test]
+fn a_pause_frame_holds_back_one_question_s_packet() {
+    let other = [2, 0, 0, 0, 0, 9];
+    let long = pause_frame(other, 0xFFFF);
+    let broken = [&long[..63], &[!long[63]]].concat();
+    let opcode = [&long[..15], &[2], &long[16..60]].concat();
+    let opcode = frame::sent(opcode, false, true);
+    let enabled = 0x0001_0000 | FCEN;
+    for (what, frame, control, flow, held, taken) in [
+        ("a pause", &long, ON, enabled, true, 0),
+        (
+            "one that is passed on",
+            &long,
+            ON,
+            enabled | FCPASS,
+            true,
+            1,
+        ),
+        (
+            "a pause of no time",
+            &pause_frame(other, 0),
+            ON,
+            enabled,
+            false,
+            0,
+        ),
+        ("a broken frame", &broken, ON, enabled | FCPASS, false, 0),
+        ("another opcode", &opcode, ON, enabled | FCPASS, false, 0),
+        ("flow control is off", &long, ON, FCPASS, false, 0),
+        ("half duplex", &long, ON & !FDPX, enabled | FCPASS, false, 0),
+        (
+            "every group is accepted",
+            &long,
+            ON | 1 << 19,
+            enabled,
+            true,
+            1,
+        ),
+    ] {
+        let mut chip = started(std::slice::from_ref(frame), control);
+        write_mac(&mut chip, 8, flow);
+        assert_eq!(read_mac(&mut chip, 8), flow);
+        queue(&mut chip, 1, &counting(60));
+        read(&mut chip, RX_FIFO_INF);
+        assert_eq!(chip.unread_frames(), 0);
+        assert_eq!(read(&mut chip, RX_FIFO_INF) >> 16, taken, "{what}");
+        read(&mut chip, TX_FIFO_INF);
+        assert_eq!(chip.sent().is_empty(), held, "{what}");
+        read(&mut chip, TX_FIFO_INF);
+        assert_eq!(chip.sent().len(), 1, "{what}: it lasts for one question");
+    }
+    let mut chip = started(&[long.clone(), pause_frame(other, 0)], ON);
+    write_mac(&mut chip, 8, enabled);
+    queue(&mut chip, 1, &counting(60));
+    read(&mut chip, RX_FIFO_INF);
+    read(&mut chip, RX_FIFO_INF);
+    read(&mut chip, TX_FIFO_INF);
+    assert_eq!(chip.sent().len(), 1, "no time takes the pause back");
+    let mut chip = started(&[long], ON);
+    write_mac(&mut chip, 8, enabled);
+    queue(&mut chip, 1, &counting(60));
+    read(&mut chip, RX_FIFO_INF);
+    assert_eq!(chip.finish().len(), 1, "time passes once the run is over");
+}
+
+#[test]
+fn back_pressure_keeps_the_next_frame_out() {
+    let half = ON & !FDPX;
+    let group = [1, 0, 0x5E, 0, 0, 1];
+    let every = 1 << 18;
+    let first = ethernet(STATION, 0x88B5, &counting(110));
+    for (what, to, control, flow, class, jammed) in [
+        ("this station", STATION, half, FCEN, FCADD, true),
+        ("a group", group, half, FCEN, FCMULT, true),
+        ("everyone", [0xFF; 6], half, FCEN, FCBRD, true),
+        ("another", [2, 0, 0, 0, 0, 9], half, FCEN, FCANY, true),
+        ("not this station", group, half, FCEN, FCADD | FCBRD, false),
+        ("not a group", [0xFF; 6], half, FCEN, FCADD | FCMULT, false),
+        ("another's", [2, 0, 0, 0, 0, 9], half, FCEN, 0xE, false),
+        ("it is not enabled", STATION, half, 0, FCANY, false),
+        ("no transmitter", STATION, half & !TXEN, FCEN, FCANY, false),
+        ("full duplex", STATION, ON, 1 << 16 | FCEN, FCANY, false),
+    ] {
+        let next = ethernet(to, 0x88B5, &counting(46));
+        let mut chip = started(&[first.clone(), next], control | every);
+        write_mac(&mut chip, 8, flow);
+        write(&mut chip, AFC_CFG, 2 << 16 | 1 << 8 | class);
+        read(&mut chip, RX_FIFO_INF);
+        assert_eq!(chip.unread_frames(), 1, "{what}: 0 bytes are below 128");
+        read(&mut chip, RX_FIFO_INF);
+        assert_eq!(chip.unread_frames(), usize::from(jammed), "{what}");
+        read(&mut chip, RX_STATUS);
+        read(&mut chip, RX_DATA);
+        read(&mut chip, RX_FIFO_INF);
+        assert_eq!(chip.unread_frames(), 0, "{what}: it is sent again");
+        assert_eq!(chip.notes(), Notes::default(), "{what}");
+    }
+}
+
 #[test]
 fn a_function_the_model_lacks_is_refused_and_changes_nothing() {
     let mut chip = started(&[], ON);
-    for (register, word) in [
-        (PMT_CTRL, 1 << 12),
-        (PMT_CTRL, 2 << 12),
-        (AFC_CFG, 0x0012_3401),
-        (AFC_CFG, 8),
-    ] {
+    for (register, word) in [(PMT_CTRL, 1 << 12), (PMT_CTRL, 2 << 12)] {
         let before = chip.clone();
         assert_eq!(store(&mut chip, register, word), Err(Refusal::NoModel));
         assert_eq!(chip, before);
     }
-    for (index, word) in [(8, 0xFFFF_0002), (12, 1 << 2), (12, 1 << 1)] {
+    for (index, word) in [(12, 1 << 2), (12, 1 << 1)] {
         assert_eq!(try_mac(&mut chip, index, word), Err(Refusal::NoModel));
     }
     assert_eq!(read_mac(&mut chip, 1), ON);
-    assert_eq!(read_mac(&mut chip, 8), 0);
     assert_eq!(read_mac(&mut chip, 12), 0);
 }
 

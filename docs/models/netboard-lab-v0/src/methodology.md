@@ -43,7 +43,7 @@ processor, and an accepted processor does not accept the board, which has its ow
 **6. The gate is measured, not declared.** `make generated` writes the gate's report,
 `generated/profiles/netboard-lab-v0/BOARD-REPORT.md`. Three of its five questions read green: the processor is
 the accepted one, the composition holds, and the firmware probes reach both devices. Two are
-open. Both devices' declared checks are linked to tests: all 38 of the serial port, and 98 of the network
+open. Both devices' declared checks are linked to tests: all 38 of the serial port, and 102 of the network
 chip's 110. Each negative one examines a device that breaks one promise, and has to refuse it. The other
-12 belong to six requirements of the network chip that the model builds in part, and no release decision exists. The report also says what it cannot show: a compatible manifest proves neither
+8 belong to four requirements of the network chip that the model builds in part, and no release decision exists. The report also says what it cannot show: a compatible manifest proves neither
 that an operating system is correct nor that the manifest matches the implementation.

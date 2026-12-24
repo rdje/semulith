@@ -58,6 +58,8 @@ pub(super) struct Filter {
     pub address: [u8; 6],
     /// `HASHH` above `HASHL`.
     pub hash: u64,
+    /// The frame is one of flow control's, which `FCPASS` passes whatever its address.
+    pub control_frame: bool,
     /// `VLAN1` and `VLAN2`.
     pub tags: [u16; 2],
 }
@@ -93,7 +95,8 @@ impl Filter {
             return None;
         }
         let destination = frame.first_chunk::<6>().copied();
-        let accepted = destination.is_some_and(|address| self.accepts(address));
+        let accepted =
+            self.control_frame || destination.is_some_and(|address| self.accepts(address));
         if !accepted && !is(EVERYTHING) {
             return None;
         }

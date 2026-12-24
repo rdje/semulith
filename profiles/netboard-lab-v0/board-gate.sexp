@@ -21,10 +21,10 @@
 (registry (unit "lan9118-lab-v0") (path "crates/semulith-board/src/lan9118/checks.rs"))
 
 (open (axis B-DEVICES) (owner "P5-BOARD.17")
-  (statement "Six requirements of the network chip are partial, and their 12 declared checks are not realized: power management, wake-up, flow control and the 16-bit bus are refused by name, not built."))
+  (statement "Four requirements of the network chip are partial, and their 8 declared checks are not realized: power management, wake-up and the 16-bit bus are refused by name, not built."))
 (open (axis B-RELEASE) (owner "P5-BOARD.18")
   (statement "No release decision is recorded for the board. It comes after the devices' axis closes."))
 
 (limit (statement "The board has no timer and no interrupt controller. No program that needs an interrupt or a clock tick runs on it, and it cannot boot Linux."))
-(limit (statement "The network chip refuses, by name, a program that asks for power saving, wake-up, flow control or a 16-bit bus."))
+(limit (statement "The network chip refuses, by name, a program that asks for power saving, wake-up or a 16-bit bus."))
 (limit (statement "Serial input and network frames are recorded inputs. No live network or console was measured."))

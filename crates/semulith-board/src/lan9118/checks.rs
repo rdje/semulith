@@ -105,6 +105,10 @@ pub enum Wrong {
     StrappedTo16Bits,
     /// `GPT_CNT` falls with each read of itself.
     TimerCountsReads,
+    /// `AFC_LO` is taken as zero, so no PAUSE frame ends the pause.
+    NeverSaysGoOn,
+    /// `FCEN` is ignored, and so is a PAUSE frame that arrives.
+    IgnoresAPause,
     /// A PHY that is powered down still says that its link is up.
     LinkOutlivesPower,
     /// The first read of the link status finds the link down.
@@ -336,6 +340,16 @@ pub static CHECKS: &[ContractCheck<Wrong>] = &[
         evidence: Evidence::Refuses(host::mac_sync, Wrong::StaysBusy),
     },
     ContractCheck {
+        id: "CHK-NIC-AFC-CFG-POS",
+        obligation: "OB-NIC-AFC-CFG",
+        evidence: Evidence::Keeps(network::afc_cfg),
+    },
+    ContractCheck {
+        id: "CHK-NIC-AFC-CFG-NEG",
+        obligation: "OB-NIC-AFC-CFG",
+        evidence: Evidence::Refuses(network::afc_cfg, Wrong::NeverSaysGoOn),
+    },
+    ContractCheck {
         id: "CHK-NIC-E2P-POS",
         obligation: "OB-NIC-E2P",
         evidence: Evidence::Keeps(host::e2p),
@@ -394,6 +408,16 @@ pub static CHECKS: &[ContractCheck<Wrong>] = &[
         id: "CHK-NIC-MII-NEG",
         obligation: "OB-NIC-MII",
         evidence: Evidence::Refuses(network::mii, Wrong::MiiNeverWrites),
+    },
+    ContractCheck {
+        id: "CHK-NIC-FLOW-POS",
+        obligation: "OB-NIC-FLOW",
+        evidence: Evidence::Keeps(network::flow),
+    },
+    ContractCheck {
+        id: "CHK-NIC-FLOW-NEG",
+        obligation: "OB-NIC-FLOW",
+        evidence: Evidence::Refuses(network::flow, Wrong::IgnoresAPause),
     },
     ContractCheck {
         id: "CHK-NIC-VLAN-POS",
@@ -624,7 +648,7 @@ fn the_registry_is_what_the_contract_declares() {
         .filter(|record| record.contains("(implementation_status partial)"))
         .map(|record| format!("OB-{}", record.split('"').next().unwrap()))
         .collect();
-    assert_eq!(partial.len(), 6, "the functions the model lacks");
+    assert_eq!(partial.len(), 4, "the functions the model lacks");
     let mut wanted = declared(contract);
     assert_eq!(wanted.len(), 110);
     wanted.retain(|(obligation, _)| !partial.iter().any(|p| p == obligation));

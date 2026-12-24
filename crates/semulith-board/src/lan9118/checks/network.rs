@@ -115,6 +115,88 @@ pub fn mac_cr(wrong: Option<Wrong>) -> Verdict {
     chip.mac_reads(1, EVERYTHING | LOOPBK | TXEN | RXEN, "its fields hold")
 }
 
+/// The PAUSE frame of `source` for `time` slot times (§3.2.1).
+fn pause(source: [u8; 6], time: u16) -> Vec<u8> {
+    let group = [0x01, 0x80, 0xC2, 0x00, 0x00, 0x01];
+    let bytes = [
+        &group[..],
+        &source,
+        &[0x88, 0x08, 0, 1],
+        &time.to_be_bytes(),
+    ]
+    .concat();
+    frame::sent(bytes, true, true)
+}
+
+pub fn afc_cfg(wrong: Option<Wrong>) -> Verdict {
+    const ANY_AT_128_AND_64: u32 = 2 << 16 | 1 << 8 | FCANY;
+    let full = ethernet(STATION, 0x88B5, &counting(110));
+    let mut chip = Chip::started(&[full.clone(), full.clone()], wrong)?;
+    chip.reads(AFC_CFG, 0, "at reset")?;
+    chip.set_mac(2, 0x3020)?;
+    chip.set_mac(3, 0x105E_0002)?;
+    chip.set_mac(8, 0x0102_0000)?;
+    chip.write(AFC_CFG, ANY_AT_128_AND_64)?;
+    chip.sends(&[], "an empty FIFO is below AFC_HI")?;
+    chip.read(RX_FIFO_INF)?;
+    let asks = pause(STATION, 0x0102);
+    chip.sends(std::slice::from_ref(&asks), "one PAUSE frame at AFC_HI")?;
+    chip.read(RX_STATUS)?;
+    for _ in 0..16 {
+        chip.read(RX_DATA)?;
+    }
+    chip.sends(std::slice::from_ref(&asks), "64 bytes are not below 64")?;
+    chip.read(RX_DATA)?;
+    let both = [asks, pause(STATION, 0)];
+    chip.sends(&both, "below AFC_LO the other station may go on")?;
+    let control = chip.mac(1)?;
+    chip.set_mac(1, control & !TXEN)?;
+    chip.read(RX_FIFO_INF)?;
+    chip.shows(RX_FIFO_INF, 0xFF << 16, 1 << 16, "a second frame is in")?;
+    chip.sends(&both, "no PAUSE frame without a transmitter")?;
+    // Half duplex: the frame AFC_CFG names is kept out while the FIFO is above AFC_HI.
+    let mut chip = Chip::started(&[full.clone(), full], wrong)?;
+    chip.set_mac(2, 0x3020)?;
+    chip.set_mac(3, 0x105E_0002)?;
+    let control = chip.mac(1)?;
+    chip.set_mac(1, control & !FDPX)?;
+    chip.set_mac(8, FCEN)?;
+    chip.write(AFC_CFG, 2 << 16 | 1 << 8 | 0xF << 4 | FCADD)?;
+    for _ in 0..3 {
+        chip.shows(RX_FIFO_INF, 0xFE << 16, 0, "at most one frame is taken")?;
+    }
+    chip.sends(&[], "and no PAUSE frame in half duplex")?;
+    chip.write(AFC_CFG, 0x0012_34F0)?;
+    chip.reads(AFC_CFG, 0x0012_34F0, "its fields hold")
+}
+
+pub fn flow(wrong: Option<Wrong>) -> Verdict {
+    let other = [2, 0, 0, 0, 0, 9];
+    for (setting, time, held_back, passed) in [
+        (FCEN, 7, true, 0),
+        (FCEN | FCPASS, 7, true, 1),
+        (FCEN, 0, false, 0),
+        (0, 7, false, 0),
+    ] {
+        let mut chip = Chip::started(&[pause(other, time)], wrong)?;
+        chip.mac_reads(8, 0, "at reset")?;
+        chip.set_mac(1, FDPX | TXEN | RXEN)?;
+        chip.set_mac(8, setting)?;
+        chip.queue(1, &counting(60))?;
+        chip.read(RX_FIFO_INF)?;
+        chip.shows(RX_FIFO_INF, 0xFF << 16, passed << 16, "FCPASS passes it on")?;
+        chip.read(TX_FIFO_INF)?;
+        let sent = chip.model.sent().len();
+        held(sent == usize::from(!held_back), || {
+            format!("FLOW {setting:#x}, a pause of {time}: {sent} packets have left")
+        })?;
+        chip.read(TX_FIFO_INF)?;
+        chip.reads(TX_STATUS, 1 << 16, "the packet leaves after the pause")?;
+        chip.mac_reads(8, setting, "its fields hold, and FCBSY is clear")?;
+    }
+    Ok(())
+}
+
 pub fn mac_addr(wrong: Option<Wrong>) -> Verdict {
     let mut chip = Chip::awake(&[], wrong)?;
     chip.mac_reads(2, 0xFFFF, "ADDRH as Table 5-6 lists it")?;

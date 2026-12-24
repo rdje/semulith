@@ -9,7 +9,7 @@
 # excerpts' and the cases' regeneration, whose outputs those rows copy).
 #fixture	live	sha256	step
 scripts/fixtures/board-verdict/contract-obligations.sexp	generated/frozen-boards/board-verdict/contract-obligations.sexp	433531bbe84637d28e3b48b8a3518858529609d004fd133d30c6e58bcdf4526d	sources
-scripts/fixtures/board-verdict/requirements.sexp	generated/frozen-boards/board-verdict/requirements.sexp	184433956b57485d1e34fa5e31e19314477e705ea4697b08e0f1e96fb8e5d4d2	sources
+scripts/fixtures/board-verdict/requirements.sexp	generated/frozen-boards/board-verdict/requirements.sexp	df2fff0f8cf29710142279c741eed42cd9bffa6a4bcb2fb956427d2ad268f9a1	sources
 scripts/fixtures/board-verdict/sources.sexp	generated/frozen-boards/board-verdict/sources.sexp	9c302cc44504dd290fdecbad89f3064eb4c43dddcafa32542eef52f485ee9abc	sources
 scripts/fixtures/def-gen/definitions/riscv/a.sexp	definitions/riscv/a.sexp	f5e99591cadc1500bbc8333c95cd0c4548aae0d7aa007dfb9fd6bdfeb56ebe1b	sources
 scripts/fixtures/def-gen/definitions/riscv/c.sexp	definitions/riscv/c.sexp	eb9bf4ff15e699f345f68f05934fd8dc14c5f67b06b84f0c4254562f02c50223	sources

@@ -171,7 +171,7 @@ tested against the access policy, and since the same day so is the NIC's.
 ## What this verdict does not claim
 
 - Not a boot claim, and no Linux anything (`P6-LINUX`).
-- Not that every function of the NIC runs: its model lacks power saving, wake-up and flow control,
+- Not that every function of the NIC runs: its model lacks power saving and wake-up,
   and a store that asks for one stops the run by name.
 - Not that the board is accepted with its processor: it stays EXPERIMENTAL until gate `BOARD`
   passes.

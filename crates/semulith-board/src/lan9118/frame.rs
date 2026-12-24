@@ -5,6 +5,27 @@ pub(super) const SHORTEST: usize = 64;
 /// Bytes of the check sequence that ends every frame.
 pub(super) const CHECK: usize = 4;
 
+/// How a PAUSE frame begins, but for its source at bytes 6 to 11: the reserved group address, the
+/// type of a control frame, and the opcode (§3.2.1).
+const PAUSE_GROUP: [u8; 6] = [0x01, 0x80, 0xC2, 0x00, 0x00, 0x01];
+const PAUSE_KIND: [u8; 4] = [0x88, 0x08, 0x00, 0x01];
+
+/// The whole PAUSE frame by which the station `source` asks for `time` slot times of silence.
+pub(super) fn pause(source: [u8; 6], time: u16) -> Vec<u8> {
+    let bytes = [&PAUSE_GROUP[..], &source, &PAUSE_KIND, &time.to_be_bytes()].concat();
+    sent(bytes, true, true)
+}
+
+/// The time a PAUSE frame asks for, or `None` when `frame` is not a valid one.
+pub(super) fn pause_time(frame: &[u8]) -> Option<u16> {
+    let known =
+        frame.get(..6) == Some(&PAUSE_GROUP[..]) && frame.get(12..16) == Some(&PAUSE_KIND[..]);
+    let &[high, low] = frame.get(16..18)? else {
+        return None;
+    };
+    (known && frame.len() >= SHORTEST && is_intact(frame)).then(|| u16::from_be_bytes([high, low]))
+}
+
 /// The CRC-32 of IEEE 802.3 over `bytes`, as the register holds it before it is complemented.
 /// Bit 0 of each byte goes first, and the register shifts towards its low end.
 fn remainder(bytes: &[u8]) -> u32 {

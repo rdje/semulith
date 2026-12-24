@@ -178,7 +178,7 @@ fn the_network_region_follows_the_same_policy() {
             }
         }
     }
-    assert_eq!((answered, unmodelled), (2 * 64 - 2, 2));
+    assert_eq!((answered, unmodelled), (2 * 64 - 1, 1));
 }
 
 #[test]
@@ -358,13 +358,14 @@ fn a_program_sends_back_every_frame_it_receives() {
 
 #[test]
 fn a_store_that_asks_for_a_missing_function_stops_the_run() {
-    let (lw, sw) = (0x0002_a303, 0x0072_a023);
-    let addr = ETH0.base + lan9118::AFC_CFG;
+    // The sleep state D1, in bits 13 and 12 of the word stored.
+    let (lw, sw) = (0x0002_a383, 0x0062_a023);
+    let addr = ETH0.base + lan9118::PMT_CTRL;
     let (mut board, mut hart) = at_reset(&[lw, sw], &[], addr);
     let expected = Request::Store {
         width: AccessWidth::W,
         addr,
-        data: 0x55,
+        data: 0x1234,
     };
     assert_eq!(board.run(&mut hart, 9), Stop::NoModel(expected));
 }

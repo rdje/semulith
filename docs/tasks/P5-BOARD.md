@@ -306,7 +306,7 @@ incompatible CPU/environment assumption remains**.
   (`.17`) and the release decision (`.18`).
 
 - ID: `P5-BOARD.17` — **the devices' declared checks are linked to tests**
-  Status: `active` (opened `2026-12-24` by `.7`'s first report; slice a done that day, `SEMULITH-P5-0033`, b, `SEMULITH-P5-0034`, c1, `SEMULITH-P5-0035`, and c2, `SEMULITH-P5-0036`; c3, pause frames, is next)
+  Status: `active` (opened `2026-12-24` by `.7`'s first report; slice a done that day, `SEMULITH-P5-0033`, b, `SEMULITH-P5-0034`, c1, `SEMULITH-P5-0035`, c2, `SEMULITH-P5-0036`, and c3, `SEMULITH-P5-0037`; c4, the power states, is next)
   Goal: axis `B-DEVICES` closes. The two devices declare 148 checks (38 for the serial port, 110 for the network chip), a positive and a negative one for each
   obligation, and nothing says which test realizes which. The network chip also has 8 requirements at `partial`: power management, wake-up, flow control,
   loopback and the 16-bit bus are refused by name, not built.
@@ -334,6 +334,11 @@ incompatible CPU/environment assumption remains**.
   chip family powers the PHY up before each soft reset, which agrees. The collision test ends a half-duplex packet with Excessive Collisions, and full duplex ignores
   it (§4.7.3). 14 defects planted: 12 caught at first; two passed (an interrupt that ignores its mask, a second event from powering down twice), the test was tightened, and all are caught.
   Rejected: losing the packets sent while the PHY is off, since no text says they are lost, and the stopped clocks say they are not sent.
+  Slice c3 (evidence target/p5-board-17/c3): flow control. In full duplex the chip sends one PAUSE frame when its receive data reaches `AFC_HI`, and one with a time
+  of zero below `AFC_LO` (§5.3.22); a PAUSE frame that arrives holds back a packet, and `FCPASS` hands it to the host (§5.4.8). In half duplex the frames `AFC_CFG`
+  names are kept out while the level is reached. A pause lasts for one question about the transmitter, whatever its time, since the board has no time of its own between
+  two accesses (`D-BOARD-NIC-WIRE`). The recorded partner does not advertise PAUSE, so the recording rightly takes no notice of the chip's own. 24 planted defects, all caught.
+  Rejected: a pause that lasts until a frame ends it, since a program that waits for its packet would hang for ever on a time that never passes.
 
 - ID: `P5-BOARD.18` — **the release decision for the board**
   Status: `pending` (opened `2026-12-24` by `.7`; after `.17`)
@@ -661,7 +666,7 @@ incompatible CPU/environment assumption remains**.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.17` | `active` | slice c3: pause frames and back pressure; then c4 power states and wake-up, c5 the 16-bit bus. 6 requirements and 12 checks are left |
+| 1 | `P5-BOARD.17` | `active` | slice c4: the power states and wake-up; then c5, the 16-bit bus. 4 requirements and 8 checks are left |
 | 2 | `P5-BOARD.18` | `pending` | the board's release decision, once every other axis is green |
 | 3 | `P5-BOARD.15` | `proposed` | archogen's machine: a timer, a 16550 serial port and a test device; the processor contract must admit the timer first |
 
@@ -1108,6 +1113,14 @@ incompatible CPU/environment assumption remains**.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P5-BOARD.17` slice c3 (`2026-12-24`, `SEMULITH-P5-0037`):
+
+- [x] **ROOT CAUSE (the issue)** — `a_function_the_model_lacks_is_refused_and_changes_nothing` held `AFC_CFG` bits 3 to 0 and `FLOW` bit 1 to `NoModel`; `grep -c 'fn control_flow' crates/semulith-board/src/lan9118.rs` printed 0.
+- [x] **FIX** — `control_flow`, `leave`, `receive`, `arrive` and `jams` in `lan9118.rs`, the PAUSE frame in `lan9118/frame.rs`, `D-BOARD-NIC-WIRE`, `REQ-D-NIC-AFC-CFG` and `REQ-D-NIC-FLOW` at `implemented` with their four checks.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 87 passed; 0 failed`, three of them new; the report reads `102 of 110 declared checks realized`; `grep -c '^caught' target/p5-board-17/c3/mutations.log` = 24.
+- [x] **NO REGRESSION** — `test result: ok. 87 passed; 0 failed` has the four probes among it, their records unchanged. The network region's census of refused stores went from 2 to 1, `PMT_CTRL` alone. The board-verdict fixture's pin followed two status words, a field `board_verdict.py` does not read.
+- [x] **LOCKSTEP** — both dossiers, both device books, the composition verdict, the P5 chapter, the claim scope and live documents.
+
 `P5-BOARD.17` slice c2 (`2026-12-24`, `SEMULITH-P5-0036`):
 
 - [x] **ROOT CAUSE (the issue)** — `a_function_the_model_lacks_is_refused_and_changes_nothing` held PHY control words 0x3800 and 0x3080 to `NoModel`; `grep -c 'fn is_on' crates/semulith-board/src/lan9118/phy.rs` printed 0.
@@ -1182,6 +1195,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.17` slice c3 done (`SEMULITH-P5-0037`) — flow control in both duplex modes; 4 partial requirements are left.
 - `2026-12-24`: `.17` slice c2 done (`SEMULITH-P5-0036`) — the PHY's power-down and collision test, its interrupt, and the soft reset that times out; 6 partial requirements are left.
 - `2026-12-24`: `.17` slice c1 done (`SEMULITH-P5-0035`) — loopback in the network chip's MAC and PHY, and a fourth probe, a driver's self-test; 7 partial requirements are left.
 - `2026-12-24`: `.17` slice b done (`SEMULITH-P5-0034`) — 94 of the network chip's 110 declared checks run; the other 16 belong to its 8 partial requirements.

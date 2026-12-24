@@ -139,6 +139,10 @@ impl Chip {
             (Some(Wrong::LoopsToTheWire), MAC_CSR_CMD) if word == BUSY | 1 => {
                 self.model.registers.mac_csr_data &= !LOOPBK;
             }
+            (Some(Wrong::NeverSaysGoOn), AFC_CFG) => word &= !(0xFF << 8),
+            (Some(Wrong::IgnoresAPause), MAC_CSR_CMD) if word == BUSY | 8 => {
+                self.model.registers.mac_csr_data &= !FCEN;
+            }
             (Some(Wrong::MiiNeverWrites), _) if cycle.is_some() => {
                 self.model.registers.mac_csr_data &= !0b10;
             }

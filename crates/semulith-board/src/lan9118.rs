@@ -10,7 +10,8 @@
 //!   status location that is empty, does the same for one packet leaving. `INT_STS` asks about
 //!   both. A frame waits for the receiver to be on, but not for room: with none it is dropped.
 //!   In loopback the wire is cut off: a packet that leaves comes back at once, and a read that
-//!   asks about either direction moves it.
+//!   asks about either direction moves it. The chip's own PAUSE frames leave at the access that
+//!   crosses a level. One that arrives holds back one question's packet.
 //! - `D-BOARD-NIC-SILENCES`: where the datasheet says nothing. An operation that clears its own
 //!   busy bit is complete when the write returns. A FIFO level interrupt stays set while its
 //!   condition holds. A packet whose commands contradict it is not sent.
@@ -21,7 +22,7 @@
 //!   the pins.
 //!
 //! [`Notes`] counts what a guest did wrong and cannot observe. A write that asks for a function
-//! this model lacks (power saving, wake-up, flow control) is refused as
+//! this model lacks (power saving, wake-up) is refused as
 //! [`Refusal::NoModel`], because going on without it would look like the chip's behaviour.
 mod frame;
 mod phy;
@@ -166,6 +167,17 @@ const SRST_TO: u32 = 1 << 1;
 const SRST: u32 = 1;
 /// `GPT_CFG` bit 29: the timer is enabled.
 const TIMER_EN: u32 = 1 << 29;
+/// `AFC_CFG` bits 3 to 0: the frames flow control answers. In half duplex, every multicast one,
+/// every broadcast one, and one for this station.
+const FCMULT: u32 = 1 << 3;
+const FCBRD: u32 = 1 << 2;
+const FCADD: u32 = 1 << 1;
+/// Any frame; and in full duplex, the bit that turns PAUSE frames on.
+const FCANY: u32 = 1;
+/// `FLOW` bit 2: pass on a PAUSE frame that arrives.
+const FCPASS: u32 = 1 << 2;
+/// `FLOW` bit 1: obey PAUSE frames, or in half duplex, apply back pressure.
+const FCEN: u32 = 1 << 1;
 /// `MAC_CR` bit 23: do not receive what this chip sends.
 const RCVOWN: u32 = 1 << 23;
 /// `MAC_CR` bit 21: internal loopback.
@@ -239,6 +251,12 @@ struct Registers {
     mii_acc: u32,
     mii_data: u32,
     flow: u32,
+    /// The receive data has reached `AFC_HI`, and a PAUSE frame has said so.
+    level_reached: bool,
+    /// The other station was told to pause, and not yet to go on.
+    partner_paused: bool,
+    /// A PAUSE frame arrived, and no packet has been held back for it yet.
+    paused: bool,
     vlan1: u32,
     vlan2: u32,
     wucsr: u32,
@@ -276,6 +294,9 @@ impl Registers {
             mii_acc: 0,
             mii_data: 0,
             flow: 0,
+            level_reached: false,
+            partner_paused: false,
+            paused: false,
             vlan1: 0,
             vlan2: 0,
             wucsr: 0,
@@ -301,6 +322,32 @@ impl Registers {
     fn rx_sizes(&self) -> (u32, u32) {
         let both = 16384 - self.tx_fifo_size * 1024;
         (both - both / 16, both / 16 / 4)
+    }
+
+    /// The station's address, in the order its bytes are sent and received (Table 5-7).
+    fn station(&self) -> [u8; 6] {
+        let [a, b, c, d] = self.addrl.to_le_bytes();
+        let [e, f, ..] = self.addrh.to_le_bytes();
+        [a, b, c, d, e, f]
+    }
+
+    /// `AFC_HI` and `AFC_LO`, in bytes of receive data.
+    fn flow_levels(&self) -> (u32, u32) {
+        let level = |shift: u32| ((self.afc_cfg >> shift) & 0xFF) * 64;
+        (level(16), level(8))
+    }
+
+    /// Whether the MAC is in half duplex with back pressure on, and answers a frame to
+    /// `destination` with it.
+    fn jams(&self, destination: &[u8]) -> bool {
+        let class = match destination {
+            [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF] => FCBRD,
+            [first, ..] if first & 1 != 0 => FCMULT,
+            _ if destination == self.station() => FCADD,
+            _ => 0,
+        };
+        let on = self.flow & FCEN != 0 && self.mac_cr & (FDPX | TXEN) == TXEN;
+        on && self.afc_cfg & (class | FCANY) != 0
     }
 }
 
@@ -419,6 +466,7 @@ impl Lan9118 {
                 self.receive();
             }
         }
+        self.control_flow();
         self.raise_levels();
         Ok(u64::from(value))
     }
@@ -475,10 +523,13 @@ impl Lan9118 {
             }
             MAC_CSR_DATA => self.registers.mac_csr_data = word,
             AFC_CFG => {
-                if word & 0xF != 0 {
-                    return Err(Refusal::NoModel);
-                }
-                self.registers.afc_cfg = self.fields(word, 0x00FF_FFF0, 0);
+                self.registers.afc_cfg = self.fields(word, 0x00FF_FFFF, 0);
+                // Software starts flow control by writing here (§5.4.8), so the level counts anew.
+                self.registers.level_reached = false;
+                let r = &self.registers;
+                let (high, low) = r.flow_levels();
+                let no_time = word & FCANY != 0 && r.mac_cr & FDPX != 0 && r.flow >> 16 == 0;
+                self.notes.broken_rules += u64::from(word & 0xF != 0 && (low >= high || no_time));
             }
             E2P_CMD => {
                 // No EEPROM answers, and the strap holds its data line high: a read finds ones,
@@ -500,6 +551,7 @@ impl Lan9118 {
             | RX_DROP => {}
             _ => self.notes.off_map += 1,
         }
+        self.control_flow();
         self.raise_levels();
         Ok(())
     }
@@ -513,6 +565,7 @@ impl Lan9118 {
     /// The run is over: time passes with no guest access, so packets leave for as long as the
     /// transmitter may send. Returns all the frames sent.
     pub fn finish(&mut self) -> &[Vec<u8>] {
+        self.registers.paused = false;
         while self.transmit() {}
         self.raise_levels();
         &self.sent
@@ -713,11 +766,8 @@ impl Lan9118 {
             }
             7 => self.registers.mii_data = self.fields(word, 0xFFFF, 0),
             8 => {
-                if word & 0b10 != 0 {
-                    return Err(Refusal::NoModel);
-                }
                 self.notes.broken_rules += u64::from(word & 1 != 0);
-                self.registers.flow = self.fields(word, 0xFFFF_0004, 1);
+                self.registers.flow = self.fields(word, 0xFFFF_0000 | FCPASS | FCEN, 1);
             }
             9 => self.registers.vlan1 = self.fields(word, 0xFFFF, 0),
             10 => self.registers.vlan2 = self.fields(word, 0xFFFF, 0),
@@ -769,12 +819,13 @@ impl Lan9118 {
         if !self.is_clocked() {
             return false;
         }
-        let looped = self.is_looped();
         let r = &mut self.registers;
         let collided = r.mac_cr & (FDPX | LOOPBK) == 0 && self.phy.collides();
         let on = r.tx_cfg & TX_ON != 0 && r.mac_cr & TXEN != 0;
         let full = self.tx_status.len() == TX_STATUS_WORDS;
-        if !on || (full && r.tx_cfg & TXSAO == 0) {
+        // No time passes between two questions, so a pause of any length lasts for one.
+        let held = std::mem::take(&mut r.paused);
+        if held || !on || (full && r.tx_cfg & TXSAO == 0) {
             return false;
         }
         let Some(departure) = self.tx.depart() else {
@@ -793,18 +844,53 @@ impl Lan9118 {
             if collided {
                 return true;
             }
-            if !looped {
-                self.sent.push(packet.frame);
-            } else if r.mac_cr & RCVOWN == 0 {
-                self.arrive(packet.frame);
-            }
+            self.leave(packet.frame);
         }
         true
     }
 
-    /// One recorded frame arrives, if the MAC is clocked and the receiver is on.
+    /// `frame` goes out on the wire, or in loopback to this chip's own receiver.
+    fn leave(&mut self, frame: Vec<u8>) {
+        if !self.is_looped() {
+            self.sent.push(frame);
+        } else if self.registers.mac_cr & RCVOWN == 0 {
+            self.arrive(frame);
+        }
+    }
+
+    /// Full-duplex flow control: one PAUSE frame when the receive data reaches `AFC_HI`, and one
+    /// with a time of zero when it has then fallen below `AFC_LO` (§5.3.22). Neither leaves
+    /// without a transmitter.
+    fn control_flow(&mut self) {
+        let clocked = self.phy.is_on();
+        let r = &mut self.registers;
+        let used = self.rx.used();
+        let (high, low) = r.flow_levels();
+        let on = r.afc_cfg & FCANY != 0 && r.mac_cr & (FDPX | TXEN) == FDPX | TXEN;
+        if !on || !clocked {
+            (r.level_reached, r.partner_paused) = (false, false);
+            return;
+        }
+        let reached = !std::mem::replace(&mut r.level_reached, used >= high) && used >= high;
+        let released = (r.partner_paused || reached) && used < low;
+        r.partner_paused = (r.partner_paused || reached) && !released;
+        let (station, time) = (r.station(), (r.flow >> 16) as u16);
+        if reached {
+            self.leave(frame::pause(station, time));
+        }
+        if released {
+            self.leave(frame::pause(station, 0));
+        }
+    }
+
+    /// One recorded frame arrives, if the MAC is clocked and the receiver is on. Under back
+    /// pressure it waits, as a station that saw the collision would send it again later.
     fn receive(&mut self) {
-        if self.is_clocked() && self.registers.mac_cr & RXEN != 0 {
+        let r = &self.registers;
+        let destination = self.arriving.front().and_then(|frame| frame.get(..6));
+        let jammed =
+            self.rx.used() >= r.flow_levels().0 && destination.is_some_and(|to| r.jams(to));
+        if self.is_clocked() && r.mac_cr & RXEN != 0 && !jammed {
             if let Some(frame) = self.arriving.pop_front() {
                 self.arrive(frame);
             }
@@ -818,12 +904,17 @@ impl Lan9118 {
         if r.mac_cr & RXEN == 0 {
             return;
         }
-        let [a, b, c, d] = r.addrl.to_le_bytes();
-        let [e, f, ..] = r.addrh.to_le_bytes();
+        // Pause frames are for full duplex, and mean nothing to a MAC without flow control.
+        let listens = r.flow & FCEN != 0 && r.mac_cr & FDPX != 0;
+        let pause = frame::pause_time(&frame).filter(|_| listens);
+        if let Some(time) = pause {
+            r.paused = time != 0;
+        }
         let filter = Filter {
             control: r.mac_cr,
-            address: [a, b, c, d, e, f],
+            address: r.station(),
             hash: (u64::from(r.hashh) << 32) | u64::from(r.hashl),
+            control_frame: pause.is_some() && r.flow & FCPASS != 0,
             tags: [r.vlan1 as u16, r.vlan2 as u16],
         };
         let Some((bytes, status)) = filter.receive(frame) else {
