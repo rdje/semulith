@@ -672,10 +672,29 @@ The two superseded records' checks moved to their successors with their evidence
 version 3's did.
 
 **What version 4 does not do.** It supplies no interrupt source: MTIP and MEIP still read
-zero (`OB-GC-ENV-INTERRUPT-SOURCES-V2`). Which timer and interrupt controller a board needs is
-the firmware's question, and `P6-LINUX` has not selected one, so those sources wait for a
-later version. The census is finite: the corpus's guests and the forms they reach, not every
+zero (`OB-GC-ENV-INTERRUPT-SOURCES-V2`). Version 6 supplies them. The census is finite: the corpus's guests and the forms they reach, not every
 program. A device's own behaviour is its model's contract (`P5-BOARD`), not the CPU's.
+
+## Version 6: a machine may drive the hart
+
+A board with a timer must be able to interrupt the processor. Version 6 (`P4-SYSTEM.26` b, `decision_a-machine-may-drive-the-hart.md`) names five inputs that a machine
+sets between two steps: the levels of MSIP, MTIP and MEIP, the interrupt controller's signal into SEIP, and `time`.
+
+SEIP is the one with a trap in it. Software writes one bit, the controller holds a signal, and a read gives the OR of the two. The specification's
+own example (RVP-MACHINE §2.1.1.9) is a CSRRS on `mip`. Let software's bit be 0 and the signal 1:
+
+| Step | Signal | `mip.SEIP` reads | Software's bit after |
+| --- | --- | --- | --- |
+| `csrrs t0, mip, x0` | 1 | 1 | 0 |
+| `csrrs t0, mip, t1`, with `t1` = 1 << 5 | 1 | 1 | 0: the signal took no part in the write |
+| the device lowers its signal | 0 | 0 | 0 |
+
+An engine that writes back what it read would store the 1, and the interrupt would never end. `CHK-GC-ENV-INTERRUPT-SOURCES-V6-NEG` runs all eight cases of
+the example, with CSRRS and with CSRRC. The other checks drive each level alone and all together, raise the timer's level after an instruction and while
+the hart waits, and hold `time` and the `stimecmp` comparison to a driven clock while `mcycle` counts steps.
+
+Four records are superseded by four, so the count stays at 58 effective obligations and 116 realized checks. A hart that nobody drives behaves as before,
+so no credit lapsed.
 
 ## Historical verification receipts
 

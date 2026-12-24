@@ -7,10 +7,11 @@
 //! from initial state and instruction/boundary history. Explicit counter writes
 //! replace their own instruction's implicit increment (Zicsr 5.1.1); writing
 //! mcycle re-bases the domain. Cold-reset re-execution remains deterministic.
-//! The domain IS the environment's time
-//! supply (`rv64gc-lab-env-v1`'s `OB-GC-ENV-VIRTUAL-TIME`, P4-SYSTEM.9); the domain's
+//! The domain is the time
+//! supply of a hart whose machine drives none (`OB-GC-ENV-VIRTUAL-TIME-V6`); the domain's
 //! storage is `mcycle` ("cycle count might represent a valid implementation of
-//! RDTIME", §6.1), and `time` views it read-only.
+//! RDTIME", §6.1), and `time` views it read-only. A machine with an `mtime` drives `time`
+//! instead ([`crate::inputs`]), and `mcycle` goes on by itself.
 //!
 //! `minstret` counts GENUINELY: +1 per retired instruction — a step that delivers a
 //! trap, decodes reserved (no instruction exists), or halts does not increment (the

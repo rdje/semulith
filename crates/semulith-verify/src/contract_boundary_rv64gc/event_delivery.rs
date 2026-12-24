@@ -1,4 +1,4 @@
-//! Direct event-location and step-boundary witnesses; no external source is added.
+//! Direct event-location and step-boundary witnesses, for the hart's own timer and for a driven level.
 
 use semulith_core::definition_rv64gc::INSNS;
 use semulith_core::env::{
@@ -6,6 +6,7 @@ use semulith_core::env::{
     EventDeliveryPoint, Request, Response,
 };
 use semulith_core::exec_rv64gc::{self, StepRv64gc};
+use semulith_core::inputs::Inputs;
 use semulith_core::outcome::ModelError;
 use semulith_core::privilege::{PrivilegeMode, PrivilegedHart};
 use semulith_core::state_rv64gc::{
@@ -44,7 +45,45 @@ fn delivered(hart: &ArchitecturalState, cycle: u64) -> bool {
         && hart.read_csr(CSR_MINSTRET) == 1
 }
 
+/// The machine's timer line rises after the first instruction, or while the hart waits. It is taken at the next head,
+/// before a fetch, and the handler's own mepc is the instruction that did not run.
+fn a_driven_level() -> Result<(), String> {
+    for word in [0x0010_0313, 0x1050_0073] {
+        let mut memory = memory_with_word(word); // addi x6, x0, 1; or wfi
+        let mut hart = ArchitecturalState::zeroed_at(ENTRY);
+        hart.write_csr(CSR_MSTATUS, 8);
+        hart.write_csr(CSR_MIE, 1 << 7);
+        hart.write_csr(CSR_MTVEC, HANDLER);
+        if exec_rv64gc::step(&mut hart, &mut memory) != StepRv64gc::Executed
+            || hart.pc() != ENTRY + 4
+            || hart.read_csr(CSR_MCAUSE) != 0
+        {
+            return Err(format!(
+                "{word:#x}: the first step met an interrupt nobody raised"
+            ));
+        }
+        hart.drive(Inputs {
+            machine_timer: true,
+            ..Inputs::default()
+        });
+        if exec_rv64gc::step(&mut hart, &mut memory) != StepRv64gc::Executed
+            || hart.pc() != HANDLER
+            || hart.read_csr(CSR_MCAUSE) != ((1 << 63) | 7)
+            || hart.read_csr(CSR_MEPC) != ENTRY + 4
+            || hart.read_csr(CSR_MINSTRET) != 1
+            || hart.hart_state().is_waiting()
+            || memory.fetch_count() != 2
+        {
+            return Err(format!(
+                "{word:#x}: the raised level was not taken before the next fetch"
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn positive() -> Result<(), String> {
+    a_driven_level()?;
     check_event_delivery(EventDeliveryPoint::BetweenInstructions)
         .map_err(|error| format!("legal location refused: {error:?}"))?;
     // ADDI x6,x0,1; ADDI x7,x0,2. The threshold becomes pending only

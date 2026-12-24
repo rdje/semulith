@@ -1,8 +1,9 @@
 # `rv64gc-lab-env` — the environment contract for `rv64gc-lab-v0`
 
 Contract ids: `rv64gc-lab-env-v0`, `rv64gc-lab-env-v1` (extends v0), `rv64gc-lab-env-v2`
-(extends v1), `rv64gc-lab-env-v3` (frozen, extends v2), and `rv64gc-lab-env-v4` (frozen, extends
-v3: declared device regions, the atomic read, and the read-once guarantee).
+(extends v1), `rv64gc-lab-env-v3` (frozen, extends v2), `rv64gc-lab-env-v4` (frozen, extends
+v3: declared device regions, the atomic read, and the read-once guarantee), `rv64gc-lab-env-v5` (frozen,
+extends v4: the CSR set at its pinned minimum of 38), and `rv64gc-lab-env-v6` (frozen, extends v5: a machine may drive the hart).
 The records live one per line in [`contract-obligations.sexp`](contract-obligations.sexp)
 and its explicitly included [v0](contract-v0.obligations.sexp) and
 [v1](contract-v1.obligations.sexp) parts; which
@@ -93,24 +94,26 @@ negative controls and platform limits: `docs/book/src/plan/p4/c.md`.
 | v2 | frozen at `.13` c36 | 14 pinned members; inherits v1 with seven supersessions | M, C, parcel supply, qualified FP, current route, fault priority, byte addresses, data access, events, ordering, cold reset, STCE sources, qualified reservations and SC |
 | v3 | frozen at `.14` a43e-2 | 4 pinned members; four supersessions | no new guarantee: four successors state what their requirements state |
 | v4 | frozen at `.20` slice e | 3 pinned members; two supersessions | declared device regions and `AtomicLoad` (`OB-GC-ENV-DATA-ACCESS-V4`), the atomic read in the event rule (`OB-GC-ENV-EVENT-DELIVERY-V4`), and the read-once CPU guarantee (`OB-GC-READ-ONCE`) |
+| v5 | frozen at `.23` b1 | 2 pinned members; two supersessions | the CSR set of 38 (`OB-CSR-SET-V5`) and its reset (`OB-GC-ENV-RESET-V5`) |
+| v6 | frozen at `.26` b | 4 pinned members; four supersessions | a machine may drive the interrupt levels and `time` between steps; nothing else is new |
 
 ## The boundary inventory, dispositioned (`docs/CPU_ENVIRONMENT.md` §2)
 
 | Boundary item | Disposition | Where |
 | --- | --- | --- |
 | Translation | **in scope** | `OB-GC-ENV-TRANSLATION-INPUTS` (v1); `OB-SV39`, `OB-SVADE`, `OB-WALK-IMPLICIT` (v0) |
-| Interrupts | **in scope — no external source** | `OB-GC-ENV-INTERRUPT-SOURCES-V2` (v2): no CLINT/PLIC; STCE=0 selects software STIP, STCE=1 the hart's comparator; raw software pending is retained behind that view |
-| Counter input | **in scope** | `OB-GC-ENV-VIRTUAL-TIME` (v1): the time supply is the virtual-time domain |
+| Interrupts | **in scope — a machine may drive four levels** | `OB-GC-ENV-INTERRUPT-SOURCES-V6` (v6): MSIP, MTIP, MEIP and the controller's signal into SEIP; the laboratory drives none. STCE=0 selects software STIP, STCE=1 the hart's comparator; raw software pending is retained behind that view |
+| Counter input | **in scope** | `OB-GC-ENV-VIRTUAL-TIME-V6` (v6): `time` is the machine's `mtime` where it drives one, else the cycle count |
 | Reservations | **in scope — no external event** | `OB-GC-ENV-RESERVATION-EVENTS` (v1); qualified `OB-GC-RESERVATION-V2`, `OB-GC-SC-DETERMINISTIC-V2` (v2) |
 | Waiting | **in scope** | `OB-GC-PRIV-INSNS-V3` (v3): a legal wfi enters the wait; the wake needs no retirement |
 | Partial progress | **in scope** | `OB-GC-PARTIAL-PROGRESS` (v0, `.8`): every instruction completes or faults as a unit |
 | Fetch | **in scope — 16-bit parcels** | `OB-GC-ENV-FETCH-SUPPLY` (v2): exact requested executable bytes or a declared access failure; no extraneous fetch or side effect |
 | Address units | **in scope — physical 8-bit bytes** | `OB-GC-ENV-ADDRESS-UNITS` (v2): full unsigned 64-bit addresses; translated instruction/data accesses and physical PTE reads; direct typed pair |
 | Data widths/attributes | **in scope — B/H/W/D, little-endian main memory; declared device regions admitted** | `OB-GC-ENV-DATA-ACCESS-V4` (v4): whole responses, low-width stores, executable main memory; an atomic read is its own kind, answered as a load; a device region answers declared-width loads and stores and refuses atomic reads, store-permission checks, fetches and walks without side effect; the laboratory declares none; direct typed pair with a device fixture and auditor |
-| Event delivery | **in scope — between steps** | `OB-GC-ENV-EVENT-DELIVERY-V4` (v4): pending/wake before fetch; typed guard rejects in-request attempts during every request kind, `AtomicLoad` included; no external source added |
+| Event delivery | **in scope — between steps** | `OB-GC-ENV-EVENT-DELIVERY-V6` (v6): the machine's levels and time change between steps only; pending/wake before fetch; typed guard rejects in-request attempts during every request kind, `AtomicLoad` included |
 | Data reads | **in scope — once per explicit read** | `OB-GC-READ-ONCE` (v4): at most one `Load` per load, one `AtomicLoad` per LR or AMO, none for anything else; realized by a census over every step of the tracked corpus |
 | Ordering | **in scope — synchronous one-hart realization** | `OB-GC-ENV-ORDERING` (v2): latest preceding stores, consecutive AMO suboperations, coherent parcels; direct typed pair, no exhaustive weak-outcome claim |
-| Reset | **in scope — full cold state** | `OB-GC-ENV-RESET-V5` (v5; v2's `OB-GC-ENV-RESET` with 31 CSR owners): complete owner/view and image witnesses before fetch; no warm reset |
+| Reset | **in scope — full cold state** | `OB-GC-ENV-RESET-V6` (v6; v5's with no input driven): complete owner/view and image witnesses before fetch; no warm reset |
 
 ## The four frozen v1 assumptions — historical statements
 
@@ -140,8 +143,8 @@ The registry realizes `CHK-GC-C-POS` / `-NEG` over all 28 new C guests and
 `CHK-GC-ENV-FETCH-SUPPLY-POS` / `-NEG` over page-end/link and straddle/fetch-fault
 fixtures. Across the full registry, [GS-REPORT.md](GS-REPORT.md) derives the
 effective realization census from the canonical catalog and registered checks.
-All 116 effective checks are realized; G-CONTRACT is green with frozen v4.
-Frozen v0 to v4 text and pins are unchanged. The GS report owns the CPU-SYSTEM verdict.
+All 116 effective checks are realized; G-CONTRACT is green with frozen v6.
+Frozen v0 to v5 text and pins are unchanged. The GS report owns the CPU-SYSTEM verdict.
 
 ## Supersessions (v1 corrects v0 without rewriting it)
 
@@ -183,8 +186,20 @@ Version 4 supersedes two assumptions and adds one guarantee:
 `OB-GC-READ-ONCE` is new: the hart reads a side-effecting region exactly as often as the program
 does. Its census and the device fixture are described, with worked values, in
 the contract chapter (`docs/book/src/plan/p4/contract-v2.md`, "Version 4: device regions and the atomic read").
-MTIP and MEIP sources are not in v4: `P6-LINUX` has not selected the firmware whose needs would
-name them.
+MTIP and MEIP sources are not in v4. Version 6 admits them, since a board needs a timer (`P5-BOARD.15`).
+
+## What a machine drives (v6)
+
+A board with a timer block or an interrupt controller hands the hart one value between two steps (`crates/semulith-core/src/inputs.rs`):
+
+| Input | What the hart shows | What software can do |
+| --- | --- | --- |
+| machine software, timer and external levels | `mip.MSIP`, `mip.MTIP`, `mip.MEIP`, exactly while the level is high | nothing in `mip`: it writes the device |
+| the controller's signal | `mip.SEIP` reads as the OR of software's bit and the signal; `sip.SEIP` where `mideleg` delegates it | writes its own bit; CSRRS and CSRRC modify that bit alone |
+| `mtime` | `time`, and the comparison with `stimecmp` | writes the device; `mcycle` goes on by itself |
+
+A hart that nobody drives sees four low levels and reads its own cycle count as `time`, as in version 5. The laboratory drives nothing. Why
+levels and not events: `docs/decisions/decision_a-machine-may-drive-the-hart.md`.
 
 ## Positive and negative fixtures
 
@@ -216,9 +231,8 @@ pairs, including v2's direct interrupt-source check.
 
 ## What is deliberately not here
 
-- **Interrupt sources a platform supplies** (a CLINT's MTIP/MSIP, a PLIC's MEIP): a later contract
-  version, the board's (`P5-BOARD`) — v1's environment supplies none, and v4 admits device regions
-  without adding a source, since `P6-LINUX`'s firmware, which would name the sources, is unselected.
+- **The devices that drive the levels** (a timer block, an interrupt controller): each is a unit with its own
+  dossier, and a board connects it.
 - **External reservation invalidation** (another hart, a device): `MC-MULTICORE`, as "a new
   contract version; the single-core contract is not edited in place".
 - **The G-CONTRACT verdict**: `P4-SYSTEM.10`'s gate report.
@@ -327,5 +341,5 @@ that is overlapping coverage with the reservation pair, not new unique cells.
 Pair+loop and mustfail+fault companions add 96 boundaries/192 parcels. The atomics
 chapter gives the worked alias history, 35 actual guard/route controls and finite
 author/reference limits. Registry 118 realizes all 116 effective checks under 58
-obligations; v2 has 14 byte-pinned frozen members, v3 has 4, and the latest, v4, has 3. Full five-leg CI
+obligations; v2 has 14 byte-pinned frozen members, v3 has 4, v4 has 3, v5 has 2, and the latest, v6, has 4. Full five-leg CI
 passed at .13 signoff. GS-REPORT owns the current measure and the CPU-SYSTEM verdict.

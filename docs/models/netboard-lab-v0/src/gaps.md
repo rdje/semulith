@@ -5,9 +5,9 @@ it has information it never acquired. This chapter is the bill's other half.
 
 ## The absences that are the design
 
-Timer devices and interrupt controllers are **absent by contract**, declared as data in
+Timer devices and interrupt controllers are **absent**, declared as data in
 `board.sexp` with the obligations the absences satisfy — they are not missing features
-(`D-BOARD-NO-TIMER-IRQ`): the CPU contract admits no interrupt source outside the hart, and the
+(`D-BOARD-NO-TIMER-IRQ`): the CPU contract admits an interrupt from outside the hart since its version 6, and this board uses none: the
 hart's own clock and timer interrupt need no device. Both devices' interrupt lines are
 unconnected *and declared so*; drivers poll. The NIC's MMIO-readable counters (FREE_RUN,
 GPT_CNT) are frozen by the composition (`D-BOARD-NIC-TIME-FROZEN`), never wired to wall-clock and

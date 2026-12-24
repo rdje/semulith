@@ -152,6 +152,10 @@ pub trait PrivilegedHart {
     /// [`crate::interrupts`].
     fn hart_state(&mut self) -> &mut crate::wait::HartState;
 
+    /// What the machine around the hart drives (`P4-SYSTEM.26`): its interrupt lines and its time.
+    /// The census's environment-state candidate declares it.
+    fn inputs(&self) -> crate::inputs::Inputs;
+
     /// The hart's floating-point register file (`P4-SYSTEM.7` slice b) — hart state on
     /// the same discipline, owned by the generated state module because the state
     /// document's SEM-08 census declares it (the `floating-point registers f0-f31 and
@@ -181,10 +185,12 @@ pub fn csr_state<H: PrivilegedHart>(hart: &H, name: &str) -> u64 {
     let Some(meta) = meta_by_name(hart, name) else {
         return 0; // an absent register reads zero — the profile never names it
     };
-    if let Some(list) = meta.view_of {
-        if list.contains(',') {
-            return compose_view(hart, list);
-        }
+    // Two registers show what the machine around the hart drives; their tables say what is stored.
+    match meta.view_of.unwrap_or(name) {
+        _ if name == "time" => return time(hart),
+        "mip" => return pending_bits(hart),
+        list if list.contains(',') => return compose_view(hart, list),
+        _ => {}
     }
     let Some(index) = index_by_name(hart, name) else {
         return 0;
@@ -275,10 +281,16 @@ pub(crate) mod at {
     pub(crate) const SATP: u16 = 0x180;
 }
 
-/// `mip` as it reads now: the stored bits, and STIP from the comparator while STCE is set.
+/// `mip` as it reads now: software's bits as stored (no write stores one of the machine's three), the
+/// lines a machine drives, and STIP from the comparator while STCE is set.
 pub(crate) fn pending_bits<H: PrivilegedHart>(hart: &H) -> u64 {
-    use crate::interrupts::STI;
+    use crate::interrupts::{MEI, MSI, MTI, SEI, STI};
+    let lines = hart.inputs();
     let mut bits = stored(hart, at::MIP);
+    bits |= u64::from(lines.machine_software) << MSI
+        | u64::from(lines.machine_timer) << MTI
+        | u64::from(lines.machine_external) << MEI
+        | u64::from(lines.supervisor_external) << SEI;
     if (stored(hart, at::MENVCFG) >> STCE) & 1 == 1 {
         let reached = time(hart) >= stored(hart, at::STIMECMP);
         bits = (bits & !(1 << STI)) | u64::from(reached) << STI;
@@ -286,9 +298,11 @@ pub(crate) fn pending_bits<H: PrivilegedHart>(hart: &H) -> u64 {
     bits
 }
 
-/// `time`: the hart's own cycle count.
+/// `time`: the machine's where it drives one, else the hart's own cycle count.
 fn time<H: PrivilegedHart>(hart: &H) -> u64 {
-    stored(hart, crate::timekeeping::MCYCLE_ADDRESS)
+    hart.inputs()
+        .time
+        .unwrap_or_else(|| stored(hart, crate::timekeeping::MCYCLE_ADDRESS))
 }
 
 /// Raw storage read by NAME (no computed overlay) — the helper `computed` recurses on.
@@ -466,6 +480,9 @@ pub fn csr_read<H: PrivilegedHart>(hart: &H, address: u16) -> Result<u64, Illega
             return Ok(compose_view(hart, list));
         }
     }
+    if meta.name == "time" {
+        return Ok(time(hart));
+    }
     let owner = meta.view_of.unwrap_or(meta.name);
     let value = csr_state(hart, owner);
     if meta.view_of.is_some() {
@@ -498,6 +515,23 @@ pub fn csr_read<H: PrivilegedHart>(hart: &H, address: u16) -> Result<u64, Illega
     } else {
         Ok(value)
     }
+}
+
+/// The value a read-modify-write modifies. It is what [`csr_read`] returns, except for `mip.SEIP`:
+/// "only the software-writable SEIP bit participates in the read-modify-write sequence of a CSRRS or
+/// CSRRC instruction" (RVP-MACHINE §2.1.1.9), so the controller's signal never becomes software's bit.
+pub(crate) fn csr_read_to_modify<H: PrivilegedHart>(
+    hart: &H,
+    address: u16,
+) -> Result<u64, IllegalCsrAccess> {
+    let value = csr_read(hart, address)?;
+    let external = u64::from(hart.inputs().supervisor_external) << crate::interrupts::SEI;
+    Ok(match meta_by_name_addr(hart, address) {
+        Some(meta) if meta.name == "mip" => {
+            (value & !external) | (stored(hart, at::MIP) & external)
+        }
+        _ => value,
+    })
 }
 
 /// An architectural CSR WRITE (`csr-write`): the permission model, then the per-field

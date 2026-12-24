@@ -356,7 +356,6 @@ This gate authorises the planned next engineering stage: board implementation.
   Defect: `profiles/rv64gc-lab-v0/sail-rv64gc-lab-v0.override.sexp` says `Svbare` is not supported, while `state.sexp` declares `satp` MODE {0, 8}. **Reproduce:** run `Sv_sv39_satp_access_Smode-00` without the suite overlay: Sail ignores each Bare write. **Impact:** Sail and the unit disagree on a Bare write wherever the base override runs; the 391 arch-test files do not depend on it since f4.
   Goal: at the next contract window, which captures every credited case again anyway, correct the base override, drop the privileged suites' overlay, and hold the override's extensions to the unit's facts with a check.
   Same window (`2026-12-23`, `SEMULITH-GU-0067`): `matched_gpr_collector._stop_group` asks again on EPERM after the reap, as `capture_guarded.py`'s hold does; then `settle_killpg` goes (`XTASK.26`; `decision_capture-guard-measured-at-load.md`).
-  Same window (`2026-12-24`, `SEMULITH-P5-0041`): `ENVIRONMENT.md` calls contract version 4 the latest in three places, and version 5 is.
   Acceptance: the 55 privileged files pass with no overlay, the credits re-issued, and an override that contradicts `state.sexp` refused by name.
 
 - ID: `P4-SYSTEM.25` — **version 2 accepted, once a native x86-64 host has run its engine**
@@ -378,19 +377,25 @@ This gate authorises the planned next engineering stage: board implementation.
   Goal: archogen's machine has a timer block, and contract version 5 holds MSIP, MTIP and MEIP at zero and makes the hart's own cycle count the only time. Version 6 lets a machine
   drive the three lines, the interrupt controller's signal into SEIP, and `time`, between steps, through one typed input. A hart that nobody drives behaves as before.
   Every recorded run and every credit lapses once, so the engine's speed and `.24` go in the same window.
-  Slices: a, the engine's speed; b, the inputs and contract version 6, which retires the 42 credits; c, `.24`, and the 42 cases declared again; d, each captured once;
-  e, the credits issued again; f, the recorded runs measured again (arch-test, workloads, portability; about 4 hours); g, the hosted run and version 3's decision. g needs a push.
+  Slices: a, the engine's speed; b, the inputs and contract version 6. Then `P5-BOARD.15` builds its board on them, so that what it finds in the processor is in before the evidence
+  is measured. c, `state.sexp`'s census, `.24`, and the 42 cases declared again; d, each captured once and credited again; e, the recorded runs measured again (arch-test, workloads,
+  portability; about 4 hours); f, the hosted run and version 3's decision. f needs a push.
   Acceptance: the report reads `passed` under version 3's decision, and `netboard-lab-v0` has a new decision over it.
   Slice a (`2026-12-24`, `SEMULITH-P4-0451`; evidence target/p4-system-26/a): **the engine executes about 13 million instructions a second, from 0.19 million**, on a busy host. Measured
   first: about 600 string comparisons a step, 88% of the time, because the interrupt check read four registers by name and the decoder searched the table and rebuilt the operand list.
   The step's own registers are now read by address. The generated table gets an index once (`exec_rv64gc/decoder.rs`), built from the two plain rules, which still serve every other
   table and which its tests compare it with. Rejected: a generated decoder, a second statement of the encoding that would need its own proof. The laboratory's suite takes 11 s, from 26.
+  Slice b (`2026-12-24`, `SEMULITH-P4-0452`; evidence target/p4-system-26/b; `decision_a-machine-may-drive-the-hart.md`): **a machine may drive the hart.** One value, `Inputs`, carries the levels of MSIP, MTIP and MEIP, the
+  controller's signal into SEIP, and `time`; `ArchitecturalState::drive` sets it between steps. Contract version 6 supersedes four records with four. The trap in it is SEIP: a CSRRS that
+  wrote back what it read would store the controller's signal for ever, so the engine modifies software's bit alone. **No credit lapsed**, against the plan: the table of `mip` in `state.sexp`
+  says what the hart stores, and that is unchanged. Its census must be reopened, so `G-STATE` reads open until c. The netboard answers version 6 by driving nothing, and the
+  platform export refuses a board that has a timer until it can describe one.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P4-SYSTEM.26` | `active` | version 3's window: b, the machine's inputs and contract version 6 |
+| 1 | `P4-SYSTEM.26` | `active` | version 3's window: c, the census and the cases, after the board of `P5-BOARD.15` runs |
 | 2 | `P4-SYSTEM.24` | `pending` | the matched Sail override's `Svbare`, in the same window (slice c) |
 
 ## Decisions
@@ -1334,6 +1339,10 @@ Rows .23 b1: [retained verbatim](archive/P4-SYSTEM-46.md#acceptance-rows-23-b1).
 Rows .23 b3: [retained verbatim](archive/P4-SYSTEM-47.md#acceptance-rows-23-b3).
 Rows .23 c: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-c).
 Rows .23 d: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-d).
+- [x] `.26` b **ROOT CAUSE** — `grep -c 'fn drive' crates/semulith-core/src/state_rv64gc.rs` = 0: nothing outside the hart could raise a bit of `mip`, and `time` read `mcycle` whatever a board held.
+- [x] `.26` b **ADDRESSED** — `cargo test -p semulith-core`: `test result: ok. 188 passed; 0 failed`; `cargo test -p semulith-verify`: `test result: ok. 320 passed; 0 failed`, with the eight cases of the
+  specification's SEIP example, each level alone and together, a level raised after an instruction and during a wait, and a driven clock. 20 of 20 planted defects caught (`faults.log`).
+- [x] `.26` b **NO REGRESSION** — `CONTRACT-FREEZE: ok (1 versioned unit(s), 7 version(s), 0 finding(s))`; `CREDIT-RECORDS: rv64gc-lab-v0: 46 credit(s) … 0 lapsed`; `cargo test -p semulith-board`: `test result: ok. 113 passed; 0 failed`.
 - [x] `.26` a **ROOT CAUSE** — a sampled profile of the release engine: about 88% of a step in string comparison, `meta_by_name`'s and the decoder's; 0.19 million steps a second. Registers read by name at every step:
   `grep -c 'privilege::csr_state(hart, "' crates/semulith-core/src/interrupts.rs` = 7, and 2 in `translation.rs`.
 - [x] `.26` a **ADDRESSED** — the same program: `13.18 million steps a second` (busy host, ±20%). Two engines, one stream of random programs with traps, interrupts, translation and

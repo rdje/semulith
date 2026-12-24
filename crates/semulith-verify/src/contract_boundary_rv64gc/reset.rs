@@ -6,6 +6,7 @@
 
 use semulith_core::env::ContractViolation;
 use semulith_core::exec_rv64gc::{self, StepRv64gc};
+use semulith_core::inputs::Inputs;
 use semulith_core::outcome::ModelError;
 use semulith_core::privilege::{self, PrivilegedHart};
 use semulith_core::reservation::Reservation;
@@ -89,6 +90,8 @@ fn cold_state(
         "owner inventory",
         None,
     )?;
+    // First, since a line or a time left driven would also show in the reads below.
+    require(state.inputs() == Inputs::default(), "machine input", None)?;
     require(state.pc() == ENTRY, "pc", None)?;
     require(state.mode() == PrivilegeMode::M, "mode", None)?;
     for index in 0..32 {
@@ -178,6 +181,15 @@ fn dirty_tlb() -> Tlb {
     tlb
 }
 
+/// A line high and a time driven.
+fn driven() -> Inputs {
+    Inputs {
+        machine_timer: true,
+        time: Some(0),
+        ..Inputs::default()
+    }
+}
+
 pub(super) fn positive() -> Result<(), String> {
     let mut state = ArchitecturalState::zeroed_at(ENTRY + 8);
     state.set_mode(PrivilegeMode::U);
@@ -191,6 +203,7 @@ pub(super) fn positive() -> Result<(), String> {
     *state.tlb() = dirty_tlb();
     state.reservation().establish(ENTRY + 16, 8);
     state.hart_state().enter();
+    state.drive(driven());
     let mut memory = FlatMemory::with_fetch_align(ENTRY, SIZE, 2);
     memory.bytes_mut().fill(0x5a);
     if cold_state(&mut state, &memory).is_ok() {
@@ -231,6 +244,8 @@ enum BadReset {
     Reservation,
     ClearedReservation,
     Waiting,
+    Line,
+    Time,
     Memory(usize),
 }
 
@@ -250,6 +265,8 @@ fn cases() -> Vec<BadReset> {
             BadReset::Reservation,
             BadReset::ClearedReservation,
             BadReset::Waiting,
+            BadReset::Line,
+            BadReset::Time,
         ])
         .chain((0..SIZE).map(BadReset::Memory))
         .collect()
@@ -305,6 +322,16 @@ fn poison(
             state.hart_state().enter();
             mismatch("hart state", None)
         }
+        BadReset::Line | BadReset::Time => {
+            let mut inputs = driven();
+            if matches!(case, BadReset::Line) {
+                inputs.time = None;
+            } else {
+                inputs.machine_timer = false;
+            }
+            state.drive(inputs);
+            mismatch("machine input", None)
+        }
         BadReset::Memory(index) => {
             memory.bytes_mut()[index] ^= 1;
             mismatch("memory", Some(index))
@@ -322,6 +349,7 @@ struct Snapshot {
     tlb: Tlb,
     reservation: Reservation,
     hart_state: HartState,
+    inputs: Inputs,
 }
 
 fn snapshot(state: &mut ArchitecturalState) -> Snapshot {
@@ -334,6 +362,7 @@ fn snapshot(state: &mut ArchitecturalState) -> Snapshot {
         tlb: state.tlb().clone(),
         reservation: *state.reservation(),
         hart_state: *state.hart_state(),
+        inputs: state.inputs(),
     }
 }
 
@@ -372,9 +401,10 @@ mod tests {
         positive().unwrap();
         let cases = cases();
         // 133 since P4-SYSTEM.23 b1: five CSR owners joined (mvendorid, marchid, mimpid, mconfigptr, senvcfg).
+        // 135 since P4-SYSTEM.26: a line the machine left high, and a time it left driven.
         assert_eq!(
             cases.len(),
-            133,
+            135,
             "every register/CSR and retained owner stays represented"
         );
         for case in cases {

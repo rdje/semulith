@@ -222,7 +222,7 @@ fn a_fault_at_any_access_is_given_to_its_owner() {
                 }
                 let expected = match (fault, access.place) {
                     (Fault::Processor, _) => (Class::Cpu, "rv64gc-lab-v0"),
-                    (Fault::Contract, _) => (Class::Contract, "rv64gc-lab-env-v5"),
+                    (Fault::Contract, _) => (Class::Contract, "rv64gc-lab-env-v6"),
                     (Fault::Device, Place::Uart0) => (Class::Device, "sifive-uart-lab-v0"),
                     (Fault::Device, _) => (Class::Device, "lan9118-lab-v0"),
                     (Fault::Board, _) => (Class::Composition, "netboard-lab-v0"),

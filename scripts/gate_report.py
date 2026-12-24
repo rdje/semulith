@@ -1669,7 +1669,7 @@ def _selftest() -> int:
                          (every, len(all_declared & registered)))))
         arm("RED superseding a realized record removes its declared and realized credit",
             supersede_realized)
-        wrong = reg_src.replace('obligation: "OB-GC-ENV-VIRTUAL-TIME"', 'obligation: "OB-SVADE"', 1)
+        wrong = reg_src.replace('obligation: "OB-GC-ENV-RESERVATION-EVENTS"', 'obligation: "OB-SVADE"', 1)
         arm("RED a check registered under an obligation that does not declare it is not counted (-1)",
             lambda: delta(unit("wrong", registry=wrong), 0, -1))
         odd = reg_src.replace("pub static CHECKS: &[ContractCheck] = &[\n",

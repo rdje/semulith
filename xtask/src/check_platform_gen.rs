@@ -222,7 +222,7 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
             ),
             (
                 "(contract \"rv64i-lab-env-v0\")\n    (contract-version \"0\")",
-                "(contract \"rv64gc-lab-env-v5\")\n    (contract-version \"5\")",
+                "(contract \"rv64gc-lab-env-v6\")\n    (contract-version \"6\")",
             ),
             (
                 "(register-state zeroed-x1-x31)",
@@ -313,25 +313,25 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
         rc,
         2,
         &out,
-        "OB-GC-ENV-VIRTUAL-TIME pins host_time_visible True",
+        "OB-GC-ENV-VIRTUAL-TIME-V6 pins host_time_visible True",
     );
     let (rc, out) = changed(
         "source",
         "contract-obligations.sexp",
-        "(name supplied_external_sources) (value (int 0))",
-        "(name supplied_external_sources) (value (int 1))",
+        "(name machine_driven_levels) (value (strs \"MSIP\" \"MTIP\" \"MEIP\" \"SEIP\"))",
+        "(name machine_driven_levels) (value (strs \"MSIP\" \"MTIP\" \"MEIP\" \"SEIP\" \"SSIP\"))",
     );
     tally.arm(
-        "RED an external interrupt source is refused, named",
+        "RED a driven level the generator was not taught is refused, named",
         rc,
         2,
         &out,
-        "OB-GC-ENV-EVENT-DELIVERY-V4 pins supplied_external_sources 1",
+        "OB-GC-ENV-INTERRUPT-SOURCES-V6 pins machine_driven_levels",
     );
     let (rc, out) = changed(
         "version",
         "contract-obligations.sexp",
-        "(id \"OB-GC-ENV-EVENT-DELIVERY-V4\")",
+        "(id \"OB-GC-ENV-EVENT-DELIVERY-V6\")",
         "(id \"OB-GC-ENV-EVENT-DELIVERY-V9\")",
     );
     tally.arm(
@@ -339,7 +339,7 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
         rc,
         2,
         &out,
-        "obligation 'OB-GC-ENV-EVENT-DELIVERY-V4' is absent",
+        "obligation 'OB-GC-ENV-EVENT-DELIVERY-V6' is absent",
     );
     let (rc, out) = changed(
         "fetch",

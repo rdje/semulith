@@ -157,7 +157,8 @@ fn every_check_bound_through_the_scope_slice_is_realized() {
     // evidence (P4-SYSTEM.14 a43e-2), so the four superseded records declare what nothing runs any more.
     // v4 superseded two assumptions for device regions and the atomic read the same way (P4-SYSTEM.20 e).
     // v5 superseded the CSR set and the reset assumption for the pinned minimum of 38 (P4-SYSTEM.23 b1).
-    const RESTATED: [&str; 8] = [
+    // v6 superseded the interrupt, time, event and reset assumptions: a machine may drive the hart (P4-SYSTEM.26).
+    const RESTATED: [&str; 12] = [
         "OB-GC-FP-QUALIFIED-V2",
         "OB-GC-DEFINITION-V2",
         "OB-GC-ECALL-EBREAK-V1",
@@ -166,6 +167,10 @@ fn every_check_bound_through_the_scope_slice_is_realized() {
         "OB-GC-ENV-EVENT-DELIVERY",
         "OB-CSR-SET",
         "OB-GC-ENV-RESET",
+        "OB-GC-ENV-INTERRUPT-SOURCES-V2",
+        "OB-GC-ENV-VIRTUAL-TIME",
+        "OB-GC-ENV-EVENT-DELIVERY-V4",
+        "OB-GC-ENV-RESET-V5",
     ];
     let declared = declared_checks(|l| {
         if RESTATED

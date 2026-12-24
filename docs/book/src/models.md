@@ -21,7 +21,7 @@ Registered units:
   that extended the abstraction beyond scalar CPUs (`P3-BREADTH`).
 - **`netboard-lab-v0`** (kind: board) — `docs/models/netboard-lab-v0/`.
   `rv64gc-lab-v0` version 2 composed with the two devices below, pinning versions; timer
-  devices and interrupt controllers are absent by contract (`P5-BOARD`).
+  devices and interrupt controllers are absent (`P5-BOARD`).
 - **`sifive-uart-lab-v0`** (kind: device) — `docs/models/sifive-uart-lab-v0/`.
   The board's serial console and first device dossier.
 - **`lan9118-lab-v0`** (kind: device) — `docs/models/lan9118-lab-v0/`. The wired

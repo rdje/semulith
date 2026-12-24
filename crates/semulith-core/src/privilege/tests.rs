@@ -275,6 +275,7 @@ struct Fixture {
     tlb: crate::translation::Tlb,
     reservation: crate::reservation::Reservation,
     hart_state: crate::wait::HartState,
+    inputs: crate::inputs::Inputs,
 }
 
 static META: &[CsrMeta] = &[
@@ -434,6 +435,7 @@ impl Fixture {
             tlb: crate::translation::Tlb::new(),
             reservation: crate::reservation::Reservation::new(),
             hart_state: crate::wait::HartState::new(),
+            inputs: crate::inputs::Inputs::default(),
         };
         // The document's reset: each field's declared reset, placed (the generated
         // module's zeroed_at composes exactly this).
@@ -483,6 +485,9 @@ impl PrivilegedHart for Fixture {
     }
     fn hart_state(&mut self) -> &mut crate::wait::HartState {
         &mut self.hart_state
+    }
+    fn inputs(&self) -> crate::inputs::Inputs {
+        self.inputs
     }
     fn fregs(&mut self) -> &mut [u64; 32] {
         &mut self.fregs

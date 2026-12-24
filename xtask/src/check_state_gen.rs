@@ -52,7 +52,7 @@ const GC_STATE: &str = r#"(state (profile_id "rv64gc-lab-v0") (xlen 64) (note "n
   (csr (id "sstatus") (address 256) (width_bits 64) (view_of "mstatus")
     (authority architecture) (source "s")
     (reset (value "as mstatus") (authority laboratory) (source "s") (statement "x")))
-  (hidden_state_census (question "q") (answer "No") (candidates (checked (candidate "c") (present false) (why "w"))) (candidates (checked (candidate "address-translation caches (TLBs)") (present true) (why "w"))) (candidates (checked (candidate "reservation set (LR/SC)") (present true) (why "w"))) (candidates (checked (candidate "hart wait state (ACTIVE/WAITING)") (present true) (why "w"))) (candidates (checked (candidate "floating-point registers f0-f31 and the fcsr behaviour") (present true) (why "w"))) (consequence "c"))
+  (hidden_state_census (question "q") (answer "No") (candidates (checked (candidate "c") (present false) (why "w"))) (candidates (checked (candidate "address-translation caches (TLBs)") (present true) (why "w"))) (candidates (checked (candidate "reservation set (LR/SC)") (present true) (why "w"))) (candidates (checked (candidate "hart wait state (ACTIVE/WAITING)") (present true) (why "w"))) (candidates (checked (candidate "floating-point registers f0-f31 and the fcsr behaviour") (present true) (why "w"))) (candidates (checked (candidate "environment state (mtime, interrupt sources, the time register's value)") (present true) (why "w"))) (consequence "c"))
 )
 "#;
 
@@ -410,6 +410,20 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         2,
         captured(&o),
         "does not declare a present fp-file",
+    );
+    gc_state("");
+    replace_first(
+        &t.join("gc/state.sexp"),
+        "(candidate \"environment state (mtime, interrupt sources, the time register's value)\") (present true)",
+        "(candidate \"environment state (mtime, interrupt sources, the time register's value)\") (present false)",
+    );
+    let (rc, o) = check(repo, &gstate, &arith, &gout);
+    tally.arm(
+        "RED a census silent on what the machine drives is refused, named",
+        rc,
+        2,
+        captured(&o),
+        "does not declare a present environment-input",
     );
     // The frozen rv64gc pair, by root-relative paths as the script passed the real one.
     let (rc, o) = check(repo, FIXTURE_STATE_GC, FIXTURE_ARITH, FIXTURE_OUT_GC);

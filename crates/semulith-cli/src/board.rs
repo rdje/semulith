@@ -127,7 +127,8 @@ impl std::fmt::Display for Trap {
 }
 
 /// Whether time alone can still bring `hart` an interrupt. Only its own timer can turn up without
-/// an instruction (`OB-GC-ENV-INTERRUPT-SOURCES-V2`), so the processor's own rules are asked as if
+/// an instruction on this board, which drives no level
+/// (`OB-GC-ENV-INTERRUPT-SOURCES-V6`), so the processor's own rules are asked as if
 /// the timer had expired. A waiting processor wakes for any enabled interrupt, whether or not it
 /// would be taken.
 fn may_be_interrupted(hart: &mut ArchitecturalState) -> bool {

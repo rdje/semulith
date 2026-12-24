@@ -352,6 +352,7 @@ pub fn step_observed_over(
         pc_written: false,
         trapped: false,
         counter_writes: timekeeping::CounterWrites::default(),
+        modifying: false,
         failed: None,
     };
     for i in 0..32 {
@@ -521,6 +522,8 @@ struct Frame<'a> {
     pc_written: bool,
     trapped: bool,
     counter_writes: timekeeping::CounterWrites,
+    /// Evaluating the new value of an atomic read-write.
+    modifying: bool,
     failed: Option<ModelError>,
 }
 
@@ -803,7 +806,12 @@ impl Frame<'_> {
             }
             Sem::CsrRead(a) => {
                 let (addr, _) = self.run(a);
-                match privilege::csr_read(self.state, addr as u16) {
+                let read = if self.modifying {
+                    privilege::csr_read_to_modify(self.state, addr as u16)
+                } else {
+                    privilege::csr_read(self.state, addr as u16)
+                };
+                match read {
                     Ok(v) => (v, 64),
                     Err(_) => {
                         // illegal-instruction, delivered by the architecture (tval = the word)
@@ -827,9 +835,12 @@ impl Frame<'_> {
             Sem::CsrRw(a, v) => {
                 // the atomic read-write (P4-SYSTEM.8 slice a): the read and the write are both
                 // judged before the old value reaches its destination, so a refused write
-                // leaves rd untouched — the instruction completes or faults as a unit
+                // leaves rd untouched — the instruction completes or faults as a unit. A read inside
+                // the new value is the one a set or a clear modifies.
                 let (addr, _) = self.run(a);
+                self.modifying = true;
                 let (v, _) = self.run(v);
+                self.modifying = false;
                 if self.trapped || self.failed.is_some() {
                     return (0, 64);
                 }

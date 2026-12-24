@@ -371,7 +371,7 @@ def render_map(board: dict) -> str:
             "## Declared absences\n",
             "| Element | Present | Satisfies |", "| --- | --- | --- |"]
     for a in board["absences"]:
-        out.append(f"| {a['element'].replace('-', ' ')} | no — absent by contract | "
+        out.append(f"| {a['element'].replace('-', ' ')} | no | "
                    + ", ".join(f"`{s}`" for s in a["satisfies"]) + " |")
     return "\n".join(out) + "\n"
 

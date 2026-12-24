@@ -13,7 +13,7 @@ contract is `schema/platform.sexp`. The file is untracked: `make sources` writes
 Three properties are worth reading for:
 
 - **Every facility carries an explicit `presence` marker** — `offered`,
-  `absent-by-contract`, `limited` — so a checker reads exactly what is on offer, and an
+  `absent`, `limited` — so a checker reads exactly what is on offer, and an
   absence is a declared fact with its evidence edge, never an omission.
 - **The dossier pin is verified, not displayed.** The generator re-derives the
   processor's dossier digest from the live dossier and refuses a stale pin — the pin was

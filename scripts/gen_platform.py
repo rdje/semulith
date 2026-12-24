@@ -81,7 +81,7 @@ ARTIFACT = "platform.sexp"
 # composed obligation missing, or a parameter with a value no reader below expects, is a refusal too — the generator
 # never guesses a platform fact (OWN-06: one owner; the owner is silent or changed = the export cannot be derived).
 UNPRIVILEGED = ("OB-ENV-VIRTUAL-TIME", "OB-ENV-EVENT-DELIVERY", "OB-ENV-ORDERING")
-PRIVILEGED = ("OB-GC-ENV-VIRTUAL-TIME", "OB-GC-ENV-EVENT-DELIVERY-V4", "OB-GC-ENV-INTERRUPT-SOURCES-V2",
+PRIVILEGED = ("OB-GC-ENV-VIRTUAL-TIME-V6", "OB-GC-ENV-EVENT-DELIVERY-V6", "OB-GC-ENV-INTERRUPT-SOURCES-V6",
               "OB-GC-ENV-ORDERING", "OB-GC-ENV-DATA-ACCESS-V4")
 CONTRACTS = (UNPRIVILEGED, PRIVILEGED)
 
@@ -232,7 +232,7 @@ def _expect(params: dict[str, dict], oid: str, name: str, want, why: str) -> Non
 
 def environment_facts(board: dict, prof: dict, params: dict[str, dict]) -> dict:
     """The time, event, access and completion facts of the composed contract, each read from its record."""
-    absent = any(a["element"] == "interrupt-controller" for a in board["absences"])
+    present = sorted({"timers", "interrupt-controller"} - {a["element"] for a in board["absences"]})
     if "OB-ENV-VIRTUAL-TIME" in params:
         T, E, O = UNPRIVILEGED
         _expect(params, T, "time_source", "none", "the timing fidelity of a time-bearing platform is a declaration "
@@ -244,7 +244,7 @@ def environment_facts(board: dict, prof: dict, params: dict[str, dict]) -> dict:
         _expect(params, E, "interrupt_controller", "none", "it contradicts the board's declared absence")
         _expect(params, O, "execution_order", "sequential in-order", "an execution order this generator cannot emit")
         _expect(params, O, "memory_model_claim", "none", "a memory-model claim this generator cannot emit")
-        facts = {"time": "(time-source none)", "time_presence": "absent-by-contract", "asynchronous": "no",
+        facts = {"time": "(time-source none)", "time_presence": "absent-by-contract", "absence": "absent-by-contract", "asynchronous": "no",
                  "completion": "typed-outcome-stop", "register_state": "zeroed-x1-x31",
                  "absent": "no such facility exists for a guest",
                  "refused_width": "any other width is a board-reported contract violation, never silently serviced",
@@ -257,18 +257,18 @@ def environment_facts(board: dict, prof: dict, params: dict[str, dict]) -> dict:
             if name not in prof.get("extensions", []):
                 raise GenError(f"{prof['id']} has no {name}: the export's guest-readable clock and timer interrupt "
                                f"would have no owner")
-        _expect(params, T, "ticks_per_step_boundary", 1, "a clock this generator cannot emit")
+        _expect(params, T, "cycle_ticks_per_step_boundary", 1, "a clock this generator cannot emit")
+        _expect(params, T, "time_source", "the driven mtime, else mcycle", "a clock this generator cannot emit")
         _expect(params, T, "host_time_visible", False, "host time would reach the guest")
         _expect(params, E, "delivery_location", "between instruction steps", "a delivery point this generator cannot emit")
-        _expect(params, E, "supplied_external_sources", 0, "it contradicts the board's declared absence")
-        _expect(params, I, "supplied_interrupt_sources", 0, "it contradicts the board's declared absence")
+        _expect(params, I, "machine_driven_levels", ["MSIP", "MTIP", "MEIP", "SEIP"], "a level this generator was not taught")
         _expect(params, O, "synchronous_completion", True, "an execution order this generator cannot emit")
         _expect(params, O, "host_write_buffer", False, "an execution order this generator cannot emit")
         refused = _param(params, A, "device_refuses")
         if sorted(refused) != ["AtomicLoad", "Fetch", "FetchParcel", "StorePermission", "WalkAccess"]:
             raise GenError(f"{A} pins device_refuses {refused} — the export names each kind a device refuses, and "
                            f"these are not the ones it was taught")
-        facts = {"time": "(time-source hart-virtual) (ticks-per-step 1)", "time_presence": "offered",
+        facts = {"time": "(time-source hart-virtual) (ticks-per-step 1)", "time_presence": "offered", "absence": "absent",
                  "asynchronous": "hart-internal", "completion": "idle-or-step-budget", "register_state": "cold-reset-state",
                  "absent": "no such device exists on this board",
                  "refused_width": "any other width, an atomic, an instruction fetch or a page-table walk that reaches a "
@@ -284,9 +284,8 @@ def environment_facts(board: dict, prof: dict, params: dict[str, dict]) -> dict:
                      "alone"],
                  "traps": "no firmware services and no environment ABI: ECALL and EBREAK trap to the guest's own handler"}
     _expect(params, O, "harts", prof["harts"], f"the profile declares {prof['harts']}")
-    if not absent:
-        raise GenError("the board declares no interrupt-controller absence, and its contract supplies no interrupt "
-                       "source")
+    if present:  # the facts above are a board's on which nothing drives the hart
+        raise GenError(f"the board declares no absence of {' or '.join(present)}, and this export describes neither yet")
     return facts
 
 
@@ -349,6 +348,7 @@ def render_platform(board: dict, prof: dict, params: dict[str, dict],
         f'{extensions} (endianness {prof["endianness"]})\n'
         f'    (spec (chapter-version "{prof["chapter_version"]}") '
         f'(revision "{prof["spec_revision"]}")))')
+    facts = environment_facts(board, prof, params)
     region_of = {}
     out.append("  (memory")
     for r in board["regions"]:
@@ -372,7 +372,7 @@ def render_platform(board: dict, prof: dict, params: dict[str, dict],
             f'(backend-tx {d["backend_tx"]}) (presence offered))')
     for a in board["absences"]:
         sat = " ".join(f'(satisfies "{s}")' for s in a["satisfies"])
-        out.append(f'  (absence (element {a["element"]}) (presence absent-by-contract) '
+        out.append(f'  (absence (element {a["element"]}) (presence {facts["absence"]}) '
                    f'{sat})')
     for d in board["dispositions"]:
         ans = " ".join(f'(answers "{a}")' for a in d["answers"])
@@ -386,7 +386,6 @@ def render_platform(board: dict, prof: dict, params: dict[str, dict],
         f'(firmware-services {b["firmware-services"]}) (abi {b["abi"]}) '
         f'(hardware-description {b["hardware-description"]}) (presence offered))')
     frozen = frozen_counter_disposition(board)
-    facts = environment_facts(board, prof, params)
     time_line = (f'  (time {facts["time"]}'
                  + (f' (frozen-counter-disposition "{frozen}")' if frozen else "")
                  + f' (timing-fidelity functional-only) (presence {facts["time_presence"]}))')
@@ -411,8 +410,8 @@ def render_platform(board: dict, prof: dict, params: dict[str, dict],
          if board["status"] == "accepted" else
          f'EXPERIMENTAL: no release decision stands for this version of the board, whatever the status of its '
          f'processor, {p["unit"]} v{p["version"]}'),
-        *('{} absent by contract ({}); {}'.format(
-            a["element"].replace("-", " "), ", ".join(a["satisfies"]), facts["absent"])
+        *('{} {} ({}); {}'.format(
+            a["element"].replace("-", " "), facts["absence"].replace("-", " "), ", ".join(a["satisfies"]), facts["absent"])
           for a in board["absences"]),
         *facts["limitations"],
         'MMIO accesses honour exactly the declared widths ('

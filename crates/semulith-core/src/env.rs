@@ -5,11 +5,10 @@
 //! Scope: the `rv64i-lab-env-v0` dispositions (`profiles/rv64i-lab-v0/ENVIRONMENT.md`
 //! §"The boundary inventory") — fetch supply, data access, reset, code visibility — plus,
 //! for the rv64gc composition, the page-table walk's own read kind ([`Request::WalkAccess`];
-//! `rv64gc-lab-env-v1`'s `OB-GC-ENV-TRANSLATION-INPUTS`). No device, no asynchronous event
-//! and no external time source exists to model: the time supply is the hart's own virtual
-//! domain (`OB-GC-ENV-VIRTUAL-TIME`), and v1 supplies no interrupt source and no reservation
-//! invalidation (`OB-GC-ENV-INTERRUPT-SOURCES`, `OB-GC-ENV-RESERVATION-EVENTS`) — the
-//! platform declares none, and an absence has to be a platform property to be real.
+//! `rv64gc-lab-env-v1`'s `OB-GC-ENV-TRANSLATION-INPUTS`). What a machine drives into the hart, its
+//! interrupt levels and its time, does not cross here: it is set between two steps
+//! ([`crate::inputs`]; `OB-GC-ENV-EVENT-DELIVERY-V6`). No reservation invalidation exists
+//! (`OB-GC-ENV-RESERVATION-EVENTS`).
 //!
 //! The contract pins, as types rather than prose:
 //!

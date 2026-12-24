@@ -9,6 +9,7 @@ the next, named here ([`decision_decisions-index-in-parts.md`](decision_decision
 
 | Record | Type | One-line hook |
 | --- | --- | --- |
+| [A machine may drive the hart (2026-12-24)](decision_a-machine-may-drive-the-hart.md) | `decision` | How does a machine with a timer or an interrupt controller interrupt the hart, where does the time register's value come from, and what stays true of a hart that no machine drives? |
 | [Producer debt paid before the next case (2026-10-29)](decision_producer-debt-paid-before-the-next-case.md) | `decision` | When and how are the M literals in the pinned producers (the control prose and control-run id) removed, and what does it cost? |
 | [A mirror's status is per profile (2026-10-29)](decision_mirror-status-is-per-profile.md) | `decision` | Why did crediting REQ-D-XLEN in rv64gc-lab-v0 trip MIRROR DRIFT, and which rule owns a mirrored requirement's implementation status? |
 | [Dossier copies retire at the next window (2026-11-04)](decision_dossier-copies-retire-at-the-next-window.md) | `decision` | Where does a credited case's measured record live, what does G-TRACE list until that moves, and what must the next pinned window do about it? |

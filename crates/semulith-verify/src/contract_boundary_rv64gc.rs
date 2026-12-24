@@ -23,6 +23,7 @@ mod event_delivery;
 mod interrupt_sources;
 mod ordering;
 mod reset;
+mod virtual_time;
 
 /// Compare a fixture provider with its independently specified response witness.
 fn response_matches(
@@ -62,6 +63,10 @@ pub enum BoundaryCheck {
     /// Malformed success shapes, a reversed-byte provider and a device that does not refuse
     /// cleanly are typed violations.
     DataAccessNegative,
+    /// `time` is the machine's where it drives one, else the cycle count; the comparator follows it.
+    VirtualTimePositive,
+    /// Waiting, or writing mcycle, moves only the clocks it may.
+    VirtualTimeNegative,
     /// Pending evaluation and timer wake occur between instructions.
     EventDeliveryPositive,
     /// An adapter's attempted in-request delivery is a typed contract violation.
@@ -86,6 +91,8 @@ impl BoundaryCheck {
             Self::DataAccessNegative => data_access::negative(),
             Self::EventDeliveryPositive => event_delivery::positive(),
             Self::EventDeliveryNegative => event_delivery::negative(),
+            Self::VirtualTimePositive => virtual_time::positive(),
+            Self::VirtualTimeNegative => virtual_time::negative(),
             Self::OrderingPositive => ordering::positive(),
             Self::OrderingNegative => ordering::negative(),
         }

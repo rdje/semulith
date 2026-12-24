@@ -21,7 +21,7 @@ appears:
 
 | What differs | Class | Owner |
 | --- | --- | --- |
-| an answer no contract allows, such as a 33-bit value for a 32-bit load | contract | `rv64gc-lab-env-v5` |
+| an answer no contract allows, such as a 33-bit value for a 32-bit load | contract | `rv64gc-lab-env-v6` |
 | an access the probe does not list, though every answer until then was right | CPU | `rv64gc-lab-v0` |
 | a device's answer, and the device alone gives a wrong one too | device | that device's unit |
 | a device's answer, and the device alone gives the right one | composition | `netboard-lab-v0` |

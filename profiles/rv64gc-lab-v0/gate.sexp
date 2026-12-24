@@ -183,6 +183,8 @@
 ;; what this unit is NOT evidence for; the report lists them.
 (open (axis G-RELEASE) (owner "P4-SYSTEM.26")
   (statement "Version 2 is accepted at commit `ea249325`. Version 3 has no release decision yet: its window is open."))
+(open (axis G-STATE) (owner "P4-SYSTEM.26")
+  (statement "state.sexp answers its census of hidden state for a hart that no machine drives, and says that a new environment contract must reopen it. Contract version 6 is one. The table of `mip` still says what the hart stores. The census is answered again when the cases that pin the file are captured again (`decision_a-machine-may-drive-the-hart.md`)."))
 (open (axis G-REGRESSION) (owner "P4-SYSTEM.26")
   (statement "The arch-test campaign and the workloads were recorded on the engine before P4-SYSTEM.26 a. They are measured again once, when the window's engine is final."))
 (open (axis G-PORTABILITY) (owner "P4-SYSTEM.26")
@@ -193,7 +195,7 @@
 (limit (statement "Past the reference, and uncredited: `wfi`'s stall and the fetches it withholds, and faults injected at a chosen suboperation. A reader who holds that those must be witnessed reads `REQ-GC-PRIV-INSNS` and `REQ-GC-PARTIAL-PROGRESS` as `partial`."))
 (limit (statement "The ABI statement holds for what the pinned compiler builds. The retained assembly guests and the arch-test suites are tagged soft-float on purpose, because they make no calls across the ABI."))
 (limit (statement "Device regions are a contract held by fixtures. Contract version 5, as version 4 did, admits declared device regions, and its checks realize them over a fixture's FIFO-shaped register and a census of every read the 210 guests make; `netboard-lab-v0` composes this processor and declares two such regions, and no program has run on that board."))
-(limit (statement "No interrupt source: MSIP, MTIP and MEIP read zero (`OB-GC-ENV-INTERRUPT-SOURCES-V2`), and every retained reference configuration turns the machine interrupts off, so `mie`'s machine bits are compared with no reference (`decision_csr-write-three-producers.md`). A board with a timer or an interrupt controller needs a later version that names its sources, once `P6-LINUX` selects its firmware."))
+(limit (statement "No interrupt from outside in the laboratory: contract version 6 lets a machine drive MSIP, MTIP, MEIP, the signal into SEIP and time (`OB-GC-ENV-INTERRUPT-SOURCES-V6`), the laboratory drives none, and only direct fixtures have met a driven one. Every retained reference configuration turns the machine interrupts off, so `mie`'s machine bits are compared with no reference (`decision_csr-write-three-producers.md`)."))
 (limit (statement "The native x86-64 leg is one hosted run, 51368485544 of 2026-12-23. This laboratory's own x86-64 leg is Rosetta translation on an arm64 host, so an engine that moves needs another hosted run before a version is accepted on it."))
 (limit (statement "Not a conformance or compatibility claim: nothing here is certified by RISC-V International, and nothing is claimed about any physical implementation."))
 

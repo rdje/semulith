@@ -3,9 +3,9 @@
 `netboard-lab-v0` is the project's first **board**: a minimal virtual platform composing
 `rv64gc-lab-v0` version 3, whose window is open, with exactly two devices, the SiFive UART (serial console) and the LAN9118 wired
 NIC, and nothing else. Memory, reset and the serial console are present; timer devices and
-interrupt controllers are **absent by contract**, and that is the design's sharpest edge: the
-guest has its own hart's clock and timer interrupt, but the CPU contract admits no interrupt
-source outside the hart, so a CLINT or PLIC would break the contract, not add a feature. Until
+interrupt controllers are **absent**, which keeps the first board small: the
+guest has its own hart's clock and timer interrupt. The processor's contract admits an interrupt from
+outside the hart since its version 6. Until
 `P5-BOARD.13` (`2026-12-23`) the board composed `rv64i-lab-v0`.
 
 The canonical definition is `profiles/netboard-lab-v0/board.sexp`, gated by

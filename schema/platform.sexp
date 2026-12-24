@@ -15,7 +15,7 @@
 ;; map; device identity and wiring; the declared absences; the composition dispositions;
 ;; the boot contract; time, events and ordering; the test-control surface; versions and
 ;; fingerprints (the pins and the header); limitations; and the non-claims. Every
-;; facility carries an explicit `presence` marker — offered / absent-by-contract /
+;; facility carries an explicit `presence` marker — offered / absent / absent-by-contract /
 ;; limited — so a checker reads exactly what is on offer, and an absence is a declared
 ;; fact, never an omission.
 ;;
@@ -106,7 +106,7 @@
 ;; A declared absence is a fact with its evidence edge, not an omission.
 (construct (name absence)
   (field (name element) (type symbol) (values timers) (values interrupt-controller))
-  (field (name presence) (type symbol) (values absent-by-contract))
+  (field (name presence) (type symbol) (values absent-by-contract) (values absent))
   (field (name satisfies) (type string) (pattern "^OB-[A-Z0-9-]+\\Z") (repeat yes) (min 1)))
 
 ;; A composition disposition: the board's binding of a device obligation the dossier

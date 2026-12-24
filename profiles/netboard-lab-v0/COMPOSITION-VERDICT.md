@@ -1,4 +1,4 @@
-# The composition verdict — `netboard-lab-v0` v0 against `rv64gc-lab-env-v5`
+# The composition verdict — `netboard-lab-v0` v0 against `rv64gc-lab-env-v6`
 
 **Verdict: ACCEPTED** (`P5-BOARD.4`, `2026-10-02`; against this contract since `P5-BOARD.13`,
 `2026-12-23`). Every environment assumption in the CPU contract is satisfied by a named board or device guarantee — decided
@@ -37,9 +37,9 @@ commit; the canonical inputs are `board.sexp` (the definition, with the `satisfi
    depend on one another or on nothing, so the board's claims took its place.
 
 2. **Satisfies.** Each of the 10 is claimed by exactly one part of the board, through its
-   `satisfies` edge. This is the leg that judges the board: `reset` → `OB-GC-ENV-RESET-V5`,
-   `timers` → `OB-GC-ENV-VIRTUAL-TIME`, `interrupt-controller` →
-   `OB-GC-ENV-INTERRUPT-SOURCES-V2` and `OB-GC-ENV-EVENT-DELIVERY-V4`,
+   `satisfies` edge. This is the leg that judges the board: `reset` → `OB-GC-ENV-RESET-V6`,
+   `timers` → `OB-GC-ENV-VIRTUAL-TIME-V6`, `interrupt-controller` →
+   `OB-GC-ENV-INTERRUPT-SOURCES-V6` and `OB-GC-ENV-EVENT-DELIVERY-V6`,
    `D-BOARD-MEMORY-MAP` → `OB-GC-ENV-ADDRESS-UNITS`, `D-BOARD-ACCESS-POLICY` →
    `OB-GC-ENV-DATA-ACCESS-V4`, `D-BOARD-FETCH` → `OB-GC-ENV-FETCH-SUPPLY`,
    `D-BOARD-PAGE-TABLES` → `OB-GC-ENV-TRANSLATION-INPUTS`, and `D-BOARD-DEVICE-EFFECTS` →
@@ -65,12 +65,12 @@ behind each assumption, and how the verdict knows.
 
 | Assumption | Satisfied by | How the verdict knows |
 | --- | --- | --- |
-| `OB-GC-ENV-RESET-V5` (reset wiring) | The board's cold-only reset; both device dossiers pin POR/nRESET semantics for a cold reset (`REQ-D-NIC-RESETS`; the UART's stated resets); the cold state itself — registers, CSRs, TLB, reservation, zeroed RAM — is the CPU contract's, cited, not restated | The `reset` block carries `(kinds cold)` only, and the generator refuses a definition whose wiring is inconsistent |
+| `OB-GC-ENV-RESET-V6` (reset wiring) | The board's cold-only reset; both device dossiers pin POR/nRESET semantics for a cold reset (`REQ-D-NIC-RESETS`; the UART's stated resets); the cold state itself — registers, CSRs, TLB, reservation, zeroed RAM — is the CPU contract's, cited, not restated | The `reset` block carries `(kinds cold)` only, and the generator refuses a definition whose wiring is inconsistent |
 | `OB-GC-ENV-ADDRESS-UNITS` (memory attributes) | One 64-bit physical byte space; regions resolved with computed ends in `hardware.sexp`; an access outside every declared region is an access fault | The regions are data, overlap-refused by the generator |
 | `OB-GC-ENV-DATA-ACCESS-V4` (device regions) | RAM is little-endian main memory. `uart0` and `eth0` are the two declared device regions: each answers a naturally aligned load or store of its declared width, 32-bit for both (FU540-C000 §13.3; the NIC with D32 strapped), and refuses everything else that touches it with an access fault and no side effect (`D-BOARD-ACCESS-POLICY`) | The regions and `access-widths` are data, mirrored into `hardware.sexp` |
-| `OB-GC-ENV-VIRTUAL-TIME` (counter units, time progress) | The hart's own clock is the only one: no timer device exists; the NIC's guest-readable counters are **frozen** (`D-BOARD-NIC-TIME-FROZEN`) and carry no host time; the UART carries no counter (`div` is a programmed divisor latch, not a counting register) | The absence is declared data; the freeze is a BOARD-VERDICT-bound disposition |
-| `OB-GC-ENV-INTERRUPT-SOURCES-V2` (source priorities) | No CLINT and no PLIC exist, so MSIP, MTIP and MEIP have nothing to raise them; both devices' interrupt lines are **unconnected and declared so**. Device status bits still set per datasheet (MMIO-visible, §5.3.4's discipline) | The absence and the per-device `interrupt unconnected` declarations are data |
-| `OB-GC-ENV-EVENT-DELIVERY-V4` | Nothing outside the hart delivers an event, so none can arrive while a request is answered; drivers poll | The same declarations |
+| `OB-GC-ENV-VIRTUAL-TIME-V6` (counter units, time progress) | The hart's own clock is the only one: no timer device exists, so nothing drives `time`; the NIC's guest-readable counters are **frozen** (`D-BOARD-NIC-TIME-FROZEN`) and carry no host time; the UART carries no counter (`div` is a programmed divisor latch, not a counting register) | The absence is declared data; the freeze is a BOARD-VERDICT-bound disposition |
+| `OB-GC-ENV-INTERRUPT-SOURCES-V6` (source priorities) | No CLINT and no PLIC exist, so the board drives none of the four levels; both devices' interrupt lines are **unconnected and declared so**. Device status bits still set per datasheet (MMIO-visible, §5.3.4's discipline) | The absence and the per-device `interrupt unconnected` declarations are data |
+| `OB-GC-ENV-EVENT-DELIVERY-V6` | Nothing outside the hart delivers an event, so none can arrive while a request is answered; drivers poll | The same declarations |
 | `OB-GC-ENV-ORDERING` | One hart, and the board adds no second agent: both devices are programmed-I/O slaves with no bus-master DMA, so every device effect is guest-initiated and completes at the guest's own access. No cache or write buffer exists, so fetches and data reads see the same RAM | The no-DMA shape is datasheet-measured (`REQ-D-NIC-HBI`; the UART has no DMA) |
 | `OB-GC-ENV-RESERVATION-EVENTS` (reservation invalidations) | Nothing but the hart writes memory, so nothing outside it can end a reservation; a device region refuses LR, SC and every AMO | As for ordering: a named decision, `D-BOARD-DEVICE-EFFECTS` |
 | `OB-GC-ENV-FETCH-SUPPLY` (instruction visibility) | Fetch is served from RAM only, one 16-bit parcel for each request: every MMIO region is declared non-executable and the generator *refuses* an executable MMIO region | The executability flags are data, generator-enforced (`D-BOARD-FETCH`) |
@@ -125,7 +125,7 @@ into `hardware.sexp` so the model route consumes it as data):
   write still loads `GPT_LOAD` — datasheet-defined, deterministic — but the count never
   decrements, so `GPT_INT` never sets); `INT_DEAS` never runs (the interrupt line is
   unconnected, `INT_EN` resets 0). Constant or guest-written-static values carry no time
-  information, so `OB-GC-ENV-VIRTUAL-TIME` holds with the NIC present. The guest can read
+  information, so `OB-GC-ENV-VIRTUAL-TIME-V6` holds with the NIC present. The guest can read
   time from its own hart; these counters do not follow it, because nothing here says how many
   of the part's 25 MHz cycles one step of the hart is. That is a declared limit of the board,
   recorded as data: a polled driver never needs these counters; a guest busy-waiting on one

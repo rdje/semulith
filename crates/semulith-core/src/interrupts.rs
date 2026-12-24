@@ -15,8 +15,8 @@
 //! - the delegation mask: a delegated interrupt is masked AT THE DELEGATOR — an STI
 //!   delegated via `mideleg[5]` is taken in S/U only, never in M;
 //! - the fixed priorities (M: MEI MSI MTI SEI SSI STI; S: SEI SSI STI) — the M-source
-//!   bits (MSIP/MTIP/MEIP) stay read-only 0 by declaration (decision 5), so the
-//!   eligible set reduces to SSIP/STIP/SEIP and the single ordered walk covers both.
+//!   bits (MSIP/MTIP/MEIP) are never software's: they are the levels a machine drives
+//!   ([`crate::inputs`]), low where nothing drives them. The single ordered walk covers all six.
 //!
 //! The pending state read goes through `pending_bits`, so mip's STIP arrives COMPUTED
 //! (time ≥ stimecmp — slice (a) made time move; the STIP-at-reset quirk is live).
@@ -32,12 +32,12 @@ pub const SSI: u64 = 1;
 pub const STI: u64 = 5;
 /// The supervisor external-interrupt cause (SEIP's bit).
 pub const SEI: u64 = 9;
-/// The machine-side cause positions (read-only 0 in this platform — the order walks
-/// them so a future M-source lands in the right priority slot, never smuggled).
+/// The machine-side cause positions: MSIP, MTIP and MEIP are levels a machine drives
+/// ([`crate::inputs`]), never software's.
 pub const MSI: u64 = 3;
-/// The machine timer-interrupt cause (read-only 0 here).
+/// The machine timer-interrupt cause (MTIP's bit).
 pub const MTI: u64 = 7;
-/// The machine external-interrupt cause (read-only 0 here).
+/// The machine external-interrupt cause (MEIP's bit).
 pub const MEI: u64 = 11;
 
 /// The fixed priority order (RVP-MACHINE §2.1.1.9): MEI MSI MTI SEI SSI STI. The

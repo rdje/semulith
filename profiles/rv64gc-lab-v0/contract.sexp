@@ -114,5 +114,16 @@
   (supersede (record "OB-CSR-SET") (by "OB-CSR-SET-V5") (why "v0 committed a minimum of 33 that omits four registers the architecture requires to be readable or implemented, and senvcfg, which a hart with S-mode has; the state table made menvcfg.FIOM WPRI where it must be writable"))
   (supersede (record "OB-GC-ENV-RESET") (by "OB-GC-ENV-RESET-V5") (why "the reset reconstructs every CSR storage owner, and the set gains five: 26 became 31")))
 
+(contract (id "rv64gc-lab-env-v6") (version "6") (profile_ids "rv64gc-lab-v0") (extends "rv64gc-lab-env-v5") (status frozen)
+  (statement "Version 6 (P4-SYSTEM.26, 2026-12-24): a machine may drive the hart. The three machine interrupt levels, the interrupt controller's signal into SEIP, and time are inputs between steps; a hart that nobody drives behaves as under version 5, and the laboratory still drives none.")
+  (member (id "OB-GC-ENV-INTERRUPT-SOURCES-V6") (sha256 "deef544f55799604f26ac538bb51d480947eae63fe10e24b4df37ad6fe67be1e"))
+  (member (id "OB-GC-ENV-VIRTUAL-TIME-V6") (sha256 "7606d627b212e64bf5588de573e6f86f5c82ffb4da7c29cedf2ac388af094447"))
+  (member (id "OB-GC-ENV-EVENT-DELIVERY-V6") (sha256 "097a49cb497d20c69dbe23d63a341d30d46b648c98793ee7d2255c6040b4e95d"))
+  (member (id "OB-GC-ENV-RESET-V6") (sha256 "60cf90f50733b192df02c0b3b89137e69d2e638e8f3f20219c0de938cf4a50f2"))
+  (supersede (record "OB-GC-ENV-INTERRUPT-SOURCES-V2") (by "OB-GC-ENV-INTERRUPT-SOURCES-V6") (why "v2 stated that no machine supplies a source; a board with a timer block or an interrupt controller contradicts it"))
+  (supersede (record "OB-GC-ENV-VIRTUAL-TIME") (by "OB-GC-ENV-VIRTUAL-TIME-V6") (why "v1 made the hart's own cycle count the only supply of time; on a board, time is the shadow of a memory-mapped mtime that a program can write"))
+  (supersede (record "OB-GC-ENV-EVENT-DELIVERY-V4") (by "OB-GC-ENV-EVENT-DELIVERY-V6") (why "v4 ruled where an event may arrive and stated that no external source exists; the location rule stays, and the inputs it governs now exist"))
+  (supersede (record "OB-GC-ENV-RESET-V5") (by "OB-GC-ENV-RESET-V6") (why "the cold state gains the machine's inputs, which no reset may keep")))
+
 (registry (path "crates/semulith-verify/src/contract_checks_rv64gc.rs")
   (statement "The checks this unit's contract declares, realized: each entry binds one check id, under its obligation, to tracked guests, a named typed-boundary fixture or a scope predicate. The registry tests run every guest under the corpus comparison rule, every direct fixture with its typed violation controls, and every scope check through its tracked predicate/violating copies (P4-SYSTEM.13 b2); scope evidence validates declarations, never instruction execution."))

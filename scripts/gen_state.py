@@ -527,6 +527,9 @@ REQUIRED_CENSUS_CANDIDATES = (
     ("floating-point registers f0-f31 and the fcsr behaviour", "fp-file",
      "the FP register file is hart state the census must account for before the module "
      "can carry it (P4-SYSTEM.7 slice b)"),
+    ("environment state (mtime, interrupt sources, the time register's value)", "environment-input",
+     "what the machine drives is state the census must account for before the module can "
+     "carry it (P4-SYSTEM.26)"),
 )
 
 
@@ -599,6 +602,9 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
     # discipline (the census's wait-state candidate, the gate at
     # REQUIRED_CENSUS_CANDIDATES).
     a("    hart_state: crate::wait::HartState,")
+    # P4-SYSTEM.26: what the machine drives, on the same discipline (the census's
+    # environment-state candidate).
+    a("    inputs: crate::inputs::Inputs,")
     a("}")
     a("")
     a("impl ArchitecturalState {")
@@ -622,12 +628,18 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
     a("            tlb: crate::translation::Tlb::new(),")
     a("            reservation: crate::reservation::Reservation::new(),")
     a("            hart_state: crate::wait::HartState::new(),")
+    a("            inputs: crate::inputs::Inputs::default(),")
     a("        }")
     a("    }")
     a("")
     a("    /// The laboratory reset (REQ-D-ENTRY-STATE, OB-ENV-RESET).")
     a("    pub fn reset(&mut self, entry: u64) {")
     a("        *self = Self::zeroed_at(entry);")
+    a("    }")
+    a("")
+    a("    /// The machine around the hart drives its lines and its time. Between two steps only.")
+    a("    pub fn drive(&mut self, inputs: crate::inputs::Inputs) {")
+    a("        self.inputs = inputs;")
     a("    }")
     a("")
     a("    /// Architectural read of `x(index)`. x0 reads as 0, always (RVI-RV32I §1.1.1).")
@@ -784,6 +796,9 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
     a("    }")
     a("    fn hart_state(&mut self) -> &mut crate::wait::HartState {")
     a("        &mut self.hart_state")
+    a("    }")
+    a("    fn inputs(&self) -> crate::inputs::Inputs {")
+    a("        self.inputs")
     a("    }")
     a("    fn fregs(&mut self) -> &mut [u64; 32] {")
     a("        &mut self.fregs")
