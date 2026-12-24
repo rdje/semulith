@@ -115,7 +115,7 @@ LSOF="$(printf '%s\n' "$CENSUS_OUTPUT" | awk -v R="$REPO_ROOT/" -v RE="$REPO_ROO
   END  { for (p in c) printf "%s cwd %d\n", p, h[p] + 0
          for (p in h) if (!(p in c)) printf "%s hnd %d\n", p, h[p] }')" || exit 2
 
-cwd_in_repo()  { printf '%s\n' "$LSOF" | grep -q "^$1 cwd "; }
+cwd_in_repo()  { grep -q "^$1 cwd " <<<"$LSOF"; }
 handles_of()   { printf '%s\n' "$LSOF" | awk -v p="$1" '$1==p {print $3; exit}'; }
 
 capture_census ps ps -Ao pid=,etime=,command= || exit 2

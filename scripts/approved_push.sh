@@ -49,7 +49,7 @@ self_test() {
     if [ "$rc" != "$want" ]; then
       echo "  FAIL  $label: exit $rc, expected $want — ${out:0:160}"; fail=$((fail+1)); return
     fi
-    if [ -n "$needle" ] && ! printf '%s' "$out" | grep -qF -- "$needle"; then
+    if [ -n "$needle" ] && ! grep -qF -- "$needle" <<<"$out"; then
       echo "  FAIL  $label: exit matched but the reason did not — wanted '$needle', got: ${out:0:160}"
       fail=$((fail+1)); return
     fi
@@ -105,14 +105,14 @@ FIXTURE
   local last_entry work_sha
   last_entry="$(sed -n '/^## SEMULITH-PUSH/,$p' "$tmp/work/$LEDGER")"
   work_sha="$(git -C "$tmp/work" rev-parse HEAD~1)"   # the entry names the WORK head; the record commit rides on top
-  if printf '%s' "$last_entry" | grep -qF "ship the reviewed slice" \
-     && printf '%s' "$last_entry" | grep -qF "$work_sha"; then
+  if grep -qF "ship the reviewed slice" <<<"$last_entry" \
+     && grep -qF "$work_sha" <<<"$last_entry"; then
     echo "  ok    GREEN the entry names the reason and the work head"; pass=$((pass+1))
   else
     echo "  FAIL  the entry is missing the reason or the work head"; fail=$((fail+1))
   fi
-  if git -C "$tmp/up.git" log --format='%s' -1 main 2>/dev/null | grep -qF "push approved — ship the reviewed slice" \
-     || git -C "$tmp/up.git" log --format='%s' -1 master 2>/dev/null | grep -qF "push approved — ship the reviewed slice"; then
+  if grep -qF "push approved — ship the reviewed slice" <<<"$(git -C "$tmp/up.git" log --format='%s' -1 main 2>/dev/null)" \
+     || grep -qF "push approved — ship the reviewed slice" <<<"$(git -C "$tmp/up.git" log --format='%s' -1 master 2>/dev/null)"; then
     echo "  ok    GREEN the record commit is IN the pushed history"; pass=$((pass+1))
   else
     echo "  FAIL  the upstream does not carry the record commit"; fail=$((fail+1))

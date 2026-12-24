@@ -39,14 +39,14 @@ ROUTE_OUT_RE='routed out|routing out|route(d)? it to (that|another)|routed to (a
 if [ "${1:-}" = "--self-test" ]; then
   fails=0
   while IFS= read -r line; do
-    printf '%s\n' "$line" | grep -iEq "$ROUTE_OUT_RE" || { echo "ROUTING-EVIDENCE self-test: MUST fire: $line" >&2; fails=1; }
+    grep -iEq "$ROUTE_OUT_RE" <<<"$line" || { echo "ROUTING-EVIDENCE self-test: MUST fire: $line" >&2; fails=1; }
   done <<'EOT'
 routed out to the accounting family: the mismatch is that family's model, not gate wiring
 this belongs to another tree; routing out
 we routed it to that family for the fix
 EOT
   while IFS= read -r line; do
-    printf '%s\n' "$line" | grep -iEq "$ROUTE_OUT_RE" && printf '%s\n' "$line" | grep -viEq 'routed[- ]in' && { echo "ROUTING-EVIDENCE self-test: must NOT fire: $line" >&2; fails=1; }
+    grep -iEq "$ROUTE_OUT_RE" <<<"$line" && grep -viEq 'routed[- ]in' <<<"$line" && { echo "ROUTING-EVIDENCE self-test: must NOT fire: $line" >&2; fails=1; }
   done <<'EOT'
 routed to `.4` (a leaf of this tree) for the follow-up
 the finding was routed in from the engine tree

@@ -56,7 +56,7 @@ probe() { # label · repo · expected exit (or nonzero) · expected substring
   local label="$1" d="$2" want="$3" want_txt="${4:-}" out rc ok=1
   out="$(cd "$d" && bash scripts/check_task_acceptance.sh 2>&1)"; rc=$?
   case "$want" in nonzero) [ "$rc" -ne 0 ] || ok=0 ;; *) [ "$rc" -eq "$want" ] || ok=0 ;; esac
-  [ -n "$want_txt" ] && { printf '%s' "$out" | grep -qF "$want_txt" || ok=0; }
+  [ -n "$want_txt" ] && { grep -qF "$want_txt" <<<"$out" || ok=0; }
   if [ "$ok" -eq 1 ]; then
     printf '  ✓ %-10s exit=%s  %s\n' "$label" "$rc" "${want_txt:-<any>}"; pass=$((pass+1))
   else

@@ -92,6 +92,97 @@ fn misread(text: &str) -> Vec<String> {
     found
 }
 
+/// A `grep -q` that reads a pipe in a script that sets `pipefail` (XTASK.29). It exits at its first match, the writer
+/// takes SIGPIPE if it still writes, and the pipeline then reports a failure where the text was found: a busy host
+/// decides. `head -1` writes once, before its reader can leave. A here-string has no writer to kill.
+fn raced(text: &str) -> Vec<String> {
+    let (mut found, mut held, mut opened) = (Vec::new(), String::new(), 0);
+    if !text.contains("pipefail") {
+        return found;
+    }
+    for (i, line) in text.lines().enumerate() {
+        if line.trim_start().starts_with('#') {
+            continue;
+        }
+        if held.is_empty() {
+            opened = i + 1;
+        }
+        held.push_str(line.trim_end_matches('\\'));
+        if line.ends_with('\\') || line.ends_with('|') {
+            continue;
+        }
+        let parts: Vec<&str> = held.split('|').collect();
+        for pair in parts.windows(2) {
+            let words: Vec<&str> = pair[1].split_whitespace().collect();
+            let words = words.strip_prefix(&["command"]).unwrap_or(&words);
+            let quiet = words.first() == Some(&"grep")
+                && words[1..]
+                    .iter()
+                    .take_while(|w| w.starts_with('-'))
+                    .any(|w| *w == "--quiet" || (!w.starts_with("--") && w.contains('q')));
+            let once = pair[0]
+                .rsplit(['(', ';', '!'])
+                .next()
+                .is_some_and(|w| w.trim_start().starts_with("head -1 "));
+            if quiet && !pair[0].is_empty() && !once {
+                found.push(format!("line {opened}: `grep -q` reads a pipe"));
+            }
+        }
+        held.clear();
+    }
+    found
+}
+
+#[test]
+fn the_race_rule_names_each_pipe_and_passes_a_here_string() {
+    let script = |line: &str| format!("set -uo pipefail\n{line}\n");
+    for line in [
+        "printf '%s' \"$out\" | grep -qF \"$want\" || ok=0",
+        "git log | command grep -iEq x",
+        "git log \\\n  | grep -v -q x",
+        "git log |\n  grep --quiet x",
+        "a || b | grep -q x",
+    ] {
+        assert_eq!(
+            raced(&script(line)),
+            ["line 2: `grep -q` reads a pipe"],
+            "{line}"
+        );
+    }
+    for line in [
+        "grep -qF \"$want\" <<<\"$out\" || ok=0",
+        "false || grep -q x file",
+        "# printf | grep -q x",
+        "if ! head -1 \"$f\" | grep -qE x; then",
+        "git log | grep -c x",
+        "git log | grep x | sort",
+    ] {
+        assert!(raced(&script(line)).is_empty(), "{line}");
+    }
+    assert!(raced("printf x | grep -q x\n").is_empty());
+}
+
+#[test]
+fn no_script_reads_a_pipe_with_grep_q_under_pipefail() {
+    // One script plants the shape in a copy of another, as that check's own control.
+    const PLANTED: &str =
+        "docs/tasks/artifacts/waiver_routing/run_waiver_routing_probes.sh: line 106: ";
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("the workspace");
+    let found: Vec<String> = scripts(root)
+        .iter()
+        .flat_map(|(path, text)| {
+            raced(text)
+                .into_iter()
+                .map(move |why| format!("{path}: {why}"))
+        })
+        .collect();
+    let bad: Vec<&String> = found.iter().filter(|f| !f.starts_with(PLANTED)).collect();
+    assert!(bad.is_empty(), "a busy host may refuse:\n{bad:#?}");
+    assert_eq!(found.len(), 1, "the planted one is still there");
+}
+
 #[test]
 fn the_rule_names_each_misread_mark_and_passes_a_read() {
     let doc = |body: &str| format!("x=\"$(python3 - \"$a\" <<'PY'\n{body}\nPY\n)\"\n");

@@ -197,7 +197,7 @@ elif [ "$(uname -m)" = "arm64" ] && [ "$(uname -s)" = "Darwin" ]; then
     # The Rosetta bridge (decision_release-route-x86-64-leg): cross-compile the fixtures
     # for x86_64-apple-darwin and run them under translation; the agreement half is the
     # digest manifest, which must equal the recorded aarch64 one byte-for-byte.
-    if rustup target list --installed 2>/dev/null | grep -q '^x86_64-apple-darwin$'; then
+    if grep -q '^x86_64-apple-darwin$' <<<"$(rustup target list --installed 2>/dev/null)"; then
       X86=red
       XLOG="$ROOT/target/portability/x86-64.log"
       # Under translation a spawned /usr/bin/git runs the shim's x86_64 slice, which cannot load the
@@ -241,7 +241,7 @@ fi
 
 if run_leg cross-endian; then
 echo "== leg 4: cross-endian (Miri on big-endian powerpc64) =="
-if rustup target list --toolchain "$NIGHTLY" --installed 2>/dev/null | grep -q "^powerpc64-unknown-linux-gnu$"; then
+if grep -q "^powerpc64-unknown-linux-gnu$" <<<"$(rustup target list --toolchain "$NIGHTLY" --installed 2>/dev/null)"; then
   CROSS=red
   CLOG="$ROOT/target/portability/cross.log"; run_miri "$CLOG" powerpc64 --target powerpc64-unknown-linux-gnu; CRC=$?
   if [ "$CRC" -eq 0 ] && ! grep -qE "[1-9][0-9]* failed" "$CLOG"; then CROSS=green; fi

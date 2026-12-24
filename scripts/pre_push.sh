@@ -96,7 +96,7 @@ run_boundary() { # $1 = repo root
     fi
     entry="$(sed -n '/^## SEMULITH-PUSH-/,$p' "$ledger" | awk '/^## SEMULITH-PUSH-/{n=NR} {lines[NR]=$0} END{for(i=n;i<=NR;i++) print lines[i]}')"
     subject="$(git -C "$root" log -1 --format=%s)"
-    if ! printf '%s' "$subject" | grep -qE '^SEMULITH-PUSH-[0-9]+: push approved — '; then
+    if ! grep -qE '^SEMULITH-PUSH-[0-9]+: push approved — ' <<<"$subject"; then
       echo "pre-push: REFUSED — the ledger carries an entry, but HEAD is not its record" >&2
       echo "  commit. The record must ride IN the pushed history; the act is" >&2
       echo "  scripts/approved_push.sh." >&2
@@ -106,13 +106,13 @@ run_boundary() { # $1 = repo root
       echo "pre-push: REFUSED — the record commit has no parent to verify against." >&2
       return 1
     fi
-    if ! printf '%s' "$entry" | grep -qF "$work_sha"; then
+    if ! grep -qF "$work_sha" <<<"$entry"; then
       echo "pre-push: REFUSED — the ledger's latest entry does not cover the work being" >&2
       echo "  pushed (it names no $work_sha). The record and the push disagree." >&2
       return 1
     fi
-    if ! printf '%s' "$entry" | grep -qF "Reason:** ${SEMULITH_PUSH_APPROVED}" \
-       || ! printf '%s' "$subject" | grep -qF "${SEMULITH_PUSH_APPROVED}"; then
+    if ! grep -qF "Reason:** ${SEMULITH_PUSH_APPROVED}" <<<"$entry" \
+       || ! grep -qF "${SEMULITH_PUSH_APPROVED}" <<<"$subject"; then
       echo "pre-push: REFUSED — the ledger's latest entry names a different reason than the" >&2
       echo "  approval carries. The record and the push disagree; the act is" >&2
       echo "  scripts/approved_push.sh." >&2
@@ -161,7 +161,7 @@ self_test() {
     if [ "$rc" != "$want" ]; then
       echo "  FAIL  $label: exit $rc, expected $want — ${out:0:160}"; fail=$((fail+1)); return
     fi
-    if [ -n "$needle" ] && ! printf '%s' "$out" | grep -qF -- "$needle"; then
+    if [ -n "$needle" ] && ! grep -qF -- "$needle" <<<"$out"; then
       echo "  FAIL  $label: exit matched but the reason did not — wanted '$needle', got: ${out:0:160}"
       fail=$((fail+1)); return
     fi

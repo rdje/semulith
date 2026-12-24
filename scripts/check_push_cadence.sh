@@ -122,7 +122,7 @@ selftest() {
     if [ "$rc" != "$want" ]; then
       echo "  FAIL  $label: exit $rc, expected $want"; fail=$((fail+1)); return
     fi
-    if [ -n "$needle" ] && ! printf '%s' "$out" | grep -qF -- "$needle"; then
+    if [ -n "$needle" ] && ! grep -qF -- "$needle" <<<"$out"; then
       echo "  FAIL  $label: exit matched but the reason did not — wanted '$needle', got: ${out:0:120}"
       fail=$((fail+1)); return
     fi

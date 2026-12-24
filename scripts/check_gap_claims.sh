@@ -118,13 +118,13 @@ if [ "$mode" = "--self-test" ]; then
   [ -z "$(classify "$work/green.nums" "$work/green.md")" ] && arm ok "GREEN control — a censused claim passes" || arm bad "a censused claim must not be reported"
   # 2 RED: the same claim with the census REMOVED
   printf '### `.9` — a leaf that measures its own claim\n- **THE GAP** — nothing reads the `@sample` annotation.\n' > "$work/red.md"; printf '2\n' > "$work/red.nums"
-  classify "$work/red.nums" "$work/red.md" | grep -q '^BLOCKED' && arm ok "RED — an unbacked claim is reported" || arm bad "an unbacked claim must be reported"
+  grep -q '^BLOCKED' <<<"$(classify "$work/red.nums" "$work/red.md")" && arm ok "RED — an unbacked claim is reported" || arm bad "an unbacked claim must be reported"
   # 3 the founding ACTIVE sentence, verbatim
   printf '### `.8` — the denominator\n  so it cannot see a profile. => **no instrument in the tree crosses the two**, and the\n' > "$work/founding.md"; printf '2\n' > "$work/founding.nums"
-  classify "$work/founding.nums" "$work/founding.md" | grep -q '^BLOCKED' && arm ok "the founding active sentence is caught" || arm bad "'no instrument in the tree crosses the two' must fire"
+  grep -q '^BLOCKED' <<<"$(classify "$work/founding.nums" "$work/founding.md")" && arm ok "the founding active sentence is caught" || arm bad "'no instrument in the tree crosses the two' must fire"
   # 3b the founding PASSIVE sentence, verbatim shape
   printf '### `.7` — the legacy profile\n- coherence is checked at 0 on every commit; **faithfulness — every reachable rule DERIVABLE from\n  the legacy standard — is checked by nothing**, which is why nine over-acceptances sat behind one profile.\n' > "$work/passive.md"; printf '2\n3\n' > "$work/passive.nums"
-  classify "$work/passive.nums" "$work/passive.md" | grep -q '^BLOCKED' && arm ok "the founding PASSIVE sentence is caught" || arm bad "'is checked by nothing' must fire"
+  grep -q '^BLOCKED' <<<"$(classify "$work/passive.nums" "$work/passive.md")" && arm ok "the founding PASSIVE sentence is caught" || arm bad "'is checked by nothing' must fire"
   # 3c the idiom the participle rule must NOT catch
   printf '### `.9` — an ordinary leaf\n- the re-derivation differed by the `-o` path spelling **and by nothing else at all**.\n' > "$work/idiom2.md"; printf '2\n' > "$work/idiom2.nums"
   [ -z "$(classify "$work/idiom2.nums" "$work/idiom2.md")" ] && arm ok "'and by nothing else' is the idiom, not a claim" || arm bad "the participle rule must skip 'and by nothing else'"
@@ -139,7 +139,7 @@ if [ "$mode" = "--self-test" ]; then
   [ -z "$(classify "$work/disclosed.nums" "$work/disclosed.md")" ] && arm ok "'census: not run (<why>)' is a legal discharge" || arm bad "an honest disclosure must discharge"
   # 7 a census in a DIFFERENT section does not discharge
   printf '### `.8` — an earlier leaf\n- **CENSUS** — `git grep -c '"'"'@sample'"'"' -- src` returns 0.\n\n### `.9` — the leaf making the claim\n- **THE GAP** — nothing reads the `@sample` annotation.\n' > "$work/other.md"; printf '5\n' > "$work/other.nums"
-  classify "$work/other.nums" "$work/other.md" | grep -q '^BLOCKED' && arm ok "a census in another section does not discharge" || arm bad "the discharge must be section-scoped"
+  grep -q '^BLOCKED' <<<"$(classify "$work/other.nums" "$work/other.md")" && arm ok "a census in another section does not discharge" || arm bad "the discharge must be section-scoped"
   # 8 hunk arithmetic: added lines resolve to NEW-file numbers
   parsed="$(printf '%s\n' '--- a/x.md' '+++ b/x.md' '@@ -1,0 +2,2 @@' '+alpha' '+beta' '@@ -9,1 +11,1 @@' '-old' '+gamma' | added_line_numbers | tr '\n' ' ')"
   [ "$parsed" = "2 3 11 " ] && arm ok "added-line numbers resolve to NEW-file positions (2 3 11)" || arm bad "hunk arithmetic yields '$parsed'"

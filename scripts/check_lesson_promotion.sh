@@ -73,7 +73,7 @@ lesson_promotion_self_check
 # No staged set (a manual run outside a commit) => nothing to judge.
 staged="$(git diff --cached --name-only --diff-filter=ACM 2>/dev/null || true)"
 [ -n "$staged" ] || { echo "LESSON-PROMOTION: ok (nothing staged)"; exit 0; }
-printf '%s\n' "$staged" | grep -qx "$NOTES" || { echo "LESSON-PROMOTION: ok ($NOTES not staged)"; exit 0; }
+grep -qx "$NOTES" <<<"$staged" || { echo "LESSON-PROMOTION: ok ($NOTES not staged)"; exit 0; }
 
 # Newly ADDED dated lesson headings only — reflowing an existing entry is not a new lesson.
 added_entries="$(git diff --cached -U0 -- "$NOTES" 2>/dev/null \
@@ -83,9 +83,9 @@ added_count="$(printf '%s' "$added_entries" | grep -c . || true)"
 
 # (a) PROMOTED: a docs/knowledge/ change, or a docs/decisions/ record gaining `answers:`.
 promoted=0
-printf '%s\n' "$staged" | grep -qE '^docs/knowledge/.*\.md$' && promoted=1
+grep -qE '^docs/knowledge/.*\.md$' <<<"$staged" && promoted=1
 if [ "$promoted" -eq 0 ]; then
-    git diff --cached -U0 -- docs/decisions 2>/dev/null | grep -qE '^\+answers:' && promoted=1
+    grep -qE '^\+answers:' <<<"$(git diff --cached -U0 -- docs/decisions 2>/dev/null)" && promoted=1
 fi
 
 # (b) DECLINED: an explicit token in a staged task leaf, carrying a REAL reason.
@@ -94,7 +94,7 @@ declined=0
 for f in $(printf '%s\n' "$staged" | grep -E '^docs/tasks/.*\.md$' || true); do
     [ -r "$f" ] || continue
     case "$f" in docs/tasks/TEMPLATE.md) continue ;; esac
-    if grep -E "${DECLINE_TOKEN} \(..*\)" "$f" | grep -vqF "${DECLINE_TOKEN} (<reason>)"; then
+    if [ -n "$(grep -E "${DECLINE_TOKEN} \(..*\)" "$f" | grep -vF "${DECLINE_TOKEN} (<reason>)")" ]; then
         declined=1; break
     fi
 done

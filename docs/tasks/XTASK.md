@@ -623,6 +623,19 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   context twice, on purpose, while the review watches which files a preparation opens; run side by side, the three cost 3 to 6 % less (27.6 to 26.1, 20.9 to 19.6 and
   108.4 to 105.0 s of CPU), too little for one more rule to keep.
 
+- ID: `XTASK.29` — **a check that finds its text cannot say it did not**
+  Status: `done` (`2026-12-24`, `SEMULITH-XTASK-0115`; evidence target/xtask/xt0115; the 5:1 turn due after `P5-0040`, taken early)
+  Defect: SEAM-INTEGRITY refused twice in one morning with `9 pass / 1 fail` while the text it looked for stood in its own output, and passed when asked again.
+  **Reproduce:** `bash target/xtask/xt0115/pause.sh`. **Impact:** a busy host refuses a good commit; in `check_lesson_promotion.sh` the same shape failed open, so a staged lesson
+  could pass unread.
+  Root cause: `printf '%s' "$out" | grep -qF …` under `pipefail`. Bash writes a text line by line: the refused one, 1,129 bytes, in 12 writes. `grep -q` leaves at its first match, here in
+  the first line. If the host pauses the writer there, its next write is killed (exit 141), and the pipeline reports a failure. Two scripts had warned against the shape in
+  a comment, and nothing read the others.
+  Goal: no script asks this question in a way that a busy host can answer wrongly.
+  Result: 28 places in 11 scripts read a here-string, which has no writer to kill. The xtask test `no_script_reads_a_pipe_with_grep_q_under_pipefail` reads every tracked shell script that sets
+  `pipefail` and names each such pipe. Two exceptions, both stated in it: `head -1`, which writes once, and the control that plants the shape in a copy.
+  First guess, corrected by measurement: 6,500 runs of the pipe on a quiet host missed none, so the shape alone proves nothing; the paused writer does.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
@@ -672,6 +685,12 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 
 - None. (`XTASK.5`'s blocker of 2026-10-24 — the pinned `gate_report.py` reading `check-examples` in the CLI source —
   was resolved by decision on 2026-10-26: the command stays in the CLI; see the leaf.)
+
+## Acceptance Checklist (leaf XTASK.29)
+
+- [x] **ROOT CAUSE** — `printf '%s' "$out" | grep -qF …` reads a writer that needs several writes: `python3 -I target/xtask/xt0115/writes.py` prints `CTRL-2, the refused one: 1129 bytes in 12 writes`; `bash target/xtask/xt0115/pause.sh` prints `the pipe missed 50 of 50, the here-string 0 of 50`, in bash 3.2 and in 5.3.
+- [x] **ADDRESSED** — `cargo test -p xtask shell_parse` → `test result: ok. 4 passed; 0 failed`; before the repair the new test failed and named 28 places.
+- [x] **NO REGRESSION** — `bash -n` and `/bin/bash -n` read the 11 scripts; the `--self-test` of each that has one and the three probe files, before and after: `tail -1 target/xtask/xt0115/selftests.txt` → `10 self-tests, 0 differ`.
 
 ## Acceptance Checklist (leaf XTASK.28)
 
@@ -790,6 +809,7 @@ Slice q: [retained verbatim](archive/XTASK-15.md#acceptance-rows-13q).
 
 ## Changelog
 
+- `2026-12-24`: XTASK.29 done — no check reads a pipe with `grep -q` under `pipefail`; on a busy host 28 places could report a text missing that was there.
 - `2026-12-24`: XTASK.28 done — 14 of the gate's probes read the guest definition once instead of at every fixture, with every verdict unchanged.
 - `2026-12-24`: XTASK.27 done — the gate's checks run side by side again; every port to Rust had moved one more of them into the line beside the pool.
 - `2026-12-23`: XTASK.26 done — an EPERM that macOS answers under load no longer decides a probe that runs the collector, in its own process or a child; found by the refused push `SEMULITH-PUSH-0010`

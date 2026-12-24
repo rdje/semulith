@@ -26,7 +26,7 @@ probe() { # $1 label  $2 expected rc  $3 expected substring  $4… the command
   local label="$1" want_rc="$2" want="$3"; shift 3
   local out rc
   out="$("$@" 2>&1)"; rc=$?
-  if [ "$rc" = "$want_rc" ] && printf '%s' "$out" | grep -qF "$want"; then
+  if [ "$rc" = "$want_rc" ] && grep -qF "$want" <<<"$out"; then
     pass=$((pass+1)); printf '  PASS  %s\n' "$label"
   else
     fail=$((fail+1)); printf '  FAIL  %s (rc=%s, want %s; wanted %s)\n%s\n' \
