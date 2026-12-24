@@ -36,6 +36,9 @@
 //!   run stopped on a trap or the step budget (a target observation, not an
 //!   error); 1 — the model reported a model error or an undefined case; 2 —
 //!   usage, unreadable inputs, or an ELF the loader refuses.
+//! - `semulith board run <elf> [--steps N] [--serial-input TEXT] [--frames FILE]` and
+//!   `semulith board probe` — run a program on `netboard-lab-v0`, or its firmware probes
+//!   (`P5-BOARD.16`; the module `board` has the details).
 //! - `semulith demo [--guest NAME] [--mutate NAME] [--json]` — run a tracked guest
 //!   under the real or a mutated model (`LAB-BENCH.1`) and print the full
 //!   observation trace with the judgement: the pinned expectation verdict, and —
@@ -88,6 +91,8 @@
 //!   allocator (`semulith_verify::bench::alloc`) as its process allocator — two
 //!   relaxed atomic adds per allocation for every command, the price of RUST-03
 //!   being a number.
+
+mod board;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -187,6 +192,7 @@ use semulith_verify::snapshot::Snapshot;
 const USAGE: &str = "semulith — the laboratory control surface\n\
                      usage: semulith check-examples [--root DIR]\n\
                      \x20       semulith run <elf> [--profile NAME] [--steps N] [--base ADDR] [--size BYTES] [--trace-stores] [--trace-walks] [--events FILE]\n\
+                     \x20       semulith board run <elf> [--steps N] [--serial-input TEXT] [--frames FILE] · semulith board probe\n\
                      \x20       semulith events summary <file.jsonl> · semulith events chrome-trace <file.jsonl>\n\
 \x20       semulith demo [--profile NAME] [--guest NAME] [--mutate NAME] [--json]\n\
                      \x20       semulith bundle --guest NAME [--mutate NAME] [--profile NAME]\n\
@@ -207,12 +213,14 @@ const VALUE_OPTIONS: &[&str] = &[
     "--base",
     "--evaluations",
     "--events",
+    "--frames",
     "--guest",
     "--iterations",
     "--mutate",
     "--profile",
     "--reps",
     "--root",
+    "--serial-input",
     "--size",
     "--steps",
     "--warmup",
@@ -265,6 +273,7 @@ fn main() -> ExitCode {
             check_examples(&root)
         }
         Some("run") => run_guest(&args[1..]),
+        Some("board") => board::command(&args[1..]),
         Some("demo") => demo(&args[1..]),
         Some("bundle") => bundle(&args[1..]),
         Some("replay") => replay(&args[1..]),
@@ -1900,11 +1909,12 @@ mod tests {
     #[test]
     fn the_list_is_what_the_parsers_read_and_what_the_usage_shows() {
         let listed: BTreeSet<&str> = VALUE_OPTIONS.iter().copied().collect();
-        let source = include_str!("main.rs");
-        let tests = source.rfind("#[cfg(test)]").unwrap();
-        let parsed: BTreeSet<&str> = source[..tests]
-            .split("strip_prefix(\"")
-            .skip(1)
+        let parsed: BTreeSet<&str> = [include_str!("main.rs"), include_str!("board.rs")]
+            .into_iter()
+            .flat_map(|source| {
+                let tests = source.rfind("#[cfg(test)]").unwrap();
+                source[..tests].split("strip_prefix(\"").skip(1)
+            })
             .filter_map(|tail| tail.split_once("=\")").map(|(name, _)| name))
             .collect();
         assert_eq!(parsed, listed);

@@ -13,7 +13,7 @@ use crate::lan9118::{Lan9118, Refusal};
 use crate::ram::Ram;
 use crate::uart::Uart;
 use semulith_core::env::{AccessWidth, BoundaryError, Environment, Failure, Request, Response};
-use semulith_core::exec_rv64gc::{self, StepRv64gc};
+use semulith_core::exec_rv64gc::{self, HartEvent, HartObserver, NoHartObserver, StepRv64gc};
 use semulith_core::outcome::ModelError;
 use semulith_core::privilege;
 use semulith_core::state_rv64gc::ArchitecturalState;
@@ -94,13 +94,32 @@ impl Netboard {
 
     /// Run `hart` on this board for at most `steps` steps.
     pub fn run(&mut self, hart: &mut ArchitecturalState, steps: u64) -> Stop {
+        self.run_observed(hart, steps, &mut NoHartObserver)
+    }
+
+    /// [`Netboard::run`], reporting the hart's own events, such as the traps it takes, to `seen`.
+    pub fn run_observed(
+        &mut self,
+        hart: &mut ArchitecturalState,
+        steps: u64,
+        seen: &mut dyn HartObserver,
+    ) -> Stop {
         for _ in 0..steps {
-            match exec_rv64gc::step(hart, self) {
+            match exec_rv64gc::step_observed(hart, self, seen) {
                 StepRv64gc::Executed => {}
                 // D-RESERVED-DECODE: the profile delivers a word with no meaning as an illegal
                 // instruction, and leaves that act to the layer that runs the hart.
                 StepRv64gc::ReservedDecode { at, word } => {
+                    let from = hart.mode();
                     let handler = privilege::trap_deliver(hart, 2, u64::from(word), at);
+                    seen.event(HartEvent::Trap {
+                        cause: 2,
+                        tval: u64::from(word),
+                        epc: at,
+                        from,
+                        to: hart.mode(),
+                        handler,
+                    });
                     hart.set_pc(handler);
                 }
                 StepRv64gc::Failed(error) => return Stop::Failed(error),

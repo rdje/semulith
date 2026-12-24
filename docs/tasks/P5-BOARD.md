@@ -597,11 +597,16 @@ incompatible CPU/environment assumption remains**.
   Result (`SEMULITH-P5-0021`, evidence target/p5-board-14): `main` resolves `--board-dir` and `--out-dir` against the working directory before `run`. The relative invocation that ended in the traceback now writes the manifest, byte-identical to the absolute one's and to the tracked one (`cmp`). The manifest names its generator's digest, so `platform.sexp` was regenerated for the generator's new bytes (line 7 only); PLATFORM-GEN, BOARD-GEN, MATERIALS-BILL and UNIT-BOOKS ok. Maintenance between feature units.
 
 - ID: `P5-BOARD.16` — **run any program on the board from the command line**
-  Status: `proposed` (opened `2026-12-24` by `.5` d; the user asked that day whether assembly already runs on the boards)
+  Status: `done` (`2026-12-24`, `SEMULITH-P5-0031`; opened that day by `.5` d, when the user asked whether assembly already runs on the boards)
   Goal: `semulith board run <program>` places a program in the board's RAM, runs it, and shows its console text, the frames it sent and what the
   devices noted; `semulith board probe` runs the firmware probes and prints each finding. Until then only Rust code starts a program there.
   Acceptance: an ELF file and an assembly source both run; the recorded inputs come from options; a program that never ends stops at the step budget
   and says so; a store that asks for a function no model has is named.
+  Result (evidence target/p5-board-16): `crates/semulith-cli/src/board.rs`, and `scripts/run_on_board.py` for an assembly file. A run has ended when
+  nothing more can happen: the processor stays where it is, by a jump or by WFI, and no interrupt can come. **Found while building it:** a program that
+  crashed with no handler stays at address 0, and the first version called that an end, with exit code 0. The board now passes on the
+  hart's own events (`Netboard::run_observed`), so a crash is named by its first trap and its place. Rejected: a live terminal or network as input,
+  which no run could repeat; and a device that switches the board off, which this board does not have (`P5-BOARD.15` brings one).
 
 - ID: `P5-BOARD.15` — **a board for archogen's first machine**
   Status: `proposed` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; brief first, after `.13`)
@@ -616,7 +621,8 @@ incompatible CPU/environment assumption remains**.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.16` | `proposed` | run any program on the board from the command line; the board, its devices and its probes are done (`.5`), and only Rust code can start a program there |
+| 1 | `P5-BOARD.7` | `pending` | the `BOARD` gate report: the board, its devices, its probes (`.5`) and a command to run any program on it (`.16`) are done |
+| 2 | `P5-BOARD.15` | `proposed` | archogen's machine: a timer, a 16550 serial port and a test device; the processor contract must admit the timer first |
 
 ## Decisions
 
@@ -1021,6 +1027,30 @@ incompatible CPU/environment assumption remains**.
     prefer a board whose network device has PUBLIC register documentation, so the device
     dossier has sources (the tree's own non-goal: no device without a source).
   **Resume here when P5 opens; nothing in P3-BREADTH's frontier changes.**
+- `2026-12-24` (director, ideas exchange — recorded to resume later; no pivot, no leaf scope changed): **boards of our own, and a board
+  linter.** Until now a board is specified first and modelled after. The director asks whether SEMULITH could compose boards from its own components, propose
+  new board types with their feature sets, and boot on them; and for a linter that assembles a board if and only if its description respects
+  the rules of booting.
+  **The engineer's assessment, recorded:**
+  - *Composing: feasible, and done once by hand.* `netboard-lab-v0` is no product: it joins our processor, a SiFive UART and an LAN9118. Three
+    things are missing. More components come first: a timer and an interrupt controller, which Linux needs anyway, then storage. Then a machine built from the
+    description: `map.rs` is generated, but `Netboard` itself is written by hand for its two devices. Then proposals for a stated purpose.
+  - *The cost is in the components.* Each needs a public document, a dossier, a model and its tests. Joining them is the cheap part.
+  - *The linter: right, and part of it exists.* `gen_board.py` refuses overlapping regions, a device without a region and a console that names no device;
+    `board_verdict.py` rejects a processor assumption nobody claims. Those rules ask whether a board is consistent, not whether it can boot.
+  - *Boot rules depend on what boots*, so they are data: one `.sexp` rule set per target, read by one tool that names each broken rule and why.
+    A bare program needs memory at its load address and a console. Linux also needs a timer, enough memory, a console it has a driver for, and
+    every interrupt line wired to a controller.
+  - *A linter shows that a board cannot boot, never that it does.* A board is called bootable after the linter passes and a small program has really booted.
+  The same day the director extended the idea to **processors: a linter per category** (CPU, DSP, MCU, GPU, NPU) whose rules are that category's
+  invariants, new ones composed from requirements, and descriptions generated at random that match the rules strictly. The assessment:
+  - *Layers, not five linters.* Common rules (encodings do not overlap, every register is defined, reset is defined), then each category's own. An MCU
+    is a processor and a small board, so it reuses both sets. A beginning exists: the RISC-V extensions name what they require (`OB-EXT-CLOSURE`).
+  - *Random generation tests the tools first.* A generated description that follows every rule and does not build or run shows a missing rule or a
+    defect. Valid is not useful: requirements choose among the valid ones.
+  - *An invented processor has no reference and no compiler.* RISC-V comes first, because its extensions can be mixed and the reference simulators
+    can be set to many of the same mixes. GPUs and NPUs come last: no unit models either, and rules are drawn from what has been modelled.
+  **Resume here after `.15`:** two boards show what a machine built from its description must share.
 
 ## Blockers
 
@@ -1036,6 +1066,18 @@ incompatible CPU/environment assumption remains**.
 - `2026-12-23`: resolved. The netboard composes `rv64gc-lab-v0` version 2, which is accepted, so nothing outside this tree holds `.5` and `.7`.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P5-BOARD.16` (`2026-12-24`, `SEMULITH-P5-0031`):
+
+- [x] **REPRODUCE / ISSUE** — `semulith board` printed the usage and exited 2; `grep -c semulith-board` on `crates/semulith-cli/Cargo.toml` printed 0.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `Netboard` had no caller outside its own crate's tests: `git grep -l 'Netboard::new' -- crates | grep -v semulith-board`
+  printed nothing, and `Netboard::run` reports neither a trap nor an end.
+- [x] **FIX** — `crates/semulith-cli/src/board.rs`, `scripts/run_on_board.py`, `Netboard::run_observed` and `lan9118::on_the_wire`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-cli --test board`: `test result: ok. 11 passed; 0 failed`: an ELF, an assembly file, recorded text and a
+  recorded frame, the budget, two crashes, five ways to stand still, what the devices noted and ten refusals; 23 of 23 planted defects caught (`mutations.log`).
+- [x] **NO REGRESSION** — `cargo test -p semulith-board`: `test result: ok. 75 passed; 0 failed`; `run` goes through `run_observed`, so the 204 laboratory
+  guests hold both. `crates/semulith-core` is untouched.
+- [x] **LOCKSTEP** — a page in the board's book, the command's usage, the toolbox, the P5 chapter, the live documents; the rows of `.13` in archive/P5-BOARD-4.md.
 
 `P5-BOARD.5` slice d (`2026-12-24`, `SEMULITH-P5-0030`):
 
@@ -1090,74 +1132,7 @@ incompatible CPU/environment assumption remains**.
   `GATE-REPORT: ok (5 generated report(s)`, `rv64gc-lab-v0` still `passed`: its dossier and engine are untouched.
 - [x] **LOCKSTEP** — both dossiers, COMPOSITION-VERDICT.md, the two units' books, the book's P5 chapter, ARCHITECTURE.md §4, the materials census, live documents.
 
-`P5-BOARD.13` slice c2b (`2026-12-23`, `SEMULITH-P5-0026`):
-
-- [x] **REPRODUCE / ISSUE** — the board of `SEMULITH-P5-0025` with only its processor pin moved: `board_verdict.py` REJECTS it with 18 findings, 8
-  `SATISFIES EDGE` to a record the unit does not hold and 10 `UNSATISFIED ASSUMPTION` (`pin-only.txt`).
-- [x] **ROOT CAUSE (WHY + WHERE)** — `profiles/netboard-lab-v0/board.sexp` pinned and answered `rv64i-lab-env-v0`; `CORPUS_MIRRORS` in the ownership check
-  named that processor too: `FACT-OWNERSHIP: the no-duplicated-fact rule is breached` until it moved.
-- [x] **FIX** — the pin, the ten claims, `D-BOARD-PAGE-TABLES` and `D-BOARD-RESET` in `board.sexp`; the two ownership rows and their census pair.
-- [x] **ADDRESSED (verified)** — `BOARD-VERDICT: ok (1 board(s)`, 10 claims and 4 dispositions; `PLATFORM-GEN: ok (1 board(s)`, the pinned digest and
-  version verified live; `FACT-OWNERSHIP: ok (74 fact kind(s)`.
-- [x] **NO REGRESSION** — `BOARD-VERDICT --self-test: 9 pass / 0 fail`, `BOARD-GEN --self-test: 16 pass / 0 fail`, `PLATFORM-GEN --self-test: 24 pass / 0 fail`,
-  `FACT-OWNERSHIP --self-test: 10 pass / 0 fail`; their frozen boards keep the first processor on purpose.
-- [x] **LOCKSTEP** — COMPOSITION-VERDICT.md, DOSSIER.md, the board's own book, the book's P5 chapter and models page, materials/category-needs.sexp,
-  docs/TASK_TREE.md, LIVE_STATUS.md, MEMORY, CHANGELOG.
-
-`P5-BOARD.13` slice c2a (`2026-12-23`, `SEMULITH-P5-0025`):
-
-- [x] **REPRODUCE / ISSUE** — the frozen board moved onto `rv64gc-lab-v0`, judged with the generator of `SEMULITH-P5-0024`:
-  `PLATFORM-GEN --self-test: 15 pass / 9 fail`, all nine new controls missing (`selftest.txt`).
-- [x] **ROOT CAUSE (WHY + WHERE)** — `ENV_OBLIGATIONS` in `gen_platform.py` named three `OB-ENV-*` records, and `render_platform` wrote time, events
-  and completion as constants: `PLATFORM-GEN --self-test: 15 pass / 9 fail`, one of them RED a contract version the generator was not taught is refused, named.
-- [x] **FIX** — `CONTRACTS` and `environment_facts` in `scripts/gen_platform.py`; new values in `schema/platform.sexp` and `schema/board.sexp`.
-- [x] **ADDRESSED (verified)** — `PLATFORM-GEN --self-test: 24 pass / 0 fail`; with one check removed at a time, six times, only the controls of that
-  check miss: `PLATFORM-GEN --self-test: 23 pass / 1 fail` five times and `22 pass / 2 fail` once.
-- [x] **NO REGRESSION** — `PLATFORM-GEN --self-test: 24 pass / 0 fail`, the 15 older controls among them; `diff` of the netboard's `platform.sexp`
-  before and after, less the generated header: no line.
-- [x] **LOCKSTEP** — the book's P5 chapter, docs/toolbox/composition.md, docs/TASK_TREE.md, LIVE_STATUS.md, MEMORY, CHANGELOG.
-
-`P5-BOARD.13` slice c1 (`2026-12-23`, `SEMULITH-P5-0024`):
-
-- [x] **REPRODUCE / ISSUE** — with the tools of `36c4e105` (`before.txt`) `merge_units` refuses `rv64gc-lab-v0` alone with 3 `DANGLING DEP`, all on
-  `OB-ADDRESS-SPACE`, and with the two devices with 4 more `CONFLICT source 'SIFIVE-FU540-C000'`; once it composes, `discharge` refuses it 16 times.
-- [x] **ROOT CAUSE (WHY + WHERE)** — `load_unit` read every record a unit ever declared, and the verdict's first leg asked each assumption for a
-  guarantee; with that leg the new arm misses: `BOARD-VERDICT --self-test: 8 pass / 1 fail` (`verdict-old-verdict.txt`).
-- [x] **FIX** — `scripts/contract_in_force.py`, called by `load_unit`; the source rule in `_absorb`; leg 1 of `board_verdict.py`.
-- [x] **ADDRESSED (verified)** — `BOARD-VERDICT --self-test: 9 pass / 0 fail`; `merge_records --self-test: 28 pass / 0 fail`, normal and `-O`; with the
-  reader broken on purpose `BOARD-GEN --self-test: 15 pass / 1 fail`, naming `merge_records.py's own controls`.
-- [x] **NO REGRESSION** — `BOARD-GEN --self-test: 16 pass / 0 fail`; the board's six generated S-expression files `cmp` equal before and after.
-- [x] **LOCKSTEP** — COMPOSITION-VERDICT.md, `schema/board.sexp`'s header, the book's P5 chapter, docs/toolbox/composition.md, docs/TASK_TREE.md,
-  LIVE_STATUS.md, MEMORY, CHANGELOG; the closed rows of `.14` to `.3` in archive/P5-BOARD-3.md.
-
-`P5-BOARD.13` slice b (`2026-12-23`, `SEMULITH-P5-0023`):
-
-- [x] **REPRODUCE / ISSUE** — `git grep -cE 'rv64i-lab-env-v0|OB-ENV-' -- profiles/lan9118-lab-v0 docs/models/lan9118-lab-v0` before the change: 6 files, one line each, the first `docs/models/lan9118-lab-v0/src/gaps.md:1` (`before.txt`).
-- [x] **ROOT CAUSE (WHY + WHERE)** — the device was written beside the only processor of the time, and its records quoted that
-  processor's assumption as the reason from their first commit (`SEMULITH-P5-0009`):
-  `git show 3071ae83:profiles/lan9118-lab-v0/requirements.sexp | grep -c 'rv64i-lab-env-v0 v0 excludes'` prints `1`.
-- [x] **FIX** — the same statement in the requirement, the obligation and the decision; the reset expectation's derivation, DOSSIER.md and the unit book's gaps page.
-- [x] **ADDRESSED (verified)** — the same command prints nothing; `BOARD-VERDICT: ok (1 board(s) — every CPU assumption discharged, every satisfies edge
-  resolved, every composition disposition bound)`, so `D-BOARD-NIC-TIME-FROZEN` still answers the obligation.
-- [x] **NO REGRESSION** — `RECORD-SCHEMA: ok (43 record file(s) validate and agree with their profile`; `BOARD-GEN`, `PLATFORM-GEN`, `EXTRACTION`,
-  `DOSSIER-SCHEMA`, `UNIT-COMPOSITION`, `MATERIALS-BILL` ok. Two fixture pins in `scripts/fixtures/generated-copies.tsv` followed the composed
-  catalogues after a review: one record differs in each, the reworded one, with its direction and its disposition unchanged.
-- [x] **LOCKSTEP** — the tree, docs/TASK_TREE.md, LIVE_STATUS.md, MEMORY, CHANGELOG.
-
-`P5-BOARD.13` slice a (`2026-12-23`, `SEMULITH-P5-0022`):
-
-- [x] **REPRODUCE / ISSUE** — `discharge_assumptions.discharge` over `rv64i-lab-v0` alone: accepted, 8 assumptions, 11
-  `cpu-guarantee` edges and 0 others (`processor-alone.txt`).
-- [x] **ROOT CAUSE (WHY + WHERE)** — `board_verdict.py` checked that each `satisfies` edge resolves, never that each assumption has
-  one; with that rule the two new arms miss: `BOARD-VERDICT --self-test: 6 pass / 2 fail`, both printing `composition ACCEPTED`
-  (`verdict-old.txt`).
-- [x] **FIX** — leg 2 of `board_verdict.py`, `satisfies` on a decision in `schema/board.sexp`, five claims in `board.sexp` and in the
-  check's frozen board; the address-space refusal in `gen_board.py`.
-- [x] **ADDRESSED (verified)** — `BOARD-VERDICT --self-test: 8 pass / 0 fail`; `arms.py` over the eight claims `0 missed`, normal and `-O`.
-- [x] **NO REGRESSION** — `BOARD-GEN --self-test: 13 pass / 0 fail` (`12 pass / 1 fail` with the old generator, the new arm);
-  the six arms the verdict had before pass unchanged.
-- [x] **LOCKSTEP** — COMPOSITION-VERDICT.md, DOSSIER.md, the registry line and its two mirrors, the book's P5 chapter, docs/TASK_TREE.md,
-  LIVE_STATUS.md, MEMORY, CHANGELOG.
+Rows of .13: [retained verbatim](archive/P5-BOARD-4.md#acceptance-rows-of-13).
 
 Rows .14, .6, .4, .12 and .3: [retained verbatim](archive/P5-BOARD-3.md#acceptance-rows-14-to-3).
 
@@ -1195,6 +1170,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.16` done (`SEMULITH-P5-0031`) — any program runs on the board from the command line; ideas of the director recorded: boards and processors of our own, and linters that hold their rules.
 - `2026-12-24`: `.5` done with slice d (`SEMULITH-P5-0030`) — three firmware probes, and a judge that names the owner of a failure; `.16` opened.
 - `2026-12-23`: `.5` slice c done (`SEMULITH-P5-0029`) — the network chip's model; a program on the board sends back every frame it receives.
 - `2026-12-23`: `.5` slice b done (`SEMULITH-P5-0028`) — the board runs programs: its memory, its generated map and its serial port behind the processor.

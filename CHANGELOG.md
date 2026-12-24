@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P5-0031 (leaf P5-BOARD.16) — any program runs on the board from the command line
+
+One command now runs an assembly file or an ELF file on the network board and shows what the program printed. Text for the serial port and network frames can be given as recorded inputs, so every run can be repeated. The command says how the run ended. If the program crashed, it names the first fault and where it happened. The director's ideas are recorded for later: composing boards and processors of our own, and linters that check them against rules.
+
 ## SEMULITH-XTASK-0114 (leaf XTASK.28) — the commit checks stop re-reading the same files
 
 Every commit runs 1,583 checks of the evidence tools. A third of them read the processor's definition again for each small test. Fourteen of those programs now keep it in memory while its files are unchanged. All 522 of their runs give the same answers as before, for about half the computing time.

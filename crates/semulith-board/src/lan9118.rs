@@ -806,6 +806,13 @@ impl Lan9118 {
     }
 }
 
+/// `frame` as another station's hardware would send it, from its destination address to the end
+/// of its data: a short one is filled with zeros, and the check sequence is added.
+#[must_use]
+pub fn on_the_wire(frame: &[u8]) -> Vec<u8> {
+    frame::sent(frame.to_vec(), true, true)
+}
+
 /// The accesses the 32-bit bus defines: 32 bits wide, naturally aligned.
 fn check(offset: u64, width: AccessWidth) -> Result<(), Failure> {
     if width != AccessWidth::W {

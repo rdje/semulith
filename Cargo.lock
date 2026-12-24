@@ -30,6 +30,7 @@ dependencies = [
 name = "semulith-cli"
 version = "0.1.0"
 dependencies = [
+ "semulith-board",
  "semulith-core",
  "semulith-verify",
 ]
