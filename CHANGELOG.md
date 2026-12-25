@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P6-0008 (leaf P6-LINUX.7) — What Linux complains about has an owner
+
+When Linux boots it says what it does not like about the machine. Each of its five complaints now stands in a document with its cause, the part of the machine it belongs to, and the place that states the fact. A new complaint, one that nobody has explained, refuses the run. The one real failure met so far, a register the processor lacked, is on record the same way.
+
 ## SEMULITH-P6-0007 (leaf P6-LINUX.5) — Programs under Linux share the modelled processor, counted on the processor
 
 Linux runs several programs on one processor by letting a timer interrupt them. The board's command now counts how often that happens by watching the processor itself, without asking Linux. The run must show it at least a stated number of times.
@@ -204,8 +208,4 @@ The network board was defined on the first, small processor. It is now defined o
 ## SEMULITH-P5-0025 (leaf P5-BOARD.13 slice c2a) — the platform export can describe the accepted processor
 
 The file that tells other tools what the board offers was written for the first processor: no clock, no interrupts, a run that stops when the guest asks. The accepted processor has its own clock and timer interrupt, handles its own traps, and runs until its step budget ends. The generator now reads these facts from either processor's contract and refuses a contract it was not taught. The board still uses the first processor, and its file says what it said before.
-
-## SEMULITH-P5-0024 (leaf P5-BOARD.13 slice c1) — the composition tools read a versioned contract
-
-A processor with a versioned contract keeps every rule it ever declared, and the board tools read them all. They now take the rules in force, follow a replaced rule to its successor, and read a rule that only the base processor holds from there. Two units may describe the same manual in their own words. The board check no longer asks the processor's rules to answer its own assumptions; the board's claims do. The three composition tools' own tests, which no gate ran, now run in BOARD-GEN. The board itself does not move yet.
 

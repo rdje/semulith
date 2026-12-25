@@ -68,11 +68,47 @@ def read(system: str, root: Path = ROOT) -> dict:
                                packing=str(one(d, "packing", "")), content=str(one(d, "content_sha256", "")))
     require(set(downloads) == {"firmware", "kernel", "root"}, f"a system needs a firmware, a kernel and a root, not {sorted(downloads)}")
     place, expect = forms(tree, "place")[0], forms(tree, "expect")[0]
-    return dict(id=system, folder=folder, board=str(one(tree, "board")), downloads=downloads, device_tree=folder / str(one(tree, "device_tree")),
+    known = dict(id=system, folder=folder, board=str(one(tree, "board")), downloads=downloads, device_tree=folder / str(one(tree, "device_tree")),
                 first=folder / str(one(tree, "first_program")), session=folder / said if (said := str(one(tree, "session", ""))) else None, arguments=str(one(tree, "boot_arguments")), image=str(one(tree, "image_sha256")),
                 place={k: int(str(one(place, k)), 16) for k in ("kernel", "root", "start", "device_tree")},
                 lines=[str(f[1]) for f in forms(expect, "line")], never=[str(f[1]) for f in forms(expect, "never")],
                 status=int(one(expect, "exit_status")), bound=int(one(expect, "step_bound")), restarts=int(one(expect, "restarts", 0)), shared=int(one(expect, "shared_least", 0)))
+    return known | {"findings": findings(known)}
+
+
+def findings(system: dict) -> list[dict]:
+    """What the boot said about the machine below it, from findings.sexp beside the document; empty where there is none."""
+    path = system["folder"] / "findings.sexp"
+    tree = next((f for f in S.read_file(path) if isinstance(f, list) and str(f[0]) == "findings"), []) if path.is_file() else []
+    where = lambda form, name: [(str(one(f, "file")), f) for f in forms(form, name)]  # noqa: E731
+    return [dict(id=str(one(f, "id")), lines=[str(line[1]) for line in forms(f, "line")], guard=[(file, str(one(g, "text"))) for file, g in where(f, "guard")],
+                 amended=[file for file, _ in where(f, "amended")], right=str(one(f, "right", ""))) for f in forms(tree, "finding")]
+
+
+def routed(system: dict, root: Path = ROOT) -> list[str]:
+    """What is wrong with a system's findings: a failure has one end, a place that holds the fact, and is not repaired in the system that showed it."""
+    path = system["folder"] / "findings.sexp"
+    if not path.is_file():
+        return []
+    faults = [str(error) for error in Schema.validate_file(path, *Schema.load_schema(ROOT / "schema" / "findings.sexp"))]
+    if faults:
+        return faults
+    told = findings(system)
+    faults += [f"two findings are named {name}" for name in sorted({f["id"] for f in told}) if [f["id"] for f in told].count(name) > 1]
+    for f in told:
+        if bool(f["amended"]) == bool(f["right"]):
+            faults.append(f"{f['id']}: a finding ends in a file that was amended or in a line that is right, and this has {'both' if f['right'] else 'neither'}")
+        if f["right"] and not f["lines"]:
+            faults.append(f"{f['id']}: it changes nothing and accounts for no line of the kernel")
+        for file, text in f["guard"]:
+            if not (root / file).is_file() or text not in (root / file).read_text():
+                faults.append(f"{f['id']}: {file} does not hold {text!r}")
+        for file in f["amended"]:
+            if not (root / file).is_file():
+                faults.append(f"{f['id']}: {file} is not there")
+            if (root / file).resolve().is_relative_to((root / "systems").resolve()) and (root / file).parent != root / "systems":
+                faults.append(f"{f['id']}: {file} belongs to the system that showed the failure; its owner is below it")
+    return faults
 
 
 def board(name: str, root: Path = ROOT) -> dict:
@@ -130,6 +166,7 @@ def check(root: Path = ROOT) -> list[str]:
             if f'model = "{system["board"]}"' not in text:
                 faults.append(f"{folder.name}: {system['device_tree'].name} describes another board than {system['board']}")
             faults += [f"{folder.name}: {system['device_tree'].name}: {fault}" for fault in (described(text, of) if of else [])]
+        faults += [f"{folder.name}: findings.sexp: {fault}" for fault in routed(system, root)]
         said = system["first"].read_text() if system["first"].is_file() else ""
         if not system["lines"] or not system["never"]:
             faults.append(f"{folder.name}: it expects nothing, so any run would pass")
@@ -295,8 +332,13 @@ def build(system: dict, root: Path = ROOT) -> str:
 SHARED = re.compile(r"^the timer took the processor from a program (\d+) times, and another went on (\d+) times$", re.MULTILINE)
 
 
+# A line of the kernel's own (they begin with its clock) that complains.
+COMPLAINT = re.compile(r"^\[ *\d+\.\d+\] .*\b(?:error|fail|failed|failure|warning|bug|oops|panic|not found|not present|not supported|unable|cannot|illegal|unhandled|timed out|lockup|slow)\b.*",
+                       re.IGNORECASE | re.MULTILINE)
+
+
 def judge(system: dict, console: str, status: int, report: str = "") -> list[str]:
-    """What the run lacks of the document's `expect`: the lines in their order, the texts that must be absent, the exit status."""
+    """What the run lacks of the document's `expect` (the lines in their order, the texts that must be absent, the exit status), and what the kernel complains of that no finding owns."""
     faults, at = [], 0
     for line in system["lines"]:
         found = console.find(line, at)
@@ -307,6 +349,9 @@ def judge(system: dict, console: str, status: int, report: str = "") -> list[str
     faults += [f"the console shows {text!r}" for text in system["never"] if text in console]
     if status != system["status"]:
         faults.append(f"the command ended with {status}, and the document says {system['status']}")
+    owned = [line for f in system["findings"] for line in f["lines"]]
+    faults += [f"the kernel complains, and no finding owns it: {said.strip()!r}" for said in dict.fromkeys(COMPLAINT.findall(console)) if not any(line in said for line in owned)]
+    faults += [f"a finding accounts for {line!r}, and the kernel does not say it" for line in owned if line not in console]
     counted = SHARED.search(report)
     if (int(counted.group(2)) if counted else 0) < system["shared"]:
         faults.append(f"another program went on after the timer {counted.group(2) if counted else 'no'} times, and the document says at least {system['shared']}")
@@ -340,6 +385,8 @@ CONTROL = {
     "systems/s0/board.dts": '/ { model = "b0"; chosen { a = "@BOOT_ARGUMENTS@"; b = <@ROOT_START@>; c = <@ROOT_END@>; }; memory@1000 { reg = <0x0 0x1000 0x0 0x100>; };\n'
     "cpus { timebase-frequency = <50>; cpu@0 { reg = <0>; }; }; uart@10 { reg = <0x0 0x10 0x0 0x8>; }; };\n",
     "systems/s0/init": "echo hello\n",
+    "systems/s0/findings.sexp": '(findings (system "s0") (finding (id "BF-A") (owner device) (seen "s") (cause "c") (line "no clock") (guard (file "profiles/b0/board.sexp") (text "frequency-hz 50"))'
+    ' (right "r")) (finding (id "BF-B") (owner cpu) (seen "s") (cause "c") (guard (file "profiles/b0/board.sexp") (text "ram")) (amended (file "profiles/b0/board.sexp") (unit "SEMULITH-X-0001") (evidence "e"))))\n',
     "profiles/b0/board.sexp": '(board (memory-map (region (name "ram") (base "0x1000") (size "0x100") (kind ram)) (region (name "uart") (base "0x10") (size "0x8") (kind mmio)))'
     " (timers (present true) (frequency-hz 50)))\n",
 }
@@ -433,7 +480,16 @@ def self_test() -> int:
         arm("RED a clock of another rate", "the clock's rate, 50 Hz", lambda: documents(board_dts=("<50>", "<60>")))
         arm("RED a board that moved", "it lacks the board's region at 0x40", lambda: documents(board_sexp=('(base "0x10")', '(base "0x40")')))
 
-    system = dict(lines=["Linux version", "userspace", "bye"], never=["Oops"], status=0, shared=0)
+        arm("RED a finding with two ends", "and this has both", lambda: documents(findings_sexp=('(right "r")', '(amended (file "profiles/b0/board.sexp") (unit "SEMULITH-X-0002") (evidence "e")) (right "r")')))
+        arm("RED a finding with no end", "and this has neither", lambda: documents(findings_sexp=(' (right "r")', "")))
+        arm("RED a finding whose place no longer holds the fact", "does not hold 'frequency-hz 50'", lambda: documents(findings_sexp=("frequency-hz 50", "frequency-hz 50"), board_sexp=("(frequency-hz 50)", "(frequency-hz  50)")))
+        arm("RED a failure repaired in the system that showed it", "its owner is below it", lambda: documents(findings_sexp=('(amended (file "profiles/b0/board.sexp")', '(amended (file "systems/s0/init")')))
+        arm("RED an amended file that is gone", "is not there", lambda: documents(findings_sexp=('(amended (file "profiles/b0/board.sexp")', '(amended (file "profiles/b0/gone.sexp")')))
+        arm("RED a finding that changes nothing and explains nothing", "accounts for no line", lambda: documents(findings_sexp=(' (line "no clock")', "")))
+        arm("RED two findings of one name", "two findings are named BF-A", lambda: documents(findings_sexp=("BF-B", "BF-A")))
+        arm("RED an owner that is the boot itself", "owner", lambda: documents(findings_sexp=("(owner device)", "(owner boot)")))
+
+    system = dict(lines=["Linux version", "userspace", "bye"], never=["Oops"], status=0, shared=0, findings=[])
     good = "Linux version 7\nuserspace\nbye\n"
 
     def verdict(console: str, status: int = 0, shared: int = 0, report: str = "") -> None:
@@ -443,6 +499,11 @@ def self_test() -> int:
     arm("RED a banner alone", "never shows 'userspace'", lambda: verdict("Linux version 7\n"))
     arm("RED the lines in another order", "after the line before it", lambda: verdict("userspace\nLinux version 7\nbye\n"))
     arm("RED a text that must be absent", "shows 'Oops'", lambda: verdict(good + "Oops\n"))
+    system["findings"] = [dict(id="BF-A", lines=["uart: IRQ not found"])]
+    arm("GREEN a complaint that a finding owns, in each of two boots", None, lambda: verdict(good + "[    1.500000] uart: IRQ not found\n" * 2))
+    arm("RED a complaint that no finding owns", "no finding owns it: '[   12.000000] disk: cannot read'", lambda: verdict(good + "[    1.500000] uart: IRQ not found\n[   12.000000] disk: cannot read\n"))
+    arm("RED a finding that the kernel no longer bears out", "and the kernel does not say it", lambda: verdict(good))
+    system["findings"] = []
     arm("RED another exit status", "ended with 1", lambda: verdict(good, 1))
     count = "board run: passed\nthe timer took the processor from a program 9 times, and another went on 4 times\nmore"
     arm("GREEN programs that shared the processor as often as they must", None, lambda: verdict(good, 0, 4, count))

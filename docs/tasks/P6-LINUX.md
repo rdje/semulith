@@ -100,9 +100,13 @@ kernel banner alone is insufficient.**
   the reset. The run was made once for this slice and `.5`, with the program as `.5` leaves it: that one also counts how often the timer shares the processor, and changes nothing the machine does.
 
 - ID: `P6-LINUX.7` — **seam-error routing**
-  Status: `pending`
+  Status: `done` (`2026-12-24`)
   Goal: for every failure found here, classify its owner — CPU, environment contract, device, or composition — reduce the failing interaction, amend the responsible artifact, **invalidate affected evidence**, and rerun the relevant gates (`docs/CPU_ENVIRONMENT.md` §5).
   Acceptance: no failure is fixed at the boot layer to make the boot proceed.
+  Done (`2026-12-24`, `SEMULITH-P6-0008`; evidence target/p6-linux/7). `systems/alpine-on-virtboard/findings.sexp` has each failure and each complaint with its owner, its cause and the smallest
+  place that states or tests the fact. `linux_system.py --check` refuses a repair in the system that showed a failure, a place that lost its text, and a finding with two ends or none. A run is
+  refused when the kernel complains of something no finding owns, or stops saying what one accounts for. Result: five findings, one amended (`BF-PRIVILEGED-VERSION`, the processor's), four
+  right about this machine, which account for five lines of the kernel. `.5`'s run, judged by it: ok, console SHA-256 `8850bb18a15032ab8afbcb1b894304d24476f5036c0b4f55f70367db2b29c877`. The leaf is reopened by the next finding, not by a date.
 
 - ID: `P6-LINUX.8` — **the `LINUX` gate report**
   Status: `pending`
@@ -114,7 +118,7 @@ kernel banner alone is insufficient.**
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `P6-LINUX.1` | `active` | slice b: a run by the landed commit, from an empty download store |
-| 2 | `P6-LINUX.7` | `pending` | where a failure at the boot belongs: the cases met so far, each with its owner |
+| 2 | `P6-LINUX.8` | `pending` | the gate report; the claims wait for `P5-BOARD.20` |
 
 ## Trial before the tree opened (`2026-12-24`)
 
@@ -220,6 +224,14 @@ Run while `P4-SYSTEM.26` keeps version 3 of the processor open, to find what Lin
 - [x] **NO REGRESSION** — `cargo test -p semulith-cli --test board`: 32 passed, 0 failed; `LINUX-SYSTEM --self-test: 34 pass / 0 fail`.
 - [x] **LOCKSTEP** — the board's handbook, the P6 chapter, live documents.
 
+`P6-LINUX.7` (`2026-12-24`, `SEMULITH-P6-0008`):
+
+- [x] **ROOT CAUSE (the issue)** — the one failure met at the boot was told in prose, and nobody read the kernel's complaints: `ls systems/alpine-on-virtboard | grep -c findings` printed 0.
+- [x] **FIX** — `systems/alpine-on-virtboard/findings.sexp`, `schema/findings.sexp`; `routed` and `judge` in `scripts/linux_system.py`.
+- [x] **ADDRESSED (verified)** — `LINUX-SYSTEM alpine-on-virtboard: ok` on a run with two starts; `LINUX-SYSTEM --self-test: 45 pass / 0 fail`, of them eleven new, ten that must refuse.
+- [x] **NO REGRESSION** — `linux_system.py --self-test` keeps its 34 earlier controls and `--check` finds 0 faults; no file of `crates` or `profiles` changes in this slice.
+- [x] **LOCKSTEP** — the P6 chapter, the doctrine's page, live documents.
+
 The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 
 - [x] **ROOT CAUSE (WHY + WHERE)** — `REQ-D-SBI` sat in the CPU's catalogue though no firmware runs before this tree, and this tree did not name it: `git show 620afecd:docs/tasks/P6-LINUX.md | grep -c REQ-D-SBI` = 0.
@@ -239,6 +251,7 @@ The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 | `2026-12-24` | `P6-LINUX.3` | the machine at the kernel's first instruction, 35 controls | 6 of 6 requirements, after 6,512,898 steps |
 | `2026-12-24` | `P6-LINUX.2` | 22 calls to the firmware from supervisor mode, 34 controls | every answer as specified |
 | `2026-12-24` | `P6-LINUX.5` | one whole run with the count, 34 controls | 262,548 times another program went on |
+| `2026-12-24` | `P6-LINUX.7` | `.5`'s run judged again, 45 controls | five findings, each with one owner; one needed a change |
 
 ## Commit Log
 
@@ -251,6 +264,7 @@ The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 | `P6-LINUX.3` | `SEMULITH-P6-0005` | the state in which Linux is entered |
 | `P6-LINUX.2` | `SEMULITH-P6-0006` | the firmware's services, called and judged |
 | `P6-LINUX.5` | `SEMULITH-P6-0007` | the timer shares the processor out, seen on it |
+| `P6-LINUX.7` | `SEMULITH-P6-0008` | what the boot says about the machine has an owner |
 
 ## Changelog
 
