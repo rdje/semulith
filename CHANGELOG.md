@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P7-0001 (leaf P7-COMPUTER.1) — What the computer has to do, written down first
+
+Before any disk or network is built, a list now says what the finished computer must be able to do: eleven workloads, from starting off a disk to continuing after a stop in the middle. Each one names how its expected result is found without asking the model. What the list leaves out is not claimed, and a check at every commit keeps the list from shrinking to fit what gets built.
+
 ## SEMULITH-P6-0010 (leaf P6-LINUX.8) — The Linux gate, measured
 
 The project's goal for Linux was one sentence in the roadmap. A report now measures it, in eight questions, each answered from files: what is pinned, what a recorded run showed, who owns each complaint of the kernel. It reads `incomplete` today, because no landed commit has a recorded run yet and the board is not released. It also says plainly that a Linux boot does not prove the processor.

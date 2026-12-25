@@ -3,7 +3,7 @@
 ## Metadata
 
 - Tree ID: `P7-COMPUTER`
-- Status: `proposed`
+- Status: `active` (opened `2026-12-25` by `.1`)
 - Roadmap lane: `ROADMAP.md` §6 → **P7 — Deliver a useful headless computer**
 - Gate: `SYSTEM`
 - Depends on: `P6-LINUX` (gate `LINUX`)
@@ -31,9 +31,13 @@ preserves the relevant CPU, device and event state.
 ## Task Tree
 
 - ID: `P7-COMPUTER.1` — **declare the workload suite**
-  Status: `pending`
+  Status: `done` (`2026-12-25`, `SEMULITH-P7-0001`; evidence target/p7/1)
   Goal: name the guest workloads the release will claim, before implementing the devices they need.
   Acceptance: the suite is the claim; anything outside it is explicitly unclaimed.
+  Result: `systems/headless-suite-v0.sexp`, eleven workloads: three on the disk, three on files (one of them a database that survives a power failure, one a compiler), two on the network, a
+  restart, and two on snapshots. Each says what the guest does, what has to come out, and who finds that result without the model: a program of the host, a document, bytes this project wrote,
+  or a second run that takes another way. Six sentences name what is outside. `scripts/workload_suite.py --check` runs at every commit: each leaf that builds something has a workload, and
+  none needs a device that a later leaf brings.
 
 - ID: `P7-COMPUTER.2` — **persistent block storage**
   Status: `pending`
@@ -69,12 +73,18 @@ preserves the relevant CPU, device and event state.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P7-COMPUTER.1` | `pending` | declaring the suite first is what stops the claim expanding to fit whatever was built |
+| 1 | `P7-COMPUTER.2` | `pending` | a disk, and before it the interrupt controller through which it says that it is done |
 
 ## Decisions
 
 - `2026-09-13`: graphics and a desktop are a **separate** increment. The long-term personal
   computer ambition is preserved without hiding its work inside this gate.
+
+- `2026-12-25` (`.1`): **the suite is written before the devices**, and it is the claim. A workload may be added or changed only by a slice that says why; one that turns out too hard is not
+  quietly dropped, it stays and the gate stays open.
+- `2026-12-25` (`.1`): **the disk goes on a new board**, not on a new version of `virtboard-lab-v0`. That board waits for its decision (`P5-BOARD.20`), and its evidence is about the machine as it is.
+  The new one keeps its map and adds an interrupt controller and a block device.
+- `2026-12-25` (`.1`): the devices are built while the gate `LINUX` is still open. Nothing of this tree is claimed before that gate has passed.
 
 ## Open Questions
 
@@ -83,28 +93,31 @@ preserves the relevant CPU, device and event state.
 
 ## Blockers
 
-- `P6-LINUX` gate `LINUX`.
+- `P6-LINUX` gate `LINUX`: it blocks the claim, not the work.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
-- [ ] **ROOT CAUSE (WHY + WHERE)** — <the command run and its real output>
-- [ ] **ADDRESSED (verified)** — <measured before → after>
-- [ ] **NO REGRESSION** — <the suite or gate re-run, and its result>
-- [ ] **FIX** — <the change made>
-- [ ] **LOCKSTEP** — <docs, contracts and indexes updated>
+`P7-COMPUTER.1` (`2026-12-25`, `SEMULITH-P7-0001`):
+
+- [x] **ROOT CAUSE (the issue)** — the gate asks for "the declared headless workload suite", and none was declared: `ls systems | grep -c suite` printed 0.
+- [x] **FIX** — `schema/workload-suite.sexp`, `systems/headless-suite-v0.sexp`, `scripts/workload_suite.py`; BOARD-GEN runs its check and its controls.
+- [x] **ADDRESSED (verified)** — `WORKLOAD-SUITE --check: 0 fault(s)`, eleven workloads over the five leaves that build something; `WORKLOAD-SUITE --self-test: 16 pass / 0 fail`.
+- [x] **NO REGRESSION** — `BOARD-GEN: ok` with the other systems' checks unchanged; no file of `crates` or `profiles` changed (`git diff --stat | grep -c crates` prints 0).
+- [x] **LOCKSTEP** — the P7 chapter, the toolbox, live documents.
 
 ## Verification Log
 
 | Date | Leaf | Checks | Result |
 | --- | --- | --- | --- |
-| — | — | not started | — |
+| `2026-12-25` | `P7-COMPUTER.1` | the suite's check and its controls | eleven workloads, each with an owner and a result found without the model |
 
 ## Commit Log
 
 | Leaf | Commit subject or reference | Notes |
 | --- | --- | --- |
-| — | `pending` | `pending` |
+| `P7-COMPUTER.1` | `SEMULITH-P7-0001` | the workloads, declared |
 
 ## Changelog
 
 - `2026-09-13`: Created from `ROADMAP.md` §P7 by `SEMULITH-TREES.3`.
+- `2026-12-25`: opened by `.1`, the workload suite (`SEMULITH-P7-0001`).
