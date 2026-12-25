@@ -20,6 +20,14 @@ at it afterwards.
 - `--disk-read-only FILE` gives a disk that no program can write.
 - With `--restarts N`, a program that asks for a reset starts again and finds the disk as it left it.
 
+A whole Linux that starts from such a disk is in `systems/alpine-on-computer/`:
+
+```text
+$ python3 scripts/linux_system.py --fetch alpine-on-computer
+$ python3 scripts/linux_system.py --build alpine-on-computer
+$ python3 scripts/linux_system.py --run alpine-on-computer
+```
+
 ## What a driver should know
 
 - **The disk is at `0x1000_1000`, and it is source 1.** It has the registers of VIRTIO 1.2 over memory, version 2. A driver for the older form,

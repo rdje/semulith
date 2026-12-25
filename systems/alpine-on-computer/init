@@ -1,0 +1,18 @@
+#!/bin/busybox sh
+# From the archive in memory to the disk: the drivers, then the distribution's own first program from there. Nothing else is in the archive.
+/bin/busybox mkdir -p /proc /sys /new
+/bin/busybox --install -s /bin
+export PATH=/bin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+echo "=== first stage: process $$ ==="
+for driver in $(cat /modules/order); do
+	insmod "/modules/$driver.ko" || echo "the driver $driver was not loaded"
+done
+if ! mount -t ext4 /dev/vda /new && ! mount -t ext4 -o ro /dev/vda /new; then
+	echo "the disk holds no file system"
+	poweroff -f
+fi
+for folder in proc sys dev; do mount --move /$folder /new/$folder; done
+exec switch_root /new /sbin/init

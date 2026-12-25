@@ -40,7 +40,7 @@ preserves the relevant CPU, device and event state.
   none needs a device that a later leaf brings.
 
 - ID: `P7-COMPUTER.2` — **persistent block storage**
-  Status: `active` (`2026-12-25`)
+  Status: `done` (`2026-12-25`; slices a to g)
   Goal: a block device with its own dossier, requirement links and evidence.
   Acceptance: persistence verified across a full stop/start cycle, not just within a run.
   Slices: a the interrupt controller; b the block device behind VIRTIO's memory-mapped transport; c the board that has both; d the command that runs a file on it with a disk; e its firmware probes; f its book; g the suite's three workloads on the disk.
@@ -77,6 +77,14 @@ preserves the relevant CPU, device and event state.
   Slice f (`2026-12-25`, `SEMULITH-P7-0007`; evidence target/p7/f): **the third board has a book and is a registered unit**: `docs/models/computer-lab-v0/`, 24 answers in `materials/category-needs.sexp`, and
   its generated tables under MATERIALS-BILL. The page for drivers says what this board asks of them that QEMU's machine does not show at once: flush what must last, sleep and do not count
   instructions, tell the disk and then the controller. The chapter on what a unit demands had one demand that no board had met, a device that writes memory; it now says what that cost.
+  Slice g (`2026-12-25`, `SEMULITH-P7-0008`; evidence target/p7/h): **Linux starts from the disk, and the three workloads of the suite pass** (`W-DISK-ROOT`, `W-DISK-KEEPS`, `W-DISK-ERRORS`).
+  `systems/alpine-on-computer/` is Alpine's own kernel and root archive on the third board. The machine is switched on three times with one disk. The first time it checks every file and leaves some of its
+  own; the second time it finds them, fills the disk and makes room again; the third time it finds them on a disk that nothing can write. Afterwards the host checks the disk without the model.
+  `scripts/linux_disk.py` makes that disk: an ext4 file system from the archive, the same bytes at each build, by e2fsprogs built from its pinned source. It also reads what a run left there.
+  The three runs took 6,089,278,268, 6,272,075,481 and 5,309,166,965 steps.
+  Choices worth naming: the archive in memory holds a shell and four kinds of driver and nothing else, so whatever the system shows has come from the disk. What the files must hold was computed on the
+  host from this project's own rule, before any run. The disk is marked clean by the guest: a disk that needs a repair after an orderly power-off would be a fault.
+  Rejected: the whole distribution in memory with the disk mounted beside it, as the first trial had it. The largest driver, `ext4`, then found no room in 128 MiB; and it would not have been the root.
 
 - ID: `P7-COMPUTER.3` — **file workloads**
   Status: `pending`
@@ -107,7 +115,7 @@ preserves the relevant CPU, device and event state.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P7-COMPUTER.2` | `active` | slice g: the suite's three workloads on the disk; the board runs files, its eight firmware probes pass, and it has a book |
+| 1 | `P7-COMPUTER.3` | `pending` | file workloads and a compiler, on the disk that Linux now starts from |
 
 ## Decisions
 
@@ -130,6 +138,16 @@ preserves the relevant CPU, device and event state.
 - `P6-LINUX` gate `LINUX`: it blocks the claim, not the work.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P7-COMPUTER.2` slice g (`2026-12-25`, `SEMULITH-P7-0008`), and the leaf:
+
+- [x] **ROOT CAUSE (the issue)** — `git grep -c 'W-DISK-ROOT' -- systems/alpine-on-virtboard` found no line: the only Linux system here had its files in memory, so nothing it did outlived the power.
+- [x] **FIX** — `systems/alpine-on-computer/`, `scripts/linux_disk.py`, several runs in a row in `scripts/linux_system.py`, and the words for both in `schema/system.sexp` and `schema/run.sexp`.
+- [x] **ADDRESSED (verified)** — `python3 scripts/linux_system.py --run alpine-on-computer` made the three runs and refused them for one reason, the same each time: the document asked for 85 files, because the script had counted
+  the list of the files among them. With the number corrected, the kept consoles and the kept disk were judged again → `LINUX-SYSTEM alpine-on-computer: ok`, `rc=0` (`target/p7/h/ran/run.log` has both). 84 of 84 files each time, the kept files' hash `f75928db996b59bf…` on a disk
+  that was switched off in between, and `e2fsck` finds no fault on the host.
+- [x] **NO REGRESSION** — `python3 scripts/linux_system.py --self-test` → `72 pass / 0 fail`; `python3 scripts/linux_disk.py --self-test` → `12 pass / 0 fail`; the first system's document reads and builds as before; the quick checks: `rc=0` for each (`target/p7/h/pre.log`).
+- [x] **LOCKSTEP** — the board's dossier and book, the toolbox, the P7 chapter, live documents. No recorded run yet: that needs a landed commit (`linux_system.py --record`).
 
 `P7-COMPUTER.2` slice f (`2026-12-25`, `SEMULITH-P7-0007`):
 
@@ -206,6 +224,7 @@ preserves the relevant CPU, device and event state.
 | `2026-12-25` | `P7-COMPUTER.2` d | the command's tests and planted faults | 38 tests pass; 31 of 31 faults caught |
 | `2026-12-25` | `P7-COMPUTER.2` e | the judge's tests and planted faults | 13 tests pass; 33 of 33 faults caught |
 | `2026-12-25` | `P7-COMPUTER.2` f | the checks of books, materials and scope | 13 units judged, `rc=0` |
+| `2026-12-25` | `P7-COMPUTER.2` g | `linux_system.py --run alpine-on-computer` | three runs in a row pass, 17,670,520,714 steps |
 
 ## Commit Log
 
@@ -218,6 +237,7 @@ preserves the relevant CPU, device and event state.
 | `P7-COMPUTER.2` d | `SEMULITH-P7-0005` | the command, with a disk |
 | `P7-COMPUTER.2` e | `SEMULITH-P7-0006` | the firmware probes |
 | `P7-COMPUTER.2` f | `SEMULITH-P7-0007` | the book |
+| `P7-COMPUTER.2` g | `SEMULITH-P7-0008` | Linux from the disk |
 
 ## Changelog
 
@@ -229,3 +249,4 @@ preserves the relevant CPU, device and event state.
 - `2026-12-25`: `.2` slice d done (`SEMULITH-P7-0005`): a file runs on the third board with a disk from the host; slice e, the firmware probes, is next.
 - `2026-12-25`: `.2` slice e done (`SEMULITH-P7-0006`): the third board's firmware probes pass; slice f, its book, is next.
 - `2026-12-25`: `.2` slice f done (`SEMULITH-P7-0007`): the third board has its book; slice g, the three workloads on the disk, is next.
+- `2026-12-25`: `.2` done with slice g (`SEMULITH-P7-0008`): Linux starts from the disk, and what it writes is there after the power was off; `.3`, the file workloads, is next.

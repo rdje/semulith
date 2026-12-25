@@ -1,0 +1,45 @@
+#!/bin/sh
+# The first program that starts from the disk. A file there counts how often it has, and the number says what it does.
+#   1  looks at every file, and leaves some of its own
+#   2  finds them, fills the disk until it is full, and makes room again
+#   3  finds them on a disk that nothing can write
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin LC_ALL=C
+{ echo one >> /starts; } 2> /dev/null
+time=$(wc -l < /starts)
+grep -q ' / ext4 ro' /proc/mounts && time=$((time + 1))
+echo "=== from the disk, time $time: process 1 is $(cat /proc/1/comm) ==="
+echo "files that hold the bytes they were built with: $(sha256sum -c /sums 2> /dev/null | grep -c ': OK$') of $(wc -l < /sums)"
+
+left() { find /kept -type f | sort | xargs sha256sum | sha256sum | cut -d ' ' -f 1; }
+
+case $time in
+1)
+	mkdir -p /kept/a/folder
+	yes "a line of the first file" | head -n 1000 > /kept/first
+	yes "a longer file, which takes many parts of the disk" | head -n 40000 > /kept/large
+	yes "a file in a folder" | head -n 1 > /kept/a/folder/small
+	yes "a file with another name" | head -n 700 > /kept/old
+	mv /kept/old /kept/a/new
+	yes "a file that goes" | head -n 5000 > /kept/gone
+	sync
+	rm /kept/gone
+	;;
+2)
+	echo "what the first time left: $(left)"
+	echo "bytes read past the end of the disk: $(dd if=/dev/vda bs=512 skip="$(cat /sys/block/vda/size)" count=1 2> /dev/null | wc -c)"
+	echo "a file larger than the disk: $(dd if=/dev/zero of=/full bs=65536 2>&1 | grep -o 'No space left on device' | head -n 1)"
+	rm /full
+	yes "written after the disk was full" | head -n 3000 > /kept/after
+	sync
+	echo "with one more file: $(left)"
+	;;
+3)
+	echo "what the times before left: $(left)"
+	echo "a new file: $( (echo more > /kept/more) 2>&1 | grep -o 'Read-only file system')"
+	;;
+esac
+grep -q 'PLIC *1 .*virtio' /proc/interrupts && echo "the disk calls through the interrupt controller"
+[ "$(dmesg | grep -ci 'oops\|bug:\|warning:\|i/o error\|ext4-fs error')" = 0 ] && echo "the kernel reports no fault"
+mount -o remount,ro / && echo "the disk is at rest"
+echo "=== powering off ==="
+poweroff -f

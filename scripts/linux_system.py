@@ -3,7 +3,8 @@
 
   linux_system.py --fetch <id>    download what the document names into .app-data/systems/, checked by size and SHA-256 (needs the network)
   linux_system.py --build <id>    write generated/systems/<id>/: the device tree, the initial RAM disk, and one ELF that holds the whole system
-  linux_system.py --run <id>      run the ELF with `semulith board run`, keep the console, and judge it by the document's `expect`
+  linux_system.py --run <id>      run the ELF with `semulith board run`, keep the console, and judge it by the document's `expect`; with a disk, once for each `expect`, on the disk
+                                  that the time before left, and then look at the disk here (scripts/linux_disk.py)
   linux_system.py --record <id>   from a clean commit: fetch, build, run twice side by side, and write systems/<id>/run.sexp if both runs pass and agree to the byte
   linux_system.py --check         every document of systems/ fits its schema, and its device tree describes the board it names: regions, sizes and clock;
                                   a recorded run is one of the document as it stands
@@ -16,11 +17,11 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import datetime
 import gzip
-import hashlib
 import io
 import platform
 from pathlib import Path
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -28,6 +29,7 @@ import tarfile
 import urllib.request
 
 import check_sexp_schema as Schema
+import linux_disk as D
 import sexp as S
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -36,17 +38,8 @@ STORE = ".app-data/systems"
 DOWNLOAD_BYTES = 512 * 1024 * 1024
 
 
-class Refused(Exception):
-    """An input, a document or a run that is not what it must be."""
-
-
-def require(ok: bool, why: str) -> None:
-    if not ok:
-        raise Refused(why)
-
-
-def sha(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+# An input, a document or a run that is not what it must be.
+Refused, require, sha = D.Refused, D.require, D.sha
 
 
 # --- the document -----------------------------------------------------------------------------------------------------------------------------------
@@ -71,14 +64,33 @@ def read(system: str, root: Path = ROOT) -> dict:
         require(role not in downloads, f"two downloads for {role}")
         downloads[role] = dict(url=str(one(d, "url")), size=int(one(d, "byte_size")), sha256=str(one(d, "sha256")), member=str(one(d, "member", "")),
                                packing=str(one(d, "packing", "")), content=str(one(d, "content_sha256", "")))
-    require(set(downloads) == {"firmware", "kernel", "root"}, f"a system needs a firmware, a kernel and a root, not {sorted(downloads)}")
-    place, expect = forms(tree, "place")[0], forms(tree, "expect")[0]
+    disk = disk_of(tree, folder)
+    require(set(downloads) == {"firmware", "kernel", "root"} | ({"disk-tools"} if disk else set()),
+            f"a system needs a firmware, a kernel and a root, and with a disk its tools, not {sorted(downloads)}")
+    place, runs = forms(tree, "place")[0], [expected(form) for form in forms(tree, "expect")]
+    require(len(runs) == 1 or disk is not None, "a system without a disk has nothing that a second run could find")
     known = dict(id=system, folder=folder, board=str(one(tree, "board")), downloads=downloads, device_tree=folder / str(one(tree, "device_tree")),
                 first=folder / str(one(tree, "first_program")), session=folder / said if (said := str(one(tree, "session", ""))) else None, arguments=str(one(tree, "boot_arguments")), image=str(one(tree, "image_sha256")),
-                place={k: int(str(one(place, k)), 16) for k in ("kernel", "root", "start", "device_tree")},
-                lines=[str(f[1]) for f in forms(expect, "line")], never=[str(f[1]) for f in forms(expect, "never")],
+                place={k: int(str(one(place, k)), 16) for k in ("kernel", "root", "start", "device_tree")}, runs=runs, disk=disk,
+                early={kind: [str(f[1]) for form in forms(tree, "first_stage") for f in forms(form, kind)] for kind in ("file", "driver")})
+    require(bool(known["early"]["driver"]) == bool(disk), "a disk needs a first stage with its drivers, and nothing else needs one")
+    return known | runs[0] | {"findings": findings(known)}
+
+
+def expected(expect) -> dict:
+    """What one run must show."""
+    return dict(lines=[str(f[1]) for f in forms(expect, "line")], never=[str(f[1]) for f in forms(expect, "never")], read_only=str(one(expect, "disk_access", "")) == "read-only",
                 status=int(one(expect, "exit_status")), bound=int(one(expect, "step_bound")), restarts=int(one(expect, "restarts", 0)), shared=int(one(expect, "shared_least", 0)))
-    return known | {"findings": findings(known)}
+
+
+def disk_of(tree, folder: Path) -> dict | None:
+    found = forms(tree, "disk")
+    require(len(found) <= 1, f"disk: stated {len(found)} times")
+    if not found:
+        return None
+    return dict(mebibytes=int(one(found[0], "mebibytes")), uuid=str(one(found[0], "uuid")), time=int(one(found[0], "time")), image=str(one(found[0], "image_sha256")),
+                add={str(one(f, "path")): (0o755 if str(one(f, "mode")) == "program" else 0o644, folder / str(one(f, "file"))) for f in forms(found[0], "add")},
+                left=[dict(path=str(one(f, "path")), line=str(one(f, "line")), times=int(one(f, "times")), run=int(one(f, "run"))) for f in forms(found[0], "left")], gone=[str(f[1]) for f in forms(found[0], "gone")])
 
 
 def findings(system: dict) -> list[dict]:
@@ -122,7 +134,8 @@ def board(name: str, root: Path = ROOT) -> dict:
     regions = [(int(str(one(r, "base")), 16), int(str(one(r, "size")), 16), str(one(r, "kind"))) for r in forms(forms(tree, "memory-map")[0], "region")]
     memory = [(base, base + size) for base, size, kind in regions if kind == "ram"]
     require(len(memory) == 1, f"{name}: a system is placed in one RAM region, and the board has {len(memory)}")
-    return dict(regions={(base, size) for base, size, _ in regions}, ram=memory[0], hertz=int(one(forms(tree, "timers")[0], "frequency-hz", 0)))
+    disk = any(str(one(d, "kind", "")) == "virtio-blk" for d in forms(tree, "device"))
+    return dict(regions={(base, size) for base, size, _ in regions}, ram=memory[0], disk=disk, hertz=int(one(forms(tree, "timers")[0], "frequency-hz", 0)))
 
 
 MARKS = ("@BOOT_ARGUMENTS@", "@ROOT_START@", "@ROOT_END@")
@@ -162,7 +175,8 @@ def check(root: Path = ROOT) -> list[str]:
             of = board(system["board"], root)
         else:
             faults.append(f"{folder.name}: its board {system['board']} is not one of profiles/")
-        for path in (system["device_tree"], system["first"], system["session"]):
+        disk = system["disk"]
+        for path in (system["device_tree"], system["first"], system["session"], *(path for _, path in (disk["add"].values() if disk else ()))):
             if path and not path.is_file():
                 faults.append(f"{folder.name}: {path.name} is missing")
         if system["device_tree"].is_file():
@@ -173,11 +187,20 @@ def check(root: Path = ROOT) -> list[str]:
             faults += [f"{folder.name}: {system['device_tree'].name}: {fault}" for fault in (described(text, of) if of else [])]
         faults += [f"{folder.name}: findings.sexp: {fault}" for fault in routed(system, root)]
         faults += [f"{folder.name}: run.sexp: {fault}" for fault in recorded(system, root)]
-        said = system["first"].read_text() if system["first"].is_file() else ""
-        if not system["lines"] or not system["never"]:
-            faults.append(f"{folder.name}: it expects nothing, so any run would pass")
-        elif said and not any(line in said for line in system["lines"]):
-            faults.append(f"{folder.name}: it expects no line that {system['first'].name} prints, so a kernel's banner would pass")
+        said = "".join(path.read_text() for path in (system["first"], *(path for _, path in (disk["add"].values() if disk else ()))) if path.is_file())
+        for run in system["runs"]:
+            if not run["lines"] or not run["never"]:
+                faults.append(f"{folder.name}: it expects nothing, so any run would pass")
+            elif said and not any(line in said for line in run["lines"]):
+                faults.append(f"{folder.name}: it expects no line that {system['first'].name} prints, so a kernel's banner would pass")
+        if disk:
+            if of and not of["disk"]:
+                faults.append(f"{folder.name}: it has a disk, and its board {system['board']} has none")
+            if len(system["runs"]) < 2:
+                faults.append(f"{folder.name}: it is switched on once, so nothing shows that its disk keeps a file")
+            for number, run in enumerate(system["runs"][1:], 2):
+                if not any(D.left_sum(disk, number - 1) in line for line in run["lines"]):
+                    faults.append(f"{folder.name}: run {number} does not have to find the files left before it; the document's rule gives them the sum {D.left_sum(disk, number - 1)}")
     return faults
 
 
@@ -204,12 +227,18 @@ def fetch(system: dict, root: Path = ROOT, opener=urllib.request.urlopen) -> lis
     return said
 
 
-def content(system: dict, role: str, root: Path = ROOT) -> bytes:
-    """The bytes a role brings: the whole download, or the member taken out of it, checked again at every use."""
+def whole(system: dict, role: str, root: Path = ROOT) -> bytes:
+    """A download as it came, checked again at every use."""
     d, path = system["downloads"][role], stored(system, role, root)
     require(path.is_file(), f"{role}: {path.name} is absent here; `python3 scripts/linux_system.py --fetch {system['id']}` downloads it")
     data = path.read_bytes()
     require((len(data), sha(data)) == (d["size"], d["sha256"]), f"{role}: {path.name} is not the file the document names")
+    return data
+
+
+def content(system: dict, role: str, root: Path = ROOT) -> bytes:
+    """The bytes a role brings: the whole download, or the member taken out of it."""
+    d, data = system["downloads"][role], whole(system, role, root)
     if d["member"]:
         with tarfile.open(fileobj=io.BytesIO(data)) as archive:
             found = [m for m in archive if m.name.removeprefix("./") == d["member"]]
@@ -223,8 +252,9 @@ def content(system: dict, role: str, root: Path = ROOT) -> bytes:
 
 
 # --- the image --------------------------------------------------------------------------------------------------------------------------------------
-def initial_ram_disk(archive: bytes, first: bytes) -> bytes:
-    """The root archive as a `newc` cpio, with the first program as /init, /dev/console, and /sums: the SHA-256 of each file as computed here."""
+def initial_ram_disk(archive: bytes, first: bytes, only: list[str] | None = None, drivers: list[tuple[str, bytes]] | None = None) -> bytes:
+    """The root archive as a `newc` cpio, with the first program as /init, /dev/console, and /sums: the SHA-256 of each of the archive's files as computed here. A first stage
+    has `only` those files of the archive, and its drivers in /modules, with /modules/order to name them in the order to load."""
     out, number, sums = bytearray(), 0, []
 
     def add(name: str, mode: int, data: bytes = b"", device: tuple[int, int] = (0, 0)) -> None:
@@ -237,10 +267,11 @@ def initial_ram_disk(archive: bytes, first: bytes) -> bytes:
         out.extend(data)
         out.extend(bytes(-len(out) % 4))
 
+    around = None if only is None else {"/".join(file.split("/")[:n]) for file in only for n in range(1, 1 + file.count("/"))}
     with tarfile.open(fileobj=io.BytesIO(archive)) as tree:
         for m in tree:
             name = m.name.removeprefix("./").strip("/")
-            if not name or name == "." or name in ("init", "sums"):
+            if not name or name == "." or name in ("init", "sums") or (only is not None and name not in around and name not in only):
                 continue
             require(".." not in name.split("/"), f"the root archive names {name}")
             if m.isdir():
@@ -252,6 +283,14 @@ def initial_ram_disk(archive: bytes, first: bytes) -> bytes:
                 add(name, 0o100000 | m.mode, data)
                 sums.append(f"{sha(data)}  /{name}\n")
     add("sums", 0o100644, "".join(sums).encode())
+    if only is not None:
+        require(len(sums) == len(only), f"the root archive has {len(sums)} of the first stage's {len(only)} files")
+        add("dev", 0o040755)  # the kernel makes no folder that the archive does not name
+    if drivers:
+        add("modules", 0o040755)
+        for name, data in drivers:
+            add(f"modules/{name}.ko", 0o100644, data)
+        add("modules/order", 0o100644, "".join(f"{name}\n" for name, _ in drivers).encode())
     add("init", 0o100755, first)
     add("dev/console", 0o020600, b"", (5, 1))
     add("TRAILER!!!", 0)
@@ -324,14 +363,28 @@ def device_tree(system: dict, root_bytes: int) -> bytes:
 
 def build(system: dict, root: Path = ROOT) -> str:
     archive = content(system, "root", root)
-    disk = initial_ram_disk(archive, system["first"].read_bytes())
+    early = system["early"]
+    disk = initial_ram_disk(archive, system["first"].read_bytes(), *((early["file"], D.drivers(whole(system, "kernel", root), early["driver"])) if early["driver"] else ()))
     image, parts = pack(content(system, "firmware", root), device_tree(system, len(disk)), content(system, "kernel", root), disk, system["place"],
                         board(system["board"], root)["ram"])
     folder = root / BUILD / system["id"]
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "system.elf").write_bytes(image)
     require(sha(image) == system["image"], f"the image built here has SHA-256 {sha(image)}; the document names {system['image']}")
-    return f"{(folder / 'system.elf').relative_to(root)}: {len(image)} bytes in {len(parts)} parts, the bytes the document names"
+    said = f"{(folder / 'system.elf').relative_to(root)}: {len(image)} bytes in {len(parts)} parts, the bytes the document names"
+    if system["disk"]:
+        made = folder / "disk.img"
+        files = D.image(system["disk"], archive, {path: (mode, file.read_bytes()) for path, (mode, file) in system["disk"]["add"].items()}, disk_tools(system, root), made)
+        for number, part in enumerate(system["runs"], 1):
+            require(any(f"{files} of {files}" in line for line in part["lines"]), f"the disk holds {files} files, and run {number} does not have to find each with its bytes")
+        found = sha(made.read_bytes())
+        require(found == system["disk"]["image"], f"the disk built here has SHA-256 {found}; the document names {system['disk']['image']}")
+        said += f"\n{made.relative_to(root)}: {system['disk']['mebibytes']} MiB, the bytes the document names"
+    return said
+
+
+def disk_tools(system: dict, root: Path = ROOT) -> dict[str, Path]:
+    return D.tools(whole(system, "disk-tools", root), root / STORE)
 
 
 # --- the run ----------------------------------------------------------------------------------------------------------------------------------------
@@ -370,13 +423,33 @@ def run(system: dict, tool: Path, root: Path = ROOT, name: str = "") -> tuple[li
     folder.mkdir(parents=True, exist_ok=True)
     require(image.is_file() and sha(image.read_bytes()) == system["image"], f"no image of this document here; `python3 scripts/linux_system.py --build {system['id']}` makes it")
     require(tool.is_file(), f"{tool} is absent; `cargo build --release -p semulith-cli` builds it")
-    with open(folder / "console.txt", "wb") as console, open(folder / "stderr.txt", "wb") as errors:
-        typed = ["--serial-script", str(system["session"])] if system["session"] else []
-        done = subprocess.run([str(tool), "board", "run", str(image), "--board", system["board"], "--steps", str(system["bound"]), "--restarts", str(system["restarts"]), *typed],
-                              stdout=console, stderr=errors, stdin=subprocess.DEVNULL, check=False)
-    said = (folder / "console.txt").read_bytes()
-    report = (folder / "stderr.txt").read_text(errors="replace").strip()
-    return judge(system, said.decode(errors="replace"), done.returncode, report), f"console {len(said)} bytes, SHA-256 {sha(said)}; {'; '.join(report.splitlines()) or 'no last word'}"
+    disk, used, faults, words = system["disk"], folder / "disk-used.img", [], []
+    if disk:
+        made = image.with_name("disk.img")
+        require(made.is_file() and sha(made.read_bytes()) == disk["image"], f"no disk of this document here; `python3 scripts/linux_system.py --build {system['id']}` makes it")
+        shutil.copyfile(made, used)
+    for number, part in enumerate(system["runs"], 1):
+        console_at, report_at = kept(folder, number)
+        with open(console_at, "wb") as console, open(report_at, "wb") as errors:
+            typed = ["--serial-script", str(system["session"])] if system["session"] else []
+            stored_on = ["--disk-read-only" if part["read_only"] else "--disk", str(used)] if disk else []
+            done = subprocess.run([str(tool), "board", "run", str(image), "--board", system["board"], "--steps", str(part["bound"]), "--restarts", str(part["restarts"]), *typed, *stored_on],
+                                  stdout=console, stderr=errors, stdin=subprocess.DEVNULL, check=False)
+        said = console_at.read_bytes()
+        report = report_at.read_text(errors="replace").strip()
+        time = f"time {number}: " if len(system["runs"]) > 1 else ""
+        faults += [time + fault for fault in judge(system | part, said.decode(errors="replace"), done.returncode, report)]
+        words.append(f"{time}console {len(said)} bytes, SHA-256 {sha(said)}; {'; '.join(report.splitlines()) or 'no last word'}")
+    if disk:
+        faults += D.inspect(disk, used, disk_tools(system, root))
+        words.append(f"the disk that it left: SHA-256 {sha(used.read_bytes())}")
+    return faults, "\n  ".join(words)
+
+
+def kept(folder: Path, number: int) -> tuple[Path, Path]:
+    """Where the console and the command's last words of the run `number` are."""
+    end = f"-{number}" if number > 1 else ""
+    return folder / f"console{end}.txt", folder / f"stderr{end}.txt"
 
 
 # --- the recorded run -------------------------------------------------------------------------------------------------------------------------------
@@ -395,7 +468,7 @@ def inputs(system: dict, root: Path = ROOT) -> dict[str, str]:
     """What a run depends on, by SHA-256. The image holds the downloads and the device tree's binary; the document names them."""
     files = {"document": system["folder"] / "system.sexp", "first-program": system["first"], "device-tree": system["device_tree"], "session": system["session"],
              "board": root / "profiles" / system["board"] / "board.sexp"}
-    return {name: sha(path.read_bytes()) for name, path in files.items() if path} | {"image": system["image"]}
+    return {name: sha(path.read_bytes()) for name, path in files.items() if path} | {"image": system["image"]} | ({"disk": system["disk"]["image"]} if system["disk"] else {})
 
 
 def machine(root: Path = ROOT) -> str:
@@ -434,12 +507,12 @@ def judged(contract: str, script: str, system: dict, root: Path) -> dict:
     return dict(contract=contract, sha256=sha((root / contract).read_bytes()), statements=int(count[2]), hold=int(count[1]))
 
 
-def written(system: str, date: str, commit: str, host: str, compiler: str, of: dict[str, str], runs: int, result: dict, told: list[dict]) -> str:
+def written(system: str, date: str, commit: str, host: str, compiler: str, of: dict[str, str], runs: int, results: list[dict], told: list[dict]) -> str:
     fields = lambda d: " ".join(f'({k} "{v}")' if isinstance(v, str) else f"({k} {v})" for k, v in d.items())  # noqa: E731
     return (";; run.sexp — WRITTEN by `python3 scripts/linux_system.py --record " + system + "`; do not edit (schema/run.sexp). The same command makes it again.\n\n"
             f'(run (system "{system}") (date "{date}") (commit "{commit}")\n  (host "{host}") (compiler "{compiler}")\n'
             + "".join(f'  (input (name {name}) (sha256 "{value}"))\n' for name, value in of.items())
-            + "".join(f"  (judged {fields(d)})\n" for d in told) + f"  (outcome (runs {runs}) {fields(result)}))\n")
+            + "".join(f"  (judged {fields(d)})\n" for d in told) + "\n".join(f"  (outcome (runs {runs}) {fields(result)})" for result in results) + ")\n")
 
 
 def record(name: str, runs: int = 2, root: Path = ROOT) -> list[str]:
@@ -457,10 +530,12 @@ def record(name: str, runs: int = 2, root: Path = ROOT) -> list[str]:
         return faults
     folders = [root / BUILD / name / f"run-{k + 1}" for k in range(runs)]
     told = [judged(contract, script, system, root) for contract, script in JUDGES.items()]
-    result = agreed([outcome((f / "console.txt").read_bytes(), (f / "stderr.txt").read_text(errors="replace")) for f in folders])
+    results = [agreed([outcome(console.read_bytes(), report.read_text(errors="replace")) for console, report in (kept(f, number) for f in folders)]) for number in range(1, 1 + len(system["runs"]))]
+    if system["disk"]:
+        results[-1] |= agreed([dict(disk_sha256=sha((f / "disk-used.img").read_bytes())) for f in folders])
     compiler = subprocess.run(["rustc", "--version"], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
     (system["folder"] / "run.sexp").write_text(written(name, datetime.date.today().isoformat(), commit, f"{platform.machine()} {platform.system()}", compiler,
-                                                       inputs(system, root) | {"machine": machine(root)}, runs, result, told))
+                                                       inputs(system, root) | {"machine": machine(root)}, runs, results, told))
     return []
 
 
@@ -486,23 +561,25 @@ def recorded(system: dict, root: Path = ROOT) -> list[str]:
             faults.append(f"it was judged by another {d['contract']} than the one here")
         if d["hold"] != d["statements"]:
             faults.append(f"{d['hold']} of {d['statements']} statements of {d['contract']} hold")
-    result = told["outcome"]
-    if result["runs"] < 2:
-        faults.append("one run cannot show that a system starts the same way again")
-    if result["starts"] != 1 + system["restarts"]:
-        faults.append(f"the machine started {result['starts']} times, and the document asks for {1 + system['restarts']}")
-    if result["shared"] < system["shared"]:
-        faults.append(f"another program went on {result['shared']} times, and the document says at least {system['shared']}")
+    if len(told["outcomes"]) != len(system["runs"]):
+        faults.append(f"the machine was switched on {len(told['outcomes'])} times, and the document says {len(system['runs'])}")
+    for result, part in zip(told["outcomes"], system["runs"]):
+        if result["runs"] < 2:
+            faults.append("one run cannot show that a system starts the same way again")
+        if result["starts"] != 1 + part["restarts"]:
+            faults.append(f"the machine started {result['starts']} times, and the document asks for {1 + part['restarts']}")
+        if result["shared"] < part["shared"]:
+            faults.append(f"another program went on {result['shared']} times, and the document says at least {part['shared']}")
     return faults
 
 
 def last_run(system: dict) -> dict:
     tree = next(f for f in S.read_file(system["folder"] / "run.sexp") if isinstance(f, list) and str(f[0]) == "run")
-    result = forms(tree, "outcome")[0]
+    outcomes = [{k: int(one(form, k)) for k in ("runs", "console_bytes", "steps", "starts", "taken", "shared")} | {"console_sha256": str(one(form, "console_sha256"))} for form in forms(tree, "outcome")]
     return dict(system=str(one(tree, "system")), date=str(one(tree, "date")), commit=str(one(tree, "commit")), host=str(one(tree, "host")), compiler=str(one(tree, "compiler")),
                 inputs={str(one(f, "name")): str(one(f, "sha256")) for f in forms(tree, "input")},
                 judged=[dict(contract=str(one(f, "contract")), sha256=str(one(f, "sha256")), statements=int(one(f, "statements")), hold=int(one(f, "hold"))) for f in forms(tree, "judged")],
-                outcome={k: int(one(result, k)) for k in ("runs", "console_bytes", "steps", "starts", "taken", "shared")} | {"console_sha256": str(one(result, "console_sha256"))})
+                outcome=outcomes[0], outcomes=outcomes)
 
 
 # --- the controls -----------------------------------------------------------------------------------------------------------------------------------
@@ -622,10 +699,38 @@ def self_test() -> int:
         arm("RED two findings of one name", "two findings are named BF-A", lambda: documents(findings_sexp=("BF-B", "BF-A")))
         arm("RED an owner that is the boot itself", "owner", lambda: documents(findings_sexp=("(owner device)", "(owner boot)")))
 
+        def with_disk(old: str = "", new: str = "", kind: str = "virtio-blk", twice: bool = True) -> None:
+            home, rule = base / "disk", dict(left=[dict(path="/k/a", line="x", times=2, run=1)])
+            disk = ('(first_stage (file "bin/sh") (driver "fs/a/a")) (disk (mebibytes 8) (uuid "00000000-0000-0000-0000-000000000001") (time 1) (add (file "init") (path "/check") (mode program))'
+                    f' (left (path "/k/a") (line "x") (times 2) (run 1)) (gone "/k/b") (image_sha256 "{"3" * 64}"))')
+            second = f'(expect (line "hello") (line "{D.left_sum(rule)}") (never "panic") (exit_status 0) (step_bound 9))'
+            for name, text in CONTROL.items():
+                if name.endswith("system.sexp"):
+                    text = text.replace("(device_tree ", f"{_download('disk-tools')} {disk} (device_tree ", 1).rstrip()[:-1] + (second if twice else "") + ")\n"
+                    require(old in text, f"the control's document has no {old!r}")
+                    text = text.replace(old, new, 1) if old else text
+                if name.endswith("board.sexp"):
+                    text = text.replace("(board ", f"(board (device (kind {kind})) ", 1)
+                (home / name).parent.mkdir(parents=True, exist_ok=True)
+                (home / name).write_text(text)
+            faults = check(home)
+            require(not faults, "; ".join(faults))
+        found = D.left_sum(dict(left=[dict(path="/k/a", line="x", times=2, run=1)]))
+        arm("GREEN a system with a disk that is switched on twice", None, with_disk)
+        arm("RED a disk on a board that has none", "it has a disk, and its board b0 has none", lambda: with_disk(kind="tl16c550c"))
+        arm("RED a second run that need not find the files", f"run 2 does not have to find the files left before it; the document's rule gives them the sum {found}", lambda: with_disk(found, "x"))
+        arm("RED a file of another rule than the run finds", "run 2 does not have to find", lambda: with_disk("(times 2)", "(times 3)"))
+        arm("RED a disk that one run alone sees", "nothing shows that its disk keeps a file", lambda: with_disk(twice=False))
+        arm("RED a disk with no tools to make it", "with a disk its tools", lambda: with_disk(_download("disk-tools"), ""))
+        arm("RED a disk with no drivers", "a disk needs a first stage", lambda: with_disk('(first_stage (file "bin/sh") (driver "fs/a/a"))', ""))
+        arm("RED an authored file that is not there", "gone is missing", lambda: with_disk('(add (file "init")', '(add (file "gone")'))
+        arm("RED a system without a disk that is switched on twice", "nothing that a second run could find",
+            lambda: documents(system_sexp=("(expect ", '(expect (line "hello") (never "panic") (exit_status 0) (step_bound 9)) (expect ')))
+
         # A recorded run of the control system, written by the code that writes a real one.
         good_run = dict(console_bytes=9, console_sha256="3" * 64, steps=7, starts=1, taken=5, shared=4)
 
-        def record_of(runs: int = 2, old: str = "", new: str = "", moved: str = "", **result) -> None:
+        def record_of(runs: int = 2, old: str = "", new: str = "", moved: str = "", times: int = 1, **result) -> None:
             home = base / "recorded"
             for name, text in CONTROL.items():
                 (home / name).parent.mkdir(parents=True, exist_ok=True)
@@ -634,7 +739,7 @@ def self_test() -> int:
             for contract in JUDGES:
                 (home / contract).write_text("(entry)\n")
             told = [dict(contract=contract, sha256=sha(b"(entry)\n"), statements=6, hold=6) for contract in JUDGES]
-            text = written("s0", "2026-12-24", "a" * 40, "arm64 X", "rustc 1", inputs(of, home) | {"machine": "4" * 64}, runs, good_run | result, told)
+            text = written("s0", "2026-12-24", "a" * 40, "arm64 X", "rustc 1", inputs(of, home) | {"machine": "4" * 64}, runs, [good_run | result] * times, told)
             require(old in text, f"the control's record has no {old!r}")
             (home / "systems" / "s0" / "run.sexp").write_text(text.replace(old, new, 1) if old else text)
             if moved:
@@ -651,6 +756,7 @@ def self_test() -> int:
         arm("RED a record of a requirement that failed", "5 of 6 statements of systems/linux-riscv-entry-v0.sexp hold", lambda: record_of(old="(hold 6)", new="(hold 5)"))
         arm("RED a record that no contract judged", "it was judged by 1 contracts", lambda: record_of(old=f'  (judged (contract "systems/sbi-services-v0.sexp") (sha256 "{sha(b"(entry)" + bytes([10]))}") (statements 6) (hold 6))\n', new=""))
         arm("RED a record of one run", "one run cannot show", lambda: record_of(runs=1))
+        arm("RED a record of a machine that was switched on once more", "switched on 2 times, and the document says 1", lambda: record_of(times=2))
         arm("RED a record of a machine that started once more", "started 2 times, and the document asks for 1", lambda: record_of(starts=2))
 
     ends = "board run: the program asks for a reset after 3 steps: restart 1\nboard run: passed, as the program says, after 7 steps; pc = 0x0, x10 = 0x0\n"

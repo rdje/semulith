@@ -1,0 +1,2 @@
+# What the distribution's first program does on this disk: one program, which ends by switching the machine off.
+::sysinit:/bin/sh /check

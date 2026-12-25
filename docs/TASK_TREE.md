@@ -54,7 +54,7 @@ on the same commit. One commit per completed leaf.
 | [`P5-BOARD`](tasks/P5-BOARD.md) | `active` | `.15` active: archogen's machine; a to j done 2026-12-24: it runs programs, probes pass, it has a book; archogen's spike next. .18 done 2026-12-24: the board is accepted, gate `BOARD` reads `passed`. .19 done: an independent reading's findings repaired. .16 done: any program runs on the board. .5 done: its firmware probes pass. .13 done 2026-12-23: it composes the accepted `rv64gc-lab-v0` version 2 (20/22 leaves done; the platform capability manifest landed, drift-gated by PLATFORM-GEN) | repo-local |
 | [`AG-OS`](tasks/AG-OS.md) | `active` | `.1` — active: inspect the real eADL interfaces, readable since 2026-12-23 (gate `ARCHOGEN-OS`) | repo-local |
 | [`P6-LINUX`](tasks/P6-LINUX.md) | `active` | `.1` a done: a Linux shell, a reboot | repo-local |
-| [`P7-COMPUTER`](tasks/P7-COMPUTER.md) | `active` | `.2` — a disk and its interrupts (gate `SYSTEM`) | repo-local |
+| [`P7-COMPUTER`](tasks/P7-COMPUTER.md) | `active` | `.3` — files and a compiler (gate `SYSTEM`) | repo-local |
 | [`MC-MULTICORE`](tasks/MC-MULTICORE.md) | `proposed` | `.1` — extend the CPU/environment contract | repo-local |
 | [`CAPTURE-REPLAY`](tasks/CAPTURE-REPLAY.md) | `proposed` | `.1` — brief: what stops hosted CI replaying a capture | repo-local |
 | [`LAB-BENCH`](tasks/LAB-BENCH.md) | `active` | `.3` — proposed: a device on the runtime view (2 of 4 leaves done; the engine seen at runtime, live, lands) | repo-local |

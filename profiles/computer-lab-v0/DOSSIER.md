@@ -8,7 +8,8 @@ processor, and the disk reads and writes memory by itself. Opened by `P7-COMPUTE
 RISC-V `virt` machine, so a driver written for that machine finds the parts it knows.
 
 > **Claim scope.** EXPERIMENTAL. The board is defined, judged against the processor's contract, and runs programs from Rust
-> (`crates/semulith-board/src/computer.rs`) and from the command line, and its firmware probes pass. No run of an operating system on it is recorded.
+> (`crates/semulith-board/src/computer.rs`) and from the command line, and its firmware probes pass. Linux starts from its disk
+> ([`systems/alpine-on-computer/`](../../systems/alpine-on-computer/system.sexp)); no such run is on record yet.
 > No decision releases it.
 
 ## The canonical definition

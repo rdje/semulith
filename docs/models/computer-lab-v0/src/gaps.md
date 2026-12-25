@@ -13,7 +13,8 @@
 
 ## Not yet there
 
-- **A recorded run of an operating system.** Linux has a driver for each of the devices. No run of it on this board is recorded, so nothing here says that it works.
+- **A recorded run of an operating system.** Linux starts from this board's disk and passes three workloads (`systems/alpine-on-computer/`). That was seen while the system was made. A run on record, from a
+  landed commit and with every hash, is still to come.
 - **A gate's report and a release decision.** The first two boards have a report that measures what is open. This one has none yet.
 - **A disk that fails.** The device can report an error, and nothing on the board makes it do so for a chosen sector.
 - **A trace or a snapshot of a run.** The runner has both for the processor alone.

@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P7-0008 (leaf P7-COMPUTER.2 slice g) — Linux starts from a disk and keeps its files
+
+On the third board Linux now starts from a disk instead of from memory. We switch the machine on three times with the same disk: it writes files, finds them again after the power was off, fills the disk, and copes with a disk that can only be read. The host then checks the disk without our model, and finds the file system sound and every byte as computed beforehand.
+
 ## SEMULITH-P7-0007 (leaf P7-COMPUTER.2 slice f) — The third board has its handbook
 
 The computer with a disk has a book now: what it was built from, what those documents leave open, how a program uses the disk and the interrupts, and what was tested. It is also registered as a unit, so the checks that hold the other models to their sources hold this board too.
@@ -210,10 +214,4 @@ The serial port's contract makes 19 promises, and each asks for two checks. All 
 One of the commit gate's checks refused twice this morning, although the text it looked for stood in its own output. The cause is a shell habit: `printf … | grep -q`. When `grep` finds the
 text it leaves, and if the computer is busy the writer is still writing and gets killed, which counts as a failure. Paused on purpose, the pipe missed the text 50 times out of 50.
 All 28 places that asked this way now read the text without a pipe, and a test refuses new ones.
-
-## SEMULITH-RM-0061 (leaf ROADMAP-V3.4) — the README says where the project is going, and what exists
-
-The README named CPUs and DSPs only, and did not say that a board exists. It now opens with the whole aim: CPUs, DSPs, MCUs, GPUs, NPUs, and the boards built from
-them. A table under it says what each kind has today; for MCUs, GPUs and NPUs that is nothing yet. The roadmap, the book's introduction and the About text
-on GitHub say the same.
 

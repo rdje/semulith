@@ -11,7 +11,8 @@
 //! named as DRIFT, an overlapping region, an undeclared device, a clock declared in part, an interrupt source that is not there and a composed catalogue its schema refuses (`GEN-UNTRACK.6`)
 //! refused at generation, "no board" told apart from a board whose definition was deleted, and the own controls of the
 //! tools a board composes through (`merge_records.py`, `discharge_assumptions.py`, `compose_units.py`), of its probes' generator
-//! and of `linux_system.py`, which holds a software system's device tree to the board it names, `linux_entry.py`, which judges how
+//! and of `linux_system.py`, which holds a software system's device tree to the board it names, `linux_disk.py`, which makes such a
+//! system's disk and judges what a run left on it, `linux_entry.py`, which judges how
 //! such a system enters its kernel, `linux_firmware.py`, which judges the firmware below it, and `workload_suite.py`, which holds
 //! a release's workloads to its task tree. HONEST LIMIT, the script's: it says nothing about whether the definition is TRUE. Each self-test arm is one `tally.arm(` call, the idiom the
 //! `DERIVED-COUNTS` arm total counts.
@@ -610,6 +611,14 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         0,
         &out,
         "LINUX-SYSTEM --self-test: ",
+    );
+    let (rc, out) = own_tests(repo, "scripts/linux_disk.py");
+    tally.arm(
+        "GREEN linux_disk.py's own controls",
+        rc,
+        0,
+        &out,
+        "LINUX-DISK --self-test: ",
     );
     let (rc, out) = own_tests(repo, "scripts/linux_entry.py");
     tally.arm(
