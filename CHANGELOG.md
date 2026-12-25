@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-XTASK-0119 (leaf XTASK.26) — A check no longer counts what a busy host adds
+
+One control of the commit gate plants a fault in the program that collects reference runs, and expects one test to fail. On a busy host the same fault made other tests fail as well, so a good commit was refused. That fault is now judged by its own test alone, which imitates the host.
+
 ## SEMULITH-P6-0003 (leaf P6-LINUX.6) — Linux reboots on the modelled board
 
 A program that asks its board for a reset can now get one: the board and the processor start cold, and the program is loaded again. In the recorded session Linux reboots from its shell, boots a second time, passes the same checks and powers off.
@@ -196,8 +200,4 @@ The LAN9118's records explained its frozen clocks by one processor's contract. T
 ## SEMULITH-AG-0001 (leaf AG-OS.1) — archogen's interfaces are readable, and its first machine is on record
 
 `AG-OS.1` said that no eADL grammar or typed API had been supplied. Since 2026-12-23 archogen's language, checked-plan format, a real plan and its first machine can be read, at a commit it named. The leaf records them, the fence around its sealed evaluation set, and what a run must hold; `P5-BOARD.15` is opened for the board that machine needs. The platform export says that no adapter reads it yet, where it said that archogen had no interface.
-
-## SEMULITH-P5-0022 (leaf P5-BOARD.13 slice a) — the composition verdict judges the board
-
-The check that a board fits its processor could pass with no board: the processor's own guarantees answered its assumptions, and the board named its answer for three of eight. Now each environment assumption must be claimed by exactly one part of the board, and a missing or doubled claim is refused by name. The netboard claims all eight. `gen_board.py` also refuses a region past 2^64, and the board's dossier points to the processor's digest instead of copying a stale one. A claim is a named decision, not a proof.
 

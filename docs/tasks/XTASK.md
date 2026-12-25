@@ -592,6 +592,11 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   construction, since each of its attempts makes new groups; it repeats the attempt itself (XTASK.13 q). The xtask test
   `settled_killpg` holds the three promises. When `P4-SYSTEM.24`'s window repairs the collector, both files go (they went on `2026-12-24`, `SEMULITH-P4-0453`).
   Not explained: why macOS answers EPERM there. Listing every process in four loops beside 1,392 trials did not provoke it.
+  Second finding (`2026-12-25`, `SEMULITH-XTASK-0119`; evidence target/xtask/xt0119; maintenance, as the first): the commit of `SEMULITH-P6-0004` was refused at a load above 40. A control
+  plants a fault in the collector, one that does not wait for the host to settle, and expects one of 26 tests to fail. The other tests start real children, and on a busy host the
+  same fault loses some of those too: 2 and 3 failed. The fault was caught; the count was the host's.
+  Result: the probe judges this fault by its own test, which imitates the host. `busy.py` answers the first signal to each finished group with EPERM: before, the fault
+  lost 14 of 26 tests there and 1 on a calm host; now it loses 1 of 1 on both. The unchanged collector passes all 26 on both.
 
 - ID: `XTASK.27` — **the gate's checks run side by side again**
   Status: `done` (`2026-12-24`, `SEMULITH-XTASK-0113`; evidence target/xtask/xt0113; the XTASK turn due after `P5-0035`, taken early
@@ -751,6 +756,14 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   passed; 0 failed`; no manifest pins a changed file (`grep -l` over `evidence/*/dependencies.sexp` prints 0 for each).
 - [x] **LOCKSTEP** — `decision_capture-guard-measured-at-load.md` (GU-0067's claim corrected), `docs/toolbox/execution.md`,
   `P4-SYSTEM.24`'s window, `docs/TASK_TREE.md`, MEMORY, CHANGELOG.
+
+The second finding (`2026-12-25`):
+
+- [x] **ROOT CAUSE** — the kept `target/profile-consistency-selftest.log` of the refused commit, `grep -n group-settles`: `RED fresh process collector group-settles normal expected rc=1 reason=MATCHED-GPR-COLLECTOR: 26 tests / 1
+  failures`, got `26 tests / 3 failures / 0 errors`, the two others over `process/output I/O: Operation not permitted`.
+- [x] **ADDRESSED** — `try.sh` before: `MATCHED-GPR-COLLECTOR: 26 tests / 14 failures / 0 errors` on the imitated busy host; after: `MATCHED-GPR-COLLECTOR: 1 tests / 1 failures / 0 errors` on both hosts, in both modes.
+- [x] **NO REGRESSION** — the eight other trials print the same before and after: `MATCHED-GPR-COLLECTOR: 26 tests / 0 failures / 0 errors` for the unchanged collector, `26 tests / 1 failures / 0 errors` for the fault
+  beside it; no capture pins the probe (`grep -l` over `evidence/*/dependencies.sexp` prints 0).
 
 ## Acceptance Checklist (leaf XTASK.24)
 

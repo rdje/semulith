@@ -598,6 +598,11 @@ MUTATIONS = {
 }
 
 
+# A fault that one test alone judges. A collector that does not wait for the host to settle loses the tests with real children too,
+# and how many depends on how busy the host is; this test imitates the host (XTASK.26).
+ALONE = {"group-settles": "test_a_group_that_is_gone_is_asked_for_until_the_host_settles"}
+
+
 def _real_sail_smoke():
     """Real binary/guest through a prospective envelope, without canonical publication."""
     from pathlib import Path
@@ -855,9 +860,11 @@ def main():
             C.A = module
         else:
             C = module
-    result = unittest.TextTestRunner(verbosity=1).run(
-        unittest.defaultTestLoader.loadTestsFromTestCase(CollectorTests)
-    )
+    if args.mutation in ALONE:
+        tests = unittest.TestSuite([CollectorTests(ALONE[args.mutation])])
+    else:
+        tests = unittest.defaultTestLoader.loadTestsFromTestCase(CollectorTests)
+    result = unittest.TextTestRunner(verbosity=1).run(tests)
     print(
         f"MATCHED-GPR-COLLECTOR: {result.testsRun} tests / {len(result.failures)} failures / {len(result.errors)} errors; synthetic child processes, no Sail capture credit"
     )

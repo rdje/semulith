@@ -8271,7 +8271,9 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         ] {
             let mut mutated = argv.clone();
             mutated.extend(["--mutation".to_owned(), mutation.to_owned()]);
-            tally.score(&format!("RED fresh process collector {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("MATCHED-GPR-COLLECTOR: 26 tests / {losses} failures / 0 errors; synthetic child processes, no Sail capture credit"));
+            // The probe judges this one by its own test, which imitates the host: with real children the losses follow the load.
+            let tests = if mutation == "group-settles" { 1 } else { 26 };
+            tally.score(&format!("RED fresh process collector {mutation} {mode}"), prober.probe(repo, mutated), 1, &format!("MATCHED-GPR-COLLECTOR: {tests} tests / {losses} failures / 0 errors; synthetic child processes, no Sail capture credit"));
         }
     }
     for (mode, optimized) in [("normal", false), ("optimized", true)] {
