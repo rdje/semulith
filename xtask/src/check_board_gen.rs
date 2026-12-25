@@ -11,8 +11,8 @@
 //! named as DRIFT, an overlapping region, an undeclared device, a clock declared in part and a composed catalogue its schema refuses (`GEN-UNTRACK.6`)
 //! refused at generation, "no board" told apart from a board whose definition was deleted, and the own controls of the
 //! tools a board composes through (`merge_records.py`, `discharge_assumptions.py`, `compose_units.py`), of its probes' generator
-//! and of `linux_system.py`, which holds a software system's device tree to the board it names, and `linux_entry.py`, which judges
-//! how such a system enters its kernel. HONEST LIMIT, the script's: it
+//! and of `linux_system.py`, which holds a software system's device tree to the board it names, `linux_entry.py`, which judges how
+//! such a system enters its kernel, and `linux_firmware.py`, which judges the firmware below it. HONEST LIMIT, the script's: it
 //! says nothing about whether the definition is TRUE. Each self-test arm is one `tally.arm(` call, the idiom the
 //! `DERIVED-COUNTS` arm total counts.
 
@@ -505,6 +505,14 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         &out,
         "LINUX-ENTRY --self-test: ",
     );
+    let (rc, out) = own_tests(repo, "scripts/linux_firmware.py");
+    tally.arm(
+        "GREEN linux_firmware.py's own controls",
+        rc,
+        0,
+        &out,
+        "LINUX-FIRMWARE --self-test: ",
+    );
     let (rc, out) = own_tests(repo, "scripts/compose_units.py");
     tally.arm(
         "GREEN compose_units.py's own controls",
@@ -611,8 +619,8 @@ fn judge(repo: &Path, root: &Path) -> (i32, String) {
 }
 
 /// The software systems of `systems/`, each against the board it names (`P6-LINUX.1`): a device tree is a second map of a
-/// board, so it is judged beside the first. With them the contract for a kernel's entry (`P6-LINUX.3`). Offline: this reads
-/// the documents and no download.
+/// board, so it is judged beside the first. With them the contracts for a kernel's entry (`P6-LINUX.3`) and for the
+/// firmware (`P6-LINUX.2`). Offline: this reads the documents and no download.
 fn systems(repo: &Path) -> (i32, String) {
     let check = |script| {
         combined(
@@ -621,13 +629,15 @@ fn systems(repo: &Path) -> (i32, String) {
                 .current_dir(repo),
         )
     };
-    let (system, entry) = (
-        check("scripts/linux_system.py"),
-        check("scripts/linux_entry.py"),
-    );
+    let said = [
+        "scripts/linux_system.py",
+        "scripts/linux_entry.py",
+        "scripts/linux_firmware.py",
+    ]
+    .map(check);
     // The first that is not 0, whatever its sign: -1 is a check that could not run.
-    let rc = if system.0 == 0 { entry.0 } else { system.0 };
-    (rc, format!("{}\n{}", system.1, entry.1))
+    let rc = said.iter().map(|one| one.0).find(|&rc| rc != 0);
+    (rc.unwrap_or(0), said.map(|one| one.1).join("\n"))
 }
 
 /// `cargo xtask check-board-gen [--self-test]`: the shell driver's verdict lines and exit statuses.
@@ -652,7 +662,7 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
     println!("{out}");
     let (rc, out) = systems(root);
     if rc != 0 {
-        eprintln!("{}\nBOARD-GEN: FAIL — a software system's documents do not describe the board it names, or the entry contract is broken.", captured(&out));
+        eprintln!("{}\nBOARD-GEN: FAIL — a software system's documents do not describe the board it names, or the contract for the entry or the firmware is broken.", captured(&out));
         return ExitCode::from(1);
     }
     println!("{}", captured(&out));

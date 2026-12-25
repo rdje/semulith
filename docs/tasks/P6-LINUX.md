@@ -43,10 +43,15 @@ kernel banner alone is insufficient.**
   Left: slice b, a run by the landed commit from an empty download store, recorded.
 
 - ID: `P6-LINUX.2` — **the firmware/SBI contract**
-  Status: `pending`
-  Firmware chosen: OpenSBI 1.7 as released ([`decision_linux-firmware-is-opensbi.md`](../decisions/decision_linux-firmware-is-opensbi.md)). Left: hold what it offers against `REQ-D-SBI`'s services.
+  Status: `done` (`2026-12-24`)
+  Firmware chosen: OpenSBI 1.7 as released ([`decision_linux-firmware-is-opensbi.md`](../decisions/decision_linux-firmware-is-opensbi.md)). 
   Goal: run compatible M-mode firmware providing the selected SBI services before entering the S-mode kernel. Successor of `profiles/rv64gc-lab-v0`'s `REQ-D-SBI`.
   Acceptance: a host-modelled SBI is a **different contract** and is never silently substituted (`ROADMAP.md` §P6). Which route is in use is stated in the report.
+  Done (`2026-12-24`, `SEMULITH-P6-0006`; evidence target/p6-linux/2). The route is real firmware in machine mode; the host answers no call. `systems/sbi-services-v0.sexp`
+  (`schema/services.sexp`) has 22 calls for the services of `REQ-D-SBI`, timer, console, system reset and hart state, with the base extension and the interrupt a hart sends itself.
+  `scripts/linux_firmware.py` makes a supervisor program from it, runs it where the kernel would be, and judges what it wrote down.
+  Result: 22 of 22 as the specification says, after 6,613,755 steps; every register but `a0` and `a1` is kept in every call; OpenSBI names version 3.0. The timer was pending 5 ticks after
+  its time, and a suspended hart slept 19801 ticks until its alarm. Outside, and named so: a stopped hart, remote fences, and extensions after 2.0.
 
 - ID: `P6-LINUX.3` — **entry state and placement**
   Status: `done` (`2026-12-24`)
@@ -105,7 +110,7 @@ kernel banner alone is insufficient.**
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `P6-LINUX.1` | `active` | slice b: a run by the landed commit, from an empty download store |
-| 2 | `P6-LINUX.2` | `pending` | the firmware's services, held against `REQ-D-SBI` |
+| 2 | `P6-LINUX.5` | `pending` | a program and preemption, judged by the machine and not by the console |
 
 ## Trial before the tree opened (`2026-12-24`)
 
@@ -190,6 +195,16 @@ Run while `P4-SYSTEM.26` keeps version 3 of the processor open, to find what Lin
 - [x] **NO REGRESSION** — `cargo test -p semulith-cli --test board`: 32 passed, 0 failed; `BOARD-GEN --self-test: 25 pass / 0 fail`.
 - [x] **LOCKSTEP** — the board's handbook, the toolbox, the doctrine's page, the P6 chapter, live documents.
 
+`P6-LINUX.2` (`2026-12-24`, `SEMULITH-P6-0006`):
+
+- [x] **ROOT CAUSE (the issue)** — that the firmware offers the services was known from its own banner and from a kernel that booted. A kernel works around what it does not find, and no file named
+  a call and its answer (`ls systems | grep -c sbi` printed 0).
+- [x] **FIX** — the contract and its schema, `scripts/linux_firmware.py`; BOARD-GEN runs its controls and `--check` at every commit.
+- [x] **ADDRESSED (verified)** — `LINUX-FIRMWARE alpine-on-virtboard: 22 of 22 calls answered as the specification says`, twice with the same output; `LINUX-FIRMWARE --self-test: 34 pass / 0
+  fail`, 23 of them answers wrong in one way.
+- [x] **NO REGRESSION** — `BOARD-GEN --self-test: 26 pass / 0 fail`; no model file changes in this slice.
+- [x] **LOCKSTEP** — the toolbox, the doctrine's page, the P6 chapter, live documents.
+
 The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 
 - [x] **ROOT CAUSE (WHY + WHERE)** — `REQ-D-SBI` sat in the CPU's catalogue though no firmware runs before this tree, and this tree did not name it: `git show 620afecd:docs/tasks/P6-LINUX.md | grep -c REQ-D-SBI` = 0.
@@ -207,6 +222,7 @@ The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 | `2026-12-24` | `P6-LINUX.6` | one whole run with a reboot, 30 command tests | both boots pass, 9,327,828,480 steps |
 | `2026-12-24` | `P6-LINUX.4` b | a live Linux session and its replay, 31 command tests | the same console and 4,676,934,368 steps |
 | `2026-12-24` | `P6-LINUX.3` | the machine at the kernel's first instruction, 35 controls | 6 of 6 requirements, after 6,512,898 steps |
+| `2026-12-24` | `P6-LINUX.2` | 22 calls to the firmware from supervisor mode, 34 controls | every answer as specified |
 
 ## Commit Log
 
@@ -217,6 +233,7 @@ The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 | `P6-LINUX.6` | `SEMULITH-P6-0003` | the machine restarts |
 | `P6-LINUX.4` b | `SEMULITH-P6-0004` | a person types, and the session can be played again |
 | `P6-LINUX.3` | `SEMULITH-P6-0005` | the state in which Linux is entered |
+| `P6-LINUX.2` | `SEMULITH-P6-0006` | the firmware's services, called and judged |
 
 ## Changelog
 

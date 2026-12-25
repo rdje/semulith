@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P6-0006 (leaf P6-LINUX.2) — The firmware below Linux answers as its specification says
+
+A small program now takes Linux's place on the board and calls the firmware's services one by one: version, timer, console, processor state and shutdown. Each answer is compared with the official specification. All 22 calls are answered as it says.
+
 ## SEMULITH-P6-0005 (leaf P6-LINUX.3) — What Linux expects at its first instruction is written down and checked
 
 The kernel's own documentation says in which state it must be started. Those requirements are now a contract, and a new check stops the board at the kernel's first instruction and judges the processor and the memory there. All six requirements hold. A run can also be stopped at any address, and the machine saved to files.
@@ -200,8 +204,4 @@ The file that tells other tools what the board offers was written for the first 
 ## SEMULITH-P5-0024 (leaf P5-BOARD.13 slice c1) — the composition tools read a versioned contract
 
 A processor with a versioned contract keeps every rule it ever declared, and the board tools read them all. They now take the rules in force, follow a replaced rule to its successor, and read a rule that only the base processor holds from there. Two units may describe the same manual in their own words. The board check no longer asks the processor's rules to answer its own assumptions; the board's claims do. The three composition tools' own tests, which no gate ran, now run in BOARD-GEN. The board itself does not move yet.
-
-## SEMULITH-P5-0023 (leaf P5-BOARD.13 slice b) — the network chip's records name no processor
-
-The LAN9118's records explained its frozen clocks by one processor's contract. They now say what the clocks are, what must never reach the guest, and that the composing board declares the value. The rule is unchanged. The leaf also records what the re-base onto `rv64gc-lab-v0` needs, and a dependency in that processor's contract on a record its catalogue does not hold.
 

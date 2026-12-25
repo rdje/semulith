@@ -11,7 +11,7 @@ summarize the snapshot in every commit-workflow completion message.
 | Discipline spine (`bedrock` 0.6.1) | Done | memory · task-trees · commit workflow · doctrine enforcement · mdBook |
 | Planning package v0.2 ingested | Done | [`SEMULITH-PKG`](docs/tasks/SEMULITH-PKG.md) |
 | Claim-verification standard adopted | Done | `docs/CLAIM_VERIFICATION.md`; §5A tags and §7 constant sweep not mechanized |
-| Project doctrines (45 registered) | Done | `scripts/check_doctrines.project.sh` — 1856 self-test arms, each fired RED before registration |
+| Project doctrines (45 registered) | Done | `scripts/check_doctrines.project.sh` — 1857 self-test arms, each fired RED before registration |
 | Spine defects repaired at source | Done | fixed in `check_task_acceptance.sh`, watched by `SEAM-INTEGRITY` |
 | README policy + routing closure | Done | 85 lines / 4,864 B; 44 destinations |
 | mdBook is the review surface | Done | 51 chapters; the doctrine chapter is gated against the registry; the API reference is rustdoc, built with it |
@@ -44,7 +44,7 @@ summarize the snapshot in every commit-workflow completion message.
 | P4 — Linux CPU profile | CPU-SYSTEM | Mostly Done | [`P4-SYSTEM`](docs/tasks/P4-SYSTEM.md) 24/26 — **version 3's window is open** (`.26`): gate `CPU-SYSTEM` reads `incomplete` until its runs are measured again. **Version 2 was accepted on 2026-12-23 at `ea249325`** (`decision_release-rv64gc-lab-v0-version-2.md`), all ten axes green: all 391 applicable arch-test files, the CSR set at its pinned minimum of 38, contract version 5, and hosted run 51368485544 as its native x86-64 leg. Version 1 (`88a438c7`, qualified by `decision_the-applicable-arch-test-suites.md`) and version 0 (`194437d6`) stay verifiable. |
 | P5 — board model | BOARD | In Progress | [`P5-BOARD`](docs/tasks/P5-BOARD.md) — 18/20; **`netboard-lab-v0` was accepted on 2026-12-24** (`decision_release-netboard-lab-v0.md`) with version 2 of its processor, and is experimental again until version 3 is decided; `.5` done: it runs programs (`crates/semulith-board`), 204 laboratory guests agree on it step by step, four firmware probes pass, and `semulith board run` runs any program |
 | archogen OS integration | ARCHOGEN-OS | In Progress | [`AG-OS`](docs/tasks/AG-OS.md) — 8 leaves; `.1` active |
-| P6 — Linux userspace | LINUX | In Progress | [`P6-LINUX`](docs/tasks/P6-LINUX.md) — 2/8; a pinned Linux boots, its shell answers, it reboots and powers off (2026-12-24) |
+| P6 — Linux userspace | LINUX | In Progress | [`P6-LINUX`](docs/tasks/P6-LINUX.md) — 3/8; a pinned Linux boots, its shell answers, it reboots and powers off (2026-12-24) |
 | P7 — useful headless computer | SYSTEM | Not Started | [`P7-COMPUTER`](docs/tasks/P7-COMPUTER.md) — 7 leaves; the declared suite is the claim |
 | Separate multicore CPU work | multicore gate | Not Started | [`MC-MULTICORE`](docs/tasks/MC-MULTICORE.md) — 7 leaves; host threads are not multicore |
 
