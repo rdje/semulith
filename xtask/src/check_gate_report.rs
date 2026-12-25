@@ -65,8 +65,8 @@ fn parse_declared(text: &str) -> Result<Vec<Declared>, String> {
     Ok(declared)
 }
 
-/// The reports present: each profile's `G?-REPORT.md`, each generated unit's `*-REPORT.md` under `generated/` and each
-/// `docs/*-REPORT.md`, as repository paths.
+/// The reports present: each profile's `G?-REPORT.md`, each `*-REPORT.md` of a unit or a software system under
+/// `generated/`, and each `docs/*-REPORT.md`, as repository paths.
 fn present_reports(repo: &Path) -> Vec<String> {
     let mut present: Vec<String> = profiles(repo)
         .iter()
@@ -74,6 +74,7 @@ fn present_reports(repo: &Path) -> Vec<String> {
         .chain(
             profiles(&repo.join("generated"))
                 .into_iter()
+                .chain(folders(&repo.join("generated/systems")))
                 .chain([repo.join("docs")])
                 .flat_map(|dir| {
                     fs::read_dir(dir)
@@ -161,7 +162,12 @@ fn probe(repo: &Path, optimized: bool, mutation: Option<&str>) -> (i32, String) 
 
 /// `profiles/*/`: the profile directories in the glob's order.
 fn profiles(repo: &Path) -> Vec<PathBuf> {
-    let mut dirs: Vec<PathBuf> = fs::read_dir(repo.join("profiles"))
+    folders(&repo.join("profiles"))
+}
+
+/// The folders in a folder, sorted; none where there is no such folder.
+fn folders(of: &Path) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = fs::read_dir(of)
         .map(|entries| {
             entries
                 .flatten()
@@ -301,6 +307,19 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
     tally.control(
         board,
         "the board gate's controls failed (scripts/board_gate.py --self-test)",
+    );
+    // The Linux gate's own controls (P6-LINUX.8), in the same form.
+    let linux = Command::new("python3")
+        .args(["-B", "scripts/linux_gate.py", "--self-test"])
+        .current_dir(repo)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success());
+    tally.control(
+        linux,
+        "the Linux gate's controls failed (scripts/linux_gate.py --self-test)",
     );
     for (mode, optimized) in [("normal", false), ("optimized", true)] {
         let (rc, out) = probe(repo, optimized, None);

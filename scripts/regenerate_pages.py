@@ -44,7 +44,7 @@ ROOT = HERE.parent
 UNITS = ROOT / "materials" / "units.sexp"
 # The gate reports, in the order they are written: BREADTH reads profiles/rv64i-lab-v0/GC-REPORT.md, so it comes last.
 REPORTS = (("rv64i-lab-v0", "G0"), ("rv64i-lab-v0", "G1"), ("rv64i-lab-v0", "GC"), ("rv64gc-lab-v0", "GS"),
-           ("netboard-lab-v0", "BOARD"), ("virtboard-lab-v0", "BOARD"), (None, "BREADTH"))
+           ("netboard-lab-v0", "BOARD"), ("virtboard-lab-v0", "BOARD"), ("alpine-on-virtboard", "LINUX"), (None, "BREADTH"))
 MAP_GENERATOR = "knowledge-map/scripts/gen_knowledge_map.sh"
 COPIES = "scripts/fixtures/"  # the key of step 5, which writes the generated step's fixture copies
 
@@ -52,6 +52,8 @@ COPIES = "scripts/fixtures/"  # the key of step 5, which writes the generated st
 def report_path(profile: str | None, gate: str) -> str:
     if profile is None:
         return "docs/BREADTH-REPORT.md"
+    if gate == "LINUX":  # a software system, not a unit
+        return f"generated/systems/{profile}/{gate}-REPORT.md"
     return ("generated/" if gate == "BOARD" else "") + f"profiles/{profile}/{gate}-REPORT.md"
 
 

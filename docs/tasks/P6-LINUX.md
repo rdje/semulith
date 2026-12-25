@@ -112,16 +112,19 @@ kernel banner alone is insufficient.**
   right about this machine, which account for five lines of the kernel. `.5`'s run, judged by it: ok, console SHA-256 `8850bb18a15032ab8afbcb1b894304d24476f5036c0b4f55f70367db2b29c877`. The leaf is reopened by the next finding, not by a date.
 
 - ID: `P6-LINUX.8` — **the `LINUX` gate report**
-  Status: `pending`
+  Status: `done` (`2026-12-24`, `SEMULITH-P6-0010`; evidence target/p6-linux/9)
   Goal: generate from pinned inputs.
   Acceptance: states explicitly that it does not retroactively prove CPU completeness.
+  Result: `scripts/gate_report.py alpine-on-virtboard --gate LINUX`, in `make generated`, with `scripts/linux_gate.py` behind it. ROADMAP's sentence is eight axes. Each is measured from the
+  system's document, its recorded run, the two contracts, the findings and the board's own gate; `linux-gate.sexp` declares only which console line shows which step, and who owns what is open.
+  The second paragraph of the report says that it does not prove the processor. A recorded run counts only while the machine's code is the one it ran on.
+  Today it reads `incomplete`, 6 axes of 8: no landed commit has a recorded run yet (`.1` b), and the board waits for its decision (`P5-BOARD.20`).
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `P6-LINUX.1` | `active` | slice b: a run by the landed commit, from an empty download store |
-| 2 | `P6-LINUX.8` | `pending` | the gate report; the claims wait for `P5-BOARD.20` |
 
 ## Trial before the tree opened (`2026-12-24`)
 
@@ -244,6 +247,14 @@ Run while `P4-SYSTEM.26` keeps version 3 of the processor open, to find what Lin
 - [x] **NO REGRESSION** — `LINUX-SYSTEM --check: 0 fault(s)`, and the 45 earlier controls of `--self-test` pass as before; no file of `crates` or `profiles` changes in this slice.
 - [x] **LOCKSTEP** — the P6 chapter, the toolbox, live documents.
 
+`P6-LINUX.8` (`2026-12-24`, `SEMULITH-P6-0010`):
+
+- [x] **ROOT CAUSE (the issue)** — the gate `LINUX` was a sentence of ROADMAP.md: `grep -c LINUX scripts/gate_report.py` printed 0, so no file said which part of it holds.
+- [x] **FIX** — `scripts/linux_gate.py`, `schema/linux-gate.sexp`, `systems/alpine-on-virtboard/linux-gate.sexp`; GATE-REPORT reads the reports of systems too.
+- [x] **ADDRESSED (verified)** — `LINUX-GATE --self-test: 31 pass / 0 fail`; the report's verdict is `incomplete`, open axes 6 of 8, each with its owner.
+- [x] **NO REGRESSION** — `GATE-REPORT: ok` with the earlier reports unchanged; the controls of `linux_system.py` pass as before.
+- [x] **LOCKSTEP** — the P6 chapter, the toolbox, live documents.
+
 The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 
 - [x] **ROOT CAUSE (WHY + WHERE)** — `REQ-D-SBI` sat in the CPU's catalogue though no firmware runs before this tree, and this tree did not name it: `git show 620afecd:docs/tasks/P6-LINUX.md | grep -c REQ-D-SBI` = 0.
@@ -265,6 +276,7 @@ The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 | `2026-12-24` | `P6-LINUX.5` | one whole run with the count, 34 controls | 262,548 times another program went on |
 | `2026-12-24` | `P6-LINUX.7` | `.5`'s run judged again, 45 controls | five findings, each with one owner; one needed a change |
 | `2026-12-24` | `P6-LINUX.4` c | a trial recorded on a short system, the controls | the record is written only for runs that agree |
+| `2026-12-24` | `P6-LINUX.8` | the report and its controls | `incomplete`, and each open axis has an owner |
 
 ## Commit Log
 
@@ -279,6 +291,7 @@ The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 | `P6-LINUX.5` | `SEMULITH-P6-0007` | the timer shares the processor out, seen on it |
 | `P6-LINUX.7` | `SEMULITH-P6-0008` | what the boot says about the machine has an owner |
 | `P6-LINUX.4` c | `SEMULITH-P6-0009` | a run's identity in one record |
+| `P6-LINUX.8` | `SEMULITH-P6-0010` | the gate `LINUX`, measured |
 
 ## Changelog
 
