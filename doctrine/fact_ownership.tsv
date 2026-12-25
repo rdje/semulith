@@ -123,4 +123,11 @@ requirements (sifive-test-lab-v0)	profiles/sifive-test-lab-v0/profile.sexp	profi
 obligations (sifive-test-lab-v0)	profiles/sifive-test-lab-v0/requirements.sexp	profiles/sifive-test-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 expected-results (sifive-test-lab-v0)	profiles/sifive-test-lab-v0/expectations/	-	-
 internal-contracts (sifive-test-lab-v0)	profiles/sifive-test-lab-v0/	docs/models/sifive-test-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
+configuration (riscv-plic-lab-v0)	profiles/riscv-plic-lab-v0/profile.sexp	-	-
+state (riscv-plic-lab-v0)	profiles/riscv-plic-lab-v0/state.sexp	profiles/riscv-plic-lab-v0/profile.sexp	PROFILE-CONSISTENCY
+pinned-sources (riscv-plic-lab-v0)	profiles/riscv-plic-lab-v0/sources.sexp	docs/models/riscv-plic-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
+requirements (riscv-plic-lab-v0)	profiles/riscv-plic-lab-v0/profile.sexp	profiles/riscv-plic-lab-v0/requirements.sexp	RECORD-SCHEMA
+obligations (riscv-plic-lab-v0)	profiles/riscv-plic-lab-v0/requirements.sexp	profiles/riscv-plic-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
+expected-results (riscv-plic-lab-v0)	profiles/riscv-plic-lab-v0/expectations/	-	-
+internal-contracts (riscv-plic-lab-v0)	profiles/riscv-plic-lab-v0/	docs/models/riscv-plic-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 book index (semulith-book)	docs/book/src/	docs/book/src/index.md	BOOK-INDEX

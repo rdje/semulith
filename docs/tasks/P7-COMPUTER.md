@@ -40,9 +40,16 @@ preserves the relevant CPU, device and event state.
   none needs a device that a later leaf brings.
 
 - ID: `P7-COMPUTER.2` — **persistent block storage**
-  Status: `pending`
+  Status: `active` (`2026-12-25`)
   Goal: a block device with its own dossier, requirement links and evidence.
   Acceptance: persistence verified across a full stop/start cycle, not just within a run.
+  Slices: a the interrupt controller; b the block device behind VIRTIO's memory-mapped transport; c the board that has both; d the suite's three workloads on the disk.
+  Slice a (`2026-12-25`, `SEMULITH-P7-0002`; evidence target/p7/a): **`riscv-plic-lab-v0`**, RISC-V's platform-level interrupt controller, dossier, book and model
+  (`crates/semulith-board/src/plic.rs`). The specification 1.0.0 has 18 pages and was read whole: 30 rules, of which it leaves 13 open for a board. 22 expected steps were derived before the model
+  existed. Rules that a simple model gets wrong: a claim does not look at the threshold; a completion for a source that is not enabled is ignored; a request, once made, is not taken back when its
+  line goes off; a line that is still on at the completion asks again.
+  Choice worth naming: whether a claim may return a source of priority 0 is not stated outright. The model says no, since such a source "never interrupts". Rejected: returning it, which would give
+  a driver an interrupt that nothing had announced.
 
 - ID: `P7-COMPUTER.3` — **file workloads**
   Status: `pending`
@@ -73,7 +80,7 @@ preserves the relevant CPU, device and event state.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P7-COMPUTER.2` | `pending` | a disk, and before it the interrupt controller through which it says that it is done |
+| 1 | `P7-COMPUTER.2` | `active` | slice b: the block device; the interrupt controller through which it says that it is done has a model |
 
 ## Decisions
 
@@ -97,6 +104,15 @@ preserves the relevant CPU, device and event state.
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
+`P7-COMPUTER.2` slice a (`2026-12-25`, `SEMULITH-P7-0002`):
+
+- [x] **ROOT CAUSE (the issue)** — no device could interrupt a hart: `grep -rlc plic crates/semulith-board/src` found no file, and both boards hold the external levels low.
+- [x] **FIX** — `profiles/riscv-plic-lab-v0/`, `docs/models/riscv-plic-lab-v0/`, `crates/semulith-board/src/plic.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`; the specification in the catalogue.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 154 passed; 0 failed`, with the 22 expected steps, 60 checks, and 40,000 random uses compared with a plain
+  second account; `grep -c '^CAUGHT' target/p7/a/mutations.log` printed 40, of 40 planted faults.
+- [x] **NO REGRESSION** — the board crate's other tests are among them; `UNIT-BOOKS: ok (11 units`; no file of the two boards changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the P7 chapter, the subsystem map, live documents.
+
 `P7-COMPUTER.1` (`2026-12-25`, `SEMULITH-P7-0001`):
 
 - [x] **ROOT CAUSE (the issue)** — the gate asks for "the declared headless workload suite", and none was declared: `ls systems | grep -c suite` printed 0.
@@ -110,14 +126,17 @@ preserves the relevant CPU, device and event state.
 | Date | Leaf | Checks | Result |
 | --- | --- | --- | --- |
 | `2026-12-25` | `P7-COMPUTER.1` | the suite's check and its controls | eleven workloads, each with an owner and a result found without the model |
+| `2026-12-25` | `P7-COMPUTER.2` a | the interrupt controller's tests, checks and planted faults | 154 tests pass; 40 of 40 faults caught |
 
 ## Commit Log
 
 | Leaf | Commit subject or reference | Notes |
 | --- | --- | --- |
 | `P7-COMPUTER.1` | `SEMULITH-P7-0001` | the workloads, declared |
+| `P7-COMPUTER.2` a | `SEMULITH-P7-0002` | the interrupt controller |
 
 ## Changelog
 
 - `2026-09-13`: Created from `ROADMAP.md` §P7 by `SEMULITH-TREES.3`.
 - `2026-12-25`: opened by `.1`, the workload suite (`SEMULITH-P7-0001`).
+- `2026-12-25`: `.2` slice a done (`SEMULITH-P7-0002`): the interrupt controller has a dossier and a model.

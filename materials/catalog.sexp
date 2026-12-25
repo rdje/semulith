@@ -1103,6 +1103,25 @@
            citation compatibility. Composes with RVI-PINNED-V20260120 (the processor)."))
 
   (material
+    (id "RVI-PLIC")
+    (title "RISC-V Platform-Level Interrupt Controller Specification")
+    (revision "1.0.0")
+    (release-kind ratified)
+    (pages 18)
+    (licence "CC-BY-4.0")
+    (licence-evidence "the document's own statement, its page 3, read 2026-12-24 (P7-COMPUTER.2): \"This document is
+                       released under a Creative Commons Attribution 4.0 International License.\"")
+    (corpus "chipdoc")
+    (corpus-path "risc-v/system-ip/plic/current/riscv-plic-1.0.0.pdf")
+    (cache-path "riscv/riscv-plic-1.0.0.pdf")
+    (sha256 "82644c7701601baad8abe8b8c194a6aa89d0c1c26029f590f20818e319ccb21a")
+    (bytes 545211)
+    (supplies "the platform-level interrupt controller: the memory map, priorities, pending and enable bits,
+               thresholds, claim and completion, and the interrupt gateways")
+    (status adopted)
+    (note "Ratified in March 2023. How many sources, contexts and priority bits a block has is each platform's to say."))
+
+  (material
     (id "VIRTIO-1.2")
     (title "Virtual I/O Device (VIRTIO) Version 1.2 (OASIS CS01)")
     (revision "1.2 cs01 2022-07-01")

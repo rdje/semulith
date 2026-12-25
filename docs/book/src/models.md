@@ -35,6 +35,8 @@ Registered units:
   clock, with the timer interrupt and the software interrupt.
 - **`sifive-test-lab-v0`** (kind: device) — `docs/models/sifive-test-lab-v0/`. The device
   by which a program ends its run, described from QEMU's source.
+- **`riscv-plic-lab-v0`** (kind: device) — `docs/models/riscv-plic-lab-v0/`. RISC-V's interrupt
+  controller, which brings the interrupts of the devices to the harts. No board composes it yet.
 
 The device/board books adapt the arc: devices have no instruction encodings or
 pinned CPU reference models. Their materials fragments state those limits.

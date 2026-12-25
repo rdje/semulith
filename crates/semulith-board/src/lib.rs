@@ -11,7 +11,8 @@
 //! [`netboard`] is that board: its memory, its address map and its devices, as the processor
 //! sees them. [`probe`] runs the board's firmware probes and says whose fault a failure is.
 //! [`virtboard`] is the second board, `virtboard-lab-v0`: it has a clock. [`tl16c550c`] is its serial port,
-//! [`clint`] its timer, and [`finisher`] the device by which a program ends its run.
+//! [`clint`] its timer, and [`finisher`] the device by which a program ends its run. [`plic`] is an interrupt
+//! controller for the board after it; no board composes it yet.
 #![forbid(unsafe_code)]
 
 mod bus;
@@ -25,6 +26,7 @@ pub mod finisher;
 mod laboratory;
 pub mod lan9118;
 pub mod netboard;
+pub mod plic;
 pub mod probe;
 mod ram;
 pub mod tl16c550c;
