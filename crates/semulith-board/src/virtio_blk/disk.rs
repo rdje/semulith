@@ -65,6 +65,11 @@ impl Disk {
         }
     }
 
+    /// How many sectors hold something that a loss of power would take.
+    pub(super) fn unstable(&self) -> usize {
+        self.volatile.len()
+    }
+
     /// What is left when the power goes.
     pub(super) fn into_stable(self) -> Vec<u8> {
         self.stable

@@ -65,6 +65,10 @@ preserves the relevant CPU, device and event state.
   driver meets a request that is still open; the power goes when a run ends without a request for a reset, and takes with it what was not flushed.
   The generators learned a board with an interrupt controller: which device it is, its shape, and which source each device drives. A source without a controller, a controller nobody listens
   to and two devices on one source are refused by name.
+  Slice d (`2026-12-25`, `SEMULITH-P7-0005`; evidence target/p7/d): **`semulith board run --board computer-lab-v0 --disk FILE`**. The file is the disk. It is written once, when the command ends, beside
+  itself and then under its own name, so a run that is cut off cannot leave half a disk; and never over a file that somebody else has changed. What a program did not flush is lost, and said.
+  A board with interrupts from devices needed a better answer to "has the program ended": one that sleeps goes on while the disk has a request, something is due on the serial line, or a script or a
+  person may still type. Rejected: writing the file at every flush, as a virtual machine does. A run that is interrupted would then have changed its own input, and could not be repeated.
 
 - ID: `P7-COMPUTER.3` — **file workloads**
   Status: `pending`
@@ -95,7 +99,7 @@ preserves the relevant CPU, device and event state.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P7-COMPUTER.2` | `active` | slice d: `semulith board run --board computer-lab-v0 --disk FILE`; the board runs programs from Rust |
+| 1 | `P7-COMPUTER.2` | `active` | slice e: the board's firmware probes; `semulith board run` runs files on it, with a disk from the host |
 
 ## Decisions
 
@@ -118,6 +122,15 @@ preserves the relevant CPU, device and event state.
 - `P6-LINUX` gate `LINUX`: it blocks the claim, not the work.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P7-COMPUTER.2` slice d (`2026-12-25`, `SEMULITH-P7-0005`):
+
+- [x] **ROOT CAUSE (the issue)** — `semulith board run x.elf --board computer-lab-v0` answered `no board computer-lab-v0`: only a Rust program could use the third board, and no file could be its disk. `git grep -c computer-lab-v0 -- crates/semulith-cli` found no line.
+- [x] **FIX** — `crates/semulith-cli/src/board.rs` runs a third board, `board/disk.rs` reads and keeps the file; `Computer::rests`, `Line::rests`, `VirtioBlk::contents` and `unflushed`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-cli --test board`: `test result: ok. 38 passed; 0 failed`. A program changes a byte of the disk, and the next run finds it; without a
+  flush it is lost, and said; a restart keeps it either way. 31 of 31 planted defects caught (`mutations.log`).
+- [x] **NO REGRESSION** — the tests of the two other boards are among the 38 of `test result: ok. 38 passed; 0 failed`, unchanged but for the sentence that lists the boards. A scratch file belongs to one test: two that used one name failed at random on a busy host, and such a name is refused now.
+- [x] **LOCKSTEP** — DOSSIER.md, the toolbox, `scripts/run_on_board.py`, the command's own usage, the P7 chapter, live documents.
 
 `P7-COMPUTER.2` slice c (`2026-12-25`, `SEMULITH-P7-0004`):
 
@@ -165,6 +178,7 @@ preserves the relevant CPU, device and event state.
 | `2026-12-25` | `P7-COMPUTER.2` a | the interrupt controller's tests, checks and planted faults | 154 tests pass; 40 of 40 faults caught |
 | `2026-12-25` | `P7-COMPUTER.2` b | the disk's tests, checks and planted faults | 170 tests pass; 93 of 93 faults caught |
 | `2026-12-25` | `P7-COMPUTER.2` c | the third board's tests and planted faults | 186 tests pass; 37 of 37 faults caught |
+| `2026-12-25` | `P7-COMPUTER.2` d | the command's tests and planted faults | 38 tests pass; 31 of 31 faults caught |
 
 ## Commit Log
 
@@ -174,6 +188,7 @@ preserves the relevant CPU, device and event state.
 | `P7-COMPUTER.2` a | `SEMULITH-P7-0002` | the interrupt controller |
 | `P7-COMPUTER.2` b | `SEMULITH-P7-0003` | the disk |
 | `P7-COMPUTER.2` c | `SEMULITH-P7-0004` | the board with both |
+| `P7-COMPUTER.2` d | `SEMULITH-P7-0005` | the command, with a disk |
 
 ## Changelog
 
@@ -182,3 +197,4 @@ preserves the relevant CPU, device and event state.
 - `2026-12-25`: `.2` slice a done (`SEMULITH-P7-0002`): the interrupt controller has a dossier and a model.
 - `2026-12-25`: `.2` slice b done (`SEMULITH-P7-0003`): the disk has a dossier and a model; slice c, the board, is next.
 - `2026-12-25`: `.2` slice c done (`SEMULITH-P7-0004`): the third board has the interrupt controller and the disk, and runs programs from Rust; slice d, the command, is next.
+- `2026-12-25`: `.2` slice d done (`SEMULITH-P7-0005`): a file runs on the third board with a disk from the host; slice e, the firmware probes, is next.

@@ -8,7 +8,7 @@ processor, and the disk reads and writes memory by itself. Opened by `P7-COMPUTE
 RISC-V `virt` machine, so a driver written for that machine finds the parts it knows.
 
 > **Claim scope.** EXPERIMENTAL. The board is defined, judged against the processor's contract, and runs programs from Rust
-> (`crates/semulith-board/src/computer.rs`). No command runs a file on it yet, it has no firmware probes, and no run of an operating system on it is recorded.
+> (`crates/semulith-board/src/computer.rs`) and from the command line. It has no firmware probes, and no run of an operating system on it is recorded.
 > No decision releases it.
 
 ## The canonical definition
@@ -59,6 +59,23 @@ The disk writes RAM between two steps of the hart, and the board tells the hart 
 that takes a lock with `lr` and `sc`: if the disk wrote to the reserved bytes in between, `sc` fails, as the architecture demands. RAM is
 all that the disk reaches. A request that points anywhere else stops the disk until a driver resets it.
 
+## How to run a program on it
+
+```text
+$ dd if=/dev/zero of=my.img bs=1M count=16
+$ cargo run --release -p semulith-cli -- board run program.elf --board computer-lab-v0 --disk my.img
+```
+
+The file is the disk, sector after sector, as `mkfs` writes one. The command reads it before the start and writes it when it ends, with what the
+program had flushed. What was not flushed is lost with the power, and the command says how many sectors that were. A run that is cut off leaves
+the file as it was, and so does a run that changed nothing. If somebody else changed the file meanwhile, the command says so and leaves it alone.
+
+`--disk-read-only FILE` gives a disk that no program can write. Without either the disk has no sectors. `--restarts N` lets a program that asks for a
+reset start again, and it finds the disk as it left it. The [second board's book](../../docs/models/virtboard-lab-v0/src/running-a-program.md)
+describes the other options.
+
+A program that sleeps until a device wakes it has not ended while the disk works, a character is on its way, or a script or a person may still type.
+
 ## What outlasts what
 
 | | RAM and the devices' registers | what a flush made stable | what was written since |
@@ -85,5 +102,5 @@ The [second board's table](../virtboard-lab-v0/DOSSIER.md) holds here too, but f
 | `board.sexp` | the definition: ten assumptions of the processor claimed, 57 open points of the devices answered |
 | [`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md) | ACCEPTED, decided again at every commit by BOARD-VERDICT |
 | the board in Rust | `crates/semulith-board/src/computer.rs`, with 203 of the laboratory's 210 programs run on it, five of them with the timer set first |
-| a command that runs a file on it | to come, `P7-COMPUTER.2` d |
+| `semulith board run --board computer-lab-v0` | runs a file on it, with a disk from the host |
 | firmware probes, its book, a gate's report, a release decision | to come |

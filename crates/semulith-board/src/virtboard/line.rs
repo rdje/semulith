@@ -199,6 +199,12 @@ impl Line {
         self.part.interrupt()
     }
 
+    /// Nothing is due on the line: until the guest or the other end begins something, it stays as it is.
+    #[must_use]
+    pub fn rests(&self) -> bool {
+        self.cycles_to_change().is_none()
+    }
+
     /// What the guest has sent so far.
     #[must_use]
     pub fn sent(&self) -> &[u8] {

@@ -1,9 +1,11 @@
 //! `semulith board` from the outside (`P5-BOARD.16`, `P5-BOARD.15`): programs run as any user's file
 //! would be, the firmware probes' own among them.
 use semulith_board::probe::{netboard_lab_v0::PROBES, Probe};
+use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
+use std::sync::{Mutex, PoisonError};
 
 fn probe(name: &str) -> &'static Probe {
     PROBES.iter().find(|probe| probe.name == name).unwrap()
@@ -12,7 +14,15 @@ fn probe(name: &str) -> &'static Probe {
 /// More than any program here needs, so that one that never ends fails its test soon.
 const ENOUGH: &str = "--steps=100000";
 
+/// A file for a test of this name. Tests run side by side, so a name is one test's: two that shared one
+/// would sometimes read what the other wrote.
 fn scratch(name: &str) -> PathBuf {
+    static OWNERS: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
+    if let Some(test) = std::thread::current().name() {
+        let mut owners = OWNERS.lock().unwrap_or_else(PoisonError::into_inner);
+        let owner = owners.entry(name.to_owned()).or_insert(test.to_owned());
+        assert_eq!(owner, test, "two tests use the scratch file {name}");
+    }
     PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("board-{name}"))
 }
 
@@ -600,7 +610,7 @@ fn the_probes_pass_and_say_so() {
     }
     let (code, out, err) = semulith(&["board", "probe", "--board", "x"]);
     assert_eq!((code, out.as_str()), (2, ""), "{err}");
-    let why = "board probe: no board x: netboard-lab-v0 or virtboard-lab-v0";
+    let why = "board probe: no board x: netboard-lab-v0, virtboard-lab-v0 or computer-lab-v0";
     assert!(err.contains(why), "{err}");
 }
 
@@ -1024,7 +1034,7 @@ fn a_board_is_what_its_definition_says() {
     let (code, _, err) = on("virtboard");
     assert_eq!(code, 2, "{err}");
     assert!(
-        err.contains("no board virtboard: netboard-lab-v0 or"),
+        err.contains("no board virtboard: netboard-lab-v0,"),
         "{err}"
     );
     let (code, _, err) = second("no-chip.elf", &[0x0000_006f], &["--frames", "none.txt"]);
@@ -1123,4 +1133,282 @@ fn a_long_run_shows_its_text_once() {
     ];
     let (code, out, err) = second("long.elf", &program, &["--steps=1000000"]);
     assert_eq!((code, out.as_str()), (0, "AB"), "{err}");
+}
+
+// ---- `computer-lab-v0`, the board with a disk
+
+/// It keeps one byte at the start of the disk, and does what each character says: `r` reads it and
+/// prints it, `w` writes the next one, `f` flushes, `b` asks for a reset and `q` says that it passed.
+/// `E` is a request that the disk refused. It sleeps while it waits, for a character or for the disk.
+const KEEPER: [u32; 120] = [
+    0x0001_0a17, // auipc x20, 0x10: the queue, 64 KiB behind the program
+    0x1000_12b7, // lui x5, 0x10001: the disk
+    0x1000_0337, // lui x6, 0x10000: the serial port
+    0x0c20_03b7, // lui x7, 0xc200: the interrupt controller: context 0, its threshold is 0
+    0x0830_0413, // addi x8, x0, 0x83
+    0x0083_01a3, // sb x8, 3, x6: LCR: 8 data bits, and the divisor
+    0x0010_0413, // addi x8, x0, 1
+    0x0083_0023, // sb x8, 0, x6: DLL = 1
+    0x0003_00a3, // sb x0, 1, x6: DLM = 0
+    0x0030_0413, // addi x8, x0, 3
+    0x0083_01a3, // sb x8, 3, x6: LCR: 8 data bits
+    0x0010_0413, // addi x8, x0, 1
+    0x0083_00a3, // sb x8, 1, x6: IER: received data
+    0x0c00_04b7, // lui x9, 0xc000
+    0x0084_a223, // sw x8, 4, x9: source 1, the disk, has priority 1
+    0x0284_a423, // sw x8, 40, x9: source 10, the serial port, too
+    0x0c00_2b37, // lui x22, 0xc002: what context 0 may take
+    0x4000_0b93, // addi x23, x0, 1024
+    0x017b_2023, // sw x23, 0, x22: source 10
+    0x0000_1437, // lui x8, 0x1
+    0x8004_0413, // addi x8, x8, -2048
+    0x3044_2073, // csrrs x0, mie, x8: MEIE; no trap is taken, and wfi wakes
+    0x0030_0413, // addi x8, x0, 3
+    0x0682_a823, // sw x8, 0x70, x5: Status: a driver is here
+    0x0102_a403, // lw x8, x5, 0x10
+    0x0282_a023, // sw x8, 0x20, x5: every feature of word 0
+    0x0010_0413, // addi x8, x0, 1
+    0x0282_a223, // sw x8, 0x24, x5
+    0x0282_a023, // sw x8, 0x20, x5: VIRTIO_F_VERSION_1
+    0x00b0_0413, // addi x8, x0, 11
+    0x0682_a823, // sw x8, 0x70, x5: FEATURES_OK
+    0x0080_0413, // addi x8, x0, 8
+    0x0282_ac23, // sw x8, 0x38, x5: a queue of 8
+    0x0942_a023, // sw x20, 0x80, x5: its descriptors
+    0x100a_0413, // addi x8, x20, 0x100
+    0x0882_a823, // sw x8, 0x90, x5: what is available
+    0x200a_0413, // addi x8, x20, 0x200
+    0x0a82_a023, // sw x8, 0xa0, x5: what is used
+    0x0010_0413, // addi x8, x0, 1
+    0x0482_a223, // sw x8, 0x44, x5: QueueReady
+    0x00f0_0413, // addi x8, x0, 15
+    0x0682_a823, // sw x8, 0x70, x5: DRIVER_OK
+    0x300a_0413, // addi x8, x20, 0x300: descriptor 0: the header, 16 bytes
+    0x008a_3023, // sd x8, 0, x20
+    0x0100_0413, // addi x8, x0, 16
+    0x008a_2423, // sw x8, 8, x20
+    0x0010_0413, // addi x8, x0, 1
+    0x008a_1623, // sh x8, 12, x20
+    0x400a_0413, // addi x8, x20, 0x400: descriptor 1: a sector
+    0x008a_3823, // sd x8, 16, x20
+    0x2000_0413, // addi x8, x0, 512
+    0x008a_2c23, // sw x8, 24, x20
+    0x0020_0413, // addi x8, x0, 2
+    0x008a_1f23, // sh x8, 30, x20
+    0x310a_0413, // addi x8, x20, 0x310: descriptor 2: the status, which the disk writes
+    0x028a_3023, // sd x8, 32, x20
+    0x0010_0413, // addi x8, x0, 1
+    0x028a_2423, // sw x8, 40, x20
+    0x0020_0413, // addi x8, x0, 2
+    0x028a_1623, // sh x8, 44, x20
+    0x1050_0073, // wfi: until a character is there
+    0x0043_a403, // lw x8, x7, 4: the claim
+    0xfe04_0ce3, // beq x8, x0, next
+    0x0003_4483, // lbu x9, x6, 0: RBR
+    0x0083_a223, // sw x8, 4, x7: the completion
+    0x0720_0413, // addi x8, x0, 0x72
+    0x0284_8a63, // beq x9, x8, read: r
+    0x0770_0413, // addi x8, x0, 0x77
+    0x0484_8663, // beq x9, x8, write: w
+    0x0660_0413, // addi x8, x0, 0x66
+    0x0684_8463, // beq x9, x8, flush: f
+    0x0000_7537, // lui x10, 0x7
+    0x7775_0513, // addi x10, x10, 0x777
+    0x0620_0413, // addi x8, x0, 0x62
+    0x0084_8663, // beq x9, x8, ask: b: a reset
+    0x0000_5537, // lui x10, 0x5
+    0x5555_0513, // addi x10, x10, 0x555: anything else: passed
+    0x0010_0437, // lui x8, 0x100
+    0x00a4_2023, // sw x10, 0, x8
+    0x0000_0513, // addi x10, x0, 0
+    0x0030_0593, // addi x11, x0, 3: the disk writes the sector
+    0x0010_0613, // addi x12, x0, 1
+    0x0540_00ef, // jal x1, serve
+    0x400a_4483, // lbu x9, x20, 0x400
+    0x0406_9063, // bne x13, x0, error
+    0x0093_0023, // sb x9, 0, x6: THR: the first byte of the sector
+    0xf99f_f06f, // jal x0, next
+    0x400a_4483, // lbu x9, x20, 0x400
+    0x0014_8493, // addi x9, x9, 1
+    0x409a_0023, // sb x9, 0x400, x20: one more
+    0x0010_0513, // addi x10, x0, 1
+    0x0010_0593, // addi x11, x0, 1: the disk reads the sector
+    0x0010_0613, // addi x12, x0, 1
+    0x0280_00ef, // jal x1, serve
+    0x0006_9c63, // bne x13, x0, error
+    0xf75f_f06f, // jal x0, next
+    0x0040_0513, // addi x10, x0, 4
+    0x0020_0613, // addi x12, x0, 2: no sector in between
+    0x0140_00ef, // jal x1, serve
+    0xf606_82e3, // beq x13, x0, next
+    0x0450_0493, // addi x9, x0, 0x45
+    0x0093_0023, // sb x9, 0, x6: E
+    0xf59f_f06f, // jal x0, next
+    0x30aa_2023, // sw x10, 0x300, x20: the request, for sector 0
+    0x00ba_1e23, // sh x11, 28, x20
+    0x00ca_1723, // sh x12, 14, x20
+    0x001a_8a93, // addi x21, x21, 1
+    0x115a_1123, // sh x21, 0x102, x20: one more is available, always descriptor 0
+    0x0020_0413, // addi x8, x0, 2
+    0x008b_2023, // sw x8, 0, x22: context 0 may take source 1 now
+    0x0402_a823, // sw x0, 0x50, x5: QueueNotify
+    0x1050_0073, // wfi: until the disk has done it
+    0x0043_a403, // lw x8, x7, 4: the claim
+    0xfe04_0ce3, // beq x8, x0, busy
+    0x0602_a483, // lw x9, x5, 0x60
+    0x0692_a223, // sw x9, 0x64, x5: its line falls
+    0x0083_a223, // sw x8, 4, x7: the completion
+    0x017b_2023, // sw x23, 0, x22: source 10 again
+    0x310a_4683, // lbu x13, x20, 0x310
+    0x0000_8067, // jalr x0, x1, 0
+];
+
+/// `semulith board run` on [`KEEPER`] on the third board, which finds `disk` in a file: what the
+/// command gives, and what the file holds then.
+fn keeper(name: &str, disk: &[u8], more: &[&str]) -> ((i32, String, String), Vec<u8>) {
+    let file = scratch(&format!("{name}.img"));
+    std::fs::write(&file, disk).unwrap();
+    let image = format!("--disk={}", file.to_str().unwrap());
+    let done = third(&format!("{name}.elf"), &[&[image.as_str()], more].concat());
+    (done, std::fs::read(&file).unwrap())
+}
+
+fn third(name: &str, more: &[&str]) -> (i32, String, String) {
+    let program = words(name, &KEEPER);
+    let mut args = vec!["board", "run", program.to_str().unwrap()];
+    args.extend(["--board", "computer-lab-v0", "--steps=1000000"]);
+    args.extend(more);
+    semulith(&args)
+}
+
+/// Three sectors of `a`.
+fn a_disk() -> Vec<u8> {
+    vec![b'a'; 3 * 512]
+}
+
+/// The program writes back the sector that it read, so its first byte is all that changes.
+fn with_first(byte: u8) -> Vec<u8> {
+    let mut disk = a_disk();
+    disk[0] = byte;
+    disk
+}
+
+/// The file has what the program made stable, and nothing else of what it wrote.
+#[test]
+fn the_file_keeps_what_was_flushed() {
+    const LOST: &str = "sectors that the program wrote and never flushed, lost with the power: 1";
+    for (keys, said, first, lost) in [
+        ("rwfq", "a", b'b', false),
+        ("rwq", "a", b'a', true),
+        ("rwfwrq", "ac", b'b', true),
+        ("rwfwfrq", "ac", b'c', false),
+        ("rq", "a", b'a', false),
+    ] {
+        let input = format!("--serial-input={keys}");
+        let ((code, out, err), left) = keeper(&format!("keeps-{keys}"), &a_disk(), &[&input]);
+        assert_eq!((code, out.as_str()), (0, said), "{keys}: {err}");
+        assert!(left == with_first(first), "{keys}: {}", left[0]);
+        assert_eq!(err.contains(LOST), lost, "{keys}: {err}");
+    }
+    // The next run finds what the last one left.
+    let (_, left) = keeper("next", &a_disk(), &["--serial-input=rwfq"]);
+    let ((_, out, err), left) = keeper("next", &left, &["--serial-input=rwfq"]);
+    assert_eq!((out.as_str(), left[0]), ("b", b'c'), "{err}");
+}
+
+/// A reset leaves the disk its power, whether the machine starts again or not.
+#[test]
+fn a_reset_takes_nothing_from_the_disk() {
+    let once = ["--serial-input=rwbrq", "--restarts=1"];
+    let ((code, out, err), left) = keeper("again-lost", &a_disk(), &once);
+    assert_eq!((code, out.as_str(), left[0]), (0, "ab", b'a'), "{err}");
+    let once = ["--serial-input=rwbrfq", "--restarts=1"];
+    let ((code, out, err), left) = keeper("again-kept", &a_disk(), &once);
+    assert_eq!((code, out.as_str(), left[0]), (0, "ab", b'b'), "{err}");
+    let ((code, out, err), left) = keeper("no-more", &a_disk(), &["--serial-input=rwb"]);
+    assert_eq!((code, out.as_str(), left[0]), (1, "a", b'b'), "{err}");
+    assert!(!err.contains("lost with the power"), "{err}");
+}
+
+/// A program that sleeps has not ended while the disk works for it, a character is on its way, or
+/// somebody may still type one. It has ended when nothing of that can come.
+#[test]
+fn a_program_that_waits_for_a_device_has_not_ended() {
+    let ((code, out, err), _) = keeper("sleeps", &a_disk(), &["--serial-input=rrr"]);
+    assert_eq!((code, out.as_str()), (0, "aaa"), "{err}");
+    assert!(err.contains("board run: ended after "), "{err}");
+    let file = scratch("sleeps.script");
+    std::fs::write(
+        &file,
+        "keys 72\nwait a\nat 200000\nkeys 7772\nwait b\nkeys 71\n",
+    )
+    .unwrap();
+    let script = ["--serial-script", file.to_str().unwrap()];
+    let ((code, out, err), _) = keeper("typed", &a_disk(), &script);
+    assert_eq!((code, out.as_str()), (0, "ab"), "{err}");
+    assert!(err.contains("passed, as the program says"), "{err}");
+}
+
+/// A disk that can only be read refuses the write, and its file stays as it is. Without a file the
+/// disk has no sectors, so it refuses the read.
+#[test]
+fn a_disk_may_be_read_only_or_absent() {
+    let file = scratch("read-only.img");
+    std::fs::write(&file, a_disk()).unwrap();
+    let before = std::fs::metadata(&file).unwrap().modified().unwrap();
+    let option = format!("--disk-read-only={}", file.to_str().unwrap());
+    let (code, out, err) = third("read-only.elf", &[&option, "--serial-input=rwfq"]);
+    assert_eq!((code, &out[..2]), (0, "aE"), "{err}");
+    assert!(std::fs::read(&file).unwrap() == a_disk());
+    let after = std::fs::metadata(&file).unwrap().modified().unwrap();
+    assert_eq!(before, after);
+    let (code, out, err) = third("absent.elf", &["--serial-input=rq"]);
+    assert_eq!((code, out.as_str()), (0, "E"), "{err}");
+}
+
+#[test]
+fn a_file_that_is_no_disk_is_refused() {
+    let ((code, out, err), left) = keeper("odd", &[0; 513], &[]);
+    assert_eq!((code, out.as_str(), left.len()), (2, "", 513), "{err}");
+    let why = "513 bytes: a disk is a whole number of sectors of 512";
+    assert!(err.contains(why), "{err}");
+    let (code, _, err) = third("no-such-disk.elf", &["--disk=nowhere.img"]);
+    assert!(code == 2 && err.contains("nowhere.img: "), "{err}");
+    let (code, _, err) = third("two.elf", &["--disk=a.img", "--disk-read-only=b.img"]);
+    assert!(code == 2 && err.contains("more than one disk"), "{err}");
+    let (code, _, err) = second("no-disk.elf", &[0x0000_006f], &["--disk", "a.img"]);
+    assert_eq!(code, 2, "{err}");
+    let why = "virtboard-lab-v0 has no disk, computer-lab-v0 has";
+    assert!(err.contains(why), "{err}");
+    let (code, _, err) = third("frames.elf", &["--frames=none.txt"]);
+    assert!(code == 2 && err.contains("has no network chip"), "{err}");
+}
+
+/// What the devices noted is said, and the text of the second board's devices with it.
+#[test]
+fn what_the_third_board_s_devices_noted_is_said() {
+    // It reads DeviceFeaturesSel, which can only be written, and writes the priority of source 0,
+    // which there is not: lui x5; lw x6, x5, 0x14; lui x7; sw x0, 0, x7; and a jump to itself.
+    let code = [
+        0x1000_12b7,
+        0x0142_a303,
+        0x0c00_03b7,
+        0x0003_a023,
+        0x0000_006f,
+    ];
+    let program = words("noted.elf", &code);
+    let args = [
+        "board",
+        "run",
+        program.to_str().unwrap(),
+        "--board=computer-lab-v0",
+        ENOUGH,
+    ];
+    let (_, _, err) = semulith(&args);
+    for what in [
+        "the interrupt controller that reach no register",
+        "the disk that a driver must not make",
+    ] {
+        assert!(err.contains(&format!("accesses to {what}: 1")), "{err}");
+    }
 }

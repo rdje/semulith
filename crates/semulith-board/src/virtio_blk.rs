@@ -246,6 +246,19 @@ impl VirtioBlk {
         self.disk.into_stable()
     }
 
+    /// The power stays. What is on the disk, whether or not it was stable.
+    #[must_use]
+    pub fn contents(mut self) -> Vec<u8> {
+        self.disk.flush();
+        self.disk.into_stable()
+    }
+
+    /// How many sectors were written since the last flush. A loss of power takes what was written.
+    #[must_use]
+    pub fn unflushed(&self) -> usize {
+        self.disk.unstable()
+    }
+
     /// The interrupt line.
     #[must_use]
     pub fn interrupts(&self) -> bool {

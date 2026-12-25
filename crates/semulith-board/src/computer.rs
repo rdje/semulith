@@ -143,7 +143,8 @@ impl Computer {
     }
 
     /// What the hart is handed before its next step.
-    pub(crate) fn inputs(&self) -> Inputs {
+    #[must_use]
+    pub fn inputs(&self) -> Inputs {
         let [machine_external, supervisor_external] = self.external;
         Inputs {
             machine_external,
@@ -174,6 +175,19 @@ impl Computer {
     /// The serial line brings `characters` too, after what it still has to bring.
     pub fn type_in(&mut self, characters: &[u8]) {
         self.base.type_in(characters);
+    }
+
+    /// Nothing is under way outside the hart but time: the disk has no request to look at, and nothing
+    /// is due on the serial line. Until the guest or somebody at the terminal begins something, neither
+    /// of the two interrupts.
+    #[must_use]
+    pub fn rests(&self) -> bool {
+        !self.disk0.is_notified() && self.base.uart0().rests()
+    }
+
+    /// What has not arrived on the serial line, taken from it, as [`Virtboard::take_input`] does.
+    pub fn take_input(&mut self) -> Vec<u8> {
+        self.base.take_input()
     }
 
     /// The run is over: what the guest wrote on the serial console, whole.

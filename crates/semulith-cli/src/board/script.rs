@@ -89,6 +89,12 @@ impl Script {
         (self.from, self.seen) = (0, 0);
     }
 
+    /// Whether every act is done.
+    #[must_use]
+    pub fn is_done(&self) -> bool {
+        self.acts.is_empty()
+    }
+
     /// The run is over: what the script was still waiting for, if anything.
     #[must_use]
     pub fn left(&self) -> Option<String> {

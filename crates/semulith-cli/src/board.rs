@@ -4,7 +4,8 @@
 //! `semulith board run <elf>` places the program in RAM, starts the processor at its entry, and
 //! runs until the program ends, crashes, or has spent its step budget. `--board` names the board:
 //! `netboard-lab-v0` when nothing is said, or `virtboard-lab-v0`, on which a program can say that it
-//! has finished or failed (`P5-BOARD.15`). On both, a program ends when nothing more can happen: it
+//! has finished or failed (`P5-BOARD.15`), or `computer-lab-v0`, which has a disk as well
+//! (`P7-COMPUTER.2`). On each, a program ends when nothing more can happen: it
 //! jumps to itself, or waits, and no interrupt can come. It has crashed when a trap leads to a
 //! handler whose first instruction traps to itself for ever, as when no handler was ever set. The
 //! program's console text goes to standard output and nothing else does, so it can be redirected;
@@ -22,15 +23,21 @@
 //! (`P6-LINUX.6`). A start is cold: a new board and a new processor, with the file loaded again
 //! (`D-VIRT-RESET`). Only what is outside the machine goes on: the console, the script and the budget.
 //!
+//! `--disk` names the file that is the disk of `computer-lab-v0`. A start after a reset finds the disk
+//! as the program left it. When the command ends the file has what the program made stable ([`disk`]).
+//! `--disk-read-only` names one that no program can write.
+//!
 //! `--stop-at` ends the run before the instruction at an address, and `--save` keeps the processor
 //! and the RAM as the run left them ([`save`], `P6-LINUX.3`).
 //!
 //! `semulith board probe` runs each firmware probe of the board, which `--board` names as well, and
 //! prints what it found. Exit codes: 0 all passed; 1 otherwise; 2 usage.
 use crate::usage;
+use semulith_board::computer::{self, Computer};
 use semulith_board::finisher::Ask;
 use semulith_board::netboard::{self, Netboard, Region};
 use semulith_board::virtboard::{self, Virtboard};
+use semulith_board::virtio_blk::VirtioBlk;
 use semulith_board::{lan9118, probe};
 use semulith_core::env::Environment;
 use semulith_core::exec_rv64gc::{self, HartEvent, StepRv64gc};
@@ -45,10 +52,12 @@ use std::io::Write;
 use std::ops::RangeInclusive;
 use std::process::ExitCode;
 
+mod disk;
 mod live;
 mod save;
 mod script;
 mod share;
+use disk::DiskFile;
 use live::{Live, Look};
 use script::Script;
 use share::Shares;
@@ -56,6 +65,7 @@ use share::Shares;
 const DEFAULT_STEPS: u64 = 100_000_000;
 const NETBOARD: &str = "netboard-lab-v0";
 const VIRTBOARD: &str = "virtboard-lab-v0";
+const COMPUTER: &str = "computer-lab-v0";
 /// The processor has the C extension, so an instruction starts at any even address.
 const IALIGN_BITS: u64 = 16;
 /// Steps between two looks at the console: some milliseconds. Keys arrive at a look.
@@ -65,9 +75,12 @@ pub fn command(args: &[String]) -> ExitCode {
     match args.split_first() {
         Some((action, rest)) if action == "run" => match Request::read(rest) {
             Ok(request) if request.board == VIRTBOARD => {
-                run(&request, |serial, _| Virtboard::new(serial))
+                run(&request, |serial, _, _| Virtboard::new(serial))
             }
-            Ok(request) => run(&request, Netboard::new),
+            Ok(request) if request.board == COMPUTER => {
+                run(&request, |serial, _, disk| Computer::new(serial, disk))
+            }
+            Ok(request) => run(&request, |serial, frames, _| Netboard::new(serial, frames)),
             Err(why) => usage(&format!("board run: {why}")),
         },
         Some((action, rest)) if action == "probe" => match rest {
@@ -87,6 +100,8 @@ struct Request {
     serial_script: Option<String>,
     serial_live: Option<String>,
     frames: Option<String>,
+    /// The file that is the disk, and whether it can only be read.
+    disk: Option<(String, bool)>,
     restarts: u64,
     stop_at: Option<u64>,
     save: Option<String>,
@@ -103,6 +118,7 @@ impl Request {
             serial_script: None,
             serial_live: None,
             frames: None,
+            disk: None,
             restarts: 0,
             stop_at: None,
             save: None,
@@ -119,7 +135,7 @@ impl Request {
             } else if let Some(path) = arg.strip_prefix("--save=") {
                 request.save = Some(path.to_owned());
             } else if let Some(name) = arg.strip_prefix("--board=") {
-                if ![NETBOARD, VIRTBOARD].contains(&name) {
+                if ![NETBOARD, VIRTBOARD, COMPUTER].contains(&name) {
                     return Err(no_board(name));
                 }
                 request.board = name.to_owned();
@@ -131,14 +147,22 @@ impl Request {
                 request.serial_live = Some(path.to_owned());
             } else if let Some(path) = arg.strip_prefix("--frames=") {
                 request.frames = Some(path.to_owned());
+            } else if let Some((path, read_only)) = disk_option(arg) {
+                if request.disk.replace((path.to_owned(), read_only)).is_some() {
+                    return Err(format!("more than one disk: {COMPUTER} has one"));
+                }
             } else if arg.starts_with("--") {
                 return Err(format!("unknown option {arg}"));
             } else if program.replace(arg.clone()).is_some() {
                 return Err("more than one program".to_owned());
             }
         }
-        if request.board == VIRTBOARD && request.frames.is_some() {
-            return Err(format!("--frames: {VIRTBOARD} has no network chip"));
+        let board = &request.board;
+        if board != NETBOARD && request.frames.is_some() {
+            return Err(format!("--frames: {board} has no network chip"));
+        }
+        if board != COMPUTER && request.disk.is_some() {
+            return Err(format!("--disk: {board} has no disk, {COMPUTER} has"));
         }
         if request.board == NETBOARD && request.restarts > 0 {
             return Err(format!(
@@ -151,7 +175,13 @@ impl Request {
 }
 
 fn no_board(name: &str) -> String {
-    format!("no board {name}: {NETBOARD} or {VIRTBOARD}")
+    format!("no board {name}: {NETBOARD}, {VIRTBOARD} or {COMPUTER}")
+}
+
+/// The file that a disk option names, and whether the disk can only be read.
+fn disk_option(arg: &str) -> Option<(&str, bool)> {
+    let writable = arg.strip_prefix("--disk=").map(|path| (path, false));
+    writable.or_else(|| Some((arg.strip_prefix("--disk-read-only=")?, true)))
 }
 
 /// The frames a file lists, one a line in hexadecimal, without their check sequence: the wire adds
@@ -232,9 +262,10 @@ trait Machine: Environment {
     fn read(&self, addr: u64, out: &mut [u8]);
     /// One step of `hart`, with its events in `seen`.
     fn step(&mut self, hart: &mut ArchitecturalState, seen: &mut Vec<HartEvent>) -> Step;
-    /// Whether time alone can still bring `hart` an interrupt. The processor's own rules are asked,
-    /// as if every timer the hart hears had expired.
-    fn may_be_interrupted(&self, hart: &mut ArchitecturalState) -> bool;
+    /// Whether `hart` can still get an interrupt without doing anything for it: from time alone, from
+    /// what a device has under way, or, if there is `typing` to come, from the terminal. The
+    /// processor's own rules are asked, as if each of these had come.
+    fn may_be_interrupted(&self, hart: &mut ArchitecturalState, typing: bool) -> bool;
     /// What the program has written on its console so far.
     fn said(&self) -> &[u8];
     /// `characters` arrive on the serial port, after what is still to arrive.
@@ -243,6 +274,13 @@ trait Machine: Environment {
     /// reset is asked.
     fn take_input(&mut self) -> Vec<u8> {
         Vec::new()
+    }
+    /// The run is over: the disk, with its power on, from a board that has one.
+    fn into_disk(self) -> Option<VirtioBlk>
+    where
+        Self: Sized,
+    {
+        None
     }
     /// The run is over: the program's console text, whole.
     fn console(&mut self) -> &[u8];
@@ -289,7 +327,7 @@ impl Machine for Netboard {
 
     /// This board drives no level (`OB-GC-ENV-INTERRUPT-SOURCES-V6`), so the processor's own timer
     /// is the only one.
-    fn may_be_interrupted(&self, hart: &mut ArchitecturalState) -> bool {
+    fn may_be_interrupted(&self, hart: &mut ArchitecturalState, _: bool) -> bool {
         supervisor_timer_expired(hart)
     }
 
@@ -360,8 +398,8 @@ impl Machine for Virtboard {
     }
 
     /// `mtime` can reach any `mtimecmp`, and any `stimecmp`, by itself. Only the program can raise
-    /// the software interrupt.
-    fn may_be_interrupted(&self, hart: &mut ArchitecturalState) -> bool {
+    /// the software interrupt, and the serial port's pin is not connected.
+    fn may_be_interrupted(&self, hart: &mut ArchitecturalState, _: bool) -> bool {
         // The board drives the levels again at its next step.
         hart.drive(Inputs {
             machine_software: self.clint0().software_pending(0),
@@ -389,22 +427,102 @@ impl Machine for Virtboard {
     }
 
     fn remarks(&mut self) -> Vec<String> {
-        let mut said = Vec::new();
-        let (unread, notes) = (self.uart0().unread(), self.uart0().notes());
-        if unread > 0 {
-            said.push(format!(
-                "characters of the serial input that never arrived: {unread}"
-            ));
+        remarks_of(self)
+    }
+}
+
+/// What there is to say about the devices that two boards have.
+fn remarks_of(board: &Virtboard) -> Vec<String> {
+    let mut said = Vec::new();
+    let (unread, notes) = (board.uart0().unread(), board.uart0().notes());
+    if unread > 0 {
+        said.push(format!(
+            "characters of the serial input that never arrived: {unread}"
+        ));
+    }
+    if notes != Default::default() {
+        said.push(format!("the serial port noted {notes:?}"));
+    }
+    for (count, what) in [
+        (
+            board.clint0().off_map(),
+            "the timer block's reserved offsets",
+        ),
+        (board.test0().ignored(), "the test device that mean nothing"),
+    ] {
+        if count > 0 {
+            said.push(format!("accesses to {what}: {count}"));
         }
-        if notes != Default::default() {
-            said.push(format!("the serial port noted {notes:?}"));
+    }
+    said
+}
+
+impl Machine for Computer {
+    const RAM: Region = computer::map::RAM0;
+
+    fn place(&mut self, addr: u64, part: &[u8]) -> bool {
+        self.load_image(addr, part).is_ok()
+    }
+
+    fn read(&self, addr: u64, out: &mut [u8]) {
+        self.read_ram(addr, out).expect("the RAM has it");
+    }
+
+    fn step(&mut self, hart: &mut ArchitecturalState, seen: &mut Vec<HartEvent>) -> Step {
+        match self.run_observed(hart, 1, seen) {
+            computer::Stop::Steps => Step::Went,
+            computer::Stop::Asked(ask) => Step::Asked(ask),
+            computer::Stop::Failed(error) => Step::Failed(error),
         }
+    }
+
+    /// As on the second board, and the interrupt controller may bring what the disk or the serial port
+    /// has to say. Which of them the program listens to is not asked, so a program that waits for
+    /// neither may be thought to wait until both rest.
+    fn may_be_interrupted(&self, hart: &mut ArchitecturalState, typing: bool) -> bool {
+        let now = self.inputs();
+        let coming = typing || !self.rests();
+        // The board drives the levels again at its next step.
+        hart.drive(Inputs {
+            machine_timer: true,
+            machine_external: now.machine_external || coming,
+            supervisor_external: now.supervisor_external || coming,
+            ..now
+        });
+        supervisor_timer_expired(hart)
+    }
+
+    fn said(&self) -> &[u8] {
+        self.base().uart0().sent()
+    }
+
+    fn type_in(&mut self, characters: &[u8]) {
+        Computer::type_in(self, characters);
+    }
+
+    fn take_input(&mut self) -> Vec<u8> {
+        Computer::take_input(self)
+    }
+
+    fn into_disk(self) -> Option<VirtioBlk> {
+        Some(self.into_parts().1)
+    }
+
+    fn console(&mut self) -> &[u8] {
+        Computer::console(self)
+    }
+
+    fn remarks(&mut self) -> Vec<String> {
+        let mut said = remarks_of(self.base());
         for (count, what) in [
             (
-                self.clint0().off_map(),
-                "the timer block's reserved offsets",
+                self.plic0().off_map(),
+                "the interrupt controller that reach no register",
             ),
-            (self.test0().ignored(), "the test device that mean nothing"),
+            (
+                self.disk0().forbidden(),
+                "the disk that a driver must not make",
+            ),
         ] {
             if count > 0 {
                 said.push(format!("accesses to {what}: {count}"));
@@ -418,8 +536,8 @@ impl Machine for Virtboard {
 /// have written the register it jumps through, so it is tried once more. The second jump writes
 /// the same value again, so the pc and the two counters are all there is to put back. It reaches no
 /// device, and the board's clock stands still for it.
-fn stays_for_ever(board: &mut impl Machine, hart: &mut ArchitecturalState) -> bool {
-    if board.may_be_interrupted(hart) {
+fn stays_for_ever(board: &mut impl Machine, hart: &mut ArchitecturalState, typing: bool) -> bool {
+    if board.may_be_interrupted(hart, typing) {
         return false;
     }
     if hart.hart_state().is_waiting() {
@@ -492,6 +610,11 @@ struct Typist {
 }
 
 impl Typist {
+    /// Whether anything may still be typed.
+    fn may_type(&self) -> bool {
+        self.live.is_some() || !self.script.is_done()
+    }
+
     /// The keys that reach the board at `step`, or why the run ends there.
     fn look(&mut self, step: u64, said: &[u8]) -> Result<Vec<u8>, String> {
         let mut keys = self.script.look(step, said);
@@ -574,14 +697,15 @@ fn until_it_ends(
             // its mode it leads there again and changes nothing that matters, so the next will be
             // the same. After a first one that instruction may yet succeed: a trap changes the
             // mode that `mstatus.MPRV` selects.
-            if before.is_some() && from == to && !board.may_be_interrupted(hart) {
+            if before.is_some() && from == to && !board.may_be_interrupted(hart, typist.may_type())
+            {
                 return failed(format!(
                     "crashed after {step} steps: {first}, and no handler runs at {handler:#x}"
                 ));
             }
             chain = Some(first);
         }
-        if quiet && hart.pc() == from_pc && stays_for_ever(board, hart) {
+        if quiet && hart.pc() == from_pc && stays_for_ever(board, hart, typist.may_type()) {
             return Ok(format!("ended after {step} steps"));
         }
     }
@@ -623,7 +747,7 @@ fn load<M: Machine>(board: &mut M, image: &elf::Image, bytes: &[u8]) -> Result<(
 }
 
 /// Run the program on the board that `new` makes, given what its wires will bring.
-fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>]) -> M) -> ExitCode {
+fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk) -> M) -> ExitCode {
     let refused = |what: &str, why: &dyn std::fmt::Display| {
         eprintln!("board run: {what}: {why}");
         ExitCode::from(2)
@@ -656,6 +780,14 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>]) -> M) -> E
         Ok(image) => image,
         Err(why) => return refused(&request.program, &why),
     };
+    // Without a file the disk has no sectors.
+    let (file, mut disk) = match &request.disk {
+        None => (None, VirtioBlk::new(Vec::new())),
+        Some((path, read_only)) => match DiskFile::open(path, *read_only) {
+            Err(why) => return refused(path, &why),
+            Ok((file, disk)) => (Some((path, file)), disk),
+        },
+    };
     // Last, so that nothing is refused with the terminal prepared or an empty file left behind.
     let live = match &request.serial_live {
         None => None,
@@ -669,8 +801,9 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>]) -> M) -> E
     let mut shown = Console::new(std::io::stdout());
     let mut input = request.serial_input.clone().into_bytes();
     let (mut taken, mut restarts) = (0, 0);
+    let mut powered = false; // the disk still has its power when the command ends
     let (mut board, hart, end) = loop {
-        let mut board = new(&input, &recorded);
+        let mut board = new(&input, &recorded, disk);
         if let Err(why) = load(&mut board, &image, &bytes) {
             return refused(&request.program, &why);
         }
@@ -699,6 +832,7 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>]) -> M) -> E
             Err(Halt::Failed(why)) => break (board, hart, Err(why)),
             Err(Halt::Reset(step)) if restarts == request.restarts => {
                 let why = "the program asks for a reset, and --restarts allows no other start";
+                powered = true;
                 break (
                     board,
                     hart,
@@ -718,6 +852,9 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>]) -> M) -> E
                 shares.starts_again();
                 shown.written = 0;
                 taken = step;
+                disk = board
+                    .into_disk()
+                    .unwrap_or_else(|| VirtioBlk::new(Vec::new()));
             }
         }
     };
@@ -734,6 +871,22 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>]) -> M) -> E
     }
     if let Some(left) = typist.script.left() {
         eprintln!("{left}");
+    }
+    if let (Some((path, file)), Some(disk)) = (file, board.into_disk()) {
+        let lost = if powered { 0 } else { disk.unflushed() };
+        if lost > 0 {
+            eprintln!(
+                "sectors that the program wrote and never flushed, lost with the power: {lost}"
+            );
+        }
+        let left = if powered {
+            disk.contents()
+        } else {
+            disk.power_off()
+        };
+        if let Err(why) = file.keep(&left) {
+            return refused(path, &why);
+        }
     }
     code
 }
