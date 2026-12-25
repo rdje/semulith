@@ -1,12 +1,14 @@
 ;; serial.probe.sexp — what `serial.s` must see on uart0 (P5-BOARD.15 i, 2026-12-24). Derived from TI's SLLS177I
 ;; and the board's serial decisions before the program ran.
 ;;
-;; The first character time is that of the format after a reset, 5 data bits with a divisor of 0, which
-;; counts as 1: 304 ticks. The program has set 8 data bits by then, so the next ones take 435. They end after
-;; 304, 739 and 1,174 steps. The program looks at step 1,242, and the fourth ends after 1,609.
+;; A bit time is 16 / 3,686,400 s, or 43.4 ticks, and a character of 8 data bits takes ten of them, 434 ticks.
+;; To the port: the terminal begins when the program has set the format, at step 22. Each character is there in
+;; the middle of its stop bit, 9.5 bit times after it began: h at step 434 and i at 868.
+;; From the port: the first start bit comes one bit time after the write at step 33. The three characters have
+;; left at steps 511, 945 and 1,379. The program looks at step 1,442.
 
 (probe (program "serial.s")
-  (steps 1260)
+  (steps 1460)
   (serial_input "hi")
   (access (region "uart0") (kind store) (offset "0x7") (step 3) (width B) (value "0xa5")
     (derivation "Any byte will do.")
@@ -45,7 +47,7 @@
     (derivation "IIR: bits 6 and 7 say that the FIFOs are on, and no interrupt is pending.")
     (source "SLLS177I §7.7.6, Table 7-3"))
   (access (region "uart0") (kind store) (offset "0x0") (step 33) (width B) (value "0x6f")
-    (derivation "THR: o. The shift register is idle, so it moves there.")
+    (derivation "THR: o. The shift register is idle, so it will move there with its start bit.")
     (source "SLLS177I §7.7.14"))
   (access (region "uart0") (kind store) (offset "0x0") (step 35) (width B) (value "0x6b")
     (derivation "THR: k, which waits in the FIFO.")
@@ -54,25 +56,25 @@
     (derivation "THR: a line feed, behind it.")
     (source "SLLS177I §7.7.14"))
   (access (region "uart0") (kind load) (offset "0x5") (step 38) (width B) (value "0x00")
-    (derivation "LSR: two characters wait, so neither THRE nor TEMT; nothing has arrived.")
+    (derivation "LSR: characters wait, so neither THRE nor TEMT; nothing has arrived.")
     (source "SLLS177I §7.7.8, bits 0, 5 and 6"))
-  (access (region "uart0") (kind load) (offset "0x5") (step 1242) (width B) (value "0x61")
-    (derivation "LSR: three character times are over. All three have left, and both recorded characters wait: DR, THRE and TEMT.")
+  (access (region "uart0") (kind load) (offset "0x5") (step 1442) (width B) (value "0x61")
+    (derivation "LSR: all three have left, and both recorded characters wait: DR, THRE and TEMT.")
     (source "SLLS177I §7.7.8, bits 0, 5 and 6; D-VIRT-UART-WIRE"))
-  (access (region "uart0") (kind load) (offset "0x0") (step 1245) (width B) (value "0x68")
+  (access (region "uart0") (kind load) (offset "0x0") (step 1445) (width B) (value "0x68")
     (derivation "RBR: the first recorded character, h.")
     (source "SLLS177I §7.7.12"))
-  (access (region "uart0") (kind store) (offset "0x0") (step 1246) (width B) (value "0x68")
-    (derivation "THR: it goes back, straight to the shift register.")
+  (access (region "uart0") (kind store) (offset "0x0") (step 1446) (width B) (value "0x68")
+    (derivation "THR: it goes back.")
     (source "SLLS177I §7.7.14"))
-  (access (region "uart0") (kind load) (offset "0x0") (step 1247) (width B) (value "0x69")
+  (access (region "uart0") (kind load) (offset "0x0") (step 1447) (width B) (value "0x69")
     (derivation "RBR: the second, i.")
     (source "SLLS177I §7.7.12"))
-  (access (region "uart0") (kind store) (offset "0x0") (step 1248) (width B) (value "0x69")
+  (access (region "uart0") (kind store) (offset "0x0") (step 1448) (width B) (value "0x69")
     (derivation "THR: it waits in the FIFO behind the h.")
     (source "SLLS177I §7.7.14"))
-  (access (region "uart0") (kind load) (offset "0x5") (step 1249) (width B) (value "0x00")
-    (derivation "LSR: the receiver is empty, and the i still waits to be sent.")
+  (access (region "uart0") (kind load) (offset "0x5") (step 1449) (width B) (value "0x00")
+    (derivation "LSR: the receiver is empty, and both characters wait to be sent.")
     (source "SLLS177I §7.7.8, bits 0, 5 and 6"))
   (signal (line machine-timer) (level 1) (after 0)
     (derivation "mtime and mtimecmp both hold 0 after power-on, and the level is high while mtime is not less. No probe step changes that here, and the interrupt is not enabled.")

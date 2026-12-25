@@ -3,12 +3,14 @@
 //!
 //! Twelve registers behind eight byte addresses, two FIFOs of 16 places and one shift register each
 //! way, which is all that a register read can show (the dossier's hidden-state census). The model
-//! has no clock of its own. Whoever composes it hands its baud generator the cycles of the input clock
-//! ([`Tl16c550c::clock`]), says when a character time has passed ([`Tl16c550c::character_time`]), what arrives on the line ([`Tl16c550c::arrive`]) and how the
-//! modem inputs stand ([`Tl16c550c::drive`]). The line carries whole characters, each with the levels
-//! that its sender's format gives it ([`Frame`]).
+//! has no clock of its own: whoever composes it hands over the cycles of the input clock
+//! ([`Tl16c550c::clock`]), and the part does the rest. It sends and receives bit by bit, and counts
+//! the time-out and the transmitter interrupt's delay from the event that began them. The pins are
+//! levels: SOUT ([`Tl16c550c::line_out`]), SIN ([`Tl16c550c::line_in`]) and the modem's
+//! ([`Tl16c550c::outputs`], [`Tl16c550c::drive`]). RCLK is joined to BAUDOUT, so both directions
+//! have one speed. [`Tl16c550c::next_change`] says how long nothing will happen by itself.
 //!
-//! The data sheet leaves 16 points open. A board that composes the part answers each in its
+//! The data sheet leaves 14 points open. A board that composes the part answers each in its
 //! `board.sexp`; until one does, the model does this, and [`Notes`] counts what a guest cannot see:
 //!
 //! - `BUS`: only the three address lines of the part count. The board maps registers and widths.
@@ -18,16 +20,17 @@
 //! - `RBR-EMPTY`: a read with no character waiting returns the last one again, and is noted.
 //! - `RBR-UPPER`: the bits above a short character read 0.
 //! - `THR-FULL`: a character written with no place free is lost, and is noted.
-//! - `TIMEOUT`: the time-out comes when the fourth quiet character time has passed.
 //! - `TIMEOUT-ENABLE`: IER bit 0 enables it, as it does the received data interrupt.
 //! - `TIMEOUT-TIE`: IIR names the received data interrupt first. The time-out is there for the
 //!   characters that do not reach the trigger level.
-//! - `THRE-DELAY`: the transmitter interrupt comes at once.
 //! - `AUTOFLOW-NO-FIFO`: auto-CTS works without the FIFOs; auto-RTS does not, having no level.
 //! - `INPUTS`: the modem inputs rest inactive until the board drives them.
 //! - `DIVISOR-ZERO`: characters move all the same, as with a divisor of 1, and each is noted.
 mod frame;
-pub use frame::{half_bits, Frame};
+mod shift;
+pub use frame::Frame;
+use shift::{character_periods, BIT, HALF_BIT};
+pub use shift::{Ear, Leaving};
 
 use std::collections::VecDeque;
 
@@ -90,7 +93,7 @@ const PARITY: u8 = 1 << 3;
 /// LCR bit 6: hold SOUT at the spacing level.
 const BREAK: u8 = 1 << 6;
 /// LCR bit 7: addresses 0 and 1 are the divisor.
-const DLAB: u8 = 1 << 7;
+pub const DLAB: u8 = 1 << 7;
 
 /// MCR bit 0, and the output DTR.
 pub const DTR: u8 = 1;
@@ -138,8 +141,11 @@ pub const RI: u8 = 1 << 6;
 /// MSR bit 7, and the input DCD.
 pub const DCD: u8 = 1 << 7;
 
-/// Quiet character times that make a time-out.
-const TIMEOUT: u8 = 4;
+/// Periods from a write to THR to the start bit, with nothing leaving. The sheet has 8 to 24 (§5.11,
+/// td15).
+const START: u16 = BIT;
+/// Periods from the start bit to the transmitter interrupt. The sheet has 8 to 10 (§5.11, td16).
+const START_TO_INTERRUPT: u16 = HALF_BIT;
 
 /// What a guest did that it cannot observe going wrong. No register reports these.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -163,13 +169,28 @@ struct Received {
     errors: u8,
 }
 
+/// What the transmitter's shift register does. Times are in periods of BAUDOUT.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Sending {
+    #[default]
+    Nothing,
+    /// The start bit of the next character comes after this time.
+    Soon(u16),
+    /// A character is leaving. In the middle of its last stop bit `another` has been decided:
+    /// whether the next one follows it directly.
+    Character { leaving: Leaving, another: bool },
+}
+
 /// One serial port: the registers a guest reaches, and the pins a board connects.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tl16c550c {
     receiver: VecDeque<Received>,
     transmitter: VecDeque<u8>,
-    /// The transmitter shift register: the character that is leaving.
-    leaving: Option<u8>,
+    sending: Sending,
+    /// The receiver's shift register.
+    ear: Ear,
+    /// SIN is at the spacing level.
+    spaces: bool,
     /// The character a read of RBR returned last.
     last_read: u8,
     ier: u8,
@@ -188,12 +209,18 @@ pub struct Tl16c550c {
     inputs: u8,
     /// The transmitter interrupt waits to be reported.
     empty_pending: bool,
-    /// Character times since the last arrival or read, counted up to [`TIMEOUT`].
-    quiet: u8,
+    /// The periods until it does, once the transmitter is empty.
+    empty_in: Option<u16>,
+    /// Two characters have been in the transmitter FIFO at once since it was last empty.
+    two_at_once: bool,
+    /// FCR bit 0 has changed, and no transmitter interrupt has come since.
+    fifos_changed: bool,
+    /// The periods since the last arrival or read, while a character waits and none has timed out.
+    quiet: u16,
+    /// The time-out has come, and RBR has not been read since.
+    timed_out: bool,
     /// Auto-RTS holds RTS inactive.
     rts_withheld: bool,
-    /// Character times until the receiver, after a break, takes the line to mark again.
-    spacing: u8,
     notes: Notes,
 }
 
@@ -205,10 +232,14 @@ impl Tl16c550c {
     }
 
     /// A master reset (Table 7-2). SCR, the divisor with its counter and RBR keep what they hold,
-    /// and so do the modem inputs, which are the board's.
+    /// read or not, and so do the inputs, which are the board's.
     pub fn master_reset(&mut self) {
         *self = Self {
-            last_read: self.last_read,
+            last_read: self
+                .receiver
+                .front()
+                .map_or(self.last_read, |oldest| oldest.character),
+            spaces: self.spaces,
             scr: self.scr,
             divisor: self.divisor,
             counted: self.counted,
@@ -216,6 +247,7 @@ impl Tl16c550c {
             notes: self.notes,
             ..Self::default()
         };
+        self.listen();
     }
 
     /// A guest read of one register. Only the low three bits of `address` reach the part.
@@ -257,52 +289,20 @@ impl Tl16c550c {
             LSR | MSR => self.notes.status_writes += 1,
             _ => self.scr = data,
         }
+        self.wake();
+        self.listen();
     }
 
-    /// One character time passes: the character in the shift register has left, and the next one
-    /// takes its place. Returns what SOUT showed: a character, a space for the whole time during a
-    /// break, and `None` where it only marked, as it does in loop-back. There the part receives the
-    /// character itself.
-    pub fn character_time(&mut self) -> Option<Frame> {
-        self.spacing = self.spacing.saturating_sub(1);
-        if self.fifos_on() && !self.receiver.is_empty() && self.quiet < TIMEOUT {
-            self.quiet += 1;
-        }
-        let frame = self
-            .leaving
-            .take()
-            .map(|character| Frame::new(character, self.lcr));
-        if frame.is_some() {
-            self.notes.without_a_divisor += u64::from(self.divisor == 0);
-            self.next_character();
-        }
-        if self.mcr & LOOP != 0 {
-            if let Some(frame) = frame {
-                self.receive(frame);
-            }
-            return None;
-        }
-        if self.lcr & BREAK != 0 {
-            return Some(Frame::space(self.lcr));
-        }
-        frame
+    /// The level of SOUT: `true` marks. In loop-back it only marks, and in a break it only spaces.
+    #[must_use]
+    pub fn line_out(&self) -> bool {
+        self.mcr & LOOP != 0 || (self.lcr & BREAK == 0 && self.shifted_out())
     }
 
-    /// A character arrives on SIN, in its sender's format. The part reads it in its own, and finds
-    /// the errors itself. In loop-back SIN is disconnected, and nothing happens.
-    ///
-    /// After a break the receiver waits for the line to mark: more of the same break is not another
-    /// one. A character time in which nothing arrives is one in which the line marks.
-    pub fn arrive(&mut self, frame: Frame) {
-        if self.mcr & LOOP != 0 {
-            return;
-        }
-        let space = frame.received(self.lcr).1 & BI != 0;
-        let more_of_it = space && self.spacing > 0;
-        self.spacing = if space { 2 } else { 0 };
-        if !more_of_it {
-            self.receive(frame);
-        }
+    /// The board gives SIN a level: `true` marks. In loop-back SIN is disconnected.
+    pub fn line_in(&mut self, marks: bool) {
+        self.spaces = !marks;
+        self.listen();
     }
 
     /// The board drives the modem inputs: `active` has the bits of the active ones ([`CTS`],
@@ -311,6 +311,7 @@ impl Tl16c550c {
         let before = self.levels();
         self.inputs = active & (CTS | DSR | RI | DCD);
         self.levels_moved(before);
+        self.wake();
     }
 
     /// The modem outputs that are active ([`DTR`], [`RTS`], [`OUT1`], [`OUT2`]).
@@ -335,12 +336,19 @@ impl Tl16c550c {
         self.divisor
     }
 
-    /// `cycles` of the input clock pass. Returns how many periods of the baud generator's output
-    /// end in them: 16 are one bit time (§7.7.11).
+    /// `cycles` of the input clock pass, with the inputs as they are. Returns how many periods of the
+    /// baud generator's output end in them: 16 are one bit time (§7.7.11).
     pub fn clock(&mut self, cycles: u64) -> u64 {
         let counted = u64::from(self.counted) + cycles;
         self.counted = (counted % self.period()) as u16;
-        counted / self.period()
+        let periods = counted / self.period();
+        let mut left = periods;
+        while let Some(next) = self.next_change().filter(|_| left > 0) {
+            let step = left.min(next.into());
+            self.pass(step as u16);
+            left -= step;
+        }
+        periods
     }
 
     /// The cycles of the input clock until `periods` of the generator's output have ended, one or
@@ -350,7 +358,25 @@ impl Tl16c550c {
         periods * self.period() - u64::from(self.counted)
     }
 
-    /// The format of a character, for [`Frame::new`] and [`Frame::received`]: LCR.
+    /// The periods of the generator's output until the part changes something by itself: a level, a
+    /// register or an interrupt. `None` if only the guest or an input can.
+    #[must_use]
+    pub fn next_change(&self) -> Option<u16> {
+        let sending = match self.sending {
+            Sending::Nothing => None,
+            Sending::Soon(left) => Some(left),
+            Sending::Character { leaving, .. } => Some(leaving.next()),
+        };
+        let quiet = self
+            .counts_quiet()
+            .then(|| (self.timeout() - self.quiet.min(self.timeout())).max(1));
+        [sending, self.ear.next(), quiet, self.empty_in]
+            .into_iter()
+            .flatten()
+            .min()
+    }
+
+    /// The format of a character, for [`Frame::new`] and [`Ear::hear`]: LCR.
     #[must_use]
     pub fn format(&self) -> u8 {
         self.lcr
@@ -361,6 +387,12 @@ impl Tl16c550c {
     #[must_use]
     pub fn has_a_place(&self) -> bool {
         self.mcr & LOOP == 0 && self.receiver.len() < self.places()
+    }
+
+    /// Whether characters wait or leave, and CTS does not hold them.
+    #[must_use]
+    pub fn sends(&self) -> bool {
+        self.sending != Sending::Nothing
     }
 
     /// What the guest did that no register reports.
@@ -410,10 +442,12 @@ impl Tl16c550c {
         };
         self.last_read = oldest.character;
         self.quiet = 0;
+        self.timed_out = false;
         if let Some(next) = self.receiver.front_mut() {
             self.errors |= std::mem::take(&mut next.errors);
         }
         self.withhold_rts();
+        self.wake();
         self.last_read
     }
 
@@ -424,32 +458,152 @@ impl Tl16c550c {
             return;
         }
         self.transmitter.push_back(character);
+        self.two_at_once |= self.transmitter.len() > 1;
         self.empty_pending = false;
-        self.next_character();
+        self.empty_in = None;
     }
 
-    /// The oldest character moves to the shift register, if that is idle and auto-CTS allows it.
-    fn next_character(&mut self) {
-        let held = self.mcr & AUTOFLOW != 0 && self.levels() & CTS == 0;
-        if held || self.leaving.is_some() {
+    /// `periods` pass, no more than [`Tl16c550c::next_change`].
+    fn pass(&mut self, periods: u16) {
+        if self.counts_quiet() {
+            self.quiet += periods;
+            self.timed_out = self.quiet >= self.timeout();
+        }
+        let arrived = self.ear.pass(periods);
+        if let Some((character, errors)) = arrived {
+            self.receive(character, errors);
+        }
+        self.withhold_rts();
+        if let Some(left) = self.empty_in {
+            self.empty_in = Some(left - periods).filter(|left| *left > 0);
+            if self.empty_in.is_none() {
+                self.report_empty();
+            }
+        }
+        self.send(periods);
+        self.wake();
+        self.listen();
+    }
+
+    /// The transmitter's shift register goes on.
+    fn send(&mut self, periods: u16) {
+        let may_send = self.may_send();
+        match &mut self.sending {
+            Sending::Nothing => {}
+            Sending::Soon(left) => {
+                *left -= periods;
+                if *left == 0 {
+                    self.begin(may_send);
+                }
+            }
+            Sending::Character { leaving, another } => {
+                leaving.pass(periods);
+                match leaving.left() {
+                    HALF_BIT => *another = may_send,
+                    0 => {
+                        let another = *another;
+                        self.begin(another);
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    /// The shift register is free. With `another` the oldest character moves to it, if it is still
+    /// there, and its start bit begins.
+    fn begin(&mut self, another: bool) {
+        self.sending = Sending::Nothing;
+        if !another {
             return;
         }
-        self.leaving = self.transmitter.pop_front();
-        if self.leaving.is_some() && self.transmitter.is_empty() {
+        let Some(character) = self.transmitter.pop_front() else {
+            return;
+        };
+        self.notes.without_a_divisor += u64::from(self.divisor == 0);
+        self.sending = Sending::Character {
+            leaving: Leaving::new(Frame::new(character, self.lcr)),
+            another: false,
+        };
+        if self.transmitter.is_empty() {
             self.transmitter_emptied();
         }
     }
 
+    /// A character waits, and auto-CTS allows it to go (§7.3).
+    fn may_send(&self) -> bool {
+        let held = self.mcr & AUTOFLOW != 0 && !self.clear_to_send();
+        !self.transmitter.is_empty() && !held
+    }
+
+    /// With nothing leaving, a character that may go will begin soon.
+    fn wake(&mut self) {
+        if self.sending == Sending::Nothing && self.may_send() {
+            self.sending = Sending::Soon(START);
+        }
+    }
+
+    /// CTS as the transmitter sees it. In loop-back that is the output RTS, with what auto-RTS does
+    /// to it: "the four modem control outputs are internally connected to the four inputs" (§7.7.9).
+    fn clear_to_send(&self) -> bool {
+        if self.mcr & LOOP != 0 {
+            return self.mcr & RTS != 0 && !self.rts_withheld;
+        }
+        self.inputs & CTS != 0
+    }
+
+    /// The level that leaves the transmitter's shift register, whatever SOUT shows.
+    fn shifted_out(&self) -> bool {
+        !matches!(self.sending, Sending::Character { leaving, .. } if !leaving.marks())
+    }
+
+    /// The receiver hears SIN, or in loop-back the transmitter's shift register.
+    fn listen(&mut self) {
+        let marks = if self.mcr & LOOP != 0 {
+            self.shifted_out()
+        } else {
+            !self.spaces
+        };
+        self.ear.hear(marks, self.lcr);
+    }
+
+    /// The transmitter is empty, by a start bit or by a clear. The interrupt follows. In the FIFO mode
+    /// it waits until the last stop bit of the one character that was there (§7.7.3, transmit item 2).
     fn transmitter_emptied(&mut self) {
+        let alone = self.fifos_on() && !self.two_at_once && !self.fifos_changed;
+        self.two_at_once = false;
+        let delay = if alone {
+            let last_stop_bit = match character_periods(self.lcr) % BIT {
+                0 => BIT,
+                half => half,
+            };
+            character_periods(self.lcr) - last_stop_bit
+        } else {
+            0
+        };
+        self.empty_in = Some(START_TO_INTERRUPT + delay);
+    }
+
+    /// The transmitter interrupt becomes pending, if it is enabled.
+    fn report_empty(&mut self) {
         self.empty_pending = self.ier & ETBEI != 0;
+        self.fifos_changed &= !self.empty_pending;
+    }
+
+    /// The quiet time is counted: a character waits in the FIFO, and has not timed out.
+    fn counts_quiet(&self) -> bool {
+        self.fifos_on() && !self.receiver.is_empty() && !self.timed_out
+    }
+
+    /// The periods that make a time-out: "more than four continuous character times" (§7.7.3). The
+    /// first one ends less than a whole period after the event, so there is one more.
+    fn timeout(&self) -> u16 {
+        4 * character_periods(self.lcr) + 1
     }
 
     /// A character has been received in the shift register.
-    fn receive(&mut self, frame: Frame) {
-        let (character, errors) = frame.received(self.lcr);
-        if self.quiet < TIMEOUT {
-            self.quiet = 0;
-        }
+    fn receive(&mut self, character: u8, errors: u8) {
+        self.quiet = 0;
         if self.receiver.len() == self.places() {
             self.errors |= OE;
             if self.fifos_on() {
@@ -462,20 +616,24 @@ impl Tl16c550c {
             self.errors |= std::mem::take(&mut arrived.errors);
         }
         self.receiver.push_back(arrived);
-        self.withhold_rts();
     }
 
-    /// Auto-RTS (§7.2): inactive from the trigger level until the FIFO is empty, or, at level 14,
-    /// while the FIFO is full. A character arrives whole here, so the sixteenth has no beginning.
+    /// Auto-RTS (§7.2): inactive from the trigger level until the FIFO is empty. At level 14 it is
+    /// inactive from the first data bit of the sixteenth character until a place is free and no
+    /// character is arriving, or two places are (§7.5, Figure 7-4).
     fn withhold_rts(&mut self) {
         let waiting = self.receiver.len();
+        let last_place = waiting == FIFO_DEPTH - 1;
         let (stop, resume) = match self.trigger() {
-            14 => (FIFO_DEPTH, FIFO_DEPTH - 1),
-            level => (level, 0),
+            14 => (
+                waiting == FIFO_DEPTH || (last_place && self.ear.has_a_data_bit()),
+                waiting < FIFO_DEPTH - 1 || (last_place && !self.ear.hears()),
+            ),
+            level => (waiting >= level, waiting == 0),
         };
-        if !self.fifos_on() || waiting <= resume {
+        if !self.fifos_on() || resume {
             self.rts_withheld = false;
-        } else if waiting >= stop {
+        } else if stop {
             self.rts_withheld = true;
         }
     }
@@ -487,6 +645,10 @@ impl Tl16c550c {
             self.empty_pending = false;
         } else if self.ier & ETBEI == 0 {
             self.empty_pending = self.transmitter.is_empty();
+            if self.empty_pending {
+                self.empty_in = None;
+                self.fifos_changed = false;
+            }
         }
         self.ier = enabled;
     }
@@ -501,9 +663,11 @@ impl Tl16c550c {
         } else {
             self.fcr &= !FIFO_ENABLE;
         }
+        self.fifos_changed |= changed;
         if changed || (on && data & CLEAR_RECEIVER != 0) {
             self.receiver.clear();
             self.quiet = 0;
+            self.timed_out = false;
         }
         if (changed || (on && data & CLEAR_TRANSMITTER != 0)) && !self.transmitter.is_empty() {
             self.transmitter.clear();
@@ -520,7 +684,10 @@ impl Tl16c550c {
         self.errors
             | when(!self.receiver.is_empty(), DR)
             | when(empty, THRE)
-            | when(empty && self.leaving.is_none(), TEMT)
+            | when(
+                empty && !matches!(self.sending, Sending::Character { .. }),
+                TEMT,
+            )
             | when(self.fifos_on() && marked, FIFO_ERROR)
     }
 
@@ -533,7 +700,7 @@ impl Tl16c550c {
         output(RTS, CTS) | output(DTR, DSR) | output(OUT1, RI) | output(OUT2, DCD)
     }
 
-    /// The levels were `before` and may have moved: note the changes, and let auto-CTS look again.
+    /// The levels were `before` and may have moved: note the changes.
     fn levels_moved(&mut self, before: u8) {
         let now = self.levels();
         let moved = ((before ^ now) & (CTS | DSR | DCD)) | (before & !now & RI);
@@ -541,7 +708,6 @@ impl Tl16c550c {
         if self.mcr & AUTOFLOW != 0 {
             self.changes &= !CTS_CHANGED;
         }
-        self.next_character();
     }
 
     /// The enabled interrupt of the highest priority whose condition holds, as IIR names it.
@@ -551,7 +717,7 @@ impl Tl16c550c {
         [
             (ELSI, self.errors != 0, LINE_STATUS),
             (ERBI, waiting >= level, RECEIVED),
-            (ERBI, self.quiet == TIMEOUT, TIMED_OUT),
+            (ERBI, self.timed_out, TIMED_OUT),
             (ETBEI, self.empty_pending, EMPTY),
             (EDSSI, self.changes != 0, MODEM_STATUS),
         ]

@@ -48,7 +48,7 @@
       lbu   x7, x5, 5             # LSR: some are waiting still
       bne   x7, x0, done
 
-      addi  x9, x0, 600           # 1,200 steps: all three leave, and two arrive
+      addi  x9, x0, 700           # 1,400 steps: all three leave, and two arrive
 wait: addi  x9, x9, -1
       bne   x9, x0, wait
 

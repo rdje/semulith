@@ -14,6 +14,16 @@ const TRANSMIT: &str =
 const LOOPBACK: &str =
     include_str!("../../../../profiles/tl16c550c-lab-v0/expectations/loopback.expected.sexp");
 
+/// A character arrives in the part's own format.
+fn arrive(port: &mut Tl16c550c, character: u8) {
+    let frame = Frame::new(character, port.format());
+    for half in 0..frame.half_bits() {
+        port.line_in(frame.marks(half));
+        port.clock(port.cycles_to(HALF_BIT.into()));
+    }
+    port.line_in(true);
+}
+
 /// Read what a step names, in its order, and hold each read to its value. Several values are
 /// several reads, and `msr[7:4]` is the upper half of MSR.
 fn observe(port: &mut Tl16c550c, number: usize, pinned: &[Pinned<'_>]) {
@@ -54,7 +64,7 @@ fn the_reads_after_a_master_reset() {
     ] {
         used.store(address, data);
     }
-    used.arrive(Frame::new(b'y', 0x0B));
+    arrive(&mut used, b'y');
     used.store(LSR, 0);
     used.master_reset();
     assert_eq!(
@@ -83,10 +93,10 @@ fn the_receiver_fifo_its_trigger_level_and_its_interrupt() {
     port.store(IER, 0x01);
     observe(&mut port, 1, &steps[0]);
     for character in 0x41..=0x43 {
-        port.arrive(Frame::new(character, 3));
+        arrive(&mut port, character);
     }
     observe(&mut port, 2, &steps[1]);
-    port.arrive(Frame::new(0x44, 3));
+    arrive(&mut port, 0x44);
     for number in 3..=5 {
         observe(&mut port, number, &steps[number - 1]);
     }
@@ -101,6 +111,8 @@ fn the_transmitter_interrupt_and_the_two_ways_to_clear_it() {
     observe(&mut port, 1, &steps[0]);
     observe(&mut port, 2, &steps[1]);
     port.store(DATA, 0x55);
+    // "which moves to the shift register": the start bit begins a bit time later.
+    port.clock(port.cycles_to(BIT.into()));
     observe(&mut port, 3, &steps[2]);
 }
 
@@ -113,7 +125,10 @@ fn the_loop_back_a_driver_finds_the_part_with() {
     observe(&mut port, 1, &steps[0]);
     port.store(LCR, 0x03);
     port.store(DATA, 0xAE);
-    assert_eq!(port.character_time(), None, "SOUT shows nothing");
+    for _ in 0..START + 10 * BIT {
+        port.clock(1);
+        assert!(port.line_out(), "SOUT shows nothing");
+    }
     observe(&mut port, 2, &steps[1]);
 }
 
@@ -128,13 +143,16 @@ fn an_interrupt_driver_echoes_a_line_that_never_pauses() {
         port.store(address, data);
     }
     port.store(IER, ERBI | ETBEI | ELSI);
-    let mut arriving = text.iter();
+    let mut ear = Ear::default();
     let (mut waiting, mut sent, mut causes) = (VecDeque::new(), Vec::new(), [0; 16]);
-    for _ in 0..text.len() + 40 {
-        if let Some(character) = arriving.next() {
-            port.arrive(Frame::new(*character, 3));
+    for number in 0..text.len() + 40 {
+        let frame = text.get(number).map(|character| Frame::new(*character, 3));
+        for half in 0..20 {
+            port.line_in(frame.is_none_or(|frame| frame.marks(half)));
+            ear.hear(port.line_out(), 3);
+            port.clock(HALF_BIT.into());
+            sent.extend(ear.pass(HALF_BIT));
         }
-        sent.extend(port.character_time().map(|frame| frame.received(3).0));
         while port.interrupt() {
             let cause = port.load(IIR) & 0x0F;
             causes[usize::from(cause)] += 1;
@@ -154,7 +172,8 @@ fn an_interrupt_driver_echoes_a_line_that_never_pauses() {
             }
         }
     }
-    assert_eq!(sent, text);
+    let whole: Vec<_> = text.iter().map(|character| (*character, 0)).collect();
+    assert_eq!(sent, whole);
     assert_eq!(port.notes(), Notes::default());
     assert!(causes[usize::from(RECEIVED)] >= 500 / 8, "{causes:?}");
     assert_eq!(
@@ -164,7 +183,43 @@ fn an_interrupt_driver_echoes_a_line_that_never_pauses() {
     );
 }
 
-/// Whatever a guest and a line do, the registers and the pins agree with each other.
+/// "When RTS is connected to CTS, data transmission does not occur unless the receiver FIFO has space
+/// for the data; thus, overrun errors are eliminated" (§7.1). At every trigger level, and however
+/// slowly the characters are read.
+#[test]
+fn two_parts_joined_by_rts_and_cts_lose_nothing() {
+    for (level, pause) in [0x01, 0x41, 0x81, 0xC1]
+        .into_iter()
+        .flat_map(|level| [40, 170, 5_000].map(|pause| (level, pause)))
+    {
+        let [mut near, mut far] = [Tl16c550c::new(), Tl16c550c::new()];
+        for port in [&mut near, &mut far] {
+            for (address, data) in [(LCR, 3), (FCR, level), (MCR, AUTOFLOW | RTS)] {
+                port.store(address, data);
+            }
+        }
+        let (mut next, mut read) = (0, Vec::new());
+        for period in 0..200 * pause.max(170) {
+            while next < 100 && near.transmitter.len() < FIFO_DEPTH {
+                near.store(DATA, next);
+                next += 1;
+            }
+            far.line_in(near.line_out());
+            near.drive(if far.outputs() & RTS != 0 { CTS } else { 0 });
+            near.clock(1);
+            far.clock(1);
+            let status = far.load(LSR);
+            assert_eq!(status & OE, 0, "level {level:#04x}, after {}", read.len());
+            if period % pause == 0 && status & DR != 0 {
+                read.push(far.load(DATA));
+            }
+        }
+        assert_eq!(read, (0..100).collect::<Vec<u8>>(), "{level:#04x}, {pause}");
+    }
+}
+
+/// Whatever a guest and a line do, the registers and the pins agree with each other, and it is the
+/// same whether time passes at once or cycle by cycle.
 #[test]
 fn random_use_keeps_the_registers_consistent() {
     let mut state = 0x2545_F491_4F6C_DD1D_u64;
@@ -176,25 +231,38 @@ fn random_use_keeps_the_registers_consistent() {
     };
     let mut port = Tl16c550c::new();
     let mut seen = [0_u32; 16];
-    for _ in 0..200_000 {
+    for _ in 0..100_000 {
         let [action, address, data, errors, ..] = random();
         match action % 16 {
             0..=3 => {
                 port.load(address);
             }
-            // A set DLAB or loop-back would hide most of the part most of the time.
+            // A set DLAB or loop-back would hide most of the part most of the time, and so would a
+            // speed at which nothing arrives.
             4..=6 if address & 7 == LCR => port.store(LCR, if data < 16 { data | DLAB } else { 3 }),
+            4..=6 if port.divisor_access() && address & 7 <= IER => {
+                port.store(address, if address & 7 == DATA { data & 3 } else { 0 });
+            }
             4..=6 => port.store(address, data),
-            // In the part's own format for the most part, else in another, or as a break.
-            7..=9 => port.arrive(match errors {
-                0..=15 => Frame::space(errors),
-                16..=79 => Frame::new(data, errors),
-                _ => Frame::new(data, port.format()),
-            }),
+            // A character in the part's own format for the most part, else in another.
+            7..=9 => {
+                let format = if errors < 80 { errors } else { port.format() };
+                let frame = Frame::new(data, format);
+                for half in 0..frame.half_bits() {
+                    port.line_in(frame.marks(half));
+                    port.clock(port.cycles_to(HALF_BIT.into()));
+                }
+                port.line_in(true);
+            }
             10 => port.drive(data),
             11 if data == 0 => port.master_reset(),
+            12 => port.line_in(errors >= 64),
             _ => {
-                port.character_time();
+                let cycles = u64::from(data) * u64::from(errors % 8);
+                let mut slowly = port.clone();
+                let periods: u64 = (0..cycles).map(|_| slowly.clock(1)).sum();
+                assert_eq!(port.clock(cycles), periods);
+                assert_eq!(port, slowly);
             }
         }
         assert!(port.receiver.len() <= port.places() && port.transmitter.len() <= port.places());
@@ -202,10 +270,10 @@ fn random_use_keeps_the_registers_consistent() {
             .receiver
             .front()
             .is_none_or(|oldest| oldest.errors == 0));
-        assert!(port.quiet == 0 || (port.fifos_on() && !port.receiver.is_empty()));
+        assert!(!port.timed_out || (port.fifos_on() && !port.receiver.is_empty()));
         assert!(!port.empty_pending || (port.transmitter.is_empty() && port.ier & ETBEI != 0));
-        let held = port.mcr & AUTOFLOW != 0 && port.levels() & CTS == 0;
-        assert!(port.transmitter.is_empty() || port.leaving.is_some() || held);
+        assert!(port.empty_in.is_none() || port.transmitter.is_empty());
+        assert!(!port.may_send() || port.sends(), "a character is forgotten");
         let status = port.line_status();
         assert!(
             status & TEMT == 0 || status & THRE != 0,

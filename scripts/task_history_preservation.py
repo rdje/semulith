@@ -24,8 +24,9 @@ import task_history_archive
 ROOT = Path(__file__).resolve().parent.parent
 ARCHIVE = 'docs/tasks/archive/'
 GENERATED = frozenset(task_history_archive.PATHS)
-MAX_FILES = 96
-MAX_BYTES = 3 * 1024 * 1024
+# Guards against a runaway listing, not a budget: twice what the archive holds (97 files, 2.6 MB on 2026-12-24, P5-BOARD.22).
+MAX_FILES = 192
+MAX_BYTES = 6 * 1024 * 1024
 MAX_FILE = 128 * 1024
 OID = re.compile(rb'(?:[0-9a-f]{40}|[0-9a-f]{64})\Z')
 

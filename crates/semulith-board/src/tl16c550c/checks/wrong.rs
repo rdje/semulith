@@ -68,8 +68,8 @@ pub enum Wrong {
     TimeoutFirst,
     /// Enabling the transmitter interrupt raises nothing.
     SilentWhenEnabled,
-    /// The transmitter interrupt waits for a character time.
-    LateInterrupt,
+    /// The transmitter interrupt comes with the start bit, for a single character too.
+    NeverDelays,
     /// IIR names a waiting character with IER clear.
     PolledStillNames,
     /// MCR bits 6 and 7 read back what was written.
@@ -173,7 +173,7 @@ impl Port {
     /// What the interrupt logic of this port finds.
     fn pending(&self) -> Option<u8> {
         let mut part = self.part.clone();
-        let timed_out = part.quiet == TIMEOUT;
+        let timed_out = part.timed_out;
         match self.wrong {
             // Under 16 characters its interrupt logic finds none.
             Some(Wrong::TriggersAtSixteen)
@@ -184,7 +184,7 @@ impl Port {
             Some(Wrong::SilentOverrun) => part.errors &= !OE,
             Some(Wrong::InterruptsAtOne) => part.fcr &= !0xC0,
             Some(Wrong::TimeoutByLineStatus) if timed_out => {
-                part.quiet = 0;
+                part.timed_out = false;
                 if part.pending().is_none() && part.ier & ELSI != 0 {
                     return Some(TIMED_OUT);
                 }
@@ -192,7 +192,6 @@ impl Port {
             Some(Wrong::TimeoutFirst) if timed_out && part.pending() == Some(RECEIVED) => {
                 return Some(TIMED_OUT);
             }
-            Some(Wrong::LateInterrupt) if self.memory != 0 => part.empty_pending = false,
             Some(Wrong::PolledStillNames) => part.ier |= ERBI,
             _ => {}
         }
@@ -247,7 +246,6 @@ impl Port {
             (Some(Wrong::ReplacesWhenFull), DATA) if part.transmitter.len() == part.places() => {
                 part.transmitter.pop_back();
             }
-            (Some(Wrong::LateInterrupt), DATA | IER) if !divisor => self.memory = 1,
             (Some(Wrong::StatusTakesWrites), LSR) => part.errors = data & 0x1E,
             (Some(Wrong::ModemStatusTakesWrites), MSR) => part.changes = data & 0x0F,
             (Some(Wrong::SevenBitScratch), SCR) => data &= 0x7F,
@@ -264,6 +262,10 @@ impl Port {
             (Some(Wrong::KeepsCharactersOnChange), FCR) => part.receiver = waiting,
             (Some(Wrong::ClearDropsErrors), FCR) if data & CLEAR_RECEIVER != 0 => part.errors = 0,
             (Some(Wrong::SilentWhenEnabled), IER) if !divisor => part.empty_pending = pending,
+            (Some(Wrong::SendsNewestFirst), DATA) if !divisor && !part.transmitter.is_empty() => {
+                part.transmitter.rotate_right(1);
+            }
+            (Some(Wrong::NeverDelays), DATA) if !divisor => part.two_at_once = true,
             _ => {}
         }
     }
@@ -281,37 +283,34 @@ impl Port {
         result
     }
 
-    pub fn character_time(&mut self) -> Option<Frame> {
+    /// One period of the baud generator's output passes.
+    pub fn period(&mut self) {
         let part = &mut self.part;
-        let format = part.lcr;
+        let (format, quiet, timed_out) = (part.lcr, part.quiet, part.timed_out);
+        let (waiting, full) = (part.receiver.len(), part.receiver.len() == part.places());
+        let (newest, overrun) = (part.receiver.back().copied(), part.errors & OE);
         match self.wrong {
-            Some(Wrong::StopsWithoutADivisor) if part.divisor == 0 => return None,
-            Some(Wrong::BreakStopsTheTransmitter) if part.lcr & BREAK != 0 => return None,
+            Some(Wrong::StopsWithoutADivisor) if part.divisor == 0 => return,
+            Some(Wrong::BreakStopsTheTransmitter) if part.lcr & BREAK != 0 => return,
             Some(Wrong::AlwaysEightBits) => part.lcr |= 3,
-            Some(Wrong::SendsNewestFirst) if !part.transmitter.is_empty() => {
-                part.transmitter.rotate_right(1);
-            }
-            Some(Wrong::LateInterrupt) => self.memory = 0,
+            Some(Wrong::PutsTheOverrunIn) => part.errors &= !OE,
             _ => {}
         }
-        let leaving = self.part.leaving;
-        let sent = self.with_its_autoflow(Tl16c550c::character_time);
-        self.part.lcr = format;
-        if self.is(Wrong::LeaksInLoopBack) {
-            return leaving.map(|character| Frame::new(character, format));
-        }
-        sent
-    }
-
-    pub fn arrive(&mut self, frame: Frame) {
+        let cycles = self.part.cycles_to(1);
+        self.with_its_autoflow(|part| part.clock(cycles));
         let part = &mut self.part;
-        let (quiet, full) = (part.quiet, part.receiver.len() == part.places());
-        part.arrive(frame);
+        part.lcr = format;
+        let arrived = part.receiver.len() > waiting || (part.receiver.back().copied() != newest);
         match self.wrong {
-            Some(Wrong::ReadyUntilStatusIsRead) => self.memory = DR,
-            Some(Wrong::ArrivalKeepsCounting) => part.quiet = quiet,
-            Some(Wrong::PutsTheOverrunIn) if full => {
-                part.receiver.back_mut().unwrap().character = frame.received(part.lcr).0;
+            Some(Wrong::ReadyUntilStatusIsRead) if arrived => self.memory = DR,
+            Some(Wrong::ArrivalKeepsCounting) if arrived && waiting > 0 && !timed_out => {
+                part.quiet = quiet + 1;
+            }
+            Some(Wrong::PutsTheOverrunIn) => {
+                if full && part.errors & OE != 0 {
+                    part.receiver.back_mut().unwrap().character = b'X';
+                }
+                part.errors |= overrun;
             }
             Some(Wrong::ShowsErrorsAtOnce) => {
                 for waiting in &mut part.receiver {
@@ -320,6 +319,14 @@ impl Port {
             }
             _ => {}
         }
+    }
+
+    /// The level of SOUT.
+    pub fn line_out(&self) -> bool {
+        if self.is(Wrong::LeaksInLoopBack) {
+            return self.part.shifted_out();
+        }
+        self.part.line_out()
     }
 
     pub fn drive(&mut self, active: u8) {

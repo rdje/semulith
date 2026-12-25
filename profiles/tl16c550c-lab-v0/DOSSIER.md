@@ -31,7 +31,7 @@ What a program trips over:
 
 ## What the data sheet leaves open
 
-Sixteen records carry the mark `composition_disposition "required"`: a model has to do something there, so the board that
+Fourteen records carry the mark `composition_disposition "required"`: a model has to do something there, so the board that
 composes the part has to answer each with exactly one decision. `virtboard-lab-v0` has. The model alone makes the choice on the right.
 
 | Record | What is open | What the model does |
@@ -42,7 +42,6 @@ composes the part has to answer each with exactly one decision. `virtboard-lab-v
 | `RBR-EMPTY`, `RBR-UPPER` | a read with no character waiting; the bits above a short character | gives the last character again and notes it; the bits read 0 |
 | `THR-FULL` | a write with no place free | loses the character and notes it |
 | `LSR-WRITE`, `MSR-WRITE` | a write to a status register | ignores it and notes it |
-| `TIMEOUT`, `THRE-DELAY` | the measure of a character time, on a board without a serial clock | the board says when a character time has passed; the time-out comes with the fourth, the transmitter interrupt at once |
 | `TIMEOUT-ENABLE`, `TIMEOUT-TIE` | which bit of IER enables the time-out; which interrupt IIR names when data is available too | bit 0; the received data interrupt |
 | `AUTOFLOW-NO-FIFO` | autoflow control with the FIFOs off | auto-CTS works, auto-RTS does not |
 | `INPUTS` | what drives SIN and the four modem inputs | they rest inactive until the board drives them |
@@ -54,23 +53,22 @@ Two passages of the sheet contradict themselves, and the records say how they we
 ## State and scope
 
 [`state.sexp`](state.sexp) lists the registers and the FIFOs, and asks what a model has to hold beside them: the error marks of
-each character, the shift register's occupancy, and four marks that no register shows directly. The time a character takes, the
-chip selects, the crystal and the DMA pins are out of scope: no register read can show them.
+each character, what is in each shift register and how far it has come, and the marks and counts that no register shows directly. The chip
+selects, the crystal and the DMA pins are out of scope: no register read can show them.
 
 ## The model
 
-The model has no clock of its own and no pins that a register cannot show. Whoever composes it hands its baud generator the cycles
-of the input clock, and says when a character time has passed, what arrives on the line, and how the modem inputs stand. It counts what a guest did and cannot see: a character written with no place
-free, a read with none waiting, a write to a status register.
+Whoever composes the model hands it the cycles of the input clock and the levels of its inputs, SIN and the four of the modem. It answers
+with the levels of its outputs. Everything between is the part's own: the baud generator divides the input clock by the divisor, a load
+of either latch begins its count anew, and 16 periods of its output are one bit. The transmitter puts out bit after bit. The receiver
+finds a start bit, samples each bit in its middle, and finds the errors itself. The time-out and the delay of the transmitter
+interrupt are counted from the event that began them. The model says how long nothing will happen, so a board need not ask at every cycle.
 
-A character crosses the line with every level that its sender's format gives it: the start bit, 5 to 8 data bits, the parity bit and
-the stop bits. The part reads it in its own format and finds the errors itself.
+It also counts what a guest did and cannot see: a character written with no place free, a read with none waiting, a write to a status
+register.
 
-The baud generator divides the input clock by the divisor. A load of either latch begins its count anew, so a new rate holds at once,
-and in the middle of a character too.
-
-Each of the 46 records reads `implemented`. A reader who did not write the model then found five rules that it breaks all the same, two of
-them in sight of a program: the transmitter interrupt has no delay, and the time-out can come a character time early (`P5-BOARD.22`).
+An earlier version was told by the board when "a character time" had passed. A reader who did not write it found five rules that it
+broke that way, with all checks green (`P5-BOARD.22`). One check had even refused the right behaviour.
 
 Each of the 46 rules has two checks: the model passes an examination, and a port that breaks this one rule fails the same
 examination. Writing the model found one error here: the FIFO expectations had not selected 8 data bits, and after a reset the
@@ -82,7 +80,7 @@ Its book is [`docs/models/tl16c550c-lab-v0/`](../../docs/models/tl16c550c-lab-v0
 
 | Document | Holds |
 | --- | --- |
-| `requirements.sexp` | 46 rules: 30 the sheet states and leaves alone, 16 that a board has to answer |
+| `requirements.sexp` | 46 rules: 32 the sheet states and leaves alone, 14 that a board has to answer |
 | `contract-obligations.sexp` | the same 46 as promises, each with a positive and a negative check in `crates/semulith-board/src/tl16c550c/checks.rs` |
 | `expectations/` | 14 steps in four files: reset, the receiver FIFO, the transmitter interrupt, the loop-back |
 | `sources.sexp`, `state.sexp`, `profile.sexp`, `identity.sexp` | the pin, the state, the decisions, the release identity |

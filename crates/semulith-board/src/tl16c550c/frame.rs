@@ -1,5 +1,5 @@
 //! What the serial line shows while one character crosses it (SLLS177I §7.7.7, Tables 7-6 and 7-7).
-use super::{BI, FE, PARITY, PE, STOP};
+use super::{PARITY, STOP};
 
 /// LCR bit 4: even parity, or with [`STICK`] a parity bit of 0.
 const EVEN: u8 = 1 << 4;
@@ -16,32 +16,19 @@ pub struct Frame {
     levels: u32,
     /// How many half bit times the character takes.
     half_bits: u8,
+    /// How many of them have passed in the middle of the first stop bit.
+    to_arrive: u8,
 }
 
-/// Where the receiver looks in a character of LCR's format: the half bit time in which each bit's
-/// middle lies.
-struct Places {
-    word: u8,
-    parity: Option<u8>,
-    stop: u8,
-}
-
-impl Places {
-    fn of(lcr: u8) -> Self {
-        let word = 5 + (lcr & 3);
-        let parity = (lcr & PARITY != 0).then_some(middle(1 + word));
-        let stop = middle(1 + word + u8::from(parity.is_some()));
-        Self { word, parity, stop }
-    }
-}
-
-/// The middle of bit `n`, counted from the start bit: its second half bit time begins there.
-const fn middle(n: u8) -> u8 {
-    2 * n + 1
+/// The data bits of a character in LCR's format.
+#[must_use]
+pub fn data_bits(lcr: u8) -> u8 {
+    5 + (lcr & 3)
 }
 
 /// The parity bit that goes with `word`, the data bits alone.
-fn parity(word: u8, lcr: u8) -> bool {
+#[must_use]
+pub fn parity(word: u8, lcr: u8) -> bool {
     let even = lcr & EVEN != 0;
     if lcr & STICK != 0 {
         return !even;
@@ -54,7 +41,7 @@ impl Frame {
     /// `character` as LCR's format puts it on the line.
     #[must_use]
     pub fn new(character: u8, lcr: u8) -> Self {
-        let Places { word: bits, .. } = Places::of(lcr);
+        let bits = data_bits(lcr);
         let word = character & (0xFF >> (8 - bits));
         let mut whole = u32::from(word) << 1;
         let mut at = 1 + bits;
@@ -68,7 +55,11 @@ impl Frame {
             let bit = half / 2;
             levels |= u32::from(bit >= at || whole >> bit & 1 != 0) << half;
         }
-        Self { levels, half_bits }
+        Self {
+            levels,
+            half_bits,
+            to_arrive: 2 * at + 1,
+        }
     }
 
     /// A line held at the spacing level for as long as a character of LCR's format takes.
@@ -77,6 +68,7 @@ impl Frame {
         Self {
             levels: 0,
             half_bits: half_bits(lcr),
+            to_arrive: Self::new(0, lcr).to_arrive,
         }
     }
 
@@ -89,12 +81,20 @@ impl Frame {
         }
     }
 
+    /// The half bit times until the middle of the first stop bit.
+    #[must_use]
+    pub fn half_bits_to_arrive(&self) -> u8 {
+        self.to_arrive
+    }
+
     /// The half bit times of the parity bit in LCR's format, and those of the first stop bit.
     #[cfg(test)]
     pub fn parity_and_stop(lcr: u8) -> (u32, u32) {
-        let Places { parity, stop, .. } = Places::of(lcr);
-        let both = |middle: u8| 0b11 << (middle - 1);
-        (parity.map_or(0, both), both(stop))
+        let after_the_word = 2 * (1 + data_bits(lcr));
+        if lcr & PARITY == 0 {
+            return (0, 0b11 << after_the_word);
+        }
+        (0b11 << after_the_word, 0b11 << (after_the_word + 2))
     }
 
     /// How many half bit times the character takes.
@@ -108,44 +108,17 @@ impl Frame {
     pub fn marks(&self, half: u8) -> bool {
         half >= self.half_bits || self.levels >> half & 1 != 0
     }
-
-    /// What a receiver set to LCR's format makes of the line: the data bits, and the errors in the
-    /// bits of LSR ([`PE`], [`FE`], [`BI`]). It looks at each bit once, in its middle, and at the
-    /// first stop bit only.
-    #[must_use]
-    pub fn received(&self, lcr: u8) -> (u8, u8) {
-        let places = Places::of(lcr);
-        let mut word = 0;
-        for bit in 0..places.word {
-            word |= u8::from(self.marks(middle(1 + bit))) << bit;
-        }
-        let mut errors = 0;
-        // The input at the spacing level for a whole character. It has no stop bit either.
-        if (0..half_bits(lcr)).all(|half| !self.marks(half)) {
-            errors |= BI;
-        }
-        if places
-            .parity
-            .is_some_and(|at| self.marks(at) != parity(word, lcr))
-        {
-            errors |= PE;
-        }
-        if !self.marks(places.stop) {
-            errors |= FE;
-        }
-        (word, errors)
-    }
 }
 
 /// How long a character of LCR's format is on the line, in half bit times: its start bit, its word,
 /// its parity bit and its stop bits.
 #[must_use]
 pub fn half_bits(lcr: u8) -> u8 {
-    let places = Places::of(lcr);
-    let stop = match (lcr & STOP != 0, places.word) {
+    let bits = data_bits(lcr);
+    let stop = match (lcr & STOP != 0, bits) {
         (false, _) => 2,
         (true, 5) => 3,
         (true, _) => 4,
     };
-    places.stop - 1 + stop
+    2 * (1 + bits + u8::from(lcr & PARITY != 0)) + stop
 }

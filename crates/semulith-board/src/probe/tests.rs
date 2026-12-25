@@ -799,7 +799,7 @@ fn a_slow_line_is_the_board_s_fault() {
                         addr: 0x1000_0005, ..
                     },
                     Response::Load(0x61),
-                ) if self.1 < 1300 => Ok(Response::Load(0x01)),
+                ) if self.1 < 1500 => Ok(Response::Load(0x01)),
                 (_, answer) => Ok(answer),
             }
         }

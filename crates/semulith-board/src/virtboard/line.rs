@@ -1,25 +1,69 @@
-//! The serial line of the board: the part, what is at the other end, and the time a character takes
-//! (`D-VIRT-UART-WIRE`).
+//! The serial line of the board: the part, and the terminal at the other end (`D-VIRT-UART-WIRE`).
 use super::CLOCK_HZ;
-use crate::tl16c550c::{half_bits, Frame, Notes, Tl16c550c, BI, CTS, DCD, DSR, FIFO_DEPTH};
+use crate::tl16c550c::{Ear, Frame, Leaving, Notes, Tl16c550c, CTS, DCD, DLAB, DSR, LCR};
 use semulith_core::env::{AccessWidth, Failure};
 use std::collections::VecDeque;
 
 /// The part's input clock, in Hz. The baud rate is a sixteenth of it, divided by the divisor.
 const INPUT_HZ: u64 = 3_686_400;
 
+/// Ticks after which the line is looked at when nothing is due on it.
+const NOTHING_DUE: u64 = 1 << 32;
+
+/// The other end of the line. It sends a recording and keeps what it receives, in the part's own
+/// format and at its speed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Terminal {
+    /// What has not arrived. While the terminal sends, the first of them is on the line.
+    recorded: VecDeque<u8>,
+    /// The guest has set a format, so the terminal knows how to send.
+    ready: bool,
+    sending: Option<Leaving>,
+    ear: Ear,
+    sent: Vec<u8>,
+}
+
+impl Terminal {
+    /// The periods until it does something by itself.
+    fn next_change(&self) -> Option<u16> {
+        let sending = self.sending.map(|leaving| leaving.next());
+        [sending, self.ear.next()].into_iter().flatten().min()
+    }
+
+    /// `periods` pass, no more than [`Terminal::next_change`]. A character that arrives with an
+    /// error is not shown, and neither is a break.
+    fn pass(&mut self, periods: u16) {
+        if let Some((character, 0)) = self.ear.pass(periods) {
+            self.sent.push(character);
+        }
+        if let Some(leaving) = &mut self.sending {
+            leaving.pass(periods);
+            if periods > 0 && leaving.arrives() {
+                self.recorded.pop_front();
+            }
+        }
+        self.sending = self.sending.filter(|leaving| leaving.left() > 0);
+    }
+
+    /// Whether it marks. A new character begins if the one before has left and the part has a place.
+    fn marks(&mut self, part: &Tl16c550c) -> bool {
+        if self.ready && self.sending.is_none() && part.has_a_place() {
+            let character = self.recorded.front();
+            self.sending = character.map(|c| Leaving::new(Frame::new(*c, part.format())));
+        }
+        self.sending.is_none_or(|leaving| leaving.marks())
+    }
+}
+
 /// The serial port with its line: a recording that arrives, and a console that keeps what is sent.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Line {
     part: Tl16c550c,
-    recorded: VecDeque<u8>,
-    sent: Vec<u8>,
-    /// Ticks until the next character time has passed.
+    terminal: Terminal,
+    /// Ticks until something happens on the line.
     left: u64,
     /// What `left` was when the part's clock was last brought up to the machine's.
     of: u64,
-    /// The periods of the baud generator that the character time still had then.
-    periods: u64,
     /// The input clock's cycles run a little behind the ticks: the part of one that had passed
     /// then, in units of 1 / [`CLOCK_HZ`].
     behind: u64,
@@ -33,14 +77,18 @@ impl Line {
         part.master_reset();
         let mut line = Self {
             part,
-            recorded: recorded.iter().copied().collect(),
-            sent: Vec::new(),
+            terminal: Terminal {
+                recorded: recorded.iter().copied().collect(),
+                ready: false,
+                sending: None,
+                ear: Ear::default(),
+                sent: Vec::new(),
+            },
             left: 0,
             of: 0,
-            periods: 0,
             behind: 0,
         };
-        line.next_time();
+        line.settle();
         line
     }
 
@@ -48,52 +96,48 @@ impl Line {
     pub(super) fn tick(&mut self) {
         self.left -= 1;
         if self.left == 0 {
-            // Rounded up to a whole tick: the part of a cycle past the end does not count.
-            self.part.clock(self.part.cycles_to(self.periods));
-            self.character_time();
-            self.next_time();
+            self.catch_up();
+            self.settle();
         }
     }
 
-    /// A character time begins, as long as the format makes it: 8 periods of the baud generator's
-    /// output for each half bit.
-    fn next_time(&mut self) {
-        self.periods = u64::from(half_bits(self.part.format())) * 8;
-        self.behind = 0;
-        self.look_ahead();
-    }
-
-    /// When will the character time have passed, at the divisor there is?
-    fn look_ahead(&mut self) {
-        let cycles = self.part.cycles_to(self.periods);
-        self.left = (cycles * CLOCK_HZ - self.behind).div_ceil(INPUT_HZ);
-        self.of = self.left;
-    }
-
-    /// Give the part the cycles of its input clock that have passed since it last had some.
+    /// Give both ends the time that has passed since they last had some.
     fn catch_up(&mut self) {
         let passed = (self.of - self.left) * INPUT_HZ + self.behind;
         self.behind = passed % CLOCK_HZ;
-        self.periods -= self.part.clock(passed / CLOCK_HZ);
         self.of = self.left;
+        self.clock(passed / CLOCK_HZ);
     }
 
-    /// A character time has passed: one character may leave, and one may arrive.
-    fn character_time(&mut self) {
-        self.transmit();
-        if self.part.has_a_place() {
-            if let Some(character) = self.recorded.pop_front() {
-                self.part.arrive(Frame::new(character, self.part.format()));
-            }
+    /// `cycles` of the input clock pass, no more than to the next change at either end.
+    fn clock(&mut self, cycles: u64) {
+        let periods = self.part.clock(cycles);
+        if self.terminal.next_change().is_some() {
+            self.terminal.pass(periods as u16);
         }
     }
 
-    /// The terminal has the part's own format, so it reads what was sent. A break shows nothing.
-    fn transmit(&mut self) {
-        let format = self.part.format();
-        let shown = self.part.character_time().map(|f| f.received(format));
-        self.sent
-            .extend(shown.and_then(|(character, errors)| (errors & BI == 0).then_some(character)));
+    /// Something may have changed at one end. Tell the other, and look when the next change is due.
+    fn settle(&mut self) {
+        let marks = self.terminal.marks(&self.part);
+        self.part.line_in(marks);
+        self.terminal
+            .ear
+            .hear(self.part.line_out(), self.part.format());
+        // Rounded up to a whole tick. The rest of it counts for the next change.
+        self.left = self.cycles_to_change().map_or(NOTHING_DUE, |cycles| {
+            (cycles * CLOCK_HZ - self.behind).div_ceil(INPUT_HZ)
+        });
+        self.of = self.left;
+    }
+
+    /// The cycles of the input clock until something changes at either end.
+    fn cycles_to_change(&self) -> Option<u64> {
+        [self.part.next_change(), self.terminal.next_change()]
+            .into_iter()
+            .flatten()
+            .min()
+            .map(|periods| self.part.cycles_to(periods.into()))
     }
 
     /// A load, or a store of `data`, of one byte: the registers are one byte apart.
@@ -107,46 +151,58 @@ impl Line {
             return Err(Failure::AccessFault);
         }
         let address = offset as u8;
-        Ok(match data {
+        self.catch_up();
+        let value = match data {
             None => self.part.load(address).into(),
             Some(data) => {
-                // It may load the divisor, and the baud counter with it.
-                self.catch_up();
                 self.part.store(address, data as u8);
-                self.look_ahead();
+                self.terminal.ready |= address & 7 == LCR && data as u8 & DLAB == 0;
                 0
             }
-        })
+        };
+        self.settle();
+        Ok(value)
     }
 
-    /// The run is over: the characters in the transmitter leave, and the console is whole.
+    /// The run is over: the other end stops sending, the characters in the transmitter leave, and the
+    /// console is whole.
     pub(super) fn finish(&mut self) -> &[u8] {
-        for _ in 0..=FIFO_DEPTH {
-            self.transmit();
+        self.catch_up();
+        self.terminal.ready = false;
+        self.terminal.sending = None;
+        self.settle();
+        while self.part.sends() || self.terminal.ear.hears() {
+            let Some(cycles) = self.cycles_to_change() else {
+                break;
+            };
+            self.clock(cycles);
+            self.settle();
         }
-        &self.sent
+        &self.terminal.sent
     }
 
     /// The other end sends `characters` too, after what it is still sending.
     pub(super) fn will_arrive(&mut self, characters: &[u8]) {
-        self.recorded.extend(characters);
+        self.terminal.recorded.extend(characters);
+        self.catch_up();
+        self.settle();
     }
 
-    /// What the other end has still to send. It sends that no more.
+    /// The run is over: what has not arrived, first the character that was on the line.
     pub(super) fn take_input(&mut self) -> Vec<u8> {
-        self.recorded.drain(..).collect()
+        self.terminal.recorded.drain(..).collect()
     }
 
     /// What the guest has sent so far.
     #[must_use]
     pub fn sent(&self) -> &[u8] {
-        &self.sent
+        &self.terminal.sent
     }
 
     /// Recorded characters that have not arrived.
     #[must_use]
     pub fn unread(&self) -> usize {
-        self.recorded.len()
+        self.terminal.recorded.len()
     }
 
     /// What the guest did that no register reports.
@@ -159,49 +215,59 @@ impl Line {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tl16c550c::{DATA, IER, LCR, LSR, MCR, MSR, SCR};
+    use crate::tl16c550c::{DATA, FCR, IER, LSR, MCR, MSR};
 
-    /// The start bit, the word, its parity and the stop bits, at a divisor.
+    fn read(line: &mut Line, address: u8) -> u64 {
+        line.access(address.into(), AccessWidth::B, None).unwrap()
+    }
+
+    fn write(line: &mut Line, stores: &[(u8, u8)]) {
+        for (address, data) in stores {
+            line.access((*address).into(), AccessWidth::B, Some((*data).into()))
+                .unwrap();
+        }
+    }
+
+    /// The ticks until `there` holds.
+    fn until(line: &mut Line, there: impl Fn(&mut Line) -> bool) -> u64 {
+        let mut ticks = 0;
+        while !there(line) {
+            line.tick();
+            ticks += 1;
+        }
+        ticks
+    }
+
+    /// The start bit, the word, its parity and the stop bits, at a divisor. The first character
+    /// arrives in the middle of its first stop bit, and the next a whole character later.
     #[test]
     fn a_character_takes_as_long_as_its_format_and_divisor_make_it() {
-        // (LCR, divisor, bit times, ticks): 8 data bits, no parity, one stop bit, then others.
-        for (lcr, divisor, ticks) in [
-            (0x03, 1, 435),    // 10 bits at 230,400 baud: 43.4 us
-            (0x03, 0, 435),    // a divisor of 0 counts as 1
-            (0x03, 2, 869),    // at 115,200 baud: 86.8 us
-            (0x03, 24, 10417), // at 9,600 baud: 1041.7 us
-            (0x1F, 1, 521),    // 8 bits, even parity, two stop bits: 12
-            (0x00, 1, 304),    // 5 bits, one stop bit: 7
-            (0x04, 1, 326),    // 5 bits, one and a half: 7.5
-            (0x05, 1, 391),    // 6 bits, two: 9
+        // (LCR, divisor, ticks to the first arrival, ticks from there to the second).
+        for (lcr, divisor, first, second) in [
+            (0x03, 1, 413, 434),     // 9.5 and 10 bits at 230,400 baud: 41.2 and 43.4 us
+            (0x03, 0, 413, 434),     // a divisor of 0 counts as 1
+            (0x03, 2, 825, 868),     // at 115,200 baud
+            (0x03, 24, 9896, 10417), // at 9,600 baud
+            (0x1F, 1, 456, 521),     // 8 bits, even parity, two stop bits: 10.5 and 12
+            (0x00, 1, 283, 303),     // 5 bits, one stop bit: 6.5 and 7
+            (0x04, 1, 283, 325),     // 5 bits, one and a half: 6.5 and 7.5
+            (0x05, 1, 326, 390),     // 6 bits, two: 7.5 and 9
         ] {
-            let mut part = Tl16c550c::new();
-            part.store(LCR, 0x80);
-            part.store(DATA, divisor);
-            part.store(IER, 0);
-            part.store(LCR, lcr);
-            assert_eq!(ticks_of(part), ticks, "{lcr:#x}, {divisor}");
+            let mut line = Line::new(&[1, 2]);
+            write(&mut line, &[(LCR, 0x80), (DATA, divisor), (LCR, lcr)]);
+            let arrived = |line: &mut Line| read(line, LSR) & 1 != 0;
+            assert_eq!(until(&mut line, arrived), first, "{lcr:#x}, {divisor}");
+            assert_eq!(read(&mut line, DATA), 1);
+            let next = until(&mut line, arrived);
+            assert!(next.abs_diff(second) <= 1, "{lcr:#x}, {divisor}: {next}");
+            assert_eq!(read(&mut line, DATA), 2);
         }
-        let mut part = Tl16c550c::new();
-        part.store(LCR, 0x80);
-        part.store(IER, 0xFF);
-        part.store(DATA, 0xFF);
-        part.store(LCR, 0x1F);
-        assert_eq!(ticks_of(part), 34_132_813, "the slowest there is");
     }
 
-    /// How long a character time of this part is, from its beginning.
-    fn ticks_of(part: Tl16c550c) -> u64 {
-        let mut line = Line::new(&[]);
-        line.part = part;
-        line.next_time();
-        line.left
-    }
-
-    /// The line looks ahead and brings the part's clock up to date only when it must. Counting
-    /// every cycle of the input clock comes to the same, whatever is loaded and whenever.
+    /// The line looks ahead, and moves both ends only when something is due. Moving them at every tick
+    /// comes to the same, whatever the guest does and whenever.
     #[test]
-    fn looking_ahead_is_counting_every_cycle() {
+    fn looking_ahead_is_moving_at_every_tick() {
         let mut state = 0x9E37_79B9_7F4A_7C15_u64;
         let mut random = |below: u64| {
             state ^= state << 13;
@@ -209,74 +275,140 @@ mod tests {
             state ^= state << 17;
             state % below
         };
-        let mut line = Line::new(&vec![0; 100_000]);
-        let mut counting = line.part.clone();
-        let (mut fraction, mut periods, mut ended, mut loads) = (0, 7 * 16, 0, 0);
-        for tick in 0..3_000_000 {
-            line.tick();
-            fraction += INPUT_HZ;
-            if fraction >= CLOCK_HZ {
-                fraction -= CLOCK_HZ;
-                periods -= counting.clock(1);
-            }
-            if periods == 0 {
-                (fraction, periods) = (0, u64::from(half_bits(counting.format())) * 8);
-                ended += 1;
-            }
-            assert_eq!(100_000 - line.unread(), ended, "tick {tick}");
-            read(&mut line, DATA);
-            if random(1000) == 0 {
-                line.access(SCR.into(), AccessWidth::B, Some(0)).unwrap();
-            }
-            if random(1000) == 0 {
-                let [low, format] = [random(40), random(64)];
-                let (latch, data) = [(DATA, low), (IER, 0)][random(2) as usize];
-                for (address, data) in [(LCR, 0x80), (latch, data), (LCR, format)] {
-                    line.access(address.into(), AccessWidth::B, Some(data))
-                        .unwrap();
-                    counting.store(address, data as u8);
+        let recorded: Vec<u8> = (0..20_000).map(|n| (n % 251) as u8).collect();
+        let mut lines = [Line::new(&recorded), Line::new(&recorded)];
+        let (mut reads, mut written) = (0, 0);
+        for tick in 0..2_000_000 {
+            let (asked, address, data) = (random(300), random(8), random(256));
+            for (number, line) in lines.iter_mut().enumerate() {
+                line.tick();
+                if number == 1 {
+                    line.catch_up();
+                    line.settle();
                 }
-                loads += 1;
             }
+            assert_eq!(lines[0].sent().len(), lines[1].sent().len(), "tick {tick}");
+            if asked > 5 {
+                continue;
+            }
+            let (address, data) = (address as u8, data as u8);
+            let stores = match (asked, address) {
+                // A speed and a format, now and then with parity, more stop bits or a break.
+                (0, _) => vec![
+                    (LCR, 0x80),
+                    (DATA, data & 3),
+                    (LCR, if data < 128 { 3 } else { data & 0x7F }),
+                ],
+                (1, IER) => vec![(IER, 0)],
+                (1, LCR) => vec![(LCR, 3)],
+                (1, MCR) => vec![(MCR, data & 0x2F)],
+                (1, _) => vec![(address, data)],
+                (2, _) => vec![(LCR, 3), (DATA, data)],
+                _ => Vec::new(),
+            };
+            let answers = lines.each_mut().map(|line| {
+                write(line, &stores);
+                read(line, address)
+            });
+            assert_eq!(answers[0], answers[1], "tick {tick}");
+            reads += 1;
+            written += u32::from(asked == 2);
         }
-        assert!(ended > 500 && loads > 2_500, "{ended}, {loads}");
+        let [ahead, always] = lines.each_mut().map(|line| line.finish().to_vec());
+        assert_eq!(ahead, always);
+        assert_eq!(lines[0].unread(), lines[1].unread());
+        assert!(reads > 10_000 && written > 5_000, "{reads}, {written}");
+        assert!(ahead.len() > 1_000, "{} characters shown", ahead.len());
+        assert!(lines[0].unread() < 19_000, "{} unread", lines[0].unread());
     }
 
-    fn read(line: &mut Line, address: u8) -> u64 {
-        line.access(address.into(), AccessWidth::B, None).unwrap()
-    }
-
-    /// The other end holds CTS, DSR and DCD active. Characters arrive whole, one character time
-    /// apart to the tick, and without an error.
+    /// The other end holds CTS, DSR and DCD active, and sends nothing before the guest has set a format.
     #[test]
-    fn a_recording_arrives_one_character_time_apart() {
-        let mut line = Line::new(&[1, 2]);
+    fn a_recording_waits_for_a_format() {
+        let mut line = Line::new(&[0xFF]);
         // All eight bits: nothing has changed since the reset.
         assert_eq!(read(&mut line, MSR), u64::from(CTS | DSR | DCD));
-        for character in [1, 2] {
-            for _ in 0..303 {
+        write(&mut line, &[(LCR, 0x83), (FCR, 1)]);
+        for _ in 0..2_000 {
+            line.tick();
+        }
+        assert_eq!((line.unread(), read(&mut line, LSR)), (1, 0x60));
+        write(&mut line, &[(LCR, 3)]);
+        // 9.5 bit times, of which some of the first period had passed.
+        let ticks = until(&mut line, |line| read(line, LSR) == 0x61);
+        assert!((410..=413).contains(&ticks), "{ticks}");
+        assert_eq!((line.unread(), read(&mut line, DATA)), (0, 0xFF));
+    }
+
+    /// The other end sends while the part has a place, so nothing is overrun.
+    #[test]
+    fn a_recording_waits_for_a_place() {
+        let text: Vec<u8> = (0..40).collect();
+        let mut line = Line::new(&text);
+        write(&mut line, &[(LCR, 3), (FCR, 1)]);
+        for wanted in [24, 23] {
+            for _ in 0..20_000 {
                 line.tick();
             }
-            assert_eq!(read(&mut line, LSR), 0x60, "one tick early");
-            line.tick();
-            assert_eq!(read(&mut line, LSR), 0x61);
+            assert_eq!((line.unread(), read(&mut line, LSR)), (wanted, 0x61));
+            read(&mut line, DATA);
+        }
+        for character in 2..40 {
+            until(&mut line, |line| read(line, LSR) == 0x61);
             assert_eq!(read(&mut line, DATA), character);
         }
+    }
+
+    /// A character has arrived in the middle of its stop bit. Until then the recording holds it.
+    #[test]
+    fn a_character_on_the_line_has_not_arrived() {
+        // With a second stop bit the first character arrives no later, and the next one does.
+        for (lcr, ticks, left) in [
+            (3, 0, 3),
+            (3, 412, 3),
+            (3, 413, 2),
+            (3, 846, 2),
+            (3, 848, 1),
+            (7, 412, 3),
+            (7, 413, 2),
+            (7, 889, 2),
+            (7, 891, 1),
+        ] {
+            let mut line = Line::new(b"abc");
+            write(&mut line, &[(FCR, 1), (LCR, lcr)]);
+            for _ in 0..ticks {
+                line.tick();
+            }
+            line.finish();
+            assert_eq!(line.unread(), left, "{lcr}, after {ticks} ticks");
+            assert_eq!(line.take_input(), b"abc"[3 - left..], "{lcr}, {ticks}");
+        }
+    }
+
+    /// What the transmitter holds when a run ends still leaves, and nothing arrives meanwhile.
+    #[test]
+    fn nothing_arrives_after_the_end_of_a_run() {
+        let mut line = Line::new(b"abc");
+        write(&mut line, &[(FCR, 1), (LCR, 3)]);
+        until(&mut line, |line| read(line, LSR) & 1 != 0);
+        for character in b"a long answer" {
+            write(&mut line, &[(DATA, *character)]);
+        }
+        assert_eq!(line.finish(), b"a long answer");
+        assert_eq!(line.take_input(), b"bc");
     }
 
     /// In loop-back the part does not hear the line, so the recording waits.
     #[test]
     fn a_recording_waits_through_loop_back() {
         let mut line = Line::new(&[1]);
-        line.access(MCR.into(), AccessWidth::B, Some(0x10)).unwrap();
+        write(&mut line, &[(MCR, 0x10), (LCR, 3)]);
         for _ in 0..1000 {
             line.tick();
         }
         assert_eq!((line.unread(), read(&mut line, LSR)), (1, 0x60));
-        line.access(MCR.into(), AccessWidth::B, Some(0)).unwrap();
-        for _ in 0..304 {
-            line.tick();
-        }
+        write(&mut line, &[(MCR, 0)]);
+        until(&mut line, |line| read(line, LSR) == 0x61);
         assert_eq!((line.unread(), read(&mut line, DATA)), (0, 1));
     }
 
@@ -285,13 +417,13 @@ mod tests {
     #[test]
     fn a_break_shows_nothing_on_the_console() {
         let mut line = Line::new(&[]);
-        for (address, data) in [(LCR, 0x03), (DATA, b'a'), (LCR, 0x43), (DATA, b'b')] {
-            line.part.store(address, data);
-            line.character_time();
+        for (address, data) in [(LCR, 3), (DATA, b'a'), (LCR, 0x43), (DATA, b'b'), (LCR, 3)] {
+            write(&mut line, &[(address, data)]);
+            for _ in 0..2_000 {
+                line.tick();
+            }
         }
-        line.character_time();
-        line.part.store(LCR, 0x03);
-        line.part.store(DATA, b'c');
+        write(&mut line, &[(DATA, b'c')]);
         assert_eq!(line.finish(), b"ac");
     }
 }

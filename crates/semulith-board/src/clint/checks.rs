@@ -308,7 +308,22 @@ fn mtime(wrong: Option<Wrong>) -> Result<(), String> {
     port.writes(MTIME, D, 0x1_0000_0000)?;
     port.reads(MTIME, D, Ok(0x1_0000_0000), "mtime can be written")?;
     port.tick(2);
-    port.reads(MTIME, D, Ok(0x1_0000_0002), "and counts on from there")
+    port.reads(MTIME, D, Ok(0x1_0000_0002), "and counts on from there")?;
+    let halves = [
+        (MTIME, 0x7654_3210),
+        (MTIME + 4, 0x0123_4567),
+        (MTIME, 0x89AB_CDEF),
+    ];
+    for (half, value) in halves {
+        port.writes(half, W, value)?;
+        port.reads(half, W, Ok(value), "each half can be read and written")?;
+    }
+    port.reads(
+        MTIME,
+        D,
+        Ok(0x0123_4567_89AB_CDEF),
+        "and leaves the other alone",
+    )
 }
 
 fn mtime_reset(wrong: Option<Wrong>) -> Result<(), String> {

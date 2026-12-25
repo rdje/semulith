@@ -28,16 +28,16 @@ of QEMU's RISC-V `virt` machine, from which that target is described.
 ## Time
 
 The machine has one clock, `mtime` in `clint0`, at 10 MHz. One step of the hart is one tick, and a waiting hart steps too (`D-VIRT-TIME`). The
-serial line runs on the same clock: at 230,400 baud, the fastest its divisor gives, a character of ten bits takes 435 ticks (`D-VIRT-UART-WIRE`).
+serial line runs on the same clock: at 230,400 baud, the fastest its divisor gives, a character of ten bits takes 434 ticks (`D-VIRT-UART-WIRE`).
 So two runs of one program are the same, tick for tick, and no host time reaches the guest. How long the program takes on hardware is not
 modelled.
 
 An example: a program sets `mtimecmp` to `mtime` plus 100,000, enables the timer interrupt and executes `wfi`. 100,000 ticks, 10 ms, after it
 read `mtime`, the interrupt is taken.
 
-What the serial line does at each character time: one character may leave and one recorded character may arrive. A recording waits for a place in
-the receiver, so nothing that arrives is overrun. With everything at its reset value the port sends 5 data bits at 230,400 baud, so a program must
-set the format, as a driver does.
+The serial port moves one bit after another, both ways at once. A recording begins when the program has set a format, and waits for a place in the
+receiver, so nothing that arrives is overrun. With everything at its reset value the port sends 5 data bits at 230,400 baud, so a program must set
+the format, as a driver does. A character that is on the line when the program enters loop-back is spoiled.
 
 ## How a run ends
 
@@ -108,7 +108,7 @@ ended as on the first board; 1 that it failed, crashed, ended with another statu
 
 | Document | Status |
 | --- | --- |
-| `board.sexp` | the definition: ten assumptions of the processor claimed, 25 open points of the devices answered |
+| `board.sexp` | the definition: ten assumptions of the processor claimed, 23 open points of the devices answered |
 | [`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md) | ACCEPTED, decided again at every commit by BOARD-VERDICT |
 | the board in Rust | `crates/semulith-board/src/virtboard.rs`, with 203 of the laboratory's 210 programs run on it unchanged |
 | `semulith board run --board virtboard-lab-v0` | runs any program for the board (`crates/semulith-cli/src/board.rs`) |

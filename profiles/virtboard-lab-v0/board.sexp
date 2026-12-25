@@ -215,7 +215,7 @@
   (decision
     (id "D-VIRT-UART-WIRE")
     (authority laboratory)
-    (statement "The serial line runs on the machine's one clock. The part's input clock is 3,686,400 Hz, the value QEMU's device tree gives, and a character takes as long as its format and the divisor make it, rounded up to whole ticks of mtime; a divisor of 0 counts as 1. The line counts from the start of the run: each time a character time has passed, one character may leave and one recorded character may arrive. A load of the divisor begins the part's count anew, so the new rate holds at once; a changed format counts from the next character time on. The recording waits while the receiver has no free place, and in loop-back, so a character that arrives is never overrun. The terminal always has the part's own format, so none arrives with an error, and a break shows nothing on it. A program that clears the receiver's FIFO loses what it holds, and a character written with no place free is lost. The modem inputs CTS, DSR and DCD are active, as from a terminal that is always ready, and RI is not. When a run ends, the characters still in the transmitter leave; no access of the guest can observe that.")
+    (statement "The serial line runs on the machine's one clock. The part's input clock is 3,686,400 Hz, the value QEMU's device tree gives: its cycles are counted from the ticks of mtime, and none is lost. The part's RCLK is its own BAUDOUT, and a divisor of 0 counts as 1. The other end is a terminal at the same speed, in the format that the part has when a character begins. It sends the recording, one character directly after another, from the moment the program has set a format, which is a write to LCR with bit 7 clear. It waits while the receiver has no free place, and in loop-back, so a character that arrives is never overrun, and none has an error. A program that enters loop-back while a character is on the line loses or spoils it, one that clears the receiver's FIFO loses what it holds, and a character written with no place free is lost. The terminal shows what arrives whole, so it shows nothing of a break. The modem inputs CTS, DSR and DCD are active, as from a terminal that is always ready, and RI is not. When a run ends, the terminal stops sending and the characters still in the transmitter leave; no access of the guest can observe that. A character has arrived in the middle of its first stop bit. What has not arrived by then is still the terminal's, and it sends that to the machine's next start.")
     (source "QEMU 9c88811b hw/riscv/fdt-common.c, UART_STD_CLOCK_FREQ; SLLS177I §7, Table 7-1; P5-BOARD.15")
     (answers "OB-16550-INPUTS")
     (answers "OB-16550-DIVISOR-ZERO"))
@@ -223,7 +223,7 @@
   (decision
     (id "D-VIRT-UART-SILENCES")
     (authority laboratory)
-    (statement "Where SLLS177I says nothing, the board's serial port behaves as follows, and none of it is a fact about the part. A write to LSR or MSR, or of the reserved FCR bits, does nothing. Clearing the receiver FIFO leaves the errors that LSR already shows. A read of RBR with no character waiting returns the last one again, and the bits above a short character read 0. A character written to THR with no place free is lost. The time-out comes when the fourth quiet character time has passed, IER bit 0 enables it, and IIR names the received data interrupt before it. The transmitter interrupt comes at once. Auto-CTS works without the FIFOs, and auto-RTS does not. The model counts what a guest cannot see.")
+    (statement "Where SLLS177I says nothing, the board's serial port behaves as follows, and none of it is a fact about the part. A write to LSR or MSR, or of the reserved FCR bits, does nothing. Clearing the receiver FIFO leaves the errors that LSR already shows. A read of RBR with no character waiting returns the last one again, and the bits above a short character read 0. A character written to THR with no place free is lost. IER bit 0 enables the time-out, and IIR names the received data interrupt before it. Auto-CTS works without the FIFOs, and auto-RTS does not. The model counts what a guest cannot see.")
     (source "SLLS177I §7; profiles/tl16c550c-lab-v0/requirements.sexp; P5-BOARD.15")
     (answers "OB-16550-FCR-RESERVED")
     (answers "OB-16550-FCR-ERRORS")
@@ -232,10 +232,8 @@
     (answers "OB-16550-THR-FULL")
     (answers "OB-16550-LSR-WRITE")
     (answers "OB-16550-MSR-WRITE")
-    (answers "OB-16550-TIMEOUT")
     (answers "OB-16550-TIMEOUT-ENABLE")
     (answers "OB-16550-TIMEOUT-TIE")
-    (answers "OB-16550-THRE-DELAY")
     (answers "OB-16550-AUTOFLOW-NO-FIFO"))
 
   (decision

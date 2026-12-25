@@ -274,7 +274,11 @@ fn width(wrong: Option<Wrong>) -> Result<(), String> {
 }
 
 fn halfword(wrong: Option<Wrong>) -> Result<(), String> {
-    for (data, wanted) in [(0x5555, Ask::Pass(0)), (0x3333, Ask::Fail(0))] {
+    for (data, wanted) in [
+        (0x5555, Ask::Pass(0)),
+        (0x3333, Ask::Fail(0)),
+        (0x7777, Ask::Reset),
+    ] {
         let mut port = Port::new(wrong);
         // A store takes the low half of the source register, whatever the rest holds.
         port.writes(0, H, 0xABCD_0000 | data)?;

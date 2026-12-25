@@ -1,7 +1,7 @@
 # The composition verdict — `virtboard-lab-v0` v0 against `rv64gc-lab-env-v7`
 
 **Verdict: ACCEPTED** (`P5-BOARD.15`, `2026-12-24`). Each of the 10 assumptions of the processor's contract is claimed by exactly one part of the
-board, and each of the 25 points that the devices leave to a board is answered by exactly one decision. The **BOARD-VERDICT** doctrine
+board, and each of the 23 points that the devices leave to a board is answered by exactly one decision. The **BOARD-VERDICT** doctrine
 (`scripts/board_verdict.py`) decides both again at every commit, and refuses the board by name when one is missing, doubled or points at nothing.
 
 What it judges are declarations, not a running board. The verdict is about the design; what the board does is the programs' result.
@@ -27,7 +27,7 @@ This is the first board that uses what version 6 of the contract added: a machin
 
 | Device | Points | Answered by |
 | --- | --- | --- |
-| `uart0` | 16 | `D-VIRT-UART-SILENCES` (12), `D-VIRT-UART-WIRE` (2), `D-VIRT-ACCESS-POLICY` (1), `D-VIRT-RESET` (1) |
+| `uart0` | 14 | `D-VIRT-UART-SILENCES` (10), `D-VIRT-UART-WIRE` (2), `D-VIRT-ACCESS-POLICY` (1), `D-VIRT-RESET` (1) |
 | `clint0` | 6 | `D-VIRT-TIME` (2), `D-VIRT-ACCESS-POLICY` (2), `D-VIRT-HARTS` (1), `D-VIRT-RESET` (1) |
 | `test0` | 3 | `D-VIRT-ACCESS-POLICY`, `D-VIRT-RESET`, `D-VIRT-END` |
 

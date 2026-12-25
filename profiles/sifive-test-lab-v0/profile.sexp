@@ -4,8 +4,8 @@
 ;;   python3 scripts/check_sexp_schema.py profiles/sifive-test-lab-v0/profile.sexp schema/profile.sexp
 
 (profile (id "sifive-test-lab-v0") (chapter_version "QEMU 9c88811b hw/misc/sifive_test.c") (spec_revision "9c88811b")
-  (comment "No architecture, harts or fetch width: the device belongs to a machine, not to a processor. EXPERIMENTAL: no board"
-           "composes it yet. The model is crates/semulith-board/src/finisher.rs.")
+  (comment "No architecture, harts or fetch width: the device belongs to a machine, not to a processor. EXPERIMENTAL."
+           "virtboard-lab-v0 composes it. The model is crates/semulith-board/src/finisher.rs.")
   (sources "QEMU-SIFIVE-TEST-C") (sources "QEMU-SIFIVE-TEST-H")
   (state (authority execution-environment) (source "QEMU 9c88811b include/hw/misc/sifive_test.h, SiFiveTestState")
          (comment "None: every read returns 0. state.sexp has the census."))

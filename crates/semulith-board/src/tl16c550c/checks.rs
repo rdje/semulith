@@ -3,8 +3,9 @@
 //! [`crate::contract`] says what a check is, and [`wrong`] has the serial ports that each break one
 //! of the contract's 46 obligations.
 //!
-//! Sixteen obligations record what the data sheet leaves open. Their examinations hold the model
+//! Fourteen obligations record what the data sheet leaves open. Their examinations hold the model
 //! to its own choice, which is not a fact about the part: the first line of each says so.
+use super::frame::half_bits;
 use super::*;
 use crate::contract::{declared, held, realized, run, ContractCheck, Evidence};
 
@@ -341,7 +342,7 @@ pub static CHECKS: &[ContractCheck<Wrong>] = &[
     ContractCheck {
         id: "CHK-16550-THRE-DELAY-NEG",
         obligation: "OB-16550-THRE-DELAY",
-        evidence: Evidence::Refuses(thre_delay, Wrong::LateInterrupt),
+        evidence: Evidence::Refuses(thre_delay, Wrong::NeverDelays),
     },
     ContractCheck {
         id: "CHK-16550-POLLED-POS",
@@ -493,26 +494,48 @@ impl Port {
         }
     }
 
-    /// Characters arrive without an error, one after another.
+    /// `count` half bit times pass.
+    fn half_bits(&mut self, count: usize) {
+        for _ in 0..count * usize::from(HALF_BIT) {
+            self.period();
+        }
+    }
+
+    /// The line to the part shows the levels of a character, and then marks.
+    fn arrive(&mut self, frame: Frame) {
+        for half in 0..frame.half_bits() {
+            self.part.line_in(frame.marks(half));
+            self.half_bits(1);
+        }
+        self.part.line_in(true);
+    }
+
+    /// Characters arrive without an error, one directly after another.
     fn receives(&mut self, text: &[u8]) {
         for character in text {
             self.arrives(*character, 0);
         }
     }
 
-    /// A character arrives in the part's own format, with `errors`: its parity bit turned, its
-    /// first stop bit missing, or a space for the whole time.
+    /// A character arrives in the part's own format, with `errors`: its parity bit turned, a space in
+    /// the middle of its first stop bit, or a space for a little longer than a whole character.
     fn arrives(&mut self, character: u8, errors: u8) {
         let format = self.part.format();
         let (parity, stop) = Frame::parity_and_stop(format);
         assert!(errors & PE == 0 || parity != 0, "no parity, no error in it");
-        let frame = match errors {
-            BI => Frame::space(format),
-            PE => Frame::new(character, format).turned(parity),
-            FE => Frame::new(character, format).turned(stop),
-            _ => Frame::new(character, format),
-        };
-        self.arrive(frame);
+        let whole = Frame::new(character, format);
+        match errors {
+            BI => {
+                self.part.line_in(false);
+                self.half_bits(usize::from(whole.half_bits()) + 1);
+                self.part.line_in(true);
+                self.half_bits(1);
+            }
+            PE => self.arrive(whole.turned(parity)),
+            // The first half of the stop bit. The receiver looks at its end.
+            FE => self.arrive(whole.turned(stop & stop >> 1)),
+            _ => self.arrive(whole),
+        }
     }
 
     /// Hold the baud generator to the periods that end within `cycles` of the input clock.
@@ -523,20 +546,69 @@ impl Port {
         })
     }
 
-    /// Hold the next character time to what it puts on the line.
+    /// Hold the line to the next character, from its start bit on: every half bit time of it. `None`
+    /// is a line that marks for as long.
     fn sends(&mut self, wanted: Option<u8>, why: &str) -> Result<(), String> {
         let format = self.part.format();
-        let wanted = match wanted {
-            _ if format & BREAK != 0 && self.part.mcr & LOOP == 0 => Some(Frame::space(format)),
-            character => character.map(|character| Frame::new(character, format)),
+        let Some(character) = wanted else {
+            return self.holds(true, half_bits(format).into(), why);
         };
-        let sent = self.character_time();
-        held(sent == wanted, || {
-            format!("{why}: the line carries {sent:x?}, not {wanted:x?}")
+        for _ in 0..=START {
+            if !self.line_out() {
+                break;
+            }
+            self.period();
+        }
+        let wanted = Frame::new(character, format);
+        for half in 0..wanted.half_bits() {
+            self.holds(wanted.marks(half), 1, why)
+                .map_err(|held| format!("half bit {half} of {character:#04x}: {held}"))?;
+        }
+        Ok(())
+    }
+
+    /// Hold the line to one level for `half_bits`.
+    fn holds(&mut self, marks: bool, half_bits: usize, why: &str) -> Result<(), String> {
+        for _ in 0..half_bits * usize::from(HALF_BIT) {
+            held(self.line_out() == marks, || {
+                format!("{why}: the line does not hold {marks}")
+            })?;
+            self.period();
+        }
+        Ok(())
+    }
+
+    /// Everything written has left.
+    fn waits_out(&mut self) {
+        while self.part.sends() {
+            self.period();
+        }
+    }
+
+    /// The bit time after which a character written to an idle transmitter begins.
+    fn begins(&mut self) {
+        self.half_bits(2);
+    }
+
+    /// Hold something to be false for the next `periods`, and true when they have passed.
+    fn comes_after(
+        &mut self,
+        periods: u16,
+        holds: impl Fn(&Self) -> bool,
+        why: &str,
+    ) -> Result<(), String> {
+        for passed in 0..periods {
+            held(!holds(self), || {
+                format!("{why}: already after {passed} periods, not {periods}")
+            })?;
+            self.period();
+        }
+        held(holds(self), || {
+            format!("{why}: not after {periods} periods")
         })
     }
 
-    /// `count` character times pass in which nothing is sent.
+    /// `count` character times pass in which the line marks.
     fn waits(&mut self, count: usize) -> Result<(), String> {
         (0..count).try_for_each(|_| self.sends(None, "a quiet line"))
     }
@@ -582,21 +654,26 @@ fn map(wrong: Option<Wrong>) -> Result<(), String> {
 
 fn dlab(wrong: Option<Wrong>) -> Result<(), String> {
     let mut port = Port::new(wrong);
-    port.store(LCR, 3);
-    port.receives(b"r");
     port.writes(&[
         (IER, 0x05),
         (LCR, DLAB | 3),
         (DATA, 0x34),
         (IER, 0x12),
         (SCR, 0x77),
+        (FCR, FIFO_ENABLE),
     ]);
     port.reads(DATA, 0x34, "DLL")?;
     port.reads(IER, 0x12, "DLM")?;
     port.reads(SCR, 0x77, "no other address depends on DLAB")?;
-    port.reads(LSR, IDLE | DR, "nothing was sent, and nothing was read")?;
+    port.reads(IIR, FIFOS_ON | NONE, "FCR and IIR neither")?;
+    port.reads(LSR, IDLE, "nothing was sent")?;
+    port.store(FCR, 0);
     port.store(DATA, 0x35);
     port.reads(IER, 0x12, "each half is written alone")?;
+    port.store(LCR, 3);
+    port.receives(b"r");
+    port.store(LCR, DLAB | 3);
+    port.reads(DATA, 0x35, "a character waits, and address 0 is DLL")?;
     port.store(LCR, 3);
     port.reads(IER, 0x05, "IER is as it was")?;
     port.reads(DATA, b'r', "RBR is as it was")?;
@@ -650,11 +727,16 @@ fn reset_keeps(wrong: Option<Wrong>) -> Result<(), String> {
     port.reads(DATA, 0, "DLL at power-on")?;
     port.reads(IER, 0, "DLM at power-on")?;
     port.writes(&[(DATA, 0x0C), (IER, 0x01), (LCR, 3), (SCR, 0x5A)]);
-    port.receives(b"k");
-    port.reads(DATA, b'k', "received")?;
+    port.receives(b"j");
+    port.reads(DATA, b'j', "received")?;
     port.master_reset();
     port.reads(SCR, 0x5A, "SCR over a reset")?;
-    port.reads(DATA, b'k', "RBR over a reset")?;
+    port.reads(DATA, b'j', "RBR over a reset")?;
+    port.store(LCR, 3);
+    port.receives(b"k");
+    port.master_reset();
+    port.reads(LSR, IDLE, "nothing waits after a reset")?;
+    port.reads(DATA, b'k', "RBR over a reset, with a character nobody read")?;
     port.store(LCR, DLAB);
     port.reads(DATA, 0x0C, "DLL over a reset")?;
     port.reads(IER, 0x01, "DLM over a reset")
@@ -728,7 +810,7 @@ fn interrupt_clear(wrong: Option<Wrong>) -> Result<(), String> {
     )?;
     port.load(MSR);
     port.reads(IIR, FIFOS_ON | NONE, "a read of MSR clears its own")?;
-    port.waits(4)?;
+    port.waits(5)?;
     port.reads(IIR, FIFOS_ON | TIMED_OUT, "three characters wait")?;
     port.load(DATA);
     port.reads(IIR, FIFOS_ON | NONE, "a read of RBR clears the time-out")?;
@@ -739,7 +821,7 @@ fn interrupt_clear(wrong: Option<Wrong>) -> Result<(), String> {
     port.load(DATA);
     port.reads(IIR, NONE, "a read of LSR clears the line status")?;
     port.store(DATA, b'1');
-    port.pin(true, "THR is empty again")?;
+    port.comes_after(24, Port::interrupt, "THR is empty again")?;
     port.store(DATA, b'2');
     port.reads(IIR, NONE, "a write to THR clears it")
 }
@@ -764,23 +846,26 @@ fn fcr(wrong: Option<Wrong>) -> Result<(), String> {
     port.receives(b"q");
     port.store(FCR, CLEAR_RECEIVER);
     port.reads(LSR, IDLE | DR, "without bit 0 the other bits are not taken")?;
-    port.writes(&[(DATA, b'1'), (DATA, b'2'), (FCR, CLEAR_TRANSMITTER)]);
+    port.store(DATA, b'1');
+    port.begins();
+    port.writes(&[(DATA, b'2'), (FCR, CLEAR_TRANSMITTER)]);
     port.reads(LSR, DR, "bit 2 neither")?;
     port.store(FCR, FIFO_ENABLE);
     port.reads(LSR, THRE, "a change of bit 0 clears both")?;
     port.sends(Some(b'1'), "but not the shift register")?;
     port.receives(b"ab");
     port.writes(&[(DATA, b'x'), (DATA, b'y'), (DATA, b'z')]);
+    port.begins();
     port.store(FCR, FIFO_ENABLE | CLEAR_TRANSMITTER);
     port.reads(LSR, THRE | DR, "bit 2 clears the transmitter FIFO alone")?;
     port.sends(Some(b'x'), "and not the shift register")?;
     port.waits(1)?;
-    port.store(DATA, b'w');
-    port.store(DATA, b'v');
+    port.writes(&[(DATA, b'w'), (DATA, b'v')]);
     port.store(FCR, FIFO_ENABLE | CLEAR_RECEIVER);
     port.reads(LSR, 0, "bit 1 clears the receiver FIFO alone")?;
     port.receives(b"c");
     port.reads(LSR, DR, "the clears do not last")?;
+    port.begins();
     port.store(FCR, 0);
     port.reads(LSR, THRE, "turning them off clears both")
 }
@@ -869,8 +954,9 @@ fn rbr_upper(wrong: Option<Wrong>) -> Result<(), String> {
 fn thr(wrong: Option<Wrong>) -> Result<(), String> {
     let text = b"abcdefghijklmnopq";
     let mut port = Port::new(wrong);
-    port.writes(&[(LCR, 3), (FCR, FIFO_ENABLE)]);
-    for character in text {
+    port.writes(&[(LCR, 3), (FCR, FIFO_ENABLE), (DATA, text[0])]);
+    port.begins();
+    for character in &text[1..] {
         port.store(DATA, *character);
     }
     for character in text {
@@ -881,7 +967,9 @@ fn thr(wrong: Option<Wrong>) -> Result<(), String> {
     }
     port.waits(1)?;
     port.store(FCR, 0);
-    port.writes(&[(DATA, b'1'), (DATA, b'2')]);
+    port.store(DATA, b'1');
+    port.begins();
+    port.store(DATA, b'2');
     port.reads(LSR, 0, "one waits with the FIFOs off")?;
     port.sends(Some(b'1'), "the first")?;
     port.sends(Some(b'2'), "the second")?;
@@ -897,6 +985,7 @@ fn thr_full(wrong: Option<Wrong>) -> Result<(), String> {
     for (fifos, places) in [(0, 1), (FIFO_ENABLE, 16)] {
         let mut port = Port::new(wrong);
         port.writes(&[(LCR, 3), (FCR, fifos), (DATA, b'-')]);
+        port.begins();
         for _ in 0..places {
             port.store(DATA, b'.');
         }
@@ -933,23 +1022,14 @@ const ON_THE_LINE: [(u8, u8, &str); 15] = [
     (0x1E, 0x61, "0 1000011 1 11"),
 ];
 
-/// The levels of a frame as [`ON_THE_LINE`] writes them, without its spaces.
-fn digits(frame: Frame) -> String {
-    let level = |half| if frame.marks(half) { '1' } else { '0' };
-    let mut digits: String = (0..frame.half_bits() / 2)
-        .map(|bit| match (level(2 * bit), level(2 * bit + 1)) {
-            (first, second) if first == second => first,
-            _ => '?',
-        })
-        .collect();
-    if frame.half_bits() % 2 == 1 {
-        digits.push(if level(frame.half_bits() - 1) == '1' {
-            '\''
-        } else {
-            '?'
-        });
+/// The half bit times of one of [`ON_THE_LINE`]'s patterns: `true` marks.
+fn levels(pattern: &str) -> Vec<bool> {
+    let mut levels = Vec::new();
+    for digit in pattern.chars().filter(|digit| *digit != ' ') {
+        let marks = digit != '0';
+        levels.extend(vec![marks; if digit == '\'' { 1 } else { 2 }]);
     }
-    digits
+    levels
 }
 
 /// Hold the part to what it makes of a frame: the character, and the errors in LSR.
@@ -962,11 +1042,18 @@ fn hears(port: &mut Port, frame: Frame, wanted: (u8, u8), why: &str) -> Result<(
 fn lcr_format(wrong: Option<Wrong>) -> Result<(), String> {
     let mut port = Port::new(wrong);
     for (format, character, wanted) in ON_THE_LINE {
-        port.writes(&[(LCR, format), (DATA, character)]);
-        let sent = port.character_time().map(digits);
-        held(sent == Some(wanted.replace(' ', "")), || {
-            format!("format {format:#04x}: the line shows {sent:?}, not {wanted}")
-        })?;
+        // Two of them, so that the second start bit shows where the first character ends.
+        port.writes(&[(LCR, format), (FCR, FIFO_ENABLE)]);
+        port.writes(&[(DATA, character), (DATA, character)]);
+        while port.line_out() {
+            port.period();
+        }
+        for (half, marks) in levels(wanted).repeat(2).into_iter().enumerate() {
+            let why = format!("format {format:#04x}, half bit {half} of {wanted} twice");
+            port.holds(marks, 1, &why)?;
+        }
+        port.waits(1)?;
+        port.store(FCR, 0);
     }
     for format in 0..=0x3F {
         port.store(LCR, format);
@@ -984,12 +1071,15 @@ fn lcr_format(wrong: Option<Wrong>) -> Result<(), String> {
         }
         hears(
             &mut port,
-            whole.turned(stop),
+            whole.turned(stop & stop >> 1),
             (word, FE),
             "the first stop bit is",
         )?;
+        // A space in a later stop bit is no error of this character. It begins the next one.
         let after = u32::BITS - stop.leading_zeros();
         let later = (after..whole.half_bits().into()).fold(0, |all, half| all | 1 << half);
+        let mut port = Port::new(wrong);
+        port.store(LCR, format);
         hears(
             &mut port,
             whole.turned(later),
@@ -1025,8 +1115,10 @@ fn lcr_format(wrong: Option<Wrong>) -> Result<(), String> {
 fn lcr_break(wrong: Option<Wrong>) -> Result<(), String> {
     let mut port = Port::new(wrong);
     port.writes(&[(LCR, BREAK | 3), (DATA, b'A')]);
+    port.reads(LSR, 0, "a character waits")?;
+    port.holds(false, 2, "a break, with nothing to send")?;
     port.reads(LSR, THRE, "the character is leaving")?;
-    port.sends(None, "the line does not show it")?;
+    port.holds(false, 20, "the line does not show it")?;
     port.reads(LSR, IDLE, "and it has left")?;
     port.writes(&[(LCR, 3), (DATA, b'B')]);
     port.sends(Some(b'B'), "the break is over")
@@ -1056,6 +1148,15 @@ fn lsr_oe(wrong: Option<Wrong>) -> Result<(), String> {
     port.reads(LSR, IDLE | DR | OE, "FIFOs off: the first was not read")?;
     port.reads(LSR, IDLE | DR, "a read of LSR clears it")?;
     port.reads(DATA, b'2', "the second took its place")?;
+    port.store(LCR, PARITY | 3);
+    port.arrives(b'3', PE);
+    port.receives(b"4");
+    port.reads(
+        LSR,
+        IDLE | DR | PE | OE,
+        "an overrun takes no other error away",
+    )?;
+    port.reads(DATA, b'4', "the last one")?;
     port.store(FCR, FIFO_ENABLE);
     port.receives(b"abcdefghijklmnop");
     port.reads(LSR, IDLE | DR, "a full FIFO is no overrun")?;
@@ -1085,23 +1186,71 @@ fn lsr_errors(wrong: Option<Wrong>) -> Result<(), String> {
     port.reads(LSR, waits | BI | FE, "a break")?;
     port.reads(DATA, 0, "is one character of value 0")?;
     port.reads(LSR, IDLE, "and no more")?;
-    for _ in 0..3 {
-        port.waits(1)?;
-        port.arrives(0, BI);
-        port.reads(LSR, IDLE, "however long it lasts")?;
-    }
-    port.waits(2)?;
-    port.arrives(0, BI);
-    port.reads(
-        LSR,
-        waits | BI | FE,
-        "after the line has marked, another one",
-    )?;
+    // The break goes on: a sender's format has nothing to say in it.
+    port.part.line_in(false);
+    port.half_bits(23);
+    port.reads(LSR, waits | BI | FE, "another break")?;
     port.load(DATA);
+    port.half_bits(200);
+    port.reads(LSR, IDLE, "is one character, however long it lasts")?;
+    for _ in 0..2 {
+        port.part.line_in(true);
+        port.period();
+        port.part.line_in(false);
+        port.half_bits(30);
+        port.reads(LSR, IDLE, "one sample that marks does not end it")?;
+    }
+    port.part.line_in(true);
+    port.period();
+    port.period();
     port.arrives(b'd', PE);
+    port.reads(LSR, waits | PE, "two do, and a character can come")?;
     port.arrives(b'e', FE);
     port.load(DATA);
-    port.reads(LSR, waits | PE | FE, "an error stays until LSR is read")
+    port.arrives(b'f', FE);
+    port.load(DATA);
+    port.reads(LSR, waits | FE, "an error stays until LSR is read")?;
+    port.load(DATA);
+    // Longer than a whole character: 11 bit times are not.
+    port.part.line_in(false);
+    port.half_bits(22);
+    port.part.line_in(true);
+    port.period();
+    port.reads(
+        LSR,
+        waits | FE,
+        "a space as long as a character is no break",
+    )?;
+    port.reads(DATA, 0, "and a character of 0")?;
+    // With a second stop bit that is longer by a bit time.
+    port.half_bits(1);
+    for (half_bits, wanted) in [(24, FE), (25, BI | FE)] {
+        port.store(LCR, STOP | 0x1B);
+        port.part.line_in(false);
+        port.half_bits(half_bits);
+        port.part.line_in(true);
+        port.half_bits(1);
+        port.reads(LSR, waits | wanted, "the second stop bit is part of it")?;
+        port.load(DATA);
+    }
+    port.store(LCR, 0x1B);
+    // "It is assumed that the framing error is due to the next start bit."
+    port.half_bits(1);
+    for half in 0..20 {
+        port.part.line_in(Frame::new(b'g', 0x1B).marks(half));
+        port.half_bits(1);
+    }
+    port.arrives(b'h', 0);
+    port.reads(LSR, waits | FE, "its stop bit is the next start bit")?;
+    port.reads(DATA, b'g', "the character")?;
+    port.reads(LSR, IDLE | DR, "which is the only one with an error")?;
+    port.reads(DATA, b'h', "and the next character")?;
+    // Less than half a start bit is none.
+    port.part.line_in(false);
+    (0..HALF_BIT - 1).for_each(|_| port.period());
+    port.part.line_in(true);
+    port.waits(2)?;
+    port.reads(LSR, IDLE, "a short space is no start bit")
 }
 
 fn lsr_line_status(wrong: Option<Wrong>) -> Result<(), String> {
@@ -1125,6 +1274,8 @@ fn lsr_thre(wrong: Option<Wrong>) -> Result<(), String> {
     for fifos in [0, FIFO_ENABLE] {
         let mut port = Port::new(wrong);
         port.writes(&[(LCR, 3), (FCR, fifos), (DATA, b'a')]);
+        port.reads(LSR, 0, "a write clears it")?;
+        port.begins();
         port.reads(LSR, THRE, "one is leaving, none waits")?;
         port.store(DATA, b'b');
         port.reads(LSR, 0, "one waits")?;
@@ -1181,32 +1332,50 @@ fn rx_interrupt(wrong: Option<Wrong>) -> Result<(), String> {
     port.reads(IIR, RECEIVED, "FIFOs off again: there is no level")
 }
 
-/// The choice of measure: the fourth whole character time after the last arrival or read.
+/// "More than four continuous character times", with a second stop bit in each: 176 periods. The
+/// character is there in the middle of its first stop bit, 24 periods before its end.
 fn timeout(wrong: Option<Wrong>) -> Result<(), String> {
     let (quiet, late) = (FIFOS_ON | NONE, FIFOS_ON | TIMED_OUT);
+    let after = 4 * 11 * BIT + 1;
     let mut port = Port::new(wrong);
-    port.writes(&[(FCR, 0x81), (IER, ERBI)]);
+    port.writes(&[(FCR, 0x81), (IER, ERBI), (LCR, STOP | 3)]);
     port.waits(9)?;
     port.reads(IIR, quiet, "an empty FIFO has no time-out")?;
     port.receives(b"a");
-    port.waits(3)?;
-    port.receives(b"b");
-    port.waits(3)?;
-    port.reads(IIR, quiet, "a new character restarts the count")?;
-    port.waits(1)?;
-    port.reads(IIR, late, "four quiet character times")?;
+    port.comes_after(after - 24, Port::interrupt, "after an arrival")?;
+    port.reads(IIR, late, "it is the time-out")?;
     port.waits(9)?;
     port.reads(IIR, late, "and it lasts")?;
-    port.receives(b"c");
+    port.receives(b"bc");
     port.reads(IIR, late, "a later character does not clear it")?;
     port.load(DATA);
     port.reads(IIR, quiet, "a read of RBR does")?;
-    port.waits(3)?;
+    port.comes_after(after, Port::interrupt, "after a read")?;
     port.load(DATA);
     port.waits(3)?;
-    port.reads(IIR, quiet, "and restarts the count")?;
-    port.waits(1)?;
-    port.reads(IIR, late, "one character still waits")
+    port.receives(b"d");
+    port.comes_after(
+        after - 24,
+        Port::interrupt,
+        "a character restarts the count",
+    )?;
+    port.load(DATA);
+    port.waits(3)?;
+    port.load(DATA);
+    port.receives(b"ef");
+    port.load(DATA);
+    port.waits(3)?;
+    port.reads(IIR, quiet, "and so does a read")?;
+    // A read in the middle of a period: the first one to end is not a whole one.
+    port.writes(&[(LCR, DLAB | STOP | 3), (DATA, 100), (LCR, STOP | 3)]);
+    port.receives(b"g");
+    port.part.clock(99);
+    port.load(DATA);
+    let early = (u64::from(after) - 1) * 100;
+    port.part.clock(early);
+    port.pin(false, "four character times exactly")?;
+    port.part.clock(1);
+    port.pin(true, "and more than four")
 }
 
 /// The choice: bit 0.
@@ -1241,33 +1410,65 @@ fn thre_interrupt(wrong: Option<Wrong>) -> Result<(), String> {
         port.waits(2)?;
         port.store(IER, ETBEI | ERBI);
         port.reads(IIR, bits | NONE, "it was empty and enabled before")?;
-        port.writes(&[(DATA, b'a'), (DATA, b'b')]);
+        port.store(DATA, b'a');
+        port.begins();
+        port.store(DATA, b'b');
         port.reads(IIR, bits | NONE, "one waits")?;
         port.sends(Some(b'a'), "the first")?;
-        port.reads(IIR, bits | EMPTY, "it has become empty")?;
+        port.comes_after(
+            if fifos == 0 { 8 } else { 9 * BIT + 8 },
+            Port::interrupt,
+            "it has become empty",
+        )?;
+        port.reads(IIR, bits | EMPTY, "and IIR says so")?;
         port.writes(&[(IER, 0), (IER, ETBEI)]);
         port.reads(IIR, bits | EMPTY, "enabled again while it is empty")?;
         port.writes(&[(DATA, b'c'), (IER, 0), (IER, ETBEI)]);
         port.reads(IIR, bits | NONE, "enabled while one waits")?;
         port.store(FCR, FIFO_ENABLE | CLEAR_TRANSMITTER);
+        port.half_bits(20);
         port.reads(IIR, FIFOS_ON | EMPTY, "emptied by a clear")?;
     }
     Ok(())
 }
 
-/// The choice: at once.
+/// The interrupt follows the start bit by 8 periods, and that comes 16 after the write. A character
+/// that was alone in the FIFO delays it by its own time but for the last stop bit.
 fn thre_delay(wrong: Option<Wrong>) -> Result<(), String> {
-    let mut port = Port::new(wrong);
-    port.writes(&[(LCR, 3), (FCR, FIFO_ENABLE), (IER, ETBEI)]);
-    port.reads(
-        IIR,
-        FIFOS_ON | EMPTY,
-        "the first, after a change of FCR bit 0",
-    )?;
-    port.store(DATA, b'a');
-    port.reads(IIR, FIFOS_ON | EMPTY, "after a single character")?;
-    port.sends(Some(b'a'), "it leaves")?;
-    port.reads(IIR, FIFOS_ON | NONE, "and is not reported again")
+    for (format, delay) in [(3, 9 * BIT), (STOP | 3, 10 * BIT), (STOP, 7 * BIT)] {
+        let mut port = Port::new(wrong);
+        port.writes(&[(LCR, format), (IER, ETBEI)]);
+        port.load(IIR);
+        port.store(DATA, b'-');
+        port.comes_after(24, Port::interrupt, "the FIFOs are off")?;
+        port.waits_out();
+        port.load(IIR);
+        port.writes(&[(FCR, FIFO_ENABLE), (DATA, b'a')]);
+        port.comes_after(24, Port::interrupt, "the first after a change of FCR bit 0")?;
+        port.waits_out();
+        port.load(IIR);
+        port.store(DATA, b'b');
+        port.comes_after(24 + delay, Port::interrupt, "after a single character")?;
+        port.reads(IIR, FIFOS_ON | EMPTY, "it is the transmitter's")?;
+        port.waits_out();
+        port.pin(false, "and it comes once")?;
+        port.writes(&[(DATA, b'c'), (DATA, b'd')]);
+        let whole = character_periods(format);
+        port.comes_after(24 + whole, Port::interrupt, "two were there at once")?;
+        port.waits_out();
+        port.load(IIR);
+        port.store(DATA, b'e');
+        port.comes_after(24 + delay, Port::interrupt, "and one alone waits again")?;
+        port.waits_out();
+        port.load(IIR);
+        port.store(DATA, b'f');
+        port.begins();
+        port.writes(&[(IER, 0), (IER, ETBEI)]);
+        port.reads(IIR, FIFOS_ON | EMPTY, "enabled in the delay")?;
+        port.waits_out();
+        port.pin(false, "it does not come again")?;
+    }
+    Ok(())
 }
 
 fn polled(wrong: Option<Wrong>) -> Result<(), String> {
@@ -1311,7 +1512,7 @@ fn loop_back(wrong: Option<Wrong>) -> Result<(), String> {
     port.reads(LSR, IDLE, "SIN is disconnected")?;
     port.store(IER, ERBI | EDSSI);
     port.store(DATA, 0xAE);
-    port.sends(None, "SOUT stays high")?;
+    port.holds(true, 22, "SOUT stays high")?;
     port.reads(IIR, RECEIVED, "the character came back, with its interrupt")?;
     port.reads(DATA, 0xAE, "the character")?;
     port.store(MCR, LOOP);
@@ -1320,7 +1521,30 @@ fn loop_back(wrong: Option<Wrong>) -> Result<(), String> {
         MODEM_STATUS,
         "a change of MCR is a change of the modem status",
     )?;
-    port.reads(MSR, 0x08, "of DCD")
+    port.reads(MSR, 0x08, "of DCD")?;
+    port.writes(&[(MCR, LOOP | OUT1), (MSR, 0)]);
+    port.load(MSR);
+    port.store(MCR, LOOP);
+    port.reads(MSR, 0x04, "the end of OUT1 is the end of a ring")?;
+    port.writes(&[(LCR, BREAK | 3), (DATA, 0x5A)]);
+    port.holds(true, 22, "a break does not reach SOUT")?;
+    port.reads(LSR, IDLE | DR, "nor the receiver")?;
+    port.reads(DATA, 0x5A, "which hears the character")?;
+    // The transmitter's CTS is the output RTS, and auto-RTS holds that at the level.
+    port.writes(&[(LCR, 3), (FCR, 0x41), (MCR, LOOP | AUTOFLOW | RTS)]);
+    for character in b"abcdefgh" {
+        port.store(DATA, *character);
+    }
+    port.half_bits(400);
+    port.reads(MSR, CTS, "MSR shows MCR bit 1")?;
+    port.reads(LSR, DR, "the FIFO has its fill, and the rest waits")?;
+    for character in b"abcd" {
+        port.reads(DATA, *character, "nothing is lost")?;
+    }
+    port.reads(LSR, 0, "the level was 4")?;
+    port.half_bits(400);
+    port.reads(LSR, IDLE | DR, "an empty FIFO lets it go on")?;
+    port.reads(DATA, b'e', "with the next")
 }
 
 fn autoflow(wrong: Option<Wrong>) -> Result<(), String> {
@@ -1372,10 +1596,24 @@ fn auto_rts(wrong: Option<Wrong>) -> Result<(), String> {
     port.writes(&[(FCR, 0xC1), (MCR, AUTOFLOW | RTS)]);
     port.receives(b"123456789012345");
     port.drives(RTS, "level 14: fifteen wait")?;
-    port.receives(b"6");
-    port.drives(0, "the sixteenth")?;
+    let stopped = |port: &Port| port.outputs() == 0;
+    port.part.line_in(false);
+    port.comes_after(24, stopped, "the first data bit of the sixteenth")?;
+    port.half_bits(9);
+    port.part.line_in(true);
+    port.half_bits(4);
+    port.drives(0, "sixteen wait")?;
     port.load(DATA);
-    port.drives(RTS, "a place is free")?;
+    port.drives(RTS, "a place is free, and nothing arrives")?;
+    port.receives(b"7");
+    port.part.line_in(false);
+    port.half_bits(1);
+    port.load(DATA);
+    port.drives(0, "a place is free, and a character is arriving")?;
+    port.load(DATA);
+    port.drives(RTS, "two are free")?;
+    port.part.line_in(true);
+    port.waits(2)?;
     port.writes(&[(FCR, 0x43), (MCR, AUTOFLOW | RTS)]);
     port.receives(b"1234");
     port.drives(0, "at a level of 4")?;
@@ -1394,13 +1632,32 @@ fn auto_cts(wrong: Option<Wrong>) -> Result<(), String> {
         (IER, EDSSI),
     ]);
     port.writes(&[(DATA, b'a'), (DATA, b'b')]);
+    port.begins();
     port.drive(0);
     port.sends(Some(b'a'), "a character already begun is finished")?;
     port.sends(None, "the next one waits")?;
     port.pin(false, "no modem status interrupt")?;
     port.reads(MSR, 0, "and no change of CTS")?;
     port.drive(CTS);
-    port.sends(Some(b'b'), "CTS is active again")
+    port.sends(Some(b'b'), "CTS is active again")?;
+    // CTS counts in the middle of the last stop bit, 8 periods before the character's end.
+    for (released, follows) in [(9, false), (7, true)] {
+        port.drive(CTS);
+        port.writes(&[(DATA, b'c'), (DATA, b'd')]);
+        port.begins();
+        (0..10 * BIT - released).for_each(|_| port.period());
+        port.drive(0);
+        (0..released).for_each(|_| port.period());
+        held(port.line_out() != follows, || {
+            format!("CTS released {released} periods before the end")
+        })?;
+        port.drive(CTS);
+        port.waits_out();
+    }
+    port.writes(&[(MCR, 0)]);
+    port.drive(0);
+    port.store(MCR, AUTOFLOW);
+    port.reads(MSR, 0, "a change from before is not reported either")
 }
 
 fn msr(wrong: Option<Wrong>) -> Result<(), String> {

@@ -6,7 +6,7 @@ made from that description, so the question "does the program run" has an owner 
 **2. Dossier each device first.** The three devices were each written down from their source, predicted, modelled and checked before any board
 composed them. Each lists the points its source leaves open: 16, 6 and 3.
 
-**3. Answer every open point once.** The board gives exactly one decision for each of the 25. `BOARD-VERDICT` refuses a point without an answer, and
+**3. Answer every open point once.** The board gives exactly one decision for each of the 23. `BOARD-VERDICT` refuses a point without an answer, and
 a point with two.
 
 **4. Extend the processor's contract once.** The first board has no source of interrupts outside the hart, and until version 5 the contract allowed none. Version 6

@@ -681,12 +681,20 @@ incompatible CPU/environment assumption remains**.
   under checks that passed, and one check that refuses the right behaviour. So `B-DEVICES` stays open, now for `.22`.
 
 - ID: `P5-BOARD.22` — **the serial port keeps its own time**
-  Status: `pending` (opened `2026-12-24` by the reading of `.20` b; evidence target/p5-board-20/b/review-1.md)
+  Status: `done` (`2026-12-24`, `SEMULITH-P5-0055`; opened by the reading of `.20` b; evidence target/p5-board-20/b/review-1.md, target/p5-board-22/a)
   Goal: the reader's findings repaired at their root. The board tells the part when "a character time" has passed, on a grid that no character asked for, so the part cannot be late or early by less.
   A guest sees two of the results: the transmitter interrupt comes at once where §7.7.3 delays it, and the time-out can come after three character times and not after four.
   Three more need another board or a reset to show: auto-RTS at level 14 stops the sender a character too late (§7.2), a long break heard in a shorter format is several characters (§7.7.8),
   and a master reset loses a character that nobody has read (Table 7-2). Eleven faults planted by the reader passed all tests.
   Acceptance: the part counts its own clock for sending, receiving, the time-out and the delay; each finding has a check that failed before; the eleven planted faults are refused.
+  Result: `tl16c550c/shift.rs`. The part has the pins SOUT and SIN, and counts periods of BAUDOUT, 16 to a bit. It sends bit after bit, finds a start bit, samples each bit in its middle, and
+  counts the time-out and the delay from the event that began them. The board hands it cycles and levels only, and asks when the next change comes, so nothing is done per cycle.
+  The other end of the board's line is a terminal with a shift register of its own; it begins when the program has set a format. The probes' judge has a third line, written apart.
+  Found while writing: §7.7.9 and §7.7.10 disagree in loop-back with autoflow control. The record `LOOP` says how both are kept.
+  Found by the command's own tests: a character on the wire was lost when a program restarted the machine. The terminal keeps a character until the middle of its stop bit, and stops with the machine.
+  Two obligations are open points no more (`TIMEOUT`, `THRE-DELAY`): 14 are left for a board to answer. Two probes were derived again by hand, for the terminal's new rule.
+  44 faults were planted, ten of the reader's among them. Two rounds missed 4, and the checks were made stronger; now all are caught. The reader's eleventh cannot be seen: an overrun
+  needs 16 waiting characters, the trigger level is reached then, and the read that ends this begins the count anew.
 
 - ID: `P5-BOARD.15` — **a board for archogen's first machine**
   Status: `active` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; slices a to j done `2026-12-24`)
@@ -772,8 +780,7 @@ incompatible CPU/environment assumption remains**.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `P5-BOARD.15` | `active` | archogen's machine: archogen's spike on the second board, once it sets the serial format |
-| 2 | `P5-BOARD.22` | `pending` | the serial port's own time: what the first reader found |
-| 3 | `P5-BOARD.20` | `active` | slice b: two reviewers read the second board against its sources |
+| 2 | `P5-BOARD.20` | `active` | slice b: two reviewers read the second board against its sources |
 
 ## Decisions
 
@@ -1082,6 +1089,15 @@ incompatible CPU/environment assumption remains**.
 - [x] **NO REGRESSION** — `cargo test -p semulith-board`: `test result: ok. 97 passed; 0 failed`, the four probes and the laboratory's programs among them. The board-verdict fixture's pins followed the two statements of the serial port's dossier, which `board_verdict.py` does not read.
 - [x] **LOCKSTEP** — both dossiers, the composition verdict, both device books, the board's book, the P5 chapter and live documents.
 
+`P5-BOARD.22` (`2026-12-24`, `SEMULITH-P5-0055`):
+
+- [x] **ROOT CAUSE (the issue)** — `grep -c 'character_time' crates/semulith-board/src/virtboard/line.rs` printed 6: the board told the part when "a character time" had passed, on a grid of its own.
+- [x] **FIX** — `crates/semulith-board/src/tl16c550c/shift.rs`, `clock` and `next_change` in `tl16c550c.rs`; `virtboard/line.rs` joins two shift registers and keeps no character time.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 146 passed; 0 failed`; `grep -c '^caught' target/p5-board-22/a/mutations.log` printed 44, of 44.
+- [x] **NO REGRESSION** — the laboratory's programs and the five probes are among them; the quick Linux system boots twice the same on the new port: 2995050356 steps, console `7797c46c051cffc91987641706ed18eae21667d182b40a6550c9e5598b7c9430`.
+- [x] **LOCKSTEP** — the part's dossier, census, decisions and book, the board's definition, dossier, gate and book, the P5 chapter, live documents; the rows of `.17` in archive/P5-BOARD-10.md. That is the archive's 97th file, and `TASK-PRESERVATION` read at most 96:
+  the two guards against a runaway listing are now 192 files and 6 MiB, and their tests take the numbers from the script.
+
 `P5-BOARD.21` slice b (`2026-12-24`, `SEMULITH-P5-0054`):
 
 - [x] **ROOT CAUSE (the issue)** — `REQ-D-16550-DIVISOR` was `partial`: `grep -c 'counted' crates/semulith-board/src/tl16c550c.rs` printed 0. A program that changed the rate kept the old one for a character.
@@ -1114,61 +1130,7 @@ incompatible CPU/environment assumption remains**.
 - [x] **NO REGRESSION** — `test result: ok. 96 passed; 0 failed` has the four probes and the laboratory's programs among it, their records unchanged; the 148 declared checks still hold, two of them made stricter (`CHK-NIC-FLOW`, `CHK-NIC-PHY-BASIC`).
 - [x] **LOCKSTEP** — `board.sexp`, the composition verdict, the network chip's book, the P5 chapter and live documents.
 
-`P5-BOARD.17` slice c5, and the leaf (`2026-12-24`, `SEMULITH-P5-0039`):
-
-- [x] **ROOT CAUSE (the issue)** — the report read `108 of 110 declared checks realized` and `open REQ-D-NIC-HBI`; `grep -c 'partial)' profiles/lan9118-lab-v0/requirements.sexp` printed 1.
-- [x] **FIX** — `lan9118/narrow.rs`; `shown`, `read` and `take_data` in `lan9118.rs`, `peek_word` and `take_word` in `lan9118/receive.rs`; `REQ-D-NIC-HBI` at `implemented` with its two checks; no open item for `B-DEVICES` in `board-gate.sexp`.
-- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 93 passed; 0 failed`, three of them new; the report reads `110 of 110 declared checks realized` and `B-DEVICES` **green**; `grep -c '^caught' target/p5-board-17/c5/mutations.log` = 27.
-- [x] **NO REGRESSION** — `test result: ok. 93 passed; 0 failed` has the four probes and the laboratory's programs among it, their records unchanged, after the read was parted in two. The board-verdict fixture's pin followed one status word, a field `board_verdict.py` does not read.
-- [x] **LOCKSTEP** — both dossiers, both device books, the P5 chapter, the claim scope and live documents.
-
-`P5-BOARD.17` slice c4 (`2026-12-24`, `SEMULITH-P5-0038`):
-
-- [x] **ROOT CAUSE (the issue)** — `a_function_no_model_has_is_named` held a program that sets `PMT_CTRL`'s D1 to exit code 1 and `stopped at step 4`; `grep -c 'NoModel' crates/semulith-board/src/lan9118.rs` printed 5.
-- [x] **FIX** — `configure_power`, `examine` and `watches` in `lan9118.rs`, the filters and the Magic Packet in `lan9118/wake.rs`, `D-BOARD-NIC-SLEEP`, and `REQ-D-NIC-PMT-CTRL`, `REQ-D-NIC-BYTE-TEST` and `REQ-D-NIC-WAKE` at `implemented` with their six checks.
-- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 90 passed; 0 failed`; the report reads `108 of 110 declared checks realized`; `grep -c '^caught' target/p5-board-17/c4/mutations.log` = 49; `grep -rc 'NoModel' crates/semulith-board/src/lan9118.rs` = 0.
-- [x] **NO REGRESSION** — `test result: ok. 90 passed; 0 failed` has the four probes among it, their records unchanged. In the network region's census no store is left that the chip refuses for want of a function. The board-verdict fixture's pin followed three status words, a field `board_verdict.py` does not read.
-- [x] **LOCKSTEP** — both dossiers, both device books, the command's page, the composition verdict, the P5 chapter, the claim scope and live documents.
-
-`P5-BOARD.17` slice c3 (`2026-12-24`, `SEMULITH-P5-0037`):
-
-- [x] **ROOT CAUSE (the issue)** — `a_function_the_model_lacks_is_refused_and_changes_nothing` held `AFC_CFG` bits 3 to 0 and `FLOW` bit 1 to `NoModel`; `grep -c 'fn control_flow' crates/semulith-board/src/lan9118.rs` printed 0.
-- [x] **FIX** — `control_flow`, `leave`, `receive`, `arrive` and `jams` in `lan9118.rs`, the PAUSE frame in `lan9118/frame.rs`, `D-BOARD-NIC-WIRE`, `REQ-D-NIC-AFC-CFG` and `REQ-D-NIC-FLOW` at `implemented` with their four checks.
-- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 87 passed; 0 failed`, three of them new; the report reads `102 of 110 declared checks realized`; `grep -c '^caught' target/p5-board-17/c3/mutations.log` = 24.
-- [x] **NO REGRESSION** — `test result: ok. 87 passed; 0 failed` has the four probes among it, their records unchanged. The network region's census of refused stores went from 2 to 1, `PMT_CTRL` alone. The board-verdict fixture's pin followed two status words, a field `board_verdict.py` does not read.
-- [x] **LOCKSTEP** — both dossiers, both device books, the composition verdict, the P5 chapter, the claim scope and live documents.
-
-`P5-BOARD.17` slice c2 (`2026-12-24`, `SEMULITH-P5-0036`):
-
-- [x] **ROOT CAUSE (the issue)** — `a_function_the_model_lacks_is_refused_and_changes_nothing` held PHY control words 0x3800 and 0x3080 to `NoModel`; `grep -c 'fn is_on' crates/semulith-board/src/lan9118/phy.rs` printed 0.
-- [x] **FIX** — `lan9118/phy.rs` (power, collision, interrupt sources), `transmit`, `receive`, `configure_hardware` and `raise_levels` in `lan9118.rs`, `D-BOARD-NIC-LINK-SCENE` and `-WIRE`, `REQ-D-NIC-PHY-BASIC` at `implemented` with its two checks.
-- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 84 passed; 0 failed`, three of them new; the report reads `98 of 110 declared checks realized`; `grep -c '^caught' target/p5-board-17/c2/mutations.log` = 14.
-- [x] **NO REGRESSION** — `test result: ok. 84 passed; 0 failed` has the four probes among it, their records unchanged. The board-verdict fixture's pin followed one status word (`diff` of the two copies: 1 line), a field `board_verdict.py` does not read.
-- [x] **LOCKSTEP** — both dossiers, both device books, the composition verdict, the P5 chapter, the claim scope, live documents; the changelog of October in archive/P5-BOARD-7.md.
-
-`P5-BOARD.17` slice c1 (`2026-12-24`, `SEMULITH-P5-0035`):
-
-- [x] **ROOT CAUSE (the issue)** — `a_function_the_model_lacks_is_refused_and_changes_nothing` held both loopback bits to `NoModel`; `grep -c 'fn is_looped' crates/semulith-board/src/lan9118.rs` printed 0.
-- [x] **FIX** — `is_looped`, `transmit` and `arrive` in `lan9118.rs`, `is_looped` in `lan9118/phy.rs`, `D-BOARD-NIC-WIRE`, `REQ-D-NIC-MAC-CR` at `implemented` with its two checks, and `probes/loopback.s` with its record.
-- [x] **ADDRESSED (verified)** — `every_probe_passes_on_the_board` runs four probes; the report reads `96 of 110 declared checks realized`; `grep -c 'caught' target/p5-board-17/c/mutations.log` = 8.
-- [x] **NO REGRESSION** — `cargo test -p semulith-board`: `test result: ok. 81 passed; 0 failed`; the other three probes' records are unchanged. The board-verdict fixture's pin followed one status word (`diff` of the two copies: 1 line), a field `board_verdict.py` does not read.
-- [x] **LOCKSTEP** — both dossiers, both device books, the board's pages on probes and gaps, the P5 chapter, the claim scope, live documents; the rows of `.7` and `.16` in archive/P5-BOARD-6.md.
-
-`P5-BOARD.17` slice b (`2026-12-24`, `SEMULITH-P5-0034`):
-
-- [x] **ROOT CAUSE (the issue)** — the `BOARD` report read `0 of 110 declared checks realized, no registry named` for `eth0`; `grep -c 'CHK-NIC' crates/semulith-board/src/lan9118/tests.rs` = 0.
-- [x] **FIX** — `lan9118/checks.rs` with `checks/chip.rs`, `checks/host.rs` and `checks/network.rs`; its `registry` row in `profiles/netboard-lab-v0/board-gate.sexp`.
-- [x] **ADDRESSED (verified)** — the report reads `94 of 110 declared checks realized`; `grep -c 'NEG' target/p5-board-17/b/reasons.txt` = 47, one reason for each wrong chip.
-- [x] **NO REGRESSION** — `cargo test -p semulith-board`: `test result: ok. 79 passed; 0 failed`; the model gained one test-only query, `grep -c 'expects_a_buffer' crates/semulith-board/src/lan9118/transmit.rs` = 1.
-- [x] **LOCKSTEP** — the network chip's dossier and book, the board's book, the P5 chapter, the claim scope, live documents.
-
-`P5-BOARD.17` slice a (`2026-12-24`, `SEMULITH-P5-0033`):
-
-- [x] **ROOT CAUSE (the issue)** — `grep -c 'CHK-UART' crates/semulith-board/src/uart/tests.rs` printed 0, and the `BOARD` report read `0 of 38 declared checks realized, no registry named`.
-- [x] **FIX** — `crates/semulith-board/src/uart/checks.rs`, what both devices' checks share in `crates/semulith-board/src/contract.rs`, and the `registry` row in `profiles/netboard-lab-v0/board-gate.sexp`.
-- [x] **ADDRESSED (verified)** — the report reads `38 of 38 declared checks realized`; `grep -c 'NEG' target/p5-board-17/a/reasons.txt` = 19, one reason for each wrong port.
-- [x] **NO REGRESSION** — `cargo test -p semulith-board`: `test result: ok. 77 passed; 0 failed`; `uart.rs` itself gained one test module line. `grep -c 'fn load' crates/semulith-board/src/uart.rs` = 1.
-- [x] **LOCKSTEP** — the serial port's dossier, both books' methodology pages, the P5 chapter, the claim scope, live documents; the rows of `.5` in archive/P5-BOARD-5.md.
+Rows of .17: [retained verbatim](archive/P5-BOARD-10.md#acceptance-rows-of-17).
 
 Rows of .7 and .16: [retained verbatim](archive/P5-BOARD-6.md#acceptance-rows-of-7-and-16).
 
@@ -1212,6 +1174,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.22` done (`SEMULITH-P5-0055`) — the 16550 keeps its own time, bit by bit; the first reader's findings are repaired.
 - `2026-12-24`: `.21` done with slice b (`SEMULITH-P5-0054`) — the 16550 counts its own input clock; `.22` opened for what a reader found in it.
 - `2026-12-24`: `.21` slice a done (`SEMULITH-P5-0053`) — the 16550 sends and checks a character bit by bit, with its parity, stop bits and breaks.
 - `2026-12-24`: `.20` slice a done (`SEMULITH-P5-0052`) — the gate's report reads the second board: `incomplete`, three of five questions open, each with an owner; `.21` opened.

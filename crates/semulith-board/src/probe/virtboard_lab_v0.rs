@@ -2,7 +2,7 @@
 use super::*;
 use crate::clint::Clint;
 use crate::finisher::Finisher;
-use crate::tl16c550c::{half_bits, Frame, Tl16c550c, BI, CTS, DCD, DSR, FIFO_DEPTH};
+use crate::tl16c550c::{Frame, Tl16c550c, CTS, DCD, DLAB, DSR, LCR};
 use crate::virtboard::{map, Virtboard};
 use std::collections::VecDeque;
 
@@ -59,11 +59,16 @@ impl Board for Virtboard {
 struct Wired {
     part: Tl16c550c,
     arrives: VecDeque<u8>,
+    /// The guest has set a format.
+    ready: bool,
+    /// The character on its way to the part, and the periods since it began.
+    sending: Option<(Frame, u16)>,
+    /// The character on its way from the part: the levels in the middle of its bits so far, the
+    /// periods since it began, and how many bits it has.
+    hearing: Option<(u16, u16, u16)>,
     sent: Vec<u8>,
     /// The part of an input clock cycle that has passed, in units of 1 / (10 MHz * 3,686,400 Hz).
     passed: u64,
-    /// The periods of the baud generator's output until the present character time has passed.
-    periods: u64,
 }
 
 impl Wired {
@@ -73,67 +78,91 @@ impl Wired {
         part.drive(CTS | DSR | DCD);
         part.master_reset();
         Self {
-            periods: lasts(&part),
             part,
             arrives: arrives.iter().copied().collect(),
+            ready: false,
+            sending: None,
+            hearing: None,
             sent: Vec::new(),
             passed: 0,
         }
     }
-}
 
-/// How long a character takes: sixteen periods of the baud generator's output for each of its bits.
-fn lasts(part: &Tl16c550c) -> u64 {
-    u64::from(half_bits(part.format())) * 8
-}
-
-impl Wired {
-    /// The terminal reads what is sent in the part's own format. A break shows nothing.
-    fn transmit(&mut self) {
-        let format = self.part.format();
-        if let Some(frame) = self.part.character_time() {
-            let (character, errors) = frame.received(format);
-            if errors & BI == 0 {
-                self.sent.push(character);
-            }
+    /// One period of the baud generator's output has ended: a sixteenth of a bit time.
+    fn period(&mut self) {
+        self.sending = self
+            .sending
+            .map(|(frame, since)| (frame, since + 1))
+            .filter(|(frame, since)| *since < 8 * u16::from(frame.half_bits()));
+        let Some((levels, since, bits)) = &mut self.hearing else {
+            return;
+        };
+        *since += 1;
+        if *since % 16 != 8 {
+            return;
         }
+        *levels |= u16::from(self.part.line_out()) << (*since / 16);
+        if *since / 16 == *bits {
+            // The start bit is the lowest. A terminal shows a character that has its stop bit.
+            if *levels >> *bits == 1 {
+                self.sent.push((*levels >> 1) as u8 & (0xFF >> (9 - *bits)));
+            }
+            self.hearing = None;
+        }
+    }
+
+    /// What begins now: a character to the part, if it has room, and one from it.
+    fn look(&mut self) {
+        if self.ready && self.sending.is_none() && self.part.has_a_place() {
+            let format = self.part.format();
+            let next = self.arrives.pop_front();
+            self.sending = next.map(|character| (Frame::new(character, format), 0));
+        }
+        let marks = |(frame, since): (Frame, u16)| frame.marks((since / 8) as u8);
+        self.part.line_in(self.sending.is_none_or(marks));
+        if self.hearing.is_none() && !self.part.line_out() {
+            // The judge's programs use no parity.
+            self.hearing = Some((0, 0, 6 + u16::from(self.part.format() & 3)));
+        }
+    }
+
+    /// One cycle of the input clock.
+    fn cycle(&mut self) {
+        if self.part.clock(1) == 1 {
+            self.period();
+        }
+        self.look();
     }
 }
 
 impl Device for Wired {
     fn answer(&mut self, offset: u64, width: AccessWidth, data: Option<u64>) -> Answer {
-        match (width, data) {
-            (AccessWidth::B, None) => Ok(Response::Load(self.part.load(offset as u8).into())),
+        let address = offset as u8;
+        let answer = match (width, data) {
+            (AccessWidth::B, None) => Response::Load(self.part.load(address).into()),
             (AccessWidth::B, Some(data)) => {
-                self.part.store(offset as u8, data as u8);
-                Ok(Response::StoreDone)
+                self.part.store(address, data as u8);
+                self.ready |= address % 8 == LCR && data as u8 & DLAB == 0;
+                Response::StoreDone
             }
-            _ => Err(Failure::AccessFault),
-        }
+            _ => return Err(Failure::AccessFault),
+        };
+        self.look();
+        Ok(answer)
     }
 
     fn tick(&mut self) {
         self.passed += 3_686_400;
-        if self.passed < 10_000_000 {
-            return;
+        if self.passed >= 10_000_000 {
+            self.passed -= 10_000_000;
+            self.cycle();
         }
-        self.passed -= 10_000_000;
-        self.periods -= self.part.clock(1);
-        if self.periods > 0 {
-            return;
-        }
-        self.transmit();
-        if self.part.has_a_place() {
-            if let Some(character) = self.arrives.pop_front() {
-                self.part.arrive(Frame::new(character, self.part.format()));
-            }
-        }
-        (self.passed, self.periods) = (0, lasts(&self.part));
     }
 
+    /// The run is over, and what the part still holds comes out.
     fn output(&mut self) -> Vec<Vec<u8>> {
-        for _ in 0..=FIFO_DEPTH {
-            self.transmit();
+        while self.part.sends() || self.hearing.is_some() {
+            self.cycle();
         }
         vec![self.sent.clone()]
     }

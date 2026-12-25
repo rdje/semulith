@@ -331,10 +331,11 @@ fn a_program_echoes_what_it_receives() {
 }
 
 /// A recording waits for a program that does not read: with the FIFOs off, one character has a place.
-/// The format after reset has 5 data bits.
+/// The format has 5 data bits.
 #[test]
 fn a_recording_waits_for_a_place() {
     let (mut board, mut hart) = at_reset(&[0x0000_006f], b"abc");
+    assert_eq!(board.uart0.access(3, B, Some(0)), Ok(0));
     assert_eq!(board.run(&mut hart, 10_000), Stop::Steps);
     assert_eq!(board.uart0().unread(), 2);
     assert_eq!(board.uart0.access(0, B, None), Ok(u64::from(b'a' & 0x1F)));

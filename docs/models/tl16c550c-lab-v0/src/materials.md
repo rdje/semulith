@@ -47,7 +47,7 @@ every instruction-shaped check derives that it does not apply.
 ### `state.sexp`
 
 The registers and the two FIFOs, and the answer to a question: what must a model hold beside them so that every read comes out
-right? The error marks of each character, the shift register's occupancy, and five marks no register shows directly.
+right? The error marks of each character, what is in each shift register and how far it has come, and the marks and counts that no register shows directly.
 
 **Does not supply:** a value for SCR, the divisor, RBR or THR after power-on. The sheet gives none, and the records say so.
 

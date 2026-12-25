@@ -44,15 +44,19 @@
     (candidates
       (checked (candidate "the overrun mark") (present true) (why "LSR bit 1, set at once and cleared by a read of LSR.")))
     (candidates
-      (checked (candidate "the transmitter shift register, as occupied or idle") (present true) (why "TEMT is clear while it holds a character, and in loop-back that character arrives in the receiver.")))
+      (checked (candidate "the transmitter shift register: the character, and how far it has come") (present true) (why "TEMT is clear while it holds a character, in loop-back that character arrives in the receiver, and the next one begins when it has left. A start bit that is due counts here too.")))
     (candidates
-      (checked (candidate "the pending mark of the transmitter interrupt") (present true) (why "A read of IIR clears it while THRE stays set, so THRE cannot stand for it.")))
+      (checked (candidate "the pending mark of the transmitter interrupt, and the time until it is set") (present true) (why "A read of IIR clears it while THRE stays set, so THRE cannot stand for it. It is set some time after THRE.")))
     (candidates
-      (checked (candidate "the time-out count and its mark") (present true) (why "IIR reports the time-out; the measure of character times is the board's (REQ-D-16550-TIMEOUT).")))
+      (checked (candidate "whether two characters have been in the transmitter FIFO at once, and whether FCR bit 0 has changed") (present true) (why "Both decide how long the transmitter interrupt waits, and are asked when the FIFO becomes empty.")))
+    (candidates
+      (checked (candidate "the time-out count and its mark") (present true) (why "IIR reports the time-out. The count begins anew with each arrival and each read.")))
+    (candidates
+      (checked (candidate "whether auto-RTS holds RTS inactive") (present true) (why "Between its level and an empty FIFO the output depends on what came before: the same characters wait, and RTS differs.")))
     (candidates
       (checked (candidate "the four modem inputs as last seen") (present true) (why "MSR bits 0 to 3 are changes since the last read, so the earlier levels have to be kept.")))
     (candidates
       (checked (candidate "the baud counter") (present true) (why "No register reads it. The time a character takes hangs on it, and a load of either latch begins it anew.")))
     (candidates
-      (checked (candidate "the receiver's sampling state") (present true) (why "Of the sampler one thing outlives a character: after a break the next one is received only when the line has marked, so a long break puts one character into the FIFO and not many.")))
+      (checked (candidate "the receiver's sampling state") (present true) (why "The bits sampled so far, the time since the start bit, and whether the line has spaced all the time. After a break it waits until the line has marked.")))
     (consequence "The model's state is this list. A register that needs more changes the census first.")))

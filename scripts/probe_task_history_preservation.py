@@ -277,11 +277,11 @@ class Preservation(unittest.TestCase):
         self.refused('archive blob exceeds file bound')
 
     def test_excess_inventory_refuses(self):
-        self.backend.previous = {f'docs/tasks/archive/{i}.md': ('100644', BODY) for i in range(97)}
+        self.backend.previous = {f'docs/tasks/archive/{i}.md': ('100644', BODY) for i in range(self.guard.MAX_FILES + 1)}
         self.refused('archive inventory exceeds file bound')
 
     def test_aggregate_size_refuses_before_read(self):
-        self.backend.previous = {f'docs/tasks/archive/{i}.md': ('100644', b'x' * (128 * 1024)) for i in range(25)}
+        self.backend.previous = {f'docs/tasks/archive/{i}.md': ('100644', b'x' * (128 * 1024)) for i in range(self.guard.MAX_BYTES // (128 * 1024) + 1)}
         self.refused('archive snapshot exceeds byte bound')
 
     def test_working_symlink_refuses(self):

@@ -4,8 +4,8 @@
 ;;   python3 scripts/check_sexp_schema.py profiles/sifive-clint-lab-v0/profile.sexp schema/profile.sexp
 
 (profile (id "sifive-clint-lab-v0") (chapter_version "FU540-C000 Manual v1p5") (spec_revision "v1p5")
-  (comment "No architecture, harts or fetch width: the block belongs to a machine, not to a processor. EXPERIMENTAL: no board"
-           "composes it yet. The model is crates/semulith-board/src/clint.rs.")
+  (comment "No architecture, harts or fetch width: the block belongs to a machine, not to a processor. EXPERIMENTAL."
+           "virtboard-lab-v0 composes it. The model is crates/semulith-board/src/clint.rs.")
   (sources "SIFIVE-FU540-C000") (sources "RVP-MACHINE")
   (state (authority architecture) (source "FU540-C000 v1p5 §9, Table 37")
          (comment "One counter, and an msip bit and a compare register for each hart; state.sexp has the census."))
