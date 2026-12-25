@@ -136,6 +136,14 @@ preserves the relevant CPU, device and event state.
   All 60 planted faults are caught. Linux is told of the card: its description of the machine has one more line, so the image has another hash.
   Rejected: a wire without delay. The other machine would have to be asked after each instruction, or a run would depend on how fast this computer is. And a wire to this computer's own network: no run could be
   repeated.
+  Slice d (`2026-12-25`, `SEMULITH-P7-0014`; evidence target/p7/n): **another program is the other machine.** `semulith board run --other-machine COMMAND` starts it, and the two talk in lines of text: which packet
+  left the machine at which tick, and which is to arrive when. The program can be written in any language, in eight lines for one that sends everything back. Its exit status counts, so it can say
+  that it did not receive what it should have.
+  `--network-record FILE` writes down what passed, and `--network-replay FILE` gives the same run again without the program, and ends it if the machine sends anything else than it did then (`ENV-03`).
+  Neither side sees the other's clock: a slow program gives the same run as a fast one, to the last message of the command.
+  **What the planted faults showed:** 40 of 40 are caught now, but seven were not at first. The tests lacked a packet that leaves in the last moments of a run, an answer that is due to a card which was reset meanwhile, and
+  another machine that asks to be woken and then changes its mind.
+  Rejected: the other machine inside the model, written in Rust. It would come from the same hands as the card. An outside program can be anybody's.
 
 - ID: `P7-COMPUTER.5` — **reset and reboot at system scope**
   Status: `pending`
@@ -156,7 +164,7 @@ preserves the relevant CPU, device and event state.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P7-COMPUTER.4` | `active` | slice d: the command reaches the wire, and another program is the other machine; then the firmware probe, and Linux on the network |
+| 1 | `P7-COMPUTER.4` | `active` | slice e: a firmware probe for the card; then Linux on the network, in both directions |
 
 ## Decisions
 
@@ -179,6 +187,14 @@ preserves the relevant CPU, device and event state.
 - `P6-LINUX` gate `LINUX`: it blocks the claim, not the work.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P7-COMPUTER.4` slice d (`2026-12-25`, `SEMULITH-P7-0014`):
+
+- [x] **ROOT CAUSE (the issue)** — `git grep -c 'take_sent' -- crates/semulith-cli/src` found no line: the board had a wire, and only a test in Rust could reach its other end.
+- [x] **FIX** — `crates/semulith-cli/src/board/network.rs`; three options of `semulith board run`; `board.rs` looks at the wire each 1,000 steps.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-cli --test board`: `test result: ok. 44 passed; 0 failed`, with a shell script as the other machine. 40 of 40 planted defects caught (`target/p7/n/mutations.log`).
+- [x] **NO REGRESSION** — the command's older tests pass unchanged; a board without that network refuses the options by name; the quick checks: `rc=0` for each (`target/p7/n/pre.log`).
+- [x] **LOCKSTEP** — the board's page about running a program, with the lines that the two exchange; its dossier and its list of gaps; the P7 chapter, live documents.
 
 `P7-COMPUTER.4` slice c (`2026-12-25`, `SEMULITH-P7-0013`):
 
@@ -311,6 +327,7 @@ preserves the relevant CPU, device and event state.
 | `2026-12-25` | `P7-COMPUTER.4` a | the disk's tests and planted faults | 17 tests pass; 106 of 106 faults caught |
 | `2026-12-25` | `P7-COMPUTER.4` b | the card's tests, checks and planted faults | 30 tests pass; 60 of 60 faults caught |
 | `2026-12-25` | `P7-COMPUTER.4` c | the third board's tests and planted faults | 212 tests pass; 60 of 60 faults caught |
+| `2026-12-25` | `P7-COMPUTER.4` d | the command's tests and planted faults | 44 tests pass; 40 of 40 faults caught |
 
 ## Commit Log
 
@@ -329,6 +346,7 @@ preserves the relevant CPU, device and event state.
 | `P7-COMPUTER.4` a | `SEMULITH-P7-0011` | the part that VIRTIO devices share |
 | `P7-COMPUTER.4` b | `SEMULITH-P7-0012` | the network card |
 | `P7-COMPUTER.4` c | `SEMULITH-P7-0013` | the card on the third board, with a wire |
+| `P7-COMPUTER.4` d | `SEMULITH-P7-0014` | the command and the other machine |
 
 ## Changelog
 
@@ -346,3 +364,4 @@ preserves the relevant CPU, device and event state.
 - `2026-12-25`: `.4` opened by slice a (`SEMULITH-P7-0011`): what every VIRTIO device has is a part of its own; slice b, the network card, is next.
 - `2026-12-25`: `.4` slice b done (`SEMULITH-P7-0012`): the network card has a dossier, a model and a book; slice c, the card on the third board, is next.
 - `2026-12-25`: `.4` slice c done (`SEMULITH-P7-0013`): the third board has the network card and a wire with a delay; slice d, the command and the other machine, is next.
+- `2026-12-25`: `.4` slice d done (`SEMULITH-P7-0014`): another program is the other machine, and a run can be recorded and played again; slice e, the firmware probe, is next.

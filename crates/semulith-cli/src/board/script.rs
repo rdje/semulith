@@ -111,7 +111,7 @@ impl Script {
 }
 
 /// Bytes of two hexadecimal digits each, with spaces between them or none; at least one.
-fn hexadecimal(text: &str) -> Option<Vec<u8>> {
+pub(super) fn hexadecimal(text: &str) -> Option<Vec<u8>> {
     let digits: Vec<u8> = text.bytes().filter(|byte| *byte != b' ').collect();
     if digits.is_empty() || !digits.iter().all(u8::is_ascii_hexdigit) {
         return None;

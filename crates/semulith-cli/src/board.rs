@@ -27,13 +27,17 @@
 //! as the program left it. When the command ends the file has what the program made stable ([`disk`]).
 //! `--disk-read-only` names one that no program can write.
 //!
+//! `--other-machine` names a program that is at the other end of the network of `computer-lab-v0`.
+//! `--network-record` writes down what passed, and `--network-replay` plays it again without the program
+//! ([`network`], `P7-COMPUTER.4`).
+//!
 //! `--stop-at` ends the run before the instruction at an address, and `--save` keeps the processor
 //! and the RAM as the run left them ([`save`], `P6-LINUX.3`).
 //!
 //! `semulith board probe` runs each firmware probe of the board, which `--board` names as well, and
 //! prints what it found. The third board runs the second one's too. Exit codes: 0 all passed; 1 otherwise; 2 usage.
 use crate::usage;
-use semulith_board::computer::{self, Computer};
+use semulith_board::computer::{self, Computer, WIRE_TICKS};
 use semulith_board::finisher::Ask;
 use semulith_board::netboard::{self, Netboard, Region};
 use semulith_board::virtboard::{self, Virtboard};
@@ -54,11 +58,13 @@ use std::process::ExitCode;
 
 mod disk;
 mod live;
+mod network;
 mod save;
 mod script;
 mod share;
 use disk::DiskFile;
 use live::{Live, Look};
+use network::Network;
 use script::Script;
 use share::Shares;
 
@@ -102,6 +108,10 @@ struct Request {
     frames: Option<String>,
     /// The file that is the disk, and whether it can only be read.
     disk: Option<(String, bool)>,
+    /// The program at the other end of the network, a recording of it, and a new file for one.
+    other_machine: Option<String>,
+    network_replay: Option<String>,
+    network_record: Option<String>,
     restarts: u64,
     stop_at: Option<u64>,
     save: Option<String>,
@@ -119,6 +129,9 @@ impl Request {
             serial_live: None,
             frames: None,
             disk: None,
+            other_machine: None,
+            network_replay: None,
+            network_record: None,
             restarts: 0,
             stop_at: None,
             save: None,
@@ -147,6 +160,12 @@ impl Request {
                 request.serial_live = Some(path.to_owned());
             } else if let Some(path) = arg.strip_prefix("--frames=") {
                 request.frames = Some(path.to_owned());
+            } else if let Some(command) = arg.strip_prefix("--other-machine=") {
+                request.other_machine = Some(command.to_owned());
+            } else if let Some(path) = arg.strip_prefix("--network-replay=") {
+                request.network_replay = Some(path.to_owned());
+            } else if let Some(path) = arg.strip_prefix("--network-record=") {
+                request.network_record = Some(path.to_owned());
             } else if let Some((path, read_only)) = disk_option(arg) {
                 if request.disk.replace((path.to_owned(), read_only)).is_some() {
                     return Err(format!("more than one disk: {COMPUTER} has one"));
@@ -163,6 +182,20 @@ impl Request {
         }
         if board != COMPUTER && request.disk.is_some() {
             return Err(format!("--disk: {board} has no disk, {COMPUTER} has"));
+        }
+        let ends = [
+            ("--other-machine", request.other_machine.is_some()),
+            ("--network-replay", request.network_replay.is_some()),
+            ("--network-record", request.network_record.is_some()),
+        ];
+        let mut named = ends.iter().filter(|(_, given)| *given);
+        if let Some((option, _)) = named.next() {
+            if board != COMPUTER {
+                return Err(format!("{option}: only {COMPUTER} has that network"));
+            }
+            if request.network_replay.is_some() && named.next().is_some() {
+                return Err("--network-replay: the recording is all there is to it".to_owned());
+            }
         }
         if request.board == NETBOARD && request.restarts > 0 {
             return Err(format!(
@@ -263,13 +296,18 @@ trait Machine: Environment {
     /// One step of `hart`, with its events in `seen`.
     fn step(&mut self, hart: &mut ArchitecturalState, seen: &mut Vec<HartEvent>) -> Step;
     /// Whether `hart` can still get an interrupt without doing anything for it: from time alone, from
-    /// what a device has under way, or, if there is `typing` to come, from the terminal. The
+    /// what a device has under way, or, if somebody `outside` may begin something, from there. The
     /// processor's own rules are asked, as if each of these had come.
-    fn may_be_interrupted(&self, hart: &mut ArchitecturalState, typing: bool) -> bool;
+    fn may_be_interrupted(&self, hart: &mut ArchitecturalState, outside: bool) -> bool;
     /// What the program has written on its console so far.
     fn said(&self) -> &[u8];
     /// `characters` arrive on the serial port, after what is still to arrive.
     fn type_in(&mut self, characters: &[u8]);
+    /// Hand what the board has sent to the other end of its `network`, and bring it what comes from there.
+    /// `begins`: the board has just been switched on or reset. A board without that network does nothing.
+    fn meet(&mut self, _network: &mut Network, _begins: bool) -> Result<(), String> {
+        Ok(())
+    }
     /// What has not arrived on the serial port, for the next start. Only a board that a program can
     /// reset is asked.
     fn take_input(&mut self) -> Vec<u8> {
@@ -476,12 +514,13 @@ impl Machine for Computer {
         }
     }
 
-    /// As on the second board, and the interrupt controller may bring what the disk or the serial port
-    /// has to say. Which of them the program listens to is not asked, so a program that waits for
-    /// neither may be thought to wait until both rest.
-    fn may_be_interrupted(&self, hart: &mut ArchitecturalState, typing: bool) -> bool {
+    /// As on the second board, and the interrupt controller may bring what the disk, the network card or
+    /// the serial port has to say. Which of them the program listens to is not asked, so a program that
+    /// waits for none may be thought to wait until all of them rest. A packet that has left and that the
+    /// other end has not seen may still be answered.
+    fn may_be_interrupted(&self, hart: &mut ArchitecturalState, outside: bool) -> bool {
         let now = self.inputs();
-        let coming = typing || !self.rests();
+        let coming = outside || !self.rests() || !self.sent().is_empty();
         // The board drives the levels again at its next step.
         hart.drive(Inputs {
             machine_timer: true,
@@ -498,6 +537,10 @@ impl Machine for Computer {
 
     fn type_in(&mut self, characters: &[u8]) {
         Computer::type_in(self, characters);
+    }
+
+    fn meet(&mut self, network: &mut Network, begins: bool) -> Result<(), String> {
+        network.look(self, begins)
     }
 
     fn take_input(&mut self) -> Vec<u8> {
@@ -523,6 +566,10 @@ impl Machine for Computer {
                 self.disk0().forbidden(),
                 "the disk that a driver must not make",
             ),
+            (
+                self.net0().forbidden(),
+                "the network card that a driver must not make",
+            ),
         ] {
             if count > 0 {
                 said.push(format!("accesses to {what}: {count}"));
@@ -536,8 +583,8 @@ impl Machine for Computer {
 /// have written the register it jumps through, so it is tried once more. The second jump writes
 /// the same value again, so the pc and the two counters are all there is to put back. It reaches no
 /// device, and the board's clock stands still for it.
-fn stays_for_ever(board: &mut impl Machine, hart: &mut ArchitecturalState, typing: bool) -> bool {
-    if board.may_be_interrupted(hart, typing) {
+fn stays_for_ever(board: &mut impl Machine, hart: &mut ArchitecturalState, outside: bool) -> bool {
+    if board.may_be_interrupted(hart, outside) {
         return false;
     }
     if hart.hart_state().is_waiting() {
@@ -630,20 +677,34 @@ impl Typist {
     }
 }
 
+/// Who is outside the machine: at its serial port, and at the other end of its network.
+struct Outside {
+    typist: Typist,
+    network: Network,
+}
+
+impl Outside {
+    /// Whether anybody there may begin something, though the machine does nothing.
+    fn may_begin(&self) -> bool {
+        self.typist.may_type() || self.network.may_begin()
+    }
+}
+
 /// Run `hart` until its program ends, crashes, or has taken the last of `steps`: how it ended, or
 /// why it did not. The steps of an earlier start count too. The console text goes to `console` as it
-/// comes, and `typist` types.
+/// comes, and `outside` types and answers. The network is looked at when the board starts and each
+/// [`WIRE_TICKS`] after that, so that no answer comes too late.
 fn until_it_ends(
     board: &mut impl Machine,
     hart: &mut ArchitecturalState,
     steps: RangeInclusive<u64>,
     stop_at: Option<u64>,
-    typist: &mut Typist,
+    outside: &mut Outside,
     shares: &mut Shares,
     console: &mut Console<impl Write>,
 ) -> Result<String, Halt> {
     let failed = |why| Err(Halt::Failed(why));
-    let budget = *steps.end();
+    let (first_step, budget) = (*steps.start(), *steps.end());
     let mut events = Vec::new();
     let mut last: Option<Trap> = None;
     // The first of the traps that the latest steps took without a break.
@@ -655,9 +716,15 @@ fn until_it_ends(
             if console.failed.is_some() {
                 return failed(format!("stopped after {step} steps"));
             }
-            match typist.look(step, board.said()) {
+            match outside.typist.look(step, board.said()) {
                 Ok(keys) => board.type_in(&keys),
                 Err(why) => return failed(why),
+            }
+        }
+        // A step is a tick, and the board's time is 0 before the first.
+        if (step - first_step) % WIRE_TICKS == 0 {
+            if let Err(why) = board.meet(&mut outside.network, step == first_step) {
+                return failed(format!("stopped after {} steps: {why}", step - 1));
             }
         }
         let from_pc = hart.pc();
@@ -697,7 +764,9 @@ fn until_it_ends(
             // its mode it leads there again and changes nothing that matters, so the next will be
             // the same. After a first one that instruction may yet succeed: a trap changes the
             // mode that `mstatus.MPRV` selects.
-            if before.is_some() && from == to && !board.may_be_interrupted(hart, typist.may_type())
+            if before.is_some()
+                && from == to
+                && !board.may_be_interrupted(hart, outside.may_begin())
             {
                 return failed(format!(
                     "crashed after {step} steps: {first}, and no handler runs at {handler:#x}"
@@ -705,7 +774,7 @@ fn until_it_ends(
             }
             chain = Some(first);
         }
-        if quiet && hart.pc() == from_pc && stays_for_ever(board, hart, typist.may_type()) {
+        if quiet && hart.pc() == from_pc && stays_for_ever(board, hart, outside.may_begin()) {
             return Ok(format!("ended after {step} steps"));
         }
     }
@@ -788,6 +857,16 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk)
             Ok((file, disk)) => (Some((path, file)), disk),
         },
     };
+    let ends = [
+        &request.other_machine,
+        &request.network_replay,
+        &request.network_record,
+    ];
+    let [other, replay, record] = ends.map(Option::as_deref);
+    let network = match Network::open(other, replay, record) {
+        Err((what, why)) => return refused(&what, &why),
+        Ok(network) => network,
+    };
     // Last, so that nothing is refused with the terminal prepared or an empty file left behind.
     let live = match &request.serial_live {
         None => None,
@@ -796,7 +875,8 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk)
             Ok(live) => Some(live),
         },
     };
-    let mut typist = Typist { script, live };
+    let typist = Typist { script, live };
+    let mut outside = Outside { typist, network };
     let mut shares = Shares::default();
     let mut shown = Console::new(std::io::stdout());
     let mut input = request.serial_input.clone().into_bytes();
@@ -809,15 +889,19 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk)
         }
         let mut hart = ArchitecturalState::zeroed_at(image.entry);
         let steps = taken + 1..=request.steps;
-        let end = until_it_ends(
+        let mut end = until_it_ends(
             &mut board,
             &mut hart,
             steps,
             request.stop_at,
-            &mut typist,
+            &mut outside,
             &mut shares,
             &mut shown,
         );
+        // What left the board last, too.
+        if let Err(why) = board.meet(&mut outside.network, false) {
+            end = end.and(Err(Halt::Failed(why)));
+        }
         let console = board.console();
         let unfinished = console.last().is_some_and(|&byte| byte != b'\n');
         shown.show(console);
@@ -843,12 +927,12 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk)
                 restarts += 1;
                 eprintln!("board run: the program asks for a reset after {step} steps: restart {restarts}");
                 input = board.take_input();
-                match typist.look(step, board.said()) {
+                match outside.typist.look(step, board.said()) {
                     Ok(keys) => input.extend(keys),
                     Err(why) => break (board, hart, Err(why)),
                 }
                 remarks(&mut board);
-                typist.script.starts_again();
+                outside.typist.script.starts_again();
                 shares.starts_again();
                 shown.written = 0;
                 taken = step;
@@ -859,18 +943,26 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk)
         }
     };
     // The terminal is put back before the report.
-    drop(typist.live);
+    drop(outside.typist.live);
     if let Some(directory) = &request.save {
         if let Err(why) = save::save(directory, &hart, M::RAM.base, &board.ram()) {
             return refused(directory, &why);
         }
     }
-    let code = report(&mut board, &hart, &end);
+    let mut code = report(&mut board, &hart, &end);
     if let Some(said) = shares.said() {
         eprintln!("{said}");
     }
-    if let Some(left) = typist.script.left() {
+    if let Some(left) = outside.typist.script.left() {
         eprintln!("{left}");
+    }
+    match outside.network.ends() {
+        Ok(None) => {}
+        Ok(Some(said)) => eprintln!("{said}"),
+        Err(why) => {
+            eprintln!("{why}");
+            code = ExitCode::from(1);
+        }
     }
     if let (Some((path, file)), Some(disk)) = (file, board.into_disk()) {
         let lost = if powered { 0 } else { disk.unflushed() };

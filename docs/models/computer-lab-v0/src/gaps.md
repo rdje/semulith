@@ -14,7 +14,7 @@
 
 ## Not yet there
 
-- **A program that uses the network card.** The command line does not reach the wire yet, and no firmware probe asks the card.
+- **A firmware probe for the network card.** The board's own tests ask it, and those of the command.
 - **A recorded run of an operating system.** Linux starts from this board's disk and passes three workloads (`systems/alpine-on-computer/`). That was seen while the system was made. A run on record, from a
   landed commit and with every hash, is still to come.
 - **A gate's report and a release decision.** The first two boards have a report that measures what is open. This one has none yet.

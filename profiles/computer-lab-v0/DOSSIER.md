@@ -71,7 +71,8 @@ A driver puts a packet in memory and tells the card with one store. The card loo
 packets, each with the tick at which it arrives (`D-COMP-NET-WIRE`). The same list gives the same run. A packet needs at least 1,000 ticks from one end
 to the other. So another program can play the other machine and be asked once in that time, and no answer of it can come too late.
 
-The command line does not reach this wire yet, and there is no firmware probe for it (`P7-COMPUTER.4`).
+`semulith board run --other-machine COMMAND` starts that program, and `--network-record FILE` writes down what passed
+([how](../../docs/models/computer-lab-v0/src/running-a-program.md)). There is no firmware probe for the card yet (`P7-COMPUTER.4`).
 
 ## How to run a program on it
 

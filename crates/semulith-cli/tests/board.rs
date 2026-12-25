@@ -1390,9 +1390,12 @@ fn a_file_that_is_no_disk_is_refused() {
 #[test]
 fn what_the_third_board_s_devices_noted_is_said() {
     // It reads DeviceFeaturesSel, which can only be written, and writes the priority of source 0,
-    // which there is not: lui x5; lw x6, x5, 0x14; lui x7; sw x0, 0, x7; and a jump to itself.
+    // which there is not: lui x5; lw x6, x5, 0x14; the same of the network card; lui x7; sw x0, 0, x7; and
+    // a jump to itself.
     let code = [
         0x1000_12b7,
+        0x0142_a303,
+        0x1000_22b7,
         0x0142_a303,
         0x0c00_03b7,
         0x0003_a023,
@@ -1410,7 +1413,419 @@ fn what_the_third_board_s_devices_noted_is_said() {
     for what in [
         "the interrupt controller that reach no register",
         "the disk that a driver must not make",
+        "the network card that a driver must not make",
     ] {
         assert!(err.contains(&format!("accesses to {what}: 1")), "{err}");
+    }
+}
+
+// ---- the network of `computer-lab-v0`
+
+/// It sends a packet with the letter `a`, prints the letter of each packet that arrives, and sends the
+/// next letter. It has passed when a `d` arrives, and asks for a reset at an `r`. It resets the card as soon
+/// as a packet has left, so that nothing but the answer is under way, and sleeps while it waits.
+const TALKER: [u32; 105] = [
+    0x0001_0a17, // auipc x20, 0x10: the queues, 64 KiB behind the program
+    0x1000_22b7, // lui x5, 0x10002: the network card
+    0x1000_0337, // lui x6, 0x10000: the serial port
+    0x0c20_03b7, // lui x7, 0xc200: the interrupt controller: context 0, its threshold is 0
+    0x0830_0413, // addi x8, x0, 0x83
+    0x0083_01a3, // sb x8, 3, x6: LCR: 8 data bits, and the divisor
+    0x0010_0413, // addi x8, x0, 1
+    0x0083_0023, // sb x8, 0, x6: DLL = 1
+    0x0003_00a3, // sb x0, 1, x6: DLM = 0
+    0x0030_0413, // addi x8, x0, 3
+    0x0083_01a3, // sb x8, 3, x6: LCR: 8 data bits
+    0x0c00_04b7, // lui x9, 0xc000
+    0x0010_0413, // addi x8, x0, 1
+    0x0084_a423, // sw x8, 8, x9: source 2, the card, has priority 1
+    0x0c00_24b7, // lui x9, 0xc002
+    0x0040_0413, // addi x8, x0, 4
+    0x0084_a023, // sw x8, 0, x9: and context 0 may take it
+    0x0000_1437, // lui x8, 0x1
+    0x8004_0413, // addi x8, x8, -2048
+    0x3044_2073, // csrrs x0, mie, x8: MEIE; no trap is taken, and wfi wakes
+    0x700a_0993, // addi x19, x20, 0x700
+    0x1009_8993, // addi x19, x19, 0x100: queue 1 in the next 2 KiB
+    0x0610_0493, // addi x9, x0, 0x61: the first letter: a
+    0x0000_0813, // addi x16, x0, 0: nothing has been sent
+    0x0602_a823, // sw x0, 0x70, x5: the card is reset
+    0x100a_2023, // sw x0, 0x100, x20: and both queues are empty
+    0x200a_2023, // sw x0, 0x200, x20
+    0x2009_a023, // sw x0, 0x200, x19
+    0x0010_0413, // addi x8, x0, 1
+    0x1089_a023, // sw x8, 0x100, x19: no interrupt when a packet has left
+    0x0030_0413, // addi x8, x0, 3
+    0x0682_a823, // sw x8, 0x70, x5: Status: a driver is here
+    0x0010_0413, // addi x8, x0, 1
+    0x0282_a223, // sw x8, 0x24, x5
+    0x0282_a023, // sw x8, 0x20, x5: VIRTIO_F_VERSION_1, and nothing else
+    0x00b0_0413, // addi x8, x0, 11
+    0x0682_a823, // sw x8, 0x70, x5: FEATURES_OK
+    0x0080_0413, // addi x8, x0, 8
+    0x0282_ac23, // sw x8, 0x38, x5: queue 0, which receives, has 8 places
+    0x0942_a023, // sw x20, 0x80, x5: its descriptors
+    0x100a_0413, // addi x8, x20, 0x100
+    0x0882_a823, // sw x8, 0x90, x5: what is available
+    0x200a_0413, // addi x8, x20, 0x200
+    0x0a82_a023, // sw x8, 0xa0, x5: what is used
+    0x0010_0413, // addi x8, x0, 1
+    0x0482_a223, // sw x8, 0x44, x5: QueueReady
+    0x0282_a823, // sw x8, 0x30, x5: QueueSel: queue 1, which sends
+    0x0080_0413, // addi x8, x0, 8
+    0x0282_ac23, // sw x8, 0x38, x5
+    0x0932_a023, // sw x19, 0x80, x5
+    0x1009_8413, // addi x8, x19, 0x100
+    0x0882_a823, // sw x8, 0x90, x5
+    0x2009_8413, // addi x8, x19, 0x200
+    0x0a82_a023, // sw x8, 0xa0, x5
+    0x0010_0413, // addi x8, x0, 1
+    0x0482_a223, // sw x8, 0x44, x5
+    0x00f0_0413, // addi x8, x0, 15
+    0x0682_a823, // sw x8, 0x70, x5: DRIVER_OK
+    0x400a_0913, // addi x18, x20, 0x400: the buffer for a packet, behind a header of 12 bytes
+    0x012a_3023, // sd x18, 0, x20
+    0x5f60_0413, // addi x8, x0, 1526
+    0x008a_2423, // sw x8, 8, x20
+    0x0020_0413, // addi x8, x0, 2
+    0x008a_1623, // sh x8, 12, x20: the card writes it
+    0x4009_8893, // addi x17, x19, 0x400: the packet that leaves, behind its header
+    0x0119_b023, // sd x17, 0, x19
+    0x0480_0413, // addi x8, x0, 72
+    0x0089_a423, // sw x8, 8, x19: 60 bytes of packet
+    0xfff0_0413, // addi x8, x0, -1
+    0x0088_a623, // sw x8, 12, x17: to everybody
+    0x0088_9823, // sh x8, 16, x17
+    0x0010_0413, // addi x8, x0, 1
+    0x108a_1123, // sh x8, 0x102, x20: one buffer is available
+    0x0402_a823, // sw x0, 0x50, x5: QueueNotify: queue 0
+    0x0208_1063, // bne x16, x0, wait
+    0x0010_0813, // addi x16, x0, 1
+    0x0098_8d23, // sb x9, 26, x17: the letter, behind the two addresses and the type
+    0x1109_9123, // sh x16, 0x102, x19: one packet to send
+    0x0502_a823, // sw x16, 0x50, x5: QueueNotify: queue 1
+    0x2029_d503, // lhu x10, x19, 0x202
+    0xfe05_0ee3, // beq x10, x0, left: until it has left
+    0xf1df_f06f, // jal x0, again
+    0x1050_0073, // wfi: until a packet is there
+    0x0043_a403, // lw x8, x7, 4: the claim
+    0xfe04_0ce3, // beq x8, x0, wait
+    0x0602_a503, // lw x10, x5, 0x60
+    0x06a2_a223, // sw x10, 0x64, x5: its line falls
+    0x0083_a223, // sw x8, 4, x7: the completion
+    0x202a_5503, // lhu x10, x20, 0x202
+    0xfe05_02e3, // beq x10, x0, wait
+    0x01a9_4483, // lbu x9, x18, 26
+    0x0093_0023, // sb x9, 0, x6: THR: the letter that came
+    0x0000_5537, // lui x10, 0x5
+    0x5555_0513, // addi x10, x10, 0x555
+    0x0640_0413, // addi x8, x0, 0x64
+    0x0284_8063, // beq x9, x8, ask: d: passed
+    0x0000_7537, // lui x10, 0x7
+    0x7775_0513, // addi x10, x10, 0x777
+    0x0720_0413, // addi x8, x0, 0x72
+    0x0084_8863, // beq x9, x8, ask: r: a reset
+    0x0014_8493, // addi x9, x9, 1: and the next letter
+    0x0000_0813, // addi x16, x0, 0
+    0xec9f_f06f, // jal x0, again
+    0x0010_0437, // lui x8, 0x100
+    0x00a4_2023, // sw x10, 0, x8
+];
+
+/// The other machine sends each packet back, 1,000 ticks after it left.
+const ECHO: &str = r#"
+while read -r what tick packet; do
+  case $what in
+    packet) echo "packet $((tick + 1000)) $packet" ;;
+    now) echo wait ;;
+  esac
+done
+"#;
+
+/// The packet with the letter `d`, in the shell's words.
+const D: &str = "ffffffffffff0200000000020800$(printf 64; printf '%090d' 0)";
+
+/// An option that makes the shell the other machine, with `script` to follow.
+fn other(name: &str, script: &str) -> String {
+    let path = scratch(&format!("{name}.sh"));
+    std::fs::write(&path, script).unwrap();
+    format!("--other-machine=sh {}", path.to_str().unwrap())
+}
+
+/// `semulith board run` on [`TALKER`] on the third board.
+fn talker(name: &str, more: &[&str]) -> (i32, String, String) {
+    let program = words(&format!("{name}.elf"), &TALKER);
+    let mut args = vec!["board", "run", program.to_str().unwrap()];
+    args.extend(["--board", "computer-lab-v0", "--steps=1000000"]);
+    args.extend(more);
+    semulith(&args)
+}
+
+/// A new recording's path, with nothing there.
+fn recording(name: &str) -> PathBuf {
+    let path = scratch(&format!("{name}.network"));
+    let _ = std::fs::remove_file(&path);
+    path
+}
+
+/// The packets that a recording has, each as what it did, its tick and its letter.
+fn passed(path: &PathBuf) -> Vec<(String, u64, u8)> {
+    let text = std::fs::read_to_string(path).unwrap();
+    text.lines()
+        .filter(|line| !line.starts_with("start"))
+        .map(|line| {
+            let words: Vec<&str> = line.split(' ').collect();
+            assert_eq!(words[2].len(), 120, "60 bytes: {line}");
+            let letter = u8::from_str_radix(&words[2][28..30], 16).unwrap();
+            (words[0].to_owned(), words[1].parse().unwrap(), letter)
+        })
+        .collect()
+}
+
+/// Another program is the other machine, and what passed can be played again without it.
+#[test]
+fn another_program_answers_over_the_network() {
+    let record = recording("echo");
+    let path = record.to_str().unwrap();
+    let echo = other("echo", ECHO);
+    let (code, out, live) = talker("echo", &[&echo, "--network-record", path]);
+    assert_eq!((code, out.as_str()), (0, "abcd"), "{live}");
+    assert!(live.contains("passed, as the program says"), "{live}");
+    let passed = passed(&record);
+    assert_eq!(passed.len(), 8, "four each way");
+    for (pair, letter) in passed.chunks(2).zip(b'a'..) {
+        let [(sent, left, first), (arrives, came, second)] = pair else {
+            panic!("one without the other: {pair:?}");
+        };
+        assert_eq!((sent.as_str(), arrives.as_str()), ("sent", "arrives"));
+        assert_eq!((*first, *second, *came), (letter, letter, left + 1000));
+    }
+    let again = talker("echo-again", &["--network-replay", path]);
+    assert_eq!(again, (0, "abcd".to_owned(), live.clone()));
+    // Neither side sees the other's clock.
+    let slow = other("slow", &ECHO.replace("now)", "now) sleep 0.05;"));
+    assert_eq!(talker("slow", &[&slow]), (0, "abcd".to_owned(), live));
+}
+
+/// Whoever is there may speak first, as late as it likes. A machine that has nothing to say, or none, keeps
+/// no program waiting.
+#[test]
+fn the_other_machine_may_begin() {
+    let late = format!(
+        r#"
+while read -r what tick packet; do
+  case $what in
+    now) if [ "$tick" -gt 2500 ]; then echo "packet $((tick + 1)) {D}"; echo wait; else echo wait 50000; fi ;;
+  esac
+done
+"#
+    );
+    let record = recording("late");
+    let options = ["--network-record", record.to_str().unwrap()];
+    let (code, out, err) = talker(
+        "late",
+        &[&[other("late", &late).as_str()], &options[..]].concat(),
+    );
+    assert_eq!((code, out.as_str()), (0, "d"), "{err}");
+    let came = passed(&record)[1].clone();
+    assert_eq!(
+        came,
+        ("arrives".to_owned(), 50001, b'd'),
+        "asked when it wished"
+    );
+    let gives_up = r#"
+while read -r what tick packet; do
+  [ $what != now ] || if [ "$tick" -ge 5000 ]; then echo wait; else echo wait 5000; fi
+done
+"#;
+    let (code, out, err) = talker("gives-up", &[&other("gives-up", gives_up)]);
+    assert_eq!((code, out.as_str()), (0, ""), "{err}");
+    assert!(err.contains("board run: ended after 500"), "{err}");
+    let silent = "while read -r what rest; do [ $what != now ] || echo wait; done\n";
+    let (code, out, err) = talker("silent-peer", &[&other("silent-peer", silent)]);
+    assert_eq!((code, out.as_str()), (0, ""), "{err}");
+    assert!(err.contains("board run: ended after "), "{err}");
+    let (code, out, err) = talker("nobody", &[]);
+    assert_eq!((code, out.as_str()), (0, ""), "{err}");
+    assert!(err.contains("board run: ended after "), "{err}");
+    let said = "packets sent, and nobody was at the other end: 1";
+    assert!(err.contains(said), "{err}");
+}
+
+/// What leaves the machine in its last moments is told, and what the other machine makes of it counts.
+#[test]
+fn the_last_packet_is_told() {
+    let twice = |second: &str| {
+        format!(
+            r#"
+while read -r what tick packet; do
+  case $what in
+    packet) count=$((count + 1))
+      if [ $count = 1 ]; then echo "packet $((tick + 1000)) $packet"; echo "packet $((tick + 2400)) {D}"; else {second}; fi ;;
+    now) echo wait ;;
+  esac
+done
+"#
+        )
+    };
+    let record = recording("last");
+    let options = [
+        &other("last", &twice(":")),
+        "--network-record",
+        record.to_str().unwrap(),
+    ];
+    let (code, out, err) = talker("last", &options);
+    assert_eq!((code, out.as_str()), (0, "ad"), "{err}");
+    let letters: Vec<u8> = passed(&record).iter().map(|(.., letter)| *letter).collect();
+    assert_eq!(letters, *b"aadb", "the last is told when the run is over");
+    let (code, out, err) = talker("last-gone", &[&other("last-gone", &twice("exit 0"))]);
+    assert_eq!((code, out.as_str()), (1, "ad"), "{err}");
+    assert!(
+        err.contains("board run: the other machine has ended, asked at tick "),
+        "{err}"
+    );
+}
+
+/// The other machine hears of each start, and a recording has them apart.
+#[test]
+fn the_other_machine_hears_of_a_restart() {
+    let script = r#"
+while read -r what tick packet; do
+  case $what in
+    start) start=$tick ;;
+    packet) if [ $start = 1 ]; then echo "packet $((tick + 1000)) ${packet%61*}72$(printf '%090d' 0)"; else echo "packet $((tick + 1000)) $packet"; fi ;;
+    now) echo wait ;;
+  esac
+done
+"#;
+    let record = recording("starts");
+    let path = record.to_str().unwrap();
+    let options = [
+        &other("starts", script),
+        "--restarts=1",
+        "--network-record",
+        path,
+    ];
+    let live = talker("starts", &options);
+    assert_eq!((live.0, live.1.as_str()), (0, "rabcd"), "{}", live.2);
+    let text = std::fs::read_to_string(&record).unwrap();
+    let starts: Vec<&str> = text
+        .lines()
+        .filter(|line| line.starts_with("start"))
+        .collect();
+    assert_eq!(starts, ["start 1", "start 2"]);
+    let again = talker("starts-again", &["--restarts=1", "--network-replay", path]);
+    assert_eq!(again, live);
+}
+
+/// What the machine sends has to be what was recorded.
+#[test]
+fn a_replay_finds_what_is_different() {
+    let record = recording("other-letters");
+    let path = record.to_str().unwrap();
+    let options = [&other("other-letters", ECHO), "--network-record", path];
+    assert_eq!(talker("other-letters", &options).0, 0);
+    let text = std::fs::read_to_string(&record).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    let play = |name: &str, lines: &[&str]| {
+        let changed = scratch(&format!("{name}.network"));
+        std::fs::write(&changed, lines.join("\n")).unwrap();
+        talker(name, &["--network-replay", changed.to_str().unwrap()])
+    };
+    // The second packet that left, one tick later.
+    let mut words: Vec<String> = lines[3].split(' ').map(str::to_owned).collect();
+    let tick: u64 = words[1].parse().unwrap();
+    words[1] = (tick + 1).to_string();
+    let moved = words.join(" ");
+    let mut changed = lines.clone();
+    changed[3] = &moved;
+    let (code, out, err) = play("moved", &changed);
+    assert_eq!((code, out.as_str()), (1, "a"), "{err}");
+    let said = format!("packet 2, sent at tick {tick}, is not in the recording");
+    assert!(err.contains(&said), "{err}");
+    let more = [&lines[..], &[lines[3]]].concat();
+    let (code, out, err) = play("more", &more);
+    assert_eq!((code, out.as_str()), (0, "abcd"), "{err}");
+    assert!(
+        err.contains("recorded packets that were not sent: 1"),
+        "{err}"
+    );
+}
+
+/// A machine that breaks the rules ends the run, and one that is not content says so with its status.
+#[test]
+fn an_other_machine_that_fails_is_said() {
+    let answer = |answer: &str| ECHO.replace("echo wait", answer);
+    let too_soon = ECHO.replace("tick + 1000", "tick + 1");
+    let short = ECHO.replace("$packet\"", "00112233\"");
+    for (name, script, why) in [
+        (
+            "words",
+            answer("echo hello there"),
+            "the other machine says \"hello there\", which means nothing",
+        ),
+        (
+            "no-tick",
+            answer("echo wait soon"),
+            "the other machine says \"wait soon\", which means nothing",
+        ),
+        (
+            "no-digits",
+            answer("echo packet 5000 0x"),
+            "which means nothing",
+        ),
+        (
+            "gone",
+            answer("exit 0"),
+            "the other machine has ended, asked at tick 0",
+        ),
+        ("too-soon", too_soon, "comes too late: it is tick "),
+        ("short", short, "has 4 bytes, not 14 to 1514"),
+    ] {
+        let (code, _, err) = talker(name, &[&other(name, &script)]);
+        assert_eq!(code, 1, "{name}: {err}");
+        assert!(
+            err.contains("board run: stopped after ") && err.contains(why),
+            "{name}: {err}"
+        );
+    }
+    let (code, out, err) = talker("status", &[&other("status", &format!("{ECHO}exit 3"))]);
+    assert_eq!((code, out.as_str()), (1, "abcd"), "{err}");
+    assert!(err.contains("passed, as the program says"), "{err}");
+    let said = "the other machine is not content: exit status: 3";
+    assert!(err.contains(said), "{err}");
+}
+
+/// What the options cannot mean is refused before the run.
+#[test]
+fn a_network_that_cannot_be_is_refused() {
+    let there = scratch("there.network");
+    std::fs::write(&there, "start 1\nsent 5 xy\n").unwrap();
+    let there = there.to_str().unwrap();
+    let echo = other("no-network", ECHO);
+    for (options, why) in [
+        (
+            vec!["--other-machine=/no/such/program"],
+            "/no/such/program: ",
+        ),
+        (vec!["--other-machine="], "board run: "),
+        (vec!["--network-replay", "/no/such/file"], "/no/such/file: "),
+        (
+            vec!["--network-replay", there],
+            "line 2: no packet of a recording",
+        ),
+        (vec!["--network-record", there], "File exists"),
+        (
+            vec!["--network-replay", there, &echo],
+            "--network-replay: the recording is all there is to it",
+        ),
+        (
+            vec![&echo, "--board", "virtboard-lab-v0"],
+            "--other-machine: only computer-lab-v0 has that network",
+        ),
+    ] {
+        let (code, out, err) = talker("no-network", &options);
+        assert_eq!((code, out.as_str()), (2, ""), "{options:?}: {err}");
+        assert!(err.contains(why), "{options:?}: {err}");
     }
 }

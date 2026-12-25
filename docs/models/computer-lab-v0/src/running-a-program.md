@@ -1,7 +1,7 @@
 # Running a program
 
 A program runs on this board as on the [second one](../../virtboard-lab-v0/src/running-a-program.md), and that page describes the command, the ways
-a run ends, and typing. This page is about the disk and the interrupts.
+a run ends, and typing. This page is about the disk, the network and the interrupts.
 
 ```text
 $ dd if=/dev/zero of=my.img bs=1M count=16
@@ -28,6 +28,39 @@ $ python3 scripts/linux_system.py --build alpine-on-computer
 $ python3 scripts/linux_system.py --run alpine-on-computer
 ```
 
+## Another program is the other machine
+
+```text
+$ cargo run --release -p semulith-cli -- board run program.elf --board computer-lab-v0 \
+    --other-machine "python3 echo.py" --network-record my.network
+```
+
+The command starts the program, and the two talk in lines, over its input and its output. This is all of `echo.py`, which sends each packet back:
+
+```python
+for line in open(0):
+    what, tick, *packet = line.split()
+    if what == 'packet':
+        print('packet', int(tick) + 1000, *packet)
+    if what == 'now':
+        print('wait', flush=True)
+```
+
+The command says `start 1` when the machine starts (`start 2` after a reset), `packet TICK BYTES` for each packet that left the machine, in hexadecimal, and then `now TICK`.
+It waits for the answer: `packet TICK BYTES` for each packet that is to reach the machine, and `wait`. `wait TICK` asks to be asked again at that tick, even if the
+machine has sent nothing.
+
+- **All times are the machine's,** in ticks since its start, 10,000,000 in a second. How fast this computer is, or the program, changes nothing in a run.
+- **A packet needs 1,000 ticks or more.** The answer to one that left at 1,077 arrives at 2,077 or later. One that would come too late ends the run.
+- **A packet is an Ethernet frame** of 14 to 1514 bytes, from its destination address to the end of its data.
+- **The program's exit status counts.** Its input ends when the run does. A program that did not receive what it should have ends with another status than 0, and
+  the command then does too.
+- **`--network-record FILE`** writes a line for each packet that left (`sent`) and arrived (`arrives`). **`--network-replay FILE`** gives the same run again
+  without the program, and ends it if the machine sends anything else than it did then.
+- Without any of these nobody is at the other end, and the command says how many packets went there.
+
+Neither end is this computer's own network. Whether a program on the machine may talk to the world is up to the program that is the other machine.
+
 ## What a driver should know
 
 - **The disk is at `0x1000_1000`, and it is source 1.** It has the registers of VIRTIO 1.2 over memory, version 2. A driver for the older form,
@@ -39,6 +72,14 @@ $ python3 scripts/linux_system.py --run alpine-on-computer
   that source never interrupts again.
 - **The disk writes your memory.** Nothing that a program holds in RAM is safe from a request that points at it, and a reservation from `lr` ends when the disk
   writes to its bytes.
+
+## What a driver should know about the network card
+
+- **The card is at `0x1000_2000`, and it is source 2.** Its registers are those of the disk, and its identifier is 1.
+- **Queue 0 receives and queue 1 sends.** Each packet has a header of 12 bytes before it. When the card writes it, only its last field is not 0: `num_buffers` is 1.
+- **Give the card empty buffers before you need them,** of 1,526 bytes or more. A packet that finds none is lost.
+- **The card sends one packet in 1,000 ticks,** in the order in which they were offered.
+- **It has an address of its own,** `02:53:45:4d:4c:01`, if you accept `VIRTIO_NET_F_MAC`. It does not look at the addresses of what arrives: you get every packet.
 
 ## What a driver should know about the controller
 

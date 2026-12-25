@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P7-0014 (leaf P7-COMPUTER.4 slice d) — Any program can be the machine at the other end
+
+You can now connect our third machine to a program of your own, in any language, which plays the computer at the other end of the network cable. The conversation can be recorded and played again exactly, even without that program.
+
 ## SEMULITH-P7-0013 (leaf P7-COMPUTER.4 slice c) — Our third machine has a network card
 
 The third machine can now send and receive packets. Who answers at the other end is decided outside the model, and every packet has an exact moment, so a run can be repeated to the last detail. Every fault that we planted in it was caught.
@@ -212,8 +216,4 @@ Before each commit 31 quick commands run. Most of them only read the project, ye
 ## SEMULITH-P5-0037 (leaf P5-BOARD.17 slice c3) — the network chip can ask the other side to wait
 
 When its memory fills up, the chip now sends the standard "please pause" frame, and a "go on" frame when there is room again. It also obeys such a frame when one arrives. In the older half-duplex mode it keeps new frames out instead. The model used to refuse all three.
-
-## SEMULITH-P5-0036 (leaf P5-BOARD.17 slice c2) — a program can switch the network port off and on
-
-A driver switches off the part of the chip that drives the cable when an interface goes down. The model used to refuse that. Now the link goes down, packets wait, and a chip reset tried meanwhile reports a time-out, as the manual says. Switched on again, the link is back. The chip's built-in collision test works too.
 

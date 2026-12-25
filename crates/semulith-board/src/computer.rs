@@ -252,6 +252,12 @@ impl Computer {
         self.wire.bring(passage, self.now)
     }
 
+    /// What the network card has sent and nobody has taken.
+    #[must_use]
+    pub fn sent(&self) -> &[Passage] {
+        &self.wire.sent
+    }
+
     /// What the network card has sent since this was last asked.
     pub fn take_sent(&mut self) -> Vec<Passage> {
         std::mem::take(&mut self.wire.sent)
