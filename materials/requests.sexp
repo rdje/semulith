@@ -239,3 +239,19 @@
   (doc "QEMU source files, at the commit of qemu/riscv-virt/current/virt.c")
   (answer "FULFILLED 2026-12-24 by the corpus (its REQ-059), at the commit asked for: the four files and the timer's header. sifive_test.c and its header are adopted as QEMU-SIFIVE-TEST-C and -H, sha256 verified; serial.c and riscv_aclint.c are held there for the board's comparison (P5-BOARD.15 slice f)")
   (updated "2026-12-24"))
+
+(request
+  (id "REQ-GOLDFISH-RTC")
+  (status open)
+  (wanted "the goldfish real-time clock: hw/rtc/goldfish_rtc.c and include/hw/rtc/goldfish_rtc.h of the QEMU commit already held (11.1.50, 9c88811b); and, if it is public, the device's own description, GOLDFISH-VIRTUAL-HARDWARE.TXT of the Android emulator, whose section on the timer or the RTC names the registers")
+  (why "P7-COMPUTER: the third board has no clock that knows the date. virt.c, held, places a google,goldfish-rtc at 0x101000 with source 11 of the interrupt controller and does not define its registers, and no held document does. archogen asked for this device after the board's first system. A device is modelled here only from a source that says what it does")
+  (doc "QEMU source files, at the commit of qemu/riscv-virt/current/virt.c; the Android emulator's docs/GOLDFISH-VIRTUAL-HARDWARE.TXT")
+  (updated "2026-12-25"))
+
+(request
+  (id "REQ-RISCV-PRIV-1-10")
+  (status open)
+  (wanted "The RISC-V Instruction Set Manual, Volume II: Privileged Architecture, Version 1.10 (2017-05-07); and SiFive's E31 Core Complex Manual, any version for the 2 Series or the E3 Series of 2018 to 2019")
+  (why "MCU-FE310.1: the E31 core of the FE310-G002. Its manual (held, v1p7) defers to version 1.10 for its control registers and its memory protection, and the held releases are 1.13: which registers exist, and which only came later, is decided by 1.10. The core's own manual names the identification registers and the instructions that the chip's manual leaves out")
+  (doc "riscv-privileged-v1.10.pdf, from the RISC-V foundation or the riscv-isa-manual repository's release archive; the E31 manual from SiFive's documentation archive")
+  (updated "2026-12-25"))

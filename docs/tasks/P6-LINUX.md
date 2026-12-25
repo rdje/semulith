@@ -49,9 +49,14 @@ kernel banner alone is insufficient.**
   Acceptance: a host-modelled SBI is a **different contract** and is never silently substituted (`ROADMAP.md` §P6). Which route is in use is stated in the report.
 
 - ID: `P6-LINUX.3` — **entry state and placement**
-  Status: `pending`
+  Status: `done` (`2026-12-24`)
   Goal: satisfy Linux's actual RISC-V entry-state and placement requirements as a separate, named system contract.
   Acceptance: the requirements are cited from the kernel's own boot documentation, not inferred from a working boot.
+  Done (`2026-12-24`, `SEMULITH-P6-0005`; evidence target/p6-linux/3). `systems/linux-riscv-entry-v0.sexp` (`schema/entry.sexp`) has six requirements: five cite `boot.rst` and
+  `boot-image-header.rst` of Linux 7.3.11 by heading, each file named by its SHA-256, and supervisor mode is the laboratory's. SMP entry, UEFI and ACPI are named as outside.
+  `semulith board run --stop-at ADDRESS --save DIRECTORY` keeps the processor and the RAM; `scripts/linux_entry.py` judges them and never reads the console.
+  Result: entered at `0x8020_0000` after 6,512,898 steps, 6 of 6 met. The kernel has the 32,329,728 bytes that its header asks for. 2 regions with no-map, 327,680 bytes, hold
+  the firmware's program, its scratch space and every byte of RAM it changed, but for the device tree.
 
 - ID: `P6-LINUX.4` — **reach `init` and a shell**
   Status: `active` (slices a and b done `2026-12-24`)
@@ -100,7 +105,7 @@ kernel banner alone is insufficient.**
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `P6-LINUX.1` | `active` | slice b: a run by the landed commit, from an empty download store |
-| 2 | `P6-LINUX.3` | `pending` | the entry state, from the kernel's own boot documentation |
+| 2 | `P6-LINUX.2` | `pending` | the firmware's services, held against `REQ-D-SBI` |
 
 ## Trial before the tree opened (`2026-12-24`)
 
@@ -175,6 +180,16 @@ Run while `P4-SYSTEM.26` keeps version 3 of the processor open, to find what Lin
 - [x] **NO REGRESSION** — `cargo test -p semulith-cli --test board | grep -o '[0-9]* passed'` printed `31 passed`; an existing file is refused and stays as it was.
 - [x] **LOCKSTEP** — both boards' handbooks, the toolbox, the P6 chapter, live documents.
 
+`P6-LINUX.3` (`2026-12-24`, `SEMULITH-P6-0005`):
+
+- [x] **ROOT CAUSE (the issue)** — the entry state was known only from a kernel that booted: no file named what it needs, and `semulith board run` could not stop at an address or
+  keep the machine (`grep -c stop_at crates/semulith-cli/src/board.rs` printed 0).
+- [x] **FIX** — the contract and its schema, `scripts/linux_entry.py`, `crates/semulith-cli/src/board/save.rs`; BOARD-GEN runs its controls and `--check` at every commit.
+- [x] **ADDRESSED (verified)** — `LINUX-ENTRY alpine-on-virtboard: 6 of 6 requirements met`; `LINUX-ENTRY --self-test: 35 pass / 0 fail`, 23 of them a machine broken in one way.
+  The first run said 5 of 6: the check asked for our start stub to be reserved, which runs once and is not kept. It now asks for the part of the image that has the trap handler.
+- [x] **NO REGRESSION** — `cargo test -p semulith-cli --test board`: 32 passed, 0 failed; `BOARD-GEN --self-test: 25 pass / 0 fail`.
+- [x] **LOCKSTEP** — the board's handbook, the toolbox, the doctrine's page, the P6 chapter, live documents.
+
 The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 
 - [x] **ROOT CAUSE (WHY + WHERE)** — `REQ-D-SBI` sat in the CPU's catalogue though no firmware runs before this tree, and this tree did not name it: `git show 620afecd:docs/tasks/P6-LINUX.md | grep -c REQ-D-SBI` = 0.
@@ -191,6 +206,7 @@ The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 | `2026-12-24` | `P6-LINUX.4` a | one whole run with the session, 29 command tests | every expected line, 4,661,850,805 steps |
 | `2026-12-24` | `P6-LINUX.6` | one whole run with a reboot, 30 command tests | both boots pass, 9,327,828,480 steps |
 | `2026-12-24` | `P6-LINUX.4` b | a live Linux session and its replay, 31 command tests | the same console and 4,676,934,368 steps |
+| `2026-12-24` | `P6-LINUX.3` | the machine at the kernel's first instruction, 35 controls | 6 of 6 requirements, after 6,512,898 steps |
 
 ## Commit Log
 
@@ -200,6 +216,7 @@ The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 | `P6-LINUX.4` a | `SEMULITH-P6-0002` | a shell that a script talks to |
 | `P6-LINUX.6` | `SEMULITH-P6-0003` | the machine restarts |
 | `P6-LINUX.4` b | `SEMULITH-P6-0004` | a person types, and the session can be played again |
+| `P6-LINUX.3` | `SEMULITH-P6-0005` | the state in which Linux is entered |
 
 ## Changelog
 

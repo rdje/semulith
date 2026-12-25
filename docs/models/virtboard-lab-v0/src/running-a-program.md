@@ -20,6 +20,11 @@ runs with `cargo run --release -p semulith-cli -- board run program.elf --board 
 - **Wait with `wfi`.** The timer's compare value is at `0x0200_4000`, the clock at `0x0200_bff8`, and `time` reads the same clock. 10,000 ticks are
   a millisecond of the machine's time.
 
+## Looking at the machine in the middle of a run
+
+`--stop-at 0x80200000` ends the run before the instruction at that address, with exit code 0. `--save DIRECTORY` makes the directory and writes two files at the end of any run:
+`processor.sexp` with the pc, the mode, the registers and the CSRs, and `ram.bin` with the whole RAM. The devices are not in them.
+
 ## How a run ends
 
 | What is said | When | Exit code |
@@ -27,6 +32,7 @@ runs with `cargo run --release -p semulith-cli -- board run program.elf --board 
 | `passed` | the program stored `0x5555` at `0x0010_0000` with exit status 0 | 0 |
 | `failed`, or another status | the program stored another request there | 1 |
 | `the program asks for a reset` | it stored `0x7777` there, and `--restarts` allows no other start | 1 |
+| `stopped at` | the program came to the address of `--stop-at` | 0 |
 | `ended` | the program jumps to itself or waits, and neither the processor's nor the board's timer can wake it | 0 |
 | `crashed` | a trap leads to a handler that traps at its own first instruction, again and again | 1 |
 | `still running` | the step budget is spent | 1 |

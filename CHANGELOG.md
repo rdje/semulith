@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P6-0005 (leaf P6-LINUX.3) — What Linux expects at its first instruction is written down and checked
+
+The kernel's own documentation says in which state it must be started. Those requirements are now a contract, and a new check stops the board at the kernel's first instruction and judges the processor and the memory there. All six requirements hold. A run can also be stopped at any address, and the machine saved to files.
+
 ## SEMULITH-P6-0004 (leaf P6-LINUX.4 slice b) — You can type to a program on a modelled board
 
 A person can now type to a program while it runs on a board, for example in the Linux shell. The command writes down what was typed and when, so the same session can be played again exactly.
@@ -200,8 +204,4 @@ A processor with a versioned contract keeps every rule it ever declared, and the
 ## SEMULITH-P5-0023 (leaf P5-BOARD.13 slice b) — the network chip's records name no processor
 
 The LAN9118's records explained its frozen clocks by one processor's contract. They now say what the clocks are, what must never reach the guest, and that the composing board declares the value. The rule is unchanged. The leaf also records what the re-base onto `rv64gc-lab-v0` needs, and a dependency in that processor's contract on a record its catalogue does not hold.
-
-## SEMULITH-AG-0001 (leaf AG-OS.1) — archogen's interfaces are readable, and its first machine is on record
-
-`AG-OS.1` said that no eADL grammar or typed API had been supplied. Since 2026-12-23 archogen's language, checked-plan format, a real plan and its first machine can be read, at a commit it named. The leaf records them, the fence around its sealed evaluation set, and what a run must hold; `P5-BOARD.15` is opened for the board that machine needs. The platform export says that no adapter reads it yet, where it said that archogen had no interface.
 

@@ -22,6 +22,9 @@
 //! (`P6-LINUX.6`). A start is cold: a new board and a new processor, with the file loaded again
 //! (`D-VIRT-RESET`). Only what is outside the machine goes on: the console, the script and the budget.
 //!
+//! `--stop-at` ends the run before the instruction at an address, and `--save` keeps the processor
+//! and the RAM as the run left them ([`save`], `P6-LINUX.3`).
+//!
 //! `semulith board probe` runs each firmware probe of the board, which `--board` names as well, and
 //! prints what it found. Exit codes: 0 all passed; 1 otherwise; 2 usage.
 use crate::usage;
@@ -43,6 +46,7 @@ use std::ops::RangeInclusive;
 use std::process::ExitCode;
 
 mod live;
+mod save;
 mod script;
 use live::{Live, Look};
 use script::Script;
@@ -82,6 +86,8 @@ struct Request {
     serial_live: Option<String>,
     frames: Option<String>,
     restarts: u64,
+    stop_at: Option<u64>,
+    save: Option<String>,
 }
 
 impl Request {
@@ -96,12 +102,20 @@ impl Request {
             serial_live: None,
             frames: None,
             restarts: 0,
+            stop_at: None,
+            save: None,
         };
         for arg in args {
             if let Some(steps) = arg.strip_prefix("--steps=") {
                 request.steps = steps.parse().map_err(|_| "--steps wants an integer")?;
             } else if let Some(times) = arg.strip_prefix("--restarts=") {
                 request.restarts = times.parse().map_err(|_| "--restarts wants an integer")?;
+            } else if let Some(address) = arg.strip_prefix("--stop-at=") {
+                let digits = address.strip_prefix("0x").unwrap_or("none");
+                let address = u64::from_str_radix(digits, 16);
+                request.stop_at = Some(address.map_err(|_| "--stop-at wants an address, as 0x…")?);
+            } else if let Some(path) = arg.strip_prefix("--save=") {
+                request.save = Some(path.to_owned());
             } else if let Some(name) = arg.strip_prefix("--board=") {
                 if ![NETBOARD, VIRTBOARD].contains(&name) {
                     return Err(no_board(name));
@@ -206,6 +220,14 @@ trait Machine: Environment {
     const RAM: Region;
     /// Place `part` in RAM, or say that it does not fit.
     fn place(&mut self, addr: u64, part: &[u8]) -> bool;
+    /// The whole RAM.
+    fn ram(&self) -> Vec<u8> {
+        let mut bytes = vec![0; usize::try_from(Self::RAM.size).expect("it is in this memory")];
+        self.read(Self::RAM.base, &mut bytes);
+        bytes
+    }
+    /// `out.len()` bytes of RAM from `addr` on.
+    fn read(&self, addr: u64, out: &mut [u8]);
     /// One step of `hart`, with its events in `seen`.
     fn step(&mut self, hart: &mut ArchitecturalState, seen: &mut Vec<HartEvent>) -> Step;
     /// Whether time alone can still bring `hart` an interrupt. The processor's own rules are asked,
@@ -250,6 +272,10 @@ impl Machine for Netboard {
 
     fn place(&mut self, addr: u64, part: &[u8]) -> bool {
         self.load_image(addr, part).is_ok()
+    }
+
+    fn read(&self, addr: u64, out: &mut [u8]) {
+        self.read_ram(addr, out).expect("the RAM has it");
     }
 
     fn step(&mut self, hart: &mut ArchitecturalState, seen: &mut Vec<HartEvent>) -> Step {
@@ -317,6 +343,10 @@ impl Machine for Virtboard {
 
     fn place(&mut self, addr: u64, part: &[u8]) -> bool {
         self.load_image(addr, part).is_ok()
+    }
+
+    fn read(&self, addr: u64, out: &mut [u8]) {
+        self.read_ram(addr, out).expect("the RAM has it");
     }
 
     fn step(&mut self, hart: &mut ArchitecturalState, seen: &mut Vec<HartEvent>) -> Step {
@@ -482,6 +512,7 @@ fn until_it_ends(
     board: &mut impl Machine,
     hart: &mut ArchitecturalState,
     steps: RangeInclusive<u64>,
+    stop_at: Option<u64>,
     typist: &mut Typist,
     console: &mut Console<impl Write>,
 ) -> Result<String, Halt> {
@@ -504,6 +535,10 @@ fn until_it_ends(
             }
         }
         let from_pc = hart.pc();
+        if stop_at == Some(from_pc) {
+            let taken = step - 1;
+            return Ok(format!("stopped at {from_pc:#x}, after {taken} steps"));
+        }
         match board.step(hart, &mut events) {
             Step::Went => {}
             Step::Asked(ask) => return asked(ask, step),
@@ -635,7 +670,14 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>]) -> M) -> E
         }
         let mut hart = ArchitecturalState::zeroed_at(image.entry);
         let steps = taken + 1..=request.steps;
-        let end = until_it_ends(&mut board, &mut hart, steps, &mut typist, &mut shown);
+        let end = until_it_ends(
+            &mut board,
+            &mut hart,
+            steps,
+            request.stop_at,
+            &mut typist,
+            &mut shown,
+        );
         let console = board.console();
         let unfinished = console.last().is_some_and(|&byte| byte != b'\n');
         shown.show(console);
@@ -673,6 +715,11 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>]) -> M) -> E
     };
     // The terminal is put back before the report.
     drop(typist.live);
+    if let Some(directory) = &request.save {
+        if let Err(why) = save::save(directory, &hart, M::RAM.base, &board.ram()) {
+            return refused(directory, &why);
+        }
+    }
     let code = report(&mut board, &hart, &end);
     if let Some(left) = typist.script.left() {
         eprintln!("{left}");

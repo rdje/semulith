@@ -910,6 +910,48 @@ fn what_is_typed_live_can_be_played_again() {
     );
 }
 
+/// The run ends before the instruction at the address, and the two files say what it left.
+#[test]
+fn a_run_stops_at_an_address_and_keeps_what_it_left() {
+    let kept = scratch("kept");
+    let _ = std::fs::remove_dir_all(&kept);
+    let save = format!("--save={}", kept.to_str().unwrap());
+    // The store at 0x8000_0008 has the character's format, and the load after it is not done.
+    let (code, out, err) = second("kept.elf", &TALK, &["--stop-at=0x8000000c", &save, ENOUGH]);
+    assert_eq!((code, out.as_str()), (0, ""), "{err}");
+    let said = "board run: stopped at 0x8000000c, after 3 steps; pc = 0x8000000c";
+    assert!(err.starts_with(said), "{err}");
+    let processor = std::fs::read_to_string(kept.join("processor.sexp")).unwrap();
+    for line in [
+        "(pc \"0x8000000c\")",
+        "(mode M)",
+        "(x 6 \"0x10000000\")",
+        "(x 8 \"0x3\")",
+        "(x 9 \"0x0\")",
+        "(csr satp \"0x0\")",
+        "(csr minstret \"0x3\")",
+        "(ram_base \"0x80000000\")",
+    ] {
+        assert!(processor.contains(line), "{line}: {processor}");
+    }
+    let ram = std::fs::read(kept.join("ram.bin")).unwrap();
+    assert_eq!(ram.len(), 128 << 20);
+    let program: Vec<u8> = TALK.iter().flat_map(|word| word.to_le_bytes()).collect();
+    assert!(ram.starts_with(&program) && ram[program.len()..].iter().all(|&byte| byte == 0));
+
+    // What is there is never written over, and an address that never comes ends nothing.
+    let (code, _, err) = second("kept.elf", &TALK, &["--stop-at=0x8000000c", &save, ENOUGH]);
+    assert!(code == 2 && err.contains("board-kept: "), "{err}");
+    std::fs::remove_dir_all(&kept).unwrap();
+    let (code, _, err) = second("kept.elf", &TALK, &["--stop-at=0x80000002", ENOUGH]);
+    assert!(code == 1 && err.contains("still running"), "{err}");
+    let (code, _, err) = second("kept.elf", &TALK, &["--stop-at=80000000", ENOUGH]);
+    assert!(
+        code == 2 && err.contains("--stop-at wants an address"),
+        "{err}"
+    );
+}
+
 /// While the board's timer can still wake a program or interrupt it, the run has not ended.
 #[test]
 fn a_program_that_waits_for_the_timer_has_not_ended() {
