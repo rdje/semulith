@@ -533,7 +533,7 @@ fn self_test(root: &Path, verbose: bool) -> bool {
     };
     // fixture corpus pair: obligations restate requirements — named in the GREEN fixture registry, omitted
     // from the RED one, so the completeness arm has something to catch. The pair spec globs the REAL corpus,
-    // so the GREEN fixture names every unit that carries the catalogues (eleven since P7-COMPUTER.2).
+    // so the GREEN fixture names every unit that carries the catalogues (twelve since P7-COMPUTER.2 b).
     let fixture_pairs: &[(&str, &str)] = &[(
         "profiles/*/contract-obligations.sexp",
         "profiles/*/requirements.sexp",
@@ -550,6 +550,7 @@ obligations (lan9118-lab-v0)\tprofiles/lan9118-lab-v0/requirements.sexp\tprofile
 obligations (tl16c550c-lab-v0)\tprofiles/tl16c550c-lab-v0/requirements.sexp\tprofiles/tl16c550c-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (sifive-clint-lab-v0)\tprofiles/sifive-clint-lab-v0/requirements.sexp\tprofiles/sifive-clint-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (riscv-plic-lab-v0)\tprofiles/riscv-plic-lab-v0/requirements.sexp\tprofiles/riscv-plic-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
+obligations (virtio-blk-lab-v0)\tprofiles/virtio-blk-lab-v0/requirements.sexp\tprofiles/virtio-blk-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (sifive-test-lab-v0)\tprofiles/sifive-test-lab-v0/requirements.sexp\tprofiles/sifive-test-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (netboard-lab-v0)\tgenerated/profiles/netboard-lab-v0/requirements.sexp\tgenerated/profiles/netboard-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (virtboard-lab-v0)\tgenerated/profiles/virtboard-lab-v0/requirements.sexp\tgenerated/profiles/virtboard-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
@@ -560,7 +561,7 @@ obligations (rv64gc-lab-v0)\tprofiles/rv64gc-lab-v0/requirements.sexp\tprofiles/
         fixture_pairs,
         "GREEN a well-formed registry naming every fixture pair",
         0,
-        "__CHECKED__ 15",
+        "__CHECKED__ 16",
     );
     write("state\tprofiles/rv64i-lab-v0/state.sexp\tprofiles/rv64i-lab-v0/profile.sexp\tNOT-A-DOCTRINE\n");
     tally.arm(
@@ -626,15 +627,16 @@ state (lan9118-lab-v0)\tprofiles/lan9118-lab-v0/state.sexp\tprofiles/lan9118-lab
 state (tl16c550c-lab-v0)\tprofiles/tl16c550c-lab-v0/state.sexp\tprofiles/tl16c550c-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
 state (sifive-clint-lab-v0)\tprofiles/sifive-clint-lab-v0/state.sexp\tprofiles/sifive-clint-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
 state (riscv-plic-lab-v0)\tprofiles/riscv-plic-lab-v0/state.sexp\tprofiles/riscv-plic-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
+state (virtio-blk-lab-v0)\tprofiles/virtio-blk-lab-v0/state.sexp\tprofiles/virtio-blk-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
 state (sifive-test-lab-v0)\tprofiles/sifive-test-lab-v0/state.sexp\tprofiles/sifive-test-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
 state (rv64gc-lab-v0)\tprofiles/rv64gc-lab-v0/state.sexp\tprofiles/rv64gc-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n");
     tally.arm(
         root,
         &reg,
         same_unit,
-        "GREEN nine units, each pair registered — no cross-unit pair invented",
+        "GREEN ten units, each pair registered — no cross-unit pair invented",
         0,
-        "__CHECKED__ 9",
+        "__CHECKED__ 10",
     );
     write("state (rv64i-lab-v0)\tprofiles/rv64i-lab-v0/state.sexp\tprofiles/rv64i-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n");
     tally.arm(

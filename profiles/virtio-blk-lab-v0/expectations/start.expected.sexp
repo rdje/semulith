@@ -1,0 +1,45 @@
+;; expectations/start.expected.sexp — reads of `virtio-blk-lab-v0`, derived from the specification before a model existed
+;; (P7-COMPUTER.2, 2026-12-24). A step's insn is the stimulus and its writes are the reads that follow. A name with a capital is a register;
+;; `used-idx` and `used-n` are the used ring's index and the head and length of its entry n; `answer` is the status byte of the
+;; request, `first` and `last` are its data's first and last byte, and `line` is the interrupt line.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/virtio-blk-lab-v0/expectations/start.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "the start-up of a device, as far as its driver goes")
+  (step (n 1) (insn "the device after its power came")
+    (writes (write (reg "MagicValue") (value "0x74726976")) (write (reg "Version") (value "0x2")) (write (reg "DeviceID") (value "0x2")) (write (reg "Status") (value "0x0")) (write (reg "InterruptStatus") (value "0x0")) (write (reg "QueueReady") (value "0x0")) (write (reg "line") (value "0")))
+    (derivation "What a driver looks at first.")
+    (source "§4.2.2.1; §5.2.1; §2.1"))
+  (step (n 2) (insn "1, then 3 is written to Status")
+    (writes (write (reg "Status") (value "0x3")))
+    (derivation "ACKNOWLEDGE and DRIVER.")
+    (source "§2.1; §3.1.1"))
+  (step (n 3) (insn "1 is written to DeviceFeaturesSel")
+    (writes (write (reg "feature-32") (value "1")))
+    (derivation "VIRTIO_F_VERSION_1 is bit 0 of word 1, and must be offered.")
+    (source "§4.2.2; §6.2"))
+  (step (n 4) (insn "0 is written to DeviceFeaturesSel")
+    (writes (write (reg "feature-9") (value "1")))
+    (derivation "VIRTIO_BLK_F_FLUSH should be offered.")
+    (source "§5.2.5.2"))
+  (step (n 5) (insn "bits 9 and 32 are accepted, and 11 is written to Status")
+    (writes (write (reg "Status") (value "0xb")))
+    (derivation "Both were offered, so FEATURES_OK stays.")
+    (source "§2.2.2; §3.1.1"))
+  (step (n 6) (insn "1 is written to QueueSel")
+    (writes (write (reg "QueueNumMax") (value "0x0")))
+    (derivation "There is one queue, number 0.")
+    (source "§4.2.2; §5.2.2"))
+  (step (n 7) (insn "queue 0 gets a size and three addresses, and 1 is written to QueueReady; 15 is written to Status")
+    (writes (write (reg "QueueReady") (value "0x1")) (write (reg "Status") (value "0xf")) (write (reg "InterruptStatus") (value "0x0")))
+    (derivation "The device is live.")
+    (source "§4.2.3.2; §3.1.1"))
+  (step (n 8) (insn "0 is written to Status")
+    (writes (write (reg "Status") (value "0x0")) (write (reg "QueueReady") (value "0x0")) (write (reg "InterruptStatus") (value "0x0")) (write (reg "line") (value "0")))
+    (derivation "A reset.")
+    (source "§2.4.1; §4.2.2.1"))
+  (step (n 9) (insn "bits 3, 9 and 32 are accepted, and 11 is written to Status")
+    (writes (write (reg "Status") (value "0x3")))
+    (derivation "No feature of a block device has the number 3, so it was not offered, and FEATURES_OK does not stay.")
+    (source "§2.2.2; §5.2.3")))

@@ -130,4 +130,11 @@ requirements (riscv-plic-lab-v0)	profiles/riscv-plic-lab-v0/profile.sexp	profile
 obligations (riscv-plic-lab-v0)	profiles/riscv-plic-lab-v0/requirements.sexp	profiles/riscv-plic-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 expected-results (riscv-plic-lab-v0)	profiles/riscv-plic-lab-v0/expectations/	-	-
 internal-contracts (riscv-plic-lab-v0)	profiles/riscv-plic-lab-v0/	docs/models/riscv-plic-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
+configuration (virtio-blk-lab-v0)	profiles/virtio-blk-lab-v0/profile.sexp	-	-
+state (virtio-blk-lab-v0)	profiles/virtio-blk-lab-v0/state.sexp	profiles/virtio-blk-lab-v0/profile.sexp	PROFILE-CONSISTENCY
+pinned-sources (virtio-blk-lab-v0)	profiles/virtio-blk-lab-v0/sources.sexp	docs/models/virtio-blk-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
+requirements (virtio-blk-lab-v0)	profiles/virtio-blk-lab-v0/profile.sexp	profiles/virtio-blk-lab-v0/requirements.sexp	RECORD-SCHEMA
+obligations (virtio-blk-lab-v0)	profiles/virtio-blk-lab-v0/requirements.sexp	profiles/virtio-blk-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
+expected-results (virtio-blk-lab-v0)	profiles/virtio-blk-lab-v0/expectations/	-	-
+internal-contracts (virtio-blk-lab-v0)	profiles/virtio-blk-lab-v0/	docs/models/virtio-blk-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 book index (semulith-book)	docs/book/src/	docs/book/src/index.md	BOOK-INDEX

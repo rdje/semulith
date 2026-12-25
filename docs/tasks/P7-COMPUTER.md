@@ -50,6 +50,14 @@ preserves the relevant CPU, device and event state.
   line goes off; a line that is still on at the completion asks again.
   Choice worth naming: whether a claim may return a source of priority 0 is not stated outright. The model says no, since such a source "never interrupts". Rejected: returning it, which would give
   a driver an interrupt that nothing had announced.
+  Slice b (`2026-12-25`, `SEMULITH-P7-0003`; evidence target/p7/b): **`virtio-blk-lab-v0`**, a disk: VIRTIO 1.2's block device behind registers in memory, dossier, book and model
+  (`crates/semulith-board/src/virtio_blk.rs`). The sections that it needs were read whole: 58 rules, of which the text leaves 21 open for a board. 23 expected steps were derived before the model
+  existed, and it met all of them at its first run; three more, before the disk that can only be read was added, which `W-DISK-ERRORS` asks for. It is the first device here that reads and writes the machine's memory by itself.
+  Choices worth naming: a write that no flush has followed is **lost** when the power goes, as the text allows, so that a program which forgets to flush fails here and not in the field. A
+  request is carried out when the board lets the device work, not within the store that announces it: rejected, since a driver would then never see a disk that is busy. A driver that breaks
+  the queue's rules gets a device that stops and asks for a reset, and nothing is guessed.
+  Found on the way, and repaired before it could do harm (`P4-SYSTEM.26` c): the processor's contract said that nothing but the hart writes memory. A disk does, and a store-conditional
+  must then fail if the disk wrote to the reserved bytes (RVI-A §12.1.2). The hart now hears of each write; slice c's board has to report what the disk writes.
 
 - ID: `P7-COMPUTER.3` — **file workloads**
   Status: `pending`
@@ -80,7 +88,7 @@ preserves the relevant CPU, device and event state.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P7-COMPUTER.2` | `active` | slice b: the block device; the interrupt controller through which it says that it is done has a model |
+| 1 | `P7-COMPUTER.2` | `active` | slice c: the board with the interrupt controller and the disk, both of which have a model |
 
 ## Decisions
 
@@ -103,6 +111,17 @@ preserves the relevant CPU, device and event state.
 - `P6-LINUX` gate `LINUX`: it blocks the claim, not the work.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P7-COMPUTER.2` slice b (`2026-12-25`, `SEMULITH-P7-0003`):
+
+- [x] **ROOT CAUSE (the issue)** — a machine could keep nothing: `grep -rlc virtio crates/semulith-board/src` found no file, and both boards lose their memory with the run.
+- [x] **FIX** — `profiles/virtio-blk-lab-v0/`, `docs/models/virtio-blk-lab-v0/`, `crates/semulith-board/src/virtio_blk.rs` with `chain.rs`, `disk.rs`, `bench.rs`, `tests.rs`, `checks.rs` and
+  `checks/wrong.rs`; the specification, long in the catalogue, is adopted.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 170 passed; 0 failed`, with the 26 expected steps, 116 checks, 20,000 random requests after each of which the
+  whole memory is compared with a plain second account, and 20,000 queues of nonsense; `grep -c '^CAUGHT' target/p7/b/mutations.log` printed 93, of 93 planted faults. The first
+  round had caught 77: the other eleven were holes in the tests, and are closed.
+- [x] **NO REGRESSION** — the board crate's other tests are among them; `UNIT-BOOKS: ok (12 units`; no file of the two boards changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the P7 chapter, the subsystem map, live documents.
 
 `P7-COMPUTER.2` slice a (`2026-12-25`, `SEMULITH-P7-0002`):
 
@@ -127,6 +146,7 @@ preserves the relevant CPU, device and event state.
 | --- | --- | --- | --- |
 | `2026-12-25` | `P7-COMPUTER.1` | the suite's check and its controls | eleven workloads, each with an owner and a result found without the model |
 | `2026-12-25` | `P7-COMPUTER.2` a | the interrupt controller's tests, checks and planted faults | 154 tests pass; 40 of 40 faults caught |
+| `2026-12-25` | `P7-COMPUTER.2` b | the disk's tests, checks and planted faults | 170 tests pass; 93 of 93 faults caught |
 
 ## Commit Log
 
@@ -134,9 +154,11 @@ preserves the relevant CPU, device and event state.
 | --- | --- | --- |
 | `P7-COMPUTER.1` | `SEMULITH-P7-0001` | the workloads, declared |
 | `P7-COMPUTER.2` a | `SEMULITH-P7-0002` | the interrupt controller |
+| `P7-COMPUTER.2` b | `SEMULITH-P7-0003` | the disk |
 
 ## Changelog
 
 - `2026-09-13`: Created from `ROADMAP.md` §P7 by `SEMULITH-TREES.3`.
 - `2026-12-25`: opened by `.1`, the workload suite (`SEMULITH-P7-0001`).
 - `2026-12-25`: `.2` slice a done (`SEMULITH-P7-0002`): the interrupt controller has a dossier and a model.
+- `2026-12-25`: `.2` slice b done (`SEMULITH-P7-0003`): the disk has a dossier and a model; slice c, the board, is next.

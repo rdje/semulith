@@ -12,7 +12,7 @@
 //! sees them. [`probe`] runs the board's firmware probes and says whose fault a failure is.
 //! [`virtboard`] is the second board, `virtboard-lab-v0`: it has a clock. [`tl16c550c`] is its serial port,
 //! [`clint`] its timer, and [`finisher`] the device by which a program ends its run. [`plic`] is an interrupt
-//! controller for the board after it; no board composes it yet.
+//! controller and [`virtio_blk`] a disk, for the board after it; no board composes them yet.
 #![forbid(unsafe_code)]
 
 mod bus;
@@ -32,3 +32,4 @@ mod ram;
 pub mod tl16c550c;
 pub mod uart;
 pub mod virtboard;
+pub mod virtio_blk;

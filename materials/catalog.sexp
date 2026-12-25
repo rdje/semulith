@@ -1138,9 +1138,9 @@
     (supplies "split and packed virtqueue formats, feature negotiation, device configuration space,
                and per-device contracts (net, block, console, entropy) — the devices QEMU virt
                exposes to a guest")
-    (status wanted)
-    (note "The cheapest route to a Linux userspace on QEMU virt: model virtio devices instead of real
-           hardware."))
+    (status adopted)
+    (note "The disk of the machine that keeps its files (P7-COMPUTER.2): the block device behind registers in
+           memory. The other devices and transports are not modelled."))
 
   (material
     (id "RVI-UNPRIV-PDF-V20260120")
