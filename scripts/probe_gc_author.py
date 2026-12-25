@@ -143,7 +143,8 @@ def main():
             'unresolved-kept': ('raise Refusal(f"{where}: {left.group()} has no value on this step")', 'pass'),
         }
         old, new = changes[args.mutation]
-        assert source.count(old) == 1, 'author mutation must match once'
+        if source.count(old) != 1:
+            raise RuntimeError('author mutation must match once')
         path = Path(td) / 'author_control.py'
         path.write_text(source.replace(old, new))
         spec = importlib.util.spec_from_file_location('author_control', path)

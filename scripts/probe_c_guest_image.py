@@ -82,7 +82,8 @@ def main():
                       if args.generator_revision else (REPO / 'scripts/gen_guests.py').read_text())
             if args.mutation == 'padding':
                 old, new = 'u.value.to_bytes(u.length, "little")', 'u.value.to_bytes(4, "little")'
-                assert source.count(old) == 1, 'padding mutation must match once'
+                if source.count(old) != 1:
+                    raise RuntimeError('padding mutation must match once')
                 source = source.replace(old, new)
             path.write_text(source)
             spec = importlib.util.spec_from_file_location('gen_guests_control', path)
@@ -107,7 +108,8 @@ def main():
             path = src / 'run_rv64gc.rs'
             source = path.read_text()
             old = 'env.load_image(0, guest.image);'
-            assert source.count(old) == 1, 'runner mutation must match once'
+            if source.count(old) != 1:
+                raise RuntimeError('runner mutation must match once')
             path.write_text(source.replace(old, 'env.load_image(2, guest.image);'))
         (src / 'lib.rs').write_text('pub mod fixtures;\npub mod guests_rv64gc;\n'
                                     'pub mod model_rv64gc;\npub mod run_rv64gc;\n')

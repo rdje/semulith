@@ -223,6 +223,8 @@ mod gate_cargo;
 mod harness;
 #[cfg(test)]
 mod index_readers;
+#[cfg(test)]
+mod probe_seams;
 mod records;
 mod schema;
 mod sexp;

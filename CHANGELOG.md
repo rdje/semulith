@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-XTASK-0118 (leaf XTASK.20) — A guard that no longer guards says so
+
+Many of the project's checks are tested by planting a mistake in a copy and expecting a failure. If the mistake no longer fitted its place, the test could still report the failure we expect. Now that is an error of its own, in 13 more scripts, and a test reads every such script.
+
 ## SEMULITH-P5-0055 (leaf P5-BOARD.22) — The serial port keeps its own time
 
 The second board's serial port now sends and hears bit by bit, by its own clock, as the real part does. Before, the board told it when a character had passed, and that was too coarse: an interrupt that the data sheet delays came at once, and a time-out could come too early. A reader who had not written the model found this, and three more rules it broke, while every check passed. Each now has a check that failed before. Linux boots on the new port.
@@ -208,8 +212,4 @@ A new crate, `semulith-board`, holds the first device model: the serial port. It
 ## SEMULITH-P4-0450 (leaf P4-SYSTEM.25 slice b) — version 2 of the processor is accepted
 
 GitHub ran the pushed commit on a real x86-64 machine and a real arm64 Mac: 584 tests passed on each, and all 210 guest programs gave the same results on both and here. That was the last thing missing, so `rv64gc-lab-v0` version 2 is accepted and its report reads `passed` on all ten axes. The network board is therefore on an accepted processor. The board itself stays experimental: no program has run on it yet.
-
-## SEMULITH-XTASK-0112 (leaf XTASK.13 slice r) — the two property probes judge a frozen copy
-
-A damaged live file made both probes fail beside the check that owns the file. They now run from a root that holds frozen data and today's code, and pass in the same six damaged states. The probe of the live declarations takes over what they checked on the live tree and does more: it compares all 42 recorded cases with their guest programs, where at most four were read before.
 

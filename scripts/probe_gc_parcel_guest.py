@@ -233,7 +233,8 @@ def main():
             }
             if args.mutation:
                 old, new = mutations[args.mutation]
-                assert source.count(old) == 1, 'parcel guest mutation must match once'
+                if source.count(old) != 1:
+                    raise RuntimeError('parcel guest mutation must match once')
                 source = source.replace(old, new.replace('Q_ENTRY', 'ENTRY'))
             path = root / 'parcel_control.py'
             path.write_text(source)

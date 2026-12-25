@@ -98,7 +98,8 @@ def terminal_control(root, positive):
     # implementation edit: every S-mode stimecmp access traps, even with open gates.
     source = Path(Q.__file__).read_text()
     old = 'if not tm or not stce:'
-    assert source.count(old) == 1
+    if source.count(old) != 1:
+        raise RuntimeError('the terminal control must match once')
     path = root / 'forced_s_timer.py'
     path.write_text(source.replace(old, 'if True:'))
     spec = importlib.util.spec_from_file_location('forced_s_timer', path)
@@ -279,7 +280,8 @@ def main():
                       if args.author_revision else (REPO / 'scripts/derive_rv64gc_expectations.py').read_text())
             if args.mutation:
                 old, new = changes[args.mutation]
-                assert source.count(old) == 1, 'counter mutation must match once'
+                if source.count(old) != 1:
+                    raise RuntimeError('counter mutation must match once')
                 source = source.replace(old, new)
             path = Path(td) / 'counter_control.py'
             path.write_text(source)

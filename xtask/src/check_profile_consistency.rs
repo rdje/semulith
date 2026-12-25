@@ -9181,7 +9181,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         if optimized {
             argv.insert(1, "-O".to_owned());
         }
-        tally.score(&format!("GREEN policy legs measured {mode}"), prober.probe(repo, argv.clone()), 0, "DIV-POLICY-PROBE: 86 tests / 0 failures / 0 errors; measurement only, no qualification credit");
+        tally.score(&format!("GREEN policy legs measured {mode}"), prober.probe(repo, argv.clone()), 0, "DIV-POLICY-PROBE: 87 tests / 0 failures / 0 errors; measurement only, no qualification credit");
         for mutation in [
             "credit-pending",
             "trust-receipt",
@@ -9194,6 +9194,7 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
             "source-specific-kind",
             "source-specific-control",
             "walk-absent",
+            "walk-case",
             "walk-guest",
             "walk-trace",
             "walk-compare",

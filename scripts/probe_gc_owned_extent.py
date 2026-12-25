@@ -69,7 +69,8 @@ def probe(root, mutation):
     if mutation and mutation.startswith('fresh-'):
         text = author.read_text()
         old, new = changes[mutation]
-        assert text.count(old) == 1, 'mutation must match exactly once'
+        if text.count(old) != 1:
+            raise RuntimeError('mutation must match exactly once')
         author.write_text(text.replace(old, new))
     # Reconstruct only this temporary historical word fixture. This works both
     # before and after production adopts its parcel extent; no tracked record writes.
@@ -87,7 +88,8 @@ def probe(root, mutation):
     if mutation and not mutation.startswith('fresh-'):
         text = author.read_text()
         old, new = changes[mutation]
-        assert text.count(old) == 1, 'mutation must match exactly once'
+        if text.count(old) != 1:
+            raise RuntimeError('mutation must match exactly once')
         author.write_text(text.replace(old, new))
     bound = run('--check-owned')
     assert bound.returncode == 0, 'bound migrated historical check: ' + bound.stderr

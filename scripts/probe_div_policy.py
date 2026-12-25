@@ -60,6 +60,8 @@ SEAMS = {
     "source-specific-kind": ('    if row["kind"] != "case":\n', '    if False:\n'),
     "source-specific-control": ('    if row["control_property"] != control_property:\n', '    if False:\n'),
     "walk-absent": ('    if not record_path.is_file():\n        return False, "no retained page-table comparison"\n', '    if not record_path.is_file():\n        return True, ""\n'),
+    "walk-case": ('("its case", _one(record, "case_id") == case_id),\n            ("the guest", _one(record, "guest_sha256") == _digest(_bounded_bytes(case_dir / "guest.elf"))),\n            ("the case\'s configuration", _one(record, "case_config_sha256") == _digest(_bounded_bytes(case_dir / "reference-config.json")))',
+                  '("its case", True),\n            ("the guest", _one(record, "guest_sha256") == _digest(_bounded_bytes(case_dir / "guest.elf"))),\n            ("the case\'s configuration", _one(record, "case_config_sha256") == _digest(_bounded_bytes(case_dir / "reference-config.json")))'),
     "walk-guest": ('("the guest", _one(record, "guest_sha256") == _digest(_bounded_bytes(case_dir / "guest.elf"))),\n            ("the case\'s configuration", _one(record, "case_config_sha256") == _digest(_bounded_bytes(case_dir / "reference-config.json")))', '("the guest", True),\n            ("the case\'s configuration", _one(record, "case_config_sha256") == _digest(_bounded_bytes(case_dir / "reference-config.json")))'),
     "walk-trace": ('("the reference\'s trace", _one(record, "reference_trace_sha256") == _digest(reference))', '("the reference\'s trace", True)'),
     "walk-compare": ('        return Walk.compare(reference.decode("utf-8"), engine.decode("utf-8"))\n', '        return True, ""\n'),
@@ -128,6 +130,7 @@ MUTATION_TESTS = {
     "source-specific-kind": "test_source_specific_closing_through_a_record_is_pending_on_a_case",
     "source-specific-control": "test_source_specific_naming_another_control_is_pending",
     "walk-absent": "test_a_disposition_asking_for_walks_with_none_retained_is_pending",
+    "walk-case": "test_a_walk_record_of_another_case_is_pending",
     "walk-guest": "test_a_walk_record_of_another_guest_is_pending",
     "walk-trace": "test_a_walk_trace_that_moved_is_pending",
     "walk-compare": "test_a_walk_comparison_that_does_not_hold_is_pending",
@@ -844,6 +847,16 @@ class PolicyTests(unittest.TestCase):
         text, t = self.source_specific(walks=True, walk_files=(self.WALK, self.OURS))
         self.assertEqual((t["disposition"], t["missing"]), ("satisfied", []), text)
         self.assertIn("1 distinct PTEs read on both with the same values", text)
+
+    def test_a_walk_record_of_another_case_is_pending(self):
+        text, t = self.source_specific(walks=True, walk_files=(self.WALK, self.OURS))
+        record = self.root / "profiles" / "fx-v0" / "reference" / "cx.walk.sexp"
+        moved, count = re.subn(r'\(case_id "[^"]+"\)', '(case_id "other-v1")', record.read_text())
+        self.assertEqual(count, 1)
+        record.write_text(moved)
+        t = self.measure(); text = self.legs_text(t, "matched-reference-comparison")
+        self.assertEqual(t["missing"], ["matched-reference-comparison"], text)
+        self.assertIn("does not pin its case", text)
 
     def test_a_walk_record_of_another_guest_is_pending(self):
         text, t = self.source_specific(walks=True, walk_files=(self.WALK, self.OURS))

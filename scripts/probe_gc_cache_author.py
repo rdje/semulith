@@ -311,7 +311,8 @@ def main():
                       if args.author_revision else (REPO / 'scripts/derive_rv64gc_expectations.py').read_text())
             if args.mutation:
                 old, new = changes[args.mutation]
-                assert source.count(old) == 1, 'cache mutation must match once'
+                if source.count(old) != 1:
+                    raise RuntimeError('cache mutation must match once')
                 source = source.replace(old, new)
             path = Path(td) / 'cache_control.py'
             path.write_text(source)

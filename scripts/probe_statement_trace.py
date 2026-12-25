@@ -46,7 +46,8 @@ def load_module(workdir: Path):
     src = (HERE / "statement_trace.py").read_text()
     if MUTATION:
         old, new = SEAMS[MUTATION]
-        assert src.count(old) == 1, MUTATION
+        if src.count(old) != 1:
+            raise RuntimeError(f'seam {MUTATION} matches {src.count(old)} time(s), not once')
         src = src.replace(old, new, 1)
     target = workdir / "scripts"; target.mkdir(exist_ok=True)
     for name in ("sexp.py", "check_sexp_schema.py"):

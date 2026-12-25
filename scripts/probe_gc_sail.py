@@ -216,7 +216,7 @@ def main():
             }
             old, new = changes[args.mutation]
             if source.count(old) != 1:
-                raise AssertionError('Sail mutation must match once')
+                raise RuntimeError('Sail mutation must match once')
             path = root / 'sail_control.py'
             path.write_text(source.replace(old, new))
             spec = importlib.util.spec_from_file_location('sail_control', path)

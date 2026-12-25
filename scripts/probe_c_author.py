@@ -264,7 +264,8 @@ def main():
                                   'execute(h, expansion.word, length=2, raw=expansion.word)'),
             }
             old, new = changes[args.mutation]
-            assert source.count(old) == 1, 'C author mutation must match once'
+            if source.count(old) != 1:
+                raise RuntimeError('C author mutation must match once')
             path = root / 'control.py'
             path.write_text(source.replace(old, new))
             module = import_control(path, 'c_author_control')

@@ -210,7 +210,8 @@ def main():
             }
             if args.mutation:
                 old, new = changes[args.mutation]
-                assert source.count(old) == 1, 'fetch mutation must match once'
+                if source.count(old) != 1:
+                    raise RuntimeError('fetch mutation must match once')
                 source = source.replace(old, new)
             path = Path(td) / 'fetch_control.py'
             path.write_text(source)
