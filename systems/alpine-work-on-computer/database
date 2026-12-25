@@ -1,0 +1,33 @@
+#!/bin/sh
+# W-DATABASE: 12,000 rows in 120 transactions. It says each one that the database has confirmed, and it goes on from what it finds, so it can be cut off anywhere and started again.
+# Usage: database <file>. What it must print follows from the rows' rule by arithmetic (scripts/linux_work.py); no run has a part in it.
+export LC_ALL=C
+set -eu
+file=$1
+# EXTRA, and not SQLite's usual FULL: with FULL a transaction that was confirmed may be gone if the power fails right after it, since the journal's removal is not yet on the disk.
+keep='PRAGMA synchronous = EXTRA;'
+ask() { sqlite3 -batch -noheader "$file" "$keep $1"; }
+
+if [ -e "$file" ]; then
+	echo "the database says of itself: $(ask 'PRAGMA integrity_check')"
+	ask "SELECT 'it holds ' || count(*) || ' rows, the last is ' || max(id) || ', the sum ' || sum(amount) FROM rows"
+else
+	ask 'CREATE TABLE rows (id INTEGER PRIMARY KEY, kind INTEGER NOT NULL, amount INTEGER NOT NULL, name TEXT NOT NULL); CREATE INDEX by_kind ON rows (kind, amount)'
+	echo "a new database"
+fi
+
+n=$(ask 'SELECT count(*) / 100 FROM rows')
+{
+	echo "$keep"
+	while [ "$n" -lt 120 ]; do
+		n=$((n + 1))
+		echo "BEGIN; WITH RECURSIVE r (i) AS (SELECT $((n * 100 - 99)) UNION ALL SELECT i + 1 FROM r WHERE i < $((n * 100)))"
+		echo "INSERT INTO rows SELECT i, i % 97, i * 7919 % 10007, 'row ' || i || ' of the table' FROM r; COMMIT; SELECT 'confirmed $n';"
+	done
+} | sqlite3 -batch -noheader "$file"
+
+ask "SELECT 'rows: ' || count(*) || ', their sum ' || sum(amount) || ', the largest ' || max(amount) FROM rows"
+ask "SELECT 'kind ' || kind || ': ' || count(*) || ' rows, the sum ' || sum(amount) FROM rows GROUP BY kind ORDER BY sum(amount) DESC, kind LIMIT 5"
+ask "SELECT 'names with 99 in them: ' || count(*) FROM rows WHERE name LIKE '%99%'"
+ask "SELECT 'rows whose amount is the number of another row of kind 5: ' || count(*) FROM rows a JOIN rows b ON b.id = a.amount WHERE b.kind = 5"
+ask "BEGIN; DELETE FROM rows WHERE kind < 50; SELECT 'inside a transaction that is taken back: ' || count(*) FROM rows; ROLLBACK; SELECT 'after it: ' || count(*) FROM rows"

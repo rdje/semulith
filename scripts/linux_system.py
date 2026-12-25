@@ -83,7 +83,7 @@ def read(system: str, root: Path = ROOT) -> dict:
 
 def expected(expect) -> dict:
     """What one run must show."""
-    return dict(lines=[str(f[1]) for f in forms(expect, "line")], never=[str(f[1]) for f in forms(expect, "never")], read_only=str(one(expect, "disk_access", "")) == "read-only",
+    return dict(lines=[str(f[1]) for f in forms(expect, "line")], never=[str(f[1]) for f in forms(expect, "never")], read_only=str(one(expect, "disk_access", "")) == "read-only", cut=str(one(expect, "power", "")) == "cut",
                 status=int(one(expect, "exit_status")), bound=int(one(expect, "step_bound")), restarts=int(one(expect, "restarts", 0)), shared=int(one(expect, "shared_least", 0)))
 
 
@@ -213,6 +213,11 @@ def check(root: Path = ROOT) -> list[str]:
                 faults.append(f"{folder.name}: {w['id']}: {w['file'].name} is not on the disk, so the machine and the host would not do the same work")
             if f"=== {w['id']} ===" not in said:
                 faults.append(f"{folder.name}: {w['id']}: no program on the disk names it on the console")
+            cuts = [run["cut"] for run in system["runs"]][w["run"] - 1:w["run"] + 1]
+            if w["kind"] == "database" and cuts != [True, False]:
+                faults.append(f"{folder.name}: {w['id']} needs a power failure in run {w['run']} and a whole run after it")
+            if w["kind"] != "database" and cuts[:1] == [True]:
+                faults.append(f"{folder.name}: {w['id']} cannot end in run {w['run']}, for the power fails there")
             if w["kind"] == "script" and not disk["archive"]:
                 faults.append(f"{folder.name}: {w['id']} needs the archive, and the disk has none")
     return faults
@@ -432,6 +437,8 @@ def judge(system: dict, console: str, status: int, report: str = "") -> list[str
     faults += [f"the console shows {text!r}" for text in system["never"] if text in console]
     if status != system["status"]:
         faults.append(f"the command ended with {status}, and the document says {system['status']}")
+    if system.get("cut", False) != report.startswith("board run: still running after "):
+        faults.append("the power should have failed at the document's step, and the run ended before it" if system.get("cut", False) else "the document's steps were spent before the run ended")
     owned = [line for f in system["findings"] for line in f["lines"]]
     faults += [f"the kernel complains, and no finding owns it: {said.strip()!r}" for said in dict.fromkeys(COMPLAINT.findall(console)) if not any(line in said for line in owned)]
     faults += [f"a finding accounts for {line!r}, and the kernel does not say it" for line in owned if line not in console]
@@ -447,7 +454,7 @@ def run(system: dict, tool: Path, root: Path = ROOT, name: str = "") -> tuple[li
     folder.mkdir(parents=True, exist_ok=True)
     require(image.is_file() and sha(image.read_bytes()) == system["image"], f"no image of this document here; `python3 scripts/linux_system.py --build {system['id']}` makes it")
     require(tool.is_file(), f"{tool} is absent; `cargo build --release -p semulith-cli` builds it")
-    disk, used, faults, words = system["disk"], folder / "disk-used.img", [], []
+    disk, used, faults, words, confirmed = system["disk"], folder / "disk-used.img", [], [], 0
     if disk:
         made = image.with_name("disk.img")
         require(made.is_file() and sha(made.read_bytes()) == disk["image"], f"no disk of this document here; `python3 scripts/linux_system.py --build {system['id']}` makes it")
@@ -464,12 +471,17 @@ def run(system: dict, tool: Path, root: Path = ROOT, name: str = "") -> tuple[li
         time = f"time {number}: " if len(system["runs"]) > 1 else ""
         faults += [time + fault for fault in judge(system | part, said.decode(errors="replace"), done.returncode, report)]
         for w in system["work"]:
-            if w["run"] == number:
+            if w["kind"] == "database" and w["run"] == number:
+                told, confirmed = W.cut_off(said.decode(errors="replace"), w)
+                faults += [time + fault for fault in told]
+            elif w["kind"] == "database" and w["run"] == number - 1:
+                faults += [time + fault for fault in W.went_on(said.decode(errors="replace"), w, confirmed)]
+            elif w["run"] == number:
                 faults += [time + fault for fault in W.judge(said.decode(errors="replace"), w, *by_host(w))]
         words.append(f"{time}console {len(said)} bytes, SHA-256 {sha(said)}; {'; '.join(report.splitlines()) or 'no last word'}")
     if disk:
         faults += D.inspect(disk, used, disk_tools(system, root))
-        faults += [f"{w['id']}: {fault}" for w in system["work"] if w["leaves"] for fault in W.packed(D.there(w["leaves"], used, disk_tools(system, root)))]
+        faults += [f"{w['id']}: {fault}" for w in system["work"] if w["leaves"] for fault in (W.kept if w["kind"] == "database" else W.packed)(D.there(w["leaves"], used, disk_tools(system, root)))]
         words.append(f"the disk that it left: SHA-256 {sha(used.read_bytes())}")
     return faults, "\n  ".join(words)
 
@@ -484,7 +496,7 @@ def kept(folder: Path, number: int) -> tuple[Path, Path]:
 # The code that is the machine: the processor, the board, the command that runs them, what is generated into them, and the compiler. The command's own tests are not in it.
 MACHINE = ("crates/semulith-core", "crates/semulith-board", "crates/semulith-cli/src", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "definitions/riscv", "profiles/rv64gc-lab-v0/state.sexp",
            "profiles/rv64gc-lab-v0/encoding.sexp", "scripts/gen_definition.py", "scripts/gen_state.py")
-ENDED = re.compile(r"^board run: passed, as the program says, after (\d+) steps", re.MULTILINE)
+ENDED = re.compile(r"^board run: (?:passed, as the program says,|still running) after (\d+) steps", re.MULTILINE)
 STARTED = re.compile(r"^board run: the program asks for a reset after \d+ steps: restart \d+$", re.MULTILINE)
 
 
@@ -764,6 +776,15 @@ def self_test() -> int:
         arm("RED work whose file is missing", "gone is missing", lambda: with_work('(file "init")', '(file "gone")'))
         arm("RED work that the console does not name", "no program on the disk names it", lambda: with_work('"W-A"', '"W-B"'))
         arm("RED a script without its archive", "W-A needs the archive", lambda: with_work("(kind program)", "(kind script)"))
+        arm("RED a database whose power never fails", "W-A needs a power failure in run 1", lambda: with_work("(kind program)", "(kind database)"))
+        arm("RED a database that nobody starts again", "and a whole run after it", lambda: with_work("(kind program) (file \"init\") (run 1)", "(kind database) (file \"init\") (run 2)"))
+        def with_cut(kind: str, twice: bool = True) -> None:
+            whole = CONTROL["systems/s0/system.sexp"]
+            old = whole[whole.index("(place "):whole.index("(step_bound")]
+            with_disk(old, f'(work (id "W-A") (kind {kind}) (file "init") (run 1) (output_sha256 "{"4" * 64}")) ' + old.replace("(exit_status 0)", "(exit_status 1) (power cut)"), twice=twice)
+        arm("GREEN a database whose power fails, and a whole run after it", None, lambda: with_cut("database"))
+        arm("RED a database whose power failure is the last thing", "and a whole run after it", lambda: with_cut("database", twice=False))
+        arm("RED other work in a run that is cut off", "W-A cannot end in run 1, for the power fails there", lambda: with_cut("program"))
         arm("RED a package without a disk", "no place for a package", lambda: documents(system_sexp=("(device_tree ", _download("package") + " (device_tree ")))
         program = base / "a.c"
         program.write_text('#include <stdio.h>\nint main(void) { puts("one"); return 7; }\n')
@@ -811,11 +832,19 @@ def self_test() -> int:
     arm("RED two runs whose consoles differ", "the runs differ in console_sha256", lambda: agreed([first, outcome(b"hallo", ends + counts)]))
     arm("RED two runs of different length", "the runs differ in steps: 7, 8", lambda: agreed([first, outcome(b"hello", ends.replace("after 7", "after 8") + counts)]))
     arm("RED a run on its own", "one run cannot show", lambda: agreed([first]))
+    arm("GREEN a run in which the power failed has its steps counted too", None, lambda: require(outcome(b"", "board run: still running after 9 steps; pc = 0x0\n" + counts)["steps"] == 9, "misread"))
     arm("RED a command that does not say how long the run took", "does not say how many steps", lambda: outcome(b"hello", counts))
     arm("RED machine code that is not there", "the machine's code is not all there: crates/semulith-core", lambda: machine(ROOT / "docs"))
 
     system = dict(lines=["Linux version", "userspace", "bye"], never=["Oops"], status=0, shared=0, findings=[])
     good = "Linux version 7\nuserspace\nbye\n"
+
+    def ended(cut: bool, report: str) -> None:
+        faults = [fault for fault in judge(system | {"cut": cut}, "", 0, report) if "power should" in fault or "were spent" in fault]
+        require(not faults, "; ".join(faults))
+    arm("GREEN the power fails where the document says", None, lambda: ended(True, "board run: still running after 9 steps; pc = 0x0"))
+    arm("RED the run ends before its power fails", "the run ended before it", lambda: ended(True, "board run: passed, as the program says, after 9 steps; pc = 0x0"))
+    arm("RED the steps are spent before the run ends", "the document's steps were spent", lambda: ended(False, "board run: still running after 9 steps; pc = 0x0"))
 
     def verdict(console: str, status: int = 0, shared: int = 0, report: str = "") -> None:
         faults = judge(system | {"shared": shared}, console, status, report)

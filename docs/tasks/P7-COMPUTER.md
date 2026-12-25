@@ -87,7 +87,7 @@ preserves the relevant CPU, device and event state.
   Rejected: the whole distribution in memory with the disk mounted beside it, as the first trial had it. The largest driver, `ext4`, then found no room in 128 MiB; and it would not have been the root.
 
 - ID: `P7-COMPUTER.3` — **file workloads**
-  Status: `active` (`2026-12-25`)
+  Status: `done` (`2026-12-25`; slices a and b)
   Goal: guest file workloads with reproducible expected results.
   Acceptance: results are independently derived, not read back from the model.
   Slices: a the work on files, and the compiler; b the database, and the power that fails in the middle of its work.
@@ -101,6 +101,14 @@ preserves the relevant CPU, device and event state.
   Its first version wrote past the end of an array; the host's sanitizer said so before any run on the machine.
   The first archive had 3,000 longer files, and the run would have taken most of a day. The suite asks for some thousand files, and 1,020 short ones keep that; nothing that is done with them was left out.
   Rejected: comparing the packed archives themselves. Two good implementations of `tar` write other bytes for the same files.
+  Slice b (`2026-12-25`, `SEMULITH-P7-0010`; evidence target/p7/j): **a database loses nothing that it confirmed when the power fails** (`W-DATABASE`). `systems/alpine-work-on-computer/` is switched on three times. The first time it does slice a's
+  work. The second time SQLite fills a table with 12,000 rows in 120 transactions, and the power fails after 5,200,000,000 steps, in the middle of its work; it had confirmed 117. The third time the database opens, finds
+  nothing wrong with itself, holds 117 transactions (and nothing of the one that was cut), and does the rest. This host's own SQLite then reads the file from the disk and compares every row with the rule.
+  **What each start must print is arithmetic.** The rows follow a rule, so `scripts/linux_work.py` computes the counts and sums for any number of confirmed transactions, without a database.
+  **SQLite is asked for more than its usual care.** With `synchronous = FULL` a transaction that was confirmed may be gone after a power failure that comes at once, for the removal of its journal is not yet on the disk; SQLite's
+  documentation says so. The script asks for `EXTRA`. A power failure here is the end of the steps, and the disk keeps only what Linux had told it to keep.
+  28 faults were planted in the judge of the database. At first 9 survived and one no longer fitted; it took 9 more tests to catch them all. One of the nine changed nothing that can happen, and another fault took its place.
+  Rejected: to cut the power at many places in one slice. Each costs a whole run; `P7-COMPUTER.6` can start many from one saved state.
 
 - ID: `P7-COMPUTER.4` — **networking**
   Status: `pending`
@@ -126,7 +134,7 @@ preserves the relevant CPU, device and event state.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P7-COMPUTER.3` | `active` | slice b: the database, and a power failure in the middle of its work; the files and the compiler are done |
+| 1 | `P7-COMPUTER.4` | `pending` | a network card, and another machine at the other end of the wire |
 
 ## Decisions
 
@@ -149,6 +157,14 @@ preserves the relevant CPU, device and event state.
 - `P6-LINUX` gate `LINUX`: it blocks the claim, not the work.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P7-COMPUTER.3` slice b (`2026-12-25`, `SEMULITH-P7-0010`):
+
+- [x] **ROOT CAUSE (the issue)** — `git grep -c 'W-DATABASE' -- systems/alpine-work-on-computer/system.sexp` found no line: nothing had shown that a program's promise about its data outlives a power failure.
+- [x] **FIX** — `systems/alpine-work-on-computer/database`; `power cut` and `kind database` in `schema/system.sexp`; the arithmetic and the judge in `scripts/linux_work.py`; runs that end with the power in `scripts/linux_system.py`.
+- [x] **ADDRESSED (verified)** — `python3 scripts/linux_system.py --run alpine-work-on-computer` → `LINUX-SYSTEM alpine-work-on-computer: ok`, `rc=0` (`target/p7/j/ran/run.log`). 28 of 28 planted defects caught (`target/p7/j/mutations.log`).
+- [x] **NO REGRESSION** — the self-tests of the two scripts: `41 pass / 0 fail`, `91 pass / 0 fail`; the first start does slice a's work and prints what it printed there; the quick checks: `rc=0` for each (`target/p7/j/pre.log`).
+- [x] **LOCKSTEP** — the P7 chapter, live documents. No recorded run yet: that needs a landed commit (`linux_system.py --record`).
 
 `P7-COMPUTER.3` slice a (`2026-12-25`, `SEMULITH-P7-0009`):
 
@@ -245,6 +261,7 @@ preserves the relevant CPU, device and event state.
 | `2026-12-25` | `P7-COMPUTER.2` f | the checks of books, materials and scope | 13 units judged, `rc=0` |
 | `2026-12-25` | `P7-COMPUTER.2` g | `linux_system.py --run alpine-on-computer` | three runs in a row pass, 17,670,520,714 steps |
 | `2026-12-25` | `P7-COMPUTER.3` a | `linux_system.py --run alpine-work-on-computer` | passes, 14,037,935,134 steps |
+| `2026-12-25` | `P7-COMPUTER.3` b | `linux_system.py --run alpine-work-on-computer` | passes in three starts, 25,040,184,936 steps; 117 transactions confirmed when the power failed, 117 held; 28 of 28 faults caught |
 
 ## Commit Log
 
@@ -259,6 +276,7 @@ preserves the relevant CPU, device and event state.
 | `P7-COMPUTER.2` f | `SEMULITH-P7-0007` | the book |
 | `P7-COMPUTER.2` g | `SEMULITH-P7-0008` | Linux from the disk |
 | `P7-COMPUTER.3` a | `SEMULITH-P7-0009` | the files and the compiler |
+| `P7-COMPUTER.3` b | `SEMULITH-P7-0010` | a database, and a power failure in the middle of its work |
 
 ## Changelog
 
@@ -272,3 +290,4 @@ preserves the relevant CPU, device and event state.
 - `2026-12-25`: `.2` slice f done (`SEMULITH-P7-0007`): the third board has its book; slice g, the three workloads on the disk, is next.
 - `2026-12-25`: `.2` done with slice g (`SEMULITH-P7-0008`): Linux starts from the disk, and what it writes is there after the power was off; `.3`, the file workloads, is next.
 - `2026-12-25`: `.3` slice a done (`SEMULITH-P7-0009`): Linux works on 1,020 files and compiles a program, with the host's own results; slice b, the database, is next.
+- `2026-12-25`: `.3` done (`SEMULITH-P7-0010`): a database is cut off by a power failure and has all 117 transactions that it had confirmed; `.4`, a network card, is next.

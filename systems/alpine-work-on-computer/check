@@ -1,16 +1,27 @@
 #!/bin/sh
 # The first program that starts from this disk: it does the work and says where each begins and ends, and with which status. The host does the same work (scripts/linux_work.py).
+# The files that are there say what comes next: the first start works on files and builds a program, the second fills a database until its power fails, and the third goes on with it.
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin LC_ALL=C
+clock() { echo "=== the machine has run for $(cut -d ' ' -f 1 /proc/uptime) seconds ==="; }
 echo "=== from the disk: process 1 is $(cat /proc/1/comm) ==="
-mkdir /work/out
+clock
 
-echo "=== W-FILES ==="
-sh /work/files /work/archive.tar /work/out 2>&1
-echo "=== W-FILES ended with $? ==="
+if [ ! -d /work/out ]; then
+	mkdir /work/out
+	echo "=== W-FILES ==="
+	sh /work/files /work/archive.tar /work/out 2>&1
+	echo "=== W-FILES ended with $? ==="
+	clock
 
-echo "=== W-PROGRAM ==="
-tcc -o /work/program /work/program.c 2>&1 && /work/program one two 2>&1
-echo "=== W-PROGRAM ended with $? ==="
+	echo "=== W-PROGRAM ==="
+	tcc -o /work/program /work/program.c 2>&1 && /work/program one two 2>&1
+	echo "=== W-PROGRAM ended with $? ==="
+else
+	echo "=== W-DATABASE ==="
+	sh /work/database /work/rows.db 2>&1
+	echo "=== W-DATABASE ended with $? ==="
+fi
+clock
 
 sync
 [ "$(dmesg | grep -ci 'oops\|bug:\|warning:\|i/o error\|ext4-fs error')" = 0 ] && echo "the kernel reports no fault"

@@ -69,9 +69,10 @@
 ;; What the machine has to work out, and this host works out too, with its own tools (P7-COMPUTER.3; scripts/linux_work.py). `file` is a script or a C program beside the document, which the disk
 ;; has as well. Between `=== ID ===` and `=== ID ended with N ===` the console of the run `run` must have the lines that the host prints, and N is the host's exit status. `output_sha256` is the hash
 ;; of those lines, written down before any run. `leaves`: a file that the work leaves on the disk and the host reads there.
+;; `kind database`: the power fails during the run `run`, and the next one goes on. What each must print follows from the rows' rule by arithmetic, and `output_sha256` is that of a run without a cut.
 (construct (name work)
   (field (name id) (type string) (pattern "^W-[A-Z0-9]+(-[A-Z0-9]+)*\\Z"))
-  (field (name kind) (type symbol) (values script) (values program))
+  (field (name kind) (type symbol) (values script) (values program) (values database))
   (field (name file) (type string) (min-length 1))
   (field (name run) (type integer))
   (field (name leaves) (type string) (optional yes) (pattern "^(/[A-Za-z0-9._-]+)+\\Z"))
@@ -86,6 +87,7 @@
 
 ;; `line`: text the console must show, each at least once and in this order. `never`: text it must not show. `shared_least`: how often, at least, the timer must take the processor
 ;; from a program so that another goes on. The board's command counts that on the processor itself. `disk_access read-only`: this time the machine has a disk that nothing can write.
+;; `power cut`: the power fails at `step_bound`, whatever the machine is doing, and the disk keeps what was flushed.
 (construct (name expect)
   (field (name line) (type string) (repeat yes) (min-length 1))
   (field (name never) (type string) (repeat yes) (min-length 1))
@@ -93,4 +95,5 @@
   (field (name restarts) (type integer) (optional yes))
   (field (name shared_least) (type integer) (optional yes))
   (field (name disk_access) (type symbol) (values read-only) (optional yes))
+  (field (name power) (type symbol) (values cut) (optional yes))
   (field (name step_bound) (type integer)))
