@@ -43,7 +43,7 @@ preserves the relevant CPU, device and event state.
   Status: `active` (`2026-12-25`)
   Goal: a block device with its own dossier, requirement links and evidence.
   Acceptance: persistence verified across a full stop/start cycle, not just within a run.
-  Slices: a the interrupt controller; b the block device behind VIRTIO's memory-mapped transport; c the board that has both; d the suite's three workloads on the disk.
+  Slices: a the interrupt controller; b the block device behind VIRTIO's memory-mapped transport; c the board that has both; d the command that runs a file on it with a disk; e its firmware probes; f its book; g the suite's three workloads on the disk.
   Slice a (`2026-12-25`, `SEMULITH-P7-0002`; evidence target/p7/a): **`riscv-plic-lab-v0`**, RISC-V's platform-level interrupt controller, dossier, book and model
   (`crates/semulith-board/src/plic.rs`). The specification 1.0.0 has 18 pages and was read whole: 30 rules, of which it leaves 13 open for a board. 22 expected steps were derived before the model
   existed. Rules that a simple model gets wrong: a claim does not look at the threshold; a completion for a source that is not enabled is ignored; a request, once made, is not taken back when its
@@ -58,6 +58,13 @@ preserves the relevant CPU, device and event state.
   the queue's rules gets a device that stops and asks for a reset, and nothing is guessed.
   Found on the way, and repaired before it could do harm (`P4-SYSTEM.26` c): the processor's contract said that nothing but the hart writes memory. A disk does, and a store-conditional
   must then fail if the disk wrote to the reserved bytes (RVI-A §12.1.2). The hart now hears of each write; slice c's board has to report what the disk writes.
+  Slice c (`2026-12-25`, `SEMULITH-P7-0004`; evidence target/p7/c): **`computer-lab-v0`**, the third board: `virtboard-lab-v0` with the interrupt controller and the disk. Definition with 20 decisions,
+  composition verdict (ten assumptions claimed, 57 open points answered), and `crates/semulith-board/src/computer.rs`, which holds a second board and adds to it, so the two cannot drift apart.
+  The disk works between two steps of the hart, one request each 1,000 ticks, and every byte it writes is reported to the hart. Its addresses and interrupt numbers are those of QEMU's machine.
+  Choices worth naming: one place for a disk, not QEMU's eight, since a place without a device is a device too, and has no dossier; the disk works at fixed ticks and never at once, so that a
+  driver meets a request that is still open; the power goes when a run ends without a request for a reset, and takes with it what was not flushed.
+  The generators learned a board with an interrupt controller: which device it is, its shape, and which source each device drives. A source without a controller, a controller nobody listens
+  to and two devices on one source are refused by name.
 
 - ID: `P7-COMPUTER.3` — **file workloads**
   Status: `pending`
@@ -88,7 +95,7 @@ preserves the relevant CPU, device and event state.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P7-COMPUTER.2` | `active` | slice c: the board with the interrupt controller and the disk, both of which have a model |
+| 1 | `P7-COMPUTER.2` | `active` | slice d: `semulith board run --board computer-lab-v0 --disk FILE`; the board runs programs from Rust |
 
 ## Decisions
 
@@ -111,6 +118,16 @@ preserves the relevant CPU, device and event state.
 - `P6-LINUX` gate `LINUX`: it blocks the claim, not the work.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P7-COMPUTER.2` slice c (`2026-12-25`, `SEMULITH-P7-0004`):
+
+- [x] **ROOT CAUSE (the issue)** — `grep -rl 'virtio-blk-lab-v0' profiles/*/board.sexp` found no file: a disk and an interrupt controller had models, and no machine that a program could use had them.
+- [x] **FIX** — `profiles/computer-lab-v0/` (definition, dossier, verdict); `computer.rs` with its tests; `Line::interrupt`; `gen_board.py`, `gen_platform.py` and three schemas.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 186 passed; 0 failed`. A program reads the disk and is woken through the controller; another is called for each character;
+  a write of the disk ends a reservation; a reset keeps the disk, and a loss of power what was flushed; 203 of the laboratory's programs run unchanged. 37 of 37 planted defects caught (`mutations.log`).
+- [x] **NO REGRESSION** — the two boards' own tests are among them, and their generated files changed in the generator's digest alone; `BOARD-GEN --self-test: 35 pass / 0 fail`,
+  `PLATFORM-GEN --self-test: 29 pass / 0 fail` (nine new arms).
+- [x] **LOCKSTEP** — DOSSIER.md, COMPOSITION-VERDICT.md, the two devices' dossiers and books, the P7 chapter, the claim scope, the subsystem map, fact owners, live documents.
 
 `P7-COMPUTER.2` slice b (`2026-12-25`, `SEMULITH-P7-0003`):
 
@@ -147,6 +164,7 @@ preserves the relevant CPU, device and event state.
 | `2026-12-25` | `P7-COMPUTER.1` | the suite's check and its controls | eleven workloads, each with an owner and a result found without the model |
 | `2026-12-25` | `P7-COMPUTER.2` a | the interrupt controller's tests, checks and planted faults | 154 tests pass; 40 of 40 faults caught |
 | `2026-12-25` | `P7-COMPUTER.2` b | the disk's tests, checks and planted faults | 170 tests pass; 93 of 93 faults caught |
+| `2026-12-25` | `P7-COMPUTER.2` c | the third board's tests and planted faults | 186 tests pass; 37 of 37 faults caught |
 
 ## Commit Log
 
@@ -155,6 +173,7 @@ preserves the relevant CPU, device and event state.
 | `P7-COMPUTER.1` | `SEMULITH-P7-0001` | the workloads, declared |
 | `P7-COMPUTER.2` a | `SEMULITH-P7-0002` | the interrupt controller |
 | `P7-COMPUTER.2` b | `SEMULITH-P7-0003` | the disk |
+| `P7-COMPUTER.2` c | `SEMULITH-P7-0004` | the board with both |
 
 ## Changelog
 
@@ -162,3 +181,4 @@ preserves the relevant CPU, device and event state.
 - `2026-12-25`: opened by `.1`, the workload suite (`SEMULITH-P7-0001`).
 - `2026-12-25`: `.2` slice a done (`SEMULITH-P7-0002`): the interrupt controller has a dossier and a model.
 - `2026-12-25`: `.2` slice b done (`SEMULITH-P7-0003`): the disk has a dossier and a model; slice c, the board, is next.
+- `2026-12-25`: `.2` slice c done (`SEMULITH-P7-0004`): the third board has the interrupt controller and the disk, and runs programs from Rust; slice d, the command, is next.

@@ -7,7 +7,7 @@
 //! block drives the lines ([`Plic::drive`]) and shows each hart its notification ([`Plic::notifies`]).
 //!
 //! The specification leaves thirteen points open. A board that composes the block answers each in its
-//! `board.sexp`; until one does, the model does this:
+//! `board.sexp`. The model alone does this:
 //!
 //! - `SOURCES`, `CONTEXTS`: as many as [`Shape`] says. Which device and which hart each one is, is the
 //!   board's to say.

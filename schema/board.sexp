@@ -4,7 +4,7 @@
 ;; definition composes EXACT versions — a processor by unit id + version + dossier content
 ;; digest, each device by its datasheet's material id + revision + sha256 — never names
 ;; (OWN-05; the leaf's acceptance). The memory map, the reset behaviour, and the three
-;; platform absences/presences the CPU contract makes load-bearing (timers, the interrupt
+;; platform elements the CPU contract makes load-bearing (timers, the interrupt
 ;; controller, the serial console) are data here; `DOSSIER.md` narrates them and every
 ;; generated map is downstream (`.3`), gated against drift.
 ;;
@@ -59,26 +59,29 @@
 ;; `unit` names the device unit whose dossier `P5-BOARD.2` owns — declared here before that
 ;; dossier exists, with the owner named (the WAIVER-ROUTING shape: honesty with an owner).
 ;; `access-widths` are the datasheet-legal MMIO widths in bits; any other width is a
-;; contract violation, never silently serviced. `interrupt` is a declared state — today
-;; exactly `unconnected`, because the CPU contract admits no asynchronous event.
+;; contract violation, never silently serviced. `interrupt` says where the device's request goes: nowhere
+;; (`unconnected`, or `none` for a part without one), to the hart's own levels (`machine-levels`, `external-levels`),
+;; or to the interrupt controller as source `interrupt-source` (P7-COMPUTER.2).
 (construct (name device)
   (field (name id) (type string) (min-length 1))
   (field (name unit) (type string) (min-length 1))
   (field (name kind) (type symbol) (values sifive-uart) (values lan9118)
-         (values tl16c550c) (values sifive-clint) (values sifive-test))
+         (values tl16c550c) (values sifive-clint) (values sifive-test) (values riscv-plic) (values virtio-blk))
   (field (name material) (type string) (min-length 1))
   (field (name revision) (type string) (min-length 1))
   (field (name sha256) (type string) (pattern "^[0-9a-f]{64}\\Z"))
   (field (name access-widths) (type integer) (repeat yes) (min 1) (unique yes))
-  (field (name interrupt) (type symbol) (values unconnected) (values machine-levels) (values none))
+  (field (name interrupt) (type symbol) (values unconnected) (values machine-levels) (values external-levels)
+         (values controller-source) (values none))
+  (field (name interrupt-source) (type integer) (optional yes))
   (field (name backend) (type form) (head backend)))
 
 ;; Where the device's effects go. The evidence leg is recorded and deterministic; a live
 ;; host socket is laboratory play at the Environment boundary and may never enter an
 ;; evidence claim — declared so it is a choice on record, not an accident of wiring.
 (construct (name backend)
-  (field (name rx) (type symbol) (values recorded-input) (values recorded-trace-replay) (values none))
-  (field (name tx) (type symbol) (values host-console) (values recording-sink) (values run-outcome) (values none))
+  (field (name rx) (type symbol) (values recorded-input) (values recorded-trace-replay) (values disk-image) (values none))
+  (field (name tx) (type symbol) (values host-console) (values recording-sink) (values run-outcome) (values disk-image) (values none))
   (field (name live-host-socket) (type symbol) (values laboratory-only) (optional yes)))
 
 ;; The one memory map — the map `.3` generates every downstream map from. Addresses are
@@ -99,13 +102,10 @@
 (construct (name reset)
   (field (name kinds) (type symbol) (values cold) (repeat yes) (min 1))
   (field (name entry) (type string) (min-length 1))
-  (field (name retained-state) (type symbol) (values none))
+  (field (name retained-state) (type symbol) (values none) (values disk))
   (field (name satisfies) (type string) (pattern "^OB-[A-Z0-9-]+\\Z") (repeat yes) (min 1)))
 
-;; The declared absences. `present` admits exactly `false` today: the day a board carries
-;; a timer or an interrupt controller, its CPU contract has counter/interrupt assumptions
-;; to satisfy instead, and the schema grows a `true` vocabulary with that board — never
-;; ahead of it (the units-registry doctrine applied to platform elements).
+;; The timers and the interrupt controller, each present or declared absent, with the reason either way.
 ;; A board with a timer block names it, the rate of its clock, and how many ticks one step of the hart is (P5-BOARD.15).
 ;; scripts/gen_board.py refuses the three without `present true`, and `present true` without the three.
 (construct (name timers)
@@ -116,8 +116,15 @@
   (field (name reason) (type string) (min-length 1))
   (field (name satisfies) (type string) (pattern "^OB-[A-Z0-9-]+\\Z") (repeat yes) (min 1)))
 
+;; A board with an interrupt controller names it, how many sources it has, how many bits a priority has, and its
+;; contexts in their order: which hart in which mode each one is (P7-COMPUTER.2). A device whose request is one of the
+;; sources says which, on itself. scripts/gen_board.py refuses the four without `present true`, and the reverse.
 (construct (name interrupt-controller)
-  (field (name present) (type symbol) (values false))
+  (field (name present) (type symbol) (values true) (values false))
+  (field (name device) (type string) (min-length 1) (optional yes))
+  (field (name sources) (type integer) (optional yes))
+  (field (name priority-bits) (type integer) (optional yes))
+  (field (name context) (type string) (min-length 1) (repeat yes) (optional yes))
   (field (name reason) (type string) (min-length 1))
   (field (name satisfies) (type string) (pattern "^OB-[A-Z0-9-]+\\Z") (repeat yes) (min 1)))
 

@@ -151,6 +151,7 @@ def read_board(board_dir: Path) -> dict:
             "access_widths": [int(w) for f in S.children(d, "access-widths")
                               for w in f[1:]],
             "interrupt": str(S.field(d, "interrupt")),
+            "source": next((int(f[1]) for f in S.children(d, "interrupt-source")), None),
             "backend_rx": str(S.field(backend, "rx")),
             "backend_tx": str(S.field(backend, "tx")),
         })
@@ -181,6 +182,8 @@ def read_board(board_dir: Path) -> dict:
         "console": str(S.field(S.children(doc, "serial-console")[0], "device")),
         # P5-BOARD.15: the machine's clock, where a timer block has it
         "timers": read_timers(S.children(doc, "timers")[0]),
+        # P7-COMPUTER.2: the block through which devices interrupt, where there is one
+        "controller": read_controller(S.children(doc, "interrupt-controller")[0]),
         "absences": [
             {"element": name,
              "satisfies": _strings(S.children(doc, name)[0], "satisfies")}
@@ -210,14 +213,28 @@ def read_board(board_dir: Path) -> dict:
     }
 
 
-def read_timers(form) -> dict | None:
-    """The timer block a board names and the clock it holds, or None where the board declares no timer."""
-    given = {n: S.children(form, n) for n in ("device", "frequency-hz", "ticks-per-step")}
+def _whole(form, names: tuple[str, ...], what: str) -> tuple[bool, dict]:
+    """Whether the element is present, and its fields: all of them, or none where it is absent."""
+    given = {n: S.children(form, n) for n in names}
     present = str(S.field(form, "present")) == "true"
     wrong = [n for n, found in given.items() if bool(found) != present]
     if wrong:
-        raise GenError(f"timers present {str(present).lower()}, and {', '.join(wrong)} is "
-                       f"{'missing' if present else 'declared'}: a clock is declared whole or not at all")
+        raise GenError(f"{form[0]} present {str(present).lower()}, and {', '.join(wrong)} is "
+                       f"{'missing' if present else 'declared'}: {what} is declared whole or not at all")
+    return present, given
+
+
+def read_controller(form) -> dict | None:
+    """The interrupt controller a board names and its shape, or None where the board declares none."""
+    present, given = _whole(form, ("device", "sources", "priority-bits", "context"), "a controller")
+    return {"device": str(given["device"][0][1]), "sources": int(given["sources"][0][1]),
+            "priority_bits": int(given["priority-bits"][0][1]),
+            "contexts": _strings(form, "context")} if present else None
+
+
+def read_timers(form) -> dict | None:
+    """The timer block a board names and the clock it holds, or None where the board declares no timer."""
+    present, given = _whole(form, ("device", "frequency-hz", "ticks-per-step"), "a clock")
     return {"device": str(given["device"][0][1]), "frequency_hz": int(given["frequency-hz"][0][1]),
             "ticks_per_step": int(given["ticks-per-step"][0][1])} if present else None
 
@@ -271,9 +288,48 @@ def check_consistency(board: dict) -> None:
                        f"are {levels or 'none'}: they are the same one")
     if clock and min(board["timers"]["frequency_hz"], board["timers"]["ticks_per_step"]) < 1:
         raise GenError("timers: a clock has a rate and ticks at every step")
+    check_interrupts(board)
     if board["console"] not in served:
         raise GenError(f"serial console names '{board['console']}', which is not a "
                        f"wired device")
+
+
+def check_interrupts(board: dict) -> None:
+    """The controller is the one device that drives the external levels, and each source is at most one device's."""
+    control, devices = board["controller"], board["devices"]
+    drivers = [d["id"] for d in devices if d["interrupt"] == "external-levels"]
+    named = [control["device"]] if control else []
+    if drivers != named:
+        raise GenError(f"interrupt-controller names {named or 'no device'}, and the devices that drive the hart's "
+                       f"external levels are {drivers or 'none'}: they are the same one")
+    if control and (control["sources"] < 1 or control["priority_bits"] < 0):
+        raise GenError("interrupt-controller: a controller has a source")
+    taken: dict[int, str] = {}
+    for d in devices:
+        if (d["interrupt"] == "controller-source") != (d["source"] is not None):
+            raise GenError(f"device '{d['id']}' declares its interrupt {d['interrupt']} and "
+                           f"{'no' if d['source'] is None else 'an'} interrupt-source: the two go together")
+        if d["source"] is None:
+            continue
+        if not control or not 1 <= d["source"] <= control["sources"]:
+            raise GenError(f"device '{d['id']}' is source {d['source']}, and the interrupt controller has "
+                           f"{control['sources'] if control else 'none, for there is none'}")
+        if d["source"] in taken:
+            raise GenError(f"devices '{taken[d['source']]}' and '{d['id']}' are both source {d['source']}")
+        taken[d["source"]] = d["id"]
+
+
+def _interrupt(device: dict) -> str:
+    """A device's `interrupt` field, with the source that it is."""
+    source = "" if device["source"] is None else f' (interrupt-source {device["source"]})'
+    return f'(interrupt {device["interrupt"]}){source}'
+
+
+def _controller(control: dict) -> str:
+    """What a controller is made of, as fields."""
+    contexts = " ".join(f'(context "{c}")' for c in control["contexts"])
+    return (f'(device "{control["device"]}") (sources {control["sources"]}) '
+            f'(priority-bits {control["priority_bits"]}) {contexts}')
 
 
 def part_dirs(board: dict) -> list[Path]:
@@ -334,7 +390,7 @@ def render_hardware(board: dict) -> str:
         widths = " ".join(f"(access-widths {w})" for w in d["access_widths"])
         out.append(f'  (wiring (device "{d["id"]}") (unit "{d["unit"]}") (kind {d["kind"]})'
                    f' (region "{region_of[d["id"]]}") {widths}'
-                   f' (interrupt {d["interrupt"]}) (backend-rx {d["backend_rx"]})'
+                   f' {_interrupt(d)} (backend-rx {d["backend_rx"]})'
                    f' (backend-tx {d["backend_tx"]}))')
     out.append(f'  (serial-console (device "{board["console"]}"))')
     out.append("  (reset" + "".join(f" (kinds {k})" for k in board["reset_kinds"]) + ")")
@@ -342,6 +398,8 @@ def render_hardware(board: dict) -> str:
         t = board["timers"]
         out.append(f'  (timers (device "{t["device"]}") (frequency-hz {t["frequency_hz"]}) '
                    f'(ticks-per-step {t["ticks_per_step"]}))')
+    if board["controller"]:
+        out.append(f'  (interrupt-controller {_controller(board["controller"])})')
     for a in board["absences"]:
         sat = " ".join(f'(satisfies "{s}")' for s in a["satisfies"])
         out.append(f'  (absence (element {a["element"]}) {sat})')
@@ -390,18 +448,23 @@ def render_map(board: dict) -> str:
     for d in board["devices"]:
         widths = "/".join(str(w) for w in d["access_widths"])
         out.append(f"| `{d['id']}` | `{d['unit']}` | {d['kind']} | `{region_of[d['id']]}` "
-                   f"| {widths}-bit | {d['interrupt']} | {d['backend_rx']} | {d['backend_tx']} |")
+                   f"| {widths}-bit | {d['interrupt']}{'' if d['source'] is None else ' ' + str(d['source'])} "
+                   f"| {d['backend_rx']} | {d['backend_tx']} |")
     t = board["timers"]
     clock = (f" Clock: `{t['device']}`, {t['frequency_hz']:,} Hz, {t['ticks_per_step']} tick at each step of the hart."
              if t else "")
     out += ["", f"Serial console: `{board['console']}`. Reset: "
-            + ", ".join(board["reset_kinds"]) + f" only.{clock}\n",
-            "## Declared absences\n",
-            "| Element | Present | Satisfies |", "| --- | --- | --- |"]
+            + ", ".join(board["reset_kinds"]) + f" only.{clock}\n"]
+    if control := board["controller"]:
+        out += [f"Interrupt controller: `{control['device']}`, {control['sources']} sources, {control['priority_bits']} bits of "
+                "priority. Its contexts: "
+                + "; ".join(f"{n}, {c}" for n, c in enumerate(control["contexts"])) + ".\n"]
+    if board["absences"]:
+        out += ["## Declared absences\n", "| Element | Present | Satisfies |", "| --- | --- | --- |"]
     for a in board["absences"]:
         out.append(f"| {a['element'].replace('-', ' ')} | no | "
                    + ", ".join(f"`{s}`" for s in a["satisfies"]) + " |")
-    return "\n".join(out) + "\n"
+    return "\n".join(out).rstrip("\n") + "\n"
 
 
 def render_rust_map(board: dict) -> str:
@@ -414,6 +477,14 @@ def render_rust_map(board: dict) -> str:
         out += ["", f"/// `{r['name']}`: {what}, `{fmt_hex(r['base'])}` up to `{fmt_hex(r['base'] + r['size'])}`.",
                 f"pub const {r['name'].upper()}: Region = Region {{", f"    base: {fmt_hex(r['base'])},",
                 f"    size: {fmt_hex(r['size'])},", "};"]
+    if control := board["controller"]:
+        out += ["", f"/// `{control['device']}`: its sources, its contexts and the bits of its priorities.",
+                f"pub const {control['device'].upper()}_SHAPE: Shape = Shape {{", f"    sources: {control['sources']},",
+                f"    contexts: {len(control['contexts'])},", f"    priority_bits: {control['priority_bits']},", "};"]
+        for d in board["devices"]:
+            if d["source"] is not None:
+                out += ["", f"/// `{d['id']}` is this source of `{control['device']}`.",
+                        f"pub const {d['id'].upper()}_SOURCE: usize = {d['source']};"]
     return "\n".join(out) + "\n"
 
 

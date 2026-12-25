@@ -8,7 +8,7 @@
 //! frozen tree, never the real board or its units, so a damaged real one fails by its own name (ruling 5): `BOARD-VERDICT`'s
 //! frozen definition and three tiny part units, which the generator prefers to the repository's: the eight artifacts emitted,
 //! two derivations byte-identical, a faithful generation in sync, three hand-edited artifacts and a moved definition
-//! named as DRIFT, an overlapping region, an undeclared device, a clock declared in part and a composed catalogue its schema refuses (`GEN-UNTRACK.6`)
+//! named as DRIFT, an overlapping region, an undeclared device, a clock declared in part, an interrupt source that is not there and a composed catalogue its schema refuses (`GEN-UNTRACK.6`)
 //! refused at generation, "no board" told apart from a board whose definition was deleted, and the own controls of the
 //! tools a board composes through (`merge_records.py`, `discharge_assumptions.py`, `compose_units.py`), of its probes' generator
 //! and of `linux_system.py`, which holds a software system's device tree to the board it names, `linux_entry.py`, which judges how
@@ -145,35 +145,39 @@ impl Tally {
     }
 }
 
+/// What the generator says of the frozen board with `changes` made one after another, and the
+/// hardware description that it writes.
+fn changed_board(repo: &Path, t: &Path, case: &str, changes: &[(&str, &str)]) -> (i32, String) {
+    let (dir, out) = (t.join(case), t.join(format!("{case}-out")));
+    let _ = fs::create_dir_all(&dir);
+    let mut text = fs::read_to_string(repo.join(FROZEN_BOARD)).unwrap_or_default();
+    for (from, to) in changes {
+        // an edit whose text is gone would leave the control judging another board
+        if !text.contains(from) {
+            return (-1, format!("the text to change is gone: {from}"));
+        }
+        text = text.replacen(from, to, 1);
+    }
+    let _ = fs::write(dir.join("board.sexp"), text);
+    let (dir, shown) = (dir.display().to_string(), out.display().to_string());
+    let (rc, said) = generator(repo, &["--board-dir", &dir, "--out-dir", &shown]);
+    let hardware = fs::read_to_string(out.join("hardware.sexp")).unwrap_or_default();
+    (rc, format!("{said}{hardware}"))
+}
+
 /// The controls of a board's clock (`P5-BOARD.15`): the frozen board with a timer block emits it, and a clock declared in
 /// part, driven by another device than the one named, or standing still is refused by name.
 fn clock_controls(repo: &Path, t: &Path, tally: &mut Tally) {
-    let clocked = |case: &str, extra: &[(&str, &str)]| -> (i32, String) {
-        let (dir, out) = (
-            t.join(format!("clock-{case}")),
-            t.join(format!("clock-{case}-out")),
-        );
-        let _ = fs::create_dir_all(&dir);
-        let mut text = fs::read_to_string(repo.join(FROZEN_BOARD)).unwrap_or_default();
-        let clock = [
+    let clocked = |case: &str, extra: &[(&str, &str)]| {
+        let mut changes = vec![
             ("(interrupt unconnected)", "(interrupt machine-levels)"),
             (
                 "(timers\n    (present false)",
                 "(timers\n    (present true)\n    (device \"uart0\")\n    (frequency-hz 1000)\n    (ticks-per-step 1)",
             ),
         ];
-        for (from, to) in clock.iter().chain(extra) {
-            // an edit whose text is gone would leave the control judging another board
-            if !text.contains(from) {
-                return (-1, format!("the text to change is gone: {from}"));
-            }
-            text = text.replacen(from, to, 1);
-        }
-        let _ = fs::write(dir.join("board.sexp"), text);
-        let (dir, shown) = (dir.display().to_string(), out.display().to_string());
-        let (rc, said) = generator(repo, &["--board-dir", &dir, "--out-dir", &shown]);
-        let hardware = fs::read_to_string(out.join("hardware.sexp")).unwrap_or_default();
-        (rc, format!("{said}{hardware}"))
+        changes.extend_from_slice(extra);
+        changed_board(repo, t, &format!("clock-{case}"), &changes)
     };
     let (rc, out) = clocked("whole", &[]);
     tally.arm(
@@ -217,6 +221,115 @@ fn clock_controls(repo: &Path, t: &Path, tally: &mut Tally) {
         2,
         &out,
         "a clock has a rate and ticks at every step",
+    );
+}
+
+/// The controls of a board's interrupts (`P7-COMPUTER.2`): the frozen board with a controller and a source emits both, and a
+/// controller that nobody drives the levels for, or a source that is absent, taken or nowhere, is refused by name.
+fn interrupt_controls(repo: &Path, t: &Path, tally: &mut Tally) {
+    let wired = |case: &str, extra: &[(&str, &str)]| {
+        let mut changes = vec![
+            ("(interrupt unconnected)", "(interrupt external-levels)"),
+            ("(interrupt unconnected)", "(interrupt controller-source)\n    (interrupt-source 3)"),
+            (
+                "(interrupt-controller\n    (present false)",
+                "(interrupt-controller\n    (present true)\n    (device \"uart0\")\n    (sources 4)\n    (priority-bits 2)\n    (context \"hart 0 in machine mode\")",
+            ),
+        ];
+        changes.extend_from_slice(extra);
+        changed_board(repo, t, &format!("wired-{case}"), &changes)
+    };
+    let (rc, out) = wired("whole", &[]);
+    let whole = [
+        "(interrupt-controller (device \"uart0\") (sources 4) (priority-bits 2) (context \"hart 0 in machine mode\"))",
+        "(interrupt controller-source) (interrupt-source 3)",
+    ];
+    let lost: Vec<&&str> = whole.iter().filter(|want| !out.contains(**want)).collect();
+    let rc = if lost.is_empty() { rc } else { 1 };
+    tally.arm(
+        "GREEN a board with an interrupt controller emits it and its sources",
+        rc,
+        0,
+        &format!("{lost:?} {out}"),
+        "[] ",
+    );
+    for (case, name, change, want) in [
+        (
+            "part",
+            "RED a controller declared in part is refused, naming what is missing",
+            ("    (sources 4)\n", ""),
+            "interrupt-controller present true, and sources is missing",
+        ),
+        (
+            "levels",
+            "RED a controller that drives no level is refused, named",
+            ("(interrupt external-levels)", "(interrupt none)"),
+            "interrupt-controller names ['uart0'], and the devices that drive the hart's external levels are none",
+        ),
+        (
+            "empty",
+            "RED a controller without a source is refused, named",
+            ("(sources 4)", "(sources 0)"),
+            "a controller has a source",
+        ),
+        (
+            "beyond",
+            "RED a source that the controller does not have is refused, named",
+            ("(interrupt-source 3)", "(interrupt-source 5)"),
+            "is source 5, and the interrupt controller has 4",
+        ),
+        (
+            "nowhere",
+            "RED a source without its number is refused, named",
+            ("\n    (interrupt-source 3)", ""),
+            "declares its interrupt controller-source and no interrupt-source: the two go together",
+        ),
+        (
+            "denied",
+            "RED a number on a device that is no source is refused, named",
+            ("(interrupt controller-source)", "(interrupt none)"),
+            "declares its interrupt none and an interrupt-source: the two go together",
+        ),
+    ] {
+        let (rc, out) = wired(case, &[change]);
+        tally.arm(name, rc, 2, &out, want);
+    }
+    let twice = "(device\n    (id \"nic1\")";
+    let text = fs::read_to_string(repo.join(FROZEN_BOARD)).unwrap_or_default();
+    // the second device once more, under another name and at another place, as the same source
+    let copy = text
+        .split("\n\n")
+        .find(|part| part.contains("(interrupt unconnected)") && !part.contains("(id \"uart0\")"));
+    let copy = copy.unwrap_or_default().to_owned();
+    let id = copy
+        .split("(id \"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap_or_default()
+        .to_owned();
+    let source = copy.replacen(
+        "(interrupt unconnected)",
+        "(interrupt controller-source)\n    (interrupt-source 3)",
+        1,
+    );
+    let second = source.replacen(&format!("(device\n    (id \"{id}\")"), twice, 1);
+    let region = "(region\n      (name \"nic1\")\n      (base \"0x100\")\n      (size \"0x100\")\n      (kind mmio)\n      (executable false)\n      (device \"nic1\"))";
+    let (rc, out) = wired(
+        "taken",
+        &[
+            (source.as_str(), format!("{source}\n\n{second}").as_str()),
+            (
+                "(memory-map\n",
+                format!("(memory-map\n    {region}\n").as_str(),
+            ),
+        ],
+    );
+    tally.arm(
+        "RED two devices that are one source are refused, both named",
+        rc,
+        2,
+        &out,
+        &format!("devices '{id}' and 'nic1' are both source 3"),
     );
 }
 
@@ -404,6 +517,7 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         "undeclared device",
     );
     clock_controls(repo, &t, &mut tally);
+    interrupt_controls(repo, &t, &mut tally);
     // RED: a part whose requirement loads but composes into a catalogue its schema refuses is refused at generation, by
     // the composed file's name. An untracked board directory is in no index-scoped gate's corpus, so the composer judges
     // what it writes (`GEN-UNTRACK.6`). The parts sit beside their own copy of the definition, which prefers them.

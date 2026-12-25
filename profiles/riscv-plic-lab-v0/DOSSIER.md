@@ -4,8 +4,9 @@ RISC-V's **platform-level interrupt controller** (PLIC), which brings the interr
 `P7-COMPUTER.2` (`2026-12-24`, [`docs/tasks/P7-COMPUTER.md`](../../docs/tasks/P7-COMPUTER.md)): a disk that has to be asked whether it
 is done is of little use.
 
-> **Claim scope.** EXPERIMENTAL. This dossier is the block's contract, and its model is `crates/semulith-board/src/plic.rs`. No board
-> composes it yet. The expected reads were derived from the specification before the model existed.
+> **Claim scope.** EXPERIMENTAL. This dossier is the block's contract, and its model is `crates/semulith-board/src/plic.rs`.
+> [`computer-lab-v0`](../computer-lab-v0/DOSSIER.md) composes it. The expected reads were derived from the specification before the model
+> existed.
 
 ## The source
 
@@ -34,7 +35,7 @@ promise to a board (contract `riscv-plic-v0`, version 0).
 ## What the source leaves open
 
 Thirteen records carry the mark `composition_disposition "required"`: the board that composes the block has to answer each with exactly one
-decision. Until a board does, the model makes the choice on the right.
+decision. `computer-lab-v0` has. The model alone makes the choice on the right.
 
 | Record | What is open | What the model does |
 | --- | --- | --- |

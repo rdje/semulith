@@ -479,6 +479,33 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
         &out,
         "completion 'idle-or-step-budget' is not what processor 'rv64gc-lab-v0' offers",
     );
+    // A board whose devices interrupt through a controller (`P7-COMPUTER.2`).
+    let wired = [
+        ("(interrupt unconnected)", "(interrupt controller-source)\n    (interrupt-source 3)"),
+        ("(kind lan9118)", "(kind sifive-test)"),
+        ("(completion idle-or-step-budget)", "(completion test-device-or-idle-or-step-budget)"),
+        ("  (memory-map\n", "  (device\n    (id \"plic0\")\n    (unit \"riscv-plic-lab-v0\")\n    (kind riscv-plic)\n    (material \"RVI-PLIC\")\n    (revision \"1\")\n    (sha256 \"0000000000000000000000000000000000000000000000000000000000000000\")\n    (access-widths 32)\n    (interrupt external-levels)\n    (backend\n      (rx none)\n      (tx none)))\n\n  (memory-map\n    (region\n      (name \"plic0\")\n      (base \"0x100\")\n      (size \"0x100\")\n      (kind mmio)\n      (executable false)\n      (device \"plic0\"))\n"),
+        ("(interrupt-controller\n    (present false)", "(interrupt-controller\n    (present true)\n    (device \"plic0\")\n    (sources 4)\n    (priority-bits 2)\n    (context \"hart 0 in machine mode\")"),
+    ];
+    let (rc, out) = on("wired", &board, Some(&unit), &wired);
+    let whole = [
+        "(asynchronous-interrupts hart-and-devices) (interrupt-controller riscv-plic) (device \"plic0\") (sources 4) (priority-bits 2) (context \"hart 0 in machine mode\")",
+        "(interrupt controller-source) (interrupt-source 3)",
+        "through plic0; no other device does",
+    ];
+    let lost: Vec<&&str> = whole.iter().filter(|want| !out.contains(**want)).collect();
+    let (rc, out) = if lost.is_empty() {
+        (rc, out)
+    } else {
+        (1, format!("not in the manifest: {lost:?}\n{out}"))
+    };
+    tally.arm(
+        "GREEN a controller and what interrupts through it are in the manifest",
+        rc,
+        0,
+        &out,
+        "platform.sexp generated",
+    );
     let (rc, out) = on(
         "first",
         &t.join("netboard-lab-v0"),

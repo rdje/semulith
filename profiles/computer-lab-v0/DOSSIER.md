@@ -1,0 +1,89 @@
+# DOSSIER — `computer-lab-v0` (EXPERIMENTAL)
+
+The third board, and the first that keeps something: one **`rv64gc-lab-v0`** hart, 128 MiB of RAM and five devices. It is the
+[second board](../virtboard-lab-v0/DOSSIER.md) with an interrupt controller and a disk. Its serial port and its disk can interrupt the
+processor, and the disk reads and writes memory by itself. Opened by `P7-COMPUTER.2` (`2026-12-24`,
+[`docs/tasks/P7-COMPUTER.md`](../../docs/tasks/P7-COMPUTER.md)), for the workloads in
+[`systems/headless-suite-v0.sexp`](../../systems/headless-suite-v0.sexp). Its addresses and the numbers of its interrupts are those of QEMU's
+RISC-V `virt` machine, so a driver written for that machine finds the parts it knows.
+
+> **Claim scope.** EXPERIMENTAL. The board is defined, judged against the processor's contract, and runs programs from Rust
+> (`crates/semulith-board/src/computer.rs`). No command runs a file on it yet, it has no firmware probes, and no run of an operating system on it is recorded.
+> No decision releases it.
+
+## The canonical definition
+
+[`board.sexp`](board.sexp) is the source, checked against [`schema/board.sexp`](../../schema/board.sexp). It pins each part by version and digest.
+
+| Part | Unit | Its source |
+| --- | --- | --- |
+| processor | `rv64gc-lab-v0` version 3, contract `rv64gc-lab-env-v7` | its own dossier |
+| `uart0`, the serial port | `tl16c550c-lab-v0` | TI's data sheet `SLLS177I` |
+| `clint0`, the timer and the software interrupt | `sifive-clint-lab-v0` | FU540-C000 manual v1p5, chapter 9 |
+| `test0`, by which a program ends its run | `sifive-test-lab-v0` | QEMU's `sifive_test.c` |
+| `plic0`, the interrupt controller | `riscv-plic-lab-v0` | RISC-V's PLIC specification 1.0.0 |
+| `disk0`, the disk | `virtio-blk-lab-v0` | VIRTIO 1.2 |
+
+`make sources` generates from it the address map ([`map.md`](../../generated/profiles/computer-lab-v0/map.md)), the hardware description
+([`hardware.sexp`](../../generated/profiles/computer-lab-v0/hardware.sexp)), the four composed catalogues and the export for a compatibility checker
+([`platform.sexp`](../../generated/profiles/computer-lab-v0/platform.sexp)). None of them is tracked.
+
+## What it shares with the second board
+
+The processor, RAM, the serial port with its line, the clock, the timer block, the test device, and all their addresses (`D-COMP-LIKE-VIRTBOARD`).
+The model holds a second board and adds to it, so the two cannot drift apart. The [second board's dossier](../virtboard-lab-v0/DOSSIER.md) says how
+time passes, how a run ends, and what a program should know about the serial port. The rest of this page is what is new.
+
+## How a device interrupts
+
+A device raises its line. The controller's registers say how urgent each source is and which of its two contexts may take it. Context 0 is the
+hart in machine mode, context 1 the hart in supervisor mode, as Linux uses it.
+
+| Source | Device |
+| --- | --- |
+| 1 | the disk |
+| 10 | the serial port |
+| 2 to 9 and 11 to 95 | nothing |
+
+The hart sees a line's change before its next step (`D-COMP-PLIC-SILENCES`). A program takes the interrupt in four steps: it reads the claim register, which names the
+source; serves the device, so that its line falls; and writes the number back. A program that forgets to write it back gets no further
+interrupt from that source.
+
+## How the disk works
+
+A program describes its requests in memory and tells the disk with one store. From then on the disk looks at the list each 1,000 ticks, 100
+microseconds of the machine's time, and carries out one request each time until it finds none (`D-COMP-DISK-TIME`). So a program sees a disk that is busy for a
+while, and every run is still the same, tick for tick. The number says nothing about a real disk's speed.
+
+The disk writes RAM between two steps of the hart, and the board tells the hart which bytes it wrote (`D-COMP-DISK-MEMORY`). That matters to a program
+that takes a lock with `lr` and `sc`: if the disk wrote to the reserved bytes in between, `sc` fails, as the architecture demands. RAM is
+all that the disk reaches. A request that points anywhere else stops the disk until a driver resets it.
+
+## What outlasts what
+
+| | RAM and the devices' registers | what a flush made stable | what was written since |
+| --- | --- | --- | --- |
+| a reset that the program asked for | gone | stays | stays |
+| the power goes | gone | stays | gone |
+
+The power goes when a run ends without a request for a reset, for instance as a program says that it has finished. A program that forgets to flush
+loses data here, as it may on hardware (`D-COMP-DISK-POWER`).
+
+## Where it differs from QEMU's machine
+
+The [second board's table](../virtboard-lab-v0/DOSSIER.md) holds here too, but for the interrupt controller and the first of the disks. And:
+
+| Point | Here | QEMU `virt`, commit `9c88811b` |
+| --- | --- | --- |
+| places for virtio devices | one, at `0x1000_1000` | eight, from `0x1000_1000` to `0x1000_8fff` |
+| when the disk works | at fixed ticks | when the host does |
+
+## Dossier status
+
+| Document | Status |
+| --- | --- |
+| `board.sexp` | the definition: ten assumptions of the processor claimed, 57 open points of the devices answered |
+| [`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md) | ACCEPTED, decided again at every commit by BOARD-VERDICT |
+| the board in Rust | `crates/semulith-board/src/computer.rs`, with 203 of the laboratory's 210 programs run on it, five of them with the timer set first |
+| a command that runs a file on it | to come, `P7-COMPUTER.2` d |
+| firmware probes, its book, a gate's report, a release decision | to come |

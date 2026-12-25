@@ -3,8 +3,9 @@
 A **disk**: the block device of VIRTIO 1.2 behind registers in memory. Opened by `P7-COMPUTER.2` (`2026-12-24`,
 [`docs/tasks/P7-COMPUTER.md`](../../docs/tasks/P7-COMPUTER.md)): a computer that forgets everything when it is switched off is of little use.
 
-> **Claim scope.** EXPERIMENTAL. This dossier is the device's contract, and its model is `crates/semulith-board/src/virtio_blk.rs`. No board
-> composes it yet. The expected values were derived from the specification before the model existed.
+> **Claim scope.** EXPERIMENTAL. This dossier is the device's contract, and its model is `crates/semulith-board/src/virtio_blk.rs`.
+> [`computer-lab-v0`](../computer-lab-v0/DOSSIER.md) composes it. The expected values were derived from the specification before the model
+> existed.
 
 ## The source
 
@@ -35,7 +36,7 @@ to a board (contract `virtio-blk-v0`, version 0).
 ## What the source leaves open
 
 Twenty-one records carry the mark `composition_disposition "required"`: the board that composes the device has to answer each with exactly one
-decision. Until a board does, the model makes the choice on the right.
+decision. `computer-lab-v0` has. The model alone makes the choice on the right.
 
 | Record | What is open | What the model does |
 | --- | --- | --- |

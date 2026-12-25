@@ -12,4 +12,5 @@ A device runs no instructions, so its evidence is what it leaves in its register
 
 `cargo test -p semulith-board` runs them all.
 
-**What it does not show:** a program that uses the disk. No board composes it yet, so no driver has met it.
+**What it does not show:** an operating system's driver. Small programs use the disk on `computer-lab-v0`, and no
+operating system has run there yet.

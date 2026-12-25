@@ -36,9 +36,9 @@ Registered units:
 - **`sifive-test-lab-v0`** (kind: device) — `docs/models/sifive-test-lab-v0/`. The device
   by which a program ends its run, described from QEMU's source.
 - **`riscv-plic-lab-v0`** (kind: device) — `docs/models/riscv-plic-lab-v0/`. RISC-V's interrupt
-  controller, which brings the interrupts of the devices to the harts. No board composes it yet.
+  controller, which brings the interrupts of the devices to the harts. `computer-lab-v0` composes it.
 - **`virtio-blk-lab-v0`** (kind: device) — `docs/models/virtio-blk-lab-v0/`. A disk: the block device of
-  VIRTIO 1.2, for which Linux has a driver. No board composes it yet.
+  VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 
 The device/board books adapt the arc: devices have no instruction encodings or
 pinned CPU reference models. Their materials fragments state those limits.

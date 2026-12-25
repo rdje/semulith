@@ -37,7 +37,7 @@
   (field (name processor) (type form) (head processor))
   (field (name memory) (type form) (head memory))
   (field (name device) (type form) (head device) (repeat yes) (min 1))
-  (field (name absence) (type form) (head absence) (repeat yes) (min 1))
+  (field (name absence) (type form) (head absence) (repeat yes) (optional yes))
   (field (name disposition) (type form) (head disposition) (repeat yes) (optional yes))
   (field (name boot) (type form) (head boot))
   (field (name time) (type form) (head time))
@@ -93,15 +93,17 @@
   (field (name id) (type string) (min-length 1))
   (field (name unit) (type string) (min-length 1))
   (field (name kind) (type symbol) (values sifive-uart) (values lan9118)
-         (values tl16c550c) (values sifive-clint) (values sifive-test))
+         (values tl16c550c) (values sifive-clint) (values sifive-test) (values riscv-plic) (values virtio-blk))
   (field (name material) (type string) (min-length 1))
   (field (name revision) (type string) (min-length 1))
   (field (name sha256) (type string) (pattern "^[0-9a-f]{64}\\Z"))
   (field (name region) (type string) (min-length 1))
   (field (name access-widths) (type integer) (repeat yes) (min 1) (unique yes))
-  (field (name interrupt) (type symbol) (values unconnected) (values machine-levels) (values none))
-  (field (name backend-rx) (type symbol) (values recorded-input) (values recorded-trace-replay) (values none))
-  (field (name backend-tx) (type symbol) (values host-console) (values recording-sink) (values run-outcome) (values none))
+  (field (name interrupt) (type symbol) (values unconnected) (values machine-levels) (values external-levels)
+         (values controller-source) (values none))
+  (field (name interrupt-source) (type integer) (optional yes))
+  (field (name backend-rx) (type symbol) (values recorded-input) (values recorded-trace-replay) (values disk-image) (values none))
+  (field (name backend-tx) (type symbol) (values host-console) (values recording-sink) (values run-outcome) (values disk-image) (values none))
   (field (name presence) (type symbol) (values offered)))
 
 ;; A declared absence is a fact with its evidence edge, not an omission.
@@ -149,12 +151,18 @@
 
 ;; Event delivery — §3's fourth bullet, second half. Synchronous exceptions and
 ;; requested traps are offered. `no`: nothing asynchronous is deliverable. `hart-internal`:
-;; the hart's own timer and software interrupts, and no interrupt from any device.
+;; the hart's own timer and software interrupts, and no interrupt from any device. `hart-and-devices`: the timer block's
+;; two levels and the requests of the devices, which reach the hart through the interrupt controller named beside it.
 (construct (name events)
   (field (name synchronous-exceptions) (type symbol) (values yes))
   (field (name requested-traps) (type symbol) (values yes))
-  (field (name asynchronous-interrupts) (type symbol) (values no) (values hart-internal) (values hart-and-timer-block))
-  (field (name interrupt-controller) (type symbol) (values none))
+  (field (name asynchronous-interrupts) (type symbol) (values no) (values hart-internal) (values hart-and-timer-block)
+         (values hart-and-devices))
+  (field (name interrupt-controller) (type symbol) (values none) (values riscv-plic))
+  (field (name device) (type string) (min-length 1) (optional yes))
+  (field (name sources) (type integer) (optional yes))
+  (field (name priority-bits) (type integer) (optional yes))
+  (field (name context) (type string) (min-length 1) (repeat yes) (optional yes))
   (field (name presence) (type symbol) (values limited)))
 
 ;; Ordering and scheduling — one hart, sequential, no memory-ordering claim, and no

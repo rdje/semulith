@@ -11,4 +11,5 @@ A device runs no instructions, so its evidence is register reads and the levels 
 
 `cargo test -p semulith-board` runs them all.
 
-**What it does not show:** a program that uses the block. No board composes it yet, so no driver has met it.
+**What it does not show:** an operating system's driver. Small programs use the block on `computer-lab-v0`, and no
+operating system has run there yet.

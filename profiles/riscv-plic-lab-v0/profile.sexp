@@ -5,7 +5,7 @@
 
 (profile (id "riscv-plic-lab-v0") (chapter_version "RISC-V PLIC 1.0.0") (spec_revision "1.0.0")
   (comment "No architecture, harts or fetch width: the block belongs to a machine, not to a processor. EXPERIMENTAL."
-           "No board composes it yet.")
+           "computer-lab-v0 composes it.")
   (sources "RVI-PLIC")
   (state (authority architecture) (source "RISC-V PLIC 1.0.0 §3")
          (comment "Five kinds of register, and for each source a gateway that waits for a completion; state.sexp has the census."))

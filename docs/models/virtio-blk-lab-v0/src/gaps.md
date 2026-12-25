@@ -14,7 +14,7 @@ only what was written from the beginning.
 
 - **A write to memory that the processor hears of.** The device writes to the machine's memory by itself. RISC-V says that a
   store-conditional must not succeed if a device has written to the same place since the load-reserved. The board has to report every write of the disk to the processor, between two of its
-  steps (`ArchitecturalState::memory_written`, contract version 7 of `rv64gc-lab-v0`). No board does so yet, since none has the disk.
+  steps (`ArchitecturalState::memory_written`, contract version 7 of `rv64gc-lab-v0`), as `computer-lab-v0` does.
 - **Time.** The device does not know how long a real disk takes. The board decides when it works.
 - **The optional features**: several queues, discarding, a cache that the driver can switch, tables of descriptors behind a descriptor, the packed queue format.
 - **The legacy interface**, which has another layout. A driver from before 2016 may know nothing else.

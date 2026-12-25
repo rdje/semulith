@@ -193,6 +193,12 @@ impl Line {
         self.terminal.recorded.drain(..).collect()
     }
 
+    /// The part asks for the hart's attention: the level of its pin INTRPT.
+    #[must_use]
+    pub fn interrupt(&self) -> bool {
+        self.part.interrupt()
+    }
+
     /// What the guest has sent so far.
     #[must_use]
     pub fn sent(&self) -> &[u8] {

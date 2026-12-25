@@ -9,7 +9,7 @@
 //! What is on the disk outlasts the machine: [`VirtioBlk::power_off`] returns it, for the next start.
 //!
 //! The specification leaves 21 points open. A board that composes the device answers each in its
-//! `board.sexp`; until one does, the model does this:
+//! `board.sexp`. The model alone does this:
 //!
 //! - `VENDOR`: [`VENDOR`]. `ID-STRING`: [`ID`].
 //! - `FEATURES-CHOICE`: beside the two that a disk should offer, `VIRTIO_BLK_F_SEG_MAX`, so that a driver

@@ -7,4 +7,4 @@ The dossier, `profiles/virtio-blk-lab-v0/`, is the device's **contract**: 30 reg
 specification leaves open, for a board to decide. The model is `crates/semulith-board/src/virtio_blk.rs`. This book says what the unit is
 built from and how far to trust it.
 
-> **Status: experimental.** No board composes the unit yet. It is meant for the machine with a disk (`P7-COMPUTER`).
+> **Status: experimental.** `computer-lab-v0`, the machine with a disk, composes the unit (`P7-COMPUTER`).
