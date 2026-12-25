@@ -59,14 +59,18 @@ chip selects, the crystal and the DMA pins are out of scope: no register read ca
 
 ## The model
 
-The model has no clock and no pins that a register cannot show. Whoever composes it says when a character time has passed, what
-arrives on the line, and how the modem inputs stand. It counts what a guest did and cannot see: a character written with no place
+The model has no clock of its own and no pins that a register cannot show. Whoever composes it hands its baud generator the cycles
+of the input clock, and says when a character time has passed, what arrives on the line, and how the modem inputs stand. It counts what a guest did and cannot see: a character written with no place
 free, a read with none waiting, a write to a status register.
 
 A character crosses the line with every level that its sender's format gives it: the start bit, 5 to 8 data bits, the parity bit and
 the stop bits. The part reads it in its own format and finds the errors itself.
 
-One record is `partial`: the model holds the divisor, and the board makes the rate from it (`DIVISOR`).
+The baud generator divides the input clock by the divisor. A load of either latch begins its count anew, so a new rate holds at once,
+and in the middle of a character too.
+
+Each of the 46 records reads `implemented`. A reader who did not write the model then found five rules that it breaks all the same, two of
+them in sight of a program: the transmitter interrupt has no delay, and the time-out can come a character time early (`P5-BOARD.22`).
 
 Each of the 46 rules has two checks: the model passes an examination, and a port that breaks this one rule fails the same
 examination. Writing the model found one error here: the FIFO expectations had not selected 8 data bits, and after a reset the

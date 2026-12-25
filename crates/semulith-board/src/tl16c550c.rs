@@ -3,8 +3,8 @@
 //!
 //! Twelve registers behind eight byte addresses, two FIFOs of 16 places and one shift register each
 //! way, which is all that a register read can show (the dossier's hidden-state census). The model
-//! has no clock. Whoever composes it says when a character time has passed
-//! ([`Tl16c550c::character_time`]), what arrives on the line ([`Tl16c550c::arrive`]) and how the
+//! has no clock of its own. Whoever composes it hands its baud generator the cycles of the input clock
+//! ([`Tl16c550c::clock`]), says when a character time has passed ([`Tl16c550c::character_time`]), what arrives on the line ([`Tl16c550c::arrive`]) and how the
 //! modem inputs stand ([`Tl16c550c::drive`]). The line carries whole characters, each with the levels
 //! that its sender's format gives it ([`Frame`]).
 //!
@@ -25,7 +25,7 @@
 //! - `THRE-DELAY`: the transmitter interrupt comes at once.
 //! - `AUTOFLOW-NO-FIFO`: auto-CTS works without the FIFOs; auto-RTS does not, having no level.
 //! - `INPUTS`: the modem inputs rest inactive until the board drives them.
-//! - `DIVISOR-ZERO`: characters move all the same, and each is noted.
+//! - `DIVISOR-ZERO`: characters move all the same, as with a divisor of 1, and each is noted.
 mod frame;
 pub use frame::{half_bits, Frame};
 
@@ -178,6 +178,8 @@ pub struct Tl16c550c {
     mcr: u8,
     scr: u8,
     divisor: u16,
+    /// The baud counter, from the front: the cycles of the input clock since its period began.
+    counted: u16,
     /// LSR bits 1 to 4: what a read of LSR shows, and clears.
     errors: u8,
     /// MSR bits 0 to 3: what a read of MSR shows, and clears.
@@ -202,13 +204,14 @@ impl Tl16c550c {
         Self::default()
     }
 
-    /// A master reset (Table 7-2). SCR, the divisor and RBR keep what they hold, and so do the
-    /// modem inputs, which are the board's.
+    /// A master reset (Table 7-2). SCR, the divisor with its counter and RBR keep what they hold,
+    /// and so do the modem inputs, which are the board's.
     pub fn master_reset(&mut self) {
         *self = Self {
             last_read: self.last_read,
             scr: self.scr,
             divisor: self.divisor,
+            counted: self.counted,
             inputs: self.inputs,
             notes: self.notes,
             ..Self::default()
@@ -240,8 +243,8 @@ impl Tl16c550c {
     pub fn store(&mut self, address: u8, data: u8) {
         let [low, high] = self.divisor.to_le_bytes();
         match address & 7 {
-            DATA if self.divisor_access() => self.divisor = u16::from_le_bytes([data, high]),
-            IER if self.divisor_access() => self.divisor = u16::from_le_bytes([low, data]),
+            DATA if self.divisor_access() => self.load_divisor([data, high]),
+            IER if self.divisor_access() => self.load_divisor([low, data]),
             DATA => self.give(data),
             IER => self.enable(data),
             FCR => self.control_fifos(data),
@@ -332,6 +335,21 @@ impl Tl16c550c {
         self.divisor
     }
 
+    /// `cycles` of the input clock pass. Returns how many periods of the baud generator's output
+    /// end in them: 16 are one bit time (§7.7.11).
+    pub fn clock(&mut self, cycles: u64) -> u64 {
+        let counted = u64::from(self.counted) + cycles;
+        self.counted = (counted % self.period()) as u16;
+        counted / self.period()
+    }
+
+    /// The cycles of the input clock until `periods` of the generator's output have ended, one or
+    /// more, if nothing loads the divisor before.
+    #[must_use]
+    pub fn cycles_to(&self, periods: u64) -> u64 {
+        periods * self.period() - u64::from(self.counted)
+    }
+
     /// The format of a character, for [`Frame::new`] and [`Frame::received`]: LCR.
     #[must_use]
     pub fn format(&self) -> u8 {
@@ -349,6 +367,17 @@ impl Tl16c550c {
     #[must_use]
     pub fn notes(&self) -> Notes {
         self.notes
+    }
+
+    /// Either latch is loaded, and the baud counter begins anew "to prevent long counts" (§7.7.11).
+    fn load_divisor(&mut self, latches: [u8; 2]) {
+        self.divisor = u16::from_le_bytes(latches);
+        self.counted = 0;
+    }
+
+    /// The input clock cycles in one period of the baud generator's output.
+    fn period(&self) -> u64 {
+        self.divisor.max(1).into()
     }
 
     fn divisor_access(&self) -> bool {

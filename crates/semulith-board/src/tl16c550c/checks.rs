@@ -515,6 +515,14 @@ impl Port {
         self.arrive(frame);
     }
 
+    /// Hold the baud generator to the periods that end within `cycles` of the input clock.
+    fn counts(&mut self, cycles: u64, wanted: u64, why: &str) -> Result<(), String> {
+        let ended = self.part.clock(cycles);
+        held(ended == wanted, || {
+            format!("{why}: {ended} periods end in {cycles} cycles, not {wanted}")
+        })
+    }
+
     /// Hold the next character time to what it puts on the line.
     fn sends(&mut self, wanted: Option<u8>, why: &str) -> Result<(), String> {
         let format = self.part.format();
@@ -1474,8 +1482,24 @@ fn divisor(wrong: Option<Wrong>) -> Result<(), String> {
         held(divisor == wanted, || {
             format!("the divisor is {divisor}, not {wanted}")
         })?;
+        let cycles = u64::from(wanted);
+        port.counts(3 * cycles - 1, 2, "one cycle short of three periods")?;
+        port.counts(1, 1, "the third")?;
     }
-    Ok(())
+    // A load of either latch begins the count anew, and no other write does.
+    port.writes(&[(DATA, 0x02), (IER, 0x01)]);
+    port.counts(0x101, 0, "one cycle short")?;
+    port.store(DATA, 0x02);
+    port.counts(0x101, 0, "DLL is loaded, so the count begins anew")?;
+    port.store(IER, 0x01);
+    port.counts(0x101, 0, "and so with DLM")?;
+    port.writes(&[(LCR, 3), (DATA, 0x02), (IER, 0x01), (SCR, 0)]);
+    port.counts(1, 1, "a write to THR or IER does not load it")?;
+    port.counts(0x100, 0, "the next period has begun")?;
+    let left = port.part.cycles_to(16);
+    held(left == 16 * 0x102 - 0x100, || {
+        format!("a bit time ends in {left} cycles")
+    })
 }
 
 /// The choice: characters move all the same, and are noted.

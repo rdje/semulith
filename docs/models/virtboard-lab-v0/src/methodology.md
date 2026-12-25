@@ -22,4 +22,4 @@ that no board has. The seventh checks that nothing answers at the address where 
 ([The firmware probes](the-probes.md)). They found one fault in the board, and it was repaired.
 
 **8. Let the gate say what is missing.** `board-gate.sexp` names the tests that hold the board and who owns what is open, and the report measures the rest from
-the board's records. Its first run found two rules of the serial port that the model keeps in part, which the list of this board's gaps had not named.
+the board's records. Its first run found two rules of the serial port that the model kept in part, which the list of this board's gaps had not named. Both are kept whole now.

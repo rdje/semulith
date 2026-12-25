@@ -13,7 +13,7 @@ Two passages of the sheet contradict themselves. The records `LSR-FIFO-ERROR` an
 
 - **A line out of step.** Each character begins with its own start bit. A sender whose characters are longer than the part's format is heard as
   one character with an error, or without one, and not as the start of a second. The part's way back into step after a framing error is not modelled.
-- **A rate made from the divisor.** The model holds the divisor. How long a character takes is the board's decision.
+- **A crystal.** The part counts the cycles of its input clock. How fast that clock is, a board says.
 - **An interrupt that reaches a processor.** The part has its interrupt output, but the board has no interrupt controller, so the pin is
   unconnected and drivers poll.
 - **A second source.** QEMU has a model of a 16550. Nothing here was compared with it, and agreement with it would not

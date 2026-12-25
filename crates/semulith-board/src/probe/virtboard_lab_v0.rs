@@ -60,10 +60,10 @@ struct Wired {
     part: Tl16c550c,
     arrives: VecDeque<u8>,
     sent: Vec<u8>,
-    /// How much of the present character time has passed, in units of 1 / (10 MHz * 3,686,400 Hz).
+    /// The part of an input clock cycle that has passed, in units of 1 / (10 MHz * 3,686,400 Hz).
     passed: u64,
-    /// How long it is, in the same unit.
-    lasts: u64,
+    /// The periods of the baud generator's output until the present character time has passed.
+    periods: u64,
 }
 
 impl Wired {
@@ -73,7 +73,7 @@ impl Wired {
         part.drive(CTS | DSR | DCD);
         part.master_reset();
         Self {
-            lasts: lasts(&part),
+            periods: lasts(&part),
             part,
             arrives: arrives.iter().copied().collect(),
             sent: Vec::new(),
@@ -82,10 +82,9 @@ impl Wired {
     }
 }
 
-/// How long a character takes: half its bits times two, sixteen input clocks each, for each unit
-/// of the divisor.
+/// How long a character takes: sixteen periods of the baud generator's output for each of its bits.
 fn lasts(part: &Tl16c550c) -> u64 {
-    u64::from(half_bits(part.format())) * 8 * u64::from(part.divisor().max(1)) * 10_000_000
+    u64::from(half_bits(part.format())) * 8
 }
 
 impl Wired {
@@ -115,7 +114,12 @@ impl Device for Wired {
 
     fn tick(&mut self) {
         self.passed += 3_686_400;
-        if self.passed < self.lasts {
+        if self.passed < 10_000_000 {
+            return;
+        }
+        self.passed -= 10_000_000;
+        self.periods -= self.part.clock(1);
+        if self.periods > 0 {
             return;
         }
         self.transmit();
@@ -124,7 +128,7 @@ impl Device for Wired {
                 self.part.arrive(Frame::new(character, self.part.format()));
             }
         }
-        (self.passed, self.lasts) = (0, lasts(&self.part));
+        (self.passed, self.periods) = (0, lasts(&self.part));
     }
 
     fn output(&mut self) -> Vec<Vec<u8>> {

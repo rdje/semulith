@@ -16,6 +16,13 @@ pub struct Line {
     sent: Vec<u8>,
     /// Ticks until the next character time has passed.
     left: u64,
+    /// What `left` was when the part's clock was last brought up to the machine's.
+    of: u64,
+    /// The periods of the baud generator that the character time still had then.
+    periods: u64,
+    /// The input clock's cycles run a little behind the ticks: the part of one that had passed
+    /// then, in units of 1 / [`CLOCK_HZ`].
+    behind: u64,
 }
 
 impl Line {
@@ -24,22 +31,51 @@ impl Line {
         // The terminal was ready before the reset ended, so MSR reports no change.
         part.drive(CTS | DSR | DCD);
         part.master_reset();
-        let left = character_ticks(&part);
-        Self {
+        let mut line = Self {
             part,
             recorded: recorded.iter().copied().collect(),
             sent: Vec::new(),
-            left,
-        }
+            left: 0,
+            of: 0,
+            periods: 0,
+            behind: 0,
+        };
+        line.next_time();
+        line
     }
 
     /// One tick of the machine's clock.
     pub(super) fn tick(&mut self) {
         self.left -= 1;
         if self.left == 0 {
+            // Rounded up to a whole tick: the part of a cycle past the end does not count.
+            self.part.clock(self.part.cycles_to(self.periods));
             self.character_time();
-            self.left = character_ticks(&self.part);
+            self.next_time();
         }
+    }
+
+    /// A character time begins, as long as the format makes it: 8 periods of the baud generator's
+    /// output for each half bit.
+    fn next_time(&mut self) {
+        self.periods = u64::from(half_bits(self.part.format())) * 8;
+        self.behind = 0;
+        self.look_ahead();
+    }
+
+    /// When will the character time have passed, at the divisor there is?
+    fn look_ahead(&mut self) {
+        let cycles = self.part.cycles_to(self.periods);
+        self.left = (cycles * CLOCK_HZ - self.behind).div_ceil(INPUT_HZ);
+        self.of = self.left;
+    }
+
+    /// Give the part the cycles of its input clock that have passed since it last had some.
+    fn catch_up(&mut self) {
+        let passed = (self.of - self.left) * INPUT_HZ + self.behind;
+        self.behind = passed % CLOCK_HZ;
+        self.periods -= self.part.clock(passed / CLOCK_HZ);
+        self.of = self.left;
     }
 
     /// A character time has passed: one character may leave, and one may arrive.
@@ -74,7 +110,10 @@ impl Line {
         Ok(match data {
             None => self.part.load(address).into(),
             Some(data) => {
+                // It may load the divisor, and the baud counter with it.
+                self.catch_up();
                 self.part.store(address, data as u8);
+                self.look_ahead();
                 0
             }
         })
@@ -117,17 +156,10 @@ impl Line {
     }
 }
 
-/// How many ticks of the machine's clock one character takes, rounded up.
-fn character_ticks(part: &Tl16c550c) -> u64 {
-    let divisor = u64::from(part.divisor().max(1));
-    // A character has half_bits / 2 bit times, and a bit time 16 * divisor cycles of the input clock.
-    (u64::from(half_bits(part.format())) * 8 * divisor * CLOCK_HZ).div_ceil(INPUT_HZ)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tl16c550c::{DATA, IER, LCR, LSR, MCR, MSR};
+    use crate::tl16c550c::{DATA, IER, LCR, LSR, MCR, MSR, SCR};
 
     /// The start bit, the word, its parity and the stop bits, at a divisor.
     #[test]
@@ -148,14 +180,66 @@ mod tests {
             part.store(DATA, divisor);
             part.store(IER, 0);
             part.store(LCR, lcr);
-            assert_eq!(character_ticks(&part), ticks, "{lcr:#x}, {divisor}");
+            assert_eq!(ticks_of(part), ticks, "{lcr:#x}, {divisor}");
         }
         let mut part = Tl16c550c::new();
         part.store(LCR, 0x80);
         part.store(IER, 0xFF);
         part.store(DATA, 0xFF);
         part.store(LCR, 0x1F);
-        assert_eq!(character_ticks(&part), 34_132_813, "the slowest there is");
+        assert_eq!(ticks_of(part), 34_132_813, "the slowest there is");
+    }
+
+    /// How long a character time of this part is, from its beginning.
+    fn ticks_of(part: Tl16c550c) -> u64 {
+        let mut line = Line::new(&[]);
+        line.part = part;
+        line.next_time();
+        line.left
+    }
+
+    /// The line looks ahead and brings the part's clock up to date only when it must. Counting
+    /// every cycle of the input clock comes to the same, whatever is loaded and whenever.
+    #[test]
+    fn looking_ahead_is_counting_every_cycle() {
+        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut random = |below: u64| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state % below
+        };
+        let mut line = Line::new(&vec![0; 100_000]);
+        let mut counting = line.part.clone();
+        let (mut fraction, mut periods, mut ended, mut loads) = (0, 7 * 16, 0, 0);
+        for tick in 0..3_000_000 {
+            line.tick();
+            fraction += INPUT_HZ;
+            if fraction >= CLOCK_HZ {
+                fraction -= CLOCK_HZ;
+                periods -= counting.clock(1);
+            }
+            if periods == 0 {
+                (fraction, periods) = (0, u64::from(half_bits(counting.format())) * 8);
+                ended += 1;
+            }
+            assert_eq!(100_000 - line.unread(), ended, "tick {tick}");
+            read(&mut line, DATA);
+            if random(1000) == 0 {
+                line.access(SCR.into(), AccessWidth::B, Some(0)).unwrap();
+            }
+            if random(1000) == 0 {
+                let [low, format] = [random(40), random(64)];
+                let (latch, data) = [(DATA, low), (IER, 0)][random(2) as usize];
+                for (address, data) in [(LCR, 0x80), (latch, data), (LCR, format)] {
+                    line.access(address.into(), AccessWidth::B, Some(data))
+                        .unwrap();
+                    counting.store(address, data as u8);
+                }
+                loads += 1;
+            }
+        }
+        assert!(ended > 500 && loads > 2_500, "{ended}, {loads}");
     }
 
     fn read(line: &mut Line, address: u8) -> u64 {
