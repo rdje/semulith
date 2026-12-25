@@ -18,11 +18,12 @@ runs with `cargo run --release -p semulith-cli -- board run program.elf --board 
   register at `0x1000_0003` for 8 bits. The board does what the part does; QEMU's machine hides the mistake.
 - **The registers of the serial port are one byte apart and take one byte.** A wider access is an access fault.
 - **Wait with `wfi`.** The timer's compare value is at `0x0200_4000`, the clock at `0x0200_bff8`, and `time` reads the same clock. 10,000 ticks are
-  a millisecond of the machine's time.
+  a millisecond of the machine's time. The compare value starts at 0, so set it before you enable the interrupt.
+- **No atomic operation on a device.** `amoswap` at `msip` is an access fault, though the manual of the FU540 allows it. Use `sw`.
 
 ## Programs that share the processor
 
-When an operating system runs programs in user mode, the last lines say how often the board's timer took the processor from a program, and how often another program went on then. The
+When an operating system runs programs in user mode, the last lines say how often the processor's supervisor timer (`stimecmp`) took it from a program, and how often another program went on then. The
 command counts that on the processor, by the page table each program runs under. It does not ask the operating system.
 
 ## Looking at the machine in the middle of a run

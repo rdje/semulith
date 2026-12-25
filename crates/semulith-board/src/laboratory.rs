@@ -1,7 +1,7 @@
 //! What every board's tests share: the laboratory's programs and memory, which a board has to match.
 use crate::bus::Region;
 use semulith_core::env::{AccessWidth, Environment, Request};
-use semulith_core::state_rv64gc::ArchitecturalState;
+use semulith_core::state_rv64gc::{ArchitecturalState, CSR_COUNT};
 use semulith_verify::fixtures::FlatMemory;
 use semulith_verify::guests_rv64gc::Guest;
 use semulith_verify::run_rv64gc;
@@ -40,26 +40,53 @@ pub(crate) trait Board: Environment {
     fn held(&self, addr: u64, len: usize) -> Vec<u8>;
 }
 
-/// Run one of the laboratory's guests on `board`: every step gives what it gives there, and so does
-/// the memory at the end.
-pub(crate) fn runs_unchanged(guest: &Guest, board: &mut impl Board) {
-    let name = guest.name;
-    let (laboratory, memory) = run_rv64gc::run_guest(guest);
+/// Run one of the laboratory's guests on `board` and there, step by step. After each step the two
+/// harts agree in the program counter, the mode, every register and every CSR, and at the end so do
+/// the two memories. The first difference is the error.
+pub(crate) fn runs_unchanged(guest: &Guest, board: &mut impl Board) -> Result<(), String> {
+    let mut laboratory = run_rv64gc::guest_env(guest);
     board.place(guest.entry, guest.image);
-    let mut hart = ArchitecturalState::zeroed_at(guest.entry);
-    for (number, step) in laboratory.steps.iter().enumerate() {
-        let before: Vec<u64> = (0..32).map(|x| hart.read_x(x)).collect();
-        assert_eq!(hart.pc(), step.pc, "{name} step {number}");
-        board.step(&mut hart);
-        let writes: Vec<(u8, u64)> = (0..32)
-            .map(|x| (x, hart.read_x(x)))
-            .filter(|(x, now)| before[usize::from(*x)] != *now)
-            .collect();
-        let seen = (hart.mode(), &writes);
-        assert_eq!(seen, (step.mode, &step.writes), "{name} step {number}");
+    let mut harts = [(); 2].map(|()| ArchitecturalState::zeroed_at(guest.entry));
+    let [there, here] = &mut harts;
+    for step in 0..guest.executed_steps {
+        let ran = run_rv64gc::run_from(&mut laboratory, there, 1);
+        assert_eq!(ran.steps.len(), 1, "{} ends at step {step}", guest.name);
+        board.step(here);
+        if let Some(difference) = difference(there, here) {
+            return Err(format!("{} step {step}: {difference}", guest.name));
+        }
     }
-    let written = memory.bytes();
-    assert_eq!(board.held(guest.entry, written.len()), written, "{name}");
+    let written = laboratory.bytes();
+    if board.held(guest.entry, written.len()) != written {
+        return Err(format!("{}: the memory at the end", guest.name));
+    }
+    Ok(())
+}
+
+/// The first place where two harts differ, with what each has there.
+fn difference(there: &ArchitecturalState, here: &ArchitecturalState) -> Option<String> {
+    if there.mode() != here.mode() {
+        return Some(format!("mode {:?} and {:?}", there.mode(), here.mode()));
+    }
+    let all = |hart: &ArchitecturalState| {
+        let x = (0..32).map(|index| ("x", hart.read_x(index)));
+        let f = (0..32).map(|index| ("f", hart.read_f(index)));
+        let csrs = (0..CSR_COUNT).map(|index| ("csr", hart.read_csr(index)));
+        [("pc", hart.pc())]
+            .into_iter()
+            .chain(x)
+            .chain(f)
+            .chain(csrs)
+            .collect::<Vec<_>>()
+    };
+    let (there, here) = (all(there), all(here));
+    let first = there.iter().zip(&here).position(|(a, b)| a != b)?;
+    let name = there[first].0;
+    let number = there[..first].iter().filter(|(n, _)| *n == name).count();
+    Some(format!(
+        "{name}{number} {:#x} and {:#x}",
+        there[first].1, here[first].1
+    ))
 }
 
 /// RAM answers as the laboratory's memory does, request by request, at both its edges. The

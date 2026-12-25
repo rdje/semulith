@@ -15,7 +15,7 @@ fn every_laboratory_guest_runs_unchanged() {
     let mut ran = 0;
     for guest in GUESTS.iter().filter(|guest| guest.refusals.is_empty()) {
         let mut board = Netboard::new(&[], &[]);
-        laboratory::runs_unchanged(guest, &mut board);
+        assert_eq!(laboratory::runs_unchanged(guest, &mut board), Ok(()));
         assert_eq!(board.uart0(), &Uart::new(&[]), "{}", guest.name);
         assert_eq!(board.eth0(), &Lan9118::new(&[]), "{}", guest.name);
         ran += 1;

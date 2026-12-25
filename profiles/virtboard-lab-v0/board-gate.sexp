@@ -9,7 +9,7 @@
 
 (evidence (axis B-COMPOSITION) (kind laboratory-programs)
   (test (file "crates/semulith-board/src/virtboard/tests.rs") (fn "every_laboratory_guest_runs_unchanged"))
-  (statement "The laboratory's programs that inject no fault run on the board, and each step is the one the laboratory gives (P5-BOARD.15 slice f)."))
+  (statement "Of the laboratory's 204 programs that inject no fault, 203 run on the board. After each step the two processors agree in every register and CSR, and at the end the memories do. 198 run on the board as its reset leaves it. Five look at the timer's interrupt, which is pending from the start here and absent there; they run with the timer set to a time that never comes. The last program checks that nothing answers where this board has its clock."))
 (evidence (axis B-FIRMWARE) (kind probes-pass)
   (test (file "crates/semulith-board/src/probe/tests.rs") (fn "every_probe_passes_on_the_board"))
   (statement "The five firmware probes (serial, loopback, timer, power-off, refusals) run on the board, and each access gives the answer that the sources of the devices give, at its step (P5-BOARD.15 slice i)."))
@@ -27,9 +27,10 @@
 (open (axis B-PROCESSOR) (owner "P4-SYSTEM.26")
   (statement "The board pins version 3 of its processor, which has its evidence and waits for its release decision."))
 (open (axis B-RELEASE) (owner "P5-BOARD.20")
-  (statement "Two reviewers who did not write the board read it against its sources first; then the board needs a decision of its own."))
+  (statement "Two readers who did not write the board have compared it with its sources, and what they found is repaired. It needs a decision of its own, after its processor's version 3."))
 
 (limit (statement "The board has no interrupt controller for its devices. Its serial port cannot interrupt, so a program looks at it from time to time."))
+(limit (statement "An atomic operation on the timer block is an access fault. The manual of the FU540 allows it."))
 (limit (statement "Each step of the processor is one tick of the board's clock. The time a program sees is not the time a real part would need."))
 (limit (statement "Linux boots on it and answers in a shell (P6-LINUX). That is a run of one system and not evidence for the board, whose claims rest on its own tests."))
 (limit (statement "The board's code is tested on one arm64 Mac, natively and as x86-64 code under Rosetta. No native x86-64 host has run it."))

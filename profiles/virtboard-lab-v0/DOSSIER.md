@@ -7,8 +7,8 @@ of QEMU's RISC-V `virt` machine, from which that target is described.
 
 > **Claim scope.** EXPERIMENTAL. The board is defined, judged against the processor's contract, and runs programs from Rust
 > (`crates/semulith-board/src/virtboard.rs`). `semulith board run` runs a file on it. It is not QEMU's machine: it has
-> none of that machine's other devices, and where the two differ the table below says so. No decision releases it: `make generated` writes the gate's report,
-> `generated/profiles/virtboard-lab-v0/BOARD-REPORT.md`, from [`board-gate.sexp`](board-gate.sexp) and the board's records, and three of its five questions are open.
+> none of that machine's other devices, and a table below lists the differences found so far. No decision releases it: `make generated` writes the gate's report,
+> `generated/profiles/virtboard-lab-v0/BOARD-REPORT.md`, from [`board-gate.sexp`](board-gate.sexp) and the board's records, and two of its five questions are open.
 
 ## The canonical definition
 
@@ -101,7 +101,8 @@ ended as on the first board; 1 that it failed, crashed, ended with another statu
 | start | at the image's entry, all registers 0 | in its own ROM, with the hart's number and a device tree in `a0` and `a1` |
 | time | one tick for each step | the host's clock |
 | the serial region | 8 bytes | `0x100` bytes reserved |
-| a wider access of the serial port | access fault | split into bytes by QEMU |
+| MCR of the serial port | 0 after a reset; bit 5, autoflow control, can be set | `0x08` after a reset; bit 5 reads 0 |
+| the serial port's divisor after a reset | 0, which counts as 1: 230,400 baud | 12: 9,600 baud (the variable `divider`) |
 | `0x7777` at the test device | ends the run | restarts the machine |
 
 ## Dossier status
@@ -110,8 +111,9 @@ ended as on the first board; 1 that it failed, crashed, ended with another statu
 | --- | --- |
 | `board.sexp` | the definition: ten assumptions of the processor claimed, 23 open points of the devices answered |
 | [`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md) | ACCEPTED, decided again at every commit by BOARD-VERDICT |
-| the board in Rust | `crates/semulith-board/src/virtboard.rs`, with 203 of the laboratory's 210 programs run on it unchanged |
+| the board in Rust | `crates/semulith-board/src/virtboard.rs`, with 203 of the laboratory's 210 programs run on it, five of them with the timer set first |
 | `semulith board run --board virtboard-lab-v0` | runs any program for the board (`crates/semulith-cli/src/board.rs`) |
 | `probes/` | five firmware probes, run by `semulith board probe --board virtboard-lab-v0` |
 | its book | [`docs/models/virtboard-lab-v0/`](../../docs/models/virtboard-lab-v0/src/introduction.md) |
-| its gate report and a release decision | to come, `P5-BOARD.20` |
+| [`board-gate.sexp`](board-gate.sexp) | what the gate's report reads; the report is `generated/profiles/virtboard-lab-v0/BOARD-REPORT.md` |
+| a release decision | to come, `P5-BOARD.20` |

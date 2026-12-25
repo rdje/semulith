@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P5-0056 (leaf P5-BOARD.20 slice b) — The second board, read by others
+
+Two readers who had not written the second board compared it with its sources. The board answered nothing wrong, but some of its records claimed too much. One proof said that the laboratory's programs run on the board as it is, while the test set the timer first. Now 198 of them do run that way, five need the timer set and are named, and every register is compared after every step.
+
 ## SEMULITH-XTASK-0118 (leaf XTASK.20) — A guard that no longer guards says so
 
 Many of the project's checks are tested by planting a mistake in a copy and expecting a failure. If the mistake no longer fitted its place, the test could still report the failure we expect. Now that is an error of its own, in 13 more scripts, and a test reads every such script.
@@ -208,8 +212,4 @@ Every commit runs 45 checks. They used to run side by side, but each check that 
 ## SEMULITH-P5-0027 (leaf P5-BOARD.5 slice a) — the board's serial port has a model
 
 A new crate, `semulith-board`, holds the first device model: the serial port. It is checked against values taken from the manufacturer's manual in October, before the model was written. The manual leaves six points open, and the board now has to answer each of them by name. Characters move only when the program polls the port, so a careless driver loses characters here just as it can on real hardware. No program runs on the board yet; the next step joins the processor, the memory and the devices.
-
-## SEMULITH-P4-0450 (leaf P4-SYSTEM.25 slice b) — version 2 of the processor is accepted
-
-GitHub ran the pushed commit on a real x86-64 machine and a real arm64 Mac: 584 tests passed on each, and all 210 guest programs gave the same results on both and here. That was the last thing missing, so `rv64gc-lab-v0` version 2 is accepted and its report reads `passed` on all ten axes. The network board is therefore on an accepted processor. The board itself stays experimental: no program has run on it yet.
 

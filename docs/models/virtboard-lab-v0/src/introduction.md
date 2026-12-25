@@ -13,5 +13,5 @@ addresses are that machine's. It is not that machine: `DOSSIER.md` has a table o
 The definition is `profiles/virtboard-lab-v0/board.sexp`. It pins versions, not names: the processor by unit, version and dossier digest, and
 each device by its material, revision and digest.
 
-> **Status: experimental.** The board has no gate report and no release decision of its own, and its processor's version 3 is in preparation. A
+> **Status: experimental.** The board has no release decision of its own, and its processor's version 3 is in preparation. The gate's report says what is open. A
 > composition can never outrank its processor.

@@ -663,7 +663,12 @@ incompatible CPU/environment assumption remains**.
   Slice a (`2026-12-24`, `SEMULITH-P5-0052`; evidence target/p5-board-20/a): the manifest, `profiles/virtboard-lab-v0/board-gate.sexp`, and with it the report. It reads `incomplete`:
   `B-COMPOSITION` and `B-FIRMWARE` are green, 154 of 154 declared checks of the three devices are realized, and `B-PROCESSOR` (`P4-SYSTEM.26`), `B-DEVICES` (`.21`) and `B-RELEASE` are open.
   Found by its first run: two records of the serial port are `partial`. The first board's report said `unowned` for its processor since version 3 opened; its manifest names the owner now.
-  Next: b, the two reviewers' reading, which can begin before the processor's decision; c, the decision.
+  Slice b (`2026-12-24`, `SEMULITH-P5-0056`; evidence target/p5-board-20/b, target/p5-board-20/b2): **two readers who did not write the board**. The first read the three devices; its
+  findings became `.22`. The second read the board as a whole and found no wrong answer of the board, but records that were not true. The test that runs the laboratory's programs set the timer
+  first and did not say so, and compared neither the floating-point registers nor the CSRs. Now each program starts on the board as its reset leaves it: 198 run, and five that look at the timer's
+  interrupt run with the timer set, by name. After every step all registers and CSRs agree. Atomic operations at the timer block are allowed by the chip's manual (Table 6) and trap here, since
+  the processor's contract gives them to main memory alone: a named departure and a limit of the board now. Three differences from QEMU were added, and one row went that no held source supports.
+  Next: c, the decision, after the processor's version 3.
 
 - ID: `P5-BOARD.21` — **the serial port's whole character and its own rate**
   Status: `done` (`2026-12-24`; opened by `.20` slice a)
@@ -780,7 +785,7 @@ incompatible CPU/environment assumption remains**.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `P5-BOARD.15` | `active` | archogen's machine: archogen's spike on the second board, once it sets the serial format |
-| 2 | `P5-BOARD.20` | `active` | slice b: two reviewers read the second board against its sources |
+| 2 | `P5-BOARD.20` | `active` | slice c: the second board's decision, after the processor's version 3 |
 
 ## Decisions
 
@@ -1089,6 +1094,14 @@ incompatible CPU/environment assumption remains**.
 - [x] **NO REGRESSION** — `cargo test -p semulith-board`: `test result: ok. 97 passed; 0 failed`, the four probes and the laboratory's programs among them. The board-verdict fixture's pins followed the two statements of the serial port's dossier, which `board_verdict.py` does not read.
 - [x] **LOCKSTEP** — both dossiers, the composition verdict, both device books, the board's book, the P5 chapter and live documents.
 
+`P5-BOARD.20` slice b (`2026-12-24`, `SEMULITH-P5-0056`):
+
+- [x] **ROOT CAUSE (the issue)** — `board-gate.sexp` said that every program runs on the board; `grep -c 'MTIMECMP, D, u64::MAX' crates/semulith-board/src/virtboard/tests.rs` printed 1: the store stood before each of them.
+- [x] **FIX** — `runs_unchanged` and `difference` in `crates/semulith-board/src/laboratory.rs`: two harts side by side, compared after every step; the test names the five that see the timer.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 146 passed; 0 failed`, with 198 programs on the board as its reset leaves it.
+- [x] **NO REGRESSION** — the first board's 204 programs pass the stronger comparison unchanged; `BOARD-VERDICT: ok`; no code of a model changes in this slice.
+- [x] **LOCKSTEP** — both dossiers, the board's definition, gate, verdict and book, the P5 chapter, live documents.
+
 `P5-BOARD.22` (`2026-12-24`, `SEMULITH-P5-0055`):
 
 - [x] **ROOT CAUSE (the issue)** — `grep -c 'character_time' crates/semulith-board/src/virtboard/line.rs` printed 6: the board told the part when "a character time" had passed, on a grid of its own.
@@ -1174,6 +1187,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.20` slice b done (`SEMULITH-P5-0056`) — two readers' findings on the second board repaired; the laboratory's programs are compared in every register and CSR.
 - `2026-12-24`: `.22` done (`SEMULITH-P5-0055`) — the 16550 keeps its own time, bit by bit; the first reader's findings are repaired.
 - `2026-12-24`: `.21` done with slice b (`SEMULITH-P5-0054`) — the 16550 counts its own input clock; `.22` opened for what a reader found in it.
 - `2026-12-24`: `.21` slice a done (`SEMULITH-P5-0053`) — the 16550 sends and checks a character bit by bit, with its parity, stop bits and breaks.

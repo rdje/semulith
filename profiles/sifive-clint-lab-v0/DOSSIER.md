@@ -40,7 +40,7 @@ exactly one decision. `virtboard-lab-v0` has. The model alone makes the choice o
 | `MTIME-TICK` | how long a tick is | the board says when one has passed |
 | `MTIMECMP-RESET` | what `mtimecmp` holds after power-on | 0: a program that enables the interrupt before it sets a time is interrupted at once, and its mistake shows |
 | `MTIP-DELAY` | how soon MTIP follows the comparison | at once |
-| `ACCESS-OTHER` | an access of a width the text does not name | 32 bits at `mtime` reach one half; the others are refused |
+| `ACCESS-OTHER` | an access of a width the text does not name | 32 bits at `mtime` reach one half; the others are refused. An atomic operation, which the manual allows (Table 6), is the board's to answer |
 | `RESERVED` | an access to a reserved offset | reads 0, ignores the write, and counts it |
 
 ## State and scope

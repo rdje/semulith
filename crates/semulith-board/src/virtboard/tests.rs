@@ -24,23 +24,39 @@ impl Board for Virtboard {
     }
 }
 
-/// The laboratory drives no level, so the timer is first set to a time that never comes. One guest
-/// checks that nothing answers at the address of `mtime`, where this board has it.
+/// Every guest runs on the board as it is after its reset. The laboratory drives no level, and here
+/// `mtimecmp` starts at 0, so the timer's level is on: a guest that looks at MTIP or enables MTIE sees
+/// that. Such a guest runs with the timer set to a time that never comes. One more guest checks that
+/// nothing answers at the address of `mtime`, where this board has it.
 #[test]
 fn every_laboratory_guest_runs_unchanged() {
-    let mut ran = 0;
+    let mut as_reset = 0;
+    let mut sees_the_timer = Vec::new();
     for guest in GUESTS.iter().filter(|guest| guest.refusals.is_empty()) {
         if guest.name == "guest-no-device" {
             continue;
         }
-        let mut board = Virtboard::new(b"");
-        board.clint0.store(clint::MTIMECMP, D, u64::MAX).unwrap();
-        laboratory::runs_unchanged(guest, &mut board);
-        assert_eq!(board.uart0.notes(), tl16c550c::Notes::default());
-        assert_eq!(board.test0, Finisher::new(), "{}", guest.name);
-        ran += 1;
+        let run = |quiet: bool| {
+            let mut board = Virtboard::new(b"");
+            if quiet {
+                board.clint0.store(clint::MTIMECMP, D, u64::MAX).unwrap();
+            }
+            laboratory::runs_unchanged(guest, &mut board)?;
+            assert_eq!(board.uart0.notes(), tl16c550c::Notes::default());
+            assert_eq!(board.test0, Finisher::new(), "{}", guest.name);
+            Ok::<(), String>(())
+        };
+        if let Err(seen) = run(false) {
+            assert_eq!(run(true), Ok(()), "{seen}");
+            sees_the_timer.push(guest.name);
+        } else {
+            as_reset += 1;
+        }
     }
-    assert_eq!((ran, GUESTS.len()), (203, 210));
+    assert_eq!((as_reset, GUESTS.len()), (198, 210), "{sees_the_timer:?}");
+    let five = ["env-irq-sources", "i-prio", "i-timer", "w-notrap", "w-sw"];
+    sees_the_timer.sort_unstable();
+    assert_eq!(sees_the_timer, five);
 }
 
 #[test]
