@@ -56,17 +56,14 @@ pub(crate) fn target(request: Request) -> Result<(u64, AccessWidth), Failure> {
 
 /// RAM's answer to `request`, which touches the `len` bytes from offset `at`.
 pub(crate) fn memory(ram: &mut Ram, request: Request, at: usize, len: usize) -> Response {
-    let mut word = [0; 8];
-    ram.read(at, &mut word[..len]);
-    let value = u64::from_le_bytes(word);
     match request {
-        Request::Fetch { .. } => Response::Fetch(value as u32),
-        Request::FetchParcel { .. } => Response::FetchParcel(value as u16),
-        Request::Load { .. } | Request::AtomicLoad { .. } => Response::Load(value),
-        Request::WalkAccess { .. } => Response::WalkAccess(value),
+        Request::Fetch { .. } => Response::Fetch(ram.value(at, len) as u32),
+        Request::FetchParcel { .. } => Response::FetchParcel(ram.value(at, len) as u16),
+        Request::Load { .. } | Request::AtomicLoad { .. } => Response::Load(ram.value(at, len)),
+        Request::WalkAccess { .. } => Response::WalkAccess(ram.value(at, len)),
         Request::StorePermission { .. } => Response::StorePermitted,
         Request::Store { data, .. } => {
-            ram.write(at, &data.to_le_bytes()[..len]);
+            ram.set(at, len, data);
             Response::StoreDone
         }
     }

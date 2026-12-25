@@ -102,7 +102,8 @@ pub(crate) fn ram_answers_alike(board: &mut impl Board, ram: Region) {
             .chain(near(middle))
             .chain([0, 1, u64::MAX - 7, u64::MAX])
         {
-            for request in requests(addr) {
+            // Twice, so that every kind of read also finds what the stores have left.
+            for request in [requests(addr), requests(addr)].concat() {
                 let answer = board.request(request);
                 assert_eq!(answer, laboratory.request(request), "{request:x?}");
             }

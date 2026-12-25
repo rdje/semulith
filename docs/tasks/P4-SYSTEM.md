@@ -409,6 +409,12 @@ This gate authorises the planned next engineering stage: board implementation.
   Slice e (`2026-12-24`, `SEMULITH-P4-0455`; evidence target/p4-system-26/e): **the 42 credits written on d's captures**, by the same act and one id on; 46 requirements read `implemented` again,
   and G-STATE, G-OBLIGATIONS and G-TRACE close. `rv64gc-m-forms-v9`, which stayed as the review tools' default, leaves for the page of retired cases. What version 3 still waits for is the
   recorded runs, G-REGRESSION and G-PORTABILITY, then a hosted run and its decision.
+  Slice g (`2026-12-25`, `SEMULITH-P4-0456`; evidence target/p4-system-26/g), taken before f because f's runs pin the engine: **a step costs 32% less**, 362 processor cycles from 535, and 1734 instructions from 2754, measured
+  on Linux's start by the host's own counters, since the clock says little on a busy host. A sample had named four wastes. The index said the same of the same word again and again, and it is remembered now, with the operands of a
+  compressed word's expansion where they follow from the word alone. Each step copied 64 registers so that a rule reads them as they were before it; now the few that it writes are kept. The accessors of the state were
+  called across a crate. The boards' memory copied its bytes one by one. Rejected: optimising the program as a whole, which gains 12% more and adds two minutes to every build; and a table of generated functions in place of the rules' trees,
+  a second statement of the semantics.
+  No rule of the table reads a register that it has written, so nothing had tested the promise that it would find the old value. A rule made for the test, which swaps two registers in both files, holds it now.
 
 ## Current Frontier
 
@@ -1358,6 +1364,9 @@ Rows .23 b1: [retained verbatim](archive/P4-SYSTEM-46.md#acceptance-rows-23-b1).
 Rows .23 b3: [retained verbatim](archive/P4-SYSTEM-47.md#acceptance-rows-23-b3).
 Rows .23 c: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-c).
 Rows .23 d: [retained verbatim](archive/P4-SYSTEM-48.md#acceptance-rows-23-d).
+- [x] `.26` g **ROOT CAUSE** — `sample` on a running Linux: a sixth of the time in comparing names, a sixth in decoding, a twelfth in copying memory; 535 cycles a step (`target/p4-system-26/g/speed.log`, `rc=0`).
+- [x] `.26` g **ADDRESSED** — 362 cycles a step; every 16-bit word and 400 words of each other row give the plain rules' outcome, state, requests and events, the first time and the second (`test result: ok. 195 passed; 0 failed`); 21 of 21 planted faults caught (`target/p4-system-26/g/mutations.log`).
+- [x] `.26` g **NO REGRESSION** — `cargo test -p semulith-core`: `test result: ok. 195 passed; 0 failed`; `-p semulith-board`: `test result: ok. 226 passed; 0 failed`; Linux starts from its disk three times as before, with the same consoles, the same step counts and the same disk, to the byte.
 - [x] `.26` e **ROOT CAUSE** — at d's commit, `REQUIREMENT-STATUS: ok (rv64gc-lab-v0: 48 requirements derived 42 planned, 4 implemented`: no credit record named a captured case.
 - [x] `.26` e **ADDRESSED** — `REQUIREMENT-STATUS: ok (rv64gc-lab-v0: 48 requirements derived 46 implemented, 2 not-applicable; 42 case(s), 42 credited`, 0 drift; `scripts/gate_report.py rv64gc-lab-v0 --gate GS` names three open axes, not six.
 - [x] `.26` e **NO REGRESSION** — `DIV-METHOD: 24 tests / 0 failures / 0 errors`; `DIV-POLICY-PROBE: 86 tests / 0 failures / 0 errors`; `gate_report --self-test: 61 pass / 0 fail`.

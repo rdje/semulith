@@ -76,6 +76,7 @@ use crate::translation;
 
 mod decoder;
 use decoder::{Decoded, Operands, Table};
+use std::rc::Rc;
 
 /// Everything observable about one executed instruction: either the effect ran (any
 /// delivered trap included — delivery is execution on this composition), or the decode
@@ -319,12 +320,7 @@ pub fn step_observed_over(
             (lo | (hi << 16)) as u32
         }
     };
-    let Some(Decoded {
-        insn,
-        touches_fp,
-        operands,
-    }) = table.decode(word)
-    else {
+    let Some(decoded) = table.decode(word) else {
         // a step boundary without an instruction (the diagnostic policy converts one
         // layer up): time ticks, minstret does not (P4-SYSTEM.5 decision 1)
         timekeeping::advance(state, false);
@@ -334,11 +330,12 @@ pub fn step_observed_over(
     // or write the corresponding state will cause an illegal-instruction exception"
     // (RVP-MACHINE §2.1.1.6.7), judged before any effect of the rule. The public
     // FS-Off guests observe this priority (P4.13 c29b). Delivery retires nothing.
-    if touches_fp && !privilege::fp_enabled(state) {
+    if decoded.touches_fp && !privilege::fp_enabled(state) {
         deliver(state, obs, 2, u64::from(word), pc);
         timekeeping::advance(state, false);
         return StepRv64gc::Executed;
     }
+    let insn = decoded.insn;
     let mut frame = Frame {
         state,
         env,
@@ -346,20 +343,15 @@ pub fn step_observed_over(
         pc,
         word,
         instruction_bits: u32::from(insn.length) * 8,
-        operands,
-        pre_regs: [0; 32],
-        pre_fregs: [0; 32],
+        decoded,
+        before: Before::default(),
         pc_written: false,
         trapped: false,
         counter_writes: timekeeping::CounterWrites::default(),
         modifying: false,
         failed: None,
     };
-    for i in 0..32 {
-        frame.pre_regs[i] = frame.state.read_x(i as u8);
-        frame.pre_fregs[i] = frame.state.read_f(i as u8);
-    }
-    if let Some(expansion) = insn.expansion {
+    if let Some(expansion) = frame.decoded.expansion {
         // Every mapping reads the ORIGINAL fields. Replace them only after all
         // mappings have evaluated, retaining each value's own signed width.
         if expansion
@@ -373,7 +365,7 @@ pub fn step_observed_over(
                 let (value, width) = frame.run(binding.value);
                 operands.push(binding.name, value, width);
             }
-            frame.operands = operands;
+            frame.decoded = table.expanded(word, &frame.decoded, operands);
         }
     }
     frame.run(insn.effect);
@@ -505,6 +497,38 @@ fn access_width(width: u64) -> Result<AccessWidth, ModelError> {
     }
 }
 
+/// What the registers that this instruction has written held before it: the few that one writes.
+#[derive(Default)]
+struct Before {
+    held: [(u8, u64); 4],
+    count: usize,
+}
+
+impl Before {
+    /// The number of `register` among the 32 of its file and the 32 of the other.
+    fn number(register: u8, float: bool) -> u8 {
+        register | u8::from(float) << 5
+    }
+
+    fn get(&self, number: u8) -> Option<u64> {
+        self.held[..self.count]
+            .iter()
+            .find(|(held, _)| *held == number)
+            .map(|&(_, value)| value)
+    }
+
+    /// The register is about to be written. The first write alone finds the value from before.
+    ///
+    /// # Panics
+    /// With a fifth register; no instruction writes more than two.
+    fn keep(&mut self, number: u8, value: u64) {
+        if self.get(number).is_none() {
+            self.held[self.count] = (number, value);
+            self.count += 1;
+        }
+    }
+}
+
 /// The evaluation frame: the READS-AND-WRITES contract (register reads see pre-state),
 /// the pc-transfer record, the trap-END flag, and the model-error slot for environment
 /// contract failures mid-effect.
@@ -515,10 +539,9 @@ struct Frame<'a> {
     pc: u64,
     word: u32,
     instruction_bits: u32,
-    operands: Operands,
-    pre_regs: [u64; 32],
-    /// The pre-instruction f-file — `(freg x)` reads it (the READS-AND-WRITES contract).
-    pre_fregs: [u64; 32],
+    decoded: Rc<Decoded<'a>>,
+    /// `(reg x)` and `(freg x)` read what a register held before the instruction.
+    before: Before,
     pc_written: bool,
     trapped: bool,
     counter_writes: timekeeping::CounterWrites,
@@ -529,7 +552,7 @@ struct Frame<'a> {
 
 impl Frame<'_> {
     fn operand(&self, name: &str) -> (u64, u32) {
-        self.operands.get(name).unwrap_or_else(|| {
+        self.decoded.operands.get(name).unwrap_or_else(|| {
             panic!("tree reads an operand the encoding does not provide: {name}")
         })
     }
@@ -561,7 +584,8 @@ impl Frame<'_> {
             Sem::Lit(v) => (*v, 64),
             Sem::Reg(name) => {
                 let (index, _) = self.operand(name);
-                (self.pre_regs[index as usize], 64)
+                let held = self.before.get(Before::number(index as u8, false));
+                (held.unwrap_or_else(|| self.state.read_x(index as u8)), 64)
             }
             Sem::Imm(name) | Sem::Field(name) => self.operand(name),
             Sem::Pc => (self.pc, 64),
@@ -761,9 +785,13 @@ impl Frame<'_> {
                 if float {
                     // Every f-register write marks FS Dirty under the selected policy,
                     // including an unchanged value (RVP-MACHINE §2.1.1.6.7's latitude).
+                    let number = Before::number(index as u8, true);
+                    self.before.keep(number, self.state.read_f(index as u8));
                     self.state.write_f(index as u8, v);
                     privilege::mark_fp_dirty(self.state);
                 } else {
+                    let number = Before::number(index as u8, false);
+                    self.before.keep(number, self.state.read_x(index as u8));
                     self.state.write_x(index as u8, v);
                 }
                 (0, 64)
@@ -1203,7 +1231,8 @@ impl Frame<'_> {
             // ---- floating point (P4-SYSTEM.7; the contracts are schema/semantics.sexp's) ----
             Sem::FReg(name) => {
                 let (index, _) = self.operand(name);
-                (self.pre_fregs[index as usize], 64)
+                let held = self.before.get(Before::number(index as u8, true));
+                (held.unwrap_or_else(|| self.state.read_f(index as u8)), 64)
             }
             Sem::Rounding(rm) => {
                 let (field, _) = self.run(rm);
@@ -1561,5 +1590,7 @@ fn extract(insn: &InsnDef, word: u32) -> Vec<(&'static str, u64, u32)> {
 
 #[cfg(test)]
 mod counter_writes;
+#[cfg(test)]
+mod ready;
 #[cfg(test)]
 mod satp_writes;

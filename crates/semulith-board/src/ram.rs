@@ -35,6 +35,33 @@ impl Ram {
         }
     }
 
+    /// The `len` bytes from `at` as one number, 1 to 8 of them. The caller has checked that they are inside.
+    #[inline]
+    pub(crate) fn value(&self, at: usize, len: usize) -> u64 {
+        if let Some(page) = &self.pages[at / PAGE] {
+            // Wherever the page still has eight bytes, they are read at once.
+            if let Some(eight) = page[at % PAGE..].first_chunk() {
+                return u64::from_le_bytes(*eight) & low(len);
+            }
+        }
+        let mut word = [0; 8];
+        self.read(at, &mut word[..len]);
+        u64::from_le_bytes(word)
+    }
+
+    /// Store the low `len` bytes of `value` at `at`, 1 to 8 of them. The caller has checked that they fit.
+    #[inline]
+    pub(crate) fn set(&mut self, at: usize, len: usize, value: u64) {
+        if let Some(page) = &mut self.pages[at / PAGE] {
+            if let Some(eight) = page[at % PAGE..].first_chunk_mut() {
+                let kept = u64::from_le_bytes(*eight) & !low(len);
+                *eight = (kept | value & low(len)).to_le_bytes();
+                return;
+            }
+        }
+        self.write(at, &value.to_le_bytes()[..len]);
+    }
+
     /// Copy `bytes` to `at`. The caller has checked that they fit.
     pub(crate) fn write(&mut self, at: usize, bytes: &[u8]) {
         let mut done = 0;
@@ -48,9 +75,49 @@ impl Ram {
     }
 }
 
+/// The bits of a number's low `len` bytes, 1 to 8 of them.
+fn low(len: usize) -> u64 {
+    u64::MAX >> (64 - 8 * len)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every length at every place around a page's end, on a page that exists and on one that does not.
+    #[test]
+    fn a_number_is_read_and_stored_as_its_bytes_are() {
+        for len in 1..=8 {
+            for at in PAGE - 20..PAGE + 20 {
+                for exists in [false, true] {
+                    let (mut one, mut other) =
+                        (Ram::new(3 * PAGE as u64), Ram::new(3 * PAGE as u64));
+                    if exists {
+                        let old: Vec<u8> = (0..3 * PAGE).map(|i| (i % 251) as u8 | 0x80).collect();
+                        one.write(0, &old);
+                        other.write(0, &old);
+                    }
+                    let mut bytes = [0; 8];
+                    one.read(at, &mut bytes[..len]);
+                    assert_eq!(
+                        one.value(at, len),
+                        u64::from_le_bytes(bytes),
+                        "{len} at {at}"
+                    );
+                    let value = 0x0123_4567_89AB_CDEF_u64;
+                    one.set(at, len, value);
+                    other.write(at, &value.to_le_bytes()[..len]);
+                    let (mut all, mut same) = (vec![0; 3 * PAGE], vec![0; 3 * PAGE]);
+                    one.read(0, &mut all);
+                    other.read(0, &mut same);
+                    assert_eq!(all, same, "{len} at {at}");
+                    let there =
+                        |ram: &Ram| ram.pages.iter().map(Option::is_some).collect::<Vec<_>>();
+                    assert_eq!(there(&one), there(&other), "{len} at {at}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn a_page_exists_once_it_is_written() {

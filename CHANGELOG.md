@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P4-0456 (leaf P4-SYSTEM.26 slice g) — the engine works a third less for each instruction
+
+Every instruction costs the host about 32% less work. The engine now remembers what an instruction word means instead of working it out each time, and it stopped copying the whole register file at every step. Nothing else changed: Linux starts from its disk three times as before, with the same consoles, the same step counts and the same disk, to the byte.
+
 ## SEMULITH-P7-0009 (leaf P7-COMPUTER.3 slice a) — Linux works on files and compiles a program
 
 The third board now does useful work. Linux unpacks 1,020 files, searches and sorts them, and builds a C program from source with a compiler that runs on the machine. Your own computer does the same work with its own tools, and both must print the same lines.
@@ -208,8 +212,4 @@ A driver often starts with a self-test: it asks the network chip to return what 
 ## SEMULITH-P5-0034 (leaf P5-BOARD.17 slice b) — 94 promises of the network chip are tested, both ways
 
 The network chip's contract makes 55 promises. Our model keeps 47 of them in full, and both checks of each now run: the model passes, and a chip that breaks only that promise is refused. The other eight promises concern functions the model lacks, such as power saving and loopback. Each will be built, or put outside this board's scope by a recorded decision.
-
-## SEMULITH-P5-0033 (leaf P5-BOARD.17 slice a) — every promise of the serial port is tested, both ways
-
-The serial port's contract makes 19 promises, and each asks for two checks. All 38 now run. The first check of a pair examines our model and finds the promise kept. The second gives the same examination a port that breaks that one promise, and it must be refused; this shows the examination can tell the difference. The network chip's 110 checks are next.
 

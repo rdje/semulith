@@ -3,7 +3,7 @@
 # regenerates each from the family's frozen inputs (its command table) and installs it only when its digest equals the
 # pin. The snapshots are generated, so never tracked.
 #snapshot	sha256
-scripts/fixtures/state-gen/rv64gc/state_rv64gc.rs	57fc0d55203aff5f9d35be3ef0c64363b30e8e4db3403432f8182bed69f3af9b
+scripts/fixtures/state-gen/rv64gc/state_rv64gc.rs	ce96f101a6af594da7db2da039bd03e2c46897861dda958105cec2216a203163
 scripts/fixtures/guest-gen/rv64gc/guests_rv64gc.rs	ec518364d764a2c499102b2e811149fdc4d1d6a6d1ddb8c65ce0829cfd4cedc6
 scripts/fixtures/def-gen/crates/semulith-core/src/definition_rv64gc.rs	b944e941d13804545e5e5ca4ca1242384dbdc3d94d6c2d205febdc74618a6271
 scripts/fixtures/book-index/book/src/index.md	1535cff7534d069a892a79f4cae6f387a04978077f5bbea24ecded3f36e384a8
