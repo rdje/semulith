@@ -181,6 +181,14 @@ the CLI demo (`semulith demo`) and the browser bench (`bench/index.html` over th
   own events (a register read or written, an interrupt raised) join the stream, so the runtime view shows it with no
   change to the page. Scheduled when that device lands, or when a feedback round asks for it sooner.
 
+- ID: `LAB-BENCH.4` — **a machine that boots, seen**
+  Status: `proposed` (`2026-12-24`; the user's question that day, asked as an idea: a console or terminal to see what happens, above all while an operating system boots)
+  Goal: one page of the bench with a terminal that shows the console and takes keys, a line of the boot's stages with the time of each (firmware, kernel, drivers, first program, shell), and
+  the board drawn with its devices, lit when they are used, and the mode the processor is in.
+  What makes it more than a console: a run repeats exactly, so any moment of it can be shown again. A crash can be wound back instead of being made to happen again.
+  Order proposed: the terminal and the stages first, which show the most of a boot; then the live board, with `.3`; then winding back, which needs saved states of the devices too
+  (`semulith board run --save` keeps the processor and the RAM only). Ready for it: the text as it comes, typing live and its record (`P6-LINUX.4`).
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |

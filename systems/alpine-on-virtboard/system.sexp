@@ -42,4 +42,4 @@
     (line "=== the shell ended with 7 ===")
     (line "=== powering off ===")
     (never "Kernel panic") (never "Oops") (never "BUG:")
-    (exit_status 0) (restarts 1) (step_bound 12000000000)))
+    (exit_status 0) (restarts 1) (shared_least 1000) (step_bound 12000000000)))

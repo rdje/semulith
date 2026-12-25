@@ -48,8 +48,10 @@ use std::process::ExitCode;
 mod live;
 mod save;
 mod script;
+mod share;
 use live::{Live, Look};
 use script::Script;
+use share::Shares;
 
 const DEFAULT_STEPS: u64 = 100_000_000;
 const NETBOARD: &str = "netboard-lab-v0";
@@ -514,6 +516,7 @@ fn until_it_ends(
     steps: RangeInclusive<u64>,
     stop_at: Option<u64>,
     typist: &mut Typist,
+    shares: &mut Shares,
     console: &mut Console<impl Write>,
 ) -> Result<String, Halt> {
     let failed = |why| Err(Halt::Failed(why));
@@ -539,6 +542,7 @@ fn until_it_ends(
             let taken = step - 1;
             return Ok(format!("stopped at {from_pc:#x}, after {taken} steps"));
         }
+        shares.look(hart);
         match board.step(hart, &mut events) {
             Step::Went => {}
             Step::Asked(ask) => return asked(ask, step),
@@ -547,6 +551,7 @@ fn until_it_ends(
         let quiet = events.is_empty();
         let before = chain.take();
         for event in events.drain(..) {
+            shares.event(&event, hart);
             let HartEvent::Trap {
                 cause,
                 tval,
@@ -660,6 +665,7 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>]) -> M) -> E
         },
     };
     let mut typist = Typist { script, live };
+    let mut shares = Shares::default();
     let mut shown = Console::new(std::io::stdout());
     let mut input = request.serial_input.clone().into_bytes();
     let (mut taken, mut restarts) = (0, 0);
@@ -676,6 +682,7 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>]) -> M) -> E
             steps,
             request.stop_at,
             &mut typist,
+            &mut shares,
             &mut shown,
         );
         let console = board.console();
@@ -708,6 +715,7 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>]) -> M) -> E
                 }
                 remarks(&mut board);
                 typist.script.starts_again();
+                shares.starts_again();
                 shown.written = 0;
                 taken = step;
             }
@@ -721,6 +729,9 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>]) -> M) -> E
         }
     }
     let code = report(&mut board, &hart, &end);
+    if let Some(said) = shares.said() {
+        eprintln!("{said}");
+    }
     if let Some(left) = typist.script.left() {
         eprintln!("{left}");
     }

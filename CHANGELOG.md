@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P6-0007 (leaf P6-LINUX.5) — Programs under Linux share the modelled processor, counted on the processor
+
+Linux runs several programs on one processor by letting a timer interrupt them. The board's command now counts how often that happens by watching the processor itself, without asking Linux. The run must show it at least a stated number of times.
+
 ## SEMULITH-P6-0006 (leaf P6-LINUX.2) — The firmware below Linux answers as its specification says
 
 A small program now takes Linux's place on the board and calls the firmware's services one by one: version, timer, console, processor state and shutdown. Each answer is compared with the official specification. All 22 calls are answered as it says.

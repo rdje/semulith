@@ -80,9 +80,13 @@ kernel banner alone is insufficient.**
   Left: slice c, with `.1` b: the run's identity in one record.
 
 - ID: `P6-LINUX.5` — **run a guest program and exercise scheduling**
-  Status: `pending`
+  Status: `done` (`2026-12-24`)
   Goal: execute a userspace program; demonstrate timer-driven preemption actually occurring.
   Acceptance: scheduling is demonstrated by observed preemption, not by the kernel booting.
+  Done (`2026-12-24`, `SEMULITH-P6-0007`; evidence target/p6-linux/5). The programs are Alpine's own, unmodified, and one that the session writes in the shell. Preemption is counted in the
+  board's command (`crates/semulith-cli/src/board/share.rs`): a supervisor timer interrupt taken in user mode, after which the next instruction in user mode runs under another `satp`.
+  Result: 580,513 such interrupts, and after 262,548 of them another program went on; the document asks for at least 1000. The run is `.6`'s session with its reboot, on the code of
+  this slice: console 25,942 bytes, SHA-256 `8850bb18a15032ab8afbcb1b894304d24476f5036c0b4f55f70367db2b29c877`, 9,327,828,480 steps. The kernel's count for two busy programs (`nonvoluntary_ctxt_switches`) agrees that both were interrupted.
 
 - ID: `P6-LINUX.6` — **shutdown and reboot**
   Status: `done` (`2026-12-24`)
@@ -110,7 +114,7 @@ kernel banner alone is insufficient.**
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `P6-LINUX.1` | `active` | slice b: a run by the landed commit, from an empty download store |
-| 2 | `P6-LINUX.5` | `pending` | a program and preemption, judged by the machine and not by the console |
+| 2 | `P6-LINUX.7` | `pending` | where a failure at the boot belongs: the cases met so far, each with its owner |
 
 ## Trial before the tree opened (`2026-12-24`)
 
@@ -205,6 +209,17 @@ Run while `P4-SYSTEM.26` keeps version 3 of the processor open, to find what Lin
 - [x] **NO REGRESSION** — `BOARD-GEN --self-test: 26 pass / 0 fail`; no model file changes in this slice.
 - [x] **LOCKSTEP** — the toolbox, the doctrine's page, the P6 chapter, live documents.
 
+`P6-LINUX.5` (`2026-12-24`, `SEMULITH-P6-0007`):
+
+- [x] **ROOT CAUSE (the issue)** — that programs share the processor was read from Linux's own files (`grep -c nonvol systems/alpine-on-virtboard/init`
+  printed 2), so the system under test was its own witness.
+- [x] **FIX** — `crates/semulith-cli/src/board/share.rs`; `shared_least` in `schema/system.sexp`, judged by `scripts/linux_system.py`.
+- [x] **ADDRESSED (verified)** — `LINUX-SYSTEM alpine-on-virtboard: ok` with `another went on 262548 times`, console SHA-256
+  `8850bb18a15032ab8afbcb1b894304d24476f5036c0b4f55f70367db2b29c877`; `a_program_that_goes_on_itself_gave_nothing_away` and
+  `nothing_else_takes_the_processor_from_a_program` hold the counter, and three controls hold the judge.
+- [x] **NO REGRESSION** — `cargo test -p semulith-cli --test board`: 32 passed, 0 failed; `LINUX-SYSTEM --self-test: 34 pass / 0 fail`.
+- [x] **LOCKSTEP** — the board's handbook, the P6 chapter, live documents.
+
 The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 
 - [x] **ROOT CAUSE (WHY + WHERE)** — `REQ-D-SBI` sat in the CPU's catalogue though no firmware runs before this tree, and this tree did not name it: `git show 620afecd:docs/tasks/P6-LINUX.md | grep -c REQ-D-SBI` = 0.
@@ -223,6 +238,7 @@ The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 | `2026-12-24` | `P6-LINUX.4` b | a live Linux session and its replay, 31 command tests | the same console and 4,676,934,368 steps |
 | `2026-12-24` | `P6-LINUX.3` | the machine at the kernel's first instruction, 35 controls | 6 of 6 requirements, after 6,512,898 steps |
 | `2026-12-24` | `P6-LINUX.2` | 22 calls to the firmware from supervisor mode, 34 controls | every answer as specified |
+| `2026-12-24` | `P6-LINUX.5` | one whole run with the count, 34 controls | 262,548 times another program went on |
 
 ## Commit Log
 
@@ -234,6 +250,7 @@ The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 | `P6-LINUX.4` b | `SEMULITH-P6-0004` | a person types, and the session can be played again |
 | `P6-LINUX.3` | `SEMULITH-P6-0005` | the state in which Linux is entered |
 | `P6-LINUX.2` | `SEMULITH-P6-0006` | the firmware's services, called and judged |
+| `P6-LINUX.5` | `SEMULITH-P6-0007` | the timer shares the processor out, seen on it |
 
 ## Changelog
 

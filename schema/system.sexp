@@ -38,10 +38,12 @@
   (field (name start) (type string) (pattern "^0x[0-9a-f]{1,4}(_[0-9a-f]{4})*\\Z"))
   (field (name device_tree) (type string) (pattern "^0x[0-9a-f]{1,4}(_[0-9a-f]{4})*\\Z")))
 
-;; `line`: text the console must show, each at least once and in this order. `never`: text it must not show.
+;; `line`: text the console must show, each at least once and in this order. `never`: text it must not show. `shared_least`: how often, at least, the timer must take the processor
+;; from a program so that another goes on. The board's command counts that on the processor itself.
 (construct (name expect)
   (field (name line) (type string) (repeat yes) (min-length 1))
   (field (name never) (type string) (repeat yes) (min-length 1))
   (field (name exit_status) (type integer))
   (field (name restarts) (type integer) (optional yes))
+  (field (name shared_least) (type integer) (optional yes))
   (field (name step_bound) (type integer)))

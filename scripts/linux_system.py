@@ -72,7 +72,7 @@ def read(system: str, root: Path = ROOT) -> dict:
                 first=folder / str(one(tree, "first_program")), session=folder / said if (said := str(one(tree, "session", ""))) else None, arguments=str(one(tree, "boot_arguments")), image=str(one(tree, "image_sha256")),
                 place={k: int(str(one(place, k)), 16) for k in ("kernel", "root", "start", "device_tree")},
                 lines=[str(f[1]) for f in forms(expect, "line")], never=[str(f[1]) for f in forms(expect, "never")],
-                status=int(one(expect, "exit_status")), bound=int(one(expect, "step_bound")), restarts=int(one(expect, "restarts", 0)))
+                status=int(one(expect, "exit_status")), bound=int(one(expect, "step_bound")), restarts=int(one(expect, "restarts", 0)), shared=int(one(expect, "shared_least", 0)))
 
 
 def board(name: str, root: Path = ROOT) -> dict:
@@ -292,7 +292,10 @@ def build(system: dict, root: Path = ROOT) -> str:
 
 
 # --- the run ----------------------------------------------------------------------------------------------------------------------------------------
-def judge(system: dict, console: str, status: int) -> list[str]:
+SHARED = re.compile(r"^the timer took the processor from a program (\d+) times, and another went on (\d+) times$", re.MULTILINE)
+
+
+def judge(system: dict, console: str, status: int, report: str = "") -> list[str]:
     """What the run lacks of the document's `expect`: the lines in their order, the texts that must be absent, the exit status."""
     faults, at = [], 0
     for line in system["lines"]:
@@ -304,6 +307,9 @@ def judge(system: dict, console: str, status: int) -> list[str]:
     faults += [f"the console shows {text!r}" for text in system["never"] if text in console]
     if status != system["status"]:
         faults.append(f"the command ended with {status}, and the document says {system['status']}")
+    counted = SHARED.search(report)
+    if (int(counted.group(2)) if counted else 0) < system["shared"]:
+        faults.append(f"another program went on after the timer {counted.group(2) if counted else 'no'} times, and the document says at least {system['shared']}")
     return faults
 
 
@@ -317,8 +323,8 @@ def run(system: dict, tool: Path, root: Path = ROOT) -> tuple[list[str], str]:
         done = subprocess.run([str(tool), "board", "run", str(image), "--board", system["board"], "--steps", str(system["bound"]), "--restarts", str(system["restarts"]), *typed],
                               stdout=console, stderr=errors, stdin=subprocess.DEVNULL, check=False)
     said = (folder / "console.txt").read_bytes()
-    last = (folder / "stderr.txt").read_text(errors="replace").strip().splitlines()
-    return judge(system, said.decode(errors="replace"), done.returncode), f"console {len(said)} bytes, SHA-256 {sha(said)}; {last[-1] if last else 'no last word'}"
+    report = (folder / "stderr.txt").read_text(errors="replace").strip()
+    return judge(system, said.decode(errors="replace"), done.returncode, report), f"console {len(said)} bytes, SHA-256 {sha(said)}; {'; '.join(report.splitlines()) or 'no last word'}"
 
 
 # --- the controls -----------------------------------------------------------------------------------------------------------------------------------
@@ -427,17 +433,21 @@ def self_test() -> int:
         arm("RED a clock of another rate", "the clock's rate, 50 Hz", lambda: documents(board_dts=("<50>", "<60>")))
         arm("RED a board that moved", "it lacks the board's region at 0x40", lambda: documents(board_sexp=('(base "0x10")', '(base "0x40")')))
 
-    system = dict(lines=["Linux version", "userspace", "bye"], never=["Oops"], status=0)
+    system = dict(lines=["Linux version", "userspace", "bye"], never=["Oops"], status=0, shared=0)
     good = "Linux version 7\nuserspace\nbye\n"
 
-    def verdict(console: str, status: int = 0) -> None:
-        faults = judge(system, console, status)
+    def verdict(console: str, status: int = 0, shared: int = 0, report: str = "") -> None:
+        faults = judge(system | {"shared": shared}, console, status, report)
         require(not faults, "; ".join(faults))
     arm("GREEN a console with every line in order", None, lambda: verdict(good))
     arm("RED a banner alone", "never shows 'userspace'", lambda: verdict("Linux version 7\n"))
     arm("RED the lines in another order", "after the line before it", lambda: verdict("userspace\nLinux version 7\nbye\n"))
     arm("RED a text that must be absent", "shows 'Oops'", lambda: verdict(good + "Oops\n"))
     arm("RED another exit status", "ended with 1", lambda: verdict(good, 1))
+    count = "board run: passed\nthe timer took the processor from a program 9 times, and another went on 4 times\nmore"
+    arm("GREEN programs that shared the processor as often as they must", None, lambda: verdict(good, 0, 4, count))
+    arm("RED programs that shared the processor once too few", "went on after the timer 4 times, and the document says at least 5", lambda: verdict(good, 0, 5, count))
+    arm("RED a run that says nothing of sharing", "went on after the timer no times", lambda: verdict(good, 0, 1, "board run: passed"))
     for line in missed:
         print(f"LINUX-SYSTEM self-test MISS: {line}")
     print(f"LINUX-SYSTEM --self-test: {passed} pass / {len(missed)} fail")
