@@ -71,8 +71,8 @@ program had flushed. What was not flushed is lost with the power, and the comman
 the file as it was, and so does a run that changed nothing. If somebody else changed the file meanwhile, the command says so and leaves it alone.
 
 `--disk-read-only FILE` gives a disk that no program can write. Without either the disk has no sectors. `--restarts N` lets a program that asks for a
-reset start again, and it finds the disk as it left it. The [second board's book](../../docs/models/virtboard-lab-v0/src/running-a-program.md)
-describes the other options.
+reset start again, and it finds the disk as it left it. The [book](../../docs/models/computer-lab-v0/src/running-a-program.md) says what a
+driver should know, and the [second board's](../../docs/models/virtboard-lab-v0/src/running-a-program.md) describes the other options.
 
 A program that sleeps until a device wakes it has not ended while the disk works, a character is on its way, or a script or a person may still type.
 
@@ -104,4 +104,5 @@ The [second board's table](../virtboard-lab-v0/DOSSIER.md) holds here too, but f
 | the board in Rust | `crates/semulith-board/src/computer.rs`, with 203 of the laboratory's 210 programs run on it, five of them with the timer set first |
 | `semulith board run --board computer-lab-v0` | runs a file on it, with a disk from the host |
 | `probes/` | three firmware probes, run by `semulith board probe --board computer-lab-v0` with the second board's five |
-| its book, a gate's report, a release decision | to come |
+| its book | [`docs/models/computer-lab-v0/`](../../docs/models/computer-lab-v0/src/introduction.md) |
+| a gate's report, a release decision | to come |

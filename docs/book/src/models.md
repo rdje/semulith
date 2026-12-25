@@ -39,6 +39,9 @@ Registered units:
   controller, which brings the interrupts of the devices to the harts. `computer-lab-v0` composes it.
 - **`virtio-blk-lab-v0`** (kind: device) — `docs/models/virtio-blk-lab-v0/`. A disk: the block device of
   VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
+- **`computer-lab-v0`** (kind: board) — `docs/models/computer-lab-v0/`. The third board: the second one with
+  that interrupt controller and that disk, so a program can sleep until a device calls it,
+  and keep its files when the power goes (`P7-COMPUTER.2`).
 
 The device/board books adapt the arc: devices have no instruction encodings or
 pinned CPU reference models. Their materials fragments state those limits.

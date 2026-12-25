@@ -88,6 +88,9 @@ board-map (virtboard-lab-v0)	profiles/virtboard-lab-v0/board.sexp	generated/prof
 platform-export (virtboard-lab-v0)	profiles/virtboard-lab-v0/board.sexp	generated/profiles/virtboard-lab-v0/platform.sexp	PLATFORM-GEN
 platform-processor-facts (virtboard-lab-v0)	profiles/rv64gc-lab-v0/profile.sexp	generated/profiles/virtboard-lab-v0/platform.sexp	PLATFORM-GEN
 platform-environment-parameters (virtboard-lab-v0)	profiles/rv64gc-lab-v0/contract-obligations.sexp	generated/profiles/virtboard-lab-v0/platform.sexp	PLATFORM-GEN
+board-definition (computer-lab-v0)	profiles/computer-lab-v0/board.sexp	docs/models/computer-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
+internal-contracts (computer-lab-v0)	profiles/computer-lab-v0/	docs/models/computer-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
+board-probes (computer-lab-v0)	profiles/computer-lab-v0/probes/	generated/profiles/computer-lab-v0/probes.rs	BOARD-GEN
 obligations (computer-lab-v0)	generated/profiles/computer-lab-v0/requirements.sexp	generated/profiles/computer-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 encodings (computer-lab-v0)	definitions/riscv/	generated/profiles/computer-lab-v0/encoding.sexp	BOARD-GEN
 composed-catalogues (computer-lab-v0)	profiles/computer-lab-v0/board.sexp	generated/profiles/computer-lab-v0/requirements.sexp	BOARD-GEN

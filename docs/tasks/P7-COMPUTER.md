@@ -74,6 +74,9 @@ preserves the relevant CPU, device and event state.
   asks for what must be refused. The second board's five run here too. A probe now lists what a device writes to RAM, what its interrupt line does, and the disk before and after. Each device runs alone
   as before; the interrupt controller hears the lines that the probe lists and not the ones that another device drives, so a fault in one is never the other's. Rejected: letting the lone devices drive
   each other. One fault would then show in two of them, and the first in the order of their names would be blamed.
+  Slice f (`2026-12-25`, `SEMULITH-P7-0007`; evidence target/p7/f): **the third board has a book and is a registered unit**: `docs/models/computer-lab-v0/`, 24 answers in `materials/category-needs.sexp`, and
+  its generated tables under MATERIALS-BILL. The page for drivers says what this board asks of them that QEMU's machine does not show at once: flush what must last, sleep and do not count
+  instructions, tell the disk and then the controller. The chapter on what a unit demands had one demand that no board had met, a device that writes memory; it now says what that cost.
 
 - ID: `P7-COMPUTER.3` — **file workloads**
   Status: `pending`
@@ -104,7 +107,7 @@ preserves the relevant CPU, device and event state.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P7-COMPUTER.2` | `active` | slice f: the board's book; its eight firmware probes pass, and each planted fault went to its owner |
+| 1 | `P7-COMPUTER.2` | `active` | slice g: the suite's three workloads on the disk; the board runs files, its eight firmware probes pass, and it has a book |
 
 ## Decisions
 
@@ -127,6 +130,14 @@ preserves the relevant CPU, device and event state.
 - `P6-LINUX` gate `LINUX`: it blocks the claim, not the work.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P7-COMPUTER.2` slice f (`2026-12-25`, `SEMULITH-P7-0007`):
+
+- [x] **ROOT CAUSE (the issue)** — `git grep -c 'computer-lab-v0' -- materials/units.sexp` found no line: UNIT-BOOKS, MATERIALS-BILL and SCOPE-COVERAGE read the registry, so none of them judged the third board.
+- [x] **FIX** — `docs/models/computer-lab-v0/`, nine pages; one row in `materials/units.sexp`, 24 in `materials/category-needs.sexp`, three in `doctrine/fact_ownership.tsv`.
+- [x] **ADDRESSED (verified)** — `scripts/check_unit_books.sh`: `13 book(s)`; `scripts/check_materials_bill.sh` and `scripts/check_scope_coverage.sh`: `rc=0` each, with this board among their units (`target/p7/f/pre.log`).
+- [x] **NO REGRESSION** — the quick checks side by side: `rc=0` for each (`target/p7/f/pre.log`). No code changed.
+- [x] **LOCKSTEP** — `README.md`, the catalogue of books, the chapter on what a unit demands, the P7 chapter, the board's dossier, live documents.
 
 `P7-COMPUTER.2` slice e (`2026-12-25`, `SEMULITH-P7-0006`):
 
@@ -194,6 +205,7 @@ preserves the relevant CPU, device and event state.
 | `2026-12-25` | `P7-COMPUTER.2` c | the third board's tests and planted faults | 186 tests pass; 37 of 37 faults caught |
 | `2026-12-25` | `P7-COMPUTER.2` d | the command's tests and planted faults | 38 tests pass; 31 of 31 faults caught |
 | `2026-12-25` | `P7-COMPUTER.2` e | the judge's tests and planted faults | 13 tests pass; 33 of 33 faults caught |
+| `2026-12-25` | `P7-COMPUTER.2` f | the checks of books, materials and scope | 13 units judged, `rc=0` |
 
 ## Commit Log
 
@@ -205,6 +217,7 @@ preserves the relevant CPU, device and event state.
 | `P7-COMPUTER.2` c | `SEMULITH-P7-0004` | the board with both |
 | `P7-COMPUTER.2` d | `SEMULITH-P7-0005` | the command, with a disk |
 | `P7-COMPUTER.2` e | `SEMULITH-P7-0006` | the firmware probes |
+| `P7-COMPUTER.2` f | `SEMULITH-P7-0007` | the book |
 
 ## Changelog
 
@@ -215,3 +228,4 @@ preserves the relevant CPU, device and event state.
 - `2026-12-25`: `.2` slice c done (`SEMULITH-P7-0004`): the third board has the interrupt controller and the disk, and runs programs from Rust; slice d, the command, is next.
 - `2026-12-25`: `.2` slice d done (`SEMULITH-P7-0005`): a file runs on the third board with a disk from the host; slice e, the firmware probes, is next.
 - `2026-12-25`: `.2` slice e done (`SEMULITH-P7-0006`): the third board's firmware probes pass; slice f, its book, is next.
+- `2026-12-25`: `.2` slice f done (`SEMULITH-P7-0007`): the third board has its book; slice g, the three workloads on the disk, is next.

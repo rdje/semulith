@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P7-0007 (leaf P7-COMPUTER.2 slice f) — The third board has its handbook
+
+The computer with a disk has a book now: what it was built from, what those documents leave open, how a program uses the disk and the interrupts, and what was tested. It is also registered as a unit, so the checks that hold the other models to their sources hold this board too.
+
 ## SEMULITH-P7-0006 (leaf P7-COMPUTER.2 slice e) — When the disk writes a wrong byte, we know whose fault it is
 
 The third board has its own small test programs: one drives the disk, one follows an interrupt from the serial port to the processor, and one asks for everything that must be refused. The disk writes memory by itself, so the judge now also checks each byte it writes, each interrupt line, and what is left on the disk when the power goes. If something is wrong, it names the board, the device or the processor.
@@ -212,8 +216,4 @@ All 28 places that asked this way now read the text without a pipe, and a test r
 The README named CPUs and DSPs only, and did not say that a board exists. It now opens with the whole aim: CPUs, DSPs, MCUs, GPUs, NPUs, and the boards built from
 them. A table under it says what each kind has today; for MCUs, GPUs and NPUs that is nothing yet. The roadmap, the book's introduction and the About text
 on GitHub say the same.
-
-## SEMULITH-P5-0032 (leaf P5-BOARD.7) — the board has a gate report, and it says what is missing
-
-The board now has its own gate, measured from its files, and the first verdict is `incomplete`. Three of five questions are green: it uses the accepted processor, it answers everything that processor needs, and its firmware probes pass. Two are open. Its devices promise 148 checks that nothing links to a test yet, and nobody has decided to accept the board.
 

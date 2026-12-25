@@ -7,8 +7,8 @@
 > The catalogue owns the category definitions (cited below as C01–C24); nothing here
 > restates them. What this chapter adds is the *demand* and the *price*, measured on the
 > two processor units this project has actually built — `rv64i-lab-v0` (CPU) and
-> `dsp56300-lab-v0` (DSP) — and on the two boards that run programs, `netboard-lab-v0` and
-> `virtboard-lab-v0`. (The *device* units are registered and fully dossiered; their
+> `dsp56300-lab-v0` (DSP) — and on the boards that run programs, `netboard-lab-v0`,
+> `virtboard-lab-v0` and `computer-lab-v0`. (The *device* units are registered and fully dossiered; their
 > per-category demand is the device dossiers' own.)
 >
 > **This is a live chapter.** It is re-derived, not just re-read: each unit the project
@@ -159,11 +159,11 @@ worth more than a number.
 
 ---
 
-## Board — measured on `netboard-lab-v0` and `virtboard-lab-v0`
+## Board — measured on `netboard-lab-v0`, `virtboard-lab-v0` and `computer-lab-v0`
 
 This list was written before the first board existed, from what the composition machinery
-demands. Its first four demands are what the two boards had to answer before a program ran
-on them. The fifth has not come up yet: on both, nothing but the hart writes memory.
+demands. Its first four demands are what each board had to answer before a program ran on
+it. The fifth came up with the third board, whose disk writes memory by itself.
 
 **17. The composition itself** (C01, C19). Which units, merged into one definition —
 possible only because every source of truth is one format; two formats would be two merge
@@ -191,6 +191,9 @@ first hundred instructions.
 DSP56300 dedicates status bits to core-vs-DMA priority — the fabric matters enough that
 architectures spend register space on it. *Absence prevents*: any statement about
 device-driver-facing behaviour, which is most of what an OS observes.
+Measured on `computer-lab-v0`: the processor's contract said that nothing but the hart
+writes memory, so a lock could have been taken although the disk had written to it. The
+board could not be composed until the contract said what such a device owes the hart.
 
 ---
 
