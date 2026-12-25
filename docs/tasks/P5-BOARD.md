@@ -666,10 +666,14 @@ incompatible CPU/environment assumption remains**.
   Next: b, the two reviewers' reading, which can begin before the processor's decision; c, the decision.
 
 - ID: `P5-BOARD.21` — **the serial port's whole character and its own rate**
-  Status: `pending` (opened `2026-12-24` by `.20` slice a)
+  Status: `active` (opened `2026-12-24` by `.20` slice a; slice a done the same day)
   Goal: `REQ-D-16550-LCR-FORMAT` and `REQ-D-16550-DIVISOR` at `implemented`. The part sends and receives a character as the bits on the line, with the parity and the stop bits that LCR asks for,
   and checks parity and the first stop bit itself; its baud generator counts the input clock, and a load of either latch loads the counter.
-  Acceptance: the four checks of the two rules examine the line's bits and the counter; a sender with another format gives the errors that Table 7-7 and §7.7.6 say; the five probes pass.
+  Acceptance: the four checks of the two rules examine the line's bits and the counter; a sender with another format gives the errors that §7.7.8 says; the five probes pass.
+  Slice a (`2026-12-24`, `SEMULITH-P5-0053`; evidence target/p5-board-21/a): **the bits of a character**, `crates/semulith-board/src/tl16c550c/frame.rs`. The line carries frames; the part makes
+  them from LCR and finds parity errors, a missing stop bit and a break itself, where the board used to say so. Fifteen formats are held to lines written by hand from Tables 7-6 and 7-7.
+  Two things the old form hid: a break has no stop bit, so FE is set with BI; and a long break is one character, since the receiver waits for the line to mark (§7.7.8, bit 4).
+  19 of 19 planted faults are caught. No probe's record and no step of a program moved. Next: b, the baud counter.
 
 - ID: `P5-BOARD.15` — **a board for archogen's first machine**
   Status: `active` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; slices a to j done `2026-12-24`)
@@ -755,7 +759,7 @@ incompatible CPU/environment assumption remains**.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `P5-BOARD.15` | `active` | archogen's machine: archogen's spike on the second board, once it sets the serial format |
-| 2 | `P5-BOARD.21` | `pending` | the serial port's two rules kept in part: the bits of a character, and its own rate |
+| 2 | `P5-BOARD.21` | `active` | slice b: the serial port's own baud counter, the last of its rules kept in part |
 | 3 | `P5-BOARD.20` | `active` | slice b: two reviewers read the second board against its sources |
 
 ## Decisions
@@ -1065,6 +1069,14 @@ incompatible CPU/environment assumption remains**.
 - [x] **NO REGRESSION** — `cargo test -p semulith-board`: `test result: ok. 97 passed; 0 failed`, the four probes and the laboratory's programs among them. The board-verdict fixture's pins followed the two statements of the serial port's dossier, which `board_verdict.py` does not read.
 - [x] **LOCKSTEP** — both dossiers, the composition verdict, both device books, the board's book, the P5 chapter and live documents.
 
+`P5-BOARD.21` slice a (`2026-12-24`, `SEMULITH-P5-0053`):
+
+- [x] **ROOT CAUSE (the issue)** — `REQ-D-16550-LCR-FORMAT` was `partial`: `grep -c 'parity(' crates/semulith-board/src/tl16c550c.rs` printed 0, and a board had to say that a character was damaged.
+- [x] **FIX** — `crates/semulith-board/src/tl16c550c/frame.rs`; `character_time` and `arrive` in `tl16c550c.rs`; both boards' serial lines; the state census names the mark after a break.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 141 passed; 0 failed`; `grep -c '^caught' target/p5-board-21/a/mutations.log` printed 19, of 19.
+- [x] **NO REGRESSION** — the same `141 passed; 0 failed` has the nine probes and the laboratory's programs among it, their records unchanged; `BOARD-VERDICT: ok`.
+- [x] **LOCKSTEP** — the part's dossier, census and book, the board's definition, manifest and book, live documents.
+
 `P5-BOARD.20` slice a (`2026-12-24`, `SEMULITH-P5-0052`):
 
 - [x] **ROOT CAUSE (the issue)** — `ls profiles/virtboard-lab-v0 | grep -c board-gate` printed 0, so no report read the second board, and its open points were told in prose.
@@ -1179,6 +1191,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.21` slice a done (`SEMULITH-P5-0053`) — the 16550 sends and checks a character bit by bit, with its parity, stop bits and breaks.
 - `2026-12-24`: `.20` slice a done (`SEMULITH-P5-0052`) — the gate's report reads the second board: `incomplete`, three of five questions open, each with an owner; `.21` opened.
 - `2026-12-24`: `.15` slice j done (`SEMULITH-P5-0051`) — the second board and its three devices are registered units, each with a book; `.20` opened for its gate report.
 - `2026-12-24`: `.15` slice i done (`SEMULITH-P5-0050`) — the second board's five firmware probes; a judge for any board; one fault found in the board and repaired.

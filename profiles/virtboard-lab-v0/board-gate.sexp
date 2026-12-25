@@ -27,7 +27,7 @@
 (open (axis B-PROCESSOR) (owner "P4-SYSTEM.26")
   (statement "The board pins version 3 of its processor, which has its evidence and waits for its release decision."))
 (open (axis B-DEVICES) (owner "P5-BOARD.21")
-  (statement "The serial port keeps two of its 46 rules in part: a character crosses the line whole, without parity and stop bits, and the board and not the part makes the rate from the divisor."))
+  (statement "The serial port keeps one of its 46 rules in part: the board and not the part makes the rate from the divisor, so a load of the divisor does not start the count anew."))
 (open (axis B-RELEASE) (owner "P5-BOARD.20")
   (statement "Two reviewers who did not write the board read it against its sources first; then the board needs a decision of its own."))
 

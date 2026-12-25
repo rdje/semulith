@@ -2,7 +2,7 @@
 use super::*;
 use crate::clint::Clint;
 use crate::finisher::Finisher;
-use crate::tl16c550c::{Tl16c550c, CTS, DCD, DSR, FIFO_DEPTH};
+use crate::tl16c550c::{half_bits, Frame, Tl16c550c, BI, CTS, DCD, DSR, FIFO_DEPTH};
 use crate::virtboard::{map, Virtboard};
 use std::collections::VecDeque;
 
@@ -85,7 +85,20 @@ impl Wired {
 /// How long a character takes: half its bits times two, sixteen input clocks each, for each unit
 /// of the divisor.
 fn lasts(part: &Tl16c550c) -> u64 {
-    u64::from(part.half_bits()) * 8 * u64::from(part.divisor().max(1)) * 10_000_000
+    u64::from(half_bits(part.format())) * 8 * u64::from(part.divisor().max(1)) * 10_000_000
+}
+
+impl Wired {
+    /// The terminal reads what is sent in the part's own format. A break shows nothing.
+    fn transmit(&mut self) {
+        let format = self.part.format();
+        if let Some(frame) = self.part.character_time() {
+            let (character, errors) = frame.received(format);
+            if errors & BI == 0 {
+                self.sent.push(character);
+            }
+        }
+    }
 }
 
 impl Device for Wired {
@@ -105,10 +118,10 @@ impl Device for Wired {
         if self.passed < self.lasts {
             return;
         }
-        self.sent.extend(self.part.character_time());
+        self.transmit();
         if self.part.has_a_place() {
             if let Some(character) = self.arrives.pop_front() {
-                self.part.arrive(character, 0);
+                self.part.arrive(Frame::new(character, self.part.format()));
             }
         }
         (self.passed, self.lasts) = (0, lasts(&self.part));
@@ -116,7 +129,7 @@ impl Device for Wired {
 
     fn output(&mut self) -> Vec<Vec<u8>> {
         for _ in 0..=FIFO_DEPTH {
-            self.sent.extend(self.part.character_time());
+            self.transmit();
         }
         vec![self.sent.clone()]
     }

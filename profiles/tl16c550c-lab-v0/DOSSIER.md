@@ -63,8 +63,10 @@ The model has no clock and no pins that a register cannot show. Whoever composes
 arrives on the line, and how the modem inputs stand. It counts what a guest did and cannot see: a character written with no place
 free, a read with none waiting, a write to a status register.
 
-Two records are `partial`. The model sends whole characters, so there are no stop bits and no parity in it, and the board reports
-whether a character arrived with an error (`LCR-FORMAT`). It holds the divisor and generates no rate from it (`DIVISOR`).
+A character crosses the line with every level that its sender's format gives it: the start bit, 5 to 8 data bits, the parity bit and
+the stop bits. The part reads it in its own format and finds the errors itself.
+
+One record is `partial`: the model holds the divisor, and the board makes the rate from it (`DIVISOR`).
 
 Each of the 46 rules has two checks: the model passes an examination, and a port that breaks this one rule fails the same
 examination. Writing the model found one error here: the FIFO expectations had not selected 8 data bits, and after a reset the

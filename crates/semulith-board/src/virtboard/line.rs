@@ -1,7 +1,7 @@
 //! The serial line of the board: the part, what is at the other end, and the time a character takes
 //! (`D-VIRT-UART-WIRE`).
 use super::CLOCK_HZ;
-use crate::tl16c550c::{Notes, Tl16c550c, CTS, DCD, DSR, FIFO_DEPTH};
+use crate::tl16c550c::{half_bits, Frame, Notes, Tl16c550c, BI, CTS, DCD, DSR, FIFO_DEPTH};
 use semulith_core::env::{AccessWidth, Failure};
 use std::collections::VecDeque;
 
@@ -44,12 +44,20 @@ impl Line {
 
     /// A character time has passed: one character may leave, and one may arrive.
     fn character_time(&mut self) {
-        self.sent.extend(self.part.character_time());
+        self.transmit();
         if self.part.has_a_place() {
             if let Some(character) = self.recorded.pop_front() {
-                self.part.arrive(character, 0);
+                self.part.arrive(Frame::new(character, self.part.format()));
             }
         }
+    }
+
+    /// The terminal has the part's own format, so it reads what was sent. A break shows nothing.
+    fn transmit(&mut self) {
+        let format = self.part.format();
+        let shown = self.part.character_time().map(|f| f.received(format));
+        self.sent
+            .extend(shown.and_then(|(character, errors)| (errors & BI == 0).then_some(character)));
     }
 
     /// A load, or a store of `data`, of one byte: the registers are one byte apart.
@@ -75,7 +83,7 @@ impl Line {
     /// The run is over: the characters in the transmitter leave, and the console is whole.
     pub(super) fn finish(&mut self) -> &[u8] {
         for _ in 0..=FIFO_DEPTH {
-            self.sent.extend(self.part.character_time());
+            self.transmit();
         }
         &self.sent
     }
@@ -113,7 +121,7 @@ impl Line {
 fn character_ticks(part: &Tl16c550c) -> u64 {
     let divisor = u64::from(part.divisor().max(1));
     // A character has half_bits / 2 bit times, and a bit time 16 * divisor cycles of the input clock.
-    (u64::from(part.half_bits()) * 8 * divisor * CLOCK_HZ).div_ceil(INPUT_HZ)
+    (u64::from(half_bits(part.format())) * 8 * divisor * CLOCK_HZ).div_ceil(INPUT_HZ)
 }
 
 #[cfg(test)]
@@ -186,5 +194,20 @@ mod tests {
             line.tick();
         }
         assert_eq!((line.unread(), read(&mut line, DATA)), (0, 1));
+    }
+
+    /// A break is on the line for as long as LCR asks, with a character behind it or not, and the
+    /// console shows none of it.
+    #[test]
+    fn a_break_shows_nothing_on_the_console() {
+        let mut line = Line::new(&[]);
+        for (address, data) in [(LCR, 0x03), (DATA, b'a'), (LCR, 0x43), (DATA, b'b')] {
+            line.part.store(address, data);
+            line.character_time();
+        }
+        line.character_time();
+        line.part.store(LCR, 0x03);
+        line.part.store(DATA, b'c');
+        assert_eq!(line.finish(), b"ac");
     }
 }

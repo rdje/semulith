@@ -154,7 +154,9 @@ impl Port {
             (Some(Wrong::IgnoresTheDivisorBit), IER) => value = part.ier,
             (Some(Wrong::KeepsHighEnables), IER) if !divisor => value |= self.memory,
             (Some(Wrong::OnesWhenEmpty), DATA) if empty && !divisor => value = 0xFF,
-            (Some(Wrong::OnesAboveTheCharacter), DATA) if !divisor => value |= !part.word(),
+            (Some(Wrong::OnesAboveTheCharacter), DATA) if !divisor => {
+                value |= 0xE0 << (part.lcr & 3);
+            }
             (Some(Wrong::KeepsHighModemBits), MCR) => value |= self.memory,
             (Some(Wrong::ReadyUntilStatusIsRead), LSR) => {
                 value |= std::mem::take(&mut self.memory);
@@ -279,7 +281,7 @@ impl Port {
         result
     }
 
-    pub fn character_time(&mut self) -> Option<u8> {
+    pub fn character_time(&mut self) -> Option<Frame> {
         let part = &mut self.part;
         let format = part.lcr;
         match self.wrong {
@@ -296,20 +298,20 @@ impl Port {
         let sent = self.with_its_autoflow(Tl16c550c::character_time);
         self.part.lcr = format;
         if self.is(Wrong::LeaksInLoopBack) {
-            return leaving;
+            return leaving.map(|character| Frame::new(character, format));
         }
         sent
     }
 
-    pub fn arrive(&mut self, character: u8, errors: u8) {
+    pub fn arrive(&mut self, frame: Frame) {
         let part = &mut self.part;
         let (quiet, full) = (part.quiet, part.receiver.len() == part.places());
-        part.arrive(character, errors);
+        part.arrive(frame);
         match self.wrong {
             Some(Wrong::ReadyUntilStatusIsRead) => self.memory = DR,
             Some(Wrong::ArrivalKeepsCounting) => part.quiet = quiet,
             Some(Wrong::PutsTheOverrunIn) if full => {
-                part.receiver.back_mut().unwrap().character = character;
+                part.receiver.back_mut().unwrap().character = frame.received(part.lcr).0;
             }
             Some(Wrong::ShowsErrorsAtOnce) => {
                 for waiting in &mut part.receiver {

@@ -54,7 +54,7 @@ fn the_reads_after_a_master_reset() {
     ] {
         used.store(address, data);
     }
-    used.arrive(b'y', PE);
+    used.arrive(Frame::new(b'y', 0x0B));
     used.store(LSR, 0);
     used.master_reset();
     assert_eq!(
@@ -83,10 +83,10 @@ fn the_receiver_fifo_its_trigger_level_and_its_interrupt() {
     port.store(IER, 0x01);
     observe(&mut port, 1, &steps[0]);
     for character in 0x41..=0x43 {
-        port.arrive(character, 0);
+        port.arrive(Frame::new(character, 3));
     }
     observe(&mut port, 2, &steps[1]);
-    port.arrive(0x44, 0);
+    port.arrive(Frame::new(0x44, 3));
     for number in 3..=5 {
         observe(&mut port, number, &steps[number - 1]);
     }
@@ -132,9 +132,9 @@ fn an_interrupt_driver_echoes_a_line_that_never_pauses() {
     let (mut waiting, mut sent, mut causes) = (VecDeque::new(), Vec::new(), [0; 16]);
     for _ in 0..text.len() + 40 {
         if let Some(character) = arriving.next() {
-            port.arrive(*character, 0);
+            port.arrive(Frame::new(*character, 3));
         }
-        sent.extend(port.character_time());
+        sent.extend(port.character_time().map(|frame| frame.received(3).0));
         while port.interrupt() {
             let cause = port.load(IIR) & 0x0F;
             causes[usize::from(cause)] += 1;
@@ -185,7 +185,12 @@ fn random_use_keeps_the_registers_consistent() {
             // A set DLAB or loop-back would hide most of the part most of the time.
             4..=6 if address & 7 == LCR => port.store(LCR, if data < 16 { data | DLAB } else { 3 }),
             4..=6 => port.store(address, data),
-            7..=9 => port.arrive(data, if errors < 32 { errors } else { 0 }),
+            // In the part's own format for the most part, else in another, or as a break.
+            7..=9 => port.arrive(match errors {
+                0..=15 => Frame::space(errors),
+                16..=79 => Frame::new(data, errors),
+                _ => Frame::new(data, port.format()),
+            }),
             10 => port.drive(data),
             11 if data == 0 => port.master_reset(),
             _ => {

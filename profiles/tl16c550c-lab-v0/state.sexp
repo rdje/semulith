@@ -36,7 +36,7 @@
     (reset (value "empty") (authority architecture) (source "SLLS177I Table 7-2") (statement "Master reset, a set FCR bit 1 and a change of FCR bit 0 each clear the receiver FIFO.")))
   (hidden_state_census
     (question "What must a model hold beside the twelve registers to give every register read of the TL16C550C, and what does the part hold that no read can show?")
-    (answer "The two FIFOs with their error marks and occupancies, the shift register's occupancy, and four marks: overrun, transmitter interrupt pending, time-out, and the modem inputs as last seen. The baud counter and the receiver's sampler show in no register.")
+    (answer "The two FIFOs with their error marks and occupancies, the shift register's occupancy, and five marks: overrun, transmitter interrupt pending, time-out, the modem inputs as last seen, and a line that has not marked since a break. The baud counter shows in no register.")
     (candidates
       (checked (candidate "the two FIFOs, with their occupancies") (present true) (why "RBR returns the characters in order; THRE, DR and the trigger level depend on how many there are.")))
     (candidates
@@ -54,5 +54,5 @@
     (candidates
       (checked (candidate "the baud counter") (present false) (why "No register reads it; it matters only for the time a character takes.")))
     (candidates
-      (checked (candidate "the receiver's sampling state") (present false) (why "A character reaches the model whole, with its error marks.")))
+      (checked (candidate "the receiver's sampling state") (present true) (why "Of the sampler one thing outlives a character: after a break the next one is received only when the line has marked, so a long break puts one character into the FIFO and not many.")))
     (consequence "The model's state is this list. A register that needs more changes the census first.")))

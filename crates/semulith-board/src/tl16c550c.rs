@@ -5,7 +5,8 @@
 //! way, which is all that a register read can show (the dossier's hidden-state census). The model
 //! has no clock. Whoever composes it says when a character time has passed
 //! ([`Tl16c550c::character_time`]), what arrives on the line ([`Tl16c550c::arrive`]) and how the
-//! modem inputs stand ([`Tl16c550c::drive`]).
+//! modem inputs stand ([`Tl16c550c::drive`]). The line carries whole characters, each with the levels
+//! that its sender's format gives it ([`Frame`]).
 //!
 //! The data sheet leaves 16 points open. A board that composes the part answers each in its
 //! `board.sexp`; until one does, the model does this, and [`Notes`] counts what a guest cannot see:
@@ -25,6 +26,9 @@
 //! - `AUTOFLOW-NO-FIFO`: auto-CTS works without the FIFOs; auto-RTS does not, having no level.
 //! - `INPUTS`: the modem inputs rest inactive until the board drives them.
 //! - `DIVISOR-ZERO`: characters move all the same, and each is noted.
+mod frame;
+pub use frame::{half_bits, Frame};
+
 use std::collections::VecDeque;
 
 /// Address 0: RBR on a read, THR on a write; the divisor's low byte (DLL) while DLAB is set.
@@ -186,6 +190,8 @@ pub struct Tl16c550c {
     quiet: u8,
     /// Auto-RTS holds RTS inactive.
     rts_withheld: bool,
+    /// Character times until the receiver, after a break, takes the line to mark again.
+    spacing: u8,
     notes: Notes,
 }
 
@@ -251,27 +257,48 @@ impl Tl16c550c {
     }
 
     /// One character time passes: the character in the shift register has left, and the next one
-    /// takes its place. Returns what the line carried: nothing in loop-back, where the part
-    /// receives the character itself, and nothing that shows during a break.
-    pub fn character_time(&mut self) -> Option<u8> {
+    /// takes its place. Returns what SOUT showed: a character, a space for the whole time during a
+    /// break, and `None` where it only marked, as it does in loop-back. There the part receives the
+    /// character itself.
+    pub fn character_time(&mut self) -> Option<Frame> {
+        self.spacing = self.spacing.saturating_sub(1);
         if self.fifos_on() && !self.receiver.is_empty() && self.quiet < TIMEOUT {
             self.quiet += 1;
         }
-        let character = self.leaving.take()? & self.word();
-        self.notes.without_a_divisor += u64::from(self.divisor == 0);
-        self.next_character();
+        let frame = self
+            .leaving
+            .take()
+            .map(|character| Frame::new(character, self.lcr));
+        if frame.is_some() {
+            self.notes.without_a_divisor += u64::from(self.divisor == 0);
+            self.next_character();
+        }
         if self.mcr & LOOP != 0 {
-            self.receive(character, 0);
+            if let Some(frame) = frame {
+                self.receive(frame);
+            }
             return None;
         }
-        (self.lcr & BREAK == 0).then_some(character)
+        if self.lcr & BREAK != 0 {
+            return Some(Frame::space(self.lcr));
+        }
+        frame
     }
 
-    /// A whole character arrives on SIN, with its errors in the bits of LSR ([`PE`], [`FE`],
-    /// [`BI`]). In loop-back SIN is disconnected, and nothing happens.
-    pub fn arrive(&mut self, character: u8, errors: u8) {
-        if self.mcr & LOOP == 0 {
-            self.receive(character, errors);
+    /// A character arrives on SIN, in its sender's format. The part reads it in its own, and finds
+    /// the errors itself. In loop-back SIN is disconnected, and nothing happens.
+    ///
+    /// After a break the receiver waits for the line to mark: more of the same break is not another
+    /// one. A character time in which nothing arrives is one in which the line marks.
+    pub fn arrive(&mut self, frame: Frame) {
+        if self.mcr & LOOP != 0 {
+            return;
+        }
+        let space = frame.received(self.lcr).1 & BI != 0;
+        let more_of_it = space && self.spacing > 0;
+        self.spacing = if space { 2 } else { 0 };
+        if !more_of_it {
+            self.receive(frame);
         }
     }
 
@@ -305,18 +332,10 @@ impl Tl16c550c {
         self.divisor
     }
 
-    /// How long a character is on the line, in half bit times: its start bit, its word, its parity
-    /// bit and its stop bits, as LCR has them (§7.7.7).
+    /// The format of a character, for [`Frame::new`] and [`Frame::received`]: LCR.
     #[must_use]
-    pub fn half_bits(&self) -> u8 {
-        let word = 5 + (self.lcr & 3);
-        let parity = u8::from(self.lcr & PARITY != 0);
-        let stop = match (self.lcr & STOP != 0, word) {
-            (false, _) => 2,
-            (true, 5) => 3,
-            (true, _) => 4,
-        };
-        2 * (1 + word + parity) + stop
+    pub fn format(&self) -> u8 {
+        self.lcr
     }
 
     /// Whether a character that arrives now is kept: the receiver has a free place, and SIN is
@@ -352,11 +371,6 @@ impl Tl16c550c {
     /// The receiver FIFO's trigger level (Table 7-4).
     fn trigger(&self) -> usize {
         [1, 4, 8, 14][usize::from(self.fcr >> 6)]
-    }
-
-    /// The data bits of a character, 5 to 8 of them (Table 7-6).
-    fn word(&self) -> u8 {
-        0xFF >> (3 - (self.lcr & 3))
     }
 
     /// A read of RBR.
@@ -402,7 +416,8 @@ impl Tl16c550c {
     }
 
     /// A character has been received in the shift register.
-    fn receive(&mut self, character: u8, errors: u8) {
+    fn receive(&mut self, frame: Frame) {
+        let (character, errors) = frame.received(self.lcr);
         if self.quiet < TIMEOUT {
             self.quiet = 0;
         }
@@ -413,15 +428,7 @@ impl Tl16c550c {
             }
             self.receiver.clear();
         }
-        let errors = errors & CHARACTER_ERRORS;
-        let mut arrived = Received {
-            character: if errors & BI == 0 {
-                character & self.word()
-            } else {
-                0
-            },
-            errors,
-        };
+        let mut arrived = Received { character, errors };
         if self.receiver.is_empty() {
             self.errors |= std::mem::take(&mut arrived.errors);
         }

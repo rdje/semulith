@@ -11,7 +11,8 @@ Two passages of the sheet contradict themselves. The records `LSR-FIFO-ERROR` an
 
 ## What the model does not have
 
-- **Stop bits and parity.** The model sends whole characters. The board says whether a character arrived with an error.
+- **A line out of step.** Each character begins with its own start bit. A sender whose characters are longer than the part's format is heard as
+  one character with an error, or without one, and not as the start of a second. The part's way back into step after a framing error is not modelled.
 - **A rate made from the divisor.** The model holds the divisor. How long a character takes is the board's decision.
 - **An interrupt that reaches a processor.** The part has its interrupt output, but the board has no interrupt controller, so the pin is
   unconnected and drivers poll.

@@ -496,15 +496,35 @@ impl Port {
     /// Characters arrive without an error, one after another.
     fn receives(&mut self, text: &[u8]) {
         for character in text {
-            self.arrive(*character, 0);
+            self.arrives(*character, 0);
         }
+    }
+
+    /// A character arrives in the part's own format, with `errors`: its parity bit turned, its
+    /// first stop bit missing, or a space for the whole time.
+    fn arrives(&mut self, character: u8, errors: u8) {
+        let format = self.part.format();
+        let (parity, stop) = Frame::parity_and_stop(format);
+        assert!(errors & PE == 0 || parity != 0, "no parity, no error in it");
+        let frame = match errors {
+            BI => Frame::space(format),
+            PE => Frame::new(character, format).turned(parity),
+            FE => Frame::new(character, format).turned(stop),
+            _ => Frame::new(character, format),
+        };
+        self.arrive(frame);
     }
 
     /// Hold the next character time to what it puts on the line.
     fn sends(&mut self, wanted: Option<u8>, why: &str) -> Result<(), String> {
+        let format = self.part.format();
+        let wanted = match wanted {
+            _ if format & BREAK != 0 && self.part.mcr & LOOP == 0 => Some(Frame::space(format)),
+            character => character.map(|character| Frame::new(character, format)),
+        };
         let sent = self.character_time();
         held(sent == wanted, || {
-            format!("{why}: the line carries {sent:?}, not {wanted:?}")
+            format!("{why}: the line carries {sent:x?}, not {wanted:x?}")
         })
     }
 
@@ -597,7 +617,7 @@ fn reset(wrong: Option<Wrong>) -> Result<(), String> {
     port.drive(CTS | DCD);
     port.writes(&[(FCR, 0x01), (IER, 0x0F), (LCR, 0x5F), (MCR, 0x0F)]);
     port.receives(b"abc");
-    port.arrive(b'd', PE);
+    port.arrives(b'd', PE);
     port.writes(&[(DATA, b'1'), (DATA, b'2')]);
     port.master_reset();
     port.pin(false, "INTRPT is low")?;
@@ -635,8 +655,8 @@ fn reset_keeps(wrong: Option<Wrong>) -> Result<(), String> {
 /// A port on which the condition of every interrupt holds but the time-out's, with `enables`.
 fn all_conditions(wrong: Option<Wrong>, enables: u8) -> Port {
     let mut port = Port::new(wrong);
-    port.store(IER, enables);
-    port.arrive(b'e', PE);
+    port.writes(&[(IER, enables), (LCR, PARITY)]);
+    port.arrives(b'e', PE);
     port.drive(DSR);
     port
 }
@@ -683,7 +703,7 @@ fn interrupt_clear(wrong: Option<Wrong>) -> Result<(), String> {
     let mut port = Port::new(wrong);
     port.writes(&[(FCR, 0x41), (IER, 0x0F)]);
     port.receives(b"abc");
-    port.arrive(b'd', 0);
+    port.arrives(b'd', 0);
     port.drive(DSR);
     port.reads(IIR, FIFOS_ON | RECEIVED, "at the level of 4")?;
     port.reads(IIR, FIFOS_ON | RECEIVED, "a read of IIR does not clear it")?;
@@ -705,7 +725,7 @@ fn interrupt_clear(wrong: Option<Wrong>) -> Result<(), String> {
     port.load(DATA);
     port.reads(IIR, FIFOS_ON | NONE, "a read of RBR clears the time-out")?;
     port.store(FCR, 0);
-    port.arrive(b'e', FE);
+    port.arrives(b'e', FE);
     port.reads(IIR, LINE_STATUS, "a framing error")?;
     port.load(LSR);
     port.load(DATA);
@@ -788,9 +808,9 @@ fn fcr_reserved(wrong: Option<Wrong>) -> Result<(), String> {
 /// The choice: the errors LSR shows stay until it is read.
 fn fcr_errors(wrong: Option<Wrong>) -> Result<(), String> {
     let mut port = Port::new(wrong);
-    port.store(FCR, FIFO_ENABLE);
-    port.arrive(b'a', PE);
-    port.arrive(b'b', FE);
+    port.writes(&[(FCR, FIFO_ENABLE), (LCR, PARITY | 3)]);
+    port.arrives(b'a', PE);
+    port.arrives(b'b', FE);
     port.store(FCR, FIFO_ENABLE | CLEAR_RECEIVER);
     port.reads(
         LSR,
@@ -832,7 +852,7 @@ fn rbr_upper(wrong: Option<Wrong>) -> Result<(), String> {
     let mut port = Port::new(wrong);
     for (format, wanted) in [(0, 0x1F), (1, 0x3F), (2, 0x7F), (3, 0xFF)] {
         port.store(LCR, format);
-        port.arrive(0xFF, 0);
+        port.arrives(0xFF, 0);
         port.reads(DATA, wanted, "the bits above the character read 0")?;
     }
     Ok(())
@@ -885,8 +905,105 @@ fn thr_full(wrong: Option<Wrong>) -> Result<(), String> {
 }
 
 /// Stop bits and parity are on the line alone: the board says whether a character arrived whole.
+/// What the line shows, by hand from Tables 7-6 and 7-7: (LCR, character, one digit for each bit
+/// time from the start bit on, and `'` for half of one).
+const ON_THE_LINE: [(u8, u8, &str); 15] = [
+    (0x03, 0x61, "0 10000110 1"),
+    (0x07, 0x61, "0 10000110 11"),
+    (0x0B, 0x61, "0 10000110 0 1"),
+    (0x1B, 0x61, "0 10000110 1 1"),
+    (0x2B, 0x61, "0 10000110 1 1"),
+    (0x3B, 0x61, "0 10000110 0 1"),
+    (0x0B, 0x63, "0 11000110 1 1"),
+    (0x1B, 0x63, "0 11000110 0 1"),
+    (0x2B, 0x63, "0 11000110 1 1"),
+    (0x3B, 0x63, "0 11000110 0 1"),
+    (0x00, 0x61, "0 10000 1"),
+    (0x04, 0x61, "0 10000 1'"),
+    (0x05, 0x61, "0 100001 11"),
+    (0x0A, 0x61, "0 1000011 0 1"),
+    (0x1E, 0x61, "0 1000011 1 11"),
+];
+
+/// The levels of a frame as [`ON_THE_LINE`] writes them, without its spaces.
+fn digits(frame: Frame) -> String {
+    let level = |half| if frame.marks(half) { '1' } else { '0' };
+    let mut digits: String = (0..frame.half_bits() / 2)
+        .map(|bit| match (level(2 * bit), level(2 * bit + 1)) {
+            (first, second) if first == second => first,
+            _ => '?',
+        })
+        .collect();
+    if frame.half_bits() % 2 == 1 {
+        digits.push(if level(frame.half_bits() - 1) == '1' {
+            '\''
+        } else {
+            '?'
+        });
+    }
+    digits
+}
+
+/// Hold the part to what it makes of a frame: the character, and the errors in LSR.
+fn hears(port: &mut Port, frame: Frame, wanted: (u8, u8), why: &str) -> Result<(), String> {
+    port.arrive(frame);
+    port.reads(LSR, IDLE | DR | wanted.1, why)?;
+    port.reads(DATA, wanted.0, why)
+}
+
 fn lcr_format(wrong: Option<Wrong>) -> Result<(), String> {
     let mut port = Port::new(wrong);
+    for (format, character, wanted) in ON_THE_LINE {
+        port.writes(&[(LCR, format), (DATA, character)]);
+        let sent = port.character_time().map(digits);
+        held(sent == Some(wanted.replace(' ', "")), || {
+            format!("format {format:#04x}: the line shows {sent:?}, not {wanted}")
+        })?;
+    }
+    for format in 0..=0x3F {
+        port.store(LCR, format);
+        let word = 0x61 & (0xFF >> (3 - (format & 3)));
+        let whole = Frame::new(0x61, format);
+        let (parity, stop) = Frame::parity_and_stop(format);
+        hears(&mut port, whole, (word, 0), "the part's own format")?;
+        if parity != 0 {
+            hears(
+                &mut port,
+                whole.turned(parity),
+                (word, PE),
+                "parity is checked",
+            )?;
+        }
+        hears(
+            &mut port,
+            whole.turned(stop),
+            (word, FE),
+            "the first stop bit is",
+        )?;
+        let after = u32::BITS - stop.leading_zeros();
+        let later = (after..whole.half_bits().into()).fold(0, |all, half| all | 1 << half);
+        hears(
+            &mut port,
+            whole.turned(later),
+            (word, 0),
+            "a later one is not",
+        )?;
+    }
+    // A sender with eight data bits and no parity, a part that wants seven and even parity: the
+    // eighth bit is taken for the parity.
+    port.store(LCR, 0x1A);
+    hears(
+        &mut port,
+        Frame::new(0xE1, 0x03),
+        (0x61, 0),
+        "another format, by luck",
+    )?;
+    hears(
+        &mut port,
+        Frame::new(0x61, 0x03),
+        (0x61, PE),
+        "another format",
+    )?;
     for format in 0..=0x3F {
         port.store(LCR, format);
         port.reads(LCR, format, "LCR can be read back")?;
@@ -945,9 +1062,10 @@ fn lsr_oe(wrong: Option<Wrong>) -> Result<(), String> {
 fn lsr_errors(wrong: Option<Wrong>) -> Result<(), String> {
     let waits = IDLE | DR | FIFO_ERROR;
     let mut port = Port::new(wrong);
-    port.writes(&[(LCR, 3), (FCR, FIFO_ENABLE)]);
+    // Even parity: a break's parity bit is right, and its stop bit is missing.
+    port.writes(&[(LCR, 0x1B), (FCR, FIFO_ENABLE)]);
     for (character, errors) in [(b'a', 0), (b'b', PE), (b'c', FE), (b'x', BI)] {
-        port.arrive(character, errors);
+        port.arrives(character, errors);
     }
     port.reads(LSR, waits, "the oldest has no error")?;
     port.reads(DATA, b'a', "the oldest")?;
@@ -956,11 +1074,24 @@ fn lsr_errors(wrong: Option<Wrong>) -> Result<(), String> {
     port.reads(LSR, waits | FE, "a framing error")?;
     port.reads(LSR, waits, "a read of LSR clears it")?;
     port.reads(DATA, b'c', "with its character")?;
-    port.reads(LSR, waits | BI, "a break")?;
+    port.reads(LSR, waits | BI | FE, "a break")?;
     port.reads(DATA, 0, "is one character of value 0")?;
     port.reads(LSR, IDLE, "and no more")?;
-    port.arrive(b'd', PE);
-    port.arrive(b'e', FE);
+    for _ in 0..3 {
+        port.waits(1)?;
+        port.arrives(0, BI);
+        port.reads(LSR, IDLE, "however long it lasts")?;
+    }
+    port.waits(2)?;
+    port.arrives(0, BI);
+    port.reads(
+        LSR,
+        waits | BI | FE,
+        "after the line has marked, another one",
+    )?;
+    port.load(DATA);
+    port.arrives(b'd', PE);
+    port.arrives(b'e', FE);
     port.load(DATA);
     port.reads(LSR, waits | PE | FE, "an error stays until LSR is read")
 }
@@ -968,8 +1099,8 @@ fn lsr_errors(wrong: Option<Wrong>) -> Result<(), String> {
 fn lsr_line_status(wrong: Option<Wrong>) -> Result<(), String> {
     for errors in [PE, FE, BI] {
         let mut port = Port::new(wrong);
-        port.store(IER, ELSI);
-        port.arrive(b'e', errors);
+        port.writes(&[(IER, ELSI), (LCR, PARITY)]);
+        port.arrives(b'e', errors);
         port.reads(IIR, LINE_STATUS, "an error of the character")?;
         port.load(LSR);
         port.pin(false, "cleared")?;
@@ -999,12 +1130,13 @@ fn lsr_thre(wrong: Option<Wrong>) -> Result<(), String> {
 
 fn lsr_fifo_error(wrong: Option<Wrong>) -> Result<(), String> {
     let mut port = Port::new(wrong);
-    port.arrive(b'e', PE);
+    port.store(LCR, PARITY);
+    port.arrives(b'e', PE);
     port.reads(LSR, IDLE | DR | PE, "always 0 with the FIFOs off")?;
     port.store(FCR, FIFO_ENABLE);
     port.receives(b"a");
     port.reads(LSR, IDLE | DR, "no error in the FIFO")?;
-    port.arrive(b'b', FE);
+    port.arrives(b'b', FE);
     port.reads(LSR, IDLE | DR | FIFO_ERROR, "a later character has one")?;
     port.load(DATA);
     port.reads(LSR, IDLE | DR | FE | FIFO_ERROR, "now the oldest has it")?;
@@ -1315,8 +1447,8 @@ fn inputs(wrong: Option<Wrong>) -> Result<(), String> {
         0xFA,
         "there are four modem inputs, and two were active",
     )?;
-    port.arrive(b'v', 0xE3);
-    port.reads(LSR, IDLE | DR, "and three errors a character can have")
+    port.arrives(b'v', FE);
+    port.reads(LSR, IDLE | DR | FE, "and one that is damaged on the way")
 }
 
 fn scr(wrong: Option<Wrong>) -> Result<(), String> {

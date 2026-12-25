@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P5-0053 (leaf P5-BOARD.21 slice a) — The serial port sends and checks a character bit by bit
+
+A character on a serial line is a start bit, the data, perhaps a parity bit, and one or two stop bits. The second board's serial port now makes all of them as its settings ask, and finds a damaged character itself. Before, the model passed whole characters and the board had to say which one was damaged. Programs see no difference on a good line.
+
 ## SEMULITH-P5-0052 (leaf P5-BOARD.20 slice a) — The second board has its gate report
 
 The gate for a board asks five questions, and a report answers them from the board's own records. The second board has that report now. Two answers are green: its parts fit together, and its test programs pass. Three are open, each with an owner: the processor's new version, two rules of the serial port that the model keeps only in part, and the release itself.
@@ -204,8 +208,4 @@ A damaged live file made both probes fail beside the check that owns the file. T
 ## SEMULITH-GU-0068 (leaf GEN-UNTRACK.14 slice b) — the board's generated files live in one ignored directory
 
 The eight files a board definition generates are written to `generated/profiles/netboard-lab-v0/`, no longer beside the sources. Checks that walk the unit folders look in both places, so none of them stopped judging the board, and a copy left in the old place is refused by name. The links in the units' documents are now followed: 19 led nowhere, ten are repaired, and the other nine wait for the next change to the processor whose documents are pinned.
-
-## SEMULITH-P5-0026 (leaf P5-BOARD.13 slice c2b) — the board runs on the project's real processor contract
-
-The network board was defined on the first, small processor. It is now defined on `rv64gc-lab-v0` version 2, the processor meant to boot an operating system: it has privilege levels, page tables, atomics, floating point and its own clock and timer interrupt. Each of that processor's ten assumptions is answered by one named part of the board. The serial console, the network chip and the memory map are the same. No program runs on the board yet, and the board counts as accepted only when the processor's version 2 is.
 

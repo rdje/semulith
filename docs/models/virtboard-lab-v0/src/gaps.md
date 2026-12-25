@@ -12,7 +12,7 @@
 ## Not yet there
 
 - **A release decision.** The gate's report, `generated/profiles/virtboard-lab-v0/BOARD-REPORT.md`, asks five questions. Two are answered: the composition
-  holds, and the probes pass. Three are open: the processor's version 3 waits for its decision, two of the serial port's 46 rules are kept in part
+  holds, and the probes pass. Three are open: the processor's version 3 waits for its decision, one of the serial port's 46 rules is kept in part
   (`P5-BOARD.21`), and nobody has decided to release the board.
 - **An independent review.** Two reviewers read the first board against its manuals and found faults. Nobody has done so here.
 - **A trace or a snapshot of a run.** The runner has both for the processor alone.
