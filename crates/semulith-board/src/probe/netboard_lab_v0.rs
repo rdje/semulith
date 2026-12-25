@@ -17,6 +17,7 @@ pub const SUBJECT: Subject = Subject {
     ram: map::RAM0,
     devices: DEVICES,
     probes: PROBES,
+    shared: &[],
     new: |probe| {
         let mut board = Netboard::new(probe.serial_input, &frames(probe));
         // An image that does not fit leaves RAM empty, and the first fetch reports it.

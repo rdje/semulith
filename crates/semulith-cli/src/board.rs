@@ -31,7 +31,7 @@
 //! and the RAM as the run left them ([`save`], `P6-LINUX.3`).
 //!
 //! `semulith board probe` runs each firmware probe of the board, which `--board` names as well, and
-//! prints what it found. Exit codes: 0 all passed; 1 otherwise; 2 usage.
+//! prints what it found. The third board runs the second one's too. Exit codes: 0 all passed; 1 otherwise; 2 usage.
 use crate::usage;
 use semulith_board::computer::{self, Computer};
 use semulith_board::finisher::Ask;
@@ -919,7 +919,7 @@ fn probes(board: &str) -> ExitCode {
         return usage(&format!("board probe: {}", no_board(board)));
     };
     let mut failed = 0;
-    for probe in subject.probes {
+    for probe in subject.all() {
         match probe::run(subject, probe) {
             Ok(()) => println!(
                 "{}: passed, {} device accesses",

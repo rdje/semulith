@@ -69,6 +69,11 @@ preserves the relevant CPU, device and event state.
   itself and then under its own name, so a run that is cut off cannot leave half a disk; and never over a file that somebody else has changed. What a program did not flush is lost, and said.
   A board with interrupts from devices needed a better answer to "has the program ended": one that sleeps goes on while the disk has a request, something is due on the serial line, or a script or a
   person may still type. Rejected: writing the file at every flush, as a virtual machine does. A run that is interrupted would then have changed its own input, and could not be repeated.
+  Slice e (`2026-12-25`, `SEMULITH-P7-0006`; evidence target/p7/e): **firmware probes for the third board, and a judge for devices that act by themselves**. `disk` drives the disk as a first driver would:
+  one read, one write with a flush, and one write without, which the power takes. `interrupts` follows a request of the serial port to machine mode and to the signal for supervisor mode. `bounds`
+  asks for what must be refused. The second board's five run here too. A probe now lists what a device writes to RAM, what its interrupt line does, and the disk before and after. Each device runs alone
+  as before; the interrupt controller hears the lines that the probe lists and not the ones that another device drives, so a fault in one is never the other's. Rejected: letting the lone devices drive
+  each other. One fault would then show in two of them, and the first in the order of their names would be blamed.
 
 - ID: `P7-COMPUTER.3` — **file workloads**
   Status: `pending`
@@ -99,7 +104,7 @@ preserves the relevant CPU, device and event state.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P7-COMPUTER.2` | `active` | slice e: the board's firmware probes; `semulith board run` runs files on it, with a disk from the host |
+| 1 | `P7-COMPUTER.2` | `active` | slice f: the board's book; its eight firmware probes pass, and each planted fault went to its owner |
 
 ## Decisions
 
@@ -122,6 +127,15 @@ preserves the relevant CPU, device and event state.
 - `P6-LINUX` gate `LINUX`: it blocks the claim, not the work.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P7-COMPUTER.2` slice e (`2026-12-25`, `SEMULITH-P7-0006`):
+
+- [x] **ROOT CAUSE (the issue)** — the judge knew devices that answer and two interrupt lines. `git grep -c 'Disk0' -- crates/semulith-board/src/probe.rs` found no line: a wrong byte from the disk, or a lost interrupt, had no owner.
+- [x] **FIX** — `Level`, `Written`, `Sectors` in `crates/semulith-board/src/probe.rs`; `probe/computer_lab_v0.rs`; `schema/probe.sexp`; `scripts/gen_probes.py` (eleven new controls); three probes. The steps are counted from each program's text, and no model runs for that.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board --lib probe::tests`: `test result: ok. 13 passed; 0 failed`, with one fault of each class at each of the third board's accesses. 33 of 33 planted defects caught (`mutations.log`):
+  22 in the real sources, each given to the board, the device or the processor that had it, and 11 holes in the judge, each seen by its tests.
+- [x] **NO REGRESSION** — the probes and planted faults of the two other boards are among them, with the same counts, 632 and 288. `gen_probes --self-test: 40 pass / 0 fail`.
+- [x] **LOCKSTEP** — DOSSIER.md, the toolbox, the command's documentation, the P7 chapter, live documents. The page about the probes comes with the board's book (slice f).
 
 `P7-COMPUTER.2` slice d (`2026-12-25`, `SEMULITH-P7-0005`):
 
@@ -179,6 +193,7 @@ preserves the relevant CPU, device and event state.
 | `2026-12-25` | `P7-COMPUTER.2` b | the disk's tests, checks and planted faults | 170 tests pass; 93 of 93 faults caught |
 | `2026-12-25` | `P7-COMPUTER.2` c | the third board's tests and planted faults | 186 tests pass; 37 of 37 faults caught |
 | `2026-12-25` | `P7-COMPUTER.2` d | the command's tests and planted faults | 38 tests pass; 31 of 31 faults caught |
+| `2026-12-25` | `P7-COMPUTER.2` e | the judge's tests and planted faults | 13 tests pass; 33 of 33 faults caught |
 
 ## Commit Log
 
@@ -189,6 +204,7 @@ preserves the relevant CPU, device and event state.
 | `P7-COMPUTER.2` b | `SEMULITH-P7-0003` | the disk |
 | `P7-COMPUTER.2` c | `SEMULITH-P7-0004` | the board with both |
 | `P7-COMPUTER.2` d | `SEMULITH-P7-0005` | the command, with a disk |
+| `P7-COMPUTER.2` e | `SEMULITH-P7-0006` | the firmware probes |
 
 ## Changelog
 
@@ -198,3 +214,4 @@ preserves the relevant CPU, device and event state.
 - `2026-12-25`: `.2` slice b done (`SEMULITH-P7-0003`): the disk has a dossier and a model; slice c, the board, is next.
 - `2026-12-25`: `.2` slice c done (`SEMULITH-P7-0004`): the third board has the interrupt controller and the disk, and runs programs from Rust; slice d, the command, is next.
 - `2026-12-25`: `.2` slice d done (`SEMULITH-P7-0005`): a file runs on the third board with a disk from the host; slice e, the firmware probes, is next.
+- `2026-12-25`: `.2` slice e done (`SEMULITH-P7-0006`): the third board's firmware probes pass; slice f, its book, is next.

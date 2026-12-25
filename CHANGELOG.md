@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P7-0006 (leaf P7-COMPUTER.2 slice e) — When the disk writes a wrong byte, we know whose fault it is
+
+The third board has its own small test programs: one drives the disk, one follows an interrupt from the serial port to the processor, and one asks for everything that must be refused. The disk writes memory by itself, so the judge now also checks each byte it writes, each interrupt line, and what is left on the disk when the power goes. If something is wrong, it names the board, the device or the processor.
+
 ## SEMULITH-P7-0005 (leaf P7-COMPUTER.2 slice d) — A file on your computer is the machine's disk
 
 `semulith board run program.elf --board computer-lab-v0 --disk my.img` runs a program on the third board, and `my.img` is its disk. What the program writes and flushes is in the file when the command ends, and the next run finds it. What it forgot to flush is lost, as on a real machine, and the command says so. The file is replaced in one move, so a run that is cut off never leaves half a disk.
@@ -212,8 +216,4 @@ on GitHub say the same.
 ## SEMULITH-P5-0032 (leaf P5-BOARD.7) — the board has a gate report, and it says what is missing
 
 The board now has its own gate, measured from its files, and the first verdict is `incomplete`. Three of five questions are green: it uses the accepted processor, it answers everything that processor needs, and its firmware probes pass. Two are open. Its devices promise 148 checks that nothing links to a test yet, and nobody has decided to accept the board.
-
-## SEMULITH-P5-0031 (leaf P5-BOARD.16) — any program runs on the board from the command line
-
-One command now runs an assembly file or an ELF file on the network board and shows what the program printed. Text for the serial port and network frames can be given as recorded inputs, so every run can be repeated. The command says how the run ended. If the program crashed, it names the first fault and where it happened. The director's ideas are recorded for later: composing boards and processors of our own, and linters that check them against rules.
 

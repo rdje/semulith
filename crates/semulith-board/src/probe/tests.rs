@@ -1,4 +1,5 @@
 //! Every probe passes on the board, and a fault planted in each part is given to its owner.
+use super::computer_lab_v0::SUBJECT as COMPUTER;
 use super::netboard_lab_v0::SUBJECT as NETBOARD;
 use super::virtboard_lab_v0::SUBJECT as VIRTBOARD;
 use super::*;
@@ -68,8 +69,12 @@ impl Board for Changed {
         self.board.inputs()
     }
 
-    fn tick(&mut self) {
-        self.board.tick();
+    fn tick(&mut self, hart: &mut ArchitecturalState) {
+        self.board.tick(hart);
+    }
+
+    fn ram(&self, addr: u64, out: &mut [u8]) -> bool {
+        self.board.ram(addr, out)
     }
 
     fn asked(&self) -> Option<Ask> {
@@ -101,8 +106,20 @@ impl Device for Broken {
         }
     }
 
-    fn tick(&mut self) {
-        self.device.tick();
+    fn tick(&mut self, ram: &Kept) -> Vec<(u64, Vec<u8>)> {
+        self.device.tick(ram)
+    }
+
+    fn drives(&self) -> &'static [Line] {
+        self.device.drives()
+    }
+
+    fn line(&self) -> Option<bool> {
+        self.device.line()
+    }
+
+    fn hear(&mut self, place: Place, high: bool) {
+        self.device.hear(place, high);
     }
 
     fn inputs(&self) -> Option<Inputs> {
@@ -213,9 +230,8 @@ fn on(
 
 #[test]
 fn every_probe_passes_on_the_board() {
-    let names = |subject: &Subject| -> Vec<&str> {
-        subject.probes.iter().map(|probe| probe.name).collect()
-    };
+    let names =
+        |subject: &Subject| -> Vec<&str> { subject.all().map(|probe| probe.name).collect() };
     assert_eq!(
         names(&NETBOARD),
         ["loopback", "network", "refusals", "serial"]
@@ -224,8 +240,22 @@ fn every_probe_passes_on_the_board() {
         names(&VIRTBOARD),
         ["loopback", "power-off", "refusals", "serial", "timer"]
     );
+    // Its own, then those of the second board, which it is one more of. No name stands twice.
+    assert_eq!(
+        names(&COMPUTER),
+        [
+            "bounds",
+            "disk",
+            "interrupts",
+            "loopback",
+            "power-off",
+            "refusals",
+            "serial",
+            "timer"
+        ]
+    );
     for subject in SUBJECTS {
-        for probe in subject.probes {
+        for probe in subject.all() {
             let found = run(subject, probe);
             assert_eq!(found, Ok(()), "{} {}", subject.board, probe.name);
         }
@@ -239,7 +269,7 @@ fn a_fault_at_any_access_is_given_to_its_owner() {
     let mut planted_faults = Vec::new();
     for subject in SUBJECTS {
         let mut count = 0;
-        for probe in subject.probes {
+        for probe in subject.all() {
             for (at, access) in probe.accesses.iter().enumerate() {
                 for fault in [
                     Fault::Processor,
@@ -275,8 +305,9 @@ fn a_fault_at_any_access_is_given_to_its_owner() {
         }
         planted_faults.push(count);
     }
-    // Three at each access, and one more where a device answers: 75 accesses and 63 answers on the second.
-    assert_eq!(planted_faults, [632, 288]);
+    // Three at each access, and one more where a device answers: 75 accesses and 63 answers on the second,
+    // and on the third 85 accesses and 74 answers more.
+    assert_eq!(planted_faults, [632, 288, 288 + 329]);
 }
 
 /// The unit at each place, written here and not read from the table the judge uses.
@@ -284,9 +315,11 @@ fn unit(subject: &Subject, place: Place) -> &'static str {
     match (subject.board, place) {
         ("netboard-lab-v0", Place::Uart0) => "sifive-uart-lab-v0",
         ("netboard-lab-v0", Place::Eth0) => "lan9118-lab-v0",
-        ("virtboard-lab-v0", Place::Uart0) => "tl16c550c-lab-v0",
-        ("virtboard-lab-v0", Place::Clint0) => "sifive-clint-lab-v0",
-        ("virtboard-lab-v0", Place::Test0) => "sifive-test-lab-v0",
+        ("virtboard-lab-v0" | "computer-lab-v0", Place::Uart0) => "tl16c550c-lab-v0",
+        ("virtboard-lab-v0" | "computer-lab-v0", Place::Clint0) => "sifive-clint-lab-v0",
+        ("virtboard-lab-v0" | "computer-lab-v0", Place::Test0) => "sifive-test-lab-v0",
+        ("computer-lab-v0", Place::Plic0) => "riscv-plic-lab-v0",
+        ("computer-lab-v0", Place::Disk0) => "virtio-blk-lab-v0",
         (board, place) => panic!("{board} has nothing at {place:?}"),
     }
 }
@@ -565,9 +598,9 @@ impl Board for Mistimed<dyn Board> {
         (self.fault.inputs)(self.part.inputs(), self.steps)
     }
 
-    fn tick(&mut self) {
+    fn tick(&mut self, hart: &mut ArchitecturalState) {
         for _ in 0..(self.fault.ticks)(self.steps) {
-            self.part.tick();
+            self.part.tick(hart);
         }
         self.steps += 1;
     }
@@ -586,16 +619,30 @@ impl Device for Mistimed<dyn Device> {
         self.part.answer(offset, width, data)
     }
 
-    fn tick(&mut self) {
+    fn tick(&mut self, ram: &Kept) -> Vec<(u64, Vec<u8>)> {
+        let mut written = Vec::new();
         for _ in 0..(self.fault.ticks)(self.steps) {
-            self.part.tick();
+            written.extend(self.part.tick(ram));
         }
         self.steps += 1;
+        written
     }
 
     fn inputs(&self) -> Option<Inputs> {
         let inputs = self.part.inputs()?;
         Some((self.fault.inputs)(inputs, self.steps))
+    }
+
+    fn drives(&self) -> &'static [Line] {
+        self.part.drives()
+    }
+
+    fn line(&self) -> Option<bool> {
+        self.part.line()
+    }
+
+    fn hear(&mut self, place: Place, high: bool) {
+        self.part.hear(place, high);
     }
 
     fn asked(&self) -> Option<Ask> {
@@ -808,8 +855,8 @@ fn a_slow_line_is_the_board_s_fault() {
         fn inputs(&self) -> Inputs {
             self.0.inputs()
         }
-        fn tick(&mut self) {
-            self.0.tick();
+        fn tick(&mut self, hart: &mut ArchitecturalState) {
+            self.0.tick(hart);
             self.1 += 1;
         }
         fn output(&mut self, place: Place) -> Vec<Vec<u8>> {
@@ -826,5 +873,320 @@ fn a_slow_line_is_the_board_s_fault() {
         seen,
         (Class::Composition, "virtboard-lab-v0", 16),
         "{found}"
+    );
+}
+
+/// What can go wrong with a device that writes RAM, with a line, or with what stays on the disk.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Slip {
+    /// One byte that the disk writes is another.
+    Byte,
+    /// What the disk writes is there a step too late.
+    Late,
+    /// The hart does not hear what the disk wrote.
+    Untold,
+    /// The hart hears of a write that nobody made.
+    Rumour,
+    /// The line of the device at this place stays low.
+    Silent(Place),
+    /// The controller's two notifications are exchanged.
+    Exchanged,
+    /// The disk keeps what no flush made stable.
+    Kept,
+    /// The disk forgets what a flush made stable.
+    Lost,
+}
+
+/// The third board, or one of its devices alone, with a slip in it.
+struct Slipped<T: ?Sized> {
+    slip: Slip,
+    place: Place,
+    late: Vec<(u64, Vec<u8>)>,
+    part: Box<T>,
+}
+
+fn slipped<T: ?Sized>(slip: Slip, place: Place, part: Box<T>) -> Slipped<T> {
+    Slipped {
+        slip,
+        place,
+        late: Vec::new(),
+        part,
+    }
+}
+
+impl<T: ?Sized> Slipped<T> {
+    fn lines(&self, inputs: Inputs) -> Inputs {
+        match self.slip {
+            Slip::Exchanged => Inputs {
+                machine_external: inputs.supervisor_external,
+                supervisor_external: inputs.machine_external,
+                ..inputs
+            },
+            _ => inputs,
+        }
+    }
+
+    fn left(&self, mut left: Vec<Vec<u8>>, place: Place) -> Vec<Vec<u8>> {
+        let sector = match self.slip {
+            Slip::Kept => 3,
+            Slip::Lost => 2,
+            _ => return left,
+        };
+        if place == Place::Disk0 {
+            left[0][sector * SECTOR] ^= 1;
+        }
+        left
+    }
+}
+
+impl Environment for Slipped<dyn Board> {
+    fn request(&mut self, request: Request) -> Raw {
+        self.part.request(request)
+    }
+}
+
+/// The status byte of the disk probe's requests.
+const STATUS: u64 = 0x8000_10D0;
+
+impl Board for Slipped<dyn Board> {
+    fn inputs(&self) -> Inputs {
+        let inputs = self.lines(self.part.inputs());
+        match self.slip {
+            Slip::Silent(_) => Inputs {
+                machine_external: false,
+                ..inputs
+            },
+            _ => inputs,
+        }
+    }
+
+    fn tick(&mut self, hart: &mut ArchitecturalState) {
+        let before = (hart.clone(), byte(&*self.part, STATUS));
+        self.part.tick(hart);
+        let status = byte(&*self.part, STATUS);
+        match self.slip {
+            Slip::Untold => *hart = before.0,
+            Slip::Rumour => hart.memory_written(0x8000_1080, 4),
+            Slip::Byte | Slip::Late if status != before.1 => {
+                let late = self.slip == Slip::Late;
+                let data = u64::from(if late { before.1 } else { status ^ 1 });
+                let store = Request::Store {
+                    width: AccessWidth::B,
+                    addr: STATUS,
+                    data,
+                };
+                assert_eq!(self.part.request(store), Ok(Response::StoreDone));
+            }
+            _ => {}
+        }
+    }
+
+    fn asked(&self) -> Option<Ask> {
+        self.part.asked()
+    }
+
+    fn ram(&self, addr: u64, out: &mut [u8]) -> bool {
+        self.part.ram(addr, out)
+    }
+
+    fn output(&mut self, place: Place) -> Vec<Vec<u8>> {
+        let left = self.part.output(place);
+        self.left(left, place)
+    }
+}
+
+fn byte(board: &dyn Board, addr: u64) -> u8 {
+    let mut held = [0];
+    assert!(board.ram(addr, &mut held));
+    held[0]
+}
+
+impl Device for Slipped<dyn Device> {
+    fn answer(&mut self, offset: u64, width: AccessWidth, data: Option<u64>) -> Answer {
+        self.part.answer(offset, width, data)
+    }
+
+    fn tick(&mut self, ram: &Kept) -> Vec<(u64, Vec<u8>)> {
+        let mut written = self.part.tick(ram);
+        match self.slip {
+            Slip::Late => std::mem::replace(&mut self.late, written),
+            Slip::Byte => {
+                for (addr, bytes) in &mut written {
+                    bytes[0] ^= u8::from(*addr == STATUS);
+                }
+                written
+            }
+            _ => written,
+        }
+    }
+
+    fn inputs(&self) -> Option<Inputs> {
+        Some(self.lines(self.part.inputs()?))
+    }
+
+    fn drives(&self) -> &'static [Line] {
+        self.part.drives()
+    }
+
+    fn line(&self) -> Option<bool> {
+        let high = self.part.line()?;
+        Some(high && self.slip != Slip::Silent(self.place))
+    }
+
+    fn hear(&mut self, place: Place, high: bool) {
+        self.part.hear(place, high);
+    }
+
+    fn asked(&self) -> Option<Ask> {
+        self.part.asked()
+    }
+
+    fn output(&mut self) -> Vec<Vec<u8>> {
+        let left = self.part.output();
+        self.left(left, self.place)
+    }
+}
+
+/// What the disk writes, whom it calls and what it keeps: a fault there is the board's when the device
+/// alone is right, and the device's when it has the fault too.
+#[test]
+fn a_fault_of_a_device_that_acts_by_itself_is_given_to_its_owner() {
+    let (disk, plic, uart) = ("virtio-blk-lab-v0", "riscv-plic-lab-v0", "tl16c550c-lab-v0");
+    // The slip, the probe that meets it, the device that can have it, after how many accesses, and what
+    // the finding says when it is the board's.
+    let cases = [
+        (
+            Slip::Byte,
+            "disk",
+            Some(disk),
+            26,
+            "RAM holds [1] at 0x800010d0, not 0x0",
+        ),
+        (
+            Slip::Late,
+            "disk",
+            Some(disk),
+            26,
+            "RAM holds [ff] at 0x800010d0, not 0x0",
+        ),
+        (
+            Slip::Untold,
+            "disk",
+            None,
+            26,
+            "the processor has not heard",
+        ),
+        (Slip::Rumour, "disk", None, 25, "or something else"),
+        (
+            Slip::Silent(Place::Disk0),
+            "disk",
+            Some(disk),
+            26,
+            "the processor gets",
+        ),
+        (
+            Slip::Silent(Place::Uart0),
+            "interrupts",
+            Some(uart),
+            3,
+            "the processor gets",
+        ),
+        (
+            Slip::Exchanged,
+            "disk",
+            Some(plic),
+            26,
+            "the processor gets",
+        ),
+        (
+            Slip::Exchanged,
+            "interrupts",
+            Some(plic),
+            3,
+            "the processor gets",
+        ),
+        (
+            Slip::Kept,
+            "disk",
+            Some(disk),
+            45,
+            "from byte 0 of sector 3 on, not [6f, 6c, 64, 0,",
+        ),
+        (
+            Slip::Lost,
+            "disk",
+            Some(disk),
+            45,
+            "from byte 0 of sector 2 on, not [73, 65, 6d,",
+        ),
+    ];
+    for (slip, name, device_unit, after, words) in cases {
+        let probe = named(&COMPUTER, name);
+        for owner in [Some(COMPUTER.board), device_unit].into_iter().flatten() {
+            let in_device = owner != COMPUTER.board;
+            let mut board = slipped(slip, Place::Nowhere, (COMPUTER.new)(probe));
+            let alone = |place| -> Option<Box<dyn Device>> {
+                let device = (COMPUTER.device)(probe, place)?;
+                if !in_device {
+                    return Some(device);
+                }
+                Some(Box::new(slipped(slip, place, device)))
+            };
+            let mut step = |hart: &mut ArchitecturalState, memory: &mut Witness<'_>| {
+                exec_rv64gc::step(hart, memory)
+            };
+            let parts = Parts {
+                step: &mut step,
+                board: &mut board,
+                device: &alone,
+            };
+            let found = judge(&COMPUTER, probe, parts).unwrap_err();
+            let class = if in_device {
+                Class::Device
+            } else {
+                Class::Composition
+            };
+            assert_eq!(
+                (found.class, found.owner, found.after),
+                (class, owner, after),
+                "{slip:?}: {}",
+                found.what.get(..200).unwrap_or(&found.what)
+            );
+            assert!(
+                in_device || found.what.contains(words),
+                "{slip:?}: {}",
+                found.what
+            );
+        }
+    }
+}
+
+/// A request never reads what it has written, so no probe can see this. The memory promises it all the same.
+#[test]
+fn the_lone_disk_reads_what_it_has_written() {
+    use super::computer_lab_v0::Reached;
+    use crate::virtio_blk::Memory;
+    let at = COMPUTER.ram.base;
+    let ram: Kept = (at..).zip([1, 2, 3, 4]).collect();
+    let mut memory = Reached {
+        ram: &ram,
+        written: Vec::new(),
+    };
+    memory.write(at + 1, &[7, 8]).unwrap();
+    memory.write(at + 2, &[9]).unwrap();
+    let mut out = [0xFF; 5];
+    memory.read(at, &mut out).unwrap();
+    assert_eq!(
+        out,
+        [1, 7, 9, 4, 0],
+        "the newest write, else what RAM held, else 0"
+    );
+    assert_eq!(ram[&(at + 1)], 2, "RAM itself is as it was");
+    let end = at + COMPUTER.ram.size;
+    assert!(memory.write(end - 1, &[1, 2]).is_err() && memory.read(end, &mut out).is_err());
+    assert_eq!(
+        memory.written.len(),
+        2,
+        "a write past the end leaves nothing"
     );
 }

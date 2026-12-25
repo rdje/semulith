@@ -19,6 +19,7 @@ pub const SUBJECT: Subject = Subject {
     ram: map::RAM0,
     devices: DEVICES,
     probes: PROBES,
+    shared: &[],
     new: |probe| {
         let mut board = Virtboard::new(probe.serial_input);
         // An image that does not fit leaves RAM empty, and the first fetch reports it.
@@ -38,7 +39,7 @@ impl Board for Virtboard {
         Virtboard::inputs(self)
     }
 
-    fn tick(&mut self) {
+    fn tick(&mut self, _: &mut ArchitecturalState) {
         Virtboard::tick(self);
     }
 
@@ -56,7 +57,7 @@ impl Board for Virtboard {
 
 /// The serial port on a line of the judge's own (`D-VIRT-UART-WIRE`). The board's line belongs to
 /// the board, so a fault in it must not mislead both.
-struct Wired {
+pub(super) struct Wired {
     part: Tl16c550c,
     arrives: VecDeque<u8>,
     /// The guest has set a format.
@@ -72,7 +73,7 @@ struct Wired {
 }
 
 impl Wired {
-    fn new(arrives: &[u8]) -> Self {
+    pub(super) fn new(arrives: &[u8]) -> Self {
         let mut part = Tl16c550c::new();
         // The lines are active when the reset ends, so none of them has changed.
         part.drive(CTS | DSR | DCD);
@@ -151,12 +152,17 @@ impl Device for Wired {
         Ok(answer)
     }
 
-    fn tick(&mut self) {
+    fn tick(&mut self, _: &Kept) -> Vec<(u64, Vec<u8>)> {
         self.passed += 3_686_400;
         if self.passed >= 10_000_000 {
             self.passed -= 10_000_000;
             self.cycle();
         }
+        Vec::new()
+    }
+
+    fn line(&self) -> Option<bool> {
+        Some(self.part.interrupt())
     }
 
     /// The run is over, and what the part still holds comes out.
@@ -179,8 +185,13 @@ impl Device for Clint {
         }
     }
 
-    fn tick(&mut self) {
+    fn tick(&mut self, _: &Kept) -> Vec<(u64, Vec<u8>)> {
         Clint::tick(self, 1);
+        Vec::new()
+    }
+
+    fn drives(&self) -> &'static [Line] {
+        &[Line::MachineSoftware, Line::MachineTimer]
     }
 
     fn inputs(&self) -> Option<Inputs> {

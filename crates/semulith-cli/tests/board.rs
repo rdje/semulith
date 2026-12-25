@@ -594,10 +594,12 @@ fn what_cannot_be_run_is_refused() {
 fn the_probes_pass_and_say_so() {
     let first = &["loopback", "network", "refusals", "serial"][..];
     let second = &["loopback", "power-off", "refusals", "serial", "timer"][..];
+    let third = &[&["bounds", "disk", "interrupts"][..], second].concat()[..];
     for (args, names) in [
         (&["board", "probe"][..], first),
         (&["board", "probe", "--board", "netboard-lab-v0"], first),
         (&["board", "probe", "--board", "virtboard-lab-v0"], second),
+        (&["board", "probe", "--board", "computer-lab-v0"], third),
     ] {
         let (code, out, err) = semulith(args);
         assert_eq!(code, 0, "{err}");

@@ -8,7 +8,7 @@ processor, and the disk reads and writes memory by itself. Opened by `P7-COMPUTE
 RISC-V `virt` machine, so a driver written for that machine finds the parts it knows.
 
 > **Claim scope.** EXPERIMENTAL. The board is defined, judged against the processor's contract, and runs programs from Rust
-> (`crates/semulith-board/src/computer.rs`) and from the command line. It has no firmware probes, and no run of an operating system on it is recorded.
+> (`crates/semulith-board/src/computer.rs`) and from the command line, and its firmware probes pass. No run of an operating system on it is recorded.
 > No decision releases it.
 
 ## The canonical definition
@@ -103,4 +103,5 @@ The [second board's table](../virtboard-lab-v0/DOSSIER.md) holds here too, but f
 | [`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md) | ACCEPTED, decided again at every commit by BOARD-VERDICT |
 | the board in Rust | `crates/semulith-board/src/computer.rs`, with 203 of the laboratory's 210 programs run on it, five of them with the timer set first |
 | `semulith board run --board computer-lab-v0` | runs a file on it, with a disk from the host |
-| firmware probes, its book, a gate's report, a release decision | to come |
+| `probes/` | three firmware probes, run by `semulith board probe --board computer-lab-v0` with the second board's five |
+| its book, a gate's report, a release decision | to come |

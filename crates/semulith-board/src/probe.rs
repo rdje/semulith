@@ -19,8 +19,13 @@
 //! 5. Between two steps the board hands the processor its interrupt levels and its time, and may
 //!    have been asked to end the run. If a level or the request is not the listed one, the device
 //!    alone decides again, as in 4. The time must be what the device alone shows.
-//! 6. All of that was right, and the registers or the end are wrong: [`Class::Cpu`]. If what left
-//!    on the wires is wrong, the device alone decides again, as in 4.
+//!    A device's own interrupt line is judged alone, as the probe lists it, and the listed lines are
+//!    what the interrupt controller hears alone. So a fault in one is never the other's.
+//! 6. A device that writes RAM by itself does so alone too, on the RAM that the judge keeps. Other
+//!    writes than the listed ones are its fault. If RAM does not hold the listed ones, or the
+//!    processor did not hear of them, the fault is in how the board joins them.
+//! 7. All of that was right, and the registers or the end are wrong: [`Class::Cpu`]. If what left
+//!    on the wires or stayed on the disk is wrong, the device alone decides again, as in 4.
 //!
 //! These cover every way a run can differ, so no failure is without an owner. The judge relies on
 //! the probe's own list: a mistake there is reported as one of the classes too, and the source
@@ -28,6 +33,7 @@
 //! seen where a program loads it, and not where it only reads its own `time`.
 use crate::bus::Region;
 use crate::finisher::Ask;
+use crate::virtio_blk::SECTOR;
 use semulith_core::env::{
     request_checked, AccessWidth, BoundaryError, Environment, Failure, Request, Response,
 };
@@ -38,11 +44,16 @@ use semulith_core::state_rv64gc::ArchitecturalState;
 use std::collections::BTreeMap;
 use std::fmt;
 
+pub mod computer_lab_v0;
 pub mod netboard_lab_v0;
 pub mod virtboard_lab_v0;
 
 /// Every board that has probes.
-pub const SUBJECTS: &[&Subject] = &[&netboard_lab_v0::SUBJECT, &virtboard_lab_v0::SUBJECT];
+pub const SUBJECTS: &[&Subject] = &[
+    &netboard_lab_v0::SUBJECT,
+    &virtboard_lab_v0::SUBJECT,
+    &computer_lab_v0::SUBJECT,
+];
 
 /// An answer as the processor may see it.
 pub type Answer = Result<Response, Failure>;
@@ -58,6 +69,10 @@ pub enum Place {
     Clint0,
     /// The device by which a program ends its run.
     Test0,
+    /// The interrupt controller.
+    Plic0,
+    /// The disk.
+    Disk0,
     /// An address that belongs to no region.
     Nowhere,
 }
@@ -78,12 +93,35 @@ pub struct Access {
 }
 
 /// An interrupt level that a board drives into its processor.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Line {
     /// The machine software interrupt.
     MachineSoftware,
     /// The machine timer interrupt.
     MachineTimer,
+    /// The machine external interrupt.
+    MachineExternal,
+    /// The signal for the supervisor external interrupt.
+    SupervisorExternal,
+}
+
+impl Line {
+    const ALL: [Self; 4] = [
+        Self::MachineSoftware,
+        Self::MachineTimer,
+        Self::MachineExternal,
+        Self::SupervisorExternal,
+    ];
+
+    /// This line's place in what the processor is handed.
+    fn of(self, inputs: &mut Inputs) -> &mut bool {
+        match self {
+            Self::MachineSoftware => &mut inputs.machine_software,
+            Self::MachineTimer => &mut inputs.machine_timer,
+            Self::MachineExternal => &mut inputs.machine_external,
+            Self::SupervisorExternal => &mut inputs.supervisor_external,
+        }
+    }
 }
 
 /// A level the processor must be handed from one moment of the run on.
@@ -97,6 +135,55 @@ pub struct Signal {
     pub high: bool,
     /// The datasheet's section, or the board's decision.
     pub source: &'static str,
+}
+
+/// What a device must tell the interrupt controller from one moment of the run on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Level {
+    /// How many steps have passed at that moment.
+    pub after: u64,
+    /// The device. Until its first level its line is low.
+    pub place: Place,
+    /// Whether it is high.
+    pub high: bool,
+    /// The specification's section, or the board's decision.
+    pub source: &'static str,
+}
+
+/// Bytes that a device must write to RAM by itself.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Written {
+    /// How many steps have passed when they are there.
+    pub after: u64,
+    /// The device.
+    pub place: Place,
+    /// The first byte's address.
+    pub addr: u64,
+    /// The bytes.
+    pub bytes: &'static [u8],
+    /// The specification's section, or the board's decision.
+    pub source: &'static str,
+}
+
+/// A disk: how many sectors it has, and the ones that begin with something else than zeros.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sectors {
+    /// How many there are.
+    pub count: usize,
+    /// The number of each that is not empty, and its first bytes.
+    pub hold: &'static [(usize, &'static [u8])],
+}
+
+impl Sectors {
+    /// The bytes of the whole disk.
+    #[must_use]
+    pub fn image(&self) -> Vec<u8> {
+        let mut image = vec![0; self.count * SECTOR];
+        for (number, bytes) in self.hold {
+            image[number * SECTOR..][..bytes.len()].copy_from_slice(bytes);
+        }
+        image
+    }
 }
 
 /// A probe: its program, what the wires bring, and what must come of it.
@@ -118,6 +205,12 @@ pub struct Probe {
     pub accesses: &'static [Access],
     /// The levels the processor is handed, in order.
     pub signals: &'static [Signal],
+    /// What the devices tell the interrupt controller, in order.
+    pub levels: &'static [Level],
+    /// What the devices write to RAM by themselves, in order.
+    pub written: &'static [Written],
+    /// The disk before the run, and after it when the power has gone.
+    pub disk: [Sectors; 2],
     /// What the last access asks of the machine.
     pub asks: Option<Ask>,
     /// Registers at the end.
@@ -142,10 +235,26 @@ pub struct Subject {
     pub devices: &'static [(Place, Region, &'static str)],
     /// Its probes, by name.
     pub probes: &'static [Probe],
+    /// The probes of a board whose parts this one has too, at the same addresses.
+    pub shared: &'static [Probe],
     /// The board after its cold reset, with a probe's image in RAM and its inputs recorded.
     pub new: fn(&Probe) -> Box<dyn Board>,
     /// A new device of the kind at a place, with a probe's inputs recorded.
     pub device: fn(&Probe, Place) -> Option<Box<dyn Device>>,
+}
+
+impl Subject {
+    /// Whether `probe` says what the devices' interrupt lines do. It does if it was written for this
+    /// board and an interrupt controller hears them.
+    fn hears(&self, probe: &Probe) -> bool {
+        let mut places = self.devices.iter().map(|(place, ..)| *place);
+        places.any(|it| it == Place::Plic0) && self.shared.iter().all(|it| it.name != probe.name)
+    }
+
+    /// Every probe that runs on this board: its own, then the shared ones.
+    pub fn all(&self) -> impl Iterator<Item = &'static Probe> {
+        self.probes.iter().chain(self.shared)
+    }
 }
 
 /// What kind of fault a failed probe shows.
@@ -196,15 +305,23 @@ pub trait Board: Environment {
     fn inputs(&self) -> Inputs {
         Inputs::default()
     }
-    /// A step has passed.
-    fn tick(&mut self) {}
+    /// A step of `hart` has passed.
+    fn tick(&mut self, _hart: &mut ArchitecturalState) {}
     /// What the program has asked of the machine.
     fn asked(&self) -> Option<Ask> {
         None
     }
-    /// The run is over: what each place has sent on its wire, one entry a frame.
+    /// What RAM holds from `addr` on, on a board where a device writes it.
+    fn ram(&self, _addr: u64, _out: &mut [u8]) -> bool {
+        false
+    }
+    /// The run is over: what each place has sent on its wire, one entry a frame, or the disk without
+    /// its power.
     fn output(&mut self, place: Place) -> Vec<Vec<u8>>;
 }
+
+/// The RAM that the judge keeps: a byte that is absent holds zero.
+pub type Kept = BTreeMap<u64, u8>;
 
 /// A device on its own, with no board around it.
 pub trait Device {
@@ -213,12 +330,24 @@ pub trait Device {
     /// # Errors
     /// The refusal, where the device refuses.
     fn answer(&mut self, offset: u64, width: AccessWidth, data: Option<u64>) -> Answer;
-    /// A step has passed.
-    fn tick(&mut self) {}
+    /// A step has passed. Returns what it has written to `ram` by itself, each piece with its address.
+    fn tick(&mut self, _ram: &Kept) -> Vec<(u64, Vec<u8>)> {
+        Vec::new()
+    }
     /// What the processor must be handed, if this device drives it.
     fn inputs(&self) -> Option<Inputs> {
         None
     }
+    /// The lines of the processor that this device drives.
+    fn drives(&self) -> &'static [Line] {
+        &[]
+    }
+    /// Whether its own interrupt line is high, if a controller listens to it.
+    fn line(&self) -> Option<bool> {
+        None
+    }
+    /// The interrupt line of the device at `place` is `high`.
+    fn hear(&mut self, _place: Place, _high: bool) {}
     /// What the program has asked of the machine through it.
     fn asked(&self) -> Option<Ask> {
         None
@@ -250,7 +379,7 @@ pub struct Witness<'a> {
     /// Every device alone, which sees the listed accesses and the same clock.
     alone: BTreeMap<Place, Box<dyn Device>>,
     /// What each byte of RAM must hold; a byte that is absent holds zero.
-    memory: BTreeMap<u64, u8>,
+    memory: Kept,
     /// How many of the probe's accesses have been made.
     made: usize,
     /// How many steps have passed.
@@ -311,7 +440,7 @@ pub fn judge(subject: &Subject, probe: &Probe, parts: Parts<'_>) -> Result<(), F
             }
             StepRv64gc::Failed(error) => return Err(witness.cpu(format!("no step: {error:?}"))),
         }
-        witness.tick();
+        witness.tick(&mut hart)?;
     }
 }
 
@@ -320,6 +449,24 @@ pub fn judge(subject: &Subject, probe: &Probe, parts: Parts<'_>) -> Result<(), F
 fn in_ram(ram: Region, addr: u64, len: u64) -> bool {
     let end = u128::from(ram.base) + u128::from(ram.size);
     addr >= ram.base && u128::from(addr) + u128::from(len) <= end
+}
+
+/// Where the disk is not what it must be: the first such sector, from its first wrong byte on.
+fn other_sector(disk: &[u8], must: &[u8]) -> String {
+    let differ = |at: &usize| disk.get(*at) != must.get(*at);
+    let at = (0..disk.len().max(must.len()))
+        .find(differ)
+        .unwrap_or_default();
+    let from = |bytes: &[u8]| {
+        bytes[at.min(bytes.len())..]
+            .iter()
+            .take(8)
+            .copied()
+            .collect()
+    };
+    let (held, listed): (Vec<u8>, Vec<u8>) = (from(disk), from(must));
+    let (sector, byte) = (at / SECTOR, at % SECTOR);
+    format!("without its power the disk holds {held:x?} from byte {byte} of sector {sector} on, not {listed:x?}")
 }
 
 /// The value `data` as an access of `width` stores it.
@@ -351,13 +498,80 @@ impl Witness<'_> {
         }
     }
 
-    /// A step has passed, on the board and for each device alone.
-    fn tick(&mut self) {
+    /// A step has passed, on the board and for each device alone: what the devices have written, and
+    /// what they tell the interrupt controller.
+    fn tick(&mut self, hart: &mut ArchitecturalState) -> Result<(), Finding> {
+        let mut told = hart.clone();
         self.steps += 1;
-        self.board.tick();
-        for device in self.alone.values_mut() {
-            device.tick();
+        let steps = self.steps;
+        self.board.tick(hart);
+        let mut wrong = None;
+        for (place, device) in &mut self.alone {
+            let now = self.probe.written.iter();
+            let now = now.filter(|it| it.after == steps && it.place == *place);
+            let must: Kept = now
+                .flat_map(|it| (it.addr..).zip(it.bytes.iter().copied()))
+                .collect();
+            let pieces = device.tick(&self.memory).into_iter();
+            let own: Kept = pieces
+                .flat_map(|(addr, bytes)| (addr..).zip(bytes))
+                .collect();
+            let differs = |at: &&u64| own.get(at) != must.get(at);
+            if let Some(at) = own.keys().chain(must.keys()).filter(differs).min() {
+                let (byte, listed) = (own.get(at), must.get(at));
+                let what = format!(
+                    "after {steps} steps it has written {byte:x?} at {at:#x}, not {listed:x?}"
+                );
+                wrong.get_or_insert((*place, what));
+            }
         }
+        if let Some((place, what)) = wrong {
+            return Err(self.blame(place, false, what));
+        }
+        let mut writes = false;
+        for it in self.probe.written.iter().filter(|it| it.after == steps) {
+            told.memory_written(it.addr, it.bytes.len() as u64);
+            self.memory
+                .extend((it.addr..).zip(it.bytes.iter().copied()));
+            writes = true;
+        }
+        if writes {
+            for (at, must) in &self.memory {
+                let mut held = [0];
+                if !self.board.ram(*at, &mut held) || held != [*must] {
+                    let what = format!(
+                        "after {steps} steps RAM holds {held:x?} at {at:#x}, not {must:#x}"
+                    );
+                    return Err(self.blame(Place::Nowhere, true, what));
+                }
+            }
+        }
+        if *hart != told {
+            let what = format!("after {steps} steps the processor has not heard what was written, or something else");
+            return Err(self.blame(Place::Nowhere, true, what));
+        }
+        if !self.subject.hears(self.probe) {
+            return Ok(());
+        }
+        for level in self.probe.levels.iter().filter(|it| it.after == steps) {
+            for device in self.alone.values_mut() {
+                device.hear(level.place, level.high);
+            }
+        }
+        for (place, device) in &self.alone {
+            let so_far = |it: &&Level| it.place == *place && it.after <= steps;
+            let high = self
+                .probe
+                .levels
+                .iter()
+                .rfind(so_far)
+                .is_some_and(|it| it.high);
+            if device.line().is_some_and(|line| line != high) {
+                let what = format!("after {steps} steps its interrupt line is not {high}");
+                return Err(self.blame(*place, false, what));
+            }
+        }
+        Ok(())
     }
 
     /// Between two steps: what the processor is handed, and what the program has asked for.
@@ -367,28 +581,31 @@ impl Witness<'_> {
         if let Some(late) = next.filter(|next| next.step.is_some_and(|step| step < steps)) {
             return Err(self.cpu(format!("did not make {:x?} in its step", late.request)));
         }
-        let mut drivers = self
-            .alone
-            .iter()
-            .filter_map(|(place, device)| Some((*place, device.inputs()?)));
-        let (place, alone) = drivers
-            .next()
-            .unwrap_or((Place::Nowhere, Inputs::default()));
         let mut expected = Inputs {
-            time: alone.time,
+            time: self.alone.values().find_map(|device| device.inputs()?.time),
             ..Inputs::default()
         };
         for signal in self.probe.signals.iter().filter(|it| it.after <= steps) {
-            match signal.line {
-                Line::MachineSoftware => expected.machine_software = signal.high,
-                Line::MachineTimer => expected.machine_timer = signal.high,
-            }
+            *signal.line.of(&mut expected) = signal.high;
         }
         let handed = self.board.inputs();
         if handed != expected {
             let what =
                 format!("after {steps} steps the processor gets {handed:?}, not {expected:?}");
-            return Err(self.blame(place, alone == expected, what));
+            // A device is wrong alone if a line it drives is, or if it drives another.
+            let errs = |device: &dyn Device| {
+                let Some(mut own) = device.inputs() else {
+                    return false;
+                };
+                let mut listed = expected;
+                Line::ALL.iter().any(|line| {
+                    let high = device.drives().contains(line) && *line.of(&mut listed);
+                    *line.of(&mut own) != high
+                })
+            };
+            let wrong = self.alone.iter().find(|(_, device)| errs(&***device));
+            let place = wrong.map_or(Place::Nowhere, |(place, _)| *place);
+            return Err(self.blame(place, wrong.is_none(), what));
         }
         // Only an access can ask, and only the last one may.
         let last = self.made.checked_sub(1).map(|at| &self.probe.accesses[at]);
@@ -427,12 +644,16 @@ impl Witness<'_> {
             let expected: Vec<Vec<u8>> = match place {
                 Place::Uart0 => vec![probe.console.to_vec()],
                 Place::Eth0 => probe.sent.iter().map(|frame| frame.to_vec()).collect(),
+                Place::Disk0 => vec![probe.disk[1].image()],
                 _ => Vec::new(),
             };
             let sent = self.board.output(*place);
             if sent != expected {
                 let alone = self.alone.get_mut(place).map(|device| device.output());
-                let what = format!("{place:?} sent {sent:x?}, not {expected:x?}");
+                let what = match place {
+                    Place::Disk0 => other_sector(&sent.concat(), &expected.concat()),
+                    _ => format!("{place:?} sent {sent:x?}, not {expected:x?}"),
+                };
                 return Err(self.blame(*place, alone == Some(expected), what));
             }
         }

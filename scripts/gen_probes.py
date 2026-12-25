@@ -9,7 +9,8 @@ expectations hold no address of their own.
 Refused, by name: a program without its expectations or the reverse, a program that does not assemble or has not exactly
 one jump to itself, a region the board does not have, an offset outside it, a value wider than its access, an access with
 neither a value nor a refusal, a refused load that states a value, a register that is not x1 to x31, a level that is
-neither 0 nor 1 or comes before the one listed above it, an access without its step on a board with a clock, a request to the machine whose last access is no store or that
+neither 0 nor 1 or comes before the one listed above it, an interrupt line or a write of a region without a device, a
+write that is not hexadecimal or leaves RAM, a sector that the disk does not have, that is listed twice, or that holds more than 512 bytes, a disk on a board without one, an access without its step on a board with a clock, a request to the machine whose last access is no store or that
 gives a reset a code, and a frame whose check sequence is wrong (checked with zlib, which no model uses).
 """
 from __future__ import annotations
@@ -32,7 +33,9 @@ ENTRY = 0x8000_0000           # where the reset vector of the processor's labora
 STAY = 0x0000_006F            # jal x0, 0: where a probe ends
 WIDTHS = {"B": 1, "H": 2, "W": 4, "D": 8}
 REFUSALS = {"access-fault": "Failure::AccessFault"}
-LINES = {"machine-software": "Line::MachineSoftware", "machine-timer": "Line::MachineTimer"}
+LINES = {"machine-software": "Line::MachineSoftware", "machine-timer": "Line::MachineTimer",
+         "machine-external": "Line::MachineExternal", "supervisor-external": "Line::SupervisorExternal"}
+SECTOR = 512
 
 
 class ProbeError(Exception):
@@ -96,10 +99,54 @@ def _accesses(form, regions: dict[str, dict], clock: bool, what: str) -> list[di
              "step": step, "source": str(S.field(form, "source"))} for v in values or [None]]
 
 
-def _signals(form, what: str) -> list[dict]:
-    """The levels the processor is handed, in the order in which they come."""
-    signals = [{"line": str(S.field(f, "line")), "level": int(S.field(f, "level")), "after": int(S.field(f, "after")),
-                "source": str(S.field(f, "source"))} for f in S.children(form, "signal")]
+def _hexadecimal(text: str, what: str) -> bytes:
+    try:
+        return bytes.fromhex(text)
+    except ValueError:
+        raise ProbeError(f"{what}: bytes are written in hexadecimal") from None
+
+
+def _written(form, board: dict, regions: dict[str, dict], what: str) -> list[dict]:
+    """What the devices write to RAM by themselves, in the order in which it happens."""
+    pieces = []
+    for f in S.children(form, "written"):
+        region, addr = str(S.field(f, "region")), _number(str(S.field(f, "address")), what)
+        data = _hexadecimal(str(S.field(f, "bytes")), what) + bytes(int(_optional(f, "zeros") or 0))
+        if region not in regions:
+            raise ProbeError(f"{what}: the board has no region '{region}' that could write")
+        if not any(r["base"] <= addr and addr + len(data) <= r["base"] + r["size"] for r in board["regions"] if not r["device"]):
+            raise ProbeError(f"{what}: {len(data)} bytes at {addr:#x} are not in RAM")
+        pieces.append({"place": region, "after": int(S.field(f, "after")), "addr": addr, "bytes": data, "source": str(S.field(f, "source"))})
+    if any(late["after"] > early["after"] for late, early in zip(pieces, pieces[1:])):
+        raise ProbeError(f"{what}: what a device writes is listed below something later")
+    return pieces
+
+
+def _disk(form, board: dict, what: str) -> dict:
+    """The disk: its size, and what each sector holds before the run and after it."""
+    disk = {"count": 0, "before": [], "after": []}
+    if not (found := S.children(form, "disk")):
+        return disk
+    if not any(d.get("kind") == "virtio-blk" for d in board["devices"]):
+        raise ProbeError(f"{what}: the board has no disk")
+    disk["count"], seen = int(S.field(found[0], "sectors")), set()
+    for f in S.children(found[0], "sector"):
+        number = int(S.field(f, "number"))
+        if not 0 <= number < disk["count"] or number in seen:
+            raise ProbeError(f"{what}: sector {number} is listed twice, or the disk ends before it")
+        seen.add(number)
+        for when in ("before", "after"):
+            if len(data := _hexadecimal(_optional(f, when) or "", what)) > SECTOR:
+                raise ProbeError(f"{what}: sector {number} holds {len(data)} bytes, more than {SECTOR}")
+            if data:
+                disk[when].append((number, data))
+    return disk
+
+
+def _levels(form, head: str, name: str, what: str) -> list[dict]:
+    """The levels of the processor's lines (`signal`) or of the devices' (`interrupt`), in the order in which they come."""
+    signals = [{"line": str(S.field(f, name)), "level": int(S.field(f, "level")), "after": int(S.field(f, "after")),
+                "source": str(S.field(f, "source"))} for f in S.children(form, head)]
     for before, signal in zip([{"after": 0}] + signals, signals):
         if signal["level"] not in (0, 1):
             raise ProbeError(f"{what}: a level is 0 or 1, not {signal['level']}")
@@ -153,9 +200,13 @@ def read(board: dict, name: str, asm: Assembler) -> dict:
     made = [int(a["step"]) for a in accesses if a["step"] is not None]
     if any(late >= early for late, early in zip(made, made[1:])):
         raise ProbeError(f"{document.name}: the steps of its accesses do not rise")
+    interrupts = _levels(form, "interrupt", "region", document.name)
+    for line in interrupts:
+        if line["line"] not in regions:
+            raise ProbeError(f"{document.name}: the board has no region '{line['line']}' with an interrupt line")
     return {
-        "name": name, "image": image, "end": ends[0], "steps": int(S.field(form, "steps")), "registers": registers,
-        "accesses": accesses, "signals": _signals(form, document.name), "asks": _asks(form, accesses, document.name),
+        "name": name, "interrupts": interrupts, "written": _written(form, board, regions, document.name), "disk": _disk(form, board, document.name), "image": image, "end": ends[0], "steps": int(S.field(form, "steps")), "registers": registers,
+        "accesses": accesses, "signals": _levels(form, "signal", "line", document.name), "asks": _asks(form, accesses, document.name),
         "serial_input": (_optional(form, "serial_input") or "").encode(), "console": (_optional(form, "console") or "").encode(),
         "arrives": [_frame(str(f[1]), document.name) for f in S.children(form, "arrives")],
         "sent": [_frame(str(f[1]), document.name) for f in S.children(form, "sent")],
@@ -193,6 +244,22 @@ def _signal(s: dict) -> str:
             f"source: {json.dumps(s['source'], ensure_ascii=False)} }},")
 
 
+def _source(of: dict) -> str:
+    return f"source: {json.dumps(of['source'], ensure_ascii=False)}"
+
+
+def _level(s: dict) -> str:
+    return f"            Level {{ after: {s['after']}, place: {_place(s['line'])}, high: {str(s['level'] == 1).lower()}, {_source(s)} }},"
+
+
+def _piece(w: dict) -> str:
+    return f"            Written {{ after: {w['after']}, place: {_place(w['place'])}, addr: {_hex(w['addr'])}, bytes: {_bytes(w['bytes'])}, {_source(w)} }},"
+
+
+def _sectors(disk: dict, when: str) -> str:
+    return f"Sectors {{ count: {disk['count']}, hold: &[{', '.join(f'({n}, {_bytes(data)})' for n, data in disk[when])}] }}"
+
+
 def render(board: dict, encoding: Path, rel) -> str:
     """`probes.rs`: who owns each part, and every probe. `rel` shortens a path for the header."""
     asm = Assembler(encoding)
@@ -215,7 +282,9 @@ def render(board: dict, encoding: Path, rel) -> str:
                 f"        arrives: &[{', '.join(_bytes(f) for f in p['arrives'])}],", "        accesses: &["]
         out += [_access(a) for a in p["accesses"]]
         out += ["        ],", "        signals: &["] + [_signal(s) for s in p["signals"]]
-        out += ["        ],", f"        asks: {p['asks']},", f"        registers: &[{', '.join(f'({r}, {_hex(v)})' for r, v in p['registers'])}],",
+        out += ["        ],", "        levels: &["] + [_level(s) for s in p["interrupts"]] + ["        ],", "        written: &["] + [_piece(w) for w in p["written"]]
+        out += ["        ],", f"        disk: [{_sectors(p['disk'], 'before')}, {_sectors(p['disk'], 'after')}],"]
+        out += [f"        asks: {p['asks']},", f"        registers: &[{', '.join(f'({r}, {_hex(v)})' for r, v in p['registers'])}],",
                 f"        console: {_bytes(p['console'])},", f"        sent: &[{', '.join(_bytes(f) for f in p['sent'])}],", "    },"]
     return "\n".join(out + ["];"]) + "\n"
 
@@ -233,6 +302,9 @@ GOOD = """(probe (program "p.s") (steps 9)
 """
 SIGNAL = '(signal (line machine-timer) (level 1) (after 4) (derivation "d") (source "s"))'
 ASKS = '(asks (status pass) (code 7) (derivation "d") (source "s"))'
+LINE = '(interrupt (region "uart0") (level 1) (after 4) (derivation "d") (source "s"))'
+WRITTEN = '(written (region "uart0") (after 5) (address "0x80000ff0") (bytes "0a0b") (zeros 14) (derivation "d") (source "s"))'
+DISK = '(disk (sectors 2) (sector (number 1) (before "0c") (after "0d0e") (derivation "d")))'
 STORE = '(access (region "uart0") (kind store) (offset "0x18") (value "0x1") (derivation "d") (source "s"))'
 
 
@@ -240,7 +312,7 @@ def _selftest() -> int:
     import tempfile
     frame = bytes(range(60))
     good = GOOD.replace("FRAME", (frame + zlib.crc32(frame).to_bytes(4, "little")).hex())
-    board = {"id": "b", "processor": {"unit": "p", "contract": "c"}, "devices": [{"id": "uart0", "unit": "u"}], "regions": [
+    board = {"id": "b", "processor": {"unit": "p", "contract": "c"}, "devices": [{"id": "uart0", "unit": "u", "kind": "virtio-blk"}], "regions": [
         {"name": "ram0", "base": ENTRY, "size": 0x1000, "device": None}, {"name": "uart0", "base": 0x1001_0000, "size": 0x1000, "device": "uart0"}]}
     value = '(value "0x121") (derivation'
 
@@ -281,6 +353,17 @@ def _selftest() -> int:
         ("a request by a refused store", GOOD_PROGRAM, also(STORE.replace("(deriv", "(refused access-fault) (deriv"), ASKS), "its last access is no store"),
         ("a reset with a code", GOOD_PROGRAM, also(STORE, ASKS.replace("pass", "reset")), "a reset has no code"),
         ("a code that is too wide", GOOD_PROGRAM, also(STORE, ASKS.replace("code 7", "code 65536")), "more than 16 bits"),
+        ("a line, a write and a disk", GOOD_PROGRAM, also(LINE, LINE.replace("level 1", "level 0"), WRITTEN, DISK), None),
+        ("a line of no region", GOOD_PROGRAM, also(LINE.replace("uart0", "uart9")), "with an interrupt line"),
+        ("a line that is neither 0 nor 1", GOOD_PROGRAM, also(LINE.replace("level 1", "level 2")), "a level is 0 or 1"),
+        ("a write of no region", GOOD_PROGRAM, also(WRITTEN.replace("uart0", "ram0")), "that could write"),
+        ("a write past the end of RAM", GOOD_PROGRAM, also(WRITTEN.replace("zeros 14", "zeros 15")), "are not in RAM"),
+        ("a write that is no hexadecimal", GOOD_PROGRAM, also(WRITTEN.replace("0a0b", "0a0")), "in hexadecimal"),
+        ("writes out of order", GOOD_PROGRAM, also(WRITTEN, WRITTEN.replace("after 5", "after 4")), "listed below something later"),
+        ("a sector past the end", GOOD_PROGRAM, also(DISK.replace("number 1", "number 2")), "the disk ends before it"),
+        ("a sector listed twice", GOOD_PROGRAM, also(DISK[:-1] + DISK[18:]), "listed twice"),
+        ("a sector that is too long", GOOD_PROGRAM, also(DISK.replace("0d0e", "0d" * 513)), "513 bytes, more than 512"),
+        ("a disk on a board without one", GOOD_PROGRAM, also(DISK) + ";; no disk\n", "the board has no disk"),
         ("a document the schema refuses", GOOD_PROGRAM, good.replace("(steps 9)", ""), "refused by probe.sexp")]
     failed = []
     (REPO / "target").mkdir(exist_ok=True)
@@ -295,9 +378,12 @@ def _selftest() -> int:
                 (folder / f"p{SUFFIX}").write_text(document)
             try:
                 timers = {"device": "uart0"} if ";; clock" in (document or "") else None
-                text = render({**board, "timers": timers, "dir": Path(tmp)}, REPO / "profiles/rv64gc-lab-v0/encoding.sexp", lambda path: path.name)
+                devices = [{**board["devices"][0], "kind": "uart"}] if ";; no disk" in (document or "") else board["devices"]
+                text = render({**board, "devices": devices, "timers": timers, "dir": Path(tmp)}, REPO / "profiles/rv64gc-lab-v0/encoding.sexp", lambda path: path.name)
                 parts = ['name: "p"', "addr: 0x1001_0018", "end: 0x8000_0008"]
                 parts += ["Signal { after: 4, line: Line::MachineTimer, high: true"] if SIGNAL in (document or "") else ["signals: &[\n        ]"]
+                parts += ["Level { after: 4, place: Place::Uart0, high: false", "addr: 0x8000_0ff0, bytes: &[0x0a, 0x0b, 0x00,",
+                          "disk: [Sectors { count: 2, hold: &[(1, &[0x0c])] }, Sectors { count: 2, hold: &[(1, &[0x0d, 0x0e])] }]"] if DISK in (document or "") else ["count: 0, hold: &[]"]
                 parts += ["asks: Some(Ask::Pass(7))"] if ASKS in (document or "") else ["asks: None"]
                 said = None if all(part in text for part in parts) else "a wrong table"
             except ProbeError as exc:
