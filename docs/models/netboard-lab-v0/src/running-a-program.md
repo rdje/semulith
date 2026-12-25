@@ -44,6 +44,7 @@ register zero: there is no boot loader and no operating system on this board.
 | --- | --- |
 | `--board NAME` | `netboard-lab-v0`, this board, unless it is given; `virtboard-lab-v0` is the second one |
 | `--serial-input TEXT` | what arrives on the serial port |
+| `--serial-script FILE` | what arrives there and when, by what the console shows: [the acts](../../virtboard-lab-v0/src/running-a-program.md#typing-while-the-program-runs) |
 | `--frames FILE` | the network frames that arrive, one a line in hexadecimal, from the destination address to the end of the data; the wire fills a short one and adds its check sequence; `#` starts a comment |
 | `--steps N` | the step budget, 100,000,000 unless it is given |
 
@@ -51,7 +52,7 @@ Standard output has the program's console text and nothing else. Standard error 
 what was left over (characters never sent, serial input or frames never read), and what the devices noted, such as a character that
 was lost or a divisor the serial port's manual rules out.
 
-The inputs are recorded, never live, so the same command always gives the same run.
+The inputs are written before the run and never live, so the same command always gives the same run.
 
 ## How a run ends
 

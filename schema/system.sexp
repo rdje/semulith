@@ -1,7 +1,7 @@
 ;; system.sexp — the schema for one whole software system that runs on a modelled board (systems/<id>/system.sexp).
 ;;
 ;; Every byte that reaches the board's memory comes from here: each download is named by address, size and SHA-256, and so is the file taken out of it;
-;; the two authored files beside the document (the board's description for the kernel, and the first program) are named by path. `scripts/linux_system.py`
+;; the authored files beside the document (the board's description for the kernel, the first program, and what is typed on the serial port) are named by path. `scripts/linux_system.py`
 ;; fetches, builds and runs it, and refuses a byte that differs. What a run must show is stated here too, before it runs (P6-LINUX.1).
 
 (schema (id "system"))
@@ -13,6 +13,7 @@
   (field (name download) (type form) (head download) (repeat yes))
   (field (name device_tree) (type string) (min-length 1))
   (field (name first_program) (type string) (min-length 1))
+  (field (name session) (type string) (optional yes) (min-length 1))
   (field (name boot_arguments) (type string) (min-length 1))
   (field (name place) (type form) (head place))
   (field (name image_sha256) (type string) (pattern "^[0-9a-f]{64}\\Z"))

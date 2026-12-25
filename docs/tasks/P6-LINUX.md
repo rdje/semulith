@@ -54,9 +54,16 @@ kernel banner alone is insufficient.**
   Acceptance: the requirements are cited from the kernel's own boot documentation, not inferred from a working boot.
 
 - ID: `P6-LINUX.4` — **reach `init` and a shell**
-  Status: `pending`
+  Status: `active` (slice a done `2026-12-24`)
   Goal: cold boot to userspace `init` and an interactive console shell.
   Acceptance: console output captured and replayable; the run identity records every pinned input.
+  Slice a (`2026-12-24`, `SEMULITH-P6-0002`; evidence target/p6-linux/4): `semulith board run --serial-script FILE` types on the serial port of either board. The file has four acts: `wait`,
+  `at`, `type` and `keys` (`crates/semulith-cli/src/board/script.rs`). The console is looked at every 65,536 steps, so the run depends on the program and the script alone.
+  `systems/alpine-on-virtboard/session.script` holds a session: the shell names its machine and its terminal, a program is written and run, Ctrl-C ends another (status 130), and the shell
+  ends with 7, which the first program prints.
+  Result: the document's 17 expected lines in their order; console 13,164 bytes, SHA-256 `da227f37f2dfdf7183f04c8ab3692ff444b400cb5b4113d0bfc8b84f5f4fb944`, 4,661,850,805 steps.
+  Left: slice b, typing live: the keys go to the board at a look, and the command writes them down as `at` and `keys` acts, so the session can be replayed. Slice c, with `.1` b: the run's
+  identity in one record.
 
 - ID: `P6-LINUX.5` — **run a guest program and exercise scheduling**
   Status: `pending`
@@ -83,7 +90,8 @@ kernel banner alone is insufficient.**
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `P6-LINUX.1` | `active` | slice b: a run by the landed commit, from an empty download store |
-| 2 | `P6-LINUX.4` | `pending` | a shell that answers: serial input that arrives while the program runs |
+| 2 | `P6-LINUX.6` | `pending` | a reboot: the board starts again when the program asks |
+| 3 | `P6-LINUX.4` | `active` | slice b: typing live, written down as a script |
 
 ## Trial before the tree opened (`2026-12-24`)
 
@@ -128,6 +136,16 @@ Run while `P4-SYSTEM.26` keeps version 3 of the processor open, to find what Lin
 - [x] **NO REGRESSION** — `BOARD-GEN --self-test: 24 pass / 0 fail`; no model file changes in this slice (`git diff --stat HEAD~1 -- crates profiles` is empty).
 - [x] **LOCKSTEP** — the P6 chapter, the toolbox, the doctrine's page, the decision, live documents.
 
+`P6-LINUX.4` slice a (`2026-12-24`, `SEMULITH-P6-0002`):
+
+- [x] **ROOT CAUSE (the issue)** — `semulith board run` took its serial input as one recording made before the run, which arrives as fast as the port has room: a shell cannot be asked
+  anything after an answer (`grep -c serial_script crates/semulith-cli/src/board.rs` printed 0).
+- [x] **FIX** — `crates/semulith-cli/src/board/script.rs`; `type_in` on both boards; the session, and `systems/alpine-on-virtboard/init` gives the shell a session and a terminal of its own.
+- [x] **ADDRESSED (verified)** — `LINUX-SYSTEM alpine-on-virtboard: ok`, console SHA-256 `da227f37f2dfdf7183f04c8ab3692ff444b400cb5b4113d0bfc8b84f5f4fb944`;
+  `a_script_answers_what_the_console_shows` runs one script twice and compares.
+- [x] **NO REGRESSION** — `cargo test -p semulith-cli --test board | grep -o '[0-9]* passed'` printed `29 passed`; without the option nothing is typed.
+- [x] **LOCKSTEP** — both boards' handbooks, the toolbox, the P6 chapter, live documents.
+
 The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 
 - [x] **ROOT CAUSE (WHY + WHERE)** — `REQ-D-SBI` sat in the CPU's catalogue though no firmware runs before this tree, and this tree did not name it: `git show 620afecd:docs/tasks/P6-LINUX.md | grep -c REQ-D-SBI` = 0.
@@ -141,12 +159,14 @@ The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 | Date | Leaf | Checks | Result |
 | --- | --- | --- | --- |
 | `2026-12-24` | `P6-LINUX.1` a | two whole runs, the controls, BOARD-GEN | the same console and the same 4,616,320,292 steps |
+| `2026-12-24` | `P6-LINUX.4` a | one whole run with the session, 29 command tests | every expected line, 4,661,850,805 steps |
 
 ## Commit Log
 
 | Leaf | Commit subject or reference | Notes |
 | --- | --- | --- |
 | `P6-LINUX.1` a | `SEMULITH-P6-0001` | the system pinned |
+| `P6-LINUX.4` a | `SEMULITH-P6-0002` | a shell that a script talks to |
 
 ## Changelog
 

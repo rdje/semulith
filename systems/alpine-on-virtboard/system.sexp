@@ -2,7 +2,7 @@
 ;; `python3 scripts/linux_system.py --fetch | --build | --run alpine-on-virtboard`. `image_sha256` holds the whole build, the device tree compiler's output included.
 
 (system (id "alpine-on-virtboard") (board "virtboard-lab-v0")
-  (purpose "Boots a distribution's own kernel to its first program, which checks the machine and powers it off. A workload that works is not a proof of the processor.")
+  (purpose "Boots a distribution's own kernel to its first program, which checks the machine, gives a shell and powers the machine off. A workload that works is not a proof of the processor.")
   (download (role firmware) (title "OpenSBI 1.7, the generic platform") (licence "BSD-2-Clause")
     (url "https://github.com/riscv-software-src/opensbi/releases/download/v1.7/opensbi-1.7-rv-bin.tar.xz")
     (byte_size 28391680) (sha256 "97a6f53276495203c25db8ce0f707936af96f0bfa0df5da9e50c426c12667164")
@@ -16,10 +16,10 @@
   (download (role root) (title "Alpine minirootfs 3.25.1") (licence "several, each file under its package's own; busybox is GPL-2.0-only, musl MIT")
     (url "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/riscv64/alpine-minirootfs-3.25.1-riscv64.tar.gz")
     (byte_size 3469762) (sha256 "a063c755016f21902d3fee36674737e9dffd2008b610eeefe59221512c93cd72"))
-  (device_tree "board.dts") (first_program "init")
+  (device_tree "board.dts") (first_program "init") (session "session.script")
   (boot_arguments "earlycon=sbi console=ttyS0,115200 rdinit=/init")
   (place (kernel "0x8020_0000") (root "0x8500_0000") (start "0x87e0_0000") (device_tree "0x87e1_0000"))
-  (image_sha256 "6eec272b574473db52bbe9aee6fd649b73fb6f9baca50fe7edaa15491851c99d")
+  (image_sha256 "1a7af6cf7e3be947bfeda762965cb191a990ed25924b8ea9d7e50dd5f14f3635")
   (expect
     (line "OpenSBI v1.7")
     (line "Boot HART Priv Version      : v1.12")
@@ -33,6 +33,10 @@
     (line "the timer took the hart from both busy programs")
     (line "a program that a signal ended: 139")
     (line "the kernel reports no fault")
+    (line "Linux riscv64 answers on /dev/ttyS0")
+    (line "a program typed by hand: 42")
+    (line "it ended with 130")
+    (line "=== the shell ended with 7 ===")
     (line "=== powering off ===")
     (never "Kernel panic") (never "Oops") (never "BUG:")
     (exit_status 0) (step_bound 6000000000)))

@@ -712,6 +712,43 @@ fn the_second_board_talks_over_its_serial_port() {
     assert!(err.contains(left), "{err}");
 }
 
+/// A script types when the console shows what it waits for, on both boards, and the same run comes
+/// again. What it still waited for at the end is said.
+#[test]
+fn a_script_answers_what_the_console_shows() {
+    let file = scratch("talk.script");
+    let script = |text: &str| std::fs::write(&file, text).unwrap();
+    let path = file.to_str().unwrap();
+    let talk = || {
+        second(
+            "script.elf",
+            &TALK,
+            &["--serial-script", path, "--steps=1000000"],
+        )
+    };
+    script("# a greeting\ntype hello\nwait hello\nkeys 3f\nat 300000\nkeys 21\n");
+    let first = talk();
+    assert_eq!((first.0, first.1.as_str()), (0, "hello\r?!"), "{}", first.2);
+    let steps = first.2.split(" steps").next().unwrap();
+    let steps: u64 = steps.rsplit(' ').next().unwrap().parse().unwrap();
+    assert!((5 << 16..6 << 16).contains(&steps), "{}", first.2);
+    assert_eq!(first, talk(), "a second run");
+
+    script("type a!\nwait b\ntype c\n");
+    let (code, out, err) = talk();
+    assert_eq!((code, out.as_str()), (0, "a!"), "{err}");
+    let left = "the script was still waiting for the console to show \"b\", and had 1 more act(s)";
+    assert!(err.contains(left), "{err}");
+
+    script("type a\nwayt b\n");
+    let (code, out, err) = talk();
+    assert_eq!((code, out.as_str()), (2, ""), "{err}");
+    assert!(err.contains("talk.script: line 2 is not"), "{err}");
+    std::fs::remove_file(&file).unwrap();
+    let (code, _, err) = talk();
+    assert!(code == 2 && err.contains("talk.script"), "{err}");
+}
+
 /// While the board's timer can still wake a program or interrupt it, the run has not ended.
 #[test]
 fn a_program_that_waits_for_the_timer_has_not_ended() {

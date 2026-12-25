@@ -11,6 +11,10 @@
 //! what became of the run goes to standard error. Exit codes: 0 the program ended, and did not say
 //! that it failed; 1 otherwise; 2 usage, or a file that cannot be used.
 //!
+//! What arrives on the serial port is known before the run: `--serial-input` gives a text that arrives
+//! from the start, and `--serial-script` a file that also says when, by what the console shows
+//! ([`script`], `P6-LINUX.4`).
+//!
 //! `semulith board probe` runs each firmware probe of the board, which `--board` names as well, and
 //! prints what it found. Exit codes: 0 all passed; 1 otherwise; 2 usage.
 use crate::usage;
@@ -30,12 +34,15 @@ use semulith_verify::events::summary::cause_name;
 use std::io::Write;
 use std::process::ExitCode;
 
+mod script;
+use script::Script;
+
 const DEFAULT_STEPS: u64 = 100_000_000;
 const NETBOARD: &str = "netboard-lab-v0";
 const VIRTBOARD: &str = "virtboard-lab-v0";
 /// The processor has the C extension, so an instruction starts at any even address.
 const IALIGN_BITS: u64 = 16;
-/// Steps between two looks at the console: some milliseconds.
+/// Steps between two looks at the console: some milliseconds. A script types at a look.
 const SHOW_EVERY: u64 = 1 << 16;
 
 pub fn command(args: &[String]) -> ExitCode {
@@ -61,6 +68,7 @@ struct Request {
     program: String,
     steps: u64,
     serial_input: String,
+    serial_script: Option<String>,
     frames: Option<String>,
 }
 
@@ -72,6 +80,7 @@ impl Request {
             program: String::new(),
             steps: DEFAULT_STEPS,
             serial_input: String::new(),
+            serial_script: None,
             frames: None,
         };
         for arg in args {
@@ -84,6 +93,8 @@ impl Request {
                 request.board = name.to_owned();
             } else if let Some(text) = arg.strip_prefix("--serial-input=") {
                 request.serial_input = text.to_owned();
+            } else if let Some(path) = arg.strip_prefix("--serial-script=") {
+                request.serial_script = Some(path.to_owned());
             } else if let Some(path) = arg.strip_prefix("--frames=") {
                 request.frames = Some(path.to_owned());
             } else if arg.starts_with("--") {
@@ -179,6 +190,8 @@ trait Machine: Environment {
     fn may_be_interrupted(&self, hart: &mut ArchitecturalState) -> bool;
     /// What the program has written on its console so far.
     fn said(&self) -> &[u8];
+    /// `characters` arrive on the serial port, after what is still to arrive.
+    fn type_in(&mut self, characters: &[u8]);
     /// The run is over: the program's console text, whole.
     fn console(&mut self) -> &[u8];
     /// The run is over: what else there is to say about it, a line each.
@@ -226,6 +239,10 @@ impl Machine for Netboard {
 
     fn said(&self) -> &[u8] {
         self.uart0().sent()
+    }
+
+    fn type_in(&mut self, characters: &[u8]) {
+        Netboard::type_in(self, characters);
     }
 
     fn console(&mut self) -> &[u8] {
@@ -297,6 +314,10 @@ impl Machine for Virtboard {
 
     fn said(&self) -> &[u8] {
         self.uart0().sent()
+    }
+
+    fn type_in(&mut self, characters: &[u8]) {
+        Virtboard::type_in(self, characters);
     }
 
     fn console(&mut self) -> &[u8] {
@@ -394,11 +415,12 @@ impl<W: Write> Console<W> {
 }
 
 /// Run `hart` until its program ends, crashes, or has taken `budget` steps: how it ended, or why
-/// it did not. The console text goes to `console` as it comes.
+/// it did not. The console text goes to `console` as it comes, and `script` types.
 fn until_it_ends(
     board: &mut impl Machine,
     hart: &mut ArchitecturalState,
     budget: u64,
+    script: &mut Script,
     console: &mut Console<impl Write>,
 ) -> Result<String, String> {
     let mut events = Vec::new();
@@ -412,6 +434,8 @@ fn until_it_ends(
             if console.failed.is_some() {
                 return Err(format!("stopped after {step} steps"));
             }
+            let keys = script.look(step, board.said());
+            board.type_in(&keys);
         }
         let from_pc = hart.pc();
         match board.step(hart, &mut events) {
@@ -508,6 +532,16 @@ fn run<M: Machine>(request: &Request, new: impl FnOnce(&[u8], &[Vec<u8>]) -> M) 
             },
         },
     };
+    let mut script = match &request.serial_script {
+        None => Script::default(),
+        Some(path) => match std::fs::read_to_string(path) {
+            Err(why) => return refused(path, &why),
+            Ok(text) => match Script::read(&text) {
+                Err(why) => return refused(path, &why),
+                Ok(script) => script,
+            },
+        },
+    };
     let bytes = match std::fs::read(&request.program) {
         Ok(bytes) => bytes,
         Err(why) => return refused(&request.program, &why),
@@ -522,7 +556,13 @@ fn run<M: Machine>(request: &Request, new: impl FnOnce(&[u8], &[Vec<u8>]) -> M) 
     }
     let mut hart = ArchitecturalState::zeroed_at(image.entry);
     let mut shown = Console::new(std::io::stdout());
-    let end = until_it_ends(&mut board, &mut hart, request.steps, &mut shown);
+    let end = until_it_ends(
+        &mut board,
+        &mut hart,
+        request.steps,
+        &mut script,
+        &mut shown,
+    );
     let console = board.console();
     let unfinished = console.last().is_some_and(|&byte| byte != b'\n');
     shown.show(console);
@@ -532,7 +572,11 @@ fn run<M: Machine>(request: &Request, new: impl FnOnce(&[u8], &[Vec<u8>]) -> M) 
     if unfinished {
         eprintln!(); // the report gets a line of its own on a terminal that shows both
     }
-    report(&mut board, &hart, &end)
+    let code = report(&mut board, &hart, &end);
+    if let Some(left) = script.left() {
+        eprintln!("{left}");
+    }
+    code
 }
 
 /// What became of the run, on standard error.

@@ -183,6 +183,11 @@ impl Uart {
         &self.sent
     }
 
+    /// The other end of the wire sends `characters` too, after what it is still sending.
+    pub(crate) fn will_arrive(&mut self, characters: &[u8]) {
+        self.arriving.extend(characters);
+    }
+
     /// The characters that are left over: those queued to be sent, and those of the recorded
     /// input that no read of `rxdata` has taken.
     #[must_use]

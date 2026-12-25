@@ -133,6 +133,12 @@ impl Virtboard {
         &self.uart0
     }
 
+    /// The serial line brings `characters` too, after what it still has to bring. Called between
+    /// two steps, as everything that reaches the machine from outside.
+    pub fn type_in(&mut self, characters: &[u8]) {
+        self.uart0.will_arrive(characters);
+    }
+
     /// The timer block, for the time and for what it noted.
     #[must_use]
     pub fn clint0(&self) -> &Clint {

@@ -1,0 +1,22 @@
+# What a person would type in the shell of alpine-on-virtboard (P6-LINUX.4). `semulith board run --serial-script` types it; crates/semulith-cli/src/board/script.rs has the four acts.
+# The port shows what is typed too, so a `wait` that must see an answer first waits for the end of the question.
+wait === a shell ===
+wait ~ #
+type echo "$(uname -s) $(uname -m) answers on $(tty)"
+wait answers on $(tty)"
+wait Linux riscv64 answers on /dev/ttyS0
+wait ~ #
+type printf '#!/bin/sh\necho "a program typed by hand: $((6 * 7))"\n' > /tmp/typed; chmod +x /tmp/typed
+wait ~ #
+type /tmp/typed
+wait a program typed by hand: 42
+wait ~ #
+type sh -c 'echo asleep; sleep 100000'
+wait sleep 100000'
+wait asleep
+keys 03
+wait ~ #
+type echo "it ended with $?"
+wait it ended with 130
+wait ~ #
+type exit 7

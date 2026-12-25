@@ -69,7 +69,7 @@ def read(system: str, root: Path = ROOT) -> dict:
     require(set(downloads) == {"firmware", "kernel", "root"}, f"a system needs a firmware, a kernel and a root, not {sorted(downloads)}")
     place, expect = forms(tree, "place")[0], forms(tree, "expect")[0]
     return dict(id=system, folder=folder, board=str(one(tree, "board")), downloads=downloads, device_tree=folder / str(one(tree, "device_tree")),
-                first=folder / str(one(tree, "first_program")), arguments=str(one(tree, "boot_arguments")), image=str(one(tree, "image_sha256")),
+                first=folder / str(one(tree, "first_program")), session=folder / said if (said := str(one(tree, "session", ""))) else None, arguments=str(one(tree, "boot_arguments")), image=str(one(tree, "image_sha256")),
                 place={k: int(str(one(place, k)), 16) for k in ("kernel", "root", "start", "device_tree")},
                 lines=[str(f[1]) for f in forms(expect, "line")], never=[str(f[1]) for f in forms(expect, "never")],
                 status=int(one(expect, "exit_status")), bound=int(one(expect, "step_bound")))
@@ -121,8 +121,8 @@ def check(root: Path = ROOT) -> list[str]:
             of = board(system["board"], root)
         else:
             faults.append(f"{folder.name}: its board {system['board']} is not one of profiles/")
-        for path in (system["device_tree"], system["first"]):
-            if not path.is_file():
+        for path in (system["device_tree"], system["first"], system["session"]):
+            if path and not path.is_file():
                 faults.append(f"{folder.name}: {path.name} is missing")
         if system["device_tree"].is_file():
             text = system["device_tree"].read_text()
@@ -313,7 +313,8 @@ def run(system: dict, tool: Path, root: Path = ROOT) -> tuple[list[str], str]:
     require(image.is_file() and sha(image.read_bytes()) == system["image"], f"no image of this document here; `python3 scripts/linux_system.py --build {system['id']}` makes it")
     require(tool.is_file(), f"{tool} is absent; `cargo build --release -p semulith-cli` builds it")
     with open(folder / "console.txt", "wb") as console, open(folder / "stderr.txt", "wb") as errors:
-        done = subprocess.run([str(tool), "board", "run", str(image), "--board", system["board"], "--steps", str(system["bound"])],
+        typed = ["--serial-script", str(system["session"])] if system["session"] else []
+        done = subprocess.run([str(tool), "board", "run", str(image), "--board", system["board"], "--steps", str(system["bound"]), *typed],
                               stdout=console, stderr=errors, stdin=subprocess.DEVNULL, check=False)
     said = (folder / "console.txt").read_bytes()
     last = (folder / "stderr.txt").read_text(errors="replace").strip().splitlines()

@@ -80,6 +80,11 @@ impl Line {
         &self.sent
     }
 
+    /// The other end sends `characters` too, after what it is still sending.
+    pub(super) fn will_arrive(&mut self, characters: &[u8]) {
+        self.recorded.extend(characters);
+    }
+
     /// What the guest has sent so far.
     #[must_use]
     pub fn sent(&self) -> &[u8] {

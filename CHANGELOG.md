@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P6-0002 (leaf P6-LINUX.4 slice a) — A shell on the modelled board answers
+
+The Linux system on the second board now gives a shell on its serial port, and a small script can talk to it: it waits for a text on the console and then types. The recorded session writes a program, runs it, and stops another with Ctrl-C. The same script always gives the same run.
+
 ## SEMULITH-P6-0001 (leaf P6-LINUX.1 slice a) — Linux boots from a pinned description
 
 An unmodified Linux, as the Alpine distribution publishes it, now boots on the second board from three commands. Every file it needs is named by its hash, and the first program checks the machine and powers it off. Two runs printed the same text to the last byte. A shell to type into and a reboot are the next steps.

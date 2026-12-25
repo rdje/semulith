@@ -34,3 +34,20 @@ A file or a command that cannot be used has exit code 2. Nothing runs after the 
 
 The console shows the text as it comes, so a long run can be watched. `--serial-input TEXT` gives the program something to read. This board has no
 network, so `--frames` is refused.
+
+## Typing while the program runs
+
+`--serial-script FILE` types at the right moment. The file has one act a line, done in order:
+
+| Act | Meaning |
+| --- | --- |
+| `wait TEXT` | go on when the console has shown this text, after what the `wait` before it found |
+| `at STEP` | go on when the program has taken this many steps |
+| `type TEXT` | type the text and the Enter key |
+| `keys HEX` | type these bytes and nothing more: `03` is Ctrl-C |
+
+An empty line and one that starts with `#` do nothing. A program that shows what is typed shows the question before the answer, so wait for the end of the question first.
+`systems/alpine-on-virtboard/session.script` is a whole session in a Linux shell.
+
+The command looks at the console every 65,536 steps and never at a clock of your computer, so one program and one script always give the same run. A script that is still waiting when
+the run ends says for what.

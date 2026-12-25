@@ -99,6 +99,11 @@ impl Netboard {
         &self.uart0
     }
 
+    /// The serial wire brings `characters` too, after what it still has to bring.
+    pub fn type_in(&mut self, characters: &[u8]) {
+        self.uart0.will_arrive(characters);
+    }
+
     /// The run is over: what the guest wrote on the serial console, whole.
     pub fn console(&mut self) -> &[u8] {
         self.uart0.finish()
