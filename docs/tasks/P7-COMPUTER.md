@@ -128,6 +128,14 @@ preserves the relevant CPU, device and event state.
   so a driver does all of that itself, and what goes on the wire is what the driver wrote.
   All 60 planted faults are caught.
   Rejected: the chip of the first board (`lan9118-lab-v0`). It takes each byte of a packet through one register, and the machine whose addresses this board has uses VIRTIO.
+  Slice c (`2026-12-25`, `SEMULITH-P7-0013`; evidence target/p7/m): **the third board has the network card**, `net0`, at `0x1000_2000` as source 2, where QEMU's machine has its second place for such
+  a device. The board answers the card's 25 open points in four new decisions; the verdict binds 82 points now. The decision about a disk that writes memory by itself covers both devices, and has another name.
+  **The other end of the network is outside the board** (`D-COMP-NET-WIRE`, for `ENV-03`). What arrives is an input of the run: packets, each with its tick. A packet needs at least 1,000 ticks from one end to the
+  other. Therefore whoever plays the other machine has to be asked only once in that time, and no answer can come too late. Two runs with the same packets are the same, tick for tick.
+  The card looks at the driver's packets each 1,000 ticks and sends one each time: 15 megabytes a second at most. One that arrives and finds no buffer is lost, as on a real network.
+  All 60 planted faults are caught. Linux is told of the card: its description of the machine has one more line, so the image has another hash.
+  Rejected: a wire without delay. The other machine would have to be asked after each instruction, or a run would depend on how fast this computer is. And a wire to this computer's own network: no run could be
+  repeated.
 
 - ID: `P7-COMPUTER.5` — **reset and reboot at system scope**
   Status: `pending`
@@ -148,7 +156,7 @@ preserves the relevant CPU, device and event state.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P7-COMPUTER.4` | `active` | slice c: the card on the third board, with a wire, and who is at its other end |
+| 1 | `P7-COMPUTER.4` | `active` | slice d: the command reaches the wire, and another program is the other machine; then the firmware probe, and Linux on the network |
 
 ## Decisions
 
@@ -171,6 +179,14 @@ preserves the relevant CPU, device and event state.
 - `P6-LINUX` gate `LINUX`: it blocks the claim, not the work.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P7-COMPUTER.4` slice c (`2026-12-25`, `SEMULITH-P7-0013`):
+
+- [x] **ROOT CAUSE (the issue)** — `git grep -c 'virtio-net' -- profiles/computer-lab-v0/board.sexp` found no line: the card had a model, and no machine that a program could use had it.
+- [x] **FIX** — `net0` in `profiles/computer-lab-v0/board.sexp` with four decisions; `crates/semulith-board/src/computer.rs` and `computer/wire.rs`; a region in `systems/alpine-on-computer/board.dts`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 212 passed; 0 failed`. `scripts/board_verdict.py profiles/computer-lab-v0`: 82 dispositions bind. 60 of 60 planted defects caught (`target/p7/m/mutations.log`).
+- [x] **NO REGRESSION** — the disk, the serial port and the second board's programs behave as before, tick for tick; both Linux systems build to the bytes that their documents name; the quick checks: `rc=0` for each (`target/p7/m/pre.log`).
+- [x] **LOCKSTEP** — the board's dossier, verdict and book, the card's dossier and book, the list of models, category needs, the P7 chapter, live documents.
 
 `P7-COMPUTER.4` slice b (`2026-12-25`, `SEMULITH-P7-0012`):
 
@@ -294,6 +310,7 @@ preserves the relevant CPU, device and event state.
 | `2026-12-25` | `P7-COMPUTER.3` b | `linux_system.py --run alpine-work-on-computer` | passes in three starts, 25,040,184,936 steps; 117 transactions confirmed when the power failed, 117 held; 28 of 28 faults caught |
 | `2026-12-25` | `P7-COMPUTER.4` a | the disk's tests and planted faults | 17 tests pass; 106 of 106 faults caught |
 | `2026-12-25` | `P7-COMPUTER.4` b | the card's tests, checks and planted faults | 30 tests pass; 60 of 60 faults caught |
+| `2026-12-25` | `P7-COMPUTER.4` c | the third board's tests and planted faults | 212 tests pass; 60 of 60 faults caught |
 
 ## Commit Log
 
@@ -311,6 +328,7 @@ preserves the relevant CPU, device and event state.
 | `P7-COMPUTER.3` b | `SEMULITH-P7-0010` | a database, and a power failure in the middle of its work |
 | `P7-COMPUTER.4` a | `SEMULITH-P7-0011` | the part that VIRTIO devices share |
 | `P7-COMPUTER.4` b | `SEMULITH-P7-0012` | the network card |
+| `P7-COMPUTER.4` c | `SEMULITH-P7-0013` | the card on the third board, with a wire |
 
 ## Changelog
 
@@ -327,3 +345,4 @@ preserves the relevant CPU, device and event state.
 - `2026-12-25`: `.3` done (`SEMULITH-P7-0010`): a database is cut off by a power failure and has all 117 transactions that it had confirmed; `.4`, a network card, is next.
 - `2026-12-25`: `.4` opened by slice a (`SEMULITH-P7-0011`): what every VIRTIO device has is a part of its own; slice b, the network card, is next.
 - `2026-12-25`: `.4` slice b done (`SEMULITH-P7-0012`): the network card has a dossier, a model and a book; slice c, the card on the third board, is next.
+- `2026-12-25`: `.4` slice c done (`SEMULITH-P7-0013`): the third board has the network card and a wire with a delay; slice d, the command and the other machine, is next.

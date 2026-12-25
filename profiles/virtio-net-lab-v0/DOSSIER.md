@@ -3,8 +3,8 @@
 A **network card**: the network device of VIRTIO 1.2 behind registers in memory. Opened by `P7-COMPUTER.4` (`2026-12-24`,
 [`docs/tasks/P7-COMPUTER.md`](../../docs/tasks/P7-COMPUTER.md)), so that the laboratory's computer can talk to another one.
 
-> **Claim scope.** EXPERIMENTAL. This dossier is the device's contract, and its model is `crates/semulith-board/src/virtio_net.rs`. No board
-> composes it yet. The expected values were derived from the specification and not from the model.
+> **Claim scope.** EXPERIMENTAL. This dossier is the device's contract, and its model is `crates/semulith-board/src/virtio_net.rs`.
+> [`computer-lab-v0`](../computer-lab-v0/DOSSIER.md) composes it. The expected values were derived from the specification and not from the model.
 
 ## The source
 
@@ -37,7 +37,7 @@ to a board (contract `virtio-net-v0`, version 0).
 ## What the source leaves open
 
 Twenty-five records carry the mark `composition_disposition "required"`: the board that composes the device has to answer each with exactly one
-decision. Until a board does, the model makes the choice on the right.
+decision. `computer-lab-v0` has. The model alone makes the choice on the right.
 
 | Record | What is open | What the model does |
 | --- | --- | --- |

@@ -1,8 +1,8 @@
 # DOSSIER — `computer-lab-v0` (EXPERIMENTAL)
 
-The third board, and the first that keeps something: one **`rv64gc-lab-v0`** hart, 128 MiB of RAM and five devices. It is the
-[second board](../virtboard-lab-v0/DOSSIER.md) with an interrupt controller and a disk. Its serial port and its disk can interrupt the
-processor, and the disk reads and writes memory by itself. Opened by `P7-COMPUTER.2` (`2026-12-24`,
+The third board, and the first that keeps something and talks to others: one **`rv64gc-lab-v0`** hart, 128 MiB of RAM and six devices. It is the
+[second board](../virtboard-lab-v0/DOSSIER.md) with an interrupt controller, a disk and a network card. Its serial port, its disk and its
+card can interrupt the processor, and the last two read and write memory by themselves. Opened by `P7-COMPUTER.2` (`2026-12-24`,
 [`docs/tasks/P7-COMPUTER.md`](../../docs/tasks/P7-COMPUTER.md)), for the workloads in
 [`systems/headless-suite-v0.sexp`](../../systems/headless-suite-v0.sexp). Its addresses and the numbers of its interrupts are those of QEMU's
 RISC-V `virt` machine, so a driver written for that machine finds the parts it knows.
@@ -24,6 +24,7 @@ RISC-V `virt` machine, so a driver written for that machine finds the parts it k
 | `test0`, by which a program ends its run | `sifive-test-lab-v0` | QEMU's `sifive_test.c` |
 | `plic0`, the interrupt controller | `riscv-plic-lab-v0` | RISC-V's PLIC specification 1.0.0 |
 | `disk0`, the disk | `virtio-blk-lab-v0` | VIRTIO 1.2 |
+| `net0`, the network card | `virtio-net-lab-v0` | VIRTIO 1.2 |
 
 `make sources` generates from it the address map ([`map.md`](../../generated/profiles/computer-lab-v0/map.md)), the hardware description
 ([`hardware.sexp`](../../generated/profiles/computer-lab-v0/hardware.sexp)), the four composed catalogues and the export for a compatibility checker
@@ -43,8 +44,9 @@ hart in machine mode, context 1 the hart in supervisor mode, as Linux uses it.
 | Source | Device |
 | --- | --- |
 | 1 | the disk |
+| 2 | the network card |
 | 10 | the serial port |
-| 2 to 9 and 11 to 95 | nothing |
+| 3 to 9 and 11 to 95 | nothing |
 
 The hart sees a line's change before its next step (`D-COMP-PLIC-SILENCES`). A program takes the interrupt in four steps: it reads the claim register, which names the
 source; serves the device, so that its line falls; and writes the number back. A program that forgets to write it back gets no further
@@ -56,9 +58,20 @@ A program describes its requests in memory and tells the disk with one store. Fr
 microseconds of the machine's time, and carries out one request each time until it finds none (`D-COMP-DISK-TIME`). So a program sees a disk that is busy for a
 while, and every run is still the same, tick for tick. The number says nothing about a real disk's speed.
 
-The disk writes RAM between two steps of the hart, and the board tells the hart which bytes it wrote (`D-COMP-DISK-MEMORY`). That matters to a program
+The disk writes RAM between two steps of the hart, and the board tells the hart which bytes it wrote (`D-COMP-DEVICE-MEMORY`). That matters to a program
 that takes a lock with `lr` and `sc`: if the disk wrote to the reserved bytes in between, `sc` fails, as the architecture demands. RAM is
 all that the disk reaches. A request that points anywhere else stops the disk until a driver resets it.
+
+## How the network works
+
+A driver puts a packet in memory and tells the card with one store. The card looks at its list each 1,000 ticks and sends one packet each time
+(`D-COMP-NET-TIME`). For what arrives, a driver keeps empty buffers ready. A packet that finds none is lost, as on a real network.
+
+**Who is at the other end is outside the board.** What comes from there is an input of the run, like the characters on the serial line: a list of
+packets, each with the tick at which it arrives (`D-COMP-NET-WIRE`). The same list gives the same run. A packet needs at least 1,000 ticks from one end
+to the other. So another program can play the other machine and be asked once in that time, and no answer of it can come too late.
+
+The command line does not reach this wire yet, and there is no firmware probe for it (`P7-COMPUTER.4`).
 
 ## How to run a program on it
 
@@ -93,14 +106,14 @@ The [second board's table](../virtboard-lab-v0/DOSSIER.md) holds here too, but f
 
 | Point | Here | QEMU `virt`, commit `9c88811b` |
 | --- | --- | --- |
-| places for virtio devices | one, at `0x1000_1000` | eight, from `0x1000_1000` to `0x1000_8fff` |
-| when the disk works | at fixed ticks | when the host does |
+| places for virtio devices | two, the disk at `0x1000_1000` and the card at `0x1000_2000` | eight, from `0x1000_1000` to `0x1000_8fff` |
+| when the disk and the card work | at fixed ticks | when the host does |
 
 ## Dossier status
 
 | Document | Status |
 | --- | --- |
-| `board.sexp` | the definition: ten assumptions of the processor claimed, 57 open points of the devices answered |
+| `board.sexp` | the definition: ten assumptions of the processor claimed, 82 open points of the devices answered |
 | [`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md) | ACCEPTED, decided again at every commit by BOARD-VERDICT |
 | the board in Rust | `crates/semulith-board/src/computer.rs`, with 203 of the laboratory's 210 programs run on it, five of them with the timer set first |
 | `semulith board run --board computer-lab-v0` | runs a file on it, with a disk from the host |

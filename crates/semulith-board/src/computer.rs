@@ -1,23 +1,32 @@
-//! `computer-lab-v0`: a board that keeps something, for one `rv64gc-lab-v0` hart.
+//! `computer-lab-v0`: a board that keeps something and talks to others, for one `rv64gc-lab-v0` hart.
 //!
 //! [`Computer`] is the environment that board's definition describes
 //! (`profiles/computer-lab-v0/board.sexp`, under contract `rv64gc-lab-env-v7`). It is a
-//! [`Virtboard`] with an interrupt controller and a disk (`D-COMP-LIKE-VIRTBOARD`). The serial port
-//! and the disk interrupt the hart through the controller, and the disk reads and writes RAM by
-//! itself. [`map`] is generated from that definition.
+//! [`Virtboard`] with an interrupt controller, a disk and a network card (`D-COMP-LIKE-VIRTBOARD`).
+//! The serial port, the disk and the card interrupt the hart through the controller, and the disk and
+//! the card read and write RAM by themselves. [`map`] is generated from that definition.
 //!
 //! Between two steps of the hart, in this order: the clock ticks, the disk works if it is time, the
-//! devices' lines reach the controller, and the hart is handed its inputs.
+//! card sends a packet if it is time, what arrives now is received, the devices' lines reach the
+//! controller, and the hart is handed its inputs.
+//!
+//! The other end of the network is outside. [`Computer::bring`] says which packet arrives and when, and
+//! [`Computer::take_sent`] tells what has left.
 use crate::bus;
 pub use crate::bus::{OutsideRam, Region};
 use crate::plic::Plic;
 use crate::virtboard::Virtboard;
 pub use crate::virtboard::{Line, Stop, CLOCK_HZ};
 use crate::virtio_blk::{self, Memory, VirtioBlk};
+use crate::virtio_net::VirtioNet;
 use semulith_core::env::{AccessWidth, BoundaryError, Environment, Request, Response};
 use semulith_core::exec_rv64gc::{HartObserver, NoHartObserver};
 use semulith_core::inputs::Inputs;
 use semulith_core::state_rv64gc::ArchitecturalState;
+use wire::Wire;
+pub use wire::{NotOnTheWire, Passage, WIRE_TICKS};
+
+mod wire;
 
 /// The board's address map and the wiring of its interrupts, generated from its definition.
 pub mod map {
@@ -32,19 +41,53 @@ pub mod map {
 /// The ticks from one look of the disk at its queue to the next (`D-COMP-DISK-TIME`).
 pub const DISK_TICKS: u64 = 1_000;
 
+/// The ticks from one look of the network card at its queue to the next (`D-COMP-NET-TIME`).
+pub const NET_TICKS: u64 = 1_000;
+
+/// The network card's Ethernet address (`D-COMP-NET-OFFER`). Its second bit says that no manufacturer
+/// has given it out.
+pub const NET0_ADDRESS: [u8; 6] = [0x02, b'S', b'E', b'M', b'L', 0x01];
+
 /// The controller's contexts, as the board numbers them (`D-COMP-PLIC-SHAPE`).
 const MACHINE: usize = 0;
 const SUPERVISOR: usize = 1;
+
+/// When a device next looks at its queue: a fixed time after it was notified, and again and again.
+struct Turn {
+    whole: u64,
+    left: u64,
+}
+
+impl Turn {
+    fn every(whole: u64) -> Self {
+        Self { whole, left: whole }
+    }
+
+    /// One tick has passed. Returns whether the device looks at its queue now.
+    fn comes(&mut self, notified: bool) -> bool {
+        self.left = if notified { self.left - 1 } else { self.whole };
+        let comes = self.left == 0;
+        if comes {
+            self.left = self.whole;
+        }
+        comes
+    }
+}
 
 /// The board after its cold reset, and as a run leaves it.
 pub struct Computer {
     base: Virtboard,
     plic0: Plic,
     disk0: VirtioBlk,
-    /// Ticks until the disk looks at its queue, while it has been notified.
-    left: u64,
-    /// The levels of the serial port's and the disk's lines, as the controller has them.
-    lines: [bool; 2],
+    disk_turn: Turn,
+    net0: VirtioNet,
+    net_turn: Turn,
+    wire: Wire,
+    /// Ticks since the reset. `mtime` is the same as long as no program writes to it.
+    now: u64,
+    /// The levels of the lines of the serial port, the disk and the network card, as the controller has
+    /// them.
+    lines: [bool; 3],
     /// The controller's notifications, for machine and for supervisor mode.
     external: [bool; 2],
 }
@@ -52,6 +95,7 @@ pub struct Computer {
 impl Computer {
     /// The board after a cold reset, with `serial_input` recorded as what the console will receive.
     /// What is on `disk0` stays, stable or not, and the rest of it is reset too (`D-COMP-RESET`).
+    /// Nothing is on the wire.
     ///
     /// # Panics
     /// Never: the disk answers its status register.
@@ -64,8 +108,12 @@ impl Computer {
             base: Virtboard::new(serial_input),
             plic0: Plic::new(map::PLIC0_SHAPE),
             disk0,
-            left: DISK_TICKS,
-            lines: [false; 2],
+            disk_turn: Turn::every(DISK_TICKS),
+            net0: VirtioNet::new(NET0_ADDRESS),
+            net_turn: Turn::every(NET_TICKS),
+            wire: Wire::default(),
+            now: 0,
+            lines: [false; 3],
             external: [false; 2],
         }
     }
@@ -116,23 +164,34 @@ impl Computer {
     /// What happens between two steps, but for the hart's inputs.
     pub(crate) fn between(&mut self, hart: &mut ArchitecturalState) {
         self.base.tick();
-        if self.disk0.is_notified() {
-            self.left -= 1;
-            if self.left == 0 {
-                self.disk0.serve(&mut Port {
-                    board: &mut self.base,
-                    hart,
-                });
-                self.left = DISK_TICKS;
-            }
-        } else {
-            self.left = DISK_TICKS;
+        self.now += 1;
+        let mut port = Port {
+            board: &mut self.base,
+            hart,
+        };
+        if self.disk_turn.comes(self.disk0.is_notified()) {
+            self.disk0.serve(&mut port);
         }
-        let lines = [self.base.uart0().interrupt(), self.disk0.interrupts()];
+        if self.net_turn.comes(self.net0.is_notified()) {
+            let sent = self.net0.send(&mut port);
+            let tick = self.now;
+            self.wire
+                .sent
+                .extend(sent.map(|packet| Passage { tick, packet }));
+        }
+        while let Some(packet) = self.wire.arrival(self.now) {
+            self.net0.receive(&mut port, &packet);
+        }
+        let lines = [
+            self.base.uart0().interrupt(),
+            self.disk0.interrupts(),
+            self.net0.interrupts(),
+        ];
         if lines != self.lines {
             self.lines = lines;
             self.plic0.drive(map::UART0_SOURCE, lines[0]);
             self.plic0.drive(map::DISK0_SOURCE, lines[1]);
+            self.plic0.drive(map::NET0_SOURCE, lines[2]);
             self.notify();
         }
     }
@@ -153,8 +212,8 @@ impl Computer {
         }
     }
 
-    /// The board that this one is, but for its interrupt controller and its disk: the serial line,
-    /// the timer block and the test device.
+    /// The board that this one is, but for its interrupt controller, its disk and its network card: the
+    /// serial line, the timer block and the test device.
     #[must_use]
     pub fn base(&self) -> &Virtboard {
         &self.base
@@ -172,17 +231,46 @@ impl Computer {
         &self.disk0
     }
 
+    /// The network card, for what it noted.
+    #[must_use]
+    pub fn net0(&self) -> &VirtioNet {
+        &self.net0
+    }
+
+    /// The board's time: ticks since its reset. No program can change it.
+    #[must_use]
+    pub fn now(&self) -> u64 {
+        self.now
+    }
+
+    /// `passage` is on its way to the board. Packets that arrive in the same tick do so in the order in
+    /// which they were brought.
+    ///
+    /// # Errors
+    /// [`NotOnTheWire`], and nothing arrives.
+    pub fn bring(&mut self, passage: Passage) -> Result<(), NotOnTheWire> {
+        self.wire.bring(passage, self.now)
+    }
+
+    /// What the network card has sent since this was last asked.
+    pub fn take_sent(&mut self) -> Vec<Passage> {
+        std::mem::take(&mut self.wire.sent)
+    }
+
     /// The serial line brings `characters` too, after what it still has to bring.
     pub fn type_in(&mut self, characters: &[u8]) {
         self.base.type_in(characters);
     }
 
-    /// Nothing is under way outside the hart but time: the disk has no request to look at, and nothing
-    /// is due on the serial line. Until the guest or somebody at the terminal begins something, neither
-    /// of the two interrupts.
+    /// Nothing is under way outside the hart but time: neither the disk nor the network card has anything
+    /// to look at, no packet is on its way, and nothing is due on the serial line. Until the guest or
+    /// somebody outside begins something, none of the three interrupts.
     #[must_use]
     pub fn rests(&self) -> bool {
-        !self.disk0.is_notified() && self.base.uart0().rests()
+        !self.disk0.is_notified()
+            && !self.net0.is_notified()
+            && self.wire.due().is_none()
+            && self.base.uart0().rests()
     }
 
     /// What has not arrived on the serial line, taken from it, as [`Virtboard::take_input`] does.
@@ -196,14 +284,16 @@ impl Computer {
     }
 
     /// The run is over: what has not arrived on the serial line, and the disk, for the machine's next
-    /// start. The disk has its power: [`VirtioBlk::power_off`] takes it (`D-COMP-DISK-POWER`).
+    /// start. The disk has its power: [`VirtioBlk::power_off`] takes it (`D-COMP-DISK-POWER`). A packet
+    /// that is on its way is lost (`D-COMP-NET-WIRE`).
     #[must_use]
     pub fn into_parts(mut self) -> (Vec<u8>, VirtioBlk) {
         (self.base.take_input(), self.disk0)
     }
 }
 
-/// RAM as the disk reaches it. The hart hears of every write (`D-COMP-DISK-MEMORY`).
+/// RAM as the disk and the network card reach it. The hart hears of every write
+/// (`D-COMP-DEVICE-MEMORY`).
 struct Port<'a> {
     board: &'a mut Virtboard,
     hart: &'a mut ArchitecturalState,
@@ -243,6 +333,11 @@ impl Environment for Computer {
             match data {
                 None => self.disk0.load(offset, width),
                 Some(data) => self.disk0.store(offset, width, data).map(|()| 0),
+            }
+        } else if let Some(offset) = map::NET0.offset(addr, len) {
+            match data {
+                None => self.net0.load(offset, width),
+                Some(data) => self.net0.store(offset, width, data).map(|()| 0),
             }
         } else {
             return self.base.request(request);

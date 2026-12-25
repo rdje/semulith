@@ -34,7 +34,7 @@
     (gone "/kept/gone") (gone "/kept/old") (gone "/full")
     (image_sha256 "862076b614c87fe76fb764dbe86af035dd9a680d077910b89c635cc9337eb1a2"))
   (place (kernel "0x8020_0000") (root "0x8500_0000") (start "0x87e0_0000") (device_tree "0x87e1_0000"))
-  (image_sha256 "c1e3b933c55f1b97af852146baa65648aef6a2d4866005db590c9e85f5c824a3")
+  (image_sha256 "71573f55cff5a7f8752469a91c4766e09e6520034add395350e0611aad15567e")
   (expect
     (line "OpenSBI v1.7")
     (line "Linux version 7.3.11-0-lts")

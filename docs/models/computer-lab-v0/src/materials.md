@@ -47,10 +47,12 @@ decides them (`D-COMP-PLIC-SHAPE`).
 
 ### `VIRTIO-1.2`
 
-The specification of virtio devices. The [disk's book](../../virtio-blk-lab-v0/src/materials.md) says which chapters were read.
+The specification of virtio devices. The books of the [disk](../../virtio-blk-lab-v0/src/materials.md) and of the
+[network card](../../virtio-net-lab-v0/src/materials.md) say which chapters were read.
 
-**Does not supply:** when a request is carried out, what a disk without power keeps, or the size of the disk. The board decides the first two
-(`D-COMP-DISK-TIME`, `D-COMP-DISK-POWER`), and whoever runs it brings the disk.
+**Does not supply:** when a request is carried out, what a disk without power keeps, or the size of the disk; when a packet leaves, or what becomes of
+one that finds no buffer. The board decides all but the size (`D-COMP-DISK-TIME`, `D-COMP-DISK-POWER`, `D-COMP-NET-TIME`, `D-COMP-NET-WIRE`), and whoever runs it
+brings the disk and the other end of the network.
 
 ## Encodings and references
 
@@ -66,13 +68,13 @@ A board has neither. The two tables say so.
 
 ### `board.sexp`
 
-The definition: the pins, the memory map, one cold reset, the clock, the interrupt controller with its two connected sources, the serial
-console, the disk, the ways a run ends, and 20 decisions with their reasons. `schema/board.sexp` gives its form.
+The definition: the pins, the memory map, one cold reset, the clock, the interrupt controller with its three connected sources, the serial
+console, the disk, the network card, the ways a run ends, and 24 decisions with their reasons. `schema/board.sexp` gives its form.
 
 **Does not supply:** the verdict. A definition declares, and `BOARD-VERDICT` decides whether the declarations suffice.
 
 ### `DOSSIER.md`
 
-The board in prose: how a device interrupts, how the disk works, what outlasts a reset, and where it differs from QEMU's machine.
+The board in prose: how a device interrupts, how the disk and the network work, what outlasts a reset, and where it differs from QEMU's machine.
 
 **Does not supply:** any fact that `board.sexp` does not have. The definition is the contract.

@@ -1,9 +1,10 @@
 ;; board.sexp — the canonical board definition of computer-lab-v0 (P7-COMPUTER.2 slice c, 2026-12-24).
 ;; Validate: python3 scripts/check_sexp_schema.py profiles/computer-lab-v0/board.sexp schema/board.sexp
 ;;
-;; The third board, and the first that keeps something: the second one (virtboard-lab-v0) with an interrupt controller and
-;; a disk. Its devices can interrupt the hart, and the disk reads and writes memory by itself. The addresses and the
-;; numbers of the interrupts are those of QEMU's RISC-V virt machine.
+;; The third board, and the first that keeps something and talks to others: the second one (virtboard-lab-v0) with an
+;; interrupt controller, a disk and a network card (P7-COMPUTER.4). Its devices can interrupt the hart, and the disk and the
+;; card read and write memory by themselves. The addresses and the numbers of the interrupts are those of QEMU's RISC-V virt
+;; machine.
 ;; The narrative is DOSSIER.md; the verdict is COMPOSITION-VERDICT.md; the maps are generated.
 
 (board
@@ -93,6 +94,23 @@
       (rx disk-image)
       (tx disk-image)))
 
+  (device
+    (id "net0")
+    (unit "virtio-net-lab-v0")
+    (kind virtio-net)
+    (material "VIRTIO-1.2")
+    (revision "1.2, Committee Specification 01")
+    (sha256 "42c7d2b9da95b4763e5416e18eab08d9a5d715dd98390cb5fb727205c15f5e45")
+    (access-widths 8)
+    (access-widths 16)
+    (access-widths 32)
+    (interrupt controller-source)
+    (interrupt-source 2)
+    (comment "8 and 16 bits in the configuration space only")
+    (backend
+      (rx recorded-trace-replay)
+      (tx recording-sink)))
+
   (memory-map
     (region
       (name "ram0")
@@ -134,7 +152,14 @@
       (size "0x1000")
       (kind mmio)
       (executable false)
-      (device "disk0")))
+      (device "disk0"))
+    (region
+      (name "net0")
+      (base "0x1000_2000")
+      (size "0x1000")
+      (kind mmio)
+      (executable false)
+      (device "net0")))
 
   (reset
     (kinds cold)
@@ -159,7 +184,7 @@
     (priority-bits 3)
     (context "hart 0 in machine mode")
     (context "hart 0 in supervisor mode")
-    (reason "plic0 brings the requests of the serial port and of the disk to the hart. The lines of the devices, the timer block's levels and the controller's notifications change between two steps only, never while the hart waits for the answer to a request, and so does the disk's work (OB-GC-ENV-EVENT-DELIVERY-V7).")
+    (reason "plic0 brings the requests of the serial port, of the disk and of the network card to the hart. The lines of the devices, the timer block's levels and the controller's notifications change between two steps only, never while the hart waits for the answer to a request, and so does the work of the disk and of the network card (OB-GC-ENV-EVENT-DELIVERY-V7).")
     (satisfies "OB-GC-ENV-EVENT-DELIVERY-V7"))
 
   (serial-console
@@ -190,8 +215,8 @@
   (decision
     (id "D-COMP-SCOPE")
     (authority laboratory)
-    (statement "The board composes rv64gc-lab-v0 with five devices: a 16550 serial port, a core-local interruptor, a test device, an interrupt controller and a disk. It has one hart, and no network, display or clock of the day.")
-    (source "P7-COMPUTER.2 (docs/tasks/P7-COMPUTER.md); systems/headless-suite-v0.sexp"))
+    (statement "The board composes rv64gc-lab-v0 with six devices: a 16550 serial port, a core-local interruptor, a test device, an interrupt controller, a disk and a network card. It has one hart, and no display or clock of the day.")
+    (source "P7-COMPUTER.2 and .4 (docs/tasks/P7-COMPUTER.md); systems/headless-suite-v0.sexp"))
 
   (decision
     (id "D-COMP-STATUS")
@@ -202,26 +227,27 @@
   (decision
     (id "D-COMP-LIKE-VIRTBOARD")
     (authority laboratory)
-    (statement "What the board shares with virtboard-lab-v0 is the same there and here: the processor, RAM, the serial port with its line, the timer block, the test device, and their addresses. The model builds this board on that one. Every difference is a decision below: the interrupts, the disk, and what a reset leaves.")
+    (statement "What the board shares with virtboard-lab-v0 is the same there and here: the processor, RAM, the serial port with its line, the timer block, the test device, and their addresses. The model builds this board on that one. Every difference is a decision below: the interrupts, the disk, the network card, and what a reset leaves.")
     (source "profiles/virtboard-lab-v0/board.sexp; P7-COMPUTER.2"))
 
   (decision
     (id "D-COMP-MEMORY-MAP")
     (authority laboratory)
-    (statement "The bases are those of QEMU's RISC-V virt machine: the test device at 0x10_0000, the timer block at 0x200_0000, the interrupt controller at 0xc00_0000, the serial port at 0x1000_0000, the disk at 0x1000_1000 and RAM at 0x8000_0000. RAM is 128 MiB, as archogen's target states. The serial region is the part's 8 registers and no more, one byte apart; QEMU reserves 0x100 bytes there. The controller's region is as long as QEMU's, and the block uses its first 0x20_2000 bytes. The disk is at the first of the eight places that QEMU has for such devices; nothing answers at the other seven. Regions are ranges of one 64-bit physical space of bytes, the generator refuses two that overlap, and an access outside every region is an access fault.")
+    (statement "The bases are those of QEMU's RISC-V virt machine: the test device at 0x10_0000, the timer block at 0x200_0000, the interrupt controller at 0xc00_0000, the serial port at 0x1000_0000, the disk at 0x1000_1000, the network card at 0x1000_2000 and RAM at 0x8000_0000. RAM is 128 MiB, as archogen's target states. The serial region is the part's 8 registers and no more, one byte apart; QEMU reserves 0x100 bytes there. The controller's region is as long as QEMU's, and the block uses its first 0x20_2000 bytes. The disk and the card are at the first two of the eight places that QEMU has for such devices; nothing answers at the other six. Regions are ranges of one 64-bit physical space of bytes, the generator refuses two that overlap, and an access outside every region is an access fault.")
     (source "QEMU 9c88811b hw/riscv/virt.c, virt_memmap, create_fdt_virtio and serial_mm_init; AG-OS.1; profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-ADDRESS-UNITS)")
     (satisfies "OB-GC-ENV-ADDRESS-UNITS"))
 
   (decision
     (id "D-COMP-RESET")
     (authority laboratory)
-    (statement "The board has one reset, cold, and it is complete before the guest's first access. Whatever a device's source leaves open after power-on holds 0: mtimecmp, the scratch register, divisor and receive buffer of the serial port, every register of the interrupt controller, and the queue and the selectors of the disk. So nothing interrupts before a program has set it up. A reset leaves what is on the disk, stable or not: only a loss of power takes what is not. A program that asks test0 for a reset ends its run with that request; whoever runs it may start the board again from its cold state, with the image loaded again and the same disk.")
+    (statement "The board has one reset, cold, and it is complete before the guest's first access. Whatever a device's source leaves open after power-on holds 0: mtimecmp, the scratch register, divisor and receive buffer of the serial port, every register of the interrupt controller, and the queues and the selectors of the disk and of the network card. So nothing interrupts before a program has set it up. A reset leaves what is on the disk, stable or not: only a loss of power takes what is not. A program that asks test0 for a reset ends its run with that request; whoever runs it may start the board again from its cold state, with the image loaded again and the same disk.")
     (source "QEMU 9c88811b hw/misc/sifive_test.c; FU540-C000 v1p5 §9.3; SLLS177I Table 7-2; RISC-V PLIC 1.0.0; VIRTIO 1.2 §2.4, §4.2.2.1; P7-COMPUTER.2")
     (answers "OB-16550-RESET-KEEPS")
     (answers "OB-CLINT-MTIMECMP-RESET")
     (answers "OB-FINISH-RESET-REACH")
     (answers "OB-PLIC-RESET")
-    (answers "OB-VBLK-RESET-REST"))
+    (answers "OB-VBLK-RESET-REST")
+    (answers "OB-VNET-RESET-REST"))
 
   (decision
     (id "D-COMP-TIME")
@@ -241,7 +267,7 @@
   (decision
     (id "D-COMP-ACCESS-POLICY")
     (authority laboratory)
-    (statement "Each device answers a load or a store of the widths declared for it, naturally aligned and wholly inside its region: one byte at uart0, whose registers are one byte apart; 2 or 4 bytes at test0; 4 or 8 bytes at clint0, where msip takes 4 only and 4 bytes at mtime or mtimecmp reach one half; 4 bytes at plic0 and at the registers of disk0; and 1, 2 or 4 bytes at its configuration space, from offset 0x100. A reserved offset of clint0 or plic0 reads 0 and ignores writes, and so does an offset of disk0 that names no register, a register used the wrong way round, a field of the configuration space whose feature is not offered, and the registers of a source or a context that plic0 does not have. The models count those accesses. Every other request that touches a region is refused with an access fault and no side effect: another width, an access that leaves the region, an atomic read, SC's permission check, an instruction fetch and a page-table walk. A misaligned load or store never reaches a device: the CPU raises its address-misaligned exception first (OB-GC-FAULT-PRIORITY-V2). RAM is little-endian main memory and answers them all. For clint0 this departs from its manual, which marks the region for atomic operations: AMOSWAP.W at msip works on the FU540 and traps here, because the processor's contract gives an AtomicLoad to main memory alone.")
+    (statement "Each device answers a load or a store of the widths declared for it, naturally aligned and wholly inside its region: one byte at uart0, whose registers are one byte apart; 2 or 4 bytes at test0; 4 or 8 bytes at clint0, where msip takes 4 only and 4 bytes at mtime or mtimecmp reach one half; 4 bytes at plic0 and at the registers of disk0 and net0; and 1, 2 or 4 bytes at the configuration space of these two, from offset 0x100. A reserved offset of clint0 or plic0 reads 0 and ignores writes, and so does an offset of disk0 or net0 that names no register, a register used the wrong way round, a field of the configuration space whose feature is not offered, and the registers of a source or a context that plic0 does not have. The models count those accesses. Every other request that touches a region is refused with an access fault and no side effect: another width, an access that leaves the region, an atomic read, SC's permission check, an instruction fetch and a page-table walk. A misaligned load or store never reaches a device: the CPU raises its address-misaligned exception first (OB-GC-FAULT-PRIORITY-V2). RAM is little-endian main memory and answers them all. For clint0 this departs from its manual, which marks the region for atomic operations: AMOSWAP.W at msip works on the FU540 and traps here, because the processor's contract gives an AtomicLoad to main memory alone.")
     (source "SLLS177I §7; FU540-C000 v1p5 §4.5, Table 6 and §9.1, Table 37; QEMU 9c88811b hw/misc/sifive_test.c; RISC-V PLIC 1.0.0 §3; VIRTIO 1.2 §4.2.2; profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-DATA-ACCESS-V4)")
     (answers "OB-16550-BUS")
     (answers "OB-CLINT-ACCESS-OTHER")
@@ -252,6 +278,9 @@
     (answers "OB-VBLK-ACCESS-OTHER")
     (answers "OB-VBLK-DIRECTION")
     (answers "OB-VBLK-CONFIG-ABSENT")
+    (answers "OB-VNET-ACCESS-OTHER")
+    (answers "OB-VNET-DIRECTION")
+    (answers "OB-VNET-CONFIG-ABSENT")
     (satisfies "OB-GC-ENV-DATA-ACCESS-V4"))
 
   (decision
@@ -264,14 +293,14 @@
   (decision
     (id "D-COMP-PAGE-TABLES")
     (authority laboratory)
-    (statement "Page tables live in RAM only. The hart walks the bytes that are there, whether a program wrote them or the disk. A walk that reaches a device region is refused, and the CPU reports the access fault of the original access.")
+    (statement "Page tables live in RAM only. The hart walks the bytes that are there, whether a program wrote them, the disk or the network card. A walk that reaches a device region is refused, and the CPU reports the access fault of the original access.")
     (source "profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-TRANSLATION-INPUTS-V7)")
     (satisfies "OB-GC-ENV-TRANSLATION-INPUTS-V7"))
 
   (decision
-    (id "D-COMP-DISK-MEMORY")
+    (id "D-COMP-DEVICE-MEMORY")
     (authority laboratory)
-    (statement "disk0 reads and writes RAM by itself, by physical address, and it is the only device that does. It works between two steps of the hart, never within one, so everything the program did before is complete by then and the next step sees all that the disk wrote. The board reports each of its writes to the hart, address and length, before the next step, and the hart drops a reservation that one of them touches. RAM is all that the disk reaches: a part of a request that lies outside, or in a device's region, breaks the queue.")
+    (statement "disk0 and net0 read and write RAM by themselves, by physical address, and they are the only devices that do. They work between two steps of the hart, never within one, and the disk before the card, so everything the program did before is complete by then and the next step sees all that they wrote. The board reports each of their writes to the hart, address and length, before the next step, and the hart drops a reservation that one of them touches. RAM is all that they reach: a part of a request or of a packet that lies outside, or in a device's region, breaks the queue.")
     (source "RISC-V Unprivileged ISA, A extension §12.1.2; VIRTIO 1.2 §2.7; profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-ORDERING-V7, OB-GC-ENV-RESERVATION-EVENTS-V7)")
     (satisfies "OB-GC-ENV-ORDERING-V7")
     (satisfies "OB-GC-ENV-RESERVATION-EVENTS-V7"))
@@ -279,7 +308,7 @@
   (decision
     (id "D-COMP-PLIC-SHAPE")
     (authority laboratory)
-    (statement "plic0 has 95 sources and two contexts: 0 is hart 0 in machine mode, whose notification is MEIP, and 1 is hart 0 in supervisor mode, whose notification is the controller's signal into SEIP. Source 1 is the disk and source 10 the serial port, whose pin INTRPT reaches the controller whatever OUT2 says; nothing is connected to the others. Priorities and thresholds have 3 bits, from 0 to 7, for every source and context. No enable bit is hardwired, and every source is level-sensitive, so there is no gateway that counts edges.")
+    (statement "plic0 has 95 sources and two contexts: 0 is hart 0 in machine mode, whose notification is MEIP, and 1 is hart 0 in supervisor mode, whose notification is the controller's signal into SEIP. Source 1 is the disk, source 2 the network card and source 10 the serial port, whose pin INTRPT reaches the controller whatever OUT2 says; nothing is connected to the others. Priorities and thresholds have 3 bits, from 0 to 7, for every source and context. No enable bit is hardwired, and every source is level-sensitive, so there is no gateway that counts edges.")
     (source "QEMU 9c88811b hw/riscv/virt.c, create_fdt_socket_plic and virt_create_plic; the held README of QEMU's machine (VIRTIO_IRQ, UART0_IRQ, 96 sources, 3 priority bits); RISC-V PLIC 1.0.0; SLLS177I §4")
     (answers "OB-PLIC-SOURCES")
     (answers "OB-PLIC-CONTEXTS")
@@ -338,6 +367,51 @@
     (statement "What a program wrote and no flush made stable is lost when the power goes, and the sector holds what it held before. The power goes when whoever runs the board says so: at the end of a run that asked for no reset. So a program that forgets to flush finds that out here.")
     (source "VIRTIO 1.2 §5.2.6.2; systems/headless-suite-v0.sexp (W-DISK-KEEPS); P7-COMPUTER.2")
     (answers "OB-VBLK-POWER-LOSS"))
+
+  (decision
+    (id "D-COMP-NET-TIME")
+    (authority laboratory)
+    (statement "From a notification of its sending queue on, net0 looks at that queue each 1,000 ticks of the board's time, which is 100 microseconds, and sends one packet each time, whatever its length, until it finds none. A packet that arrives is given to the driver in the tick of its arrival. So the card moves up to 15 megabytes a second in each direction. The number is a choice of the board, near a network of 100 megabits a second.")
+    (source "VIRTIO 1.2 §2.6, §2.7.13; P7-COMPUTER.4")
+    (answers "OB-VNET-TIME"))
+
+  (decision
+    (id "D-COMP-NET-OFFER")
+    (authority laboratory)
+    (statement "net0 offers two features: VIRTIO_F_VERSION_1 and VIRTIO_NET_F_MAC. Its address is 02:53:45:4d:4c:01, whose second bit marks an address that no manufacturer has given out. Each of its two queues has up to 128 descriptors, it asks for every notification, and VendorID reads SEML. It completes no check sum and cuts no segments, and it does not say whether the link is up, so a driver takes it as up. A driver that does not accept VIRTIO_F_VERSION_1 gets no FEATURES_OK.")
+    (source "VIRTIO 1.2 §4.2.2, §5.1.3, §5.1.4, §6; profiles/virtio-net-lab-v0/requirements.sexp")
+    (answers "OB-VNET-VENDOR")
+    (answers "OB-VNET-ADDRESS-VALUE")
+    (answers "OB-VNET-FEATURES-CHOICE")
+    (answers "OB-VNET-FEATURES-VERSION")
+    (answers "OB-VNET-QUEUE-SIZE")
+    (answers "OB-VNET-NOTIFY-LESS"))
+
+  (decision
+    (id "D-COMP-NET-SILENCES")
+    (authority laboratory)
+    (statement "Where VIRTIO says nothing because a driver must not do it, net0 behaves as disk0 does: a feature written too late, a flag left out of a store to Status, a store to a queue that is ready and a notification that comes too early do nothing, a queue that is made ready again starts at its beginning, and a queue that breaks its rules stops the device, which sets DEVICE_NEEDS_RESET and works again after a reset. So does a chain that has no room for the header, or that has parts of the wrong direction. A packet whose header asks for a check sum or for segments is sent as it is. One of fewer than 14 or more than 1514 bytes is not sent, and its chain is given back. The model counts both. In the header of a packet that has arrived the fields that nothing prescribes are 0.")
+    (source "VIRTIO 1.2 §2.1, §2.7, §3.1.1, §5.1.6; profiles/virtio-net-lab-v0/requirements.sexp")
+    (answers "OB-VNET-FEATURES-LATE")
+    (answers "OB-VNET-STATUS-CLEAR")
+    (answers "OB-VNET-QUEUE-LOCKED")
+    (answers "OB-VNET-EARLY-NOTIFY")
+    (answers "OB-VNET-QUEUE-RESTART")
+    (answers "OB-VNET-QUEUE-BROKEN")
+    (answers "OB-VNET-SEND-OFFLOAD")
+    (answers "OB-VNET-SEND-SIZE")
+    (answers "OB-VNET-SEND-BROKEN")
+    (answers "OB-VNET-RECEIVE-REST")
+    (answers "OB-VNET-RECEIVE-BROKEN"))
+
+  (decision
+    (id "D-COMP-NET-WIRE")
+    (authority laboratory)
+    (statement "The other end of the network is outside the board, and what comes from there is an input of the run: a list of packets, each with the tick of its arrival, counted from the reset. The same list gives the same run. A packet needs at least 1,000 ticks from one end to the other, so nobody outside has to be asked more often than that. The wire loses nothing, doubles nothing and keeps the order. A packet is lost where the driver has no buffer for it, or one that is too small, and the model counts it; the buffer waits for the next. Every packet that arrives is given to the driver, whatever address it names. A reset takes what is on the wire.")
+    (source "VIRTIO 1.2 §5.1.6.3, §5.1.6.5; docs/tasks/P7-COMPUTER.md (ENV-03); systems/headless-suite-v0.sexp (W-NET-FETCH); P7-COMPUTER.4")
+    (answers "OB-VNET-RECEIVE-EMPTY")
+    (answers "OB-VNET-RECEIVE-ROOM")
+    (answers "OB-VNET-RECEIVE-FILTER"))
 
   (decision
     (id "D-COMP-UART-WIRE")

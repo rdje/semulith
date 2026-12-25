@@ -66,7 +66,7 @@
   (field (name id) (type string) (min-length 1))
   (field (name unit) (type string) (min-length 1))
   (field (name kind) (type symbol) (values sifive-uart) (values lan9118)
-         (values tl16c550c) (values sifive-clint) (values sifive-test) (values riscv-plic) (values virtio-blk))
+         (values tl16c550c) (values sifive-clint) (values sifive-test) (values riscv-plic) (values virtio-blk) (values virtio-net))
   (field (name material) (type string) (min-length 1))
   (field (name revision) (type string) (min-length 1))
   (field (name sha256) (type string) (pattern "^[0-9a-f]{64}\\Z"))

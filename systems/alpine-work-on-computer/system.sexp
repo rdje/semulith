@@ -60,7 +60,7 @@
   (work (id "W-DATABASE") (kind database) (file "database") (run 2) (leaves "/work/rows.db")
     (output_sha256 "a2c9bd23b08c3cff1e1aec615bb94040c4c2ac4bce460a8d0e1e2aa4c8acd748"))
   (place (kernel "0x8020_0000") (root "0x8500_0000") (start "0x87e0_0000") (device_tree "0x87e1_0000"))
-  (image_sha256 "c1e3b933c55f1b97af852146baa65648aef6a2d4866005db590c9e85f5c824a3")
+  (image_sha256 "71573f55cff5a7f8752469a91c4766e09e6520034add395350e0611aad15567e")
   (expect
     (line "OpenSBI v1.7")
     (line "Linux version 7.3.11-0-lts")

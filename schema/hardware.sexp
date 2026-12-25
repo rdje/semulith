@@ -62,7 +62,7 @@
   (field (name device) (type string) (min-length 1))
   (field (name unit) (type string) (min-length 1))
   (field (name kind) (type symbol) (values sifive-uart) (values lan9118)
-         (values tl16c550c) (values sifive-clint) (values sifive-test) (values riscv-plic) (values virtio-blk))
+         (values tl16c550c) (values sifive-clint) (values sifive-test) (values riscv-plic) (values virtio-blk) (values virtio-net))
   (field (name region) (type string) (min-length 1))
   (field (name access-widths) (type integer) (repeat yes) (min 1) (unique yes))
   (field (name interrupt) (type symbol) (values unconnected) (values machine-levels) (values external-levels)

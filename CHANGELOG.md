@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P7-0013 (leaf P7-COMPUTER.4 slice c) — Our third machine has a network card
+
+The third machine can now send and receive packets. Who answers at the other end is decided outside the model, and every packet has an exact moment, so a run can be repeated to the last detail. Every fault that we planted in it was caught.
+
 ## SEMULITH-P7-0012 (leaf P7-COMPUTER.4 slice b) — A network card has a model
 
 We modelled the kind of network card that Linux finds on most virtual machines. Its rules come from the published specification, each with a check that our model keeps it and a check that a wrong card would be caught. The next step puts it into our third machine.
@@ -212,8 +216,4 @@ When its memory fills up, the chip now sends the standard "please pause" frame, 
 ## SEMULITH-P5-0036 (leaf P5-BOARD.17 slice c2) — a program can switch the network port off and on
 
 A driver switches off the part of the chip that drives the cable when an interface goes down. The model used to refuse that. Now the link goes down, packets wait, and a chip reset tried meanwhile reports a time-out, as the manual says. Switched on again, the link is back. The chip's built-in collision test works too.
-
-## SEMULITH-XTASK-0116 (leaf XTASK.30) — The slowest check no longer reads the practice copies
-
-One check ran three times for each commit and took five minutes each time. It searched the whole folder eleven times, build outputs and practice copies included, 2.8 million files, and then threw away what it had found there. Now it searches once and stays out of them: 0.6 seconds, with the same result.
 

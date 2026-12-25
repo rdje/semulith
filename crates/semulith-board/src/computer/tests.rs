@@ -1,5 +1,5 @@
 //! The board against the laboratory and the second board, against its own decisions, and running programs.
-use super::map::{CLINT0, DISK0, PLIC0, RAM0, TEST0, UART0};
+use super::map::{CLINT0, DISK0, NET0, PLIC0, RAM0, TEST0, UART0};
 use super::*;
 use crate::finisher::Ask;
 use crate::laboratory::{self, requests, Board};
@@ -8,7 +8,7 @@ use crate::virtio_blk::{
     INTERRUPT_STATUS, QUEUE_DESC, QUEUE_DEVICE, QUEUE_DRIVER, QUEUE_NOTIFY, QUEUE_NUM, QUEUE_READY,
     SECTOR, STATUS,
 };
-use crate::{clint, plic, tl16c550c, virtboard};
+use crate::{clint, plic, tl16c550c, virtboard, virtio_net};
 use semulith_core::env::AccessWidth::{B, D, W};
 use semulith_core::env::Failure;
 use semulith_core::state_rv64gc::{CSR_MCAUSE, CSR_MIE, CSR_MIP, CSR_MSTATUS};
@@ -57,6 +57,7 @@ fn every_laboratory_guest_runs_unchanged() {
             laboratory::runs_unchanged(guest, &mut board)?;
             assert_eq!(board.plic0, Plic::new(map::PLIC0_SHAPE), "{}", guest.name);
             assert_eq!(board.disk0, disk(), "{}", guest.name);
+            assert_eq!(board.net0, VirtioNet::new(NET0_ADDRESS), "{}", guest.name);
             Ok::<(), String>(())
         };
         if let Err(seen) = run(false) {
@@ -107,12 +108,12 @@ fn what_it_shares_with_the_second_board_answers_alike() {
     assert_eq!(here.base.test0(), second.test0());
 }
 
-/// `D-COMP-ACCESS-POLICY` over the two new regions and past their edges: a device answers loads and
+/// `D-COMP-ACCESS-POLICY` over the three new regions and past their edges: a device answers loads and
 /// stores as it does alone, and every other request is refused and changes nothing.
 #[test]
 fn a_new_device_answers_only_what_the_policy_lists() {
     let mut board = board();
-    let mut answered = [0; 2];
+    let mut answered = [0; 3];
     let all = |base: u64, from: u64, to: u64| base + from - 8..base + to + 8;
     let plic = [
         all(PLIC0.base, 0, 0x200),
@@ -121,11 +122,24 @@ fn a_new_device_answers_only_what_the_policy_lists() {
         all(PLIC0.base, plic::THRESHOLD, plic::THRESHOLD + 0x3000),
         all(PLIC0.base, PLIC0.size, PLIC0.size),
     ];
-    let disk = [all(DISK0.base, 0, DISK0.size)];
+    // The disk's region ends where the card's begins, and each device answers its own part alone.
     let places = plic.into_iter().flatten().map(|addr| (0, PLIC0, addr));
-    for (number, region, addr) in
-        places.chain(disk.into_iter().flatten().map(|addr| (1, DISK0, addr)))
-    {
+    let disk = all(DISK0.base, 0, DISK0.size).map(|addr| (1, DISK0, addr));
+    let net = all(NET0.base, 0, NET0.size).map(|addr| (2, NET0, addr));
+    for (number, region, addr) in places.chain(disk).chain(net) {
+        let region = if [DISK0, NET0].contains(&region) {
+            // The eight bytes before and after belong to the neighbour.
+            [DISK0, NET0]
+                .into_iter()
+                .find(|r| r.offset(addr, 1).is_some())
+        } else {
+            Some(region)
+        };
+        let number = match region {
+            Some(region) if region == DISK0 => 1,
+            Some(region) if region == NET0 => 2,
+            _ => number,
+        };
         for request in requests(addr) {
             let (width, data) = match request {
                 Request::Load { width, .. } => (width, None),
@@ -134,12 +148,17 @@ fn a_new_device_answers_only_what_the_policy_lists() {
             };
             let plain = matches!(request, Request::Load { .. } | Request::Store { .. });
             let (mut plic, mut disk) = (board.plic0.clone(), board.disk0.clone());
-            let inside = region.offset(addr, width.bytes()).filter(|_| plain);
+            let mut net = board.net0.clone();
+            let inside = region
+                .and_then(|region| region.offset(addr, width.bytes()))
+                .filter(|_| plain);
             let expected = inside.map(|offset| match (number, data) {
                 (0, None) => plic.load(offset, width),
                 (0, Some(data)) => plic.store(offset, width, data).map(|()| 0),
-                (_, None) => disk.load(offset, width),
-                (_, Some(data)) => disk.store(offset, width, data).map(|()| 0),
+                (1, None) => disk.load(offset, width),
+                (1, Some(data)) => disk.store(offset, width, data).map(|()| 0),
+                (_, None) => net.load(offset, width),
+                (_, Some(data)) => net.store(offset, width, data).map(|()| 0),
             });
             let answer = board.request(request);
             let wanted = match expected {
@@ -151,6 +170,7 @@ fn a_new_device_answers_only_what_the_policy_lists() {
             };
             assert_eq!(answer, wanted.map_err(Into::into), "{request:x?}");
             assert_eq!((&board.plic0, &board.disk0), (&plic, &disk), "{request:x?}");
+            assert_eq!(board.net0, net, "{request:x?}");
             answered[number] += u32::from(answer.is_ok());
         }
     }
@@ -158,8 +178,10 @@ fn a_new_device_answers_only_what_the_policy_lists() {
     // everywhere, 8 and 16 in the configuration space.
     let words = [0x208, 0x30, 0x210, 0x3010, 8].map(|bytes: u32| bytes / 4);
     let configuration = 0xF00;
-    let disk = 0x1000 / 4 + configuration / 2 + configuration;
-    assert_eq!(answered, [2 * words.iter().sum::<u32>(), 2 * disk]);
+    let either = 0x1000 / 4 + configuration / 2 + configuration;
+    // The eight bytes of each that the other's range reaches too are asked twice.
+    let [disk, net] = [either + 2 + 4 + 8, either + 2];
+    assert_eq!(answered, [2 * words.iter().sum::<u32>(), 2 * disk, 2 * net]);
 }
 
 #[test]
@@ -175,7 +197,8 @@ fn nothing_answers_between_the_regions() {
         0xFFF_FFF8,
         0x1000_0008,
         0x1000_0FF8,
-        0x1000_2000,
+        0x1000_3000,
+        0x1000_8FF8,
         0x7FFF_FFF8,
         0x8800_0000,
     ] {
@@ -391,7 +414,7 @@ const RESERVE: [u32; 4] = [
     0x1872_b6af, // sc.d x13, x7, (x5)
 ];
 
-/// `D-COMP-DISK-MEMORY`: a store-conditional fails when the disk has written to the reserved bytes
+/// `D-COMP-DEVICE-MEMORY`: a store-conditional fails when the disk has written to the reserved bytes
 /// since the load-reserved: to the data, to the ring or to the answer. It succeeds beside them.
 #[test]
 fn a_write_of_the_disk_ends_a_reservation() {
@@ -589,4 +612,307 @@ fn a_disk_that_is_reset_begins_anew() {
         (board.held(USED + 2, 1)[0], board.held(DATA, 1)[0]),
         (1, 0xA3)
     );
+}
+
+/// The network driver's queues, by their numbers: where the table and the two rings are.
+const NET_TABLE: [u64; 2] = [RAM0.base + 0x1_0000, RAM0.base + 0x2_0000];
+const NET_AVAILABLE: [u64; 2] = [RAM0.base + 0x1_1000, RAM0.base + 0x2_1000];
+const NET_USED: [u64; 2] = [RAM0.base + 0x1_2000, RAM0.base + 0x2_2000];
+/// The buffers of the two queues, 0x800 bytes for each packet.
+const NET_BUFFER: [u64; 2] = [RAM0.base + 0x1_4000, RAM0.base + 0x2_4000];
+
+/// Start the network card as a driver does, with eight descriptors in each queue.
+fn start_net(board: &mut Computer) {
+    let mut write = |offset, data: u32| store(board, NET0.base + offset, W, data.into());
+    for status in [0, 1, 3] {
+        write(STATUS, status);
+    }
+    for (word, features) in [(0, virtio_net::F_MAC), (1, F_VERSION_1)] {
+        write(DRIVER_FEATURES_SEL, word);
+        write(DRIVER_FEATURES, features);
+    }
+    write(STATUS, 11);
+    for queue in 0..2 {
+        write(virtio_net::QUEUE_SEL, queue as u32);
+        write(QUEUE_NUM, 8);
+        for (offset, address) in [
+            (QUEUE_DESC, NET_TABLE[queue]),
+            (QUEUE_DRIVER, NET_AVAILABLE[queue]),
+            (QUEUE_DEVICE, NET_USED[queue]),
+        ] {
+            write(offset, address as u32);
+            write(offset + 4, (address >> 32) as u32);
+        }
+        write(QUEUE_READY, 1);
+    }
+    write(STATUS, 15);
+    for queue in 0..2 {
+        board.place(NET_AVAILABLE[queue], &[0; 20]);
+        board.place(NET_USED[queue], &[0; 68]);
+    }
+}
+
+/// Descriptor `n` of `queue`, `len` bytes of its buffer, offered as the driver's chain number `n`.
+fn offer_net(board: &mut Computer, queue: usize, n: u16, len: u32) {
+    let number = u64::from(n);
+    let write = if queue == 0 { 2_u128 } else { 0 };
+    let entry =
+        u128::from(NET_BUFFER[queue] + 0x800 * number) | u128::from(len) << 64 | write << 96;
+    board.place(NET_TABLE[queue] + 16 * number, &entry.to_le_bytes());
+    board.place(NET_AVAILABLE[queue] + 4 + 2 * number, &n.to_le_bytes());
+    board.place(NET_AVAILABLE[queue] + 2, &(n + 1).to_le_bytes());
+    store(board, NET0.base + QUEUE_NOTIFY, W, queue as u64);
+}
+
+/// A packet of `len` bytes, each `seed`.
+fn frame(len: usize, seed: u8) -> Vec<u8> {
+    vec![seed; len]
+}
+
+/// The driver sends a packet.
+fn sends(board: &mut Computer, n: u16, packet: &[u8]) {
+    let place = NET_BUFFER[1] + 0x800 * u64::from(n);
+    board.place(place, &[0; 12]);
+    board.place(place + 12, packet);
+    offer_net(board, 1, n, packet.len() as u32 + 12);
+}
+
+/// How many chains of `queue` the card has given back.
+fn net_used(board: &Computer, queue: usize) -> u8 {
+    board.held(NET_USED[queue] + 2, 1)[0]
+}
+
+/// `D-COMP-NET-TIME`: a packet leaves as the time comes to the time of its notification and 1,000, the
+/// one after it 1,000 ticks later, whatever their lengths.
+#[test]
+fn the_card_sends_every_thousand_ticks() {
+    let mut board = board();
+    let mut hart = runs(&mut board, &NOPS);
+    board.run(&mut hart, 77);
+    start_net(&mut board);
+    let packets = [frame(1514, 1), frame(14, 2)];
+    for (n, packet) in (0..).zip(&packets) {
+        sends(&mut board, n, packet);
+    }
+    board.run(&mut hart, 999);
+    assert_eq!((net_used(&board, 1), board.take_sent()), (0, vec![]));
+    board.run(&mut hart, 1);
+    let [first, second] = packets;
+    let left = |tick, packet| vec![Passage { tick, packet }];
+    assert_eq!(board.take_sent(), left(1077, first));
+    assert_eq!((net_used(&board, 1), board.net0.interrupts()), (1, true));
+    assert!(!board.rests());
+    board.run(&mut hart, 1000);
+    assert_eq!(board.take_sent(), left(2077, second));
+    assert_eq!(net_used(&board, 1), 2);
+    board.run(&mut hart, 1000);
+    assert_eq!(board.take_sent(), vec![]);
+    assert!(board.rests(), "it looked once more and found nothing");
+    assert_eq!(board.now(), 3077);
+}
+
+/// `D-COMP-NET-WIRE`: a packet is in its buffer as the time comes to its tick, two of one tick in their
+/// order, and one for which there is no buffer is lost.
+#[test]
+fn packets_arrive_at_their_ticks() {
+    let mut board = board();
+    let mut hart = runs(&mut board, &NOPS);
+    let bring = |board: &mut Computer, tick, packet| board.bring(Passage { tick, packet });
+    assert_eq!(
+        bring(&mut board, 5, frame(60, 9)),
+        Ok(()),
+        "no driver has started"
+    );
+    board.run(&mut hart, 10);
+    assert_eq!((board.net0.lost(), board.rests()), (1, true));
+    start_net(&mut board);
+    for n in 0..3 {
+        offer_net(&mut board, 0, n, 12 + 1514);
+    }
+    for (tick, seed) in [(100, 1), (200, 2), (200, 3), (300, 4)] {
+        assert_eq!(bring(&mut board, tick, frame(60, seed)), Ok(()));
+    }
+    let first = |n: u64| NET_BUFFER[0] + 0x800 * n;
+    board.run(&mut hart, 89);
+    assert!((net_used(&board, 0), board.net0.interrupts()) == (0, false) && !board.rests());
+    board.run(&mut hart, 1);
+    assert_eq!((net_used(&board, 0), board.net0.interrupts()), (1, true));
+    assert_eq!(board.held(first(0) + 12, 60), frame(60, 1));
+    assert_eq!(board.held(first(0) + 72, 1), [0], "and nothing behind it");
+    board.run(&mut hart, 100);
+    assert_eq!(net_used(&board, 0), 3);
+    assert_eq!(board.held(first(1) + 12, 60), frame(60, 2));
+    assert_eq!(board.held(first(2) + 12, 60), frame(60, 3));
+    board.run(&mut hart, 100);
+    assert_eq!((net_used(&board, 0), board.net0.lost()), (3, 2));
+    assert!(board.rests());
+}
+
+/// What cannot be on the wire is refused: a packet whose time has come, one that would overtake
+/// another, and what is no Ethernet frame.
+#[test]
+fn the_wire_takes_what_can_arrive() {
+    let mut board = board();
+    let mut hart = runs(&mut board, &NOPS);
+    board.run(&mut hart, 10);
+    for (tick, len, wanted) in [
+        (10, 60, Err(NotOnTheWire::TooLate)),
+        (11, 13, Err(NotOnTheWire::NoFrame)),
+        (11, 1515, Err(NotOnTheWire::NoFrame)),
+        (20, 14, Ok(())),
+        (19, 60, Err(NotOnTheWire::TooLate)),
+        (20, 1514, Ok(())),
+    ] {
+        let packet = frame(len, 0);
+        assert_eq!(
+            board.bring(Passage { tick, packet }),
+            wanted,
+            "{tick} {len}"
+        );
+    }
+    board.run(&mut hart, 9);
+    assert_eq!(board.net0.lost(), 0);
+    board.run(&mut hart, 1);
+    assert_eq!(board.net0.lost(), 2, "both came, and nobody took them");
+    let packet = frame(14, 0);
+    assert_eq!(board.bring(Passage { tick: 21, packet }), Ok(()));
+}
+
+/// The card is source 2 of the controller, for both contexts, and its line falls with the
+/// acknowledgement (`D-COMP-PLIC-SHAPE`).
+#[test]
+fn a_packet_wakes_the_hart_through_the_controller() {
+    for (context, bit) in [(0, 11), (1, 9)] {
+        let mut board = board();
+        let mut hart = runs(&mut board, &SLEEP);
+        hart.write_csr(CSR_MIE, 1 << bit);
+        store(&mut board, PLIC0.base + 8, W, 7);
+        let enable = PLIC0.base + plic::ENABLE + plic::ENABLE_STRIDE * context;
+        store(&mut board, enable, W, 1 << 2);
+        start_net(&mut board);
+        offer_net(&mut board, 0, 0, 1526);
+        let packet = frame(60, 7);
+        assert_eq!(board.bring(Passage { tick: 500, packet }), Ok(()));
+        board.run(&mut hart, 600);
+        assert_eq!(hart.read_x(10), 500, "context {context}");
+        assert_eq!(hart.read_x(11) & !(1 << 7), 1 << bit);
+        let claim = PLIC0.base + plic::THRESHOLD + plic::CONTEXT_STRIDE * context + plic::CLAIM;
+        assert_eq!(load(&mut board, claim), 2);
+        assert_eq!(load(&mut board, NET0.base + INTERRUPT_STATUS), 1);
+        store(&mut board, NET0.base + INTERRUPT_ACK, W, 1);
+        board.run(&mut hart, 1);
+        store(&mut board, claim, W, 2);
+        assert_eq!(load(&mut board, claim), 0, "nothing is left to take");
+        board.run(&mut hart, 1);
+        assert_eq!(hart.read_csr(CSR_MIP) & !(1 << 7), 0);
+    }
+}
+
+/// `D-COMP-DEVICE-MEMORY`: a packet that arrives ends a reservation on the bytes it is written to.
+#[test]
+fn a_packet_ends_a_reservation() {
+    let data = NET_BUFFER[0];
+    for (reserved, fails) in [
+        (data, true),
+        (data + 72, false),
+        (data + 64, true),
+        (NET_USED[0], true),
+        (NET_AVAILABLE[0], false),
+        (NET_BUFFER[1], false),
+    ] {
+        let mut board = board();
+        let mut hart = runs(&mut board, &RESERVE);
+        start_net(&mut board);
+        offer_net(&mut board, 0, 0, 1526);
+        hart.write_x(5, reserved);
+        hart.write_x(6, NET_USED[0] + 2);
+        let packet = frame(60, 7);
+        assert_eq!(board.bring(Passage { tick: 100, packet }), Ok(()));
+        board.run(&mut hart, 110);
+        assert_eq!(hart.read_x(12), 1, "the packet has come");
+        assert_eq!(hart.read_x(13), u64::from(fails), "{reserved:#x}");
+    }
+}
+
+/// RAM is all that the card reaches, in both directions.
+#[test]
+fn the_card_reaches_ram_alone() {
+    for at in [UART0.base, DISK0.base, RAM0.base + RAM0.size - 60, 0] {
+        for (queue, table) in NET_TABLE.into_iter().enumerate() {
+            let mut board = board();
+            let mut hart = runs(&mut board, &NOPS);
+            start_net(&mut board);
+            offer_net(&mut board, queue, 0, 72);
+            board.place(table, &at.to_le_bytes());
+            let packet = frame(60, 7);
+            assert_eq!(board.bring(Passage { tick: 1000, packet }), Ok(()));
+            board.run(&mut hart, 1000);
+            let status = load(&mut board, NET0.base + STATUS);
+            assert_eq!(
+                status,
+                u64::from(15 | DEVICE_NEEDS_RESET),
+                "{at:#x} {queue}"
+            );
+            assert_eq!(board.take_sent(), vec![]);
+            assert_eq!(net_used(&board, queue), 0);
+            assert_eq!(board.base.uart0().sent(), b"");
+        }
+    }
+}
+
+/// The disk and the card work side by side, each on its own time, and the disk first in one tick.
+#[test]
+fn the_disk_and_the_card_do_not_wait_for_each_other() {
+    let mut board = board();
+    let mut hart = runs(&mut board, &NOPS);
+    start(&mut board, F_FLUSH);
+    start_net(&mut board);
+    offer(&mut board, 0, 0, 2, NET_BUFFER[1] + 0x800 + 12);
+    board.run(&mut hart, 400);
+    sends(&mut board, 0, &frame(60, 1));
+    board.run(&mut hart, 600);
+    assert_eq!((board.held(USED + 2, 1), net_used(&board, 1)), (vec![1], 0));
+    board.run(&mut hart, 400);
+    assert_eq!(net_used(&board, 1), 1);
+    // Both are due in one tick: the disk reads sector 2 into the packet that the card sends then.
+    let mut board = self::board();
+    let mut hart = runs(&mut board, &NOPS);
+    start(&mut board, F_FLUSH);
+    start_net(&mut board);
+    sends(&mut board, 0, &frame(512, 0));
+    offer(&mut board, 0, 0, 2, NET_BUFFER[1] + 12);
+    board.run(&mut hart, 1000);
+    let packet = frame(512, 0xA2);
+    assert_eq!(board.take_sent(), [Passage { tick: 1000, packet }]);
+}
+
+/// `D-COMP-RESET` and `D-COMP-NET-WIRE`: a reset stops the card and takes what is on the wire.
+#[test]
+fn a_reset_empties_the_wire() {
+    let mut board = board();
+    start_net(&mut board);
+    sends(&mut board, 0, &frame(60, 1));
+    let packet = frame(60, 2);
+    assert_eq!(board.bring(Passage { tick: 50, packet }), Ok(()));
+    let (input, disk0) = board.into_parts();
+    let mut board = Computer::new(&input, disk0);
+    let mut hart = runs(&mut board, &NOPS);
+    board.run(&mut hart, 2000);
+    assert_eq!((board.now(), board.net0.lost()), (2000, 0));
+    assert_eq!(board.take_sent(), vec![]);
+    assert_eq!(load(&mut board, NET0.base + STATUS), 0);
+}
+
+/// The ticks of the wire are the board's: a program that sets `mtime` does not move them.
+#[test]
+fn a_program_cannot_move_the_wires_time() {
+    let mut board = board();
+    let mut hart = runs(&mut board, &NOPS);
+    let packet = frame(60, 1);
+    assert_eq!(board.bring(Passage { tick: 100, packet }), Ok(()));
+    store(&mut board, CLINT0.base + clint::MTIME, D, 0xFFFF);
+    board.run(&mut hart, 99);
+    assert_eq!((board.net0.lost(), board.now()), (0, 99));
+    board.run(&mut hart, 1);
+    assert_eq!(board.net0.lost(), 1);
 }

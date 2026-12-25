@@ -5,7 +5,7 @@
 
 (profile (id "virtio-net-lab-v0") (chapter_version "VIRTIO 1.2") (spec_revision "1.2")
   (comment "No architecture, harts or fetch width: the device belongs to a machine, not to a processor. EXPERIMENTAL."
-           "No board composes it yet.")
+           "computer-lab-v0 composes it.")
   (sources "VIRTIO-1.2")
   (state (authority architecture) (source "VIRTIO 1.2 §4.2.2")
          (comment "The registers, and a place in each of two queues; state.sexp has the census."))

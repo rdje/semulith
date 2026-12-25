@@ -51,7 +51,7 @@ start: csrrw x0, mtvec, x5
       addi  x28, x0, 0
       lw    x7, x15, 0
       bne   x28, x11, done
-      lui   x15, 0x10002
+      lui   x15, 0x10003
       addi  x28, x0, 0
       sw    x12, 0, x15
       bne   x28, x12, done

@@ -40,10 +40,10 @@ Registered units:
 - **`virtio-blk-lab-v0`** (kind: device) — `docs/models/virtio-blk-lab-v0/`. A disk: the block device of
   VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network
-  device of VIRTIO 1.2, for which Linux has a driver. No board composes it yet.
+  device of VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 - **`computer-lab-v0`** (kind: board) — `docs/models/computer-lab-v0/`. The third board: the second one with
-  that interrupt controller and that disk, so a program can sleep until a device calls it,
-  and keep its files when the power goes (`P7-COMPUTER.2`).
+  that interrupt controller, that disk and that network card, so a program can sleep until a device calls
+  it, keep its files when the power goes (`P7-COMPUTER.2`), and talk to another machine (`P7-COMPUTER.4`).
 
 The device/board books adapt the arc: devices have no instruction encodings or
 pinned CPU reference models. Their materials fragments state those limits.

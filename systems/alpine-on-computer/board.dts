@@ -20,6 +20,7 @@
 		plic: interrupt-controller@c000000 { compatible = "sifive,plic-1.0.0", "riscv,plic0"; reg = <0x0 0xc000000 0x0 0x600000>; #address-cells = <0>; #interrupt-cells = <1>; interrupt-controller; interrupts-extended = <&intc 11>, <&intc 9>; riscv,ndev = <95>; };
 		serial@10000000 { compatible = "ns16550a"; reg = <0x0 0x10000000 0x0 0x8>; clock-frequency = <3686400>; interrupt-parent = <&plic>; interrupts = <10>; };
 		virtio@10001000 { compatible = "virtio,mmio"; reg = <0x0 0x10001000 0x0 0x1000>; interrupt-parent = <&plic>; interrupts = <1>; };
+		virtio@10002000 { compatible = "virtio,mmio"; reg = <0x0 0x10002000 0x0 0x1000>; interrupt-parent = <&plic>; interrupts = <2>; };
 	};
 	poweroff { compatible = "syscon-poweroff"; regmap = <&test>; offset = <0>; value = <0x5555>; };
 	reboot { compatible = "syscon-reboot"; regmap = <&test>; offset = <0>; value = <0x7777>; };

@@ -73,6 +73,8 @@ pub enum Place {
     Plic0,
     /// The disk.
     Disk0,
+    /// The network card.
+    Net0,
     /// An address that belongs to no region.
     Nowhere,
 }
