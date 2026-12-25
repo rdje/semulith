@@ -72,7 +72,7 @@ def read(system: str, root: Path = ROOT) -> dict:
                 first=folder / str(one(tree, "first_program")), session=folder / said if (said := str(one(tree, "session", ""))) else None, arguments=str(one(tree, "boot_arguments")), image=str(one(tree, "image_sha256")),
                 place={k: int(str(one(place, k)), 16) for k in ("kernel", "root", "start", "device_tree")},
                 lines=[str(f[1]) for f in forms(expect, "line")], never=[str(f[1]) for f in forms(expect, "never")],
-                status=int(one(expect, "exit_status")), bound=int(one(expect, "step_bound")))
+                status=int(one(expect, "exit_status")), bound=int(one(expect, "step_bound")), restarts=int(one(expect, "restarts", 0)))
 
 
 def board(name: str, root: Path = ROOT) -> dict:
@@ -314,7 +314,7 @@ def run(system: dict, tool: Path, root: Path = ROOT) -> tuple[list[str], str]:
     require(tool.is_file(), f"{tool} is absent; `cargo build --release -p semulith-cli` builds it")
     with open(folder / "console.txt", "wb") as console, open(folder / "stderr.txt", "wb") as errors:
         typed = ["--serial-script", str(system["session"])] if system["session"] else []
-        done = subprocess.run([str(tool), "board", "run", str(image), "--board", system["board"], "--steps", str(system["bound"]), *typed],
+        done = subprocess.run([str(tool), "board", "run", str(image), "--board", system["board"], "--steps", str(system["bound"]), "--restarts", str(system["restarts"]), *typed],
                               stdout=console, stderr=errors, stdin=subprocess.DEVNULL, check=False)
     said = (folder / "console.txt").read_bytes()
     last = (folder / "stderr.txt").read_text(errors="replace").strip().splitlines()

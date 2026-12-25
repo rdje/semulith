@@ -71,9 +71,15 @@ kernel banner alone is insufficient.**
   Acceptance: scheduling is demonstrated by observed preemption, not by the kernel booting.
 
 - ID: `P6-LINUX.6` — **shutdown and reboot**
-  Status: `pending`
+  Status: `done` (`2026-12-24`)
   Goal: a documented shutdown path and a reboot path.
   Acceptance: both complete without a wedged model; reset ordering matches the board contract.
+  Done (`2026-12-24`, `SEMULITH-P6-0003`; evidence target/p6-linux/6). Shutdown: `poweroff` reaches the test device through the firmware, and the run ends as passed (`.1` a). Reboot:
+  `semulith board run --restarts N` starts the board again when the program asks for a reset. The order is the one of `D-VIRT-RESET`: the instruction that asks finishes and nothing runs
+  after it, the characters in the transmitter leave, and then a new board and a new processor in their cold state get the file loaded again. The console, characters still on their way, the
+  script and the step budget are outside the machine and go on.
+  Result: the session reboots once from the shell. Both boots pass every check of the first program; console 25,942 bytes, SHA-256 `8850bb18a15032ab8afbcb1b894304d24476f5036c0b4f55f70367db2b29c877`, 9,327,828,480 steps, of them 4,661,453,932 before
+  the reset. The run was made once for this slice and `.5`, with the program as `.5` leaves it: that one also counts how often the timer shares the processor, and changes nothing the machine does.
 
 - ID: `P6-LINUX.7` — **seam-error routing**
   Status: `pending`
@@ -90,8 +96,8 @@ kernel banner alone is insufficient.**
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `P6-LINUX.1` | `active` | slice b: a run by the landed commit, from an empty download store |
-| 2 | `P6-LINUX.6` | `pending` | a reboot: the board starts again when the program asks |
-| 3 | `P6-LINUX.4` | `active` | slice b: typing live, written down as a script |
+| 2 | `P6-LINUX.4` | `active` | slice b: typing live, written down as a script |
+| 3 | `P6-LINUX.3` | `pending` | the entry state, from the kernel's own boot documentation |
 
 ## Trial before the tree opened (`2026-12-24`)
 
@@ -146,6 +152,16 @@ Run while `P4-SYSTEM.26` keeps version 3 of the processor open, to find what Lin
 - [x] **NO REGRESSION** — `cargo test -p semulith-cli --test board | grep -o '[0-9]* passed'` printed `29 passed`; without the option nothing is typed.
 - [x] **LOCKSTEP** — both boards' handbooks, the toolbox, the P6 chapter, live documents.
 
+`P6-LINUX.6` (`2026-12-24`, `SEMULITH-P6-0003`):
+
+- [x] **ROOT CAUSE (the issue)** — `semulith board run` ended a run with exit code 1 at a program's request for a reset, `grep -c 'this command gives none' crates/semulith-cli/src/board.rs` printed 1.
+- [x] **FIX** — the loop over starts in `run`, `take_input` on the board, `starts_again` in the script; `(restarts 1)` in the system's document.
+- [x] **ADDRESSED (verified)** — `LINUX-SYSTEM alpine-on-virtboard: ok` with two boots, console SHA-256
+  `8850bb18a15032ab8afbcb1b894304d24476f5036c0b4f55f70367db2b29c877`; `a_program_starts_again_as_often_as_it_may` covers the count, the
+  budget, the characters on their way and the script.
+- [x] **NO REGRESSION** — `cargo test -p semulith-cli --test board | grep -o '[0-9]* passed'` printed `30 passed`; without the option a request for a reset still ends the run with exit code 1.
+- [x] **LOCKSTEP** — the board's handbook, the toolbox, the P6 chapter, live documents.
+
 The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 
 - [x] **ROOT CAUSE (WHY + WHERE)** — `REQ-D-SBI` sat in the CPU's catalogue though no firmware runs before this tree, and this tree did not name it: `git show 620afecd:docs/tasks/P6-LINUX.md | grep -c REQ-D-SBI` = 0.
@@ -160,6 +176,7 @@ The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 | --- | --- | --- | --- |
 | `2026-12-24` | `P6-LINUX.1` a | two whole runs, the controls, BOARD-GEN | the same console and the same 4,616,320,292 steps |
 | `2026-12-24` | `P6-LINUX.4` a | one whole run with the session, 29 command tests | every expected line, 4,661,850,805 steps |
+| `2026-12-24` | `P6-LINUX.6` | one whole run with a reboot, 30 command tests | both boots pass, 9,327,828,480 steps |
 
 ## Commit Log
 
@@ -167,6 +184,7 @@ The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 | --- | --- | --- |
 | `P6-LINUX.1` a | `SEMULITH-P6-0001` | the system pinned |
 | `P6-LINUX.4` a | `SEMULITH-P6-0002` | a shell that a script talks to |
+| `P6-LINUX.6` | `SEMULITH-P6-0003` | the machine restarts |
 
 ## Changelog
 

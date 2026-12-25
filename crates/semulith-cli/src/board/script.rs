@@ -84,6 +84,11 @@ impl Script {
         keys
     }
 
+    /// The machine starts again, with an empty console.
+    pub fn starts_again(&mut self) {
+        (self.from, self.seen) = (0, 0);
+    }
+
     /// The run is over: what the script was still waiting for, if anything.
     #[must_use]
     pub fn left(&self) -> Option<String> {

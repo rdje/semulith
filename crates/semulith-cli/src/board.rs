@@ -15,6 +15,10 @@
 //! from the start, and `--serial-script` a file that also says when, by what the console shows
 //! ([`script`], `P6-LINUX.4`).
 //!
+//! A program that asks for a reset ends the run, unless `--restarts` allows another start
+//! (`P6-LINUX.6`). A start is cold: a new board and a new processor, with the file loaded again
+//! (`D-VIRT-RESET`). Only what is outside the machine goes on: the console, the script and the budget.
+//!
 //! `semulith board probe` runs each firmware probe of the board, which `--board` names as well, and
 //! prints what it found. Exit codes: 0 all passed; 1 otherwise; 2 usage.
 use crate::usage;
@@ -32,6 +36,7 @@ use semulith_core::state_rv64gc::{ArchitecturalState, CSR_MCYCLE, CSR_MINSTRET, 
 use semulith_verify::elf;
 use semulith_verify::events::summary::cause_name;
 use std::io::Write;
+use std::ops::RangeInclusive;
 use std::process::ExitCode;
 
 mod script;
@@ -70,6 +75,7 @@ struct Request {
     serial_input: String,
     serial_script: Option<String>,
     frames: Option<String>,
+    restarts: u64,
 }
 
 impl Request {
@@ -82,10 +88,13 @@ impl Request {
             serial_input: String::new(),
             serial_script: None,
             frames: None,
+            restarts: 0,
         };
         for arg in args {
             if let Some(steps) = arg.strip_prefix("--steps=") {
                 request.steps = steps.parse().map_err(|_| "--steps wants an integer")?;
+            } else if let Some(times) = arg.strip_prefix("--restarts=") {
+                request.restarts = times.parse().map_err(|_| "--restarts wants an integer")?;
             } else if let Some(name) = arg.strip_prefix("--board=") {
                 if ![NETBOARD, VIRTBOARD].contains(&name) {
                     return Err(no_board(name));
@@ -105,6 +114,11 @@ impl Request {
         }
         if request.board == VIRTBOARD && request.frames.is_some() {
             return Err(format!("--frames: {VIRTBOARD} has no network chip"));
+        }
+        if request.board == NETBOARD && request.restarts > 0 {
+            return Err(format!(
+                "--restarts: no program can ask {NETBOARD} for a reset"
+            ));
         }
         request.program = program.ok_or("a program is required, as an ELF file")?;
         Ok(request)
@@ -192,6 +206,11 @@ trait Machine: Environment {
     fn said(&self) -> &[u8];
     /// `characters` arrive on the serial port, after what is still to arrive.
     fn type_in(&mut self, characters: &[u8]);
+    /// What has not arrived on the serial port, for the next start. Only a board that a program can
+    /// reset is asked.
+    fn take_input(&mut self) -> Vec<u8> {
+        Vec::new()
+    }
     /// The run is over: the program's console text, whole.
     fn console(&mut self) -> &[u8];
     /// The run is over: what else there is to say about it, a line each.
@@ -320,6 +339,10 @@ impl Machine for Virtboard {
         Virtboard::type_in(self, characters);
     }
 
+    fn take_input(&mut self) -> Vec<u8> {
+        Virtboard::take_input(self)
+    }
+
     fn console(&mut self) -> &[u8] {
         Virtboard::console(self)
     }
@@ -371,19 +394,26 @@ fn stays_for_ever(board: &mut impl Machine, hart: &mut ArchitecturalState) -> bo
     stayed
 }
 
+/// Why a program did not end well.
+enum Halt {
+    /// It asks for a reset, at this step.
+    Reset(u64),
+    /// Anything else, in words.
+    Failed(String),
+}
+
 /// What a request to the test device says of the program that made it.
-fn asked(ask: Ask, step: u64) -> Result<String, String> {
+fn asked(ask: Ask, step: u64) -> Result<String, Halt> {
+    let failed = |how| Err(Halt::Failed(how));
     match ask {
         Ask::Pass(0) => Ok(format!("passed, as the program says, after {step} steps")),
-        Ask::Pass(code) => Err(format!(
+        Ask::Pass(code) => failed(format!(
             "ended by the program with status {code}, after {step} steps"
         )),
-        Ask::Fail(code) => Err(format!(
+        Ask::Fail(code) => failed(format!(
             "failed, as the program says, with code {code}, after {step} steps"
         )),
-        Ask::Reset => Err(format!(
-            "stopped after {step} steps: the program asks for a reset, and this command gives none"
-        )),
+        Ask::Reset => Err(Halt::Reset(step)),
     }
 }
 
@@ -414,25 +444,28 @@ impl<W: Write> Console<W> {
     }
 }
 
-/// Run `hart` until its program ends, crashes, or has taken `budget` steps: how it ended, or why
-/// it did not. The console text goes to `console` as it comes, and `script` types.
+/// Run `hart` until its program ends, crashes, or has taken the last of `steps`: how it ended, or
+/// why it did not. The steps of an earlier start count too. The console text goes to `console` as it
+/// comes, and `script` types.
 fn until_it_ends(
     board: &mut impl Machine,
     hart: &mut ArchitecturalState,
-    budget: u64,
+    steps: RangeInclusive<u64>,
     script: &mut Script,
     console: &mut Console<impl Write>,
-) -> Result<String, String> {
+) -> Result<String, Halt> {
+    let failed = |why| Err(Halt::Failed(why));
+    let budget = *steps.end();
     let mut events = Vec::new();
     let mut last: Option<Trap> = None;
     // The first of the traps that the latest steps took without a break.
     let mut chain: Option<Trap> = None;
-    for step in 1..=budget {
+    for step in steps {
         if step % SHOW_EVERY == 0 {
             console.show(board.said());
             // Nobody reads on, as when the output is piped to `head`.
             if console.failed.is_some() {
-                return Err(format!("stopped after {step} steps"));
+                return failed(format!("stopped after {step} steps"));
             }
             let keys = script.look(step, board.said());
             board.type_in(&keys);
@@ -441,7 +474,7 @@ fn until_it_ends(
         match board.step(hart, &mut events) {
             Step::Went => {}
             Step::Asked(ask) => return asked(ask, step),
-            Step::Failed(error) => return Err(format!("the model failed: {error:?}")),
+            Step::Failed(error) => return failed(format!("the model failed: {error:?}")),
         }
         let quiet = events.is_empty();
         let before = chain.take();
@@ -469,7 +502,7 @@ fn until_it_ends(
             // the same. After a first one that instruction may yet succeed: a trap changes the
             // mode that `mstatus.MPRV` selects.
             if before.is_some() && from == to && !board.may_be_interrupted(hart) {
-                return Err(format!(
+                return failed(format!(
                     "crashed after {step} steps: {first}, and no handler runs at {handler:#x}"
                 ));
             }
@@ -480,7 +513,7 @@ fn until_it_ends(
         }
     }
     let trap = last.map_or_else(String::new, |trap| format!("; its last trap: {trap}"));
-    Err(format!("still running after {budget} steps{trap}"))
+    failed(format!("still running after {budget} steps{trap}"))
 }
 
 /// Place what `image` loads in the board's RAM.
@@ -517,7 +550,7 @@ fn load<M: Machine>(board: &mut M, image: &elf::Image, bytes: &[u8]) -> Result<(
 }
 
 /// Run the program on the board that `new` makes, given what its wires will bring.
-fn run<M: Machine>(request: &Request, new: impl FnOnce(&[u8], &[Vec<u8>]) -> M) -> ExitCode {
+fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>]) -> M) -> ExitCode {
     let refused = |what: &str, why: &dyn std::fmt::Display| {
         eprintln!("board run: {what}: {why}");
         ExitCode::from(2)
@@ -550,28 +583,49 @@ fn run<M: Machine>(request: &Request, new: impl FnOnce(&[u8], &[Vec<u8>]) -> M) 
         Ok(image) => image,
         Err(why) => return refused(&request.program, &why),
     };
-    let mut board = new(request.serial_input.as_bytes(), &recorded);
-    if let Err(why) = load(&mut board, &image, &bytes) {
-        return refused(&request.program, &why);
-    }
-    let mut hart = ArchitecturalState::zeroed_at(image.entry);
     let mut shown = Console::new(std::io::stdout());
-    let end = until_it_ends(
-        &mut board,
-        &mut hart,
-        request.steps,
-        &mut script,
-        &mut shown,
-    );
-    let console = board.console();
-    let unfinished = console.last().is_some_and(|&byte| byte != b'\n');
-    shown.show(console);
-    if let Some(why) = shown.failed {
-        return refused("standard output", &why);
-    }
-    if unfinished {
-        eprintln!(); // the report gets a line of its own on a terminal that shows both
-    }
+    let mut input = request.serial_input.clone().into_bytes();
+    let (mut taken, mut restarts) = (0, 0);
+    let (mut board, hart, end) = loop {
+        let mut board = new(&input, &recorded);
+        if let Err(why) = load(&mut board, &image, &bytes) {
+            return refused(&request.program, &why);
+        }
+        let mut hart = ArchitecturalState::zeroed_at(image.entry);
+        let steps = taken + 1..=request.steps;
+        let end = until_it_ends(&mut board, &mut hart, steps, &mut script, &mut shown);
+        let console = board.console();
+        let unfinished = console.last().is_some_and(|&byte| byte != b'\n');
+        shown.show(console);
+        if let Some(why) = shown.failed {
+            return refused("standard output", &why);
+        }
+        if unfinished {
+            eprintln!(); // the report gets a line of its own on a terminal that shows both
+        }
+        match end {
+            Ok(how) => break (board, hart, Ok(how)),
+            Err(Halt::Failed(why)) => break (board, hart, Err(why)),
+            Err(Halt::Reset(step)) if restarts == request.restarts => {
+                let why = "the program asks for a reset, and --restarts allows no other start";
+                break (
+                    board,
+                    hart,
+                    Err(format!("stopped after {step} steps: {why}")),
+                );
+            }
+            Err(Halt::Reset(step)) => {
+                restarts += 1;
+                eprintln!("board run: the program asks for a reset after {step} steps: restart {restarts}");
+                input = board.take_input();
+                input.extend(script.look(step, board.said()));
+                remarks(&mut board);
+                script.starts_again();
+                shown.written = 0;
+                taken = step;
+            }
+        }
+    };
     let code = report(&mut board, &hart, &end);
     if let Some(left) = script.left() {
         eprintln!("{left}");
@@ -591,10 +645,14 @@ fn report(
         hart.pc(),
         hart.read_x(10)
     );
+    remarks(board);
+    ExitCode::from(u8::from(end.is_err()))
+}
+
+fn remarks(board: &mut impl Machine) {
     for line in board.remarks() {
         eprintln!("{line}");
     }
-    ExitCode::from(u8::from(end.is_err()))
 }
 
 fn probes(board: &str) -> ExitCode {

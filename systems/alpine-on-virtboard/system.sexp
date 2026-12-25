@@ -2,7 +2,7 @@
 ;; `python3 scripts/linux_system.py --fetch | --build | --run alpine-on-virtboard`. `image_sha256` holds the whole build, the device tree compiler's output included.
 
 (system (id "alpine-on-virtboard") (board "virtboard-lab-v0")
-  (purpose "Boots a distribution's own kernel to its first program, which checks the machine, gives a shell and powers the machine off. A workload that works is not a proof of the processor.")
+  (purpose "Boots a distribution's own kernel to its first program, which checks the machine, gives a shell and powers the machine off. In the shell the machine is restarted once. A workload that works is not a proof of the processor.")
   (download (role firmware) (title "OpenSBI 1.7, the generic platform") (licence "BSD-2-Clause")
     (url "https://github.com/riscv-software-src/opensbi/releases/download/v1.7/opensbi-1.7-rv-bin.tar.xz")
     (byte_size 28391680) (sha256 "97a6f53276495203c25db8ce0f707936af96f0bfa0df5da9e50c426c12667164")
@@ -36,7 +36,10 @@
     (line "Linux riscv64 answers on /dev/ttyS0")
     (line "a program typed by hand: 42")
     (line "it ended with 130")
+    (line "reboot: Restarting system")
+    (line "Linux version 7.3.11-0-lts")
+    (line "the kernel reports no fault")
     (line "=== the shell ended with 7 ===")
     (line "=== powering off ===")
     (never "Kernel panic") (never "Oops") (never "BUG:")
-    (exit_status 0) (step_bound 6000000000)))
+    (exit_status 0) (restarts 1) (step_bound 12000000000)))

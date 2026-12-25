@@ -85,6 +85,11 @@ impl Line {
         self.recorded.extend(characters);
     }
 
+    /// What the other end has still to send. It sends that no more.
+    pub(super) fn take_input(&mut self) -> Vec<u8> {
+        self.recorded.drain(..).collect()
+    }
+
     /// What the guest has sent so far.
     #[must_use]
     pub fn sent(&self) -> &[u8] {

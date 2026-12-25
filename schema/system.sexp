@@ -43,4 +43,5 @@
   (field (name line) (type string) (repeat yes) (min-length 1))
   (field (name never) (type string) (repeat yes) (min-length 1))
   (field (name exit_status) (type integer))
+  (field (name restarts) (type integer) (optional yes))
   (field (name step_bound) (type integer)))

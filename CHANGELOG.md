@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P6-0003 (leaf P6-LINUX.6) — Linux reboots on the modelled board
+
+A program that asks its board for a reset can now get one: the board and the processor start cold, and the program is loaded again. In the recorded session Linux reboots from its shell, boots a second time, passes the same checks and powers off.
+
 ## SEMULITH-P6-0002 (leaf P6-LINUX.4 slice a) — A shell on the modelled board answers
 
 The Linux system on the second board now gives a shell on its serial port, and a small script can talk to it: it waits for a text on the console and then types. The recorded session writes a program, runs it, and stops another with Ctrl-C. The same script always gives the same run.
@@ -196,8 +200,4 @@ The LAN9118's records explained its frozen clocks by one processor's contract. T
 ## SEMULITH-P5-0022 (leaf P5-BOARD.13 slice a) — the composition verdict judges the board
 
 The check that a board fits its processor could pass with no board: the processor's own guarantees answered its assumptions, and the board named its answer for three of eight. Now each environment assumption must be claimed by exactly one part of the board, and a missing or doubled claim is refused by name. The netboard claims all eight. `gen_board.py` also refuses a region past 2^64, and the board's dossier points to the processor's digest instead of copying a stale one. A claim is a named decision, not a proof.
-
-## SEMULITH-AC-0112 (leaf ARTIFACT-CLEANUP.55) — the recurring cleanup: 22 orphan session directories and 6 approved outputs removed
-
-Run at 2026-12-23T15:28 to 15:41Z on a clean tree with `handoff: OK`, in `target/artifact-cleanup/AC0112`, 26 h after the last run. 423,413,900 B of orphan session directories and 16,180,102 B of approved outputs removed, residue 0; 112 unrecorded candidates kept. Three landed scratch repositories went too.
 

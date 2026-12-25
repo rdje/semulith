@@ -139,6 +139,12 @@ impl Virtboard {
         self.uart0.will_arrive(characters);
     }
 
+    /// What has not arrived on the serial line, taken from it: the other end is outside the
+    /// machine, so it can bring the rest to the machine's next start.
+    pub fn take_input(&mut self) -> Vec<u8> {
+        self.uart0.take_input()
+    }
+
     /// The timer block, for the time and for what it noted.
     #[must_use]
     pub fn clint0(&self) -> &Clint {

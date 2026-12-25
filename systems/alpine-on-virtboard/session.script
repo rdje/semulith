@@ -19,4 +19,8 @@ wait ~ #
 type echo "it ended with $?"
 wait it ended with 130
 wait ~ #
-type exit 7
+type reboot -f
+wait Restarting system
+wait === a shell ===
+wait ~ #
+type ls /tmp | wc -l; exit 7

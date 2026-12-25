@@ -749,6 +749,97 @@ fn a_script_answers_what_the_console_shows() {
     assert!(code == 2 && err.contains("talk.script"), "{err}");
 }
 
+/// Repeats what it reads. After an "r" it asks for a reset, and after a "!" it has passed.
+const AGAIN: [u32; 19] = [
+    0x1000_0337, // lui x6, 0x10000
+    0x0030_0413, // addi x8, x0, 3
+    0x0083_01a3, // sb x8, 3, x6
+    0x0010_03b7, // lui x7, 0x100
+    0x0053_4483, // lbu x9, x6, 5
+    0x0014_f493, // andi x9, x9, 1: DR
+    0xfe04_8ce3, // beq x9, x0, -8: while nothing has come
+    0x0003_4403, // lbu x8, x6, 0: RBR
+    0x0083_0023, // sb x8, 0, x6: THR
+    0x0000_5737, // lui x14, 5
+    0x5557_0713, // addi x14, x14, 1365: 0x5555: passed
+    0x0210_0493, // addi x9, x0, 33: "!"
+    0x0094_0c63, // beq x8, x9, 24: to the store
+    0x0000_7737, // lui x14, 7
+    0x7777_0713, // addi x14, x14, 1911: 0x7777: a reset
+    0x0720_0493, // addi x9, x0, 114: "r"
+    0x0094_0463, // beq x8, x9, 8: to the store
+    0xfcdf_f06f, // jal x0, -52: the next character
+    0x00e3_a023, // sw x14, 0, x7
+];
+
+/// Each start is cold. What is outside the machine goes on: the characters that have not arrived,
+/// the script, the console text and the budget.
+#[test]
+fn a_program_starts_again_as_often_as_it_may() {
+    let again = |more: &[&str]| second("again.elf", &AGAIN, more);
+    let (code, out, err) = again(&["--serial-input=arbr!", "--restarts=2", ENOUGH]);
+    assert_eq!((code, out.as_str()), (0, "arbr!"), "{err}");
+    let starts: Vec<&str> = err
+        .lines()
+        .filter(|line| line.contains("restart "))
+        .collect();
+    assert_eq!(starts.len(), 2, "{err}");
+    assert!(
+        starts[0].ends_with(": restart 1") && starts[1].ends_with(": restart 2"),
+        "{err}"
+    );
+    assert!(!err.contains("never arrived"), "{err}");
+
+    let (code, out, err) = again(&["--serial-input=arbr!", "--restarts=1", ENOUGH]);
+    assert_eq!((code, out.as_str()), (1, "arbr"), "{err}");
+    assert!(
+        err.contains("asks for a reset, and --restarts allows no other start"),
+        "{err}"
+    );
+    assert!(err.contains("never arrived: 1"), "{err}");
+
+    // The steps before a reset count: a budget that the first start uses up leaves none.
+    let step = |line: &str| -> u64 {
+        let words: Vec<&str> = line.split(' ').collect();
+        let at = words
+            .iter()
+            .position(|word| word.starts_with("steps"))
+            .unwrap();
+        words[at - 1].parse().unwrap()
+    };
+    let (first, last) = (step(starts[0]), step(starts[1]));
+    assert!(first < last, "{starts:?}");
+    let budget = format!("--steps={last}");
+    let (code, out, err) = again(&["--serial-input=arbr!", "--restarts=2", &budget]);
+    assert_eq!((code, out.as_str()), (1, "arbr"), "{err}");
+    assert!(
+        err.contains(&format!("still running after {last} steps")),
+        "{err}"
+    );
+
+    // An "a" of the first start is none of the second's, and a `wait` goes on over a reset.
+    let file = scratch("again.script");
+    std::fs::write(&file, "type a\nkeys 72\nwait a\nwait a\nkeys 21\n").unwrap();
+    let script = ["--serial-script", file.to_str().unwrap()];
+    let (code, out, err) = again(&[&script[..], &["--restarts=1", "--steps=900000"]].concat());
+    assert_eq!((code, out.as_str()), (1, "a\rr"), "{err}");
+    assert!(
+        err.contains("the script was still waiting for the console to show \"a\""),
+        "{err}"
+    );
+    std::fs::write(&file, "type a\nkeys 72\nwait r\ntype b\nwait b\nkeys 21\n").unwrap();
+    let (code, out, err) = again(&[&script[..], &["--restarts=1", "--steps=900000"]].concat());
+    assert_eq!((code, out.as_str()), (0, "a\rrb\r!"), "{err}");
+
+    let program = words("again.elf", &AGAIN);
+    let first_board = ["board", "run", program.to_str().unwrap(), "--restarts=1"];
+    let (code, _, err) = semulith(&first_board);
+    assert!(
+        code == 2 && err.contains("no program can ask netboard-lab-v0"),
+        "{err}"
+    );
+}
+
 /// While the board's timer can still wake a program or interrupt it, the run has not ended.
 #[test]
 fn a_program_that_waits_for_the_timer_has_not_ended() {

@@ -25,12 +25,16 @@ runs with `cargo run --release -p semulith-cli -- board run program.elf --board 
 | What is said | When | Exit code |
 | --- | --- | --- |
 | `passed` | the program stored `0x5555` at `0x0010_0000` with exit status 0 | 0 |
-| `failed`, or another status, or a reset asked for | the program stored another request there | 1 |
+| `failed`, or another status | the program stored another request there | 1 |
+| `the program asks for a reset` | it stored `0x7777` there, and `--restarts` allows no other start | 1 |
 | `ended` | the program jumps to itself or waits, and neither the processor's nor the board's timer can wake it | 0 |
 | `crashed` | a trap leads to a handler that traps at its own first instruction, again and again | 1 |
 | `still running` | the step budget is spent | 1 |
 
 A file or a command that cannot be used has exit code 2. Nothing runs after the store that ends the program.
+
+`--restarts N` lets a program that asks for a reset start again, up to N times. Each start is cold: a new board, a new processor, and the file loaded again. What is outside the
+machine goes on: the console text, characters that have not arrived yet, the script and the step budget.
 
 The console shows the text as it comes, so a long run can be watched. `--serial-input TEXT` gives the program something to read. This board has no
 network, so `--frames` is refused.
