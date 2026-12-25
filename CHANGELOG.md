@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P6-0009 (leaf P6-LINUX.4 slice c) — A Linux run can be put on record
+
+One command now takes a commit, boots Linux twice from it, and writes a short record if both boots pass and give the same bytes. The record names everything the run depended on by its hash. If one of these things changes later, the record no longer counts, and the project says so.
+
 ## SEMULITH-P5-0056 (leaf P5-BOARD.20 slice b) — The second board, read by others
 
 Two readers who had not written the second board compared it with its sources. The board answered nothing wrong, but some of its records claimed too much. One proof said that the laboratory's programs run on the board as it is, while the test set the timer first. Now 198 of them do run that way, five need the timer set and are named, and every register is compared after every step.
@@ -208,8 +212,4 @@ The network board is now a machine: the processor, 2 GiB of memory and the seria
 ## SEMULITH-XTASK-0113 (leaf XTASK.27) — the commit checks run side by side
 
 Every commit runs 45 checks. They used to run side by side, but each check that moved to Rust joined a queue, because two of them could not use cargo at once, and in the end all 45 stood in it. The gate now builds the tool once and gives every check its own way to it, so they run side by side again. Measured on a busy machine: 2,778 seconds of checking in 1,254. The longest single check now sets the time, and is the next thing to shorten. No check was removed or weakened, and the messages are the same, in the same order.
-
-## SEMULITH-P5-0027 (leaf P5-BOARD.5 slice a) — the board's serial port has a model
-
-A new crate, `semulith-board`, holds the first device model: the serial port. It is checked against values taken from the manufacturer's manual in October, before the model was written. The manual leaves six points open, and the board now has to answer each of them by name. Characters move only when the program polls the port, so a careless driver loses characters here just as it can on real hardware. No program runs on the board yet; the next step joins the processor, the memory and the devices.
 

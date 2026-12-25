@@ -4,16 +4,21 @@
   linux_system.py --fetch <id>    download what the document names into .app-data/systems/, checked by size and SHA-256 (needs the network)
   linux_system.py --build <id>    write generated/systems/<id>/: the device tree, the initial RAM disk, and one ELF that holds the whole system
   linux_system.py --run <id>      run the ELF with `semulith board run`, keep the console, and judge it by the document's `expect`
-  linux_system.py --check         every document of systems/ fits its schema, and its device tree describes the board it names: regions, sizes and clock
+  linux_system.py --record <id>   from a clean commit: fetch, build, run twice side by side, and write systems/<id>/run.sexp if both runs pass and agree to the byte
+  linux_system.py --check         every document of systems/ fits its schema, and its device tree describes the board it names: regions, sizes and clock;
+                                  a recorded run is one of the document as it stands
   linux_system.py --self-test     the controls, offline, on synthetic archives
 
 The same inputs give the same bytes: no clock, no host name and no file order of this computer reaches the image. Downloads are read as data only."""
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import datetime
 import gzip
 import hashlib
 import io
+import platform
 from pathlib import Path
 import re
 import struct
@@ -167,6 +172,7 @@ def check(root: Path = ROOT) -> list[str]:
                 faults.append(f"{folder.name}: {system['device_tree'].name} describes another board than {system['board']}")
             faults += [f"{folder.name}: {system['device_tree'].name}: {fault}" for fault in (described(text, of) if of else [])]
         faults += [f"{folder.name}: findings.sexp: {fault}" for fault in routed(system, root)]
+        faults += [f"{folder.name}: run.sexp: {fault}" for fault in recorded(system, root)]
         said = system["first"].read_text() if system["first"].is_file() else ""
         if not system["lines"] or not system["never"]:
             faults.append(f"{folder.name}: it expects nothing, so any run would pass")
@@ -358,9 +364,10 @@ def judge(system: dict, console: str, status: int, report: str = "") -> list[str
     return faults
 
 
-def run(system: dict, tool: Path, root: Path = ROOT) -> tuple[list[str], str]:
-    folder = root / BUILD / system["id"]
-    image = folder / "system.elf"
+def run(system: dict, tool: Path, root: Path = ROOT, name: str = "") -> tuple[list[str], str]:
+    image = root / BUILD / system["id"] / "system.elf"
+    folder = image.parent / name
+    folder.mkdir(parents=True, exist_ok=True)
     require(image.is_file() and sha(image.read_bytes()) == system["image"], f"no image of this document here; `python3 scripts/linux_system.py --build {system['id']}` makes it")
     require(tool.is_file(), f"{tool} is absent; `cargo build --release -p semulith-cli` builds it")
     with open(folder / "console.txt", "wb") as console, open(folder / "stderr.txt", "wb") as errors:
@@ -370,6 +377,132 @@ def run(system: dict, tool: Path, root: Path = ROOT) -> tuple[list[str], str]:
     said = (folder / "console.txt").read_bytes()
     report = (folder / "stderr.txt").read_text(errors="replace").strip()
     return judge(system, said.decode(errors="replace"), done.returncode, report), f"console {len(said)} bytes, SHA-256 {sha(said)}; {'; '.join(report.splitlines()) or 'no last word'}"
+
+
+# --- the recorded run -------------------------------------------------------------------------------------------------------------------------------
+# The code that is the machine: the processor, the board, the command that runs them, what is generated into them, and the compiler. The command's own tests are not in it.
+MACHINE = ("crates/semulith-core", "crates/semulith-board", "crates/semulith-cli/src", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "definitions/riscv", "profiles/rv64gc-lab-v0/state.sexp",
+           "profiles/rv64gc-lab-v0/encoding.sexp", "scripts/gen_definition.py", "scripts/gen_state.py")
+ENDED = re.compile(r"^board run: passed, as the program says, after (\d+) steps", re.MULTILINE)
+STARTED = re.compile(r"^board run: the program asks for a reset after \d+ steps: restart \d+$", re.MULTILINE)
+
+
+def git(*words: str, root: Path = ROOT) -> str:
+    return subprocess.run(["git", *words], cwd=root, capture_output=True, text=True, check=True).stdout
+
+
+def inputs(system: dict, root: Path = ROOT) -> dict[str, str]:
+    """What a run depends on, by SHA-256. The image holds the downloads and the device tree's binary; the document names them."""
+    files = {"document": system["folder"] / "system.sexp", "first-program": system["first"], "device-tree": system["device_tree"], "session": system["session"],
+             "board": root / "profiles" / system["board"] / "board.sexp"}
+    return {name: sha(path.read_bytes()) for name, path in files.items() if path} | {"image": system["image"]}
+
+
+def machine(root: Path = ROOT) -> str:
+    """The code of the machine as git would commit it: each tracked file's mode, blob and path."""
+    listed = git("ls-files", "-s", "--", *MACHINE, root=root)
+    missing = [path for path in MACHINE if not re.search(rf"\t{re.escape(path)}(?:/|$)", listed, re.MULTILINE)]
+    require(not missing, f"the machine's code is not all there: {', '.join(missing)}")
+    return sha(listed.encode())
+
+
+def outcome(console: bytes, report: str) -> dict[str, int | str]:
+    ended, counted = ENDED.search(report), SHARED.search(report)
+    require(ended is not None and counted is not None, "the command does not say how many steps the run took, or how the processor was shared")
+    return dict(console_bytes=len(console), console_sha256=sha(console), steps=int(ended[1]), starts=1 + len(STARTED.findall(report)), taken=int(counted[1]), shared=int(counted[2]))
+
+
+def agreed(outcomes: list[dict]) -> dict:
+    """The one outcome of several runs."""
+    require(len(outcomes) >= 2, "one run cannot show that a system starts the same way again")
+    for name in outcomes[0]:
+        found = [o[name] for o in outcomes]
+        require(len(set(found)) == 1, f"the runs differ in {name}: {', '.join(map(str, found))}")
+    return outcomes[0]
+
+
+# What else is judged on a system before its kernel runs: the contract, the script that judges it, and the script's last word.
+JUDGES = {"systems/linux-riscv-entry-v0.sexp": "scripts/linux_entry.py", "systems/sbi-services-v0.sexp": "scripts/linux_firmware.py"}
+COUNTED = re.compile(r"^LINUX-[A-Z]+ \S+: (\d+) of (\d+) ", re.MULTILINE)
+
+
+def judged(contract: str, script: str, system: dict, root: Path) -> dict:
+    said = subprocess.run([sys.executable, "-B", script, "--run", system["id"]], cwd=root, capture_output=True, text=True, check=False)
+    count = COUNTED.search(said.stdout)
+    require(count is not None, f"{script} gives no count: {(said.stdout + said.stderr).strip()[-300:]}")
+    require(said.returncode == 0 and count[1] == count[2], f"{script}: {count[1]} of {count[2]} statements of {contract} hold")
+    return dict(contract=contract, sha256=sha((root / contract).read_bytes()), statements=int(count[2]), hold=int(count[1]))
+
+
+def written(system: str, date: str, commit: str, host: str, compiler: str, of: dict[str, str], runs: int, result: dict, told: list[dict]) -> str:
+    fields = lambda d: " ".join(f'({k} "{v}")' if isinstance(v, str) else f"({k} {v})" for k, v in d.items())  # noqa: E731
+    return (";; run.sexp — WRITTEN by `python3 scripts/linux_system.py --record " + system + "`; do not edit (schema/run.sexp). The same command makes it again.\n\n"
+            f'(run (system "{system}") (date "{date}") (commit "{commit}")\n  (host "{host}") (compiler "{compiler}")\n'
+            + "".join(f'  (input (name {name}) (sha256 "{value}"))\n' for name, value in of.items())
+            + "".join(f"  (judged {fields(d)})\n" for d in told) + f"  (outcome (runs {runs}) {fields(result)}))\n")
+
+
+def record(name: str, runs: int = 2, root: Path = ROOT) -> list[str]:
+    system = read(name, root)
+    require(not git("status", "--porcelain", root=root).strip(), "the tree has uncommitted changes, and a record names the commit it ran")
+    commit = git("rev-parse", "HEAD", root=root).strip()
+    fetch(system, root)
+    build(system, root)
+    subprocess.run(["make", "-s", "sources"], cwd=root, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["cargo", "build", "--release", "--offline", "-q", "-p", "semulith-cli"], cwd=root, check=True)
+    with ThreadPoolExecutor(runs) as pool:
+        results = list(pool.map(lambda k: run(system, root / "target" / "release" / "semulith", root, f"run-{k + 1}"), range(runs)))
+    faults = [f"run {k + 1}: {fault}" for k, (wrong, _) in enumerate(results) for fault in wrong]
+    if faults:
+        return faults
+    folders = [root / BUILD / name / f"run-{k + 1}" for k in range(runs)]
+    told = [judged(contract, script, system, root) for contract, script in JUDGES.items()]
+    result = agreed([outcome((f / "console.txt").read_bytes(), (f / "stderr.txt").read_text(errors="replace")) for f in folders])
+    compiler = subprocess.run(["rustc", "--version"], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+    (system["folder"] / "run.sexp").write_text(written(name, datetime.date.today().isoformat(), commit, f"{platform.machine()} {platform.system()}", compiler,
+                                                       inputs(system, root) | {"machine": machine(root)}, runs, result, told))
+    return []
+
+
+def recorded(system: dict, root: Path = ROOT) -> list[str]:
+    """What is wrong with a system's recorded run. That the machine's code has moved on since is not wrong; the gate's report says it."""
+    path = system["folder"] / "run.sexp"
+    if not path.is_file():
+        return []
+    faults = [str(error) for error in Schema.validate_file(path, *Schema.load_schema(ROOT / "schema" / "run.sexp"))]
+    if faults:
+        return faults
+    told = last_run(system)
+    if told["system"] != system["id"]:
+        faults.append(f"it is a run of {told['system']}")
+    now = inputs(system, root)
+    if set(told["inputs"]) != set(now) | {"machine"}:
+        faults.append(f"it names the inputs {', '.join(sorted(told['inputs']))}, and this system has {', '.join(sorted(set(now) | {'machine'}))}")
+    faults += [f"it ran another {name} than the one here; record a run again, or remove this one" for name, value in now.items() if told["inputs"].get(name, value) != value]
+    if [d["contract"] for d in told["judged"]] != list(JUDGES):
+        faults.append(f"it was judged by {len(told['judged'])} contracts, and there are {', '.join(JUDGES)}")
+    for d in told["judged"]:
+        if not (root / d["contract"]).is_file() or sha((root / d["contract"]).read_bytes()) != d["sha256"]:
+            faults.append(f"it was judged by another {d['contract']} than the one here")
+        if d["hold"] != d["statements"]:
+            faults.append(f"{d['hold']} of {d['statements']} statements of {d['contract']} hold")
+    result = told["outcome"]
+    if result["runs"] < 2:
+        faults.append("one run cannot show that a system starts the same way again")
+    if result["starts"] != 1 + system["restarts"]:
+        faults.append(f"the machine started {result['starts']} times, and the document asks for {1 + system['restarts']}")
+    if result["shared"] < system["shared"]:
+        faults.append(f"another program went on {result['shared']} times, and the document says at least {system['shared']}")
+    return faults
+
+
+def last_run(system: dict) -> dict:
+    tree = next(f for f in S.read_file(system["folder"] / "run.sexp") if isinstance(f, list) and str(f[0]) == "run")
+    result = forms(tree, "outcome")[0]
+    return dict(system=str(one(tree, "system")), date=str(one(tree, "date")), commit=str(one(tree, "commit")), host=str(one(tree, "host")), compiler=str(one(tree, "compiler")),
+                inputs={str(one(f, "name")): str(one(f, "sha256")) for f in forms(tree, "input")},
+                judged=[dict(contract=str(one(f, "contract")), sha256=str(one(f, "sha256")), statements=int(one(f, "statements")), hold=int(one(f, "hold"))) for f in forms(tree, "judged")],
+                outcome={k: int(one(result, k)) for k in ("runs", "console_bytes", "steps", "starts", "taken", "shared")} | {"console_sha256": str(one(result, "console_sha256"))})
 
 
 # --- the controls -----------------------------------------------------------------------------------------------------------------------------------
@@ -489,6 +622,47 @@ def self_test() -> int:
         arm("RED two findings of one name", "two findings are named BF-A", lambda: documents(findings_sexp=("BF-B", "BF-A")))
         arm("RED an owner that is the boot itself", "owner", lambda: documents(findings_sexp=("(owner device)", "(owner boot)")))
 
+        # A recorded run of the control system, written by the code that writes a real one.
+        good_run = dict(console_bytes=9, console_sha256="3" * 64, steps=7, starts=1, taken=5, shared=4)
+
+        def record_of(runs: int = 2, old: str = "", new: str = "", moved: str = "", **result) -> None:
+            home = base / "recorded"
+            for name, text in CONTROL.items():
+                (home / name).parent.mkdir(parents=True, exist_ok=True)
+                (home / name).write_text(text)
+            of = read("s0", home)
+            for contract in JUDGES:
+                (home / contract).write_text("(entry)\n")
+            told = [dict(contract=contract, sha256=sha(b"(entry)\n"), statements=6, hold=6) for contract in JUDGES]
+            text = written("s0", "2026-12-24", "a" * 40, "arm64 X", "rustc 1", inputs(of, home) | {"machine": "4" * 64}, runs, good_run | result, told)
+            require(old in text, f"the control's record has no {old!r}")
+            (home / "systems" / "s0" / "run.sexp").write_text(text.replace(old, new, 1) if old else text)
+            if moved:
+                (home / moved).write_text((home / moved).read_text() + "\n")
+            faults = check(home)
+            require(not faults, "; ".join(faults))
+        arm("GREEN a recorded run of this document", None, record_of)
+        arm("RED a record that its schema refuses", "commit", lambda: record_of(old=f'(commit "{"a" * 40}")', new='(commit "a1")'))
+        arm("RED a first program edited after the run", "it ran another first-program than the one here", lambda: record_of(moved="systems/s0/init"))
+        arm("RED a board edited after the run", "it ran another board than the one here", lambda: record_of(moved="profiles/b0/board.sexp"))
+        arm("RED a record that leaves out what it ran", "it names the inputs", lambda: record_of(old=f'  (input (name machine) (sha256 "{"4" * 64}"))\n', new=""))
+        arm("RED a record of another system", "it is a run of s1", lambda: record_of(old='(system "s0")', new='(system "s1")'))
+        arm("RED an entry contract edited after the run", "judged by another systems/linux-riscv-entry-v0.sexp", lambda: record_of(moved="systems/linux-riscv-entry-v0.sexp"))
+        arm("RED a record of a requirement that failed", "5 of 6 statements of systems/linux-riscv-entry-v0.sexp hold", lambda: record_of(old="(hold 6)", new="(hold 5)"))
+        arm("RED a record that no contract judged", "it was judged by 1 contracts", lambda: record_of(old=f'  (judged (contract "systems/sbi-services-v0.sexp") (sha256 "{sha(b"(entry)" + bytes([10]))}") (statements 6) (hold 6))\n', new=""))
+        arm("RED a record of one run", "one run cannot show", lambda: record_of(runs=1))
+        arm("RED a record of a machine that started once more", "started 2 times, and the document asks for 1", lambda: record_of(starts=2))
+
+    ends = "board run: the program asks for a reset after 3 steps: restart 1\nboard run: passed, as the program says, after 7 steps; pc = 0x0, x10 = 0x0\n"
+    counts = "the timer took the processor from a program 5 times, and another went on 4 times\n"
+    first = outcome(b"hello", ends + counts)
+    arm("GREEN two runs that agree", None, lambda: require(agreed([first, dict(first)]) == dict(console_bytes=5, console_sha256=sha(b"hello"), steps=7, starts=2, taken=5, shared=4), "misread"))
+    arm("RED two runs whose consoles differ", "the runs differ in console_sha256", lambda: agreed([first, outcome(b"hallo", ends + counts)]))
+    arm("RED two runs of different length", "the runs differ in steps: 7, 8", lambda: agreed([first, outcome(b"hello", ends.replace("after 7", "after 8") + counts)]))
+    arm("RED a run on its own", "one run cannot show", lambda: agreed([first]))
+    arm("RED a command that does not say how long the run took", "does not say how many steps", lambda: outcome(b"hello", counts))
+    arm("RED machine code that is not there", "the machine's code is not all there: crates/semulith-core", lambda: machine(ROOT / "docs"))
+
     system = dict(lines=["Linux version", "userspace", "bye"], never=["Oops"], status=0, shared=0, findings=[])
     good = "Linux version 7\nuserspace\nbye\n"
 
@@ -518,7 +692,7 @@ def self_test() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     action = parser.add_mutually_exclusive_group(required=True)
-    for name in ("--fetch", "--build", "--run"):
+    for name in ("--fetch", "--build", "--run", "--record"):
         action.add_argument(name, metavar="ID")
     action.add_argument("--check", action="store_true")
     action.add_argument("--self-test", action="store_true")
@@ -535,6 +709,10 @@ def main() -> int:
             print("\n".join(fetch(read(args.fetch))))
         elif args.build:
             print(build(read(args.build)))
+        elif args.record:
+            faults = record(args.record)
+            print("\n".join([f"  {fault}" for fault in faults] + [f"LINUX-SYSTEM {args.record}: " + ("NOT RECORDED" if faults else f"systems/{args.record}/run.sexp written")]))
+            return 1 if faults else 0
         else:
             system = read(args.run)
             faults, word = run(system, args.tool)

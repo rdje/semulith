@@ -77,7 +77,10 @@ kernel banner alone is insufficient.**
   to the program; Ctrl-] ends the run, and the terminal is put back.
   Result: a session in the Linux shell typed on a terminal device, 85 looks that found keys, and the same session played again from the file: the same console, 12,956 bytes, SHA-256
   `0e4c0ba2eee9d87fd621e6cf16007520ea4bcfb340b4a4d8c559044af092660b`, after the same 4,676,934,368 steps.
-  Left: slice c, with `.1` b: the run's identity in one record.
+  Slice c (`2026-12-24`, `SEMULITH-P6-0009`; evidence target/p6-linux/8): **the run's identity in one record**, `systems/<id>/run.sexp` (`schema/run.sexp`), written by
+  `linux_system.py --record`. It names the commit, and by SHA-256 the document, the first program, the device tree, the session, the board, the image and the machine's code. The system runs twice
+  side by side; the two must agree to the byte, and the entry state and the firmware's services are judged with the same command. `--check` refuses a record of other inputs than the ones here.
+  A trial on a short system: two runs, the same 2,995,050,356 steps, the same console (SHA-256 `7797c46c051cffc9…`), both contracts met. Left: the record itself, by a landed commit (`.1` b).
 
 - ID: `P6-LINUX.5` — **run a guest program and exercise scheduling**
   Status: `done` (`2026-12-24`)
@@ -232,6 +235,15 @@ Run while `P4-SYSTEM.26` keeps version 3 of the processor open, to find what Lin
 - [x] **NO REGRESSION** — `linux_system.py --self-test` keeps its 34 earlier controls and `--check` finds 0 faults; no file of `crates` or `profiles` changes in this slice.
 - [x] **LOCKSTEP** — the P6 chapter, the doctrine's page, live documents.
 
+`P6-LINUX.4` slice c (`2026-12-24`, `SEMULITH-P6-0009`):
+
+- [x] **ROOT CAUSE (the issue)** — a run's identity was spread over prose: `ls systems/alpine-on-virtboard | grep -c run.sexp` printed 0, and nothing noticed when an input changed after a run.
+- [x] **FIX** — `record`, `recorded`, `inputs`, `machine` and `agreed` in `scripts/linux_system.py`; `schema/run.sexp`.
+- [x] **ADDRESSED (verified)** — a short system recorded from a commit: two runs, console SHA-256
+  `7797c46c051cffc91987641706ed18eae21667d182b40a6550c9e5598b7c9430`; `LINUX-SYSTEM --self-test: 62 pass / 0 fail`, of them seventeen new.
+- [x] **NO REGRESSION** — `LINUX-SYSTEM --check: 0 fault(s)`, and the 45 earlier controls of `--self-test` pass as before; no file of `crates` or `profiles` changes in this slice.
+- [x] **LOCKSTEP** — the P6 chapter, the toolbox, live documents.
+
 The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 
 - [x] **ROOT CAUSE (WHY + WHERE)** — `REQ-D-SBI` sat in the CPU's catalogue though no firmware runs before this tree, and this tree did not name it: `git show 620afecd:docs/tasks/P6-LINUX.md | grep -c REQ-D-SBI` = 0.
@@ -252,6 +264,7 @@ The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 | `2026-12-24` | `P6-LINUX.2` | 22 calls to the firmware from supervisor mode, 34 controls | every answer as specified |
 | `2026-12-24` | `P6-LINUX.5` | one whole run with the count, 34 controls | 262,548 times another program went on |
 | `2026-12-24` | `P6-LINUX.7` | `.5`'s run judged again, 45 controls | five findings, each with one owner; one needed a change |
+| `2026-12-24` | `P6-LINUX.4` c | a trial recorded on a short system, the controls | the record is written only for runs that agree |
 
 ## Commit Log
 
@@ -265,6 +278,7 @@ The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 | `P6-LINUX.2` | `SEMULITH-P6-0006` | the firmware's services, called and judged |
 | `P6-LINUX.5` | `SEMULITH-P6-0007` | the timer shares the processor out, seen on it |
 | `P6-LINUX.7` | `SEMULITH-P6-0008` | what the boot says about the machine has an owner |
+| `P6-LINUX.4` c | `SEMULITH-P6-0009` | a run's identity in one record |
 
 ## Changelog
 
