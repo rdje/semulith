@@ -20,6 +20,8 @@
 (registry (unit "sifive-uart-lab-v0") (path "crates/semulith-board/src/uart/checks.rs"))
 (registry (unit "lan9118-lab-v0") (path "crates/semulith-board/src/lan9118/checks.rs"))
 
+(open (axis B-PROCESSOR) (owner "P4-SYSTEM.26")
+  (statement "The board pins version 3 of its processor, which has its evidence and waits for its release decision."))
 (open (axis B-RELEASE) (owner "P4-SYSTEM.26")
   (statement "The board was accepted on 2026-12-24 with version 2 of its processor (P5-BOARD.18). Version 3 needs a decision of its own, and then so does the board."))
 

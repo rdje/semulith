@@ -7,7 +7,8 @@ of QEMU's RISC-V `virt` machine, from which that target is described.
 
 > **Claim scope.** EXPERIMENTAL. The board is defined, judged against the processor's contract, and runs programs from Rust
 > (`crates/semulith-board/src/virtboard.rs`). `semulith board run` runs a file on it. It is not QEMU's machine: it has
-> none of that machine's other devices, and where the two differ the table below says so.
+> none of that machine's other devices, and where the two differ the table below says so. No decision releases it: `make generated` writes the gate's report,
+> `generated/profiles/virtboard-lab-v0/BOARD-REPORT.md`, from [`board-gate.sexp`](board-gate.sexp) and the board's records, and three of its five questions are open.
 
 ## The canonical definition
 

@@ -11,8 +11,9 @@
 
 ## Not yet there
 
-- **A gate report.** The first board has one, `BOARD-REPORT.md`, with five questions. This board has the answers to three of them (its composition
-  holds, its probes pass, its devices' checks run), but no report puts them together and no release decision accepts the board.
+- **A release decision.** The gate's report, `generated/profiles/virtboard-lab-v0/BOARD-REPORT.md`, asks five questions. Two are answered: the composition
+  holds, and the probes pass. Three are open: the processor's version 3 waits for its decision, two of the serial port's 46 rules are kept in part
+  (`P5-BOARD.21`), and nobody has decided to release the board.
 - **An independent review.** Two reviewers read the first board against its manuals and found faults. Nobody has done so here.
 - **A trace or a snapshot of a run.** The runner has both for the processor alone.
 - **archogen's own program.** The board was made for its first machine. Its test program has not run here yet: it does not set the serial port's

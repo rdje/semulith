@@ -44,7 +44,7 @@ ROOT = HERE.parent
 UNITS = ROOT / "materials" / "units.sexp"
 # The gate reports, in the order they are written: BREADTH reads profiles/rv64i-lab-v0/GC-REPORT.md, so it comes last.
 REPORTS = (("rv64i-lab-v0", "G0"), ("rv64i-lab-v0", "G1"), ("rv64i-lab-v0", "GC"), ("rv64gc-lab-v0", "GS"),
-           ("netboard-lab-v0", "BOARD"), (None, "BREADTH"))
+           ("netboard-lab-v0", "BOARD"), ("virtboard-lab-v0", "BOARD"), (None, "BREADTH"))
 MAP_GENERATOR = "knowledge-map/scripts/gen_knowledge_map.sh"
 COPIES = "scripts/fixtures/"  # the key of step 5, which writes the generated step's fixture copies
 

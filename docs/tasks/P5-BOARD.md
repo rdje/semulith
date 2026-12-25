@@ -655,11 +655,21 @@ incompatible CPU/environment assumption remains**.
   which no run could repeat; and a device that switches the board off, which this board does not have (`P5-BOARD.15` brings one).
 
 - ID: `P5-BOARD.20` — **the second board's gate report and release decision**
-  Status: `proposed` (opened `2026-12-24` by `.15` slice j)
+  Status: `active` (opened `2026-12-24` by `.15` slice j; slice a done the same day)
   Goal: `virtboard-lab-v0` answers the five questions of the gate `BOARD` as the first board does: an accepted processor, a composition that holds, probes that pass,
   the devices' declared checks linked to tests, and a release decision. Two reviewers who did not write the board read it against its sources before the decision, as in `.19`.
   Needs first: the decision on version 3 of the processor, which the board pins. `scripts/board_gate.py` takes a board from its `board-gate.sexp`, so the manifest is the first step.
   Acceptance: `generated/profiles/virtboard-lab-v0/BOARD-REPORT.md` reads each question from the tree, and refuses a board that calls itself accepted while one is open.
+  Slice a (`2026-12-24`, `SEMULITH-P5-0052`; evidence target/p5-board-20/a): the manifest, `profiles/virtboard-lab-v0/board-gate.sexp`, and with it the report. It reads `incomplete`:
+  `B-COMPOSITION` and `B-FIRMWARE` are green, 154 of 154 declared checks of the three devices are realized, and `B-PROCESSOR` (`P4-SYSTEM.26`), `B-DEVICES` (`.21`) and `B-RELEASE` are open.
+  Found by its first run: two records of the serial port are `partial`. The first board's report said `unowned` for its processor since version 3 opened; its manifest names the owner now.
+  Next: b, the two reviewers' reading, which can begin before the processor's decision; c, the decision.
+
+- ID: `P5-BOARD.21` — **the serial port's whole character and its own rate**
+  Status: `pending` (opened `2026-12-24` by `.20` slice a)
+  Goal: `REQ-D-16550-LCR-FORMAT` and `REQ-D-16550-DIVISOR` at `implemented`. The part sends and receives a character as the bits on the line, with the parity and the stop bits that LCR asks for,
+  and checks parity and the first stop bit itself; its baud generator counts the input clock, and a load of either latch loads the counter.
+  Acceptance: the four checks of the two rules examine the line's bits and the counter; a sender with another format gives the errors that Table 7-7 and §7.7.6 say; the five probes pass.
 
 - ID: `P5-BOARD.15` — **a board for archogen's first machine**
   Status: `active` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; slices a to j done `2026-12-24`)
@@ -745,7 +755,8 @@ incompatible CPU/environment assumption remains**.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `P5-BOARD.15` | `active` | archogen's machine: archogen's spike on the second board, once it sets the serial format |
-| 2 | `P5-BOARD.20` | `proposed` | the second board's gate report, once the processor's version 3 is decided |
+| 2 | `P5-BOARD.21` | `pending` | the serial port's two rules kept in part: the bits of a character, and its own rate |
+| 3 | `P5-BOARD.20` | `active` | slice b: two reviewers read the second board against its sources |
 
 ## Decisions
 
@@ -1054,6 +1065,14 @@ incompatible CPU/environment assumption remains**.
 - [x] **NO REGRESSION** — `cargo test -p semulith-board`: `test result: ok. 97 passed; 0 failed`, the four probes and the laboratory's programs among them. The board-verdict fixture's pins followed the two statements of the serial port's dossier, which `board_verdict.py` does not read.
 - [x] **LOCKSTEP** — both dossiers, the composition verdict, both device books, the board's book, the P5 chapter and live documents.
 
+`P5-BOARD.20` slice a (`2026-12-24`, `SEMULITH-P5-0052`):
+
+- [x] **ROOT CAUSE (the issue)** — `ls profiles/virtboard-lab-v0 | grep -c board-gate` printed 0, so no report read the second board, and its open points were told in prose.
+- [x] **FIX** — `profiles/virtboard-lab-v0/board-gate.sexp`; an owner for `B-PROCESSOR` in `profiles/netboard-lab-v0/board-gate.sexp`.
+- [x] **ADDRESSED (verified)** — `GATE-REPORT: ok (7 generated report(s) in sync with their inputs)`; `check_sexp_schema: ok` on both manifests.
+- [x] **NO REGRESSION** — `BOARD-VERDICT: ok` and `BOARD-GEN: ok`; no file of `crates` changes in this slice.
+- [x] **LOCKSTEP** — the board's dossier and book, the P5 chapter, live documents.
+
 `P5-BOARD.19` slice a (`2026-12-24`, `SEMULITH-P5-0040`):
 
 - [x] **ROOT CAUSE (the issue)** — the reviewer printed each value from the old model: `FLOW`=6 delivered a PAUSE frame that `FLOW`=2 did not; register 0 := 0000h left register 31 at 1058h; a Magic Packet for another station woke the chip under `PRMS`. The new tests on the old model: `grep -c panicked target/p5-board-19/a/red.log` = 13.
@@ -1160,6 +1179,7 @@ Closed rows: [retained verbatim](archive/P5-BOARD-2.md#commit-log).
 
 ## Changelog
 
+- `2026-12-24`: `.20` slice a done (`SEMULITH-P5-0052`) — the gate's report reads the second board: `incomplete`, three of five questions open, each with an owner; `.21` opened.
 - `2026-12-24`: `.15` slice j done (`SEMULITH-P5-0051`) — the second board and its three devices are registered units, each with a book; `.20` opened for its gate report.
 - `2026-12-24`: `.15` slice i done (`SEMULITH-P5-0050`) — the second board's five firmware probes; a judge for any board; one fault found in the board and repaired.
 - `2026-12-24`: `.15` slice h done (`SEMULITH-P5-0049`) — `semulith board run` shows the console as it comes; the probes become slice i, the book slice j.
