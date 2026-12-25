@@ -87,9 +87,20 @@ preserves the relevant CPU, device and event state.
   Rejected: the whole distribution in memory with the disk mounted beside it, as the first trial had it. The largest driver, `ext4`, then found no room in 128 MiB; and it would not have been the root.
 
 - ID: `P7-COMPUTER.3` — **file workloads**
-  Status: `pending`
+  Status: `active` (`2026-12-25`)
   Goal: guest file workloads with reproducible expected results.
   Acceptance: results are independently derived, not read back from the model.
+  Slices: a the work on files, and the compiler; b the database, and the power that fails in the middle of its work.
+  Slice a (`2026-12-25`, `SEMULITH-P7-0009`; evidence target/p7/i): **Linux works on 1,020 files and compiles a C program** (`W-FILES`, `W-PROGRAM`), in `systems/alpine-work-on-computer/`. The kernel, the firmware and
+  the first stage are byte for byte those of `alpine-on-computer`; the disk also holds three packages of the distribution, as their publisher serves them: `tcc`, its library, and the C library's headers.
+  **The same work is done twice.** `files` is one POSIX script. The machine runs it with the distribution's tools, this host with its own, which other people wrote. `program.c` is built there by `tcc` and here
+  by the host's compiler. `scripts/linux_work.py` prints what this host finds, the document pins the hash of that text, and the console must hold the same lines, to the last one. So the expected
+  result was fixed before the first run. The archive that the machine packs is read from its disk by this host, and each file in it is held to the rule that made the tree.
+  The run took 14,037,935,134 steps.
+  Choices worth naming: the text of the 1,020 files follows a rule, so no archive is kept in the repository. The program ends with status 7, so that a compiler whose program never ran cannot pass.
+  Its first version wrote past the end of an array; the host's sanitizer said so before any run on the machine.
+  The first archive had 3,000 longer files, and the run would have taken most of a day. The suite asks for some thousand files, and 1,020 short ones keep that; nothing that is done with them was left out.
+  Rejected: comparing the packed archives themselves. Two good implementations of `tar` write other bytes for the same files.
 
 - ID: `P7-COMPUTER.4` — **networking**
   Status: `pending`
@@ -115,7 +126,7 @@ preserves the relevant CPU, device and event state.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P7-COMPUTER.3` | `pending` | file workloads and a compiler, on the disk that Linux now starts from |
+| 1 | `P7-COMPUTER.3` | `active` | slice b: the database, and a power failure in the middle of its work; the files and the compiler are done |
 
 ## Decisions
 
@@ -138,6 +149,14 @@ preserves the relevant CPU, device and event state.
 - `P6-LINUX` gate `LINUX`: it blocks the claim, not the work.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P7-COMPUTER.3` slice a (`2026-12-25`, `SEMULITH-P7-0009`):
+
+- [x] **ROOT CAUSE (the issue)** — `git grep -c 'W-FILES' -- systems/alpine-on-computer` found no line: that system reads its own files and does no work on them.
+- [x] **FIX** — `scripts/linux_work.py`, `systems/alpine-work-on-computer/`, packages on the disk in `scripts/linux_disk.py`, and `work` in `schema/system.sexp`.
+- [x] **ADDRESSED (verified)** — `python3 scripts/linux_system.py --run alpine-work-on-computer` → `LINUX-SYSTEM: alpine-work-on-computer: ok`, `rc=0` (`target/p7/i/ran/run.log`); `python3 scripts/linux_work.py --expect systems/alpine-work-on-computer/files` prints the same 21 lines on this host.
+- [x] **NO REGRESSION** — the self-tests of the three scripts: `17 pass / 0 fail`, `20 pass / 0 fail`, `82 pass / 0 fail`; the image and the disk of `alpine-on-computer` have the digests that they had; the quick checks: `rc=0` for each (`target/p7/i/pre.log`).
+- [x] **LOCKSTEP** — the toolbox, the P7 chapter, live documents.
 
 `P7-COMPUTER.2` slice g (`2026-12-25`, `SEMULITH-P7-0008`), and the leaf:
 
@@ -225,6 +244,7 @@ preserves the relevant CPU, device and event state.
 | `2026-12-25` | `P7-COMPUTER.2` e | the judge's tests and planted faults | 13 tests pass; 33 of 33 faults caught |
 | `2026-12-25` | `P7-COMPUTER.2` f | the checks of books, materials and scope | 13 units judged, `rc=0` |
 | `2026-12-25` | `P7-COMPUTER.2` g | `linux_system.py --run alpine-on-computer` | three runs in a row pass, 17,670,520,714 steps |
+| `2026-12-25` | `P7-COMPUTER.3` a | `linux_system.py --run alpine-work-on-computer` | passes, 14,037,935,134 steps |
 
 ## Commit Log
 
@@ -238,6 +258,7 @@ preserves the relevant CPU, device and event state.
 | `P7-COMPUTER.2` e | `SEMULITH-P7-0006` | the firmware probes |
 | `P7-COMPUTER.2` f | `SEMULITH-P7-0007` | the book |
 | `P7-COMPUTER.2` g | `SEMULITH-P7-0008` | Linux from the disk |
+| `P7-COMPUTER.3` a | `SEMULITH-P7-0009` | the files and the compiler |
 
 ## Changelog
 
@@ -250,3 +271,4 @@ preserves the relevant CPU, device and event state.
 - `2026-12-25`: `.2` slice e done (`SEMULITH-P7-0006`): the third board's firmware probes pass; slice f, its book, is next.
 - `2026-12-25`: `.2` slice f done (`SEMULITH-P7-0007`): the third board has its book; slice g, the three workloads on the disk, is next.
 - `2026-12-25`: `.2` done with slice g (`SEMULITH-P7-0008`): Linux starts from the disk, and what it writes is there after the power was off; `.3`, the file workloads, is next.
+- `2026-12-25`: `.3` slice a done (`SEMULITH-P7-0009`): Linux works on 1,020 files and compiles a program, with the host's own results; slice b, the database, is next.

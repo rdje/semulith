@@ -1,0 +1,46 @@
+#!/bin/sh
+# W-FILES. It runs twice: on the modelled machine, and on the host with the host's own tools. Every line it prints is fixed by POSIX, whoever wrote the tools.
+# Usage: work <archive> <empty folder>
+export LC_ALL=C
+set -eu
+archive=$1; cd "$2"
+count() { echo $(($(wc -l))); }
+sum() { cksum | cut -d ' ' -f 1,2; }
+
+tar xf "$archive"
+echo "files: $(find tree -type f | count), folders: $(find tree -type d | count)"
+find tree -type f | sort > names
+echo "all their bytes: $(xargs cat < names | sum)"
+echo "each file on its own: $(xargs cksum < names | sum)"
+
+echo "files with a heron: $(xargs grep -l heron < names | sum)"
+echo "lines with a heron and no marsh: $(xargs cat < names | grep heron | grep -vc marsh)"
+echo "lines that begin with 7 and end with quartz: $(xargs cat < names | grep -c '^7.* quartz$')"
+
+xargs cat < names > lines
+echo "sorted as text: $(sort lines | sum)"
+echo "sorted by number: $(sort -k 1,1n lines | sum)"
+echo "different numbers: $(cut -d ' ' -f 1 lines | sort -u | count)"
+echo "the words, and how often:"
+cut -d ' ' -f 2- lines | tr ' ' '\n' | sort | uniq -c | sort -k 1,1nr -k 2 | awk 'NR <= 5 { print "  " $2, $1 }'
+echo "the sum of all numbers: $(awk '{ s += $1 } END { printf "%d\n", s }' lines)"
+
+gzip -c lines > lines.gz
+[ "$(wc -c < lines.gz)" -lt "$(wc -c < lines)" ] && echo "compressed, it is smaller"
+gzip -dc lines.gz | cmp - lines && echo "and comes back whole"
+
+mkdir made
+for folder in tree/part0*; do
+	name=${folder#tree/}
+	mkdir "made/$name"
+	for file in "$folder"/*; do sed 's/heron/HERON/g' "$file" > "made/$name/${file##*/}"; done
+done
+rm -r tree/part5*
+mv tree/part10 made/ten
+tar cf made.tar made
+echo "packed again: $(tar tf made.tar | sed 's,/$,,' | sort | sum)"
+mkdir again && (cd again && tar xf ../made.tar)
+diff -r made again/made && echo "unpacked again, it is the same"
+echo "what is left: $(find made tree -type f | sort | xargs cat | sum)"
+gzip made.tar
+rm -r again lines lines.gz names

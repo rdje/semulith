@@ -21,6 +21,8 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
+import zlib
 
 CONFIGURE = ("--disable-nls", "--disable-uuidd", "--disable-fuse2fs", "--disable-elf-shlibs", "--without-libarchive")
 PROGRAMS = {"mke2fs": "misc/mke2fs", "debugfs": "debugfs/debugfs", "e2fsck": "e2fsck/e2fsck"}
@@ -90,8 +92,23 @@ def tools(source: bytes, store: Path) -> dict[str, Path]:
 
 
 # --- the disk ---------------------------------------------------------------------------------------------------------------------------------------
-def image(disk: dict, archive: bytes, authored: dict[str, tuple[int, bytes]], with_tools: dict[str, Path], out: Path) -> int:
-    """Write the disk to `out` and return how many files /sums lists. `authored` gives path -> (mode, bytes) and stands above the archive's file of the same path."""
+def files_of(package: bytes) -> bytes:
+    """The tar archive with a package's files: an .apk is a signature, a description and the files, each compressed on its own."""
+    parts = []
+    while package:
+        one = zlib.decompressobj(31)
+        try:
+            parts.append(one.decompress(package) + one.flush())
+        except zlib.error as error:
+            raise Refused(f"a package is not made of compressed parts: {error}") from error
+        require(one.eof, "a package is cut off")
+        package = one.unused_data
+    require(len(parts) == 3, f"a package has {len(parts)} parts, not a signature, a description and its files")
+    return parts[2]
+
+
+def image(disk: dict, archive: bytes, authored: dict[str, tuple[int, bytes]], with_tools: dict[str, Path], out: Path, packages: tuple[bytes, ...] = ()) -> int:
+    """Write the disk to `out` and return how many files /sums lists. `authored` gives path -> (mode, bytes) and stands above the archive's file of the same path. No package may bring a file that is there."""
     tree = out.with_suffix(".tree")
     shutil.rmtree(tree, ignore_errors=True)
     tree.mkdir(parents=True)
@@ -104,22 +121,27 @@ def image(disk: dict, archive: bytes, authored: dict[str, tuple[int, bytes]], wi
         path.write_bytes(data)
         path.chmod(mode)
         sums["/" + name] = sha(data)
-    with tarfile.open(fileobj=io.BytesIO(archive)) as held:
-        for m in held:
-            name = m.name.removeprefix("./").strip("/")
-            if not name or name == ".":
-                continue
-            require(".." not in name.split("/"), f"the root archive names {name}")
-            owners["/" + name] = (m.uid, m.gid)
-            if m.isdir():
-                (tree / name).mkdir(exist_ok=True)
-                (tree / name).chmod(m.mode | 0o700)
-            elif m.issym():
-                (tree / name).symlink_to(m.linkname)
-            else:
-                require(m.isfile() or m.islnk(), f"the root archive's {name} is neither a file, a folder nor a link")
-                place(name, m.mode, held.extractfile(m).read())
+    for whose, bytes_held in (("the root archive", archive), *(("a package", files_of(package)) for package in packages)):
+        with tarfile.open(fileobj=io.BytesIO(bytes_held)) as held:
+            for m in held:
+                name = m.name.removeprefix("./").strip("/")
+                if not name or name == ".":
+                    continue
+                require(".." not in name.split("/"), f"{whose} names {name}")
+                require(m.isdir() or not os.path.lexists(tree / name), f"{whose} brings {name}, which is there already")
+                owners["/" + name] = (m.uid, m.gid)
+                if m.isdir():
+                    (tree / name).mkdir(exist_ok=True)
+                    (tree / name).chmod(m.mode | 0o700)
+                elif m.issym():
+                    (tree / name).symlink_to(m.linkname)
+                else:
+                    require(m.isfile() or m.islnk(), f"{whose}'s {name} is neither a file, a folder nor a link")
+                    place(name, m.mode, held.extractfile(m).read())
     for path, (mode, data) in authored.items():
+        for folder in reversed([str(p) for p in Path(path).parents if not (tree / str(p).strip("/")).exists()]):
+            (tree / folder.strip("/")).mkdir()
+            owners[folder] = (0, 0)
         place(path.strip("/"), mode, data)
         owners[path] = (0, 0)
     listed = [f"{value}  {name}\n" for name, value in sums.items()]
@@ -157,6 +179,11 @@ def left_sum(disk: dict, after: int | None = None) -> str:
     return sha("".join(f"{sha(data)}  {path}\n" for path, data in sorted(left(disk, after).items(), key=lambda f: f[0].encode())).encode())
 
 
+def there(path: str, at: Path, with_tools: dict[str, Path], call=called) -> bytes:
+    """A file's bytes, read from the disk by e2fsprogs."""
+    return call([with_tools["debugfs"], "-R", f"cat {path}", at])
+
+
 def inspect(disk: dict, at: Path, with_tools: dict[str, Path], call=called) -> list[str]:
     """What is wrong with the disk that the last run left, found by programs that are not part of the machine."""
     faults = []
@@ -165,7 +192,7 @@ def inspect(disk: dict, at: Path, with_tools: dict[str, Path], call=called) -> l
     except Refused as refused:
         faults.append(f"the file system on the disk is not whole: {refused}")
     for path, must in left(disk).items():
-        found = call([with_tools["debugfs"], "-R", f"cat {path}", at])
+        found = there(path, at, with_tools, call)
         if found != must:
             faults.append(f"{path} on the disk has {len(found)} bytes, SHA-256 {sha(found)}, and the document's rule gives {len(must)}, {sha(must)}")
     for path in disk["gone"]:
@@ -208,6 +235,26 @@ def self_test() -> int:
     arm("RED a driver that the package lacks", "no driver kernel/net.ko.gz", lambda: ordered(wanted=("net",)))
     arm("RED a needed driver that the package lacks", "no driver kernel/ring.ko.gz", lambda: ordered(names=("bus", "disk", "fs")))
     arm("RED two drivers that need each other", "needs itself", lambda: ordered(line("ring", "bus") + line("bus", "ring") + line("disk", "bus") + line("fs")))
+
+    def packaged(names: dict[str, bytes], parts: int = 3) -> bytes:
+        out = io.BytesIO()
+        with tarfile.open(fileobj=out, mode="w") as archive:
+            for name, data in names.items():
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                archive.addfile(info, io.BytesIO(data))
+        return b"".join(gzip.compress(part, mtime=0) for part in [b"signature", b"description", out.getvalue()][3 - parts:])
+    program = {"usr": b"a program"}
+    with tarfile.open(fileobj=io.BytesIO(files_of(packaged(program)))) as archive:
+        arm("GREEN a package's files are its third part", None, lambda: [] if archive.extractfile("usr").read() == b"a program" else ["other bytes"])
+    arm("RED a package that is cut off", "a package is cut off", lambda: files_of(packaged(program)[:-9]) and [])
+    arm("RED a package without its signature", "a package has 2 parts", lambda: files_of(packaged(program, 2)) and [])
+    arm("RED a package that is something else", "not made of compressed parts", lambda: files_of(b"no package") and [])
+    scratch = Path(__file__).resolve().parent.parent / "target" / "tmp"
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="linux-disk-", dir=scratch) as name:
+        root = io.BytesIO(files_of(packaged(program))).getvalue()
+        arm("RED a package that brings a file which is there", "a package brings usr, which is there already", lambda: [str(image({}, root, {}, {}, Path(name) / "d.img", (packaged(program),)))])
 
     disk = dict(left=[dict(path="/b", line="two", times=2, run=1), dict(path="/a", line="one", times=1, run=2)], gone=["/c"])
     known = {"cat /a": b"one\n", "cat /b": b"two\ntwo\n", "stat /c": b"/c: File not found by ext2_lookup\n"}

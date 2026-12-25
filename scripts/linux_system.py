@@ -30,6 +30,7 @@ import urllib.request
 
 import check_sexp_schema as Schema
 import linux_disk as D
+import linux_work as W
 import sexp as S
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -61,17 +62,20 @@ def read(system: str, root: Path = ROOT) -> dict:
     downloads = {}
     for d in forms(tree, "download"):
         role = str(one(d, "role"))
+        role = f"package {1 + sum(known.startswith('package') for known in downloads)}" if role == "package" else role
         require(role not in downloads, f"two downloads for {role}")
         downloads[role] = dict(url=str(one(d, "url")), size=int(one(d, "byte_size")), sha256=str(one(d, "sha256")), member=str(one(d, "member", "")),
                                packing=str(one(d, "packing", "")), content=str(one(d, "content_sha256", "")))
     disk = disk_of(tree, folder)
-    require(set(downloads) == {"firmware", "kernel", "root"} | ({"disk-tools"} if disk else set()),
+    require({role for role in downloads if not role.startswith("package")} == {"firmware", "kernel", "root"} | ({"disk-tools"} if disk else set()),
             f"a system needs a firmware, a kernel and a root, and with a disk its tools, not {sorted(downloads)}")
     place, runs = forms(tree, "place")[0], [expected(form) for form in forms(tree, "expect")]
     require(len(runs) == 1 or disk is not None, "a system without a disk has nothing that a second run could find")
+    work = [dict(id=str(one(f, "id")), kind=str(one(f, "kind")), file=folder / str(one(f, "file")), run=int(one(f, "run")), leaves=str(one(f, "leaves", "")), output=str(one(f, "output_sha256"))) for f in forms(tree, "work")]
+    require(disk is not None or not (work or "package 1" in downloads), "a system without a disk has no place for a package or for work")
     known = dict(id=system, folder=folder, board=str(one(tree, "board")), downloads=downloads, device_tree=folder / str(one(tree, "device_tree")),
                 first=folder / str(one(tree, "first_program")), session=folder / said if (said := str(one(tree, "session", ""))) else None, arguments=str(one(tree, "boot_arguments")), image=str(one(tree, "image_sha256")),
-                place={k: int(str(one(place, k)), 16) for k in ("kernel", "root", "start", "device_tree")}, runs=runs, disk=disk,
+                place={k: int(str(one(place, k)), 16) for k in ("kernel", "root", "start", "device_tree")}, runs=runs, disk=disk, work=work,
                 early={kind: [str(f[1]) for form in forms(tree, "first_stage") for f in forms(form, kind)] for kind in ("file", "driver")})
     require(bool(known["early"]["driver"]) == bool(disk), "a disk needs a first stage with its drivers, and nothing else needs one")
     return known | runs[0] | {"findings": findings(known)}
@@ -89,6 +93,7 @@ def disk_of(tree, folder: Path) -> dict | None:
     if not found:
         return None
     return dict(mebibytes=int(one(found[0], "mebibytes")), uuid=str(one(found[0], "uuid")), time=int(one(found[0], "time")), image=str(one(found[0], "image_sha256")),
+                archive=str(one(found[0], "archive", "")),
                 add={str(one(f, "path")): (0o755 if str(one(f, "mode")) == "program" else 0o644, folder / str(one(f, "file"))) for f in forms(found[0], "add")},
                 left=[dict(path=str(one(f, "path")), line=str(one(f, "line")), times=int(one(f, "times")), run=int(one(f, "run"))) for f in forms(found[0], "left")], gone=[str(f[1]) for f in forms(found[0], "gone")])
 
@@ -176,7 +181,7 @@ def check(root: Path = ROOT) -> list[str]:
         else:
             faults.append(f"{folder.name}: its board {system['board']} is not one of profiles/")
         disk = system["disk"]
-        for path in (system["device_tree"], system["first"], system["session"], *(path for _, path in (disk["add"].values() if disk else ()))):
+        for path in (system["device_tree"], system["first"], system["session"], *(path for _, path in (disk["add"].values() if disk else ())), *(w["file"] for w in system["work"])):
             if path and not path.is_file():
                 faults.append(f"{folder.name}: {path.name} is missing")
         if system["device_tree"].is_file():
@@ -196,11 +201,20 @@ def check(root: Path = ROOT) -> list[str]:
         if disk:
             if of and not of["disk"]:
                 faults.append(f"{folder.name}: it has a disk, and its board {system['board']} has none")
-            if len(system["runs"]) < 2:
+            if len(system["runs"]) < 2 and not system["work"]:
                 faults.append(f"{folder.name}: it is switched on once, so nothing shows that its disk keeps a file")
-            for number, run in enumerate(system["runs"][1:], 2):
+            for number, run in enumerate(system["runs"][1:] if disk["left"] else [], 2):
                 if not any(D.left_sum(disk, number - 1) in line for line in run["lines"]):
                     faults.append(f"{folder.name}: run {number} does not have to find the files left before it; the document's rule gives them the sum {D.left_sum(disk, number - 1)}")
+        for w in system["work"]:
+            if not 1 <= w["run"] <= len(system["runs"]):
+                faults.append(f"{folder.name}: {w['id']} is the work of run {w['run']}, and the machine is switched on {len(system['runs'])} times")
+            if w["file"] not in [path for _, path in disk["add"].values()]:
+                faults.append(f"{folder.name}: {w['id']}: {w['file'].name} is not on the disk, so the machine and the host would not do the same work")
+            if f"=== {w['id']} ===" not in said:
+                faults.append(f"{folder.name}: {w['id']}: no program on the disk names it on the console")
+            if w["kind"] == "script" and not disk["archive"]:
+                faults.append(f"{folder.name}: {w['id']} needs the archive, and the disk has none")
     return faults
 
 
@@ -374,13 +388,23 @@ def build(system: dict, root: Path = ROOT) -> str:
     said = f"{(folder / 'system.elf').relative_to(root)}: {len(image)} bytes in {len(parts)} parts, the bytes the document names"
     if system["disk"]:
         made = folder / "disk.img"
-        files = D.image(system["disk"], archive, {path: (mode, file.read_bytes()) for path, (mode, file) in system["disk"]["add"].items()}, disk_tools(system, root), made)
-        for number, part in enumerate(system["runs"], 1):
+        authored = {path: (mode, file.read_bytes()) for path, (mode, file) in system["disk"]["add"].items()} | ({system["disk"]["archive"]: (0o644, W.made())} if system["disk"]["archive"] else {})
+        files = D.image(system["disk"], archive, authored, disk_tools(system, root), made, tuple(whole(system, role, root) for role in system["downloads"] if role.startswith("package")))
+        for w in system["work"]:
+            by_host(w)
+        for number, part in enumerate(system["runs"] if system["disk"]["left"] else [], 1):
             require(any(f"{files} of {files}" in line for line in part["lines"]), f"the disk holds {files} files, and run {number} does not have to find each with its bytes")
         found = sha(made.read_bytes())
         require(found == system["disk"]["image"], f"the disk built here has SHA-256 {found}; the document names {system['disk']['image']}")
         said += f"\n{made.relative_to(root)}: {system['disk']['mebibytes']} MiB, the bytes the document names"
     return said
+
+
+def by_host(work: dict) -> tuple[bytes, int]:
+    """What this host works out, which is what the document's author had written down before any run."""
+    printed, status = W.host(work["kind"], work["file"])
+    require(sha(printed) == work["output"], f"{work['id']}: this host prints other lines (SHA-256 {sha(printed)}) than the document names ({work['output']})")
+    return printed, status
 
 
 def disk_tools(system: dict, root: Path = ROOT) -> dict[str, Path]:
@@ -439,9 +463,13 @@ def run(system: dict, tool: Path, root: Path = ROOT, name: str = "") -> tuple[li
         report = report_at.read_text(errors="replace").strip()
         time = f"time {number}: " if len(system["runs"]) > 1 else ""
         faults += [time + fault for fault in judge(system | part, said.decode(errors="replace"), done.returncode, report)]
+        for w in system["work"]:
+            if w["run"] == number:
+                faults += [time + fault for fault in W.judge(said.decode(errors="replace"), w, *by_host(w))]
         words.append(f"{time}console {len(said)} bytes, SHA-256 {sha(said)}; {'; '.join(report.splitlines()) or 'no last word'}")
     if disk:
         faults += D.inspect(disk, used, disk_tools(system, root))
+        faults += [f"{w['id']}: {fault}" for w in system["work"] if w["leaves"] for fault in W.packed(D.there(w["leaves"], used, disk_tools(system, root)))]
         words.append(f"the disk that it left: SHA-256 {sha(used.read_bytes())}")
     return faults, "\n  ".join(words)
 
@@ -468,7 +496,8 @@ def inputs(system: dict, root: Path = ROOT) -> dict[str, str]:
     """What a run depends on, by SHA-256. The image holds the downloads and the device tree's binary; the document names them."""
     files = {"document": system["folder"] / "system.sexp", "first-program": system["first"], "device-tree": system["device_tree"], "session": system["session"],
              "board": root / "profiles" / system["board"] / "board.sexp"}
-    return {name: sha(path.read_bytes()) for name, path in files.items() if path} | {"image": system["image"]} | ({"disk": system["disk"]["image"]} if system["disk"] else {})
+    return ({name: sha(path.read_bytes()) for name, path in files.items() if path} | {"image": system["image"]} | ({"disk": system["disk"]["image"]} if system["disk"] else {})
+            | ({"work": sha("\n".join(w["output"] for w in system["work"]).encode())} if system["work"] else {}))
 
 
 def machine(root: Path = ROOT) -> str:
@@ -594,7 +623,7 @@ CONTROL = {
     + f' (image_sha256 "{"2" * 64}") (expect (line "banner") (line "hello") (never "panic") (exit_status 0) (step_bound 9)))\n',
     "systems/s0/board.dts": '/ { model = "b0"; chosen { a = "@BOOT_ARGUMENTS@"; b = <@ROOT_START@>; c = <@ROOT_END@>; }; memory@1000 { reg = <0x0 0x1000 0x0 0x100>; };\n'
     "cpus { timebase-frequency = <50>; cpu@0 { reg = <0>; }; }; uart@10 { reg = <0x0 0x10 0x0 0x8>; }; };\n",
-    "systems/s0/init": "echo hello\n",
+    "systems/s0/init": "echo hello; echo '=== W-A ==='\n",
     "systems/s0/findings.sexp": '(findings (system "s0") (finding (id "BF-A") (owner device) (seen "s") (cause "c") (line "no clock") (guard (file "profiles/b0/board.sexp") (text "frequency-hz 50"))'
     ' (right "r")) (finding (id "BF-B") (owner cpu) (seen "s") (cause "c") (guard (file "profiles/b0/board.sexp") (text "ram")) (amended (file "profiles/b0/board.sexp") (unit "SEMULITH-X-0001") (evidence "e"))))\n',
     "profiles/b0/board.sexp": '(board (memory-map (region (name "ram") (base "0x1000") (size "0x100") (kind ram)) (region (name "uart") (base "0x10") (size "0x8") (kind mmio)))'
@@ -724,6 +753,22 @@ def self_test() -> int:
         arm("RED a disk with no tools to make it", "with a disk its tools", lambda: with_disk(_download("disk-tools"), ""))
         arm("RED a disk with no drivers", "a disk needs a first stage", lambda: with_disk('(first_stage (file "bin/sh") (driver "fs/a/a"))', ""))
         arm("RED an authored file that is not there", "gone is missing", lambda: with_disk('(add (file "init")', '(add (file "gone")'))
+        def with_work(old: str = "", new: str = "", twice: bool = True) -> None:
+            stated = f'(work (id "W-A") (kind program) (file "init") (run 1) (output_sha256 "{"4" * 64}")) (place (kernel '
+            require(old in stated, f"the control's work has no {old!r}")
+            with_disk("(place (kernel ", stated.replace(old, new, 1) if old else stated, twice=twice)
+        arm("GREEN work that the host does too", None, with_work)
+        arm("GREEN one run is enough for work", None, lambda: with_work(twice=False))
+        arm("RED work of a run that there is not", "W-A is the work of run 3, and the machine is switched on 2 times", lambda: with_work("(run 1)", "(run 3)"))
+        arm("RED work that is not on the disk", "board.dts is not on the disk", lambda: with_work('(file "init")', '(file "board.dts")'))
+        arm("RED work whose file is missing", "gone is missing", lambda: with_work('(file "init")', '(file "gone")'))
+        arm("RED work that the console does not name", "no program on the disk names it", lambda: with_work('"W-A"', '"W-B"'))
+        arm("RED a script without its archive", "W-A needs the archive", lambda: with_work("(kind program)", "(kind script)"))
+        arm("RED a package without a disk", "no place for a package", lambda: documents(system_sexp=("(device_tree ", _download("package") + " (device_tree ")))
+        program = base / "a.c"
+        program.write_text('#include <stdio.h>\nint main(void) { puts("one"); return 7; }\n')
+        arm("GREEN the host prints what the document names", None, lambda: require(by_host(dict(id="W-A", kind="program", file=program, output=sha(b"one\n"))) == (b"one\n", 7), "misread"))
+        arm("RED the host prints something else", "W-A: this host prints other lines", lambda: by_host(dict(id="W-A", kind="program", file=program, output="0" * 64)))
         arm("RED a system without a disk that is switched on twice", "nothing that a second run could find",
             lambda: documents(system_sexp=("(expect ", '(expect (line "hello") (never "panic") (exit_status 0) (step_bound 9)) (expect ')))
 

@@ -17,7 +17,7 @@
   (field (name judged) (type form) (head judged) (repeat yes)))
 
 (construct (name input)
-  (field (name name) (type symbol) (values document) (values first-program) (values device-tree) (values session) (values board) (values image) (values disk) (values machine))
+  (field (name name) (type symbol) (values document) (values first-program) (values device-tree) (values session) (values board) (values image) (values disk) (values work) (values machine))
   (field (name sha256) (type string) (pattern "^[0-9a-f]{64}\\Z")))
 
 ;; A contract of systems/ that another script judges on this system, with the same command: how many statements it has, and how many hold.

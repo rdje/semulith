@@ -19,12 +19,13 @@
   (field (name place) (type form) (head place))
   (field (name first_stage) (type form) (head first_stage) (optional yes))
   (field (name disk) (type form) (head disk) (optional yes))
+  (field (name work) (type form) (head work) (repeat yes) (optional yes))
   (field (name image_sha256) (type string) (pattern "^[0-9a-f]{64}\\Z"))
   (field (name expect) (type form) (head expect) (repeat yes)))
 
-;; `member`: the file taken out of the archive; `packing gzip`: that file is itself compressed. A download that is used whole names no member.
+;; `role package`: a package of the distribution, put on the disk whole; a system has as many as it needs. `member`: the file taken out of the archive; `packing gzip`: that file is itself compressed. A download that is used whole names no member.
 (construct (name download)
-  (field (name role) (type symbol) (values firmware) (values kernel) (values root) (values disk-tools))
+  (field (name role) (type symbol) (values firmware) (values kernel) (values root) (values disk-tools) (values package))
   (field (name title) (type string) (min-length 1))
   (field (name licence) (type string) (min-length 1))
   (field (name url) (type string) (min-length 1))
@@ -43,13 +44,15 @@
 ;; An ext4 file system over the whole disk, with the files of the `root` download, the authored files of `add`, and /sums, the SHA-256 of each file as the host computed it. `time`, in seconds
 ;; since 1970, is that of every file, and `uuid` names the file system and seeds its hashes, so the bytes are the same each time. `left` and `gone` say what the host must find after the last run:
 ;; a file of `times` equal lines, so its bytes come from this rule and from no run, and a path that is no longer there. `run`: the run that writes it.
+;; `archive`: where the disk holds the archive that scripts/linux_work.py makes.
 (construct (name disk)
   (field (name mebibytes) (type integer))
   (field (name uuid) (type string) (pattern "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\Z"))
   (field (name time) (type integer))
   (field (name add) (type form) (head add) (repeat yes))
-  (field (name left) (type form) (head left) (repeat yes))
-  (field (name gone) (type string) (repeat yes) (pattern "^(/[A-Za-z0-9._-]+)+\\Z"))
+  (field (name archive) (type string) (optional yes) (pattern "^(/[A-Za-z0-9._-]+)+\\Z"))
+  (field (name left) (type form) (head left) (repeat yes) (optional yes))
+  (field (name gone) (type string) (repeat yes) (optional yes) (pattern "^(/[A-Za-z0-9._-]+)+\\Z"))
   (field (name image_sha256) (type string) (pattern "^[0-9a-f]{64}\\Z")))
 
 (construct (name add)
@@ -62,6 +65,17 @@
   (field (name line) (type string) (min-length 1))
   (field (name times) (type integer))
   (field (name run) (type integer)))
+
+;; What the machine has to work out, and this host works out too, with its own tools (P7-COMPUTER.3; scripts/linux_work.py). `file` is a script or a C program beside the document, which the disk
+;; has as well. Between `=== ID ===` and `=== ID ended with N ===` the console of the run `run` must have the lines that the host prints, and N is the host's exit status. `output_sha256` is the hash
+;; of those lines, written down before any run. `leaves`: a file that the work leaves on the disk and the host reads there.
+(construct (name work)
+  (field (name id) (type string) (pattern "^W-[A-Z0-9]+(-[A-Z0-9]+)*\\Z"))
+  (field (name kind) (type symbol) (values script) (values program))
+  (field (name file) (type string) (min-length 1))
+  (field (name run) (type integer))
+  (field (name leaves) (type string) (optional yes) (pattern "^(/[A-Za-z0-9._-]+)+\\Z"))
+  (field (name output_sha256) (type string) (pattern "^[0-9a-f]{64}\\Z")))
 
 ;; Where each part goes in memory: the kernel at the address its own header asks for, the rest above it.
 (construct (name place)
