@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P7-0011 (leaf P7-COMPUTER.4 slice a) — The part that a disk and a network card have in common
+
+A network card of the VIRTIO family has the same registers as our disk. We moved that part out of the disk's model, so that both devices use one and the same. On the way we found that no test would have noticed a wrong register number behind a right name. Now one does.
+
 ## SEMULITH-P7-0010 (leaf P7-COMPUTER.3 slice b) — a database survives a power failure
 
 Linux on the third board now runs a real database. We cut the power in the middle of its work, switched the machine on again, and everything that it had confirmed was there: 117 transactions, not one lost.
@@ -212,8 +216,4 @@ One check ran three times for each commit and took five minutes each time. It se
 ## SEMULITH-P5-0035 (leaf P5-BOARD.17 slice c1) — the network chip can send a frame to itself
 
 A driver often starts with a self-test: it asks the network chip to return what it sends, and compares. The model used to refuse that. It now does it both ways the chip offers, and nothing reaches the wire meanwhile. A fourth small program runs such a test on the board, and passes.
-
-## SEMULITH-P5-0034 (leaf P5-BOARD.17 slice b) — 94 promises of the network chip are tested, both ways
-
-The network chip's contract makes 55 promises. Our model keeps 47 of them in full, and both checks of each now run: the model passes, and a chip that breaks only that promise is refused. The other eight promises concern functions the model lacks, such as power saving and loopback. Each will be built, or put outside this board's scope by a recorded decision.
 

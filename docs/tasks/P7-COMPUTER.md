@@ -111,9 +111,17 @@ preserves the relevant CPU, device and event state.
   Rejected: to cut the power at many places in one slice. Each costs a whole run; `P7-COMPUTER.6` can start many from one saved state.
 
 - ID: `P7-COMPUTER.4` — **networking**
-  Status: `pending`
+  Status: `active` (`2026-12-25`)
   Goal: a network device increment with device evidence and a reproducible guest workload.
   Acceptance: external interaction is replayable — recorded event streams, not live timing (`ENV-03`).
+  Slices: a the part that every VIRTIO device has, taken out of the disk; b the network card, its dossier and model; c the card on the third board; d the command that
+  reaches the wire, and another program as the other machine; e the card's firmware probe; f Linux on the network, in both directions.
+  Slice a (`2026-12-25`, `SEMULITH-P7-0011`; evidence target/p7/k): **the disk's registers, queues and handshake are a part of their own**, `crates/semulith-board/src/virtio.rs`. A network card has the
+  same registers and another number of queues, so the part is written for `N` of them. What a request means stays with the device. Nothing that a program can see has changed.
+  **What the move showed:** the disk's tests wrote and read its registers by the names that the model itself uses. Give a name another number, and both sides moved together: no test noticed. So a second driver
+  was written that knows the numbers of the specification and nothing else. It starts the disk and reads a sector. A value other than 0 and 1 for `QueueReady` had no test either, and has one now.
+  All 106 planted faults are caught, wrong numbers behind right names among them.
+  Rejected: a second copy of the registers for the card. A repair in one would have been forgotten in the other.
 
 - ID: `P7-COMPUTER.5` — **reset and reboot at system scope**
   Status: `pending`
@@ -134,7 +142,7 @@ preserves the relevant CPU, device and event state.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P7-COMPUTER.4` | `pending` | a network card, and another machine at the other end of the wire |
+| 1 | `P7-COMPUTER.4` | `active` | slice b: the network card, its dossier and its model, on the part that the disk has with it |
 
 ## Decisions
 
@@ -157,6 +165,14 @@ preserves the relevant CPU, device and event state.
 - `P6-LINUX` gate `LINUX`: it blocks the claim, not the work.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P7-COMPUTER.4` slice a (`2026-12-25`, `SEMULITH-P7-0011`):
+
+- [x] **ROOT CAUSE (the issue)** — `git grep -c 'QUEUE_READY' -- crates/semulith-board/src/virtio_blk.rs` found the register file inside the disk's model, so a network card would have needed a copy of it; and its tests knew each register by the model's own name.
+- [x] **FIX** — `virtio.rs` and `virtio/chain.rs` out of `virtio_blk.rs`; `a_driver_in_plain_numbers_is_served` and `a_queue_is_ready_or_it_is_not` in `virtio_blk/tests.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board --lib virtio`: `test result: ok. 17 passed; 0 failed`. 106 of 106 planted defects caught (`target/p7/k/mutations.log`).
+- [x] **NO REGRESSION** — the disk's 121 checks and its expected steps are unchanged and pass; the board's tests and its firmware probes pass; the quick checks: `rc=0` for each (`target/p7/k/pre.log`).
+- [x] **LOCKSTEP** — the P7 chapter, live documents. No contract, no dossier and no book changed.
 
 `P7-COMPUTER.3` slice b (`2026-12-25`, `SEMULITH-P7-0010`):
 
@@ -262,6 +278,7 @@ preserves the relevant CPU, device and event state.
 | `2026-12-25` | `P7-COMPUTER.2` g | `linux_system.py --run alpine-on-computer` | three runs in a row pass, 17,670,520,714 steps |
 | `2026-12-25` | `P7-COMPUTER.3` a | `linux_system.py --run alpine-work-on-computer` | passes, 14,037,935,134 steps |
 | `2026-12-25` | `P7-COMPUTER.3` b | `linux_system.py --run alpine-work-on-computer` | passes in three starts, 25,040,184,936 steps; 117 transactions confirmed when the power failed, 117 held; 28 of 28 faults caught |
+| `2026-12-25` | `P7-COMPUTER.4` a | the disk's tests and planted faults | 17 tests pass; 106 of 106 faults caught |
 
 ## Commit Log
 
@@ -277,6 +294,7 @@ preserves the relevant CPU, device and event state.
 | `P7-COMPUTER.2` g | `SEMULITH-P7-0008` | Linux from the disk |
 | `P7-COMPUTER.3` a | `SEMULITH-P7-0009` | the files and the compiler |
 | `P7-COMPUTER.3` b | `SEMULITH-P7-0010` | a database, and a power failure in the middle of its work |
+| `P7-COMPUTER.4` a | `SEMULITH-P7-0011` | the part that VIRTIO devices share |
 
 ## Changelog
 
@@ -291,3 +309,4 @@ preserves the relevant CPU, device and event state.
 - `2026-12-25`: `.2` done with slice g (`SEMULITH-P7-0008`): Linux starts from the disk, and what it writes is there after the power was off; `.3`, the file workloads, is next.
 - `2026-12-25`: `.3` slice a done (`SEMULITH-P7-0009`): Linux works on 1,020 files and compiles a program, with the host's own results; slice b, the database, is next.
 - `2026-12-25`: `.3` done (`SEMULITH-P7-0010`): a database is cut off by a power failure and has all 117 transactions that it had confirmed; `.4`, a network card, is next.
+- `2026-12-25`: `.4` opened by slice a (`SEMULITH-P7-0011`): what every VIRTIO device has is a part of its own; slice b, the network card, is next.

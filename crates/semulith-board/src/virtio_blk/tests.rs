@@ -528,3 +528,107 @@ fn a_copy_goes_on_alike() {
 fn a_disk_has_whole_sectors() {
     let _ = VirtioBlk::new(vec![0; 513]);
 }
+
+/// One request of the driver below: the parts of its chain (address, length, flags), then the kind and the
+/// sector in its header. `turn` is the number of requests before it.
+fn ask_plainly(
+    machine: &mut Machine,
+    turn: u16,
+    parts: &[(u64, u32, u16)],
+    kind: u128,
+    sector: u128,
+) {
+    const RAM: u64 = 0x1_8000_0000;
+    for (number, (addr, len, flags)) in (1u16..).zip(parts) {
+        let next = if flags & 1 == 1 { number } else { 0 };
+        let high = u64::from(*len) | u64::from(*flags) << 32 | u64::from(next) << 48;
+        let at = RAM + 0x1000 + 16 * u64::from(number - 1);
+        machine.ram.put(at, &addr.to_le_bytes());
+        machine.ram.put(at + 8, &high.to_le_bytes());
+    }
+    machine
+        .ram
+        .put(parts[0].0, &(kind | sector << 64).to_le_bytes());
+    let answer = parts[parts.len() - 1].0;
+    machine.ram.put(answer, &[0xFF]);
+    machine.ram.put(RAM + 0x2004 + 2 * u64::from(turn), &[0, 0]);
+    machine.ram.put(RAM + 0x2002, &(turn + 1).to_le_bytes());
+    machine.writes(0x050, 0);
+    machine.work();
+    assert_eq!(machine.ram.get(answer, 1), [0], "kind {kind}");
+    assert_eq!(machine.ram.get_16(RAM + 0x3002), turn + 1);
+    assert!(machine.reads(0x060) == 1 && machine.device.interrupts());
+    machine.writes(0x064, 1);
+    assert!(machine.reads(0x060) == 0 && !machine.device.interrupts());
+}
+
+/// A driver that knows the specification's numbers and none of this model's names. The other tests use the
+/// names, and would agree with a wrong number behind one.
+#[test]
+fn a_driver_in_plain_numbers_is_served() {
+    let mut machine = Bench::new(VirtioBlk::new(image()));
+    let seen = [0x000, 0x004, 0x008, 0x100, 0x104, 0x10c].map(|offset| machine.reads(offset));
+    assert_eq!(seen, [0x7472_6976, 2, 2, 8, 0, 126]);
+    for (word, offered) in [(0, 1 << 2 | 1 << 9), (1, 1)] {
+        machine.writes(0x014, word);
+        assert_eq!(machine.reads(0x010), offered);
+    }
+    let agree = [
+        (0x070, 1),
+        (0x070, 3),
+        (0x024, 0),
+        (0x020, 1 << 9),
+        (0x024, 1),
+        (0x020, 1),
+        (0x070, 11),
+    ];
+    let first = [
+        (0x030, 0),
+        (0x038, 4),
+        (0x080, 0x8000_1000),
+        (0x084, 1),
+        (0x090, 0x8000_2000),
+    ];
+    let then = [
+        (0x094, 1),
+        (0x0a0, 0x8000_3000),
+        (0x0a4, 1),
+        (0x044, 1),
+        (0x070, 15),
+    ];
+    for (offset, data) in agree.into_iter().chain(first).chain(then) {
+        machine.writes(offset, data);
+    }
+    let seen = [0x034, 0x044, 0x070].map(|offset| machine.reads(offset));
+    assert_eq!(seen, [128, 1, 15]);
+
+    let [header, data, answer] = [0x1_8000_4000, 0x1_8000_5000, 0x1_8000_9000];
+    let [header, answer] = [(header, 16, 1), (answer, 1, 2)];
+    machine.ram.put(data, &[0x77; 512]);
+    ask_plainly(&mut machine, 0, &[header, (data, 512, 1), answer], 1, 5);
+    ask_plainly(&mut machine, 1, &[header, answer], 4, 0);
+    let stable = machine.device.clone().power_off();
+    assert_eq!(stable[5 * 512..6 * 512], [0x77; 512]);
+    machine.ram.put(data, &[0; 512]);
+    ask_plainly(&mut machine, 2, &[header, (data, 512, 3), answer], 0, 5);
+    assert_eq!(machine.ram.get(data, 512), [0x77; 512]);
+
+    let mut read_only = Bench::new(VirtioBlk::read_only(image()));
+    read_only.writes(0x014, 0);
+    assert_eq!(read_only.reads(0x010), 1 << 2 | 1 << 5 | 1 << 9);
+}
+
+/// `QueueReady` knows 0 and 1. A store of anything else is noted and changes nothing.
+#[test]
+fn a_queue_is_ready_or_it_is_not() {
+    let mut machine = Bench::new(VirtioBlk::new(image()));
+    machine.start(BOTH);
+    for (ready, noted) in [(1, 3), (0, 6)] {
+        machine.writes(QUEUE_READY, ready);
+        for data in [2, 3, u32::MAX] {
+            machine.writes(QUEUE_READY, data);
+            assert_eq!(machine.reads(QUEUE_READY), ready, "{data}");
+        }
+        assert_eq!(machine.device.forbidden(), noted);
+    }
+}

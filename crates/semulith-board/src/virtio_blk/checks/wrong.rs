@@ -1,6 +1,7 @@
 //! Disks that each break one of the contract's 58 obligations, for its negative checks.
 use super::super::bench::{Bench, Device, Ram, ANSWER, AVAILABLE, DATA, HEADER_AT, TABLE, USED};
 use super::super::*;
+use crate::bus::OutsideRam;
 use std::mem;
 use AccessWidth::{B, W};
 
@@ -168,7 +169,7 @@ impl Device for Port {
             return Ok(self.part.load(offset & !3, W)? >> (8 * (offset & 3)) & 0xFF);
         }
         let answer = self.part.load(place, width)?;
-        let selected = self.part.setup.device_features_sel;
+        let selected = self.part.transport.setup.device_features_sel;
         Ok(match (self.wrong, offset) {
             (Some(Wrong::LegacyVersion), VERSION) | (Some(Wrong::NetworkCard), DEVICE_ID) => 1,
             (Some(Wrong::AnotherVendor), VENDOR_ID) => 0x554D_4551,
@@ -178,7 +179,7 @@ impl Device for Port {
             (Some(Wrong::RefusesHalves), CONFIG) if width == W => return Err(Failure::AccessFault),
             (Some(Wrong::OnesForWriteOnly), QUEUE_NOTIFY) => u32::MAX.into(),
             (Some(Wrong::EmptyRegion), 0xb0..0xc0) => 0,
-            (Some(Wrong::OneFeatureWord), DEVICE_FEATURES) => OFFERED[0].into(),
+            (Some(Wrong::OneFeatureWord), DEVICE_FEATURES) => FEATURES.into(),
             (Some(Wrong::NoVersion1), DEVICE_FEATURES) if selected == 1 => 0,
             (Some(Wrong::OffersQueues), DEVICE_FEATURES) if selected == 0 => answer | 1 << 12,
             (Some(Wrong::HidesDriverOk), STATUS) => answer & !u64::from(DRIVER_OK),
@@ -195,9 +196,9 @@ impl Device for Port {
     }
 
     fn store(&mut self, offset: u64, width: AccessWidth, data: u64) -> Result<(), Failure> {
-        let old = self.part.setup.clone();
+        let old = self.part.transport.setup.clone();
         self.part.store(self.place(offset), width, data)?;
-        let new = &mut self.part.setup;
+        let new = &mut self.part.transport.setup;
         let data = data as u32;
         match (self.wrong, offset) {
             (Some(Wrong::AcceptsAnything), STATUS) => new.status |= data & FEATURES_OK,
@@ -213,20 +214,22 @@ impl Device for Port {
             }
             (Some(Wrong::ResetKeepsFeatures), STATUS) if data == 0 => new.accepted = old.accepted,
             (Some(Wrong::EagerDevice | Wrong::RemembersEarly), QUEUE_NOTIFY) => {
-                new.notified = old.queue.ready;
+                new.notified[0] = old.queues[0].ready;
             }
             (Some(Wrong::SilentFailure), _) => new.interrupts &= !CONFIGURATION,
-            (Some(Wrong::WorksWhenTakenBack), QUEUE_READY) if data == 0 => new.queue = old.queue,
-            (Some(Wrong::MovesLiveQueue), QUEUE_DEVICE) if old.queue.ready => {
-                new.queue.used = old.queue.used & !0xFFFF_FFFF | u64::from(data);
+            (Some(Wrong::WorksWhenTakenBack), QUEUE_READY) if data == 0 => {
+                new.queues[0] = old.queues[0]
+            }
+            (Some(Wrong::MovesLiveQueue), QUEUE_DEVICE) if old.queues[0].ready => {
+                new.queues[0].used = old.queues[0].used & !0xFFFF_FFFF | u64::from(data);
             }
             (Some(Wrong::GoesOnWhereItWas), QUEUE_READY) if data == 0 => {
-                self.memory = old.queue.done;
+                self.memory = old.queues[0].done;
             }
-            (Some(Wrong::GoesOnWhereItWas), QUEUE_READY) => new.queue.done = self.memory,
+            (Some(Wrong::GoesOnWhereItWas), QUEUE_READY) => new.queues[0].done = self.memory,
             (Some(Wrong::AckClearsAll), INTERRUPT_ACK) => new.interrupts = 0,
             (Some(Wrong::LowHalvesOnly), QUEUE_DESC..SHM_SEL) if offset & 4 != 0 => {
-                new.queue = old.queue;
+                new.queues[0] = old.queues[0];
             }
             _ => {}
         }
@@ -236,20 +239,20 @@ impl Device for Port {
     fn serve(&mut self, ram: &mut Ram) -> bool {
         let before = self.part.clone();
         match self.wrong {
-            Some(Wrong::NeedsTwoCalls) if before.setup.notified => {
+            Some(Wrong::NeedsTwoCalls) if before.transport.setup.notified[0] => {
                 self.memory ^= 1;
                 if self.memory == 1 {
                     return false;
                 }
             }
             Some(Wrong::HeaderInOnePart)
-                if before.setup.notified && ram.get_32(TABLE + 8) < HEADER as u32 =>
+                if before.transport.setup.notified[0] && ram.get_32(TABLE + 8) < HEADER as u32 =>
             {
-                self.part.fail();
+                self.part.transport.fail();
                 return false;
             }
-            Some(Wrong::EagerDevice) => self.part.setup.status |= DRIVER_OK,
-            Some(Wrong::ForgetsWithoutFlush) => self.part.setup.accepted[0] |= F_FLUSH,
+            Some(Wrong::EagerDevice) => self.part.transport.setup.status |= DRIVER_OK,
+            Some(Wrong::ForgetsWithoutFlush) => self.part.transport.setup.accepted[0] |= F_FLUSH,
             _ => {}
         }
         let mut seen = Seen {
@@ -259,27 +262,33 @@ impl Device for Port {
         };
         let mut served = self.part.serve(&mut seen);
         let part = &mut self.part;
-        let failed = (part.setup.status & !before.setup.status) & DEVICE_NEEDS_RESET != 0;
+        let failed = (part.transport.setup.status & !before.transport.setup.status)
+            & DEVICE_NEEDS_RESET
+            != 0;
         match self.wrong {
-            Some(Wrong::EagerDevice) => part.setup.status = before.setup.status,
-            Some(Wrong::ForgetsWithoutFlush) => part.setup.accepted = before.setup.accepted,
+            Some(Wrong::EagerDevice) => part.transport.setup.status = before.transport.setup.status,
+            Some(Wrong::ForgetsWithoutFlush) => {
+                part.transport.setup.accepted = before.transport.setup.accepted
+            }
             Some(Wrong::FlushesNothing) if ram.get_32(HEADER_AT) == FLUSH => {
                 part.disk = before.disk;
             }
-            Some(Wrong::OneForEach) => part.setup.notified = false,
+            Some(Wrong::OneForEach) => part.transport.setup.notified[0] = false,
             Some(Wrong::SuppressesNotifications) => ram.put(USED, &[1, 0]),
-            Some(Wrong::AlwaysInterrupts) if served => part.setup.interrupts |= USED_BUFFER,
-            Some(Wrong::SilentFailure) => part.setup.interrupts &= !CONFIGURATION,
+            Some(Wrong::AlwaysInterrupts) if served => {
+                part.transport.setup.interrupts |= USED_BUFFER
+            }
+            Some(Wrong::SilentFailure) => part.transport.setup.interrupts &= !CONFIGURATION,
             Some(Wrong::ScribblesOnDescriptors) if served => ram.put(TABLE + 12, &[0, 0]),
             Some(Wrong::CarriesOnBroken) if failed => {
-                part.setup = before.setup;
-                part.setup.queue.done += 1;
+                part.transport.setup = before.transport.setup;
+                part.transport.setup.queues[0].done += 1;
                 served = true;
             }
             Some(Wrong::AnswersAnyway) if failed => {
-                part.setup = before.setup;
-                part.setup.queue.done += 1;
-                ram.put(USED + 2, &part.setup.queue.done.to_le_bytes());
+                part.transport.setup = before.transport.setup;
+                part.transport.setup.queues[0].done += 1;
+                ram.put(USED + 2, &part.transport.setup.queues[0].done.to_le_bytes());
                 served = true;
             }
             Some(Wrong::ReadsWhatIsThere) if served && ram.get(ANSWER, 1) == [1] => {

@@ -1,5 +1,6 @@
 //! A machine around a disk, for its tests: some memory, and a driver's side of the queue.
 use super::*;
+use crate::bus::OutsideRam;
 use crate::contract::held;
 use std::ops::Range;
 use AccessWidth::W;
@@ -97,9 +98,11 @@ impl Device for VirtioBlk {
     }
 
     fn restart(&mut self) {
-        *self = Self {
-            read_only: self.read_only,
-            ..Self::new(self.clone().power_off())
+        let left = self.clone().power_off();
+        *self = if self.transport.offers(F_RO) {
+            Self::read_only(left)
+        } else {
+            Self::new(left)
         };
     }
 }

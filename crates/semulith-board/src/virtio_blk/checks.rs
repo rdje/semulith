@@ -759,9 +759,9 @@ fn shared_memory(wrong: Option<Wrong>) -> Result<(), String> {
 fn feature_words(wrong: Option<Wrong>) -> Result<(), String> {
     let mut bench = Port::bench(wrong);
     bench.writes(DEVICE_FEATURES_SEL, 1);
-    bench.is(DEVICE_FEATURES, OFFERED[1], "word 1")?;
+    bench.is(DEVICE_FEATURES, F_VERSION_1, "word 1")?;
     bench.writes(DEVICE_FEATURES_SEL, 0);
-    bench.is(DEVICE_FEATURES, OFFERED[0], "word 0")?;
+    bench.is(DEVICE_FEATURES, FEATURES, "word 0")?;
     bench.writes(DEVICE_FEATURES_SEL, 2);
     bench.is(DEVICE_FEATURES, 0, "there is nothing behind them")?;
     let status = bench.negotiate(BOTH);
@@ -801,7 +801,7 @@ fn features_ok(wrong: Option<Wrong>) -> Result<(), String> {
         held(status == 11, || format!("{first:#x} is a subset: {status}"))?;
     }
     for bit in 0..32 {
-        for (number, offered) in OFFERED.into_iter().enumerate() {
+        for (number, offered) in [FEATURES, F_VERSION_1].into_iter().enumerate() {
             if offered >> bit & 1 == 0 {
                 let mut accepted = BOTH;
                 accepted[number] |= 1 << bit;

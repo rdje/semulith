@@ -16,10 +16,10 @@ const INDIRECT: u16 = 4;
 
 /// Parts of memory, one after another.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Run(Vec<(u64, u32)>);
+pub(crate) struct Run(Vec<(u64, u32)>);
 
 impl Run {
-    pub(super) fn len(&self) -> u64 {
+    pub(crate) fn len(&self) -> u64 {
         self.0.iter().map(|(_, len)| u64::from(*len)).sum()
     }
 
@@ -39,7 +39,7 @@ impl Run {
     }
 
     /// Copy the bytes from byte `from` on into `out`. The caller has checked that there are enough.
-    pub(super) fn read(
+    pub(crate) fn read(
         &self,
         memory: &impl Memory,
         from: u64,
@@ -52,7 +52,7 @@ impl Run {
     }
 
     /// Copy `bytes` to byte `from` and what follows. The caller has checked that there is room.
-    pub(super) fn write(
+    pub(crate) fn write(
         &self,
         memory: &mut impl Memory,
         from: u64,
@@ -67,14 +67,14 @@ impl Run {
 
 /// A chain of descriptors.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Chain {
-    pub(super) readable: Run,
-    pub(super) writable: Run,
+pub(crate) struct Chain {
+    pub(crate) readable: Run,
+    pub(crate) writable: Run,
 }
 
 impl Chain {
     /// The chain that begins with descriptor `head` of `queue`.
-    pub(super) fn follow(memory: &impl Memory, queue: &Queue, head: u16) -> Result<Self, Broken> {
+    pub(crate) fn follow(memory: &impl Memory, queue: &Queue, head: u16) -> Result<Self, Broken> {
         let mut chain = Self::default();
         let mut number = head;
         for _ in 0..queue.size {
