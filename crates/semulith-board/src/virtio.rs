@@ -3,7 +3,7 @@
 //!
 //! `Transport` is that part, for a device with `N` queues. What a request means is the device's:
 //! `Transport::serve` hands it one chain of descriptors at a time, and gives the chain back to the
-//! driver afterwards. [`crate::virtio_blk`] is a disk on it.
+//! driver afterwards. [`crate::virtio_blk`] is a disk on it, and [`crate::virtio_net`] a network card.
 //!
 //! Where the specification leaves a point open, every device on it does the same:
 //!
@@ -324,13 +324,13 @@ impl<const N: usize> Transport<N> {
     }
 
     /// Give the driver's next chain in queue `number` to `work`, if the driver has notified the device and
-    /// one is waiting. Returns whether there was one. `work` returns how many bytes it wrote from the
-    /// beginning of the chain's writable part.
+    /// one is waiting. Returns whether it was given back. `work` returns how many bytes it wrote from the
+    /// beginning of the chain's writable part, or nothing if the chain has to wait for other work.
     pub(crate) fn serve<M: Memory>(
         &mut self,
         number: usize,
         memory: &mut M,
-        work: impl FnOnce(&mut M, &Chain) -> Result<u32, Broken>,
+        work: impl FnOnce(&mut M, &Chain) -> Result<Option<u32>, Broken>,
     ) -> bool {
         if !self.setup.notified[number] || !self.is_live() {
             return false;
@@ -347,19 +347,35 @@ impl<const N: usize> Transport<N> {
         }
     }
 
+    /// [`Transport::serve`], whether or not the driver has notified the device.
+    pub(crate) fn use_next<M: Memory>(
+        &mut self,
+        number: usize,
+        memory: &mut M,
+        work: impl FnOnce(&mut M, &Chain) -> Result<Option<u32>, Broken>,
+    ) -> bool {
+        if !self.setup.queues[number].ready || !self.is_live() {
+            return false;
+        }
+        self.next(number, memory, work).unwrap_or_else(|Broken| {
+            self.fail();
+            false
+        })
+    }
+
     /// Whether driver and device have agreed, and no error has stopped the device.
     fn is_live(&self) -> bool {
         let live = FEATURES_OK | DRIVER_OK;
         self.setup.status & (live | DEVICE_NEEDS_RESET) == live
     }
 
-    /// Take the next chain from the available ring and give it back in the used ring. Returns whether
-    /// there was one.
+    /// Take the next chain from the available ring and give it back in the used ring, unless `work` leaves
+    /// it there. Returns whether it was given back.
     fn next<M: Memory>(
         &mut self,
         number: usize,
         memory: &mut M,
-        work: impl FnOnce(&mut M, &Chain) -> Result<u32, Broken>,
+        work: impl FnOnce(&mut M, &Chain) -> Result<Option<u32>, Broken>,
     ) -> Result<bool, Broken> {
         let queue = &mut self.setup.queues[number];
         let index = read_16(memory, queue.available + 2)?;
@@ -373,7 +389,9 @@ impl<const N: usize> Transport<N> {
         let entry = u64::from(u32::from(queue.done) % queue.size);
         let head = read_16(memory, queue.available + 4 + 2 * entry)?;
         let chain = Chain::follow(memory, queue, head)?;
-        let written = work(memory, &chain)?;
+        let Some(written) = work(memory, &chain)? else {
+            return Ok(false);
+        };
 
         let used = u64::from(head) | u64::from(written) << 32;
         memory.write(queue.used + 4 + 8 * entry, &used.to_le_bytes())?;
@@ -467,3 +485,6 @@ fn read_16(memory: &impl Memory, addr: u64) -> Result<u16, Broken> {
     memory.read(addr, &mut bytes)?;
     Ok(u16::from_le_bytes(bytes))
 }
+
+#[cfg(test)]
+pub(crate) mod bench;

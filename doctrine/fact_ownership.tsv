@@ -152,4 +152,11 @@ requirements (virtio-blk-lab-v0)	profiles/virtio-blk-lab-v0/profile.sexp	profile
 obligations (virtio-blk-lab-v0)	profiles/virtio-blk-lab-v0/requirements.sexp	profiles/virtio-blk-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 expected-results (virtio-blk-lab-v0)	profiles/virtio-blk-lab-v0/expectations/	-	-
 internal-contracts (virtio-blk-lab-v0)	profiles/virtio-blk-lab-v0/	docs/models/virtio-blk-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
+configuration (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/profile.sexp	-	-
+state (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/state.sexp	profiles/virtio-net-lab-v0/profile.sexp	PROFILE-CONSISTENCY
+pinned-sources (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/sources.sexp	docs/models/virtio-net-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
+requirements (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/profile.sexp	profiles/virtio-net-lab-v0/requirements.sexp	RECORD-SCHEMA
+obligations (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/requirements.sexp	profiles/virtio-net-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
+expected-results (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/expectations/	-	-
+internal-contracts (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/	docs/models/virtio-net-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 book index (semulith-book)	docs/book/src/	docs/book/src/index.md	BOOK-INDEX

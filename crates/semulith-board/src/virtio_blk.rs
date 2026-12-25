@@ -151,7 +151,7 @@ impl VirtioBlk {
         // A driver that has not accepted the flush relies on every write (`STABLE`).
         let write_through = !transport.has_accepted(F_FLUSH);
         transport.serve(REQUESTS, memory, |memory, chain| {
-            carry_out(disk, read_only, write_through, memory, chain)
+            carry_out(disk, read_only, write_through, memory, chain).map(Some)
         })
     }
 }

@@ -1140,7 +1140,7 @@
                exposes to a guest")
     (status adopted)
     (note "The disk of the machine that keeps its files (P7-COMPUTER.2): the block device behind registers in
-           memory. The other devices and transports are not modelled."))
+           memory; and its network card (P7-COMPUTER.4). The other devices and transports are not modelled."))
 
   (material
     (id "RVI-UNPRIV-PDF-V20260120")

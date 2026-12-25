@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P7-0012 (leaf P7-COMPUTER.4 slice b) — A network card has a model
+
+We modelled the kind of network card that Linux finds on most virtual machines. Its rules come from the published specification, each with a check that our model keeps it and a check that a wrong card would be caught. The next step puts it into our third machine.
+
 ## SEMULITH-P7-0011 (leaf P7-COMPUTER.4 slice a) — The part that a disk and a network card have in common
 
 A network card of the VIRTIO family has the same registers as our disk. We moved that part out of the disk's model, so that both devices use one and the same. On the way we found that no test would have noticed a wrong register number behind a right name. Now one does.
@@ -212,8 +216,4 @@ A driver switches off the part of the chip that drives the cable when an interfa
 ## SEMULITH-XTASK-0116 (leaf XTASK.30) — The slowest check no longer reads the practice copies
 
 One check ran three times for each commit and took five minutes each time. It searched the whole folder eleven times, build outputs and practice copies included, 2.8 million files, and then threw away what it had found there. Now it searches once and stays out of them: 0.6 seconds, with the same result.
-
-## SEMULITH-P5-0035 (leaf P5-BOARD.17 slice c1) — the network chip can send a frame to itself
-
-A driver often starts with a self-test: it asks the network chip to return what it sends, and compares. The model used to refuse that. It now does it both ways the chip offers, and nothing reaches the wire meanwhile. A fourth small program runs such a test on the board, and passes.
 
