@@ -54,7 +54,7 @@ kernel banner alone is insufficient.**
   Acceptance: the requirements are cited from the kernel's own boot documentation, not inferred from a working boot.
 
 - ID: `P6-LINUX.4` — **reach `init` and a shell**
-  Status: `active` (slice a done `2026-12-24`)
+  Status: `active` (slices a and b done `2026-12-24`)
   Goal: cold boot to userspace `init` and an interactive console shell.
   Acceptance: console output captured and replayable; the run identity records every pinned input.
   Slice a (`2026-12-24`, `SEMULITH-P6-0002`; evidence target/p6-linux/4): `semulith board run --serial-script FILE` types on the serial port of either board. The file has four acts: `wait`,
@@ -62,8 +62,12 @@ kernel banner alone is insufficient.**
   `systems/alpine-on-virtboard/session.script` holds a session: the shell names its machine and its terminal, a program is written and run, Ctrl-C ends another (status 130), and the shell
   ends with 7, which the first program prints.
   Result: the document's 17 expected lines in their order; console 13,164 bytes, SHA-256 `da227f37f2dfdf7183f04c8ab3692ff444b400cb5b4113d0bfc8b84f5f4fb944`, 4,661,850,805 steps.
-  Left: slice b, typing live: the keys go to the board at a look, and the command writes them down as `at` and `keys` acts, so the session can be replayed. Slice c, with `.1` b: the run's
-  identity in one record.
+  Slice b (`2026-12-24`, `SEMULITH-P6-0004`; evidence target/p6-linux/4b): `--serial-live FILE` passes on what a person types and writes it down as a script of `at` and `keys`
+  (`crates/semulith-cli/src/board/live.rs`). A key reaches the board only at a look at the console, so the step says exactly when. On a terminal the keys go through one by one and Ctrl-C belongs
+  to the program; Ctrl-] ends the run, and the terminal is put back.
+  Result: a session in the Linux shell typed on a terminal device, 85 looks that found keys, and the same session played again from the file: the same console, 12,956 bytes, SHA-256
+  `0e4c0ba2eee9d87fd621e6cf16007520ea4bcfb340b4a4d8c559044af092660b`, after the same 4,676,934,368 steps.
+  Left: slice c, with `.1` b: the run's identity in one record.
 
 - ID: `P6-LINUX.5` — **run a guest program and exercise scheduling**
   Status: `pending`
@@ -96,8 +100,7 @@ kernel banner alone is insufficient.**
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `P6-LINUX.1` | `active` | slice b: a run by the landed commit, from an empty download store |
-| 2 | `P6-LINUX.4` | `active` | slice b: typing live, written down as a script |
-| 3 | `P6-LINUX.3` | `pending` | the entry state, from the kernel's own boot documentation |
+| 2 | `P6-LINUX.3` | `pending` | the entry state, from the kernel's own boot documentation |
 
 ## Trial before the tree opened (`2026-12-24`)
 
@@ -162,6 +165,16 @@ Run while `P4-SYSTEM.26` keeps version 3 of the processor open, to find what Lin
 - [x] **NO REGRESSION** — `cargo test -p semulith-cli --test board | grep -o '[0-9]* passed'` printed `30 passed`; without the option a request for a reset still ends the run with exit code 1.
 - [x] **LOCKSTEP** — the board's handbook, the toolbox, the P6 chapter, live documents.
 
+`P6-LINUX.4` slice b (`2026-12-24`, `SEMULITH-P6-0004`):
+
+- [x] **ROOT CAUSE (the issue)** — the serial input came from files alone: `grep -c stdin crates/semulith-cli/src/board.rs` printed 0, so nobody could type to a program.
+- [x] **FIX** — `crates/semulith-cli/src/board/live.rs`, and `Typist` in `board.rs` joins it with the script.
+- [x] **ADDRESSED (verified)** — `what_is_typed_live_can_be_played_again` compares a live run with its replay; the Linux session gave console SHA-256
+  `0e4c0ba2eee9d87fd621e6cf16007520ea4bcfb340b4a4d8c559044af092660b` both times. On a terminal
+  device the settings after the run equal those before it, with macOS's `stty` and with GNU's.
+- [x] **NO REGRESSION** — `cargo test -p semulith-cli --test board | grep -o '[0-9]* passed'` printed `31 passed`; an existing file is refused and stays as it was.
+- [x] **LOCKSTEP** — both boards' handbooks, the toolbox, the P6 chapter, live documents.
+
 The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 
 - [x] **ROOT CAUSE (WHY + WHERE)** — `REQ-D-SBI` sat in the CPU's catalogue though no firmware runs before this tree, and this tree did not name it: `git show 620afecd:docs/tasks/P6-LINUX.md | grep -c REQ-D-SBI` = 0.
@@ -177,6 +190,7 @@ The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 | `2026-12-24` | `P6-LINUX.1` a | two whole runs, the controls, BOARD-GEN | the same console and the same 4,616,320,292 steps |
 | `2026-12-24` | `P6-LINUX.4` a | one whole run with the session, 29 command tests | every expected line, 4,661,850,805 steps |
 | `2026-12-24` | `P6-LINUX.6` | one whole run with a reboot, 30 command tests | both boots pass, 9,327,828,480 steps |
+| `2026-12-24` | `P6-LINUX.4` b | a live Linux session and its replay, 31 command tests | the same console and 4,676,934,368 steps |
 
 ## Commit Log
 
@@ -185,6 +199,7 @@ The rows below record one amendment to `.2`, from `P4-SYSTEM.14` a51-0.
 | `P6-LINUX.1` a | `SEMULITH-P6-0001` | the system pinned |
 | `P6-LINUX.4` a | `SEMULITH-P6-0002` | a shell that a script talks to |
 | `P6-LINUX.6` | `SEMULITH-P6-0003` | the machine restarts |
+| `P6-LINUX.4` b | `SEMULITH-P6-0004` | a person types, and the session can be played again |
 
 ## Changelog
 

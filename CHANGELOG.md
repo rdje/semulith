@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P6-0004 (leaf P6-LINUX.4 slice b) — You can type to a program on a modelled board
+
+A person can now type to a program while it runs on a board, for example in the Linux shell. The command writes down what was typed and when, so the same session can be played again exactly.
+
 ## SEMULITH-XTASK-0119 (leaf XTASK.26) — A check no longer counts what a busy host adds
 
 One control of the commit gate plants a fault in the program that collects reference runs, and expects one test to fail. On a busy host the same fault made other tests fail as well, so a good commit was refused. That fault is now judged by its own test alone, which imitates the host.

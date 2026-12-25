@@ -1,6 +1,7 @@
 //! `semulith board` from the outside (`P5-BOARD.16`, `P5-BOARD.15`): programs run as any user's file
 //! would be, the firmware probes' own among them.
 use semulith_board::probe::{netboard_lab_v0::PROBES, Probe};
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 
@@ -836,6 +837,75 @@ fn a_program_starts_again_as_often_as_it_may() {
     let (code, _, err) = semulith(&first_board);
     assert!(
         code == 2 && err.contains("no program can ask netboard-lab-v0"),
+        "{err}"
+    );
+}
+
+/// What is typed while the program runs reaches it, and what was written down gives the run again,
+/// over a reset too. Ctrl-] ends the run and nothing else does.
+#[test]
+fn what_is_typed_live_can_be_played_again() {
+    let program = words("live.elf", &AGAIN);
+    let record = scratch("live.script");
+    let _ = std::fs::remove_file(&record);
+    let run = |option: &str, budget: &str, typed: &[&[u8]]| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_semulith"));
+        command.args([
+            "board",
+            "run",
+            program.to_str().unwrap(),
+            "--restarts=1",
+            budget,
+        ]);
+        command.args(["--board=virtboard-lab-v0", option, record.to_str().unwrap()]);
+        command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = command.spawn().unwrap();
+        let mut keyboard = child.stdin.take().unwrap();
+        for keys in typed {
+            keyboard.write_all(keys).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        drop(keyboard);
+        let done = child.wait_with_output().unwrap();
+        let text = |bytes| String::from_utf8(bytes).unwrap();
+        (
+            done.status.code().unwrap(),
+            text(done.stdout),
+            text(done.stderr),
+        )
+    };
+    let long = "--steps=100000000000";
+    let first = run("--serial-live", long, &[b"ab", b"\x03r", b"c", b"d!"]);
+    assert_eq!(
+        (first.0, first.1.as_str()),
+        (0, "ab\x03rcd!"),
+        "{}",
+        first.2
+    );
+    assert_eq!(first, run("--serial-script", long, &[]), "played again");
+
+    // The file is a person's session, so it is never written over.
+    let kept = std::fs::read(&record).unwrap();
+    let (code, out, err) = run("--serial-live", long, &[]);
+    assert!(
+        code == 2 && out.is_empty() && err.contains("live.script"),
+        "{err}"
+    );
+    assert_eq!(std::fs::read(&record).unwrap(), kept);
+
+    std::fs::remove_file(&record).unwrap();
+    let (code, out, err) = run("--serial-live", long, &[b"a", b"\x1d"]);
+    // Both keys may be there at the first look, and then the run ends before the "a" arrives.
+    assert!(code == 1 && "a".starts_with(&out), "{out:?}: {err}");
+    assert!(err.contains(" steps: Ctrl-] was typed"), "{err}");
+    std::fs::remove_file(&record).unwrap();
+    // The end of the input ends nothing.
+    let (code, _, err) = run("--serial-live", "--steps=1000000", &[]);
+    assert!(
+        code == 1 && err.contains("still running after 1000000 steps"),
         "{err}"
     );
 }

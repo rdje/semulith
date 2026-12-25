@@ -15,6 +15,9 @@
 //! from the start, and `--serial-script` a file that also says when, by what the console shows
 //! ([`script`], `P6-LINUX.4`).
 //!
+//! `--serial-live` lets a person type instead, and writes down what was typed as such a script
+//! ([`live`]).
+//!
 //! A program that asks for a reset ends the run, unless `--restarts` allows another start
 //! (`P6-LINUX.6`). A start is cold: a new board and a new processor, with the file loaded again
 //! (`D-VIRT-RESET`). Only what is outside the machine goes on: the console, the script and the budget.
@@ -39,7 +42,9 @@ use std::io::Write;
 use std::ops::RangeInclusive;
 use std::process::ExitCode;
 
+mod live;
 mod script;
+use live::{Live, Look};
 use script::Script;
 
 const DEFAULT_STEPS: u64 = 100_000_000;
@@ -47,7 +52,7 @@ const NETBOARD: &str = "netboard-lab-v0";
 const VIRTBOARD: &str = "virtboard-lab-v0";
 /// The processor has the C extension, so an instruction starts at any even address.
 const IALIGN_BITS: u64 = 16;
-/// Steps between two looks at the console: some milliseconds. A script types at a look.
+/// Steps between two looks at the console: some milliseconds. Keys arrive at a look.
 const SHOW_EVERY: u64 = 1 << 16;
 
 pub fn command(args: &[String]) -> ExitCode {
@@ -74,6 +79,7 @@ struct Request {
     steps: u64,
     serial_input: String,
     serial_script: Option<String>,
+    serial_live: Option<String>,
     frames: Option<String>,
     restarts: u64,
 }
@@ -87,6 +93,7 @@ impl Request {
             steps: DEFAULT_STEPS,
             serial_input: String::new(),
             serial_script: None,
+            serial_live: None,
             frames: None,
             restarts: 0,
         };
@@ -104,6 +111,8 @@ impl Request {
                 request.serial_input = text.to_owned();
             } else if let Some(path) = arg.strip_prefix("--serial-script=") {
                 request.serial_script = Some(path.to_owned());
+            } else if let Some(path) = arg.strip_prefix("--serial-live=") {
+                request.serial_live = Some(path.to_owned());
             } else if let Some(path) = arg.strip_prefix("--frames=") {
                 request.frames = Some(path.to_owned());
             } else if arg.starts_with("--") {
@@ -444,14 +453,36 @@ impl<W: Write> Console<W> {
     }
 }
 
+/// Who types on the serial port: a script, a person, both, or nobody.
+struct Typist {
+    script: Script,
+    live: Option<Live>,
+}
+
+impl Typist {
+    /// The keys that reach the board at `step`, or why the run ends there.
+    fn look(&mut self, step: u64, said: &[u8]) -> Result<Vec<u8>, String> {
+        let mut keys = self.script.look(step, said);
+        if let Some(live) = &mut self.live {
+            match live.look() {
+                Look::Typed(more) => keys.extend(more),
+                Look::Leave => return Err(format!("stopped after {step} steps: Ctrl-] was typed")),
+            }
+            live.write_down(step, &keys)
+                .map_err(|why| format!("what was typed cannot be written down: {why}"))?;
+        }
+        Ok(keys)
+    }
+}
+
 /// Run `hart` until its program ends, crashes, or has taken the last of `steps`: how it ended, or
 /// why it did not. The steps of an earlier start count too. The console text goes to `console` as it
-/// comes, and `script` types.
+/// comes, and `typist` types.
 fn until_it_ends(
     board: &mut impl Machine,
     hart: &mut ArchitecturalState,
     steps: RangeInclusive<u64>,
-    script: &mut Script,
+    typist: &mut Typist,
     console: &mut Console<impl Write>,
 ) -> Result<String, Halt> {
     let failed = |why| Err(Halt::Failed(why));
@@ -467,8 +498,10 @@ fn until_it_ends(
             if console.failed.is_some() {
                 return failed(format!("stopped after {step} steps"));
             }
-            let keys = script.look(step, board.said());
-            board.type_in(&keys);
+            match typist.look(step, board.said()) {
+                Ok(keys) => board.type_in(&keys),
+                Err(why) => return failed(why),
+            }
         }
         let from_pc = hart.pc();
         match board.step(hart, &mut events) {
@@ -565,7 +598,7 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>]) -> M) -> E
             },
         },
     };
-    let mut script = match &request.serial_script {
+    let script = match &request.serial_script {
         None => Script::default(),
         Some(path) => match std::fs::read_to_string(path) {
             Err(why) => return refused(path, &why),
@@ -583,6 +616,15 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>]) -> M) -> E
         Ok(image) => image,
         Err(why) => return refused(&request.program, &why),
     };
+    // Last, so that nothing is refused with the terminal prepared or an empty file left behind.
+    let live = match &request.serial_live {
+        None => None,
+        Some(path) => match Live::open(path) {
+            Err(why) => return refused(path, &why),
+            Ok(live) => Some(live),
+        },
+    };
+    let mut typist = Typist { script, live };
     let mut shown = Console::new(std::io::stdout());
     let mut input = request.serial_input.clone().into_bytes();
     let (mut taken, mut restarts) = (0, 0);
@@ -593,7 +635,7 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>]) -> M) -> E
         }
         let mut hart = ArchitecturalState::zeroed_at(image.entry);
         let steps = taken + 1..=request.steps;
-        let end = until_it_ends(&mut board, &mut hart, steps, &mut script, &mut shown);
+        let end = until_it_ends(&mut board, &mut hart, steps, &mut typist, &mut shown);
         let console = board.console();
         let unfinished = console.last().is_some_and(|&byte| byte != b'\n');
         shown.show(console);
@@ -618,16 +660,21 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>]) -> M) -> E
                 restarts += 1;
                 eprintln!("board run: the program asks for a reset after {step} steps: restart {restarts}");
                 input = board.take_input();
-                input.extend(script.look(step, board.said()));
+                match typist.look(step, board.said()) {
+                    Ok(keys) => input.extend(keys),
+                    Err(why) => break (board, hart, Err(why)),
+                }
                 remarks(&mut board);
-                script.starts_again();
+                typist.script.starts_again();
                 shown.written = 0;
                 taken = step;
             }
         }
     };
+    // The terminal is put back before the report.
+    drop(typist.live);
     let code = report(&mut board, &hart, &end);
-    if let Some(left) = script.left() {
+    if let Some(left) = typist.script.left() {
         eprintln!("{left}");
     }
     code

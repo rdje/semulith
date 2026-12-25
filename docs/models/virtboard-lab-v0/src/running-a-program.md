@@ -53,5 +53,15 @@ network, so `--frames` is refused.
 An empty line and one that starts with `#` do nothing. A program that shows what is typed shows the question before the answer, so wait for the end of the question first.
 `systems/alpine-on-virtboard/session.script` is a whole session in a Linux shell.
 
+To type yourself, name a new file with `--serial-live FILE`. The program gets each key at once, Ctrl-C too, and Ctrl-] ends the run. The file receives what you typed as a script of `at`
+and `keys`, so `--serial-script FILE` gives the same run again, to the step. A Linux shell to try it in:
+
+```text
+$ python3 scripts/linux_system.py --fetch alpine-on-virtboard
+$ python3 scripts/linux_system.py --build alpine-on-virtboard
+$ cargo run --release -p semulith-cli -- board run generated/systems/alpine-on-virtboard/system.elf \
+    --board virtboard-lab-v0 --steps 100000000000 --restarts 9 --serial-live my.script
+```
+
 The command looks at the console every 65,536 steps and never at a clock of your computer, so one program and one script always give the same run. A script that is still waiting when
 the run ends says for what.
