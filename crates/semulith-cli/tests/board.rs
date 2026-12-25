@@ -594,7 +594,7 @@ fn what_cannot_be_run_is_refused() {
 fn the_probes_pass_and_say_so() {
     let first = &["loopback", "network", "refusals", "serial"][..];
     let second = &["loopback", "power-off", "refusals", "serial", "timer"][..];
-    let third = &[&["bounds", "disk", "interrupts"][..], second].concat()[..];
+    let third = &[&["bounds", "disk", "interrupts", "network"][..], second].concat()[..];
     for (args, names) in [
         (&["board", "probe"][..], first),
         (&["board", "probe", "--board", "netboard-lab-v0"], first),

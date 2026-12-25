@@ -143,6 +143,21 @@ def _disk(form, board: dict, what: str) -> dict:
     return disk
 
 
+def _passages(form, board: dict, what: str) -> dict:
+    """The packets on the wire of a card that acts by itself, each way in the order in which they pass, each with its moment."""
+    ways = {"arrives": [], "leaves": []}
+    for f in S.children(form, "passage"):
+        way, after, data = str(S.field(f, "way")), int(S.field(f, "after")), _hexadecimal(str(S.field(f, "bytes")), what)
+        if not any(d.get("kind") == "virtio-net" for d in board["devices"]):
+            raise ProbeError(f"{what}: the board has no such network")
+        if not 14 <= len(data) <= 1514:
+            raise ProbeError(f"{what}: a packet of {len(data)} bytes, not 14 to 1514")
+        if after < (ways[way][-1][0] if ways[way] else 1):
+            raise ProbeError(f"{what}: the packet after {after} steps is listed below a later one, or comes before the first step")
+        ways[way].append((after, data))
+    return ways
+
+
 def _levels(form, head: str, name: str, what: str) -> list[dict]:
     """The levels of the processor's lines (`signal`) or of the devices' (`interrupt`), in the order in which they come."""
     signals = [{"line": str(S.field(f, name)), "level": int(S.field(f, "level")), "after": int(S.field(f, "after")),
@@ -205,7 +220,7 @@ def read(board: dict, name: str, asm: Assembler) -> dict:
         if line["line"] not in regions:
             raise ProbeError(f"{document.name}: the board has no region '{line['line']}' with an interrupt line")
     return {
-        "name": name, "interrupts": interrupts, "written": _written(form, board, regions, document.name), "disk": _disk(form, board, document.name), "image": image, "end": ends[0], "steps": int(S.field(form, "steps")), "registers": registers,
+        "name": name, "interrupts": interrupts, "written": _written(form, board, regions, document.name), "disk": _disk(form, board, document.name), "passages": _passages(form, board, document.name), "image": image, "end": ends[0], "steps": int(S.field(form, "steps")), "registers": registers,
         "accesses": accesses, "signals": _levels(form, "signal", "line", document.name), "asks": _asks(form, accesses, document.name),
         "serial_input": (_optional(form, "serial_input") or "").encode(), "console": (_optional(form, "console") or "").encode(),
         "arrives": [_frame(str(f[1]), document.name) for f in S.children(form, "arrives")],
@@ -260,6 +275,10 @@ def _sectors(disk: dict, when: str) -> str:
     return f"Sectors {{ count: {disk['count']}, hold: &[{', '.join(f'({n}, {_bytes(data)})' for n, data in disk[when])}] }}"
 
 
+def _wire(passages: list[tuple[int, bytes]]) -> str:
+    return f"&[{', '.join(f'({after}, {_bytes(data)})' for after, data in passages)}]"
+
+
 def render(board: dict, encoding: Path, rel) -> str:
     """`probes.rs`: who owns each part, and every probe. `rel` shortens a path for the header."""
     asm = Assembler(encoding)
@@ -284,6 +303,7 @@ def render(board: dict, encoding: Path, rel) -> str:
         out += ["        ],", "        signals: &["] + [_signal(s) for s in p["signals"]]
         out += ["        ],", "        levels: &["] + [_level(s) for s in p["interrupts"]] + ["        ],", "        written: &["] + [_piece(w) for w in p["written"]]
         out += ["        ],", f"        disk: [{_sectors(p['disk'], 'before')}, {_sectors(p['disk'], 'after')}],"]
+        out += [f"        network: [{_wire(p['passages']['arrives'])}, {_wire(p['passages']['leaves'])}],"]
         out += [f"        asks: {p['asks']},", f"        registers: &[{', '.join(f'({r}, {_hex(v)})' for r, v in p['registers'])}],",
                 f"        console: {_bytes(p['console'])},", f"        sent: &[{', '.join(_bytes(f) for f in p['sent'])}],", "    },"]
     return "\n".join(out + ["];"]) + "\n"
@@ -305,6 +325,7 @@ ASKS = '(asks (status pass) (code 7) (derivation "d") (source "s"))'
 LINE = '(interrupt (region "uart0") (level 1) (after 4) (derivation "d") (source "s"))'
 WRITTEN = '(written (region "uart0") (after 5) (address "0x80000ff0") (bytes "0a0b") (zeros 14) (derivation "d") (source "s"))'
 DISK = '(disk (sectors 2) (sector (number 1) (before "0c") (after "0d0e") (derivation "d")))'
+PASSAGE = f'(passage (way arrives) (after 5) (bytes "{"0a" * 14}") (derivation "d") (source "s"))'
 STORE = '(access (region "uart0") (kind store) (offset "0x18") (value "0x1") (derivation "d") (source "s"))'
 
 
@@ -312,7 +333,7 @@ def _selftest() -> int:
     import tempfile
     frame = bytes(range(60))
     good = GOOD.replace("FRAME", (frame + zlib.crc32(frame).to_bytes(4, "little")).hex())
-    board = {"id": "b", "processor": {"unit": "p", "contract": "c"}, "devices": [{"id": "uart0", "unit": "u", "kind": "virtio-blk"}], "regions": [
+    board = {"id": "b", "processor": {"unit": "p", "contract": "c"}, "devices": [{"id": "uart0", "unit": "u", "kind": "virtio-blk"}, {"id": "net0", "unit": "n", "kind": "virtio-net"}], "regions": [
         {"name": "ram0", "base": ENTRY, "size": 0x1000, "device": None}, {"name": "uart0", "base": 0x1001_0000, "size": 0x1000, "device": "uart0"}]}
     value = '(value "0x121") (derivation'
 
@@ -363,7 +384,13 @@ def _selftest() -> int:
         ("a sector past the end", GOOD_PROGRAM, also(DISK.replace("number 1", "number 2")), "the disk ends before it"),
         ("a sector listed twice", GOOD_PROGRAM, also(DISK[:-1] + DISK[18:]), "listed twice"),
         ("a sector that is too long", GOOD_PROGRAM, also(DISK.replace("0d0e", "0d" * 513)), "513 bytes, more than 512"),
-        ("a disk on a board without one", GOOD_PROGRAM, also(DISK) + ";; no disk\n", "the board has no disk"),
+        ("a disk on a board without one", GOOD_PROGRAM, also(DISK) + ";; no devices\n", "the board has no disk"),
+        ("packets each way", GOOD_PROGRAM, also(PASSAGE, PASSAGE.replace("arrives", "leaves").replace("after 5", "after 1")), None),
+        ("packets out of order", GOOD_PROGRAM, also(PASSAGE, PASSAGE.replace("after 5", "after 4")), "listed below a later one"),
+        ("a packet before the first step", GOOD_PROGRAM, also(PASSAGE.replace("after 5", "after 0")), "before the first step"),
+        ("a packet that is too short", GOOD_PROGRAM, also(PASSAGE.replace("0a" * 14, "0a" * 13)), "a packet of 13 bytes"),
+        ("a packet that is too long", GOOD_PROGRAM, also(PASSAGE.replace("0a" * 14, "0a" * 1515)), "a packet of 1515 bytes"),
+        ("a packet on a board without that network", GOOD_PROGRAM, also(PASSAGE) + ";; no devices\n", "no such network"),
         ("a document the schema refuses", GOOD_PROGRAM, good.replace("(steps 9)", ""), "refused by probe.sexp")]
     failed = []
     (REPO / "target").mkdir(exist_ok=True)
@@ -378,12 +405,14 @@ def _selftest() -> int:
                 (folder / f"p{SUFFIX}").write_text(document)
             try:
                 timers = {"device": "uart0"} if ";; clock" in (document or "") else None
-                devices = [{**board["devices"][0], "kind": "uart"}] if ";; no disk" in (document or "") else board["devices"]
+                devices = [{**board["devices"][0], "kind": "uart"}] if ";; no devices" in (document or "") else board["devices"]
                 text = render({**board, "devices": devices, "timers": timers, "dir": Path(tmp)}, REPO / "profiles/rv64gc-lab-v0/encoding.sexp", lambda path: path.name)
                 parts = ['name: "p"', "addr: 0x1001_0018", "end: 0x8000_0008"]
                 parts += ["Signal { after: 4, line: Line::MachineTimer, high: true"] if SIGNAL in (document or "") else ["signals: &[\n        ]"]
                 parts += ["Level { after: 4, place: Place::Uart0, high: false", "addr: 0x8000_0ff0, bytes: &[0x0a, 0x0b, 0x00,",
                           "disk: [Sectors { count: 2, hold: &[(1, &[0x0c])] }, Sectors { count: 2, hold: &[(1, &[0x0d, 0x0e])] }]"] if DISK in (document or "") else ["count: 0, hold: &[]"]
+                packet = "&[" + ", ".join(["0x0a"] * 14) + "]"
+                parts += [f"network: [&[(5, {packet})], &[(1, {packet})]]" if PASSAGE in (document or "") else "network: [&[], &[]]"]
                 parts += ["asks: Some(Ask::Pass(7))"] if ASKS in (document or "") else ["asks: None"]
                 said = None if all(part in text for part in parts) else "a wrong table"
             except ProbeError as exc:

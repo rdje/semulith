@@ -19,5 +19,5 @@ runs of one program with one disk and the same packets are the same, tick for ti
 **6. Run what already existed.** 203 of the laboratory's 210 programs run on the board, five of them with the timer set first. The other seven
 need what no board has, or nothing at an address where this one has a device.
 
-**7. Probe it, and judge the devices that act.** Three new programs use what is new ([The firmware probes](the-probes.md)). Their lists of answers come from the
+**7. Probe it, and judge the devices that act.** Four new programs use what is new ([The firmware probes](the-probes.md)). Their lists of answers come from the
 specifications and from counting the program's text, and no model runs for that.

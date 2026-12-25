@@ -247,6 +247,7 @@ fn every_probe_passes_on_the_board() {
             "bounds",
             "disk",
             "interrupts",
+            "network",
             "loopback",
             "power-off",
             "refusals",
@@ -306,8 +307,8 @@ fn a_fault_at_any_access_is_given_to_its_owner() {
         planted_faults.push(count);
     }
     // Three at each access, and one more where a device answers: 75 accesses and 63 answers on the second,
-    // and on the third 85 accesses and 74 answers more.
-    assert_eq!(planted_faults, [632, 288, 288 + 329]);
+    // and on the third 146 accesses and 131 answers more.
+    assert_eq!(planted_faults, [632, 288, 288 + 569]);
 }
 
 /// The unit at each place, written here and not read from the table the judge uses.
@@ -320,6 +321,7 @@ fn unit(subject: &Subject, place: Place) -> &'static str {
         ("virtboard-lab-v0" | "computer-lab-v0", Place::Test0) => "sifive-test-lab-v0",
         ("computer-lab-v0", Place::Plic0) => "riscv-plic-lab-v0",
         ("computer-lab-v0", Place::Disk0) => "virtio-blk-lab-v0",
+        ("computer-lab-v0", Place::Net0) => "virtio-net-lab-v0",
         (board, place) => panic!("{board} has nothing at {place:?}"),
     }
 }
@@ -876,7 +878,7 @@ fn a_slow_line_is_the_board_s_fault() {
     );
 }
 
-/// What can go wrong with a device that writes RAM, with a line, or with what stays on the disk.
+/// What can go wrong with a device that writes RAM, with a line, with what stays on the disk, or with a packet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Slip {
     /// One byte that the disk writes is another.
@@ -895,6 +897,12 @@ enum Slip {
     Kept,
     /// The disk forgets what a flush made stable.
     Lost,
+    /// One byte of the packet that leaves is another.
+    Garbled,
+    /// It leaves a step too late.
+    Delayed,
+    /// It does not leave.
+    Dropped,
 }
 
 /// The third board, or one of its devices alone, with a slip in it.
@@ -930,6 +938,15 @@ impl<T: ?Sized> Slipped<T> {
         let sector = match self.slip {
             Slip::Kept => 3,
             Slip::Lost => 2,
+            Slip::Garbled if place == Place::Net0 => {
+                *left[0].last_mut().unwrap() ^= 1;
+                return left;
+            }
+            Slip::Delayed if place == Place::Net0 => {
+                left[0][0] += 1; // the lowest byte of the moment
+                return left;
+            }
+            Slip::Dropped if place == Place::Net0 => return Vec::new(),
             _ => return left,
         };
         if place == Place::Disk0 {
@@ -1052,6 +1069,7 @@ impl Device for Slipped<dyn Device> {
 #[test]
 fn a_fault_of_a_device_that_acts_by_itself_is_given_to_its_owner() {
     let (disk, plic, uart) = ("virtio-blk-lab-v0", "riscv-plic-lab-v0", "tl16c550c-lab-v0");
+    let net = "virtio-net-lab-v0";
     // The slip, the probe that meets it, the device that can have it, after how many accesses, and what
     // the finding says when it is the board's.
     let cases = [
@@ -1118,6 +1136,34 @@ fn a_fault_of_a_device_that_acts_by_itself_is_given_to_its_owner() {
             Some(disk),
             45,
             "from byte 0 of sector 2 on, not [73, 65, 6d,",
+        ),
+        (
+            Slip::Silent(Place::Net0),
+            "network",
+            Some(net),
+            41,
+            "the processor gets",
+        ),
+        (
+            Slip::Garbled,
+            "network",
+            Some(net),
+            54,
+            "88, b5, 68, 68] after 1192 steps, not ",
+        ),
+        (
+            Slip::Delayed,
+            "network",
+            Some(net),
+            54,
+            "after 1193 steps, not ",
+        ),
+        (
+            Slip::Dropped,
+            "network",
+            Some(net),
+            54,
+            "packet 1 that left is none, not [ff, ff,",
         ),
     ];
     for (slip, name, device_unit, after, words) in cases {

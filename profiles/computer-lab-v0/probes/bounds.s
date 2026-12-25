@@ -1,4 +1,4 @@
-# bounds.s — what the interrupt controller and the disk of computer-lab-v0 refuse, and what is not there.
+# bounds.s — what the interrupt controller, the disk and the network card of computer-lab-v0 refuse, and what is not there.
 # x10 is the number of the check in progress, and 0 when all passed.
 # Each refused access must trap with its own cause and change nothing.
 
@@ -89,6 +89,29 @@ start: csrrw x0, mtvec, x5
       addi  x10, x0, 7            # 7: nothing above changed either device
       lw    x7, x6, 4
       bne   x7, x0, done
+      lw    x7, x5, 0x70
+      bne   x7, x0, done
+
+      addi  x10, x0, 8            # 8: the network card is as strict, and its address has bytes and halves
+      lui   x5, 0x10002
+      addi  x28, x0, 0
+      lhu   x7, x5, 0
+      bne   x28, x11, done
+      addi  x28, x0, 0
+      sb    x12, 0x70, x5
+      bne   x28, x12, done
+      addi  x28, x0, 0
+      ld    x7, x5, 0x100
+      bne   x28, x11, done
+      addi  x28, x0, 0
+      amoadd.w x7, x12, (x5)
+      bne   x28, x12, done
+      lbu   x7, x5, 0x100
+      addi  x13, x0, 2
+      bne   x7, x13, done
+      lhu   x7, x5, 0x104
+      addi  x13, x0, 0x14C
+      bne   x7, x13, done
       lw    x7, x5, 0x70
       bne   x7, x0, done
 

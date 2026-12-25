@@ -4,10 +4,12 @@ use super::virtboard_lab_v0::{self, Wired};
 use super::*;
 use crate::bus::OutsideRam;
 use crate::clint::Clint;
-use crate::computer::{map, Computer};
+use crate::computer::{map, Computer, Passage};
 use crate::finisher::Finisher;
 use crate::plic::Plic;
 use crate::virtio_blk::{Memory, VirtioBlk};
+use crate::virtio_net::VirtioNet;
+use std::collections::VecDeque;
 
 include!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -29,6 +31,13 @@ pub const SUBJECT: Subject = Subject {
         let mut board = Computer::new(probe.serial_input, disk);
         // An image that does not fit leaves RAM empty, and the first fetch reports it.
         let _ = board.load_image(map::RAM0.base, probe.image);
+        for (tick, packet) in probe.network[0].iter().copied() {
+            let packet = packet.to_vec();
+            // The generator has looked at the order and the lengths.
+            board
+                .bring(Passage { tick, packet })
+                .expect("the list is in order");
+        }
         Box::new(board)
     },
     device: |probe, place| match place {
@@ -38,15 +47,41 @@ pub const SUBJECT: Subject = Subject {
         Place::Plic0 => Some(Box::new(Plic::new(map::PLIC0_SHAPE))),
         Place::Disk0 => Some(Box::new(Timed {
             disk: VirtioBlk::new(probe.disk[0].image()),
-            left: LOOK,
+            looks: Looks(LOOK),
+        })),
+        Place::Net0 => Some(Box::new(Wireless {
+            card: VirtioNet::new(ADDRESS),
+            looks: Looks(LOOK),
+            now: 0,
+            arrives: probe.network[0].iter().copied().collect(),
+            sent: Vec::new(),
         })),
         _ => None,
     },
 };
 
-/// The ticks from one look of the disk at its queue to the next (`D-COMP-DISK-TIME`), written here
-/// and not read from the board, which must keep to it.
+/// The ticks from one look of the disk at its queue to the next (`D-COMP-DISK-TIME`), and of the network
+/// card at the one that sends (`D-COMP-NET-TIME`), written here and not read from the board, which must
+/// keep to it.
 const LOOK: u64 = 1_000;
+
+/// The network card's own address (`D-COMP-NET-OFFER`), written here for the same reason.
+const ADDRESS: [u8; 6] = [0x02, 0x53, 0x45, 0x4D, 0x4C, 0x01];
+
+/// The ticks until a device looks at its queue, while it has been notified.
+struct Looks(u64);
+
+impl Looks {
+    /// One more tick: whether it looks now.
+    fn now(&mut self, is_notified: bool) -> bool {
+        self.0 = if is_notified { self.0 - 1 } else { LOOK };
+        if self.0 > 0 {
+            return false;
+        }
+        self.0 = LOOK;
+        true
+    }
+}
 
 impl Board for Computer {
     fn inputs(&self) -> Inputs {
@@ -69,6 +104,10 @@ impl Board for Computer {
         match place {
             Place::Uart0 => vec![self.console().to_vec()],
             Place::Disk0 => vec![self.disk0().clone().power_off()],
+            Place::Net0 => {
+                let sent = self.take_sent().into_iter();
+                sent.map(|it| passage(it.tick, &it.packet)).collect()
+            }
             _ => Vec::new(),
         }
     }
@@ -101,6 +140,7 @@ impl Device for Plic {
         // The numbers of `D-COMP-PLIC-SHAPE`, written here for the same reason.
         match place {
             Place::Disk0 => self.drive(1, high),
+            Place::Net0 => self.drive(2, high),
             Place::Uart0 => self.drive(10, high),
             _ => {}
         }
@@ -110,8 +150,7 @@ impl Device for Plic {
 /// The disk on a clock of the judge's own.
 struct Timed {
     disk: VirtioBlk,
-    /// Ticks until it looks at its queue, while it has been notified.
-    left: u64,
+    looks: Looks,
 }
 
 /// The judge's RAM as the disk reaches it: what it writes is kept apart, and read back before what was there.
@@ -156,15 +195,9 @@ impl Device for Timed {
     }
 
     fn tick(&mut self, ram: &Kept) -> Vec<(u64, Vec<u8>)> {
-        self.left = if self.disk.is_notified() {
-            self.left - 1
-        } else {
-            LOOK
-        };
-        if self.left > 0 {
+        if !self.looks.now(self.disk.is_notified()) {
             return Vec::new();
         }
-        self.left = LOOK;
         let mut memory = Reached {
             ram,
             written: Vec::new(),
@@ -180,5 +213,56 @@ impl Device for Timed {
     /// The power goes, and what is left is what was stable.
     fn output(&mut self) -> Vec<Vec<u8>> {
         vec![self.disk.clone().power_off()]
+    }
+}
+
+/// The network card on a clock of the judge's own, with a wire that brings what the list names.
+struct Wireless {
+    card: VirtioNet,
+    looks: Looks,
+    now: u64,
+    arrives: VecDeque<(u64, &'static [u8])>,
+    sent: Vec<Vec<u8>>,
+}
+
+impl Device for Wireless {
+    fn answer(&mut self, offset: u64, width: AccessWidth, data: Option<u64>) -> Answer {
+        match data {
+            None => self.card.load(offset, width).map(Response::Load),
+            Some(data) => {
+                self.card.store(offset, width, data)?;
+                Ok(Response::StoreDone)
+            }
+        }
+    }
+
+    fn tick(&mut self, ram: &Kept) -> Vec<(u64, Vec<u8>)> {
+        self.now += 1;
+        let mut memory = Reached {
+            ram,
+            written: Vec::new(),
+        };
+        if self.looks.now(self.card.is_notified()) {
+            let sent = self.card.send(&mut memory);
+            self.sent
+                .extend(sent.map(|packet| passage(self.now, &packet)));
+        }
+        while self
+            .arrives
+            .front()
+            .is_some_and(|(after, _)| *after == self.now)
+        {
+            let (_, packet) = self.arrives.pop_front().expect("it is there");
+            self.card.receive(&mut memory, packet);
+        }
+        memory.written
+    }
+
+    fn line(&self) -> Option<bool> {
+        Some(self.card.interrupts())
+    }
+
+    fn output(&mut self) -> Vec<Vec<u8>> {
+        self.sent.clone()
     }
 }

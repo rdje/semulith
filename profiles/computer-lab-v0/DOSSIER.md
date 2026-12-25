@@ -72,7 +72,7 @@ packets, each with the tick at which it arrives (`D-COMP-NET-WIRE`). The same li
 to the other. So another program can play the other machine and be asked once in that time, and no answer of it can come too late.
 
 `semulith board run --other-machine COMMAND` starts that program, and `--network-record FILE` writes down what passed
-([how](../../docs/models/computer-lab-v0/src/running-a-program.md)). There is no firmware probe for the card yet (`P7-COMPUTER.4`).
+([how](../../docs/models/computer-lab-v0/src/running-a-program.md)).
 
 ## How to run a program on it
 
@@ -118,6 +118,6 @@ The [second board's table](../virtboard-lab-v0/DOSSIER.md) holds here too, but f
 | [`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md) | ACCEPTED, decided again at every commit by BOARD-VERDICT |
 | the board in Rust | `crates/semulith-board/src/computer.rs`, with 203 of the laboratory's 210 programs run on it, five of them with the timer set first |
 | `semulith board run --board computer-lab-v0` | runs a file on it, with a disk from the host |
-| `probes/` | three firmware probes, run by `semulith board probe --board computer-lab-v0` with the second board's five |
+| `probes/` | four firmware probes, run by `semulith board probe --board computer-lab-v0` with the second board's five |
 | its book | [`docs/models/computer-lab-v0/`](../../docs/models/computer-lab-v0/src/introduction.md) |
 | a gate's report, a release decision | to come |

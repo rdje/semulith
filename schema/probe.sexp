@@ -25,6 +25,10 @@
 ;; disk: how many sectors it has, and each `sector` that is not empty before the run or after it, when
 ;; the power has gone. Its bytes are in hexadecimal, and the rest of a sector is 0.
 ;;
+;; `passage` is a packet at the board's end of a network whose card acts by itself: `way arrives` is an input of the
+;; run, and `way leaves` what the card must send, when `after` steps have passed. `bytes` is the Ethernet frame in
+;; hexadecimal, without a check sequence, because such a card never sees one.
+;;
 ;; `asks` is what the last access asks of the machine, on a board with a device for that: to end the run
 ;; as passed or failed, with a code, or to reset. The program executes nothing after it.
 ;;
@@ -43,6 +47,7 @@
   (field (name interrupt) (type form) (head interrupt) (repeat yes) (optional yes))
   (field (name written) (type form) (head written) (repeat yes) (optional yes))
   (field (name disk) (type form) (head disk) (optional yes))
+  (field (name passage) (type form) (head passage) (repeat yes) (optional yes))
   (field (name asks) (type form) (head asks) (optional yes))
   (field (name register) (type form) (head register) (repeat yes) (min 1))
   (field (name console) (type string) (optional yes))
@@ -79,6 +84,13 @@
   (field (name address) (type string) (min-length 1))
   (field (name bytes) (type string) (min-length 1))
   (field (name zeros) (type integer) (optional yes))
+  (field (name derivation) (type string) (min-length 1))
+  (field (name source) (type string) (min-length 1)))
+
+(construct (name passage)
+  (field (name way) (type symbol) (values arrives) (values leaves))
+  (field (name after) (type integer))
+  (field (name bytes) (type string) (min-length 1))
   (field (name derivation) (type string) (min-length 1))
   (field (name source) (type string) (min-length 1)))
 

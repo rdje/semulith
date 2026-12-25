@@ -213,6 +213,9 @@ pub struct Probe {
     pub written: &'static [Written],
     /// The disk before the run, and after it when the power has gone.
     pub disk: [Sectors; 2],
+    /// What passes on the wire of a network card that acts by itself: the packets that arrive, and those that
+    /// must leave. Each stands behind the number of steps that have passed then.
+    pub network: [&'static [(u64, &'static [u8])]; 2],
     /// What the last access asks of the machine.
     pub asks: Option<Ask>,
     /// Registers at the end.
@@ -472,6 +475,30 @@ fn other_sector(disk: &[u8], must: &[u8]) -> String {
 }
 
 /// The value `data` as an access of `width` stores it.
+/// `packet` and its moment as a [`Board`] and a [`Device`] give them: eight bytes, then the packet.
+fn passage(after: u64, packet: &[u8]) -> Vec<u8> {
+    [&after.to_le_bytes()[..], packet].concat()
+}
+
+/// The first difference between the packets that have left and those that must.
+fn other_packet(sent: &[Vec<u8>], must: &[Vec<u8>]) -> String {
+    let differ = |at: &usize| sent.get(*at) != must.get(*at);
+    let at = (0..sent.len().max(must.len())).find(differ);
+    let at = at.unwrap_or_default();
+    let said = |packets: &[Vec<u8>]| match packets.get(at).and_then(|all| all.split_first_chunk()) {
+        None => "none".to_owned(),
+        Some((after, packet)) => {
+            format!("{packet:02x?} after {} steps", u64::from_le_bytes(*after))
+        }
+    };
+    format!(
+        "packet {} that left is {}, not {}",
+        at + 1,
+        said(sent),
+        said(must)
+    )
+}
+
 fn stored(width: AccessWidth, data: u64) -> u64 {
     data & (u64::MAX >> (64 - 8 * width.bytes()))
 }
@@ -647,6 +674,10 @@ impl Witness<'_> {
                 Place::Uart0 => vec![probe.console.to_vec()],
                 Place::Eth0 => probe.sent.iter().map(|frame| frame.to_vec()).collect(),
                 Place::Disk0 => vec![probe.disk[1].image()],
+                Place::Net0 => probe.network[1]
+                    .iter()
+                    .map(|(after, packet)| passage(*after, packet))
+                    .collect(),
                 _ => Vec::new(),
             };
             let sent = self.board.output(*place);
@@ -654,6 +685,7 @@ impl Witness<'_> {
                 let alone = self.alone.get_mut(place).map(|device| device.output());
                 let what = match place {
                     Place::Disk0 => other_sector(&sent.concat(), &expected.concat()),
+                    Place::Net0 => other_packet(&sent, &expected),
                     _ => format!("{place:?} sent {sent:x?}, not {expected:x?}"),
                 };
                 return Err(self.blame(*place, alone == Some(expected), what));
