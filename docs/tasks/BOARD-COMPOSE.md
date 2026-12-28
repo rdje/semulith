@@ -85,7 +85,8 @@ Three things follow, in this order:
   Acceptance: the boards that were written by hand are the judges. On the same programs, the probes and a start of Linux
   among them, the machine from the file writes the same recording to the byte. Its speed is measured against theirs.
   Slices: a, the machine, from a plan that is generated when the project is built, and the first board that is only a description; b, the odd board's book and its registration;
-  c, its firmware probes; d, a board's file that the command reads when it runs; e, the first board's two older devices.
+  c, its firmware probes; d, a board's file that the command reads when it runs; e, the first board's two older devices; f, what
+  another project can hold on to.
   Slice a (`2026-12-28`, `SEMULITH-BC-0003`; evidence target/odd): **one machine runs any board of known parts from its description** (`crates/semulith-board/src/assembled.rs`).
   `gen_board.py` writes a plan into each board's `map.rs`: what answers where, how the devices reach the processor, and the clocks. `semulith board run --assembled` takes it.
   A description says now what only the hand-written models knew: the serial port's input clock, how often the disk and the card work, and the card's address (`BR-PART-FACTS`).
@@ -101,6 +102,10 @@ Three things follow, in this order:
   Slice b (`2026-12-28`, `SEMULITH-BC-0004`; evidence target/odd/b): **the odd board is a registered unit with a book**, `docs/models/oddboard-lab-v0/`: 24 answers in `materials/category-needs.sexp`,
   its generated tables under MATERIALS-BILL, and a page with a program that runs on it and with what goes wrong first for a program that comes from `virt`. A test runs that program from the page itself.
   `scripts/run_on_board.py` had one start address for all boards; it reads the board's own from its definition now.
+  Slice f (`2026-12-28`, `SEMULITH-BC-0005`; evidence target/odd/c): **another project can check its own description of a board against the program that it runs on.** archogen asked for it: a copied file
+  and the emulator can part unseen. `semulith board hardware --board NAME` writes the hardware description that was generated with the machine's own map, and `semulith version` the digest of the
+  program's file. A run whose steps are spent has exit status 3 now. It was 1 before, like a program that failed or crashed, and a system that waits for its next timer interrupt never ends otherwise.
+  The line that says how a run ended is a promise now, in the second board's book and in a test.
 
 - ID: `BOARD-COMPOSE.4` — **a board from a wish**
   Status: `pending`
@@ -159,6 +164,7 @@ Three things follow, in this order:
 | `2026-12-28` | `BOARD-COMPOSE.2` a | 67 controls; each device in both directions; planted faults; `BOARD-GEN` and `PLATFORM-GEN` | 3 open rules kept, 1 new; 49 of 49 faults caught |
 | `2026-12-28` | `BOARD-COMPOSE.3` a | every probe and 960,000 random requests on two boards; 3,000,000,000 steps of Linux; the odd board's numbers; planted faults | the same to the byte; 43 of 43 faults caught |
 | `2026-12-28` | `BOARD-COMPOSE.3` b | UNIT-BOOKS, MATERIALS-BILL and SCOPE-COVERAGE with the new unit; the program of the book's page run on the board | hold; it says `ok` and passes after 348 steps |
+| `2026-12-28` | `BOARD-COMPOSE.3` f | the description of each board against the machine's plan; the command's tests; planted faults | the same places and clocks; every form of the verdict held; 11 of 11 faults caught |
 
 ## Commit Log
 
@@ -168,6 +174,7 @@ Three things follow, in this order:
 | `BOARD-COMPOSE.2` a | `SEMULITH-BC-0002` | the registers of the parts as data, and the rules that rest on them |
 | `BOARD-COMPOSE.3` a | `SEMULITH-BC-0003` | the machine that is put together from a board's description, and the first board without a model of its own |
 | `BOARD-COMPOSE.3` b | `SEMULITH-BC-0004` | the odd board's book and registration; programs in assembly begin where the board's RAM does |
+| `BOARD-COMPOSE.3` f | `SEMULITH-BC-0005` | the command writes a board's hardware description; a spent budget has a status of its own |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -203,8 +210,17 @@ Three things follow, in this order:
 - [x] **NO REGRESSION** — `an_assembly_file_runs` holds the runner on the first board, and a board that nobody has described is still the command's to refuse: `no board nosuch`, `rc=2`.
 - [x] **LOCKSTEP** — `README.md`, the catalogue of books, the chapter on what a unit demands, the dossier, live documents.
 
+`BOARD-COMPOSE.3` slice f (`2026-12-28`, `SEMULITH-BC-0005`):
+
+- [x] **ROOT CAUSE (the issue)** — `semulith board hardware --board oddboard-lab-v0` was `board: run <elf> | probe`, `rc=2`; and `semulith board run` ended with `rc=1` for a program that crashed and for one that still ran when its steps were spent.
+- [x] **FIX** — `crates/semulith-board/src/hardware.rs`, `board hardware` and `version` in the command, `SPENT` in `crates/semulith-cli/src/board.rs`; the start of `alpine-work-on-computer` whose power is cut expects status 3.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board --lib hardware` → `test result: ok. 2 passed; 0 failed`; `cargo test -p semulith-cli --test board` → `test result: ok. 66 passed; 0 failed`; 11 of 11 planted faults caught (`target/odd/c/mut/c/mutations.log`).
+- [x] **NO REGRESSION** — the other statuses are as they were: `a_program_says_how_it_ended` is unchanged, and `the_verdict_has_the_form_that_the_books_promise` holds all seven (`cargo test -p semulith-cli --test board`).
+- [x] **LOCKSTEP** — the books of the first, the second and the odd board, the toolbox, live documents.
+
 ## Changelog
 
+- `2026-12-28`: `.3` slice f (`SEMULITH-BC-0005`): the command writes a board's hardware description, and a spent budget has exit status 3.
 - `2026-12-28`: `.3` slice b (`SEMULITH-BC-0004`): the odd board is a registered unit with a book.
 - `2026-12-28`: `.3` slice a (`SEMULITH-BC-0003`): a machine from a board's description, judged by the two hand-written boards, and `oddboard-lab-v0`, the first board that is only a description.
 - `2026-12-28`: `.2` slice a (`SEMULITH-BC-0002`): the registers of the eight parts are data, a test holds them and the models equal, and three open rules are kept.

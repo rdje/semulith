@@ -63,7 +63,7 @@ The board cannot switch itself off, so a run ends when nothing more can happen o
 | --- | --- | --- |
 | `ended` | the program jumps to itself or waits, and no interrupt can come: the only one that comes by itself is the processor's own timer | 0 |
 | `crashed` | a trap leads to a handler that traps at its own first instruction, again and again, as when no handler was set; the trap that began it is named with its place | 1 |
-| `still running` | the step budget is spent | 1 |
+| `still running` | the step budget is spent | 3 |
 
 A file that cannot be read, is no RISC-V ELF or lies outside RAM is refused, with exit code 2. So is one whose parts overlap, or whose
 start address is in none of them, as when it was linked for one address and loaded at another.

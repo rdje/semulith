@@ -14,6 +14,7 @@
 //! [`clint`] its timer, and [`finisher`] the device by which a program ends its run. [`plic`] is an interrupt
 //! controller, [`virtio_blk`] a disk and [`virtio_net`] a network card. [`computer`] is the third board,
 //! `computer-lab-v0`: the second with those three. [`carry`] takes the whole state of the last two out of them, and puts it back.
+//! [`hardware`] has what each board says of itself.
 #![forbid(unsafe_code)]
 
 #[macro_use]
@@ -27,6 +28,7 @@ mod contract;
 #[cfg(test)]
 mod expectations;
 pub mod finisher;
+pub mod hardware;
 #[cfg(test)]
 mod laboratory;
 pub mod lan9118;

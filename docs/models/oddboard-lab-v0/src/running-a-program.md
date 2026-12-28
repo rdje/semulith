@@ -38,6 +38,9 @@ board run: passed, as the program says, after 348 steps; pc = 0x40000040, x10 = 
 
 The first 43 of the 348 steps are the boot program's.
 
+A system that waits for its next interrupt never ends by itself. Give it `--steps N`: its run has exit status 3 when they are spent, and 1 only if it failed or crashed.
+`semulith board hardware --board oddboard-lab-v0` writes the board's hardware description, from the same definition as the machine, for a check against your own.
+
 An ELF file from any other tool runs the same way: `cargo run --release -p semulith-cli -- board run program.elf --board oddboard-lab-v0`. It is linked at
 `0x4000_0000`, where the RAM for programs begins, and has 16 MiB up to the gap.
 

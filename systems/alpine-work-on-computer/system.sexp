@@ -81,7 +81,7 @@
     (line "=== W-DATABASE ===")
     (line "confirmed 1")
     (never "Kernel panic") (never "Oops") (never "BUG:") (never "was not loaded") (never "=== W-DATABASE ended")
-    (exit_status 1) (power cut) (step_bound 5200000000))
+    (exit_status 3) (power cut) (step_bound 5200000000))
   (expect
     (line "OpenSBI v1.7")
     (line "=== first stage: process 1 ===")

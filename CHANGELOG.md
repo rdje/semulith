@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## SEMULITH-BC-0005 (leaf BOARD-COMPOSE.3 slice f) — A board says what it is
+
+`semulith board hardware --board NAME` writes a board's hardware description, from the same definition as the machine, so another project can
+check its own against it. `semulith version` names the build. **A run whose steps are spent has exit status 3 now, where it had 1.**
+
 ## SEMULITH-BC-0004 (leaf BOARD-COMPOSE.3 slice b) — The odd board has a book
 
 `oddboard-lab-v0` is a registered unit, and its book, `docs/models/oddboard-lab-v0/`, has a program that runs on it and a list of what goes

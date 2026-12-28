@@ -190,7 +190,7 @@ fn a_board_that_is_only_a_description_runs_a_program() {
 #[test]
 fn a_slow_clock_wakes_a_program_late() {
     let (code, _, err) = odd("odd-waits.elf", &WAITS, 40, &["--steps=2068"]);
-    assert!(code == 1 && err.contains("still running"), "{err}");
+    assert!(code == 3 && err.contains("still running"), "{err}");
     // The second tick comes with step 2,048, and its level reaches the hart 20 steps later.
     let (code, _, err) = odd("odd-waits.elf", &WAITS, 40, &["--steps=3000"]);
     assert!(code == 0 && err.contains("ended after 2070 steps"), "{err}");

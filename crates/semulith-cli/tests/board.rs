@@ -91,7 +91,7 @@ fn a_program_s_console_text_is_all_of_standard_output() {
     assert_eq!(err, report, "the text ended in the middle of a line");
     // With nothing to read the same program waits, and the budget ends the run.
     let (code, out, err) = semulith(&["board", "run", program, "--steps=5000"]);
-    assert_eq!((code, out.as_str()), (1, "ok\n"), "{err}");
+    assert_eq!((code, out.as_str()), (3, "ok\n"), "{err}");
     assert!(err.contains("still running after 5000 steps"), "{err}");
 }
 
@@ -171,7 +171,7 @@ fn a_program_that_waits_has_ended_when_no_interrupt_can_come() {
     let [li, csrw] = MIE_ALL;
     let timer = |rest: &[u32]| [&TIMER_AT_200[..], &[csrw], rest].concat();
     let ended = (0, "ended after");
-    let running = (1, "still running after 50 steps");
+    let running = (3, "still running after 50 steps");
     for (name, code, steps, expected) in [
         ("wait.elf", vec![WFI], "50", ended),
         // No source outside the processor exists, and its own timer is off.
@@ -531,7 +531,7 @@ fn an_assembly_file_runs() {
     let (code, out, err) = run(&[ENOUGH]);
     assert_eq!((code, out.as_slice()), (0, &b"H"[..]), "{err}");
     let (code, _, err) = run(&["--steps", "3"]);
-    assert_eq!(code, 1, "{err}");
+    assert_eq!(code, 3, "{err}");
     std::fs::write(&source, "lui x5, 0x10010\nnonsense x1\n").unwrap();
     let (code, _, err) = run(&[]);
     assert_eq!(code, 2, "{err}");
@@ -619,6 +619,113 @@ fn the_probes_pass_and_say_so() {
     assert_eq!((code, out.as_str()), (2, ""), "{err}");
     let why = "board probe: no board x: netboard-lab-v0, virtboard-lab-v0, computer-lab-v0 or oddboard-lab-v0";
     assert!(err.contains(why), "{err}");
+}
+
+/// Another project holds its own description of a board against the one that the program has in it.
+#[test]
+fn the_command_writes_what_a_board_says_of_itself() {
+    for board in ["netboard", "virtboard", "computer", "oddboard"] {
+        let board = format!("{board}-lab-v0");
+        let (code, out, err) = semulith(&["board", "hardware", "--board", &board]);
+        assert_eq!((code, err.as_str()), (0, ""));
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let file = root.join(format!("generated/profiles/{board}/hardware.sexp"));
+        assert_eq!(out, std::fs::read_to_string(file).unwrap());
+    }
+    for (args, why) in [
+        (
+            &["board", "hardware", "--board=x"][..],
+            "board hardware: no board x: ",
+        ),
+        (
+            &["board", "hardware"],
+            "board hardware: takes --board and nothing else",
+        ),
+        (&["version", "x"], "version: takes nothing"),
+    ] {
+        let (code, out, err) = semulith(args);
+        assert_eq!((code, out.as_str()), (2, ""));
+        assert!(err.contains(why), "{err}");
+    }
+}
+
+/// The digest is the one that any tool computes of the program's file.
+#[test]
+fn the_program_says_which_build_it_is() {
+    let (code, out, _) = semulith(&["version"]);
+    let program = std::fs::read(env!("CARGO_BIN_EXE_semulith")).unwrap();
+    let digest = semulith_verify::sha256::sha256_hex(&program);
+    let version = env!("CARGO_PKG_VERSION");
+    let said = format!("semulith {version}\nbuild sha256:{digest}\n");
+    assert_eq!((code, out), (0, said));
+}
+
+/// The line that says how a run ended begins in one of these ways, which the boards' books promise to other programs.
+#[test]
+fn the_verdict_has_the_form_that_the_books_promise() {
+    let asks = |request: u32| {
+        let upper = request.wrapping_add(0x800) & 0xFFFF_F000;
+        // lui x5, 0x100; lui x6, upper; addi x6, x6, lower; sw x6, 0(x5).
+        vec![
+            0x0010_02B7,
+            upper | 0x337,
+            request << 20 | 0x0003_0313,
+            0x0062_A023,
+        ]
+    };
+    for (name, code, steps, status, line) in [
+        (
+            "passed",
+            asks(0x5555),
+            "50",
+            0,
+            "passed, as the program says, after 4 steps; pc = 0x",
+        ),
+        (
+            "status",
+            asks(0x7_5555),
+            "50",
+            1,
+            "ended by the program with status 7, after 4 steps; pc = 0x",
+        ),
+        (
+            "failed",
+            asks(0x7_3333),
+            "50",
+            1,
+            "failed, as the program says, with code 7, after 4 steps; pc = 0x",
+        ),
+        (
+            "reset",
+            asks(0x7777),
+            "50",
+            1,
+            "stopped after 4 steps: the program asks for a reset, ",
+        ),
+        (
+            "ended",
+            vec![0x0000_006F],
+            "50",
+            0,
+            "ended after 1 steps; pc = 0x",
+        ),
+        ("crashed", vec![0], "50", 1, "crashed after 2 steps: "),
+        (
+            "spent",
+            vec![0x0000_0013; 60],
+            "50",
+            3,
+            "still running after 50 steps; pc = 0x",
+        ),
+    ] {
+        let (code, _, err) = second(&format!("verdict-{name}.elf"), &code, &["--steps", steps]);
+        assert_eq!(code, status, "{name}: {err}");
+        let line = format!("board run: {line}");
+        assert!(
+            err.lines().next().unwrap().starts_with(&line),
+            "{name}: {err}"
+        );
+    }
 }
 
 // ---- `virtboard-lab-v0`, the board with a clock
@@ -829,7 +936,7 @@ fn a_program_starts_again_as_often_as_it_may() {
     assert!(first < last, "{starts:?}");
     let budget = format!("--steps={last}");
     let (code, out, err) = again(&["--serial-input=arbr!", "--restarts=2", &budget]);
-    assert_eq!((code, out.as_str()), (1, "arbr"), "{err}");
+    assert_eq!((code, out.as_str()), (3, "arbr"), "{err}");
     assert!(
         err.contains(&format!("still running after {last} steps")),
         "{err}"
@@ -840,7 +947,7 @@ fn a_program_starts_again_as_often_as_it_may() {
     std::fs::write(&file, "type a\nkeys 72\nwait a\nwait a\nkeys 21\n").unwrap();
     let script = ["--serial-script", file.to_str().unwrap()];
     let (code, out, err) = again(&[&script[..], &["--restarts=1", "--steps=900000"]].concat());
-    assert_eq!((code, out.as_str()), (1, "a\rr"), "{err}");
+    assert_eq!((code, out.as_str()), (3, "a\rr"), "{err}");
     assert!(
         err.contains("the script was still waiting for the console to show \"a\""),
         "{err}"
@@ -922,7 +1029,7 @@ fn what_is_typed_live_can_be_played_again() {
     // The end of the input ends nothing.
     let (code, _, err) = run("--serial-live", "--steps=1000000", &[]);
     assert!(
-        code == 1 && err.contains("still running after 1000000 steps"),
+        code == 3 && err.contains("still running after 1000000 steps"),
         "{err}"
     );
 }
@@ -961,7 +1068,7 @@ fn a_run_stops_at_an_address_and_keeps_what_it_left() {
     assert!(code == 2 && err.contains("board-kept: "), "{err}");
     std::fs::remove_dir_all(&kept).unwrap();
     let (code, _, err) = second("kept.elf", &TALK, &["--stop-at=0x80000002", ENOUGH]);
-    assert!(code == 1 && err.contains("still running"), "{err}");
+    assert!(code == 3 && err.contains("still running"), "{err}");
     let (code, _, err) = second("kept.elf", &TALK, &["--stop-at=80000000", ENOUGH]);
     assert!(
         code == 2 && err.contains("--stop-at wants an address"),
@@ -983,7 +1090,7 @@ fn a_program_that_waits_for_the_timer_has_not_ended() {
     let (enable, room, wfi) = (4, 5, 6);
     let interrupts_on = (room, 0x3004_6073); // csrsi mstatus, 8
     for (name, code, steps, exit, said) in [
-        ("asleep", with(&[]), "50", 1, "still running after 50 steps"),
+        ("asleep", with(&[]), "50", 3, "still running after 50 steps"),
         // It wakes at 200 and jumps to itself, with interrupts off.
         ("awake", with(&[]), "300", 0, "ended after 20"),
         ("deaf", with(&[(enable, NOP)]), "50", 0, "ended after 8"),
@@ -1000,7 +1107,7 @@ fn a_program_that_waits_for_the_timer_has_not_ended() {
             "interruptible",
             with(&[interrupts_on, (wfi, NOP)]),
             "50",
-            1,
+            3,
             "still running after 50 steps",
         ),
         // The interrupt is taken, and no handler was set.

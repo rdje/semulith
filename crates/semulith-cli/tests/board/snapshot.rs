@@ -241,7 +241,7 @@ fn a_run_goes_on_with_another_script() {
     // The `a` that the first script has found is behind it.
     std::fs::write(&file, "wait a\nkeys 21\n").unwrap();
     let (code, out, err) = semulith(&[&always[..], &[&done, &script]].concat());
-    assert_eq!((code, out.as_str()), (1, ""), "{err}");
+    assert_eq!((code, out.as_str()), (3, ""), "{err}");
     assert!(
         err.contains("still waiting for the console to show \"a\""),
         "{err}"
@@ -425,7 +425,7 @@ fn a_run_that_ends_first_leaves_no_snapshot() {
     let options = ["--steps=1000", "--snapshot-after=90000", &into];
     let (code, _, err) = second("ends-first.elf", &AGAIN, &options);
     assert!(
-        code == 1 && err.contains("still running after 1000 steps"),
+        code == 3 && err.contains("still running after 1000 steps"),
         "{err}"
     );
     assert!(

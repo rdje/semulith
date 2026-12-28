@@ -64,7 +64,14 @@ printed and done. You can go on from one file as often as you like, so a system 
 | `stopped after` | `--snapshot-after` steps are taken, and the run is in the file | 0 |
 | `ended` | the program jumps to itself or waits, and neither the processor's nor the board's timer can wake it | 0 |
 | `crashed` | a trap leads to a handler that traps at its own first instruction, again and again | 1 |
-| `still running` | the step budget is spent | 1 |
+| `still running` | the step budget is spent | 3 |
+
+These forms are a promise to other programs, on every board. The first line on standard error that begins with `board run: ` and is not about a restart says how the run ended, with
+one of the words above right after that. The code of a program that failed stands in `failed, as the program says, with code 7, after 58 steps`, and the status of one that ended with
+another than 0 in `ended by the program with status 7, after 58 steps`.
+
+`semulith board hardware --board virtboard-lab-v0` writes the board's hardware description, which is generated from the same definition as the machine: a program's own description of the
+board can be held against it at each check. `semulith version` says which build does so.
 
 A file or a command that cannot be used has exit code 2. Nothing runs after the store that ends the program.
 

@@ -79,6 +79,8 @@
 //!   runs and prints in the `run` trace format. Exit codes: 0 — resumed;
 //!   1 — GC continuation model error; 2 — usage,
 //!   unreadable input, or a record refused.
+//! - `semulith version` — the program's version and the SHA-256 of its own file. Exit codes:
+//!   0 — printed; 2 — usage, or a file that cannot be read.
 //! - `semulith bench [--iterations N] [--reps R] [--warmup W]` — the performance
 //!   baseline (`P1-LAB.11`, RUST-04): run the four workload mixes (arithmetic,
 //!   control, memory, fault) in ARCHITECTURE §6's three modes (untraced,
@@ -203,7 +205,7 @@ use semulith_verify::snapshot::Snapshot;
 const USAGE: &str = "semulith — the laboratory control surface\n\
                      usage: semulith check-examples [--root DIR]\n\
                      \x20       semulith run <elf> [--profile NAME] [--steps N] [--base ADDR] [--size BYTES] [--trace-stores] [--trace-walks] [--events FILE]\n\
-                     \x20       semulith board run <elf> [--board NAME] [--steps N] [--serial-input TEXT] [--serial-script FILE] [--serial-live FILE] [--frames FILE] [--disk FILE] [--disk-read-only FILE] [--other-machine COMMAND] [--network-record FILE] [--network-replay FILE] [--restarts N] [--snapshot-after N] [--snapshot FILE] [--resume FILE] [--stop-at ADDRESS] [--save DIRECTORY] [--assembled] · semulith board probe [--board NAME]\n\
+                     \x20       semulith board run <elf> [--board NAME] [--steps N] [--serial-input TEXT] [--serial-script FILE] [--serial-live FILE] [--frames FILE] [--disk FILE] [--disk-read-only FILE] [--other-machine COMMAND] [--network-record FILE] [--network-replay FILE] [--restarts N] [--snapshot-after N] [--snapshot FILE] [--resume FILE] [--stop-at ADDRESS] [--save DIRECTORY] [--assembled] · semulith board probe [--board NAME] · semulith board hardware --board NAME\n\
                      \x20       semulith events summary <file.jsonl> · semulith events chrome-trace <file.jsonl>\n\
 \x20       semulith demo [--profile NAME] [--guest NAME] [--mutate NAME] [--json]\n\
                      \x20       semulith bundle --guest NAME [--mutate NAME] [--profile NAME]\n\
@@ -212,6 +214,7 @@ const USAGE: &str = "semulith — the laboratory control surface\n\
                      \x20       semulith resume <file.json>\n\
                      \x20       semulith reduce --guest NAME --mutate NAME [--profile NAME] [--evaluations N]\n\
                      \x20       semulith bench [--iterations N] [--reps R] [--warmup W]\n\
+                     \x20       semulith version\n\
                      \x20       profiles: rv64i-lab-v0 (default) · rv64gc-lab-v0 (run, demo, snapshot, resume, bundle, replay;\n\
                      \x20       other commands refuse the rv64gc profile by name; GC snapshots allow up to 64 MiB)\n\
                      \x20       either spelling reads the same: --steps 3 or --steps=3\n";
@@ -315,6 +318,7 @@ fn main() -> ExitCode {
         }
         Some("run") => run_guest(&args[1..]),
         Some("board") => board::command(&args[1..]),
+        Some("version") => version(&args[1..]),
         Some("demo") => demo(&args[1..]),
         Some("bundle") => bundle(&args[1..]),
         Some("replay") => replay(&args[1..]),
@@ -325,6 +329,26 @@ fn main() -> ExitCode {
         Some("events") => events_cmd(&args[1..]),
         _ => {
             eprint!("{USAGE}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+/// `semulith version`: the program's version, and the digest of its own file, by which another project can pin the very
+/// build that it was checked with. Exit codes: 0 printed; 2 usage, or a file that cannot be read.
+fn version(args: &[String]) -> ExitCode {
+    if !args.is_empty() {
+        return usage("version: takes nothing");
+    }
+    match std::env::current_exe().and_then(std::fs::read) {
+        Ok(program) => {
+            let digest = semulith_verify::sha256::sha256_hex(&program);
+            println!("semulith {}", env!("CARGO_PKG_VERSION"));
+            println!("build sha256:{digest}");
+            ExitCode::SUCCESS
+        }
+        Err(why) => {
+            eprintln!("version: this program cannot read its own file: {why}");
             ExitCode::from(2)
         }
     }

@@ -10,7 +10,11 @@
 //! handler whose first instruction traps to itself for ever, as when no handler was ever set. The
 //! program's console text goes to standard output and nothing else does, so it can be redirected;
 //! what became of the run goes to standard error. Exit codes: 0 the program ended, and did not say
-//! that it failed; 1 otherwise; 2 usage, or a file that cannot be used.
+//! that it failed; 3 its steps are spent, and it had not ended; 1 otherwise; 2 usage, or a file that cannot be used.
+//!
+//! `semulith board hardware --board=NAME` writes the board's hardware description to standard output, from the same
+//! definition that the machine is made from ([`semulith_board::hardware`], `BOARD-COMPOSE.3`). Another project can hold
+//! its own description of the board against it. Exit codes: 0 written; 2 usage, or a board that has none.
 //!
 //! What arrives on the serial port is known before the run: `--serial-input` gives a text that arrives
 //! from the start, and `--serial-script` a file that also says when, by what the console shows
@@ -47,6 +51,7 @@ use semulith_board::carry::{Carrier, Carry, Damaged};
 use semulith_board::clint::Clint;
 use semulith_board::computer::{self, Computer, WIRE_TICKS};
 use semulith_board::finisher::{Ask, Finisher};
+use semulith_board::hardware;
 use semulith_board::netboard::{self, Netboard, Region};
 use semulith_board::plic::Plic;
 use semulith_board::virtboard::{self, Line, Virtboard};
@@ -81,6 +86,9 @@ use share::Shares;
 use snapshot::{Origin, Run, Saved};
 
 const DEFAULT_STEPS: u64 = 100_000_000;
+/// The exit code of a run whose steps are spent. A program that never ends by itself, as a system that waits for its next
+/// timer interrupt, is told from one that failed or crashed.
+const SPENT: u8 = 3;
 const NETBOARD: &str = "netboard-lab-v0";
 const VIRTBOARD: &str = "virtboard-lab-v0";
 const COMPUTER: &str = "computer-lab-v0";
@@ -114,7 +122,20 @@ pub fn command(args: &[String]) -> ExitCode {
             [option] if option.starts_with("--board=") => probes(&option["--board=".len()..]),
             _ => usage("board probe: takes --board and nothing else"),
         },
-        _ => usage("board: run <elf> | probe"),
+        Some((action, rest)) if action == "hardware" => match rest {
+            [option] if option.starts_with("--board=") => {
+                let board = &option["--board=".len()..];
+                match hardware::description(board) {
+                    Some(text) => {
+                        print!("{text}");
+                        ExitCode::SUCCESS
+                    }
+                    None => usage(&format!("board hardware: {}", no_board(board))),
+                }
+            }
+            _ => usage("board hardware: takes --board and nothing else"),
+        },
+        _ => usage("board: run <elf> | probe | hardware"),
     }
 }
 
@@ -769,6 +790,8 @@ enum Halt {
     Reset(u64),
     /// It has not ended: this is where a snapshot is wanted.
     Snapshot,
+    /// It has not ended, and its steps are spent.
+    Spent(String),
     /// Anything else, in words.
     Failed(String),
 }
@@ -992,7 +1015,9 @@ fn until_it_ends(
         return Err(Halt::Snapshot);
     }
     let trap = last.map_or_else(String::new, |trap| format!("; its last trap: {trap}"));
-    failed(format!("still running after {budget} steps{trap}"))
+    Err(Halt::Spent(format!(
+        "still running after {budget} steps{trap}"
+    )))
 }
 
 /// Place what `image` loads in the board's RAM.
@@ -1138,6 +1163,7 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk)
         }
     }
     let mut powered = false; // the disk still has its power when the command ends
+    let mut spent = false;
     let end = loop {
         let mut end = until_it_ends(
             &mut board,
@@ -1191,6 +1217,10 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk)
         match end {
             Ok(how) => break Ok(how),
             Err(Halt::Failed(why)) => break Err(why),
+            Err(Halt::Spent(why)) => {
+                spent = true;
+                break Err(why);
+            }
             Err(Halt::Snapshot) => unreachable!("it has been taken"),
             Err(Halt::Reset(step)) if progress.restarts >= request.restarts => {
                 let why = "the program asks for a reset, and --restarts allows no other start";
@@ -1232,6 +1262,9 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk)
         }
     }
     let mut code = report(&mut board, &hart, &end);
+    if spent {
+        code = ExitCode::from(SPENT);
+    }
     if let Some(said) = shares.said() {
         eprintln!("{said}");
     }
