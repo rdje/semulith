@@ -69,6 +69,12 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
   printed one.
   Choice worth naming: in the second half of a centred cycle the text lets the deglitch circuit hold a bit, and the figure takes the comparison itself. The model follows the figure. Rejected: the
   text's reading, which needs a circuit that the figure does not have.
+  Slice e (`2026-12-28`, `SEMULITH-FE-0005`; evidence target/fe310/devices/5): **`sifive-spi-lab-v0`**, the serial interface, dossier, book and model
+  (`crates/semulith-board/src/spi.rs`). 54 rules, of which the manual leaves 20 open for a board, and 19 expected steps that were derived by hand from the manual.
+  The chip has three. One can show a flash memory in a window of the address space, from which the chip starts its programs. The model takes the number of pins, the flash and the depth of the
+  queues when it is made. It exchanges whole frames with what is on its lines, each at the cycle of its last edge.
+  **How many frames a queue holds stands nowhere in the manual**, so the board that composes the block has to say it. Choices worth naming: a read of the window takes no time, and a long read command
+  ends when a register gets another value. Rejected: a depth of eight as a fact, which is that of the same chip's UART.
 
 - ID: `MCU-FE310.3` — **the chip, composed**
   Status: `pending`
@@ -90,7 +96,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-FE310.1` | `pending` | the processor: every program needs it |
-| 2 | `MCU-FE310.2` | `active` | slice e: the serial interface; done: the clock generator, the pins, the always-on domain, pulse-width modulation |
+| 2 | `MCU-FE310.2` | `active` | slice f: the memory that is programmed once; done: the clock generator, the pins, the always-on domain, pulse-width modulation, the serial interface |
 
 ## Decisions
 
@@ -115,6 +121,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | `2026-12-28` | `MCU-FE310.2` b | the tests, checks and planted faults of the pins | 246 tests pass; 56 of 56 faults caught |
 | `2026-12-28` | `MCU-FE310.2` c | the tests, checks and planted faults of the always-on domain | 256 tests pass; 96 of 96 faults caught |
 | `2026-12-28` | `MCU-FE310.2` d | the tests, checks and planted faults of pulse-width modulation | 269 tests pass; 69 of 69 faults caught |
+| `2026-12-28` | `MCU-FE310.2` e | the tests, checks and planted faults of the serial interface | 281 tests pass; 126 of 126 faults caught |
 
 ## Commit Log
 
@@ -124,6 +131,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | `MCU-FE310.2` b | `SEMULITH-FE-0002` | the pins |
 | `MCU-FE310.2` c | `SEMULITH-FE-0003` | the always-on domain |
 | `MCU-FE310.2` d | `SEMULITH-FE-0004` | pulse-width modulation |
+| `MCU-FE310.2` e | `SEMULITH-FE-0005` | the serial interface |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -159,8 +167,17 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 - [x] **NO REGRESSION** — the board crate's other tests are among these 269 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-FE310.2` slice e (`2026-12-28`, `SEMULITH-FE-0005`):
+
+- [x] **ROOT CAUSE (the issue)** — the serial interface of the FE310-G002 had no model: `git ls-files crates/semulith-board/src/spi.rs` named no file.
+- [x] **FIX** — `profiles/sifive-spi-lab-v0/`, `docs/models/sifive-spi-lab-v0/`, `crates/semulith-board/src/spi.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 281 passed; 0 failed`, with the 19 expected steps and 108 checks; `python3 -B target/fe310/devices/mutate.py 5 spi` → `126 of 126 caught`.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 281 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-28`: `.2` slice e done (`SEMULITH-FE-0005`): the serial interface.
 - `2026-12-28`: `.2` slice d done (`SEMULITH-FE-0004`): pulse-width modulation.
 - `2026-12-28`: `.2` slice c done (`SEMULITH-FE-0003`): the always-on domain.
 - `2026-12-28`: `.2` slice b done (`SEMULITH-FE-0002`): the pins.

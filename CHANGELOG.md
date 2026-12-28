@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## SEMULITH-FE-0005 (leaf MCU-FE310.2 slice e) — The interface behind which the microcontroller has its programs
+
+The fifth device of the FE310-G002 exchanges short frames with other chips. The first of its three instances also shows a flash memory as if it
+were ordinary memory, and that is where the chip finds its programs. The contract has 54 rules, and it says for the first time in this
+project when each frame is over, to the cycle. The model was compared with a second account that writes a calendar of clock edges, and
+126 mistakes planted on purpose were all caught. No board uses it yet.
+
 ## SEMULITH-FE-0004 (leaf MCU-FE310.2 slice d) — The part of the microcontroller that dims a light
 
 The fourth device of the FE310-G002 switches an output on and off so fast that a lamp looks dimmed. The chip has three of them. The contract
@@ -243,9 +250,4 @@ Five small programs now test the second board: its serial port, its timer, what 
 
 The 42 comparisons measured in the previous change now count: 46 of the processor's 48 requirements read `implemented` again, each backed by a recorded result. Before version 3 can be accepted, the long test
 campaigns must run again on the new engine, and once on GitHub's machines.
-
-## SEMULITH-P4-0454 (leaf P4-SYSTEM.26 slice d) — the 42 comparisons with the reference model, run again
-
-Each of the 42 comparisons declared in the previous change ran once. In every one, our processor and the reference model agree step by step, and a deliberately wrong expectation is caught. The 41 programs that did
-not change gave exactly the traces they gave before, byte for byte. The results count for the processor's report with the next change.
 
