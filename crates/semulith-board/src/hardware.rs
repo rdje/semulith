@@ -18,6 +18,7 @@ pub const DESCRIPTIONS: &[(&str, &str)] = descriptions![
     "virtboard-lab-v0",
     "computer-lab-v0",
     "oddboard-lab-v0",
+    "clockboard-lab-v0",
 ];
 
 /// The description of `board`, if it has one.

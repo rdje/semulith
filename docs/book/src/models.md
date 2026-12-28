@@ -49,6 +49,9 @@ Registered units:
 - **`oddboard-lab-v0`** (kind: board) — `docs/models/oddboard-lab-v0/`. A board without a model of its own, put
   together from its description, and unlike QEMU's `virt` machine on purpose: a test for software that has
   only run there (`BOARD-COMPOSE.3`).
+- **`clockboard-lab-v0`** (kind: board) — `docs/models/clockboard-lab-v0/`. Another board that is only a description, with the
+  addresses of QEMU's `virt` machine and its real-time clock: for software that reads the date or sets an
+  alarm (`BOARD-COMPOSE.7`).
 
 The device/board books adapt the arc: devices have no instruction encodings or
 pinned CPU reference models. Their materials fragments state those limits.

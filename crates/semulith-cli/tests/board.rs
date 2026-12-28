@@ -617,14 +617,20 @@ fn the_probes_pass_and_say_so() {
     }
     let (code, out, err) = semulith(&["board", "probe", "--board", "x"]);
     assert_eq!((code, out.as_str()), (2, ""), "{err}");
-    let why = "board probe: no board x: netboard-lab-v0, virtboard-lab-v0, computer-lab-v0 or oddboard-lab-v0";
+    let why = "board probe: no board x: netboard-lab-v0, virtboard-lab-v0, computer-lab-v0, oddboard-lab-v0 or clockboard-lab-v0";
     assert!(err.contains(why), "{err}");
 }
 
 /// Another project holds its own description of a board against the one that the program has in it.
 #[test]
 fn the_command_writes_what_a_board_says_of_itself() {
-    for board in ["netboard", "virtboard", "computer", "oddboard"] {
+    for board in [
+        "netboard",
+        "virtboard",
+        "computer",
+        "oddboard",
+        "clockboard",
+    ] {
         let board = format!("{board}-lab-v0");
         let (code, out, err) = semulith(&["board", "hardware", "--board", &board]);
         assert_eq!((code, err.as_str()), (0, ""));

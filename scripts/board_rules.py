@@ -32,8 +32,10 @@ SERIAL = ("sifive-uart", "tl16c550c")   # the kinds of device that are a serial 
 LATEST = 63                             # the machine of semulith_board::assembled keeps the levels of so many steps
 CLOCK, CONTROLLER = ("sifive-clint",), ("riscv-plic",)
 SOURCES, CONTEXTS, PRIORITY = 1023, 15872, 32   # the most a RISC-V PLIC has (REQ-D-PLIC-SOURCES, -CONTEXTS, -MAP)
-NUMBERS = ("register-spacing", "input-hz", "steps-between-looks")   # what a part may leave to its board, but for an address
-FACTS = {"tl16c550c": ("input_hz",), "virtio-blk": ("steps_between_looks",), "virtio-net": ("steps_between_looks", "ethernet_address")}
+NUMBERS = ("register-spacing", "input-hz", "steps-between-looks", "starts-at-ns")   # what a part may leave to its board, but for an address
+FACTS = {"tl16c550c": ("input_hz",), "virtio-blk": ("steps_between_looks",), "virtio-net": ("steps_between_looks", "ethernet_address"),
+         "goldfish-rtc": ("starts_at_ns",)}
+DATES = 1 << 64                         # a clock has as many nanoseconds
 SPACED = ("tl16c550c",)                 # the kinds whose registers a board may put further apart
 MEMORY = ("ram", "rom")
 HARTS = 1                               # every contract of a processor here has one hart; MC-MULTICORE.1 changes that
@@ -277,11 +279,13 @@ def rom_program(b):
 def part_facts(b):
     said = []
     for d in b["devices"]:
-        given = {n for n in ("input_hz", "steps_between_looks", "ethernet_address") if d[n] is not None}
+        given = {n for n in ("input_hz", "steps_between_looks", "starts_at_ns", "ethernet_address") if d[n] is not None}
         wanted = set(FACTS.get(d["kind"], ()))
         said += [f"device '{d['id']}' does not say its {n.replace('_', '-')}, which its part leaves to the board" for n in sorted(wanted - given)]
         said += [f"device '{d['id']}' says its {n.replace('_', '-')}, and a {d['kind']} has none" for n in sorted(given - wanted)]
         said += [f"device '{d['id']}' has a {n} of {d[n]}" for n in ("input_hz", "steps_between_looks") if d[n] is not None and d[n] < 1]
+        date = d["starts_at_ns"]
+        said += [f"device '{d['id']}' is switched on at {date} ns, and its time goes from 0 to 2^64 - 1"] if date is not None and not 0 <= date < DATES else []
         apart = d["register_spacing"]
         if apart is not None and (d["kind"] not in SPACED or apart not in (1, 2, 4, 8)):
             said.append(f"device '{d['id']}' has its registers {apart} bytes apart, which its part does not allow")

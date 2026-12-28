@@ -8,7 +8,7 @@
 > restates them. What this chapter adds is the *demand* and the *price*, measured on the
 > two processor units this project has actually built — `rv64i-lab-v0` (CPU) and
 > `dsp56300-lab-v0` (DSP) — and on the boards that run programs, `netboard-lab-v0`,
-> `virtboard-lab-v0`, `computer-lab-v0` and `oddboard-lab-v0`. (The *device* units are registered and fully dossiered; their
+> `virtboard-lab-v0`, `computer-lab-v0`, `oddboard-lab-v0` and `clockboard-lab-v0`. (The *device* units are registered and fully dossiered; their
 > per-category demand is the device dossiers' own.)
 >
 > **This is a live chapter.** It is re-derived, not just re-read: each unit the project

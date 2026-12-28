@@ -180,4 +180,18 @@ platform-processor-facts (oddboard-lab-v0)	profiles/rv64gc-lab-v0/profile.sexp	g
 platform-environment-parameters (oddboard-lab-v0)	profiles/rv64gc-lab-v0/contract-obligations.sexp	generated/profiles/oddboard-lab-v0/platform.sexp	PLATFORM-GEN
 board-definition (oddboard-lab-v0)	profiles/oddboard-lab-v0/board.sexp	docs/models/oddboard-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
 internal-contracts (oddboard-lab-v0)	profiles/oddboard-lab-v0/	docs/models/oddboard-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
+obligations (clockboard-lab-v0)	generated/profiles/clockboard-lab-v0/requirements.sexp	generated/profiles/clockboard-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
+encodings (clockboard-lab-v0)	definitions/riscv/	generated/profiles/clockboard-lab-v0/encoding.sexp	BOARD-GEN
+composed-catalogues (clockboard-lab-v0)	profiles/clockboard-lab-v0/board.sexp	generated/profiles/clockboard-lab-v0/requirements.sexp	BOARD-GEN
+composed-catalogues (clockboard-lab-v0)	profiles/clockboard-lab-v0/board.sexp	generated/profiles/clockboard-lab-v0/contract-obligations.sexp	BOARD-GEN
+composed-catalogues (clockboard-lab-v0)	profiles/clockboard-lab-v0/board.sexp	generated/profiles/clockboard-lab-v0/sources.sexp	BOARD-GEN
+composition-manifest (clockboard-lab-v0)	profiles/clockboard-lab-v0/board.sexp	generated/profiles/clockboard-lab-v0/composition.sexp	BOARD-GEN
+board-map (clockboard-lab-v0)	profiles/clockboard-lab-v0/board.sexp	generated/profiles/clockboard-lab-v0/hardware.sexp	BOARD-GEN
+board-map (clockboard-lab-v0)	profiles/clockboard-lab-v0/board.sexp	generated/profiles/clockboard-lab-v0/map.md	BOARD-GEN
+board-map (clockboard-lab-v0)	profiles/clockboard-lab-v0/board.sexp	generated/profiles/clockboard-lab-v0/map.rs	BOARD-GEN
+platform-export (clockboard-lab-v0)	profiles/clockboard-lab-v0/board.sexp	generated/profiles/clockboard-lab-v0/platform.sexp	PLATFORM-GEN
+platform-processor-facts (clockboard-lab-v0)	profiles/rv64gc-lab-v0/profile.sexp	generated/profiles/clockboard-lab-v0/platform.sexp	PLATFORM-GEN
+platform-environment-parameters (clockboard-lab-v0)	profiles/rv64gc-lab-v0/contract-obligations.sexp	generated/profiles/clockboard-lab-v0/platform.sexp	PLATFORM-GEN
+board-definition (clockboard-lab-v0)	profiles/clockboard-lab-v0/board.sexp	docs/models/clockboard-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
+internal-contracts (clockboard-lab-v0)	profiles/clockboard-lab-v0/	docs/models/clockboard-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 book index (semulith-book)	docs/book/src/	docs/book/src/index.md	BOOK-INDEX

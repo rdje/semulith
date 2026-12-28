@@ -134,6 +134,13 @@ Three things follow, in this order:
   No chip has it, so its authority is QEMU's code at the held commit. 29 rules, of which that code leaves 6 open for a board, and 20 expected steps, written before the model.
   Choice worth naming: **the model asks no clock of the computer.** The board says at which date it is switched on and how much time has passed, so a run can be repeated.
   Rejected: the Android emulator's older description as the first source. It has four registers less, and an alarm that does nothing; a program meets the code.
+  Slice b (`2026-12-28`, `SEMULITH-BC-0007`; evidence target/clock/b): **`clockboard-lab-v0`**, the second board with the interrupt controller of the third and the clock, at the addresses and with the interrupt
+  numbers of QEMU's `virt` machine. It is only a description. The machine for described boards learned one new part, and every later board can have it.
+  Choice worth naming: **the date is a fact of the board, and was chosen.** It is a whole second, 2026-12-25 12:52:35 UTC, and the low half of the time runs over 3,998,208 ns later. So a program that reads the
+  two halves in the wrong order can be caught at the start of a run, and not once in 43 million steps.
+  Found while building it: a restart made a new machine with the old disk and nothing else, so a clock would have lost its time; the board says now what a reset leaves (`Assembled::restarted`). And the command
+  took a program that waits for an alarm for one that waits for nothing, and ended the run.
+  Rejected: the date in the manifest for compatibility checkers. A system that counted on it would run on one day only. It stands in the hardware description.
 
 ## Current Frontier
 
@@ -142,7 +149,7 @@ Three things follow, in this order:
 | 1 | `BOARD-COMPOSE.1` | `active` | slice b: what a start needs, for a board that says it is for Linux |
 | 2 | `BOARD-COMPOSE.2` | `active` | slice b: interrupts, memory accesses, clocks and usual answers of the parts, as data |
 | 3 | `BOARD-COMPOSE.3` | `active` | slice c: the odd board's firmware probes |
-| 2 | `BOARD-COMPOSE.7` | `active` | slice b: a board with the clock, for archogen |
+| 2 | `BOARD-COMPOSE.7` | `active` | slice c: a board with the clock that is unlike QEMU's machine |
 
 ## Decisions
 
@@ -178,6 +185,7 @@ Three things follow, in this order:
 | `2026-12-28` | `BOARD-COMPOSE.3` b | UNIT-BOOKS, MATERIALS-BILL and SCOPE-COVERAGE with the new unit; the program of the book's page run on the board | hold; it says `ok` and passes after 348 steps |
 | `2026-12-28` | `BOARD-COMPOSE.3` f | the description of each board against the machine's plan; the command's tests; planted faults | the same places and clocks; every form of the verdict held; 11 of 11 faults caught |
 | `2026-12-28` | `BOARD-COMPOSE.7` a | the unit's tests, checks and planted faults | 251 tests pass; 51 of 51 faults caught |
+| `2026-12-28` | `BOARD-COMPOSE.7` b | the board's tests, the command's, the rules' controls, planted faults | 261 and 72 tests pass; 27 of 27 faults caught |
 
 ## Commit Log
 
@@ -189,6 +197,7 @@ Three things follow, in this order:
 | `BOARD-COMPOSE.3` b | `SEMULITH-BC-0004` | the odd board's book and registration; programs in assembly begin where the board's RAM does |
 | `BOARD-COMPOSE.3` f | `SEMULITH-BC-0005` | the command writes a board's hardware description; a spent budget has a status of its own |
 | `BOARD-COMPOSE.7` a | `SEMULITH-BC-0006` | QEMU's real-time clock: dossier, book and model |
+| `BOARD-COMPOSE.7` b | `SEMULITH-BC-0007` | a board that knows the date, put together from its description |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -240,8 +249,17 @@ Three things follow, in this order:
 - [x] **NO REGRESSION** — the board crate's other tests are among these 251 (`cargo test -p semulith-board --lib`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`BOARD-COMPOSE.7` slice b (`2026-12-28`, `SEMULITH-BC-0007`):
+
+- [x] **ROOT CAUSE (the issue)** — a described board could not have a clock: `python3 scripts/check_sexp_schema.py` on this definition → `field "kind": "goldfish-rtc" is not one of`, `rc=1`; and `semulith board run --restarts` made its new machine from the disk alone.
+- [x] **FIX** — `Part::Clock` and `Assembled::restarted` in `crates/semulith-board/src/assembled.rs`, `starts-at-ns` in the schemas, the rules and the generator, `profiles/clockboard-lab-v0/` with its book; the command finds its boards in one list.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board --lib` → `test result: ok. 261 passed; 0 failed`; `cargo test -p semulith-cli --test board` → `test result: ok. 72 passed; 0 failed`; `python3 scripts/board_rules.py --self-test` → `83 pass / 0 fail`; 27 of 27 planted faults caught (`target/clock/mut/b/faults.log`).
+- [x] **NO REGRESSION** — the boards that were written by hand still judge the machine for described boards (`cargo test -p semulith-board --lib assembled`), and 100,000,000 steps of a loop take 0.4 % more instructions on it than before.
+- [x] **LOCKSTEP** — the board's dossier, verdict and book, the project book's list of units, the plan's chapter, `README.md`, the live documents.
+
 ## Changelog
 
+- `2026-12-28`: `.7` slice b (`SEMULITH-BC-0007`): `clockboard-lab-v0`, a board that knows the date.
 - `2026-12-28`: `.7` slice a (`SEMULITH-BC-0006`): QEMU's real-time clock is a unit.
 - `2026-12-28`: `.3` slice f (`SEMULITH-BC-0005`): the command writes a board's hardware description, and a spent budget has exit status 3.
 - `2026-12-28`: `.3` slice b (`SEMULITH-BC-0004`): the odd board is a registered unit with a book.

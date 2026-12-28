@@ -92,8 +92,9 @@ const SPENT: u8 = 3;
 const NETBOARD: &str = "netboard-lab-v0";
 const VIRTBOARD: &str = "virtboard-lab-v0";
 const COMPUTER: &str = "computer-lab-v0";
-/// No model of this one was written: its machine is always put together from its description.
-const ODDBOARD: &str = "oddboard-lab-v0";
+/// The boards with a model that was written for them. The machine of any other is always put together from its
+/// description.
+const WRITTEN: [&str; 3] = [NETBOARD, VIRTBOARD, COMPUTER];
 /// The processor has the C extension, so an instruction starts at any even address.
 const IALIGN_BITS: u64 = 16;
 /// Steps between two looks at the console: some milliseconds. Keys arrive at a look.
@@ -205,7 +206,7 @@ impl Request {
             } else if let Some(path) = arg.strip_prefix("--resume=") {
                 request.resume = Some(path.to_owned());
             } else if let Some(name) = arg.strip_prefix("--board=") {
-                if ![NETBOARD, VIRTBOARD, COMPUTER, ODDBOARD].contains(&name) {
+                if hardware::description(name).is_none() {
                     return Err(no_board(name));
                 }
                 request.board = name.to_owned();
@@ -235,7 +236,7 @@ impl Request {
                 return Err("more than one program".to_owned());
             }
         }
-        request.assembled |= request.board == ODDBOARD;
+        request.assembled |= !WRITTEN.contains(&request.board.as_str());
         let board = &request.board;
         if request.assembled && assembled::plan(board).is_none() {
             return Err(format!(
@@ -316,7 +317,10 @@ impl Request {
 }
 
 fn no_board(name: &str) -> String {
-    format!("no board {name}: {NETBOARD}, {VIRTBOARD}, {COMPUTER} or {ODDBOARD}")
+    let boards = hardware::DESCRIPTIONS.iter().map(|(board, _)| *board);
+    let boards: Vec<&str> = boards.collect();
+    let (last, others) = boards.split_last().expect("there are boards");
+    format!("no board {name}: {} or {last}", others.join(", "))
 }
 
 /// The file that a disk option names, and whether the disk can only be read.
@@ -433,6 +437,13 @@ trait Machine: Environment {
     /// reset is asked.
     fn take_input(&mut self) -> Vec<u8> {
         Vec::new()
+    }
+    /// The board after a cold reset, with `serial_input` still to arrive. Only one that a program can reset is asked.
+    fn restarted(self, _serial_input: &[u8]) -> Self
+    where
+        Self: Sized,
+    {
+        self
     }
     /// All of the board's state goes to `by`, or comes from there. Only a board that has snapshots is asked.
     fn state(&mut self, _by: &mut Carrier<'_>) -> Result<(), Damaged> {
@@ -593,6 +604,10 @@ impl Machine for Virtboard {
         Virtboard::take_input(self)
     }
 
+    fn restarted(self, serial_input: &[u8]) -> Self {
+        Virtboard::new(serial_input)
+    }
+
     fn state(&mut self, by: &mut Carrier<'_>) -> Result<(), Damaged> {
         self.carry(by)
     }
@@ -696,6 +711,10 @@ impl Machine for Computer {
 
     fn take_input(&mut self) -> Vec<u8> {
         Computer::take_input(self)
+    }
+
+    fn restarted(self, serial_input: &[u8]) -> Self {
+        Computer::new(serial_input, self.into_parts().1)
     }
 
     fn into_disk(self) -> Option<VirtioBlk> {
@@ -1056,7 +1075,10 @@ fn load<M: Machine>(board: &mut M, image: &elf::Image, bytes: &[u8]) -> Result<(
 }
 
 /// Run the program on the board that `new` makes, given what its wires will bring.
-fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk) -> M) -> ExitCode {
+fn run<M: Machine>(
+    request: &Request,
+    new: impl FnOnce(&[u8], &[Vec<u8>], VirtioBlk) -> M,
+) -> ExitCode {
     let refused = |what: &str, why: &dyn std::fmt::Display| {
         eprintln!("board run: {what}: {why}");
         ExitCode::from(2)
@@ -1242,9 +1264,7 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk)
                 outside.typist.script.starts_again();
                 shares.starts_again();
                 shown.written = 0;
-                let disk = board.into_disk();
-                let disk = disk.unwrap_or_else(|| VirtioBlk::new(Vec::new()));
-                board = new(&input, &recorded, disk);
+                board = board.restarted(&input);
                 hart = start(&mut board);
                 if let Err(why) = load(&mut board, &image, &bytes) {
                     return refused(&request.program, &why);

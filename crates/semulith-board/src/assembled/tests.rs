@@ -193,3 +193,81 @@ fn it_answers_any_request_as_the_board_that_was_written_by_hand() {
         }
     }
 }
+
+/// Three steps in a second, and a clock for which a step is a third of a second.
+static THIRDS: Plan = Plan {
+    board: "thirds",
+    steps_hz: 3,
+    steps_per_tick: 1,
+    level_delay: 0,
+    places: &[
+        crate::assembled::Place {
+            name: "one",
+            region: Region {
+                base: 0,
+                size: 0x1000,
+            },
+            part: Part::Clock {
+                starts_at: 7,
+                source: None,
+            },
+        },
+        crate::assembled::Place {
+            name: "other",
+            region: Region {
+                base: 0x1000,
+                size: 0x1000,
+            },
+            part: Part::Clock {
+                starts_at: 0,
+                source: None,
+            },
+        },
+    ],
+};
+
+#[test]
+fn a_clock_loses_nothing_of_a_step_that_is_no_whole_nanosecond() {
+    let mut board = Assembled::new(&THIRDS, b"", VirtioBlk::new(Vec::new()));
+    let mut hart = ArchitecturalState::zeroed_at(0);
+    let mut seen = Vec::new();
+    for _ in 0..3 {
+        board.between(&mut hart);
+        seen.push(board.clock().unwrap().time() - 7);
+    }
+    assert_eq!(seen, [333_333_333, 666_666_666, 1_000_000_000]);
+    // Of two clocks each keeps its own time, and the first alarm counts.
+    let mut set = |addr: u64, data: u64| {
+        let width = AccessWidth::W;
+        board.request(Request::Store { width, addr, data }).unwrap();
+    };
+    for (clock, alarm) in [(0, 1_333_333_341), (0x1000, 1_333_333_333)] {
+        set(clock + 0x10, 1);
+        set(clock + 8, alarm);
+    }
+    // One third of a second leads to the second alarm, and is a nanosecond too short for the first.
+    assert_eq!(board.alarm_in(), Some(1));
+    board.between(&mut hart);
+    assert_eq!(board.clocks[1].device.asks_in(), None);
+    assert_eq!(board.alarm_in(), Some(1));
+    // Two thirds of a nanosecond are carried here, so one step is enough for a wait that looks a nanosecond longer than it.
+    let mut near = board.clone();
+    near.between(&mut hart);
+    let (width, addr, data) = (AccessWidth::W, 8, 2_000_000_007);
+    near.request(Request::Store { width, addr, data }).unwrap();
+    assert_eq!(near.alarm_in(), Some(1));
+    near.between(&mut hart);
+    assert_eq!(near.alarm_in(), None);
+    // A saved machine has the fraction of a nanosecond too.
+    let mut other = Assembled::new(&THIRDS, b"", VirtioBlk::new(Vec::new()));
+    Carrier::back(&Carrier::out(&mut board), &mut other).expect("it fits");
+    // And it goes on through a reset.
+    let mut again = board.clone().restarted(b"");
+    for _ in 0..2 {
+        for machine in [&mut board, &mut other, &mut again] {
+            machine.between(&mut hart);
+            let of_the_first = (machine.clock().unwrap().time() - 7) % 1_000_000_000;
+            assert!([666_666_666, 0].contains(&of_the_first), "{of_the_first}");
+        }
+    }
+}

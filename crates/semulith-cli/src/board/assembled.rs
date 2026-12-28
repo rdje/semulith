@@ -3,26 +3,21 @@
 use super::{
     a_timer, remarks_of, remarks_of_masters, supervisor_timer_expired, Machine, Network, Step,
 };
-use semulith_board::assembled::{Assembled, Part, Plan};
+use semulith_board::assembled::{Assembled, Part, Plan, PLANS};
 use semulith_board::carry::{Carrier, Carry, Damaged};
-use semulith_board::computer::{self, WIRE_TICKS};
+use semulith_board::computer::WIRE_TICKS;
+use semulith_board::goldfish::Goldfish;
 use semulith_board::netboard::Region;
-use semulith_board::virtboard::{self, Stop};
+use semulith_board::virtboard::Stop;
 use semulith_board::virtio_blk::VirtioBlk;
-use semulith_board::{oddboard, virtio_net::VirtioNet};
+use semulith_board::virtio_net::VirtioNet;
 use semulith_core::exec_rv64gc::HartEvent;
 use semulith_core::inputs::Inputs;
 use semulith_core::state_rv64gc::ArchitecturalState;
 
 /// The plan of `board`, if a machine can be put together from its description.
 pub fn plan(board: &str) -> Option<&'static Plan> {
-    [
-        &virtboard::map::PLAN,
-        &computer::map::PLAN,
-        &oddboard::map::PLAN,
-    ]
-    .into_iter()
-    .find(|plan| plan.board == board)
+    PLANS.into_iter().find(|plan| plan.board == board)
 }
 
 /// Whether the description of `board` has a part of that kind.
@@ -82,7 +77,8 @@ impl Machine for Assembled {
     /// on its way to the hart, and what the devices have to say comes through a controller if there is one.
     fn may_be_interrupted(&self, hart: &mut ArchitecturalState, outside: bool) -> bool {
         let now = self.inputs();
-        let coming = outside || !self.rests() || !self.sent().is_empty();
+        let coming =
+            outside || !self.rests() || !self.sent().is_empty() || self.alarm_in().is_some();
         let coming = coming && self.controller().is_some();
         // The board drives the levels again at its next step.
         hart.drive(Inputs {
@@ -114,6 +110,10 @@ impl Machine for Assembled {
         Assembled::take_input(self)
     }
 
+    fn restarted(self, serial_input: &[u8]) -> Self {
+        Assembled::restarted(self, serial_input)
+    }
+
     fn into_disk(self) -> Option<VirtioBlk> {
         Assembled::into_disk(self)
     }
@@ -126,6 +126,9 @@ impl Machine for Assembled {
         let timer = self.timer();
         let timer = timer.and_then(|clint| a_timer(clint, hart, |due| self.steps_until(due)));
         let mut begun: Vec<String> = timer.into_iter().collect();
+        if let Some(steps) = self.alarm_in() {
+            begun.push(format!("an alarm that rings in {steps} steps"));
+        }
         if self.disk().is_some_and(VirtioBlk::is_notified) {
             begun.push("a request to the disk".to_owned());
         }
@@ -149,6 +152,12 @@ impl Machine for Assembled {
             self.disk(),
             self.card(),
         ));
+        let ignored = self.clock().map_or(0, Goldfish::off_map);
+        if ignored > 0 {
+            said.push(format!(
+                "accesses to the clock that reach no register: {ignored}"
+            ));
+        }
         said
     }
 }

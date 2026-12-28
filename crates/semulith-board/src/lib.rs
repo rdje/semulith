@@ -22,6 +22,7 @@ pub mod carry;
 pub mod assembled;
 mod bus;
 pub mod clint;
+pub mod clockboard;
 pub mod computer;
 #[cfg(test)]
 mod contract;

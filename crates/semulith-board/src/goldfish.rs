@@ -118,6 +118,12 @@ impl Goldfish {
         self.pending && self.enabled
     }
 
+    /// Whether a request may raise the line.
+    #[must_use]
+    pub fn is_enabled(&self) -> bool {
+        self.enabled
+    }
+
     /// Accesses inside the block that reached no register, or not in this direction. A program cannot see it.
     #[must_use]
     pub fn off_map(&self) -> u64 {

@@ -1,6 +1,6 @@
 use super::*;
 use crate::bus::Region;
-use crate::{computer, netboard, oddboard, virtboard};
+use crate::netboard;
 
 /// The value of `(name value)` or `(name "value")` in `line`.
 fn field<'a>(line: &'a str, name: &str) -> &'a str {
@@ -40,11 +40,7 @@ fn a_description_is_of_its_board() {
 /// Every region of the description is where the machine has it, and the machine has no others.
 #[test]
 fn a_description_has_the_places_of_the_machine() {
-    for plan in [
-        &virtboard::map::PLAN,
-        &computer::map::PLAN,
-        &oddboard::map::PLAN,
-    ] {
+    for plan in crate::assembled::PLANS {
         let text = description(plan.board).unwrap();
         let mut described = regions(text);
         let mut there: Vec<(String, Region)> = Vec::new();

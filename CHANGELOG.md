@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-BC-0007 (leaf BOARD-COMPOSE.7 slice b) — A board that knows the date
+
+`clockboard-lab-v0` has the serial port, the timers, the interrupt controller and the real-time clock of QEMU's `virt` machine, at the same addresses. It is put together from its
+description. The board states the date on which it is switched on, so every run sees the same times, and the date lies 4 milliseconds before the low half of the clock runs over: the moment that
+a program which reads the halves in the wrong order gets wrong. A reset leaves the clock going. `semulith board run program.elf --board clockboard-lab-v0` runs a program on it.
+
 ## SEMULITH-BC-0006 (leaf BOARD-COMPOSE.7 slice a) — A clock that knows the date
 
 The real-time clock of QEMU's RISC-V machine has a dossier, a book and a model, `goldfish-rtc-lab-v0`. It counts nanoseconds since 1970 and has an alarm. The model never asks
@@ -237,8 +243,4 @@ The processor also learns that a device can write to memory by itself, as a disk
 ## SEMULITH-P5-0047 (leaf P5-BOARD.15 slice f) — a second board, with a clock
 
 The new board has 128 MiB of memory, a serial port, a timer and a device by which a program ends its run, at the addresses QEMU uses. A program on it can sleep until the timer wakes it, and can say whether it passed. Every run is the same, tick for tick. 203 of the laboratory's 210 programs run on it unchanged. It runs from Rust; the command comes next.
-
-## SEMULITH-P5-0046 (leaf P5-BOARD.15 slice d) — a program can say that it has finished
-
-On the first board a program can only stop by doing nothing for ever. The next board gets a small device to which a program writes one number: finished, failed with a code, or start again. It behaves as the same device in QEMU, with 13 rules, each tested on the model and on a deliberately broken one. All parts of the next board now exist.
 

@@ -6,7 +6,7 @@
 //! written by hand are its judges: from their descriptions it does what they do, to the last value of
 //! their state (`BOARD-COMPOSE.3`).
 //!
-//! Between two steps of the hart, in this order: the clock ticks, each disk works if it is time, each
+//! Between two steps of the hart, in this order: the timer block and the clocks go on, each disk works if it is time, each
 //! network card sends a packet if it is time and receives what arrives now, the devices' lines reach the
 //! interrupt controller, and the hart is handed its inputs.
 use crate::bus::{self, OutsideRam, Region};
@@ -14,6 +14,7 @@ use crate::carry::{Carrier, Carry, Damaged};
 use crate::clint::Clint;
 use crate::computer::{NotOnTheWire, Passage, Turn, Wire};
 use crate::finisher::Finisher;
+use crate::goldfish::Goldfish;
 use crate::plic::{Plic, Shape};
 use crate::ram::Ram;
 use crate::virtboard::{Line, Stop};
@@ -38,6 +39,14 @@ pub struct Plan {
     /// What answers where. Programs are loaded into the first RAM.
     pub places: &'static [Place],
 }
+
+/// The boards whose machine can be put together from their description.
+pub static PLANS: [&Plan; 4] = [
+    &crate::virtboard::map::PLAN,
+    &crate::computer::map::PLAN,
+    &crate::oddboard::map::PLAN,
+    &crate::clockboard::map::PLAN,
+];
 
 /// A region and what stands in it.
 #[derive(Debug)]
@@ -77,6 +86,13 @@ pub enum Part {
     Timer,
     /// The test device.
     Finisher,
+    /// A clock that knows the date.
+    Clock {
+        /// The date at which it is switched on, in nanoseconds since the beginning of 1970.
+        starts_at: u64,
+        /// Its source of the interrupt controller, if it has one.
+        source: Option<usize>,
+    },
     /// The interrupt controller.
     Controller {
         /// Its sources, contexts and bits of priority.
@@ -148,6 +164,40 @@ impl<T: Carry> Carry for InTurns<T> {
     }
 }
 
+const NS_IN_A_SECOND: u64 = 1_000_000_000;
+
+/// A clock that goes as the hart's steps do. The nanoseconds of a step need not be a whole number.
+#[derive(Clone)]
+struct Paced {
+    clock: Goldfish,
+    steps_hz: u64,
+    /// What has passed and the clock has not been told, in units of 1 ns / `steps_hz`.
+    behind: u64,
+}
+
+carried!(Paced {
+    clock,
+    steps_hz,
+    behind
+});
+
+impl Paced {
+    /// One step has passed.
+    fn step(&mut self) {
+        let passed = NS_IN_A_SECOND + self.behind;
+        self.clock.pass(passed / self.steps_hz);
+        self.behind = passed % self.steps_hz;
+    }
+
+    /// The steps until the alarm asks for an interrupt, if one waits and may ask.
+    fn asks_in(&self) -> Option<u64> {
+        let waits = self.clock.waits().filter(|_| self.clock.is_enabled())?;
+        let of_a_step = u128::from(waits) * u128::from(self.steps_hz) - u128::from(self.behind);
+        let steps = of_a_step.div_ceil(u128::from(NS_IN_A_SECOND));
+        Some(u64::try_from(steps).unwrap_or(u64::MAX))
+    }
+}
+
 /// The interrupt controller, its contexts for machine and supervisor mode, and what it notifies there.
 #[derive(Clone)]
 struct Controller {
@@ -176,6 +226,7 @@ enum Site {
     Timer,
     Finisher,
     Controller,
+    Clock(usize),
     Disk(usize),
     Card(usize),
 }
@@ -189,6 +240,7 @@ pub struct Assembled {
     timer: Option<Clint>,
     finisher: Option<Finisher>,
     controller: Option<Controller>,
+    clocks: Vec<Wired<Paced>>,
     disks: Vec<Wired<InTurns<VirtioBlk>>>,
     cards: Vec<Wired<InTurns<VirtioNet>>>,
     wire: Wire,
@@ -213,6 +265,7 @@ impl Carry for Assembled {
             timer,
             finisher,
             controller,
+            clocks,
             disks,
             cards,
             wire,
@@ -227,6 +280,7 @@ impl Carry for Assembled {
         Carry::carry_all(timer.as_mut_slice(), by)?;
         Carry::carry_all(finisher.as_mut_slice(), by)?;
         Carry::carry_all(controller.as_mut_slice(), by)?;
+        Carry::carry_all(clocks, by)?;
         Carry::carry_all(disks, by)?;
         Carry::carry_all(cards, by)?;
         wire.carry(by)?;
@@ -256,6 +310,7 @@ impl Assembled {
             timer: None,
             finisher: None,
             controller: None,
+            clocks: Vec::new(),
             disks: Vec::new(),
             cards: Vec::new(),
             wire: Wire::default(),
@@ -274,6 +329,26 @@ impl Assembled {
         // The levels have been what they are now for as long as the hart can tell.
         machine.levels =
             timer_levels(machine.timer.as_ref()).map(|level| if level { u64::MAX } else { 0 });
+        machine
+    }
+
+    /// This machine after a cold reset, with `serial_input` recorded for the first serial port. What is on the
+    /// disk stays, stable or not, and the clocks go on.
+    #[must_use]
+    pub fn restarted(self, serial_input: &[u8]) -> Self {
+        let clocks: Vec<Paced> = self
+            .clocks
+            .iter()
+            .map(|clock| clock.device.clone())
+            .collect();
+        let plan = self.plan;
+        let disk = self.into_disk();
+        let disk = disk.unwrap_or_else(|| VirtioBlk::new(Vec::new()));
+        let mut machine = Self::new(plan, serial_input, disk);
+        for (clock, before) in machine.clocks.iter_mut().zip(clocks) {
+            clock.device = before;
+            clock.device.clock.reset();
+        }
         machine
     }
 
@@ -342,6 +417,18 @@ impl Assembled {
                 });
                 assert!(before.is_none(), "{place:?}");
                 Some(Site::Controller)
+            }
+            Part::Clock { starts_at, source } => {
+                self.clocks.push(Wired {
+                    device: Paced {
+                        clock: Goldfish::new(starts_at),
+                        steps_hz: self.plan.steps_hz,
+                        behind: 0,
+                    },
+                    source,
+                    line: false,
+                });
+                Some(Site::Clock(self.clocks.len() - 1))
             }
             Part::Disk { every, source } => {
                 self.disks.push(Wired {
@@ -449,6 +536,9 @@ impl Assembled {
                 clint.tick(1);
             }
         }
+        for clock in &mut self.clocks {
+            clock.device.step();
+        }
         for serial in &mut self.serials {
             serial.device.tick();
         }
@@ -496,6 +586,9 @@ impl Assembled {
         };
         for serial in &mut self.serials {
             drive(serial.source, &mut serial.line, serial.device.interrupt());
+        }
+        for clock in &mut self.clocks {
+            drive(clock.source, &mut clock.line, clock.device.clock.line());
         }
         for disk in &mut self.disks {
             let level = disk.device.device.interrupts();
@@ -572,6 +665,19 @@ impl Assembled {
     #[must_use]
     pub fn controller(&self) -> Option<&Plic> {
         self.controller.as_ref().map(|controller| &controller.plic)
+    }
+
+    /// The first clock, for the date and for what it noted.
+    #[must_use]
+    pub fn clock(&self) -> Option<&Goldfish> {
+        self.clocks.first().map(|clock| &clock.device.clock)
+    }
+
+    /// The steps until the alarm of a clock asks for an interrupt, if one waits and may ask.
+    #[must_use]
+    pub fn alarm_in(&self) -> Option<u64> {
+        let clocks = self.clocks.iter();
+        clocks.filter_map(|clock| clock.device.asks_in()).min()
     }
 
     /// The disk, for what it noted.
@@ -785,6 +891,7 @@ impl Assembled {
                 controller.look();
                 answer
             }
+            Site::Clock(number) => either!(&mut self.clocks[number].device.clock),
             Site::Disk(number) => either!(&mut self.disks[number].device.device),
             Site::Card(number) => either!(&mut self.cards[number].device.device),
         }

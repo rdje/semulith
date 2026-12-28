@@ -61,14 +61,16 @@
 ;; `access-widths` are the datasheet-legal MMIO widths in bits; any other width is a
 ;; contract violation, never silently serviced. `interrupt` says where the device's request goes: nowhere
 ;; (`unconnected`, or `none` for a part without one), to the hart's own levels (`machine-levels`, `external-levels`),
-;; or to the interrupt controller as source `interrupt-source` (P7-COMPUTER.2). The four fields before `backend` are what a
+;; or to the interrupt controller as source `interrupt-source` (P7-COMPUTER.2). The five fields before `backend` are what a
 ;; part leaves to its board (BR-PART-FACTS): the bytes from one register to the next, the clock at its input, how many steps
-;; pass from one look at its queue to the next, and its Ethernet address (BOARD-COMPOSE.3).
+;; pass from one look at its queue to the next, the date at which a clock is switched on, in nanoseconds since the beginning
+;; of 1970 (BOARD-COMPOSE.7), and its Ethernet address (BOARD-COMPOSE.3).
 (construct (name device)
   (field (name id) (type string) (min-length 1))
   (field (name unit) (type string) (min-length 1))
   (field (name kind) (type symbol) (values sifive-uart) (values lan9118)
-         (values tl16c550c) (values sifive-clint) (values sifive-test) (values riscv-plic) (values virtio-blk) (values virtio-net))
+         (values tl16c550c) (values sifive-clint) (values sifive-test) (values riscv-plic) (values virtio-blk) (values virtio-net)
+         (values goldfish-rtc))
   (field (name material) (type string) (min-length 1))
   (field (name revision) (type string) (min-length 1))
   (field (name sha256) (type string) (pattern "^[0-9a-f]{64}\\Z"))
@@ -79,6 +81,7 @@
   (field (name register-spacing) (type integer) (optional yes))
   (field (name input-hz) (type integer) (optional yes))
   (field (name steps-between-looks) (type integer) (optional yes))
+  (field (name starts-at-ns) (type integer) (optional yes))
   (field (name ethernet-address) (type string) (pattern "^[0-9a-f]{2}(:[0-9a-f]{2}){5}\\Z") (optional yes))
   (field (name backend) (type form) (head backend)))
 
@@ -112,7 +115,7 @@
 (construct (name reset)
   (field (name kinds) (type symbol) (values cold) (repeat yes) (min 1))
   (field (name entry) (type string) (min-length 1))
-  (field (name retained-state) (type symbol) (values none) (values disk))
+  (field (name retained-state) (type symbol) (values none) (values disk) (values clock))
   (field (name satisfies) (type string) (pattern "^OB-[A-Z0-9-]+\\Z") (repeat yes) (min 1)))
 
 ;; The timers and the interrupt controller, each present or declared absent, with the reason either way.

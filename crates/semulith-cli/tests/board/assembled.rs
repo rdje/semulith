@@ -214,27 +214,23 @@ fn a_run_goes_on_with_the_slow_clock_where_it_was() {
     assert!(code == 0 && err.contains("ended after 2070 steps"), "{err}");
 }
 
-/// The text of the file as in the board's book, whose numbers it holds.
-#[test]
-fn an_assembly_file_begins_where_the_memory_of_the_board_does() {
+/// A program runs as the board's book has it, with the numbers that the page gives.
+fn the_file_on_the_page(board: &str, file: &str) {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let page = root.join("docs/models/oddboard-lab-v0/src/running-a-program.md");
+    let page = root.join(format!("docs/models/{board}/src/running-a-program.md"));
     let page = std::fs::read_to_string(page).unwrap();
     let from = page
-        .find("# hello-odd.s: ")
+        .find(&format!("# {file}: "))
         .expect("the program is on the page");
     let program = &page[from..from + page[from..].find("```").unwrap()];
-    let source = scratch("hello-odd.s");
+    let source = scratch(file);
     std::fs::write(&source, program).unwrap();
-    for board in [
-        &["--board", "oddboard-lab-v0"][..],
-        &["--board=oddboard-lab-v0"],
-    ] {
+    for option in [&["--board", board][..], &[&format!("--board={board}")]] {
         let out = std::process::Command::new("python3")
             .args(["-B", "scripts/run_on_board.py"])
             .arg(&source)
             .args(["--semulith", env!("CARGO_BIN_EXE_semulith")])
-            .args(board)
+            .args(option)
             .current_dir(&root)
             .output()
             .unwrap();
@@ -250,6 +246,11 @@ fn an_assembly_file_begins_where_the_memory_of_the_board_does() {
             .unwrap();
         assert!(page.contains(end), "{end}");
     }
+}
+
+#[test]
+fn an_assembly_file_begins_where_the_memory_of_the_board_does() {
+    the_file_on_the_page("oddboard-lab-v0", "hello-odd.s");
 }
 
 #[test]
@@ -311,4 +312,157 @@ fn the_odd_board_has_no_other_memory_and_no_disk() {
         let (code, _, err) = semulith(&[&run[..], &[option]].concat());
         assert!(code == 2 && err.contains(why), "{option}: {err}");
     }
+}
+
+// ---- `clockboard-lab-v0`, which has a clock of the day
+
+/// It sets the alarm to 20 steps after it has read the time, and waits.
+const WAKES: [u32; 17] = [
+    0x0010_12b7, // lui x5, 0x101: the clock
+    0x0c00_0337, // lui x6, 0xc000: the controller
+    0x0010_0393, // addi x7, x0, 1
+    0x0273_2623, // sw x7, 44(x6): the priority of source 11
+    0x0c00_2437, // lui x8, 0xc002
+    0x0000_14b7, // lui x9, 0x1
+    0x8004_8493, // addi x9, x9, -2048
+    0x0094_2023, // sw x9, 0(x8): enable it in context 0
+    0x3044_a073, // csrrs x0, mie, x9: MEIE
+    0x0072_a823, // sw x7, 16(x5): IRQ_ENABLED
+    0x0002_a503, // lw x10, 0(x5): TIME_LOW
+    0x0042_a583, // lw x11, 4(x5): TIME_HIGH
+    0x7d05_0513, // addi x10, x10, 2000
+    0x00b2_a623, // sw x11, 12(x5): ALARM_HIGH
+    0x00a2_a423, // sw x10, 8(x5): ALARM_LOW: 20 steps after the read
+    0x1050_0073, // wfi
+    0x0000_006f, // jal x0, 0
+];
+
+/// It sets the date and asks for a reset, and passes if the date is still there after it.
+const KEEPS: [u32; 13] = [
+    0x0010_12b7, // lui x5, 0x101: the clock
+    0x0010_0437, // lui x8, 0x100: the test device
+    0x0000_54b7, // lui x9, 0x5
+    0x5554_8493, // addi x9, x9, 0x555: passed
+    0x0042_a503, // lw x10, 4(x5): TIME_HIGH: 0 at the first start, and then what was kept
+    0x1230_0593, // addi x11, x0, 0x123
+    0x00b5_0a63, // beq x10, x11, 20: to the last store
+    0x00b2_a223, // sw x11, 4(x5): the program sets the date
+    0x0002_a503, // lw x10, 0(x5): and keeps it
+    0x0000_74b7, // lui x9, 0x7
+    0x7774_8493, // addi x9, x9, 0x777: a reset
+    0x0094_2023, // sw x9, 0(x8)
+    0x0000_006f, // jal x0, 0
+];
+
+/// It fails if it finds a mark in memory or in the timer block, and else leaves both. After a "!" it has passed, and after
+/// any other character it asks for a reset.
+const COLD: [u32; 28] = [
+    0x4008_0337, // lui x6, 0x40080
+    0x0013_1313, // slli x6, x6, 1: 0x80100000, a place in memory that the program's file does not fill; LUI alone would extend its sign
+    0x0200_03b7, // lui x7, 0x2000: the timer block, at the bit of the software interrupt
+    0x1000_02b7, // lui x5, 0x10000: the serial port
+    0x0010_0537, // lui x10, 0x100: the test device
+    0x0001_3737, // lui x14, 0x13
+    0x3337_0713, // addi x14, x14, 0x333: failed, with 1
+    0x0003_2403, // lw x8, 0(x6)
+    0x0003_a483, // lw x9, 0(x7)
+    0x0094_6433, // or x8, x8, x9
+    0x0404_1063, // bne x8, x0, 64: a mark of an earlier start: to the last store
+    0x0010_0493, // addi x9, x0, 1
+    0x0093_2023, // sw x9, 0(x6): one mark
+    0x0093_a023, // sw x9, 0(x7): and the other
+    0x0030_0493, // addi x9, x0, 3
+    0x0092_81a3, // sb x9, 3(x5): LCR: 8 data bits; the other end sends when it knows the format
+    0x0052_c483, // lbu x9, 5(x5)
+    0x0014_f493, // andi x9, x9, 1
+    0xfe04_8ce3, // beq x9, x0, -8: while nothing has come
+    0x0002_c403, // lbu x8, 0(x5)
+    0x0000_5737, // lui x14, 0x5
+    0x5557_0713, // addi x14, x14, 0x555: passed
+    0x0210_0493, // addi x9, x0, 33: "!"
+    0x0094_0663, // beq x8, x9, 12: to the last store
+    0x0000_7737, // lui x14, 0x7
+    0x7777_0713, // addi x14, x14, 0x777: a reset
+    0x00e5_2023, // sw x14, 0(x10)
+    0x0000_006f, // jal x0, 0
+];
+
+/// `semulith board run` on `code` on that board.
+fn clocked(name: &str, code: &[u32], more: &[&str]) -> (i32, String, String) {
+    let bytes: Vec<u8> = code.iter().flat_map(|word| word.to_le_bytes()).collect();
+    let program = elf(name, 0x8000_0000, &bytes);
+    let mut args = vec!["board", "run", program.to_str().unwrap()];
+    args.extend(["--board", "clockboard-lab-v0"]);
+    args.extend(more);
+    semulith(&args)
+}
+
+#[test]
+fn an_alarm_wakes_a_program_that_waits_for_nothing_else() {
+    // The time was read by step 11, so the alarm rings after step 30.
+    let (code, _, err) = clocked("clock-early.elf", &WAKES, &["--steps=30"]);
+    assert!(code == 3 && err.contains("still running"), "{err}");
+    let (code, _, err) = clocked("clock-wakes.elf", &WAKES, &[ENOUGH]);
+    assert!(code == 0 && err.contains("ended after 32 steps"), "{err}");
+    // One that may not ask wakes nobody, so nothing more can happen. The step after the WFI shows it.
+    let mut mute = WAKES;
+    mute[9] = 0x0000_0013; // addi x0, x0, 0
+    let (code, _, err) = clocked("clock-mute.elf", &mute, &[ENOUGH]);
+    assert!(code == 0 && err.contains("ended after 17 steps"), "{err}");
+}
+
+#[test]
+fn an_alarm_goes_on_in_another_process() {
+    let file = scratch("clock.snapshot");
+    let _ = std::fs::remove_file(&file);
+    let file = file.to_str().unwrap();
+    let stop = ["--snapshot-after=20", "--snapshot", file, ENOUGH];
+    let (code, _, err) = clocked("clock-stops.elf", &WAKES, &stop);
+    assert_eq!(code, 0, "{err}");
+    assert!(err.contains("an alarm that rings in 10 steps"), "{err}");
+    let again = ["--resume", file, ENOUGH];
+    let (code, _, err) = clocked("clock-stops.elf", &WAKES, &again);
+    assert!(code == 0 && err.contains("ended after 32 steps"), "{err}");
+}
+
+#[test]
+fn a_date_that_a_program_has_set_outlives_a_reset() {
+    let (code, _, err) = clocked("clock-keeps.elf", &KEEPS, &["--restarts=1", ENOUGH]);
+    assert!(code == 0 && err.contains("restart 1"), "{err}");
+    assert!(err.contains("passed, as the program says"), "{err}");
+    let (code, _, err) = clocked("clock-once.elf", &KEEPS, &[ENOUGH]);
+    assert!(
+        code == 1 && err.contains("--restarts allows no other start"),
+        "{err}"
+    );
+}
+
+#[test]
+fn a_reset_leaves_neither_the_memory_nor_the_timer_block_as_it_was() {
+    let bytes: Vec<u8> = COLD.iter().flat_map(|word| word.to_le_bytes()).collect();
+    let program = elf("cold.elf", 0x8000_0000, &bytes);
+    for board in ["virtboard-lab-v0", "computer-lab-v0", "clockboard-lab-v0"] {
+        let args = ["board", "run", program.to_str().unwrap(), "--board", board];
+        let more = ["--serial-input=r!", "--restarts=1", ENOUGH];
+        let (code, _, err) = semulith(&[&args[..], &more[..]].concat());
+        assert!(code == 0 && err.contains("restart 1"), "{board}: {err}");
+    }
+}
+
+#[test]
+fn accesses_to_no_register_of_the_clock_are_counted() {
+    let code = [
+        0x0010_12b7, // lui x5, 0x101
+        0x0202_a303, // lw x6, 32(x5)
+        0x0202_a023, // sw x0, 32(x5)
+        0x0000_006f, // jal x0, 0
+    ];
+    let (status, _, err) = clocked("clock-nowhere.elf", &code, &[ENOUGH]);
+    let said = "accesses to the clock that reach no register: 2";
+    assert!(status == 0 && err.contains(said), "{err}");
+}
+
+#[test]
+fn the_program_of_the_clocks_page_sleeps_until_its_alarm() {
+    the_file_on_the_page("clockboard-lab-v0", "hello-clock.s");
 }

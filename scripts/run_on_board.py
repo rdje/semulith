@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Run a RISC-V assembly file on `netboard-lab-v0` (P5-BOARD.16), `virtboard-lab-v0` (P5-BOARD.15), `computer-lab-v0` (P7-COMPUTER.2) or `oddboard-lab-v0` (BOARD-COMPOSE.3).
+"""Run a RISC-V assembly file on `netboard-lab-v0` (P5-BOARD.16), `virtboard-lab-v0` (P5-BOARD.15), `computer-lab-v0` (P7-COMPUTER.2), `oddboard-lab-v0` (BOARD-COMPOSE.3) or
+`clockboard-lab-v0` (BOARD-COMPOSE.7).
 
   python3 scripts/run_on_board.py hello.s [--board NAME] [--serial-input TEXT] [--frames FILE] [--steps N] [--semulith BINARY]
 

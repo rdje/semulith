@@ -502,10 +502,13 @@ def _part(board: dict, region: dict) -> str:
     if d["kind"] == "virtio-net":
         address = ", ".join(f"0x{byte}" for byte in d["ethernet_address"].split(":"))
         return f"Part::Network {{ every: {d['steps_between_looks']}, source: {d['source']}, address: [{address}] }}"
+    if d["kind"] == "goldfish-rtc":
+        source = "None" if d["source"] is None else f"Some({d['source']})"
+        return f"Part::Clock {{ starts_at: {d['starts_at_ns']}, source: {source} }}"
     return {"sifive-clint": "Part::Timer", "sifive-test": "Part::Finisher"}[d["kind"]]
 
 
-ASSEMBLED = ("tl16c550c", "riscv-plic", "virtio-blk", "virtio-net", "sifive-clint", "sifive-test")   # the kinds that _part knows
+ASSEMBLED = ("tl16c550c", "riscv-plic", "virtio-blk", "virtio-net", "goldfish-rtc", "sifive-clint", "sifive-test")   # the kinds that _part knows
 
 
 def _rust_plan(board: dict) -> list[str]:
