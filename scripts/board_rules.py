@@ -1,0 +1,387 @@
+#!/usr/bin/env python3
+"""The rules that every board keeps, and what refuses a board that breaks one (BOARD-COMPOSE.1).
+
+  board_rules.py FILE...       judge a board's description, wherever it lies: every rule it breaks, by name and with its reason
+  board_rules.py --list        the rules: what each says, where it comes from, who keeps it
+  board_rules.py --check       the catalogue fits this program, and the project's own boards keep every rule
+  board_rules.py --self-test   the controls: the frozen board broken in one point for each rule
+
+`systems/board-rules-v0.sexp` is the catalogue. This program keeps the rules that a description alone can prove (`kept-by rules`), the
+reader of `gen_board.py` two more, and other tools the rest. A rule that nothing keeps yet stands there as open, with the leaf that will
+keep it. A board that keeps the rules can be put together; that it is right is for its gate `BOARD` to say.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_sexp_schema as Schema  # noqa: E402
+import sexp as S  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+CATALOGUE = "systems/board-rules-v0.sexp"
+SCHEMA = "schema/board-rules.sexp"
+SERIAL = ("sifive-uart", "tl16c550c")   # the kinds of device that are a serial port, a clock, an interrupt controller
+CLOCK, CONTROLLER = ("sifive-clint",), ("riscv-plic",)
+SOURCES, CONTEXTS, PRIORITY = 1023, 15872, 32   # the most a RISC-V PLIC has (REQ-D-PLIC-SOURCES, -CONTEXTS, -MAP)
+GENERATORS = ("scripts/gen_board.py", "scripts/gen_platform.py")
+
+
+def hexa(value: int) -> str:
+    digits = f"{value:x}"
+    return "0x" + "_".join([digits[:len(digits) % 4]] * bool(len(digits) % 4)
+                           + [digits[i:i + 4] for i in range(len(digits) % 4, len(digits), 4)])
+
+
+def twice(names) -> list[str]:
+    return [name for name, count in Counter(names).items() if count > 1]
+
+
+# ---------------------------------------------------------------------------- the rules of a description
+# Each takes the board as `gen_board.read_board` gives it and says what is wrong. A rule leaves alone what another one refuses, so a
+# board with one mistake breaks one rule.
+
+def region_name(b):
+    return [f"region '{n}' is declared twice" for n in twice(r["name"] for r in b["regions"])]
+
+
+def region_size(b):
+    return [f"region '{r['name']}' has a zero size — a window that serves nothing" for r in b["regions"] if r["size"] <= 0]
+
+
+def region_end(b):
+    return [f"region '{r['name']}' runs past the end of the 64-bit address space — it would wrap (OB-ENV-ADDRESS-UNITS)"
+            for r in b["regions"] if r["base"] + r["size"] > 1 << 64]
+
+
+def region_apart(b):
+    ordered = sorted(b["regions"], key=lambda r: r["base"])
+    return [f"regions '{p['name']}' and '{n['name']}' overlap ({hexa(p['base'])}–{hexa(p['base'] + p['size'])} vs {hexa(n['base'])})"
+            for p, n in zip(ordered, ordered[1:]) if n["base"] < p["base"] + p["size"]]
+
+
+def ram_alone(b):
+    return [f"ram region '{r['name']}' names device '{r['device']}' — memory serves no device"
+            for r in b["regions"] if r["kind"] == "ram" and r["device"] is not None]
+
+
+def window_device(b):
+    known = {d["id"] for d in b["devices"]}
+    windows = [r for r in b["regions"] if r["kind"] != "ram"]
+    return ([f"mmio region '{r['name']}' names no device — an mmio window is a device's, never free-floating" for r in windows if r["device"] is None]
+            + [f"mmio region '{r['name']}' names undeclared device '{r['device']}'" for r in windows if r["device"] is not None and r["device"] not in known])
+
+
+def window_no_fetch(b):
+    return [f"mmio region '{r['name']}' is executable — instruction fetch is served from RAM only (OB-ENV-FETCH-SUPPLY)"
+            for r in b["regions"] if r["kind"] != "ram" and r["executable"]]
+
+
+def device_name(b):
+    return [f"device '{n}' is declared twice" for n in twice(d["id"] for d in b["devices"])]
+
+
+def device_window(b):
+    served = Counter(r["device"] for r in b["regions"] if r["kind"] != "ram")
+    ids = dict.fromkeys(d["id"] for d in b["devices"])
+    return ([f"device '{i}' has no mmio region — a wired device the map does not reach" for i in ids if not served[i]]
+            + [f"device '{i}' has {served[i]} mmio regions — its registers have one place" for i in ids if served[i] > 1])
+
+
+def device_unit(b):
+    return [f"device '{d['id']}' is a {d['kind']} and names the unit '{d['unit']}', which is another part"
+            for d in b["devices"] if not d["unit"].startswith(f"{d['kind']}-lab-")]
+
+
+def clock_owner(b):
+    levels = [d["id"] for d in b["devices"] if d["interrupt"] == "machine-levels"]
+    clock = [b["timers"]["device"]] if b["timers"] else []
+    return [] if levels == clock else [
+        f"timers names {clock or 'no device'}, and the devices that drive the hart's machine levels are {levels or 'none'}: they are the same one"]
+
+
+def clock_kind(b):
+    return _kind(b, b["timers"], CLOCK, "timers", "a timer block")
+
+
+def clock_rate(b):
+    clock = b["timers"]
+    return ["timers: a clock has a rate and ticks at every step"] if clock and min(clock["frequency_hz"], clock["ticks_per_step"]) < 1 else []
+
+
+def controller_owner(b):
+    drivers = [d["id"] for d in b["devices"] if d["interrupt"] == "external-levels"]
+    named = [b["controller"]["device"]] if b["controller"] else []
+    return [] if drivers == named else [
+        f"interrupt-controller names {named or 'no device'}, and the devices that drive the hart's external levels are {drivers or 'none'}: "
+        "they are the same one"]
+
+
+def controller_kind(b):
+    return _kind(b, b["controller"], CONTROLLER, "interrupt-controller", "an interrupt controller")
+
+
+def controller_shape(b):
+    c = b["controller"]
+    if not c:
+        return []
+    said = [] if c["sources"] >= 1 and c["priority_bits"] >= 0 else ["interrupt-controller: a controller has a source"]
+    for count, most, what in ((c["sources"], SOURCES, "sources"), (len(c["contexts"]), CONTEXTS, "contexts"), (c["priority_bits"], PRIORITY, "bits of priority")):
+        said += [f"interrupt-controller: {count:,} {what}, and a PLIC has at most {most:,}"] if count > most else []
+    return said
+
+
+def source_number(b):
+    return [f"device '{d['id']}' declares its interrupt {d['interrupt']} and {'no' if d['source'] is None else 'an'} interrupt-source: the two go together"
+            for d in b["devices"] if (d["interrupt"] == "controller-source") != (d["source"] is not None)]
+
+
+def source_there(b):
+    c = b["controller"]
+    if c and c["sources"] < 1:
+        return []
+    return [f"device '{d['id']}' is source {d['source']}, and the interrupt controller has {c['sources'] if c else 'none, for there is none'}"
+            for d in b["devices"] if d["source"] is not None and not (c and 1 <= d["source"] <= c["sources"])]
+
+
+def source_one(b):
+    first, said = {}, []
+    for d in b["devices"]:
+        if d["source"] is not None and first.setdefault(d["source"], d["id"]) != d["id"]:
+            said.append(f"devices '{first[d['source']]}' and '{d['id']}' are both source {d['source']}")
+    return said
+
+
+def console_wired(b):
+    return [] if b["console"] in {d["id"] for d in b["devices"]} else [f"serial console names '{b['console']}', which is not a wired device"]
+
+
+def console_serial(b):
+    return _kind(b, {"device": b["console"]}, SERIAL, "serial console", "a serial port")
+
+
+def _kind(b, names, kinds, what, wanted):
+    """The device that an element names is of a kind that can be that. A device that is not there is another rule's."""
+    found = {d["id"]: d["kind"] for d in b["devices"]}.get(names["device"]) if names else None
+    return [] if found is None or found in kinds else [f"{what} names '{names['device']}', a {found}, which is not {wanted}"]
+
+
+RULES = {
+    "BR-REGION-NAME": region_name, "BR-REGION-SIZE": region_size, "BR-REGION-END": region_end, "BR-REGION-APART": region_apart,
+    "BR-RAM-ALONE": ram_alone, "BR-WINDOW-DEVICE": window_device, "BR-WINDOW-NO-FETCH": window_no_fetch,
+    "BR-DEVICE-NAME": device_name, "BR-DEVICE-WINDOW": device_window, "BR-DEVICE-UNIT": device_unit,
+    "BR-CLOCK-OWNER": clock_owner, "BR-CLOCK-KIND": clock_kind, "BR-CLOCK-RATE": clock_rate,
+    "BR-CONTROLLER-OWNER": controller_owner, "BR-CONTROLLER-KIND": controller_kind, "BR-CONTROLLER-SHAPE": controller_shape,
+    "BR-SOURCE-NUMBER": source_number, "BR-SOURCE-THERE": source_there, "BR-SOURCE-ONE": source_one,
+    "BR-CONSOLE-WIRED": console_wired, "BR-CONSOLE-SERIAL": console_serial,
+}
+
+
+def refusals(board: dict) -> list[tuple[str, str]]:
+    """Every rule that this board breaks, with what is wrong. `gen_board.check_consistency` refuses a board that has any."""
+    return [(name, said) for name, rule in RULES.items() for said in rule(board)]
+
+
+# ---------------------------------------------------------------------------- the catalogue
+
+def one(form, name: str) -> str | None:
+    found = S.children(form, name)
+    return str(found[0][1]) if found else None
+
+
+def read_catalogue(text: str | None = None) -> tuple[list, list, list[str]]:
+    """The head, the rules and what is wrong with the form."""
+    said = (ROOT / CATALOGUE).read_text() if text is None else text
+    faults = [str(e) for e in Schema.validate_text(said, *Schema.load_schema(ROOT / SCHEMA), CATALOGUE)]
+    forms = [] if faults else [f for f in S.parse(said, CATALOGUE) if isinstance(f, list) and f]
+    heads = [f for f in forms if str(f[0]) == "board-rules"]
+    if not faults and len(heads) != 1:
+        faults = [f"{CATALOGUE}: {len(heads)} heads in one catalogue"]
+    return heads[0] if heads else [], [f for f in forms if str(f[0]) == "rule"], faults
+
+
+def judge_catalogue(text: str | None = None) -> list[str]:
+    """What is wrong with the catalogue: its form, a rule without its proof, a rule and no program, a program and no rule."""
+    _, rules, faults = read_catalogue(text)
+    if faults:
+        return faults
+    ids = [one(r, "id") for r in rules]
+    faults = [f"{i} stands twice" for i in twice(ids)]
+    proof = {"rules": "control", "reader": "control", "tool": "controlled-in", "nothing": "open"}
+    for rule in rules:
+        name, by = one(rule, "id"), one(rule, "kept-by")
+        has = [p for p in ("control", "controlled-in", "open") if S.children(rule, p)]
+        if has != [proof[by]]:
+            faults.append(f"{name} is kept by {by} and has {', '.join(has) or 'no proof'}: it needs ({proof[by]} …) and nothing else")
+        if (by == "rules") != (name in RULES):
+            faults.append(f"{name} is kept by {by}, and scripts/board_rules.py has {'a' if name in RULES else 'no'} rule of that name")
+        for place in S.children(rule, "controlled-in"):
+            file, control = one(place, "file"), one(place, "name")
+            if not (ROOT / file).is_file() or control not in (ROOT / file).read_text():
+                faults.append(f"{name}: {file} has no control \"{control}\"")
+        for place in S.children(rule, "open"):
+            tree, _, leaf = one(place, "owner").rpartition(".")
+            path = ROOT / "docs" / "tasks" / f"{tree}.md"
+            if not path.is_file() or f"- ID: `{tree}.{leaf}`" not in path.read_text():
+                faults.append(f"{name}: there is no leaf {tree}.{leaf}")
+    return faults + [f"scripts/board_rules.py keeps {name}, which the catalogue does not have" for name in RULES if name not in ids]
+
+
+# ---------------------------------------------------------------------------- judging a board
+
+def read(path: Path):
+    """The board, or the reader's refusal as a rule's name and a text."""
+    import gen_board as G   # it imports this module
+    try:
+        return G.read_board(path.parent), []
+    except G.GenError as exc:
+        name, _, said = str(exc).partition(": ")
+        return None, [(name, said)] if name.startswith("BR-") else [("not a board", str(exc))]
+    except S.SexpError as exc:
+        return None, [("not a board", str(exc))]
+
+
+def judge(path: Path) -> list[tuple[str, str]]:
+    """What is wrong with one board: the reader's word, then the rules', then the generators', which need a board that keeps the rest."""
+    path = path / "board.sexp" if path.is_dir() else path
+    if not path.is_file():
+        return [("not a board", f"{path} is not there")]
+    with tempfile.TemporaryDirectory(dir=scratch()) as tmp:
+        # the generators read a board from a folder of its own, and write beside it
+        folder = Path(tmp) / path.resolve().parent.name
+        folder.mkdir()
+        shutil.copyfile(path, folder / "board.sexp")
+        if (path.parent / "probes").is_dir():
+            shutil.copytree(path.parent / "probes", folder / "probes")
+        board, said = read(folder / "board.sexp")
+        said = said or refusals(board)
+        for tool in () if said else GENERATORS:
+            run = subprocess.run([sys.executable, "-B", str(ROOT / tool), "--board-dir", str(folder)], cwd=ROOT, capture_output=True, text=True)
+            if run.returncode:
+                return [(tool, (run.stderr.strip() or run.stdout.strip() or "no word").splitlines()[-1].removeprefix("REFUSED: "))]
+    return said
+
+
+def scratch() -> Path:
+    place = ROOT / "target" / "tmp"
+    place.mkdir(parents=True, exist_ok=True)
+    return place
+
+
+def report(path: Path) -> int:
+    reasons = {one(r, "id"): (one(r, "reason"), one(r, "source")) for r in read_catalogue()[1]}
+    said = judge(path)
+    for name, what in said:
+        why, source = reasons.get(name, (None, None))
+        print(f"{path}: {name}: {what}" + (f"\n    {why} ({source})" if why else ""))
+    if not said:
+        print(f"{path}: ok, it keeps the {len(RULES)} rules of a description, and both generators accept it")
+    return int(bool(said))
+
+
+def listed() -> int:
+    for rule in read_catalogue()[1]:
+        by = one(rule, "kept-by")
+        where = S.children(rule, "open")
+        print(f"{one(rule, 'id')} ({one(rule, 'of')}; {'open, ' + one(where[0], 'owner') if where else 'kept by ' + by}): {one(rule, 'statement')}")
+    return 0
+
+
+def check() -> int:
+    faults = judge_catalogue()
+    boards = sorted((ROOT / "profiles").glob("*/board.sexp"))
+    for path in boards:
+        board, said = read(path)
+        faults += [f"{path.parent.name}: {name}: {what}" for name, what in said or refusals(board)]
+    for fault in faults:
+        print(f"board_rules: {fault}", file=sys.stderr)
+    rules = read_catalogue()[1]
+    waiting = sum(one(r, "kept-by") == "nothing" for r in rules)
+    print(f"board_rules: {'FAIL' if faults else 'ok'}, {len(rules)} rules, {waiting} of them open; {len(boards)} boards")
+    return int(bool(faults))
+
+
+# ---------------------------------------------------------------------------- the controls
+
+def self_test() -> int:
+    import gen_board as G   # it imports this module
+    head, rules, faults = read_catalogue()
+    if faults:
+        print("\n".join(faults), file=sys.stderr)
+        return 1
+    failed, passed = [], 0
+
+    def arm(what: str, good: bool, saw="") -> None:
+        nonlocal passed
+        passed += good
+        if not good:
+            failed.append(f"  MISS {what}: {saw}")
+
+    frozen = (ROOT / one(head, "board")).read_text()
+    with tempfile.TemporaryDirectory(dir=scratch()) as tmp:
+        place = Path(tmp) / "board.sexp"
+
+        def broken(text: str) -> list[tuple[str, str]]:
+            place.write_text(text)
+            board, said = read(place)
+            return said or refusals(board)
+
+        arm("the frozen board keeps every rule", not (said := broken(frozen)), said)
+        for rule in rules:
+            name = one(rule, "id")
+            for control in S.children(rule, "control"):
+                text, lost = frozen, []
+                for change in S.children(control, "change"):
+                    old, new = one(change, "from"), one(change, "to")
+                    lost += [old] if text.count(old) != 1 else []
+                    text = text.replace(old, new)
+                said = [] if lost else broken(text)
+                arm(f"{name} alone refuses its broken board", {n for n, _ in said} == {name}, f"the text stands not once: {lost}" if lost else said)
+        many = frozen.replace('(context "hart 0 in machine mode")', '(context "hart 0 in machine mode") ' * 15872)   # and the other one
+        arm("one context too many", [n for n, _ in broken(many)] == ["BR-CONTROLLER-SHAPE"])
+        broken(frozen.replace("(size \"0x100\")", "(size \"0x0\")"))
+        try:
+            G.check_consistency(G.read_board(place.parent))
+            arm("the generator refuses a board that breaks a rule", False, "accepted")
+        except G.GenError as exc:
+            arm("the generator refuses a board that breaks a rule", str(exc).startswith("BR-REGION-SIZE: "), exc)
+        broken(frozen)   # its processor is pinned by a digest that no dossier has
+        arm("what a generator refuses is said", judge(place)[:1] and judge(place)[0][0] in GENERATORS)
+    text = (ROOT / CATALOGUE).read_text()
+    first = one(rules[0], "id")
+    controlled = next(one(S.children(r, "controlled-in")[0], "name") for r in rules if S.children(r, "controlled-in"))
+    owner = next(one(S.children(r, "open")[0], "owner") for r in rules if S.children(r, "open"))
+    for what, old, new, wanted in (
+            ("a rule that no program keeps", f'(id "{first}")', '(id "BR-NOBODY")', "no rule of that name"),
+            ("a program's rule that is not in the catalogue", f'(id "{first}")', '(id "BR-NOBODY")', f"keeps {first}, which the catalogue does not have"),
+            ("a rule twice", f'(id "{one(rules[1], "id")}")', f'(id "{first}")', "stands twice"),
+            ("a rule called kept without its proof", "(kept-by nothing)", "(kept-by tool)", "needs (controlled-in …) and nothing else"),
+            ("a control that its file does not have", controlled, "RED nobody wrote this", "has no control"),
+            ("an open rule whose leaf is not there", owner, owner.rpartition(".")[0] + ".99", "there is no leaf"),
+            ("a rule without a reason", "(reason ", "(comment ", "reason")):
+        said = judge_catalogue(text.replace(old, new, 1))
+        arm(what, old in text and any(wanted in s for s in said), said)
+    arm("a file that is no board", judge(ROOT / SCHEMA)[0][0] == "not a board")
+    arm("a file that is not there", "is not there" in judge(ROOT / "none")[0][1])
+    print("\n".join(failed), file=sys.stderr) if failed else None
+    print(f"BOARD-RULES --self-test: {passed} pass / {len(failed)} fail")
+    return int(bool(failed))
+
+
+def main(argv: list[str]) -> int:
+    modes = {"--list": listed, "--check": check, "--self-test": self_test}
+    if len(argv) == 1 and argv[0] in modes:
+        return modes[argv[0]]()
+    if not argv or any(a.startswith("-") for a in argv):
+        print("usage: board_rules.py FILE... | --list | --check | --self-test", file=sys.stderr)
+        return 2
+    return max([report(Path(a)) for a in argv])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

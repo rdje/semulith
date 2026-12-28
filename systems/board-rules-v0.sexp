@@ -1,0 +1,237 @@
+;; board-rules-v0.sexp — the rules that every board keeps, and what refuses one that breaks them (schema/board-rules.sexp; BOARD-COMPOSE.1).
+;; `python3 scripts/board_rules.py FILE` judges a board, `--list` prints this, and `--self-test` breaks the frozen board in one point for each rule.
+
+(board-rules (id "board-rules-v0")
+  (purpose "What must hold in a board's description (profiles/<board>/board.sexp) so that a machine can be put together from it and start.")
+  (board "scripts/fixtures/board-rules/board.sexp")
+  (outside "Whether the facts in a description are true. That is for its dossier, its sources and its gate BOARD.")
+  (outside "Whether a program fits a board. A software system names its board and is judged against it (scripts/linux_system.py)."))
+
+;; The description itself.
+(rule (id "BR-REGION-NAME") (of description)
+  (statement "No two regions have one name.")
+  (reason "The generated map has one constant for each name, so the second would take the place of the first.")
+  (authority laboratory) (source "P5-BOARD.3") (kept-by rules)
+  (control (change (from "(name \"clint0\")") (to "(name \"uart0\")"))))
+
+(rule (id "BR-REGION-SIZE") (of description)
+  (statement "Every region has a size above zero.")
+  (reason "A region of no bytes answers no address, so what it stands for cannot be reached.")
+  (authority laboratory) (source "P5-BOARD.3") (kept-by rules)
+  (control (change (from "(size \"0x100\")") (to "(size \"0x0\")"))))
+
+(rule (id "BR-REGION-END") (of description)
+  (statement "Every region ends within the 64-bit address space.")
+  (reason "An address is a 64-bit number. A region that ran past the last one would go on at 0.")
+  (authority contract) (source "rv64gc-lab-v0: OB-GC-ENV-ADDRESS-UNITS") (kept-by rules)
+  (control (change (from "(region (name \"uart0\") (base \"0x1000_0000\") (size \"0x100\")") (to "(region (name \"uart0\") (base \"0xffff_ffff_ffff_ff80\") (size \"0x100\")"))))
+
+(rule (id "BR-REGION-APART") (of description)
+  (statement "No two regions share an address.")
+  (reason "One address would have two answers, and which one a program gets would depend on the order of a search.")
+  (authority contract) (source "rv64gc-lab-v0: OB-GC-ENV-DATA-ACCESS-V4") (kept-by rules)
+  (control (change (from "(region (name \"disk0\") (base \"0x1000_1000\") (size \"0x1000\")") (to "(region (name \"disk0\") (base \"0x1000_0080\") (size \"0x1000\")"))))
+
+(rule (id "BR-RAM-ALONE") (of description)
+  (statement "Memory names no device.")
+  (reason "A region is either bytes that keep what is written or a device that acts on it.")
+  (authority laboratory) (source "P5-BOARD.3") (kept-by rules)
+  (control (change (from "(kind ram) (executable true)") (to "(kind ram) (executable true) (device \"nobody\")"))))
+
+(rule (id "BR-WINDOW-DEVICE") (of description)
+  (statement "Every region that is not memory names a device that the board declares.")
+  (reason "An access there needs somebody who answers it.")
+  (authority laboratory) (source "P5-BOARD.3") (kept-by rules)
+  (control (change (from "(executable false) (device \"uart0\"))") (to "(executable false) (device \"uart0\"))\n    (region (name \"extra\") (base \"0x100\") (size \"0x100\") (kind mmio) (executable false))")))
+  (control (change (from "(executable false) (device \"uart0\"))") (to "(executable false) (device \"uart0\"))\n    (region (name \"extra\") (base \"0x100\") (size \"0x100\") (kind mmio) (executable false) (device \"nobody\"))"))))
+
+(rule (id "BR-WINDOW-NO-FETCH") (of description)
+  (statement "No instruction is fetched from a device.")
+  (reason "A fetch must have no side effect, and a read of a device may have one.")
+  (authority contract) (source "rv64gc-lab-v0: OB-GC-ENV-FETCH-SUPPLY") (kept-by rules)
+  (control (change (from "(name \"clint0\") (base \"0x200_0000\") (size \"0x1_0000\") (kind mmio) (executable false)") (to "(name \"clint0\") (base \"0x200_0000\") (size \"0x1_0000\") (kind mmio) (executable true)"))))
+
+(rule (id "BR-DEVICE-NAME") (of description)
+  (statement "No two devices have one name.")
+  (reason "The map, the wiring and the console find a device by its name, so one of the two would be left out without a word.")
+  (authority laboratory) (source "BOARD-COMPOSE.1") (kept-by rules)
+  (control (change (from "  (memory-map\n") (to "  (device\n    (id \"disk0\")\n    (unit \"sifive-test-lab-v0\")\n    (kind sifive-test)\n    (material \"NONE\")\n    (revision \"none\")\n    (sha256 \"0000000000000000000000000000000000000000000000000000000000000000\")\n    (access-widths 32)\n    (interrupt none)\n    (backend (rx none) (tx none)))\n\n  (memory-map\n"))))
+
+(rule (id "BR-DEVICE-WINDOW") (of description)
+  (statement "Every device has exactly one region.")
+  (reason "Without one no program reaches it. With two, the wiring would show one of them and the machine would have to choose.")
+  (authority laboratory) (source "P5-BOARD.3; BOARD-COMPOSE.1") (kept-by rules)
+  (control (change (from " (region (name \"disk0\") (base \"0x1000_1000\") (size \"0x1000\") (kind mmio) (executable false) (device \"disk0\"))") (to "")))
+  (control (change (from "(executable false) (device \"uart0\"))") (to "(executable false) (device \"uart0\"))\n    (region (name \"again\") (base \"0x100\") (size \"0x100\") (kind mmio) (executable false) (device \"uart0\"))"))))
+
+;; What a device is.
+(rule (id "BR-DEVICE-UNIT") (of description)
+  (statement "A device's unit is a part of the device's kind.")
+  (reason "The kind chooses the model and the unit the dossier. If they are two parts, the machine is not the one that its dossier describes.")
+  (authority laboratory) (source "BOARD-COMPOSE.1; a part's unit is called <kind>-lab-<version>") (kept-by rules)
+  (control (change (from "(unit \"virtio-blk-lab-v0\")") (to "(unit \"tl16c550c-lab-v0\")"))))
+
+;; The clock.
+(rule (id "BR-CLOCK-WHOLE") (of description)
+  (statement "A clock is declared with its device, its rate and its ticks for each step, or not at all.")
+  (reason "Half a clock leaves the rest to a guess.")
+  (authority laboratory) (source "P5-BOARD.15") (kept-by reader)
+  (control (change (from "    (frequency-hz 10000000)\n") (to "")))
+  (control (change (from "(timers\n    (present true)") (to "(timers\n    (present false)"))))
+
+(rule (id "BR-CLOCK-OWNER") (of description)
+  (statement "The device that the board calls its clock is the one that drives the processor's timer and software levels, and no other device does.")
+  (reason "Two devices on one level have no defined sum, and a clock whose level nobody sees never interrupts.")
+  (authority contract) (source "rv64gc-lab-v0: OB-GC-ENV-INTERRUPT-SOURCES-V6") (kept-by rules)
+  (control (change (from "(interrupt machine-levels)") (to "(interrupt none)"))))
+
+(rule (id "BR-CLOCK-KIND") (of description)
+  (statement "The board's clock is a timer block.")
+  (reason "Only a timer block has the registers mtime and mtimecmp.")
+  (authority specification) (source "FU540-C000 v1p5 §9.1, Table 37 (REQ-D-CLINT-MAP)") (kept-by rules)
+  (control (change (from "(unit \"sifive-clint-lab-v0\")") (to "(unit \"sifive-test-lab-v0\")"))
+           (change (from "(kind sifive-clint)") (to "(kind sifive-test)"))))
+
+(rule (id "BR-CLOCK-RATE") (of description)
+  (statement "A clock has a rate and at least one tick for each step.")
+  (reason "A clock that stands still never ends a wait.")
+  (authority laboratory) (source "P5-BOARD.15") (kept-by rules)
+  (control (change (from "(ticks-per-step 1)") (to "(ticks-per-step 0)")))
+  (control (change (from "(frequency-hz 10000000)") (to "(frequency-hz 0)"))))
+
+;; The interrupts.
+(rule (id "BR-CONTROLLER-WHOLE") (of description)
+  (statement "An interrupt controller is declared with its device, its sources, its bits of priority and its contexts, or not at all.")
+  (reason "Half a controller leaves the rest to a guess.")
+  (authority laboratory) (source "P7-COMPUTER.2") (kept-by reader)
+  (control (change (from "    (sources 4)\n") (to "")))
+  (control (change (from "(interrupt-controller\n    (present true)") (to "(interrupt-controller\n    (present false)"))))
+
+(rule (id "BR-CONTROLLER-OWNER") (of description)
+  (statement "The device that the board calls its interrupt controller is the one that drives the processor's external levels, and no other device does.")
+  (reason "A request that reaches the controller must reach the processor, and from one place.")
+  (authority contract) (source "rv64gc-lab-v0: OB-GC-ENV-INTERRUPT-SOURCES-V6") (kept-by rules)
+  (control (change (from "(interrupt external-levels)") (to "(interrupt none)"))))
+
+(rule (id "BR-CONTROLLER-KIND") (of description)
+  (statement "The board's interrupt controller is a part of that kind.")
+  (reason "Only such a part has sources, contexts and a claim register.")
+  (authority specification) (source "RISC-V PLIC 1.0.0 §1 (REQ-D-PLIC-MAP)") (kept-by rules)
+  (control (change (from "(unit \"riscv-plic-lab-v0\")") (to "(unit \"sifive-test-lab-v0\")"))
+           (change (from "(kind riscv-plic)") (to "(kind sifive-test)"))))
+
+(rule (id "BR-CONTROLLER-SHAPE") (of description)
+  (statement "An interrupt controller has 1 to 1,023 sources, at most 15,872 contexts and at most 32 bits of priority.")
+  (reason "Its registers have room for no more, and without a source it does nothing.")
+  (authority specification) (source "RISC-V PLIC 1.0.0 §1, §1.1, §4 (REQ-D-PLIC-SOURCES, REQ-D-PLIC-CONTEXTS, REQ-D-PLIC-MAP)") (kept-by rules)
+  (control (change (from "(sources 4)") (to "(sources 0)")))
+  (control (change (from "(sources 4)") (to "(sources 1024)")))
+  (control (change (from "(priority-bits 3)") (to "(priority-bits 33)"))))
+
+(rule (id "BR-SOURCE-NUMBER") (of description)
+  (statement "A device that interrupts through the controller has a source number, and no other device has one.")
+  (reason "The number is how the controller and the program name the device.")
+  (authority specification) (source "RISC-V PLIC 1.0.0 §1 (REQ-D-PLIC-SOURCES)") (kept-by rules)
+  (control (change (from "    (interrupt-source 3)\n") (to "")))
+  (control (change (from "(interrupt controller-source)\n    (interrupt-source 1)") (to "(interrupt none)\n    (interrupt-source 1)"))))
+
+(rule (id "BR-SOURCE-THERE") (of description)
+  (statement "A source number is one that the controller has, from 1 up.")
+  (reason "Source 0 means none, and a number past the last is a wire to nowhere.")
+  (authority specification) (source "RISC-V PLIC 1.0.0 §1 (REQ-D-PLIC-SOURCES)") (kept-by rules)
+  (control (change (from "(interrupt-source 3)") (to "(interrupt-source 5)")))
+  (control (change (from "(interrupt-source 3)") (to "(interrupt-source 0)"))))
+
+(rule (id "BR-SOURCE-ONE") (of description)
+  (statement "No two devices are one source.")
+  (reason "The models drive one level for each source. Two devices on one would need a rule for their sum.")
+  (authority laboratory) (source "P7-COMPUTER.2") (kept-by rules)
+  (control (change (from "(interrupt-source 3)") (to "(interrupt-source 1)"))))
+
+;; The console and the start.
+(rule (id "BR-CONSOLE-WIRED") (of description)
+  (statement "The serial console is a device of the board.")
+  (reason "What a program prints must come out somewhere.")
+  (authority laboratory) (source "P5-BOARD.3") (kept-by rules)
+  (control (change (from "(serial-console (device \"uart0\"))") (to "(serial-console (device \"uart9\"))"))))
+
+(rule (id "BR-CONSOLE-SERIAL") (of description)
+  (statement "The serial console is a serial port.")
+  (reason "A program that prints writes characters to a serial port's registers.")
+  (authority laboratory) (source "BOARD-COMPOSE.1") (kept-by rules)
+  (control (change (from "(serial-console (device \"uart0\"))") (to "(serial-console (device \"clint0\"))"))))
+
+(rule (id "BR-CONSOLE-HEARD") (of description)
+  (statement "If the test control promises the console's text, the console's output goes to the host.")
+  (reason "Otherwise a run ends and shows nothing.")
+  (authority laboratory) (source "P5-BOARD.6") (kept-by tool)
+  (controlled-in (file "xtask/src/check_platform_gen.rs") (name "RED console capture without a host-console backend is refused")))
+
+(rule (id "BR-LOAD-RAM") (of description)
+  (statement "A program is loaded into a region of the board that is memory and can be executed.")
+  (reason "The first instruction is fetched from there.")
+  (authority contract) (source "rv64gc-lab-v0: OB-GC-ENV-FETCH-SUPPLY") (kept-by tool)
+  (controlled-in (file "xtask/src/check_platform_gen.rs") (name "RED a load-region that is not executable RAM is refused")))
+
+;; The processor: what its contract asks of a board.
+(rule (id "BR-PROCESSOR-PINNED") (of processor)
+  (statement "The board names its processor by version and by the digest of its dossier, and both are those of today.")
+  (reason "A board is accepted on a processor as it was. If that changes, the board is judged again.")
+  (authority laboratory) (source "P5-BOARD.6") (kept-by tool)
+  (controlled-in (file "xtask/src/check_platform_gen.rs") (name "RED a stale dossier-sha256 pin is refused, named")))
+
+(rule (id "BR-CONTRACT-MET") (of processor)
+  (statement "Every assumption that the processor makes about its machine is claimed by one decision of the board.")
+  (reason "What the processor was verified under must be true on the board.")
+  (authority contract) (source "docs/CPU_ENVIRONMENT.md; P5-BOARD.4") (kept-by tool)
+  (controlled-in (file "xtask/src/check_board_verdict.rs") (name "RED an assumption no part of the board claims")))
+
+;; The parts: what they need of a board.
+(rule (id "BR-PART-THERE") (of part)
+  (statement "Every part that the board names has a dossier.")
+  (reason "A board puts together what exists.")
+  (authority laboratory) (source "P5-BOARD.3") (kept-by tool)
+  (controlled-in (file "scripts/compose_units.py") (name "RED   a part that does not exist")))
+
+(rule (id "BR-PART-ANSWERED") (of part)
+  (statement "Every point that a part's source leaves to the board is answered by one decision.")
+  (reason "Two boards may choose differently, and a program may see it. So the choice is written down.")
+  (authority laboratory) (source "P5-BOARD.4") (kept-by tool)
+  (controlled-in (file "xtask/src/check_board_verdict.rs") (name "RED a deferred obligation no decision answers")))
+
+(rule (id "BR-PART-WINDOW") (of part)
+  (statement "A device's region holds all of its registers.")
+  (reason "A register past the end of the region cannot be reached.")
+  (authority specification) (source "the part's register map") (kept-by nothing)
+  (open (owner "BOARD-COMPOSE.2") (today "A controller with a region of 4 KiB, whose claim registers lie 2 MiB further on, is accepted.")))
+
+(rule (id "BR-PART-ALIGNED") (of part)
+  (statement "A device's region begins where its widest register can be read in one aligned access.")
+  (reason "The processor asks for aligned accesses, and the board refuses others at a device.")
+  (authority contract) (source "rv64gc-lab-v0: OB-GC-ENV-DATA-ACCESS-V4") (kept-by nothing)
+  (open (owner "BOARD-COMPOSE.2") (today "A timer block at the odd address 0x2000001 is accepted.")))
+
+(rule (id "BR-PART-WIDTHS") (of part)
+  (statement "A device answers the widths of access that its registers have.")
+  (reason "A register of 32 bits cannot be read a byte at a time unless its source says so.")
+  (authority specification) (source "the part's register map") (kept-by nothing)
+  (open (owner "BOARD-COMPOSE.2") (today "A timer block that answers single bytes only is accepted.")))
+
+;; The start: what firmware and a kernel need before they can run.
+(rule (id "BR-START-MEMORY") (of start)
+  (statement "The memory holds the firmware, the kernel and the device tree, and the kernel can lie on a boundary of 2 MiB.")
+  (reason "Linux is entered there (systems/linux-riscv-entry-v0.sexp, ENTRY-PLACE).")
+  (authority specification) (source "RISC-V Kernel Boot Requirements and Constraints, Linux 7.3.11") (kept-by nothing)
+  (open (owner "BOARD-COMPOSE.1") (today "A board with 16 bytes of memory is accepted.")))
+
+(rule (id "BR-START-CLOCK") (of start)
+  (statement "A board for Linux has a clock.")
+  (reason "The kernel shares the processor by time, and the firmware sets its alarms on that clock.")
+  (authority specification) (source "systems/sbi-services-v0.sexp") (kept-by nothing)
+  (open (owner "BOARD-COMPOSE.1") (today "A board says nowhere that it is for Linux, so nothing asks.")))
+
+(rule (id "BR-START-END") (of start)
+  (statement "A board for Linux has a way to end a run and to start again.")
+  (reason "A shutdown and a restart are part of the gate LINUX.")
+  (authority laboratory) (source "ROADMAP.md P6; systems/sbi-services-v0.sexp") (kept-by nothing)
+  (open (owner "BOARD-COMPOSE.1") (today "A board says nowhere that it is for Linux, so nothing asks.")))

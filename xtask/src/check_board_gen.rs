@@ -13,7 +13,7 @@
 //! tools a board composes through (`merge_records.py`, `discharge_assumptions.py`, `compose_units.py`), of its probes' generator
 //! and of `linux_system.py`, which holds a software system's device tree to the board it names, `linux_disk.py`, which makes such a
 //! system's disk and judges what a run left on it, `linux_work.py`, which does a system's work on this host, `linux_network.py`, which is the other machine on its network, `linux_entry.py`, which judges how
-//! such a system enters its kernel, `linux_firmware.py`, which judges the firmware below it, and `workload_suite.py`, which holds
+//! such a system enters its kernel, `linux_firmware.py`, which judges the firmware below it, `board_rules.py`, which keeps the rules of every board, and `workload_suite.py`, which holds
 //! a release's workloads to its task tree. HONEST LIMIT, the script's: it says nothing about whether the definition is TRUE. Each self-test arm is one `tally.arm(` call, the idiom the
 //! `DERIVED-COUNTS` arm total counts.
 
@@ -25,7 +25,7 @@ use crate::harness::{combined, locale_sorted, orphaned_boards, scratch, stale_ge
 
 /// The frozen definition the controls judge: the one `BOARD-VERDICT`'s controls read, so neither reads the real board.
 const FROZEN_BOARD: &str = "scripts/fixtures/board-verdict/board.sexp";
-/// Three tiny part units beside it, one record each: `gen_board.part_dirs` prefers a board's sibling units to the repository's.
+/// Five tiny part units beside it, one record each: `gen_board.part_dirs` prefers a board's sibling units to the repository's.
 const FROZEN_PARTS: &str = "scripts/fixtures/board-gen";
 
 /// `python3 scripts/gen_board.py <args>` from the root, stdout and stderr together as `2>&1` joined them.
@@ -171,10 +171,14 @@ fn changed_board(repo: &Path, t: &Path, case: &str, changes: &[(&str, &str)]) ->
 fn clock_controls(repo: &Path, t: &Path, tally: &mut Tally) {
     let clocked = |case: &str, extra: &[(&str, &str)]| {
         let mut changes = vec![
+            ("(unit \"lan9118-lab-v0\")", "(unit \"sifive-clint-lab-v0\")"),
+            ("(kind lan9118)", "(kind sifive-clint)"),
+            // the serial port's line first, and then the timer block's
+            ("(interrupt unconnected)", "(interrupt none)"),
             ("(interrupt unconnected)", "(interrupt machine-levels)"),
             (
                 "(timers\n    (present false)",
-                "(timers\n    (present true)\n    (device \"uart0\")\n    (frequency-hz 1000)\n    (ticks-per-step 1)",
+                "(timers\n    (present true)\n    (device \"eth0\")\n    (frequency-hz 1000)\n    (ticks-per-step 1)",
             ),
         ];
         changes.extend_from_slice(extra);
@@ -186,7 +190,7 @@ fn clock_controls(repo: &Path, t: &Path, tally: &mut Tally) {
         rc,
         0,
         &out,
-        "(timers (device \"uart0\") (frequency-hz 1000) (ticks-per-step 1))",
+        "(timers (device \"eth0\") (frequency-hz 1000) (ticks-per-step 1))",
     );
     let (rc, out) = clocked("part", &[("    (frequency-hz 1000)\n", "")]);
     tally.arm(
@@ -213,7 +217,7 @@ fn clock_controls(repo: &Path, t: &Path, tally: &mut Tally) {
         rc,
         2,
         &out,
-        "timers names ['uart0'], and the devices that drive the hart's machine levels are none",
+        "timers names ['eth0'], and the devices that drive the hart's machine levels are none",
     );
     let (rc, out) = clocked("still", &[("(ticks-per-step 1)", "(ticks-per-step 0)")]);
     tally.arm(
@@ -230,11 +234,13 @@ fn clock_controls(repo: &Path, t: &Path, tally: &mut Tally) {
 fn interrupt_controls(repo: &Path, t: &Path, tally: &mut Tally) {
     let wired = |case: &str, extra: &[(&str, &str)]| {
         let mut changes = vec![
-            ("(interrupt unconnected)", "(interrupt external-levels)"),
+            ("(unit \"lan9118-lab-v0\")", "(unit \"riscv-plic-lab-v0\")"),
+            ("(kind lan9118)", "(kind riscv-plic)"),
             ("(interrupt unconnected)", "(interrupt controller-source)\n    (interrupt-source 3)"),
+            ("(interrupt unconnected)", "(interrupt external-levels)"),
             (
                 "(interrupt-controller\n    (present false)",
-                "(interrupt-controller\n    (present true)\n    (device \"uart0\")\n    (sources 4)\n    (priority-bits 2)\n    (context \"hart 0 in machine mode\")",
+                "(interrupt-controller\n    (present true)\n    (device \"eth0\")\n    (sources 4)\n    (priority-bits 2)\n    (context \"hart 0 in machine mode\")",
             ),
         ];
         changes.extend_from_slice(extra);
@@ -242,7 +248,7 @@ fn interrupt_controls(repo: &Path, t: &Path, tally: &mut Tally) {
     };
     let (rc, out) = wired("whole", &[]);
     let whole = [
-        "(interrupt-controller (device \"uart0\") (sources 4) (priority-bits 2) (context \"hart 0 in machine mode\"))",
+        "(interrupt-controller (device \"eth0\") (sources 4) (priority-bits 2) (context \"hart 0 in machine mode\"))",
         "(interrupt controller-source) (interrupt-source 3)",
     ];
     let lost: Vec<&&str> = whole.iter().filter(|want| !out.contains(**want)).collect();
@@ -265,7 +271,7 @@ fn interrupt_controls(repo: &Path, t: &Path, tally: &mut Tally) {
             "levels",
             "RED a controller that drives no level is refused, named",
             ("(interrupt external-levels)", "(interrupt none)"),
-            "interrupt-controller names ['uart0'], and the devices that drive the hart's external levels are none",
+            "interrupt-controller names ['eth0'], and the devices that drive the hart's external levels are none",
         ),
         (
             "empty",
@@ -295,42 +301,33 @@ fn interrupt_controls(repo: &Path, t: &Path, tally: &mut Tally) {
         let (rc, out) = wired(case, &[change]);
         tally.arm(name, rc, 2, &out, want);
     }
-    let twice = "(device\n    (id \"nic1\")";
     let text = fs::read_to_string(repo.join(FROZEN_BOARD)).unwrap_or_default();
-    // the second device once more, under another name and at another place, as the same source
-    let copy = text
+    // the frozen board's second device once more, under another name and at another place, as the source that the serial port is
+    let nic = text
         .split("\n\n")
-        .find(|part| part.contains("(interrupt unconnected)") && !part.contains("(id \"uart0\")"));
-    let copy = copy.unwrap_or_default().to_owned();
-    let id = copy
-        .split("(id \"")
-        .nth(1)
-        .and_then(|rest| rest.split('"').next())
+        .find(|part| part.contains("(id \"eth0\")"));
+    let second = nic
         .unwrap_or_default()
-        .to_owned();
-    let source = copy.replacen(
-        "(interrupt unconnected)",
-        "(interrupt controller-source)\n    (interrupt-source 3)",
-        1,
-    );
-    let second = source.replacen(&format!("(device\n    (id \"{id}\")"), twice, 1);
+        .replacen("(id \"eth0\")", "(id \"nic1\")", 1)
+        .replacen(
+            "(interrupt unconnected)",
+            "(interrupt controller-source)\n    (interrupt-source 3)",
+            1,
+        );
     let region = "(region\n      (name \"nic1\")\n      (base \"0x100\")\n      (size \"0x100\")\n      (kind mmio)\n      (executable false)\n      (device \"nic1\"))";
     let (rc, out) = wired(
         "taken",
-        &[
-            (source.as_str(), format!("{source}\n\n{second}").as_str()),
-            (
-                "(memory-map\n",
-                format!("(memory-map\n    {region}\n").as_str(),
-            ),
-        ],
+        &[(
+            "  (memory-map\n",
+            format!("{second}\n\n  (memory-map\n    {region}\n").as_str(),
+        )],
     );
     tally.arm(
         "RED two devices that are one source are refused, both named",
         rc,
         2,
         &out,
-        &format!("devices '{id}' and 'nic1' are both source 3"),
+        "devices 'uart0' and 'nic1' are both source 3",
     );
 }
 
@@ -660,6 +657,14 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         &out,
         "WORKLOAD-SUITE --self-test: ",
     );
+    let (rc, out) = own_tests(repo, "scripts/board_rules.py");
+    tally.arm(
+        "GREEN board_rules.py's own controls",
+        rc,
+        0,
+        &out,
+        "BOARD-RULES --self-test: ",
+    );
     let (rc, out) = own_tests(repo, "scripts/compose_units.py");
     tally.arm(
         "GREEN compose_units.py's own controls",
@@ -767,7 +772,7 @@ fn judge(repo: &Path, root: &Path) -> (i32, String) {
 
 /// The software systems of `systems/`, each against the board it names (`P6-LINUX.1`): a device tree is a second map of a
 /// board, so it is judged beside the first. With them the contracts for a kernel's entry (`P6-LINUX.3`) and for the
-/// firmware (`P6-LINUX.2`), and the workloads that a release claims (`P7-COMPUTER.1`). Offline: this reads the documents and
+/// firmware (`P6-LINUX.2`), the workloads that a release claims (`P7-COMPUTER.1`), and the rules that every board keeps (`BOARD-COMPOSE.1`). Offline: this reads the documents and
 /// no download.
 fn systems(repo: &Path) -> (i32, String) {
     let check = |script| {
@@ -782,6 +787,7 @@ fn systems(repo: &Path) -> (i32, String) {
         "scripts/linux_entry.py",
         "scripts/linux_firmware.py",
         "scripts/workload_suite.py",
+        "scripts/board_rules.py",
     ]
     .map(check);
     // The first that is not 0, whatever its sign: -1 is a check that could not run.
@@ -811,7 +817,7 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
     println!("{out}");
     let (rc, out) = systems(root);
     if rc != 0 {
-        eprintln!("{}\nBOARD-GEN: FAIL — a software system's documents do not describe the board it names, or the contract for the entry or the firmware is broken, or a suite of workloads does not fit its task tree.", captured(&out));
+        eprintln!("{}\nBOARD-GEN: FAIL — a software system's documents do not describe the board it names, or the contract for the entry or the firmware is broken, or a suite of workloads does not fit its task tree, or the catalogue of the boards' rules is wrong.", captured(&out));
         return ExitCode::from(1);
     }
     println!("{}", captured(&out));

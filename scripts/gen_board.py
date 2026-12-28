@@ -57,6 +57,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import board_rules as R                            # noqa: E402
 import check_sexp_schema as K                      # noqa: E402
 import compose_units as C                          # noqa: E402
 import gen_probes as P                             # noqa: E402
@@ -213,20 +214,21 @@ def read_board(board_dir: Path) -> dict:
     }
 
 
-def _whole(form, names: tuple[str, ...], what: str) -> tuple[bool, dict]:
+def _whole(form, names: tuple[str, ...], what: str, rule: str) -> tuple[bool, dict]:
     """Whether the element is present, and its fields: all of them, or none where it is absent."""
     given = {n: S.children(form, n) for n in names}
     present = str(S.field(form, "present")) == "true"
     wrong = [n for n, found in given.items() if bool(found) != present]
     if wrong:
-        raise GenError(f"{form[0]} present {str(present).lower()}, and {', '.join(wrong)} is "
+        raise GenError(f"{rule}: {form[0]} present {str(present).lower()}, and {', '.join(wrong)} is "
                        f"{'missing' if present else 'declared'}: {what} is declared whole or not at all")
     return present, given
 
 
 def read_controller(form) -> dict | None:
     """The interrupt controller a board names and its shape, or None where the board declares none."""
-    present, given = _whole(form, ("device", "sources", "priority-bits", "context"), "a controller")
+    present, given = _whole(form, ("device", "sources", "priority-bits", "context"), "a controller",
+                            "BR-CONTROLLER-WHOLE")
     return {"device": str(given["device"][0][1]), "sources": int(given["sources"][0][1]),
             "priority_bits": int(given["priority-bits"][0][1]),
             "contexts": _strings(form, "context")} if present else None
@@ -234,89 +236,17 @@ def read_controller(form) -> dict | None:
 
 def read_timers(form) -> dict | None:
     """The timer block a board names and the clock it holds, or None where the board declares no timer."""
-    present, given = _whole(form, ("device", "frequency-hz", "ticks-per-step"), "a clock")
+    present, given = _whole(form, ("device", "frequency-hz", "ticks-per-step"), "a clock", "BR-CLOCK-WHOLE")
     return {"device": str(given["device"][0][1]), "frequency_hz": int(given["frequency-hz"][0][1]),
             "ticks_per_step": int(given["ticks-per-step"][0][1])} if present else None
 
 
 def check_consistency(board: dict) -> None:
-    """Every refusal a board.sexp can prove, named — never a generated map with a hole."""
-    regions, devices = board["regions"], board["devices"]
-    seen: set[str] = set()
-    for r in regions:
-        if r["name"] in seen:
-            raise GenError(f"region '{r['name']}' is declared twice")
-        seen.add(r["name"])
-        if r["size"] <= 0:
-            raise GenError(f"region '{r['name']}' has a zero size — a window that "
-                           f"serves nothing")
-        if r["base"] + r["size"] > 1 << 64:
-            raise GenError(f"region '{r['name']}' runs past the end of the 64-bit address "
-                           f"space — it would wrap (OB-ENV-ADDRESS-UNITS)")
-    ordered = sorted(regions, key=lambda r: r["base"])
-    for prev, nxt in zip(ordered, ordered[1:]):
-        if nxt["base"] < prev["base"] + prev["size"]:
-            raise GenError(f"regions '{prev['name']}' and '{nxt['name']}' overlap "
-                           f"({fmt_hex(prev['base'])}–{fmt_hex(prev['base'] + prev['size'])}"
-                           f" vs {fmt_hex(nxt['base'])})")
-    by_device = {d["id"]: d for d in devices}
-    served: dict[str, str] = {}
-    for r in regions:
-        if r["kind"] == "ram":
-            if r["device"] is not None:
-                raise GenError(f"ram region '{r['name']}' names device "
-                               f"'{r['device']}' — memory serves no device")
-            continue
-        if r["device"] is None:
-            raise GenError(f"mmio region '{r['name']}' names no device — an mmio "
-                           f"window is a device's, never free-floating")
-        if r["device"] not in by_device:
-            raise GenError(f"mmio region '{r['name']}' names undeclared device "
-                           f"'{r['device']}'")
-        if r["executable"]:
-            raise GenError(f"mmio region '{r['name']}' is executable — instruction "
-                           f"fetch is served from RAM only (OB-ENV-FETCH-SUPPLY)")
-        served[r["device"]] = r["name"]
-    for d in devices:
-        if d["id"] not in served:
-            raise GenError(f"device '{d['id']}' has no mmio region — a wired device "
-                           f"the map does not reach")
-    levels = [d["id"] for d in devices if d["interrupt"] == "machine-levels"]
-    clock = [board["timers"]["device"]] if board["timers"] else []
-    if levels != clock:
-        raise GenError(f"timers names {clock or 'no device'}, and the devices that drive the hart's machine levels "
-                       f"are {levels or 'none'}: they are the same one")
-    if clock and min(board["timers"]["frequency_hz"], board["timers"]["ticks_per_step"]) < 1:
-        raise GenError("timers: a clock has a rate and ticks at every step")
-    check_interrupts(board)
-    if board["console"] not in served:
-        raise GenError(f"serial console names '{board['console']}', which is not a "
-                       f"wired device")
-
-
-def check_interrupts(board: dict) -> None:
-    """The controller is the one device that drives the external levels, and each source is at most one device's."""
-    control, devices = board["controller"], board["devices"]
-    drivers = [d["id"] for d in devices if d["interrupt"] == "external-levels"]
-    named = [control["device"]] if control else []
-    if drivers != named:
-        raise GenError(f"interrupt-controller names {named or 'no device'}, and the devices that drive the hart's "
-                       f"external levels are {drivers or 'none'}: they are the same one")
-    if control and (control["sources"] < 1 or control["priority_bits"] < 0):
-        raise GenError("interrupt-controller: a controller has a source")
-    taken: dict[int, str] = {}
-    for d in devices:
-        if (d["interrupt"] == "controller-source") != (d["source"] is not None):
-            raise GenError(f"device '{d['id']}' declares its interrupt {d['interrupt']} and "
-                           f"{'no' if d['source'] is None else 'an'} interrupt-source: the two go together")
-        if d["source"] is None:
-            continue
-        if not control or not 1 <= d["source"] <= control["sources"]:
-            raise GenError(f"device '{d['id']}' is source {d['source']}, and the interrupt controller has "
-                           f"{control['sources'] if control else 'none, for there is none'}")
-        if d["source"] in taken:
-            raise GenError(f"devices '{taken[d['source']]}' and '{d['id']}' are both source {d['source']}")
-        taken[d["source"]] = d["id"]
+    """Refuse a board that breaks a rule which its description alone proves (systems/board-rules-v0.sexp): every one it breaks,
+    by name, never a generated map with a hole."""
+    broken = R.refusals(board)
+    if broken:
+        raise GenError("; ".join(f"{rule}: {said}" for rule, said in broken))
 
 
 def _interrupt(device: dict) -> str:

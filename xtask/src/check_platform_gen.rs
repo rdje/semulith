@@ -407,15 +407,10 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
         "rv64gc-lab-v0 has no Sstc",
     );
     // A board with a timer block (`P5-BOARD.15`): `mtime` is its clock and a test device its end, on the second contract alone.
-    let clock = |interrupt: &'static str| {
-        [
-            ("(interrupt unconnected)", interrupt),
-            (
-                "(timers\n    (present false)",
-                "(timers\n    (present true)\n    (device \"uart0\")\n    (frequency-hz 1000)\n    (ticks-per-step 1)",
-            ),
-        ]
-    };
+    let clock = [
+        ("  (memory-map\n", "  (device\n    (id \"clint0\")\n    (unit \"sifive-clint-lab-v0\")\n    (kind sifive-clint)\n    (material \"SIFIVE-FU540-C000\")\n    (revision \"v1p5\")\n    (sha256 \"0000000000000000000000000000000000000000000000000000000000000000\")\n    (access-widths 32)\n    (interrupt machine-levels)\n    (backend\n      (rx none)\n      (tx none)))\n\n  (memory-map\n    (region\n      (name \"clint0\")\n      (base \"0x1_0000\")\n      (size \"0x1_0000\")\n      (kind mmio)\n      (executable false)\n      (device \"clint0\"))\n"),
+        ("(timers\n    (present false)", "(timers\n    (present true)\n    (device \"clint0\")\n    (frequency-hz 1000)\n    (ticks-per-step 1)"),
+    ];
     let on = |case: &str, from: &Path, unit: Option<&Path>, extra: &[(&str, &str)]| {
         let dir = t.join(format!("clocked-{case}"));
         copy(
@@ -427,7 +422,7 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
             let name = unit.file_name().unwrap_or_default();
             copy(unit, &dir.join(name), &["profile.sexp", "identity.sexp"]);
         }
-        let mut pairs = clock("(interrupt machine-levels)").to_vec();
+        let mut pairs = clock.to_vec();
         pairs.extend_from_slice(extra);
         if edit(&dir.join("board/board.sexp"), &pairs) {
             let (rc, out, manifest) = run(&dir.join("board"));
@@ -438,7 +433,7 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
     };
     let (rc, out) = on("bare", &board, Some(&unit), &[]);
     let whole = [
-        "(time (time-source timer-block) (device \"uart0\") (frequency-hz 1000) (ticks-per-step 1)",
+        "(time (time-source timer-block) (device \"clint0\") (frequency-hz 1000) (ticks-per-step 1)",
         "(asynchronous-interrupts hart-and-timer-block) (interrupt-controller none)",
         "(completion idle-or-step-budget)",
         "a guest cannot report that it finished",
@@ -457,6 +452,7 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
         "platform.sexp generated",
     );
     let ends = [
+        ("(unit \"lan9118-lab-v0\")", "(unit \"sifive-test-lab-v0\")"),
         ("(kind lan9118)", "(kind sifive-test)"),
         (
             "(completion idle-or-step-budget)",
@@ -471,7 +467,7 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
         &out,
         "a guest that does not use the test device ends its run",
     );
-    let (rc, out) = on("end", &board, Some(&unit), &ends[..1]);
+    let (rc, out) = on("end", &board, Some(&unit), &ends[..2]);
     tally.arm(
         "RED a test device the board's test control does not name is refused, named",
         rc,
@@ -482,6 +478,7 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
     // A board whose devices interrupt through a controller (`P7-COMPUTER.2`).
     let wired = [
         ("(interrupt unconnected)", "(interrupt controller-source)\n    (interrupt-source 3)"),
+        ("(unit \"lan9118-lab-v0\")", "(unit \"sifive-test-lab-v0\")"),
         ("(kind lan9118)", "(kind sifive-test)"),
         ("(completion idle-or-step-budget)", "(completion test-device-or-idle-or-step-budget)"),
         ("  (memory-map\n", "  (device\n    (id \"plic0\")\n    (unit \"riscv-plic-lab-v0\")\n    (kind riscv-plic)\n    (material \"RVI-PLIC\")\n    (revision \"1\")\n    (sha256 \"0000000000000000000000000000000000000000000000000000000000000000\")\n    (access-widths 32)\n    (interrupt external-levels)\n    (backend\n      (rx none)\n      (tx none)))\n\n  (memory-map\n    (region\n      (name \"plic0\")\n      (base \"0x100\")\n      (size \"0x100\")\n      (kind mmio)\n      (executable false)\n      (device \"plic0\"))\n"),
@@ -780,10 +777,7 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
     if let Ok(src) = fs::read_to_string(board.join("board.sexp")) {
         let _ = fs::write(
             t.join("d6/board.sexp"),
-            src.replace(
-                "(serial-console\n    (device \"uart0\"))",
-                "(serial-console\n    (device \"eth0\"))",
-            ),
+            src.replace("(tx host-console)", "(tx recording-sink)"),
         );
     }
     let (rc, out) = generator(repo, &["--board-dir", &p("d6"), "--out-dir", &p("d6o")]);

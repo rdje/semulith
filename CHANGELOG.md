@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-BC-0001 (leaf BOARD-COMPOSE.1 slice a) — A list of rules that every board keeps
+
+`python3 scripts/board_rules.py FILE` says which rules a board's description breaks, and why each rule is there. The list
+has 35 rules with their sources; 29 are kept, each with a proof, and 6 are open, each with an owner. Four kinds of
+broken board that passed before are refused now, among them two devices of one name.
+
 ## SEMULITH-P7-0019 (leaf P7-COMPUTER.6 slice b) — A run can stop and go on later
 
 You can now stop a run at any step, save it to a file, and go on later as if nothing had happened. That makes it easy to start Linux once and try many things from the same point. Files that are damaged or belong to something else are refused, with the reason.
@@ -217,8 +223,4 @@ The next board is the machine archogen's first operating system expects. Its ser
 ## SEMULITH-P5-0042 (leaf P5-BOARD.18) — the first board is accepted
 
 The network board, a processor with memory, a serial port and a network chip, is now accepted, like its processor before it. That means its gate's five questions all read green, on finite evidence and within limits that the report lists. The main limits: it has no timer, so it cannot boot Linux; what it receives is always a recording; and its code was tested on one Mac. The report now refuses a board that calls itself accepted while its gate does not agree.
-
-## SEMULITH-P5-0041 (leaf P5-BOARD.19 slice b) — the command that runs a program on the board tells the truth in rare cases too
-
-The second reader also tried the command itself. A program that had finished could be called "still running", one that was still going could be called finished, and a crash report could name the wrong error. All three now follow the processor's own rules. The command also refuses files it used to run wrongly, says what was never sent or read, and no longer breaks when the reader of its output leaves. The board's description for other tools no longer offers traces and snapshots, which a run on the board does not have.
 
