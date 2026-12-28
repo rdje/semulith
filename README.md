@@ -10,7 +10,7 @@ with reproducible evidence.
 | CPU | `rv64gc-lab-v0`, a RISC-V processor for Linux; `rv64i-lab-v0`, the small first one |
 | DSP | `dsp56300-lab-v0`, a bounded subset |
 | Device | serial ports, Ethernet, timer, interrupt controller, disk, test device |
-| Board | `netboard-lab-v0`, `virtboard-lab-v0`, `computer-lab-v0`: `semulith board run` |
+| Board | `netboard-`, `virtboard-`, `computer-` and `oddboard-lab-v0`: `semulith board run` |
 | MCU, GPU, NPU | goals; no model yet |
 
 Semulith also has a concrete consumer: **archogen**, which generates specific-purpose

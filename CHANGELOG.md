@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## SEMULITH-BC-0004 (leaf BOARD-COMPOSE.3 slice b) — The odd board has a book
+
+`oddboard-lab-v0` is a registered unit, and its book, `docs/models/oddboard-lab-v0/`, has a program that runs on it and a list of what goes
+wrong first for a program written for QEMU's `virt` machine. `scripts/run_on_board.py` starts a program where the board's own RAM begins.
+
 ## SEMULITH-BC-0003 (leaf BOARD-COMPOSE.3 slice a) — A machine from a board's description
 
 If all parts of a board are known, its description is enough to run programs on it: `semulith board run --assembled`. The two
@@ -229,8 +234,4 @@ On the first board a program can only stop by doing nothing for ever. The next b
 ## SEMULITH-P4-0452 (leaf P4-SYSTEM.26 slice b) — a board can interrupt the processor
 
 Until now nothing outside the processor could interrupt it, and it kept its own time. A board can now hand it interrupt signals and the time of its own clock between two instructions. The rules are version 6 of the processor's contract, each with tests, and a processor that no board drives behaves exactly as before. This is what the next board's timer needs, and later an operating system's clock tick.
-
-## SEMULITH-P4-0451 (leaf P4-SYSTEM.26 slice a) — the processor model runs about 70 times faster
-
-The processor model executed about 0.2 million instructions a second. Booting Linux takes far more than that allows. Most of the time went into looking up registers and instructions by name, again and again; they are now looked up once, and the model executes about 13 million a second. On 2.4 million steps of random programs, the old and the new model did exactly the same. This opens version 3 of the processor: its recorded tests are run again before it is accepted, and until then the processor and the board that uses it read as experimental.
 

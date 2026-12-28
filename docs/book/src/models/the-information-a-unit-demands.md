@@ -8,7 +8,7 @@
 > restates them. What this chapter adds is the *demand* and the *price*, measured on the
 > two processor units this project has actually built — `rv64i-lab-v0` (CPU) and
 > `dsp56300-lab-v0` (DSP) — and on the boards that run programs, `netboard-lab-v0`,
-> `virtboard-lab-v0` and `computer-lab-v0`. (The *device* units are registered and fully dossiered; their
+> `virtboard-lab-v0`, `computer-lab-v0` and `oddboard-lab-v0`. (The *device* units are registered and fully dossiered; their
 > per-category demand is the device dossiers' own.)
 >
 > **This is a live chapter.** It is re-derived, not just re-read: each unit the project
@@ -163,7 +163,8 @@ worth more than a number.
 
 This list was written before the first board existed, from what the composition machinery
 demands. Its first four demands are what each board had to answer before a program ran on
-it. The fifth came up with the third board, whose disk writes memory by itself.
+it. The fifth came up with the third board, whose disk writes memory by itself. For the
+fourth, `oddboard-lab-v0`, these answers were all it took: its machine is put together from them.
 
 **17. The composition itself** (C01, C19). Which units, merged into one definition —
 possible only because every source of truth is one format; two formats would be two merge

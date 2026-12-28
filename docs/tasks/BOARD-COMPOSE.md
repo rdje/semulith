@@ -98,6 +98,9 @@ Three things follow, in this order:
   its description, and a test holds the machine to each number of its dossier.
   **What it found.** The loader counted on a memory that reads zero, so on this board a program's `.bss` would have held something else; it writes the zeros now. The export for
   compatibility checkers could not state a resting source, the spacing of the registers or a memory that is not zero.
+  Slice b (`2026-12-28`, `SEMULITH-BC-0004`; evidence target/odd/b): **the odd board is a registered unit with a book**, `docs/models/oddboard-lab-v0/`: 24 answers in `materials/category-needs.sexp`,
+  its generated tables under MATERIALS-BILL, and a page with a program that runs on it and with what goes wrong first for a program that comes from `virt`. A test runs that program from the page itself.
+  `scripts/run_on_board.py` had one start address for all boards; it reads the board's own from its definition now.
 
 - ID: `BOARD-COMPOSE.4` — **a board from a wish**
   Status: `pending`
@@ -122,7 +125,7 @@ Three things follow, in this order:
 | --- | --- | --- | --- |
 | 1 | `BOARD-COMPOSE.1` | `active` | slice b: what a start needs, for a board that says it is for Linux |
 | 2 | `BOARD-COMPOSE.2` | `active` | slice b: interrupts, memory accesses, clocks and usual answers of the parts, as data |
-| 3 | `BOARD-COMPOSE.3` | `active` | slice b: the odd board's book and its registration; then c, its probes |
+| 3 | `BOARD-COMPOSE.3` | `active` | slice c: the odd board's firmware probes |
 
 ## Decisions
 
@@ -155,6 +158,7 @@ Three things follow, in this order:
 | `2026-12-28` | `BOARD-COMPOSE.1` a | 12 broken boards before and after; 45 controls; planted faults; `BOARD-GEN` and `PLATFORM-GEN` | 4 more boards refused, 4 named as open; 48 of 48 faults caught |
 | `2026-12-28` | `BOARD-COMPOSE.2` a | 67 controls; each device in both directions; planted faults; `BOARD-GEN` and `PLATFORM-GEN` | 3 open rules kept, 1 new; 49 of 49 faults caught |
 | `2026-12-28` | `BOARD-COMPOSE.3` a | every probe and 960,000 random requests on two boards; 3,000,000,000 steps of Linux; the odd board's numbers; planted faults | the same to the byte; 43 of 43 faults caught |
+| `2026-12-28` | `BOARD-COMPOSE.3` b | UNIT-BOOKS, MATERIALS-BILL and SCOPE-COVERAGE with the new unit; the program of the book's page run on the board | hold; it says `ok` and passes after 348 steps |
 
 ## Commit Log
 
@@ -163,6 +167,7 @@ Three things follow, in this order:
 | `BOARD-COMPOSE.1` a | `SEMULITH-BC-0001` | the catalogue of the boards' rules, and the tool that keeps them |
 | `BOARD-COMPOSE.2` a | `SEMULITH-BC-0002` | the registers of the parts as data, and the rules that rest on them |
 | `BOARD-COMPOSE.3` a | `SEMULITH-BC-0003` | the machine that is put together from a board's description, and the first board without a model of its own |
+| `BOARD-COMPOSE.3` b | `SEMULITH-BC-0004` | the odd board's book and registration; programs in assembly begin where the board's RAM does |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -190,8 +195,17 @@ Three things follow, in this order:
 - [x] **NO REGRESSION** — both crates whole: `test result: ok. 241 passed; 0 failed` and `test result: ok. 92 passed; 0 failed`; `check-board-gen` and `check-platform-gen` with their self-tests `rc=0`; `board_rules.py --self-test` → `80 pass / 0 fail` (`target/odd/gates.log`).
 - [x] **LOCKSTEP** — the board's dossier and verdict, the schemas and their facets, the book's plan page and the page on running a program, the toolbox, the live documents.
 
+`BOARD-COMPOSE.3` slice b (`2026-12-28`, `SEMULITH-BC-0004`):
+
+- [x] **ROOT CAUSE (the issue)** — the checks for units read `materials/units.sexp`, and `grep -c oddboard-lab-v0 materials/units.sexp` gave `0`, so nothing judged its materials; `scripts/run_on_board.py` built every program for `0x8000_0000`, where this board has nothing.
+- [x] **FIX** — the book, one row in `materials/units.sexp` and 24 in `materials/category-needs.sexp`, two in `doctrine/fact_ownership.tsv`; `entry_on` in the runner.
+- [x] **ADDRESSED (verified)** — `scripts/check_scope_coverage.sh`, `scripts/check_unit_books.sh` and `scripts/check_materials_bill.sh`: `rc=0` each with the new unit; `cargo test -p semulith-cli --test board -- assembled` → `test result: ok. 11 passed; 0 failed`.
+- [x] **NO REGRESSION** — `an_assembly_file_runs` holds the runner on the first board, and a board that nobody has described is still the command's to refuse: `no board nosuch`, `rc=2`.
+- [x] **LOCKSTEP** — `README.md`, the catalogue of books, the chapter on what a unit demands, the dossier, live documents.
+
 ## Changelog
 
+- `2026-12-28`: `.3` slice b (`SEMULITH-BC-0004`): the odd board is a registered unit with a book.
 - `2026-12-28`: `.3` slice a (`SEMULITH-BC-0003`): a machine from a board's description, judged by the two hand-written boards, and `oddboard-lab-v0`, the first board that is only a description.
 - `2026-12-28`: `.2` slice a (`SEMULITH-BC-0002`): the registers of the eight parts are data, a test holds them and the models equal, and three open rules are kept.
 - `2026-12-28`: opened from the director's idea of `2026-12-24`, with `.1` slice a (`SEMULITH-BC-0001`): the rules that every board keeps, each with a source and a proof.

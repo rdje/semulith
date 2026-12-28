@@ -24,7 +24,7 @@ summarize the snapshot in every commit-workflow completion message.
 | Profile dossier in the one format | Done | `SOT-FORMAT.4` — every dossier document behind the schema layer |
 | Environment contract v0 | Done | `P0-PROFILE.4` — `rv64i-lab-env-v0`: 36 obligations; 72 checks **declared not implemented** |
 | Reference independence inventoried | Done | Historical 6 rows; ancestry basis withdrawn; current record sweep: `P4-SYSTEM.14` |
-| North star: model widely, start small | In Progress | `decision_one-definition-one-book` — 14 units today |
+| North star: model widely, start small | In Progress | `decision_one-definition-one-book` — 15 units today |
 | Dual mandate: production + teaching | In Progress | `decision_dual-mandate-production-and-teaching` — mistakes stay in the record |
 | Composition of models | Done | [`MODEL-COMPOSE`](docs/tasks/MODEL-COMPOSE.md) 6 of 6 leaves; closure qualifies no processor/board |
 | Canonical definition (engine input) | Done | [`MODEL-METHOD`](docs/tasks/MODEL-METHOD.md) 19/19 — semantics 52/52, cited not verified |

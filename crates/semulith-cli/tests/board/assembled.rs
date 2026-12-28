@@ -214,6 +214,44 @@ fn a_run_goes_on_with_the_slow_clock_where_it_was() {
     assert!(code == 0 && err.contains("ended after 2070 steps"), "{err}");
 }
 
+/// The text of the file as in the board's book, whose numbers it holds.
+#[test]
+fn an_assembly_file_begins_where_the_memory_of_the_board_does() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let page = root.join("docs/models/oddboard-lab-v0/src/running-a-program.md");
+    let page = std::fs::read_to_string(page).unwrap();
+    let from = page
+        .find("# hello-odd.s: ")
+        .expect("the program is on the page");
+    let program = &page[from..from + page[from..].find("```").unwrap()];
+    let source = scratch("hello-odd.s");
+    std::fs::write(&source, program).unwrap();
+    for board in [
+        &["--board", "oddboard-lab-v0"][..],
+        &["--board=oddboard-lab-v0"],
+    ] {
+        let out = std::process::Command::new("python3")
+            .args(["-B", "scripts/run_on_board.py"])
+            .arg(&source)
+            .args(["--semulith", env!("CARGO_BIN_EXE_semulith")])
+            .args(board)
+            .current_dir(&root)
+            .output()
+            .unwrap();
+        let err = String::from_utf8(out.stderr).unwrap();
+        assert_eq!(
+            (out.status.code(), &out.stdout[..]),
+            (Some(0), &b"ok"[..]),
+            "{err}"
+        );
+        let end = err
+            .lines()
+            .find(|line| line.starts_with("board run: "))
+            .unwrap();
+        assert!(page.contains(end), "{end}");
+    }
+}
+
 #[test]
 fn a_reset_leads_through_the_boot_program_again() {
     let (code, out, err) = odd("odd-again.elf", &AGAIN, 40, &["--restarts=2", ENOUGH]);

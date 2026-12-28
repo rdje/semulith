@@ -79,7 +79,8 @@ operation or an instruction fetch on a device is an access fault.
 $ cargo run --release -p semulith-cli -- board run program.elf --board oddboard-lab-v0
 ```
 
-The program is linked at `0x4000_0000`. The [second board's book](../../docs/models/virtboard-lab-v0/src/running-a-program.md) describes the options.
+The program is linked at `0x4000_0000`. The [board's book](../../docs/models/oddboard-lab-v0/src/running-a-program.md) has an example and what goes wrong first, and the
+[second board's](../../docs/models/virtboard-lab-v0/src/running-a-program.md) describes the options.
 `--snapshot`, `--resume`, `--restarts`, `--serial-script` and `--save` work here too. `--save` writes the two parts of RAM into `ram.bin` and `ram-2.bin`.
 
 ## Dossier status
@@ -90,4 +91,5 @@ The program is linked at `0x4000_0000`. The [second board's book](../../docs/mod
 | [`COMPOSITION-VERDICT.md`](COMPOSITION-VERDICT.md) | ACCEPTED, decided again at every commit by BOARD-VERDICT |
 | the machine | `crates/semulith-board/src/assembled.rs`, which runs any board of known parts from its description |
 | the numbers on this page | `crates/semulith-board/src/oddboard/tests.rs` and `crates/semulith-cli/tests/board/assembled.rs` |
-| firmware probes, a gate's report, a book, a release decision | to come |
+| [the book](../../docs/models/oddboard-lab-v0/src/introduction.md) | how the board was composed, a program that runs on it, and what goes wrong first |
+| firmware probes, a gate's report, a release decision | to come |

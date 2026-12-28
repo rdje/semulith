@@ -171,4 +171,6 @@ board-map (oddboard-lab-v0)	profiles/oddboard-lab-v0/board.sexp	generated/profil
 platform-export (oddboard-lab-v0)	profiles/oddboard-lab-v0/board.sexp	generated/profiles/oddboard-lab-v0/platform.sexp	PLATFORM-GEN
 platform-processor-facts (oddboard-lab-v0)	profiles/rv64gc-lab-v0/profile.sexp	generated/profiles/oddboard-lab-v0/platform.sexp	PLATFORM-GEN
 platform-environment-parameters (oddboard-lab-v0)	profiles/rv64gc-lab-v0/contract-obligations.sexp	generated/profiles/oddboard-lab-v0/platform.sexp	PLATFORM-GEN
+board-definition (oddboard-lab-v0)	profiles/oddboard-lab-v0/board.sexp	docs/models/oddboard-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
+internal-contracts (oddboard-lab-v0)	profiles/oddboard-lab-v0/	docs/models/oddboard-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 book index (semulith-book)	docs/book/src/	docs/book/src/index.md	BOOK-INDEX
