@@ -1,0 +1,35 @@
+;; expectations/right-aligned.expected.sexp — reads of `sifive-pwm-lab-v0`, derived from the manual by hand (MCU-FE310.2,
+;; 2026-12-28). A step's insn is the stimulus and its writes are the reads that follow. A block with comparators of 16 bits. `pending` has the four pending bits, `outputs` the four outputs, the first in bit 0.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/sifive-pwm-lab-v0/expectations/right-aligned.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "the waveforms of Figure 11: a cycle of seven steps")
+  (step (n 1) (insn "6, 0, 3 and 7 are written to pwmcmp0 to pwmcmp3, 0x1200 to pwmcfg")
+    (writes (write (reg "pwmcfg") (value "0x00001200")) (write (reg "pwms") (value "0x00000000")))
+    (derivation "pwmenalways and pwmzerocmp. The compare value 0 gives 100%, 3 a part of the cycle, and 7 is never reached.")
+    (source "§20.5; §20.9"))
+  (step (n 2) (insn "1 cycle")
+    (writes (write (reg "pwms") (value "0x00000001")) (write (reg "pending") (value "2")))
+    (derivation "In the step 0 only the second comparator was high, and it is seen a cycle later.")
+    (source "§20.9, Figure 11"))
+  (step (n 3) (insn "2 cycles")
+    (writes (write (reg "pwms") (value "0x00000003")) (write (reg "pending") (value "2")))
+    (derivation "The third comparator fires in this step.")
+    (source "§20.9, Figure 11"))
+  (step (n 4) (insn "1 cycle")
+    (writes (write (reg "pwms") (value "0x00000004")) (write (reg "pending") (value "6")))
+    (derivation "It is seen now.")
+    (source "§20.9, Figure 11"))
+  (step (n 5) (insn "2 cycles")
+    (writes (write (reg "pwms") (value "0x00000006")) (write (reg "pending") (value "6")))
+    (derivation "pwmcmp0 is reached.")
+    (source "§20.9, Figure 11"))
+  (step (n 6) (insn "1 cycle")
+    (writes (write (reg "pwms") (value "0x00000000")) (write (reg "pending") (value "7")))
+    (derivation "The count went to 0 one cycle later. The figure has the waveforms high in this step.")
+    (source "§20.5; §20.9, Figure 11"))
+  (step (n 7) (insn "1 cycle")
+    (writes (write (reg "pwms") (value "0x00000001")) (write (reg "pending") (value "2")) (write (reg "outputs") (value "2")))
+    (derivation "A new cycle.")
+    (source "§20.9, Figure 11")))

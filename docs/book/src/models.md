@@ -48,6 +48,8 @@ Registered units:
 - **`sifive-aon-lab-v0`** (kind: device) — `docs/models/sifive-aon-lab-v0/`. The
   always-on domain of the FE310-G002: a slow clock, a watchdog, a real-time counter, backup registers and the unit for sleep. No board
   composes it yet.
+- **`sifive-pwm-lab-v0`** (kind: device) — `docs/models/sifive-pwm-lab-v0/`. A
+  pulse-width modulator of the FE310-G002: a counter, four comparators and four outputs. No board composes it yet.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network
   device of VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 - **`computer-lab-v0`** (kind: board) — `docs/models/computer-lab-v0/`. The third board: the second one with

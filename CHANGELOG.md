@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-FE-0004 (leaf MCU-FE310.2 slice d) — The part of the microcontroller that dims a light
+
+The fourth device of the FE310-G002 switches an output on and off so fast that a lamp looks dimmed. The chip has three of them. The contract
+has 24 rules, a test draws every waveform that the manual prints, and 69 mistakes planted on purpose were all caught. No board uses
+it yet.
+
 ## SEMULITH-FE-0003 (leaf MCU-FE310.2 slice c) — The part of the microcontroller that never sleeps
 
 The third device of the FE310-G002 is the part that stays on when the rest is switched off: a watchdog, a counter for the time, sixteen words

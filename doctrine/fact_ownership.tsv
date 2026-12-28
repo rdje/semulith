@@ -180,6 +180,13 @@ requirements (sifive-aon-lab-v0)	profiles/sifive-aon-lab-v0/profile.sexp	profile
 obligations (sifive-aon-lab-v0)	profiles/sifive-aon-lab-v0/requirements.sexp	profiles/sifive-aon-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 expected-results (sifive-aon-lab-v0)	profiles/sifive-aon-lab-v0/expectations/	-	-
 internal-contracts (sifive-aon-lab-v0)	profiles/sifive-aon-lab-v0/	docs/models/sifive-aon-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
+configuration (sifive-pwm-lab-v0)	profiles/sifive-pwm-lab-v0/profile.sexp	-	-
+state (sifive-pwm-lab-v0)	profiles/sifive-pwm-lab-v0/state.sexp	profiles/sifive-pwm-lab-v0/profile.sexp	PROFILE-CONSISTENCY
+pinned-sources (sifive-pwm-lab-v0)	profiles/sifive-pwm-lab-v0/sources.sexp	docs/models/sifive-pwm-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
+requirements (sifive-pwm-lab-v0)	profiles/sifive-pwm-lab-v0/profile.sexp	profiles/sifive-pwm-lab-v0/requirements.sexp	RECORD-SCHEMA
+obligations (sifive-pwm-lab-v0)	profiles/sifive-pwm-lab-v0/requirements.sexp	profiles/sifive-pwm-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
+expected-results (sifive-pwm-lab-v0)	profiles/sifive-pwm-lab-v0/expectations/	-	-
+internal-contracts (sifive-pwm-lab-v0)	profiles/sifive-pwm-lab-v0/	docs/models/sifive-pwm-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 configuration (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/profile.sexp	-	-
 state (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/state.sexp	profiles/virtio-net-lab-v0/profile.sexp	PROFILE-CONSISTENCY
 pinned-sources (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/sources.sexp	docs/models/virtio-net-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
