@@ -1,0 +1,32 @@
+#!/bin/sh
+# The first program that starts from this disk: it takes an address from the other machine on the network and fetches a file from it, and then the other machine fetches files from here.
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin LC_ALL=C
+echo "=== from the disk: process 1 is $(cat /proc/1/comm) ==="
+echo "files that hold the bytes they were built with: $(sha256sum -c /sums 2> /dev/null | grep -c ': OK$') of $(wc -l < /sums)"
+
+echo "=== W-NET-FETCH ==="
+ip link set lo up
+ip link set eth0 up
+udhcpc -i eth0 -n -q 2>&1
+echo "the address here: $(ip -4 -o address show dev eth0 | awk '{ print $4 }')"
+ping -c 3 -s 1000 10.0.2.2 2>&1 | grep 'packets transmitted'
+mkdir /fetched
+wget -q -O /fetched/large http://10.0.2.2/large 2>&1
+echo "the file that came: $(sha256sum < /fetched/large | cut -d ' ' -f 1)"
+sync
+echo "=== W-NET-FETCH ended ==="
+
+echo "=== W-NET-SERVE ==="
+busybox-extras httpd -p 80 -h /srv 2>&1
+until netstat -ltn | grep -q ':80 '; do sleep 1; done
+# The answer to this request comes when the other machine has asked for everything.
+echo "the other machine says: $(wget -q -O - http://10.0.2.2/serving 2>&1)"
+echo "=== W-NET-SERVE ended ==="
+
+grep -q 'PLIC *2 .*virtio' /proc/interrupts && echo "the network card calls through the interrupt controller"
+awk '$1 == "eth0:" { print "packets with a fault, or lost, on the card: " $4 + $5 + $12 + $13 }' /proc/net/dev
+[ "$(dmesg | grep -ci 'oops\|bug:\|warning:\|i/o error\|ext4-fs error')" = 0 ] && echo "the kernel reports no fault"
+sync
+mount -o remount,ro / && echo "the disk is at rest"
+echo "=== powering off ==="
+poweroff -f

@@ -11,7 +11,7 @@ summarize the snapshot in every commit-workflow completion message.
 | Discipline spine (`bedrock` 0.6.1) | Done | memory · task-trees · commit workflow · doctrine enforcement · mdBook |
 | Planning package v0.2 ingested | Done | [`SEMULITH-PKG`](docs/tasks/SEMULITH-PKG.md) |
 | Claim-verification standard adopted | Done | `docs/CLAIM_VERIFICATION.md`; §5A tags and §7 constant sweep not mechanized |
-| Project doctrines (45 registered) | Done | `scripts/check_doctrines.project.sh` — 1864 self-test arms, each fired RED before registration |
+| Project doctrines (45 registered) | Done | `scripts/check_doctrines.project.sh` — 1865 self-test arms, each fired RED before registration |
 | Spine defects repaired at source | Done | fixed in `check_task_acceptance.sh`, watched by `SEAM-INTEGRITY` |
 | README policy + routing closure | Done | 85 lines / 4,864 B; 44 destinations |
 | mdBook is the review surface | Done | 51 chapters; the doctrine chapter is gated against the registry; the API reference is rustdoc, built with it |
@@ -45,7 +45,7 @@ summarize the snapshot in every commit-workflow completion message.
 | P5 — board model | BOARD | In Progress | [`P5-BOARD`](docs/tasks/P5-BOARD.md) — 20/22; **`netboard-lab-v0` was accepted on 2026-12-24** (`decision_release-netboard-lab-v0.md`) with version 2 of its processor, and is experimental again until version 3 is decided; `.5` done: it runs programs (`crates/semulith-board`), 204 laboratory guests agree on it step by step, four firmware probes pass, and `semulith board run` runs any program |
 | archogen OS integration | ARCHOGEN-OS | In Progress | [`AG-OS`](docs/tasks/AG-OS.md) — 8 leaves; `.1` active |
 | P6 — Linux userspace | LINUX | In Progress | [`P6-LINUX`](docs/tasks/P6-LINUX.md) — 6/8; a pinned Linux boots, its shell answers, it reboots and powers off (2026-12-24) |
-| P7 — useful headless computer | SYSTEM | In Progress | [`P7-COMPUTER`](docs/tasks/P7-COMPUTER.md) — 3/7; the declared suite is the claim |
+| P7 — useful headless computer | SYSTEM | In Progress | [`P7-COMPUTER`](docs/tasks/P7-COMPUTER.md) — 4/7; the declared suite is the claim |
 | Separate multicore CPU work | multicore gate | Not Started | [`MC-MULTICORE`](docs/tasks/MC-MULTICORE.md) — 7 leaves; host threads are not multicore |
 
 Every row above is project state, not a conformance claim — G1 `passed`; CPU-SYSTEM `passed` for version 2 at `ea249325`, and before it for version 1 at `88a438c7` (qualified) and version 0 at `194437d6` (the project's own gates); G0 ran `incomplete`.

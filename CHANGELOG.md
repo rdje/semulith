@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P7-0016 (leaf P7-COMPUTER.4 slice f) — Linux fetches and serves files over the network
+
+Linux on our third machine now has a network. It gets an address, downloads a file, and serves files to several requests at once. We lose packets on purpose, and every file still arrives whole. You can open the recorded conversation in Wireshark.
+
 ## SEMULITH-P7-0015 (leaf P7-COMPUTER.4 slice e) — A small driver tries the network card
 
 A new test program uses the network card the way a first driver would. Everything it should see, down to the moment each packet passes, was worked out on paper first. The very first run matched it.
@@ -216,8 +220,4 @@ A program can now put the network chip to sleep. It then answers almost nothing,
 ## SEMULITH-XTASK-0117 (leaf XTASK.31) — A commit's quick checks run side by side
 
 Before each commit 31 quick commands run. Most of them only read the project, yet they waited for each other. Now they run several at a time, and the report says the same, in the same order: 383 and 480 s before, 213 and 317 s after.
-
-## SEMULITH-P5-0037 (leaf P5-BOARD.17 slice c3) — the network chip can ask the other side to wait
-
-When its memory fills up, the chip now sends the standard "please pause" frame, and a "go on" frame when there is room again. It also obeys such a frame when one arrives. In the older half-duplex mode it keeps new frames out instead. The model used to refuse all three.
 

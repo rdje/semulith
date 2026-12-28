@@ -59,6 +59,9 @@ machine has sent nothing.
   without the program, and ends it if the machine sends anything else than it did then.
 - Without any of these nobody is at the other end, and the command says how many packets went there.
 
+A whole Linux on such a network is in `systems/alpine-net-on-computer/`. Its other machine is `scripts/linux_network.py`, which speaks ARP, IPv4, DHCP, TCP and HTTP, checks each packet and
+loses some on purpose. A recording becomes a file for Wireshark or `tcpdump` with `python3 scripts/linux_network.py --pcap my.network my.pcap`.
+
 Neither end is this computer's own network. Whether a program on the machine may talk to the world is up to the program that is the other machine.
 
 ## What a driver should know

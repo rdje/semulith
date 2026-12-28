@@ -111,7 +111,7 @@ preserves the relevant CPU, device and event state.
   Rejected: to cut the power at many places in one slice. Each costs a whole run; `P7-COMPUTER.6` can start many from one saved state.
 
 - ID: `P7-COMPUTER.4` — **networking**
-  Status: `active` (`2026-12-25`)
+  Status: `done` (`2026-12-28`; slices a to f)
   Goal: a network device increment with device evidence and a reproducible guest workload.
   Acceptance: external interaction is replayable — recorded event streams, not live timing (`ENV-03`).
   Slices: a the part that every VIRTIO device has, taken out of the disk; b the network card, its dossier and model; c the card on the third board; d the command that
@@ -150,6 +150,13 @@ preserves the relevant CPU, device and event state.
   A list may name packets now (`passage` in `schema/probe.sexp`): what arrives and when, and what must leave, to the byte and the tick. The judge has a card of its own beside the board, with a wire of its own, so it can say whose
   fault a wrong packet is.
   19 faults were planted, twelve in the card and the board, and each of these went to the part that had it; seven in the judge.
+  Slice f (`2026-12-28`, `SEMULITH-P7-0016`; evidence target/p7/q): **Linux is on a network** (`W-NET-FETCH`, `W-NET-SERVE`), in `systems/alpine-net-on-computer/`. It takes an address, fetches a file of 2.7 megabytes and
+  stores it on the disk. Then it serves three files at once from the disk, and refuses a fourth that does not exist. The run took 6,517,354,687 steps.
+  **The other machine is `scripts/linux_network.py`**, written from the protocols' own documents (ARP, IPv4, ICMP, UDP, DHCP, TCP, HTTP) and from nothing in the model. It checks each packet that Linux sends, 921 in this run: lengths, sums,
+  addresses, the window, and that a byte said twice is the same byte. Three packets are lost on purpose, one in the middle of a file in each direction and one at the very end of a file, where only a timer can notice it.
+  `tcpdump`, a third program, reads the recording and finds nothing wrong in its 3,605 packets. The recording alone gives the same run again, to the byte (`ENV-03`).
+  48 faults were planted in the other machine and in what starts it, and each is caught by a control that names it. Nine were not at first; and nine others only seemed to be, because the copy that they ran in lacked a folder.
+  Rejected: this computer's own network. A run would depend on it, and nobody could repeat one. And a recording kept in the repository: the same command makes it again, and its hash goes into the record of a run.
 
 - ID: `P7-COMPUTER.5` — **reset and reboot at system scope**
   Status: `pending`
@@ -170,7 +177,7 @@ preserves the relevant CPU, device and event state.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P7-COMPUTER.4` | `active` | slice f: Linux on the network, in both directions (`W-NET-FETCH`, `W-NET-SERVE`) |
+| 1 | `P7-COMPUTER.5` | `pending` | the whole system restarts while its disk and its network are busy |
 
 ## Decisions
 
@@ -193,6 +200,14 @@ preserves the relevant CPU, device and event state.
 - `P6-LINUX` gate `LINUX`: it blocks the claim, not the work.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P7-COMPUTER.4` slice f (`2026-12-28`, `SEMULITH-P7-0016`):
+
+- [x] **ROOT CAUSE (the issue)** — `git grep -c 'W-NET-FETCH' -- systems/alpine-on-computer` found no line: Linux had the card in its description and no driver for it on the disk, and nobody was at the other end.
+- [x] **FIX** — `scripts/linux_network.py`; `network` in `schema/system.sexp`; the other machine, its recording and the replay in `scripts/linux_system.py`; `systems/alpine-net-on-computer/`.
+- [x] **ADDRESSED (verified)** — `python3 scripts/linux_system.py --run alpine-net-on-computer` → `LINUX-SYSTEM alpine-net-on-computer: ok`, `rc=0` (`target/p7/q/ran/run.log`). The replay gives the same console and the same disk (`ran/replay.txt`). 48 of 48 planted defects caught (`target/p7/q/mutations.run`).
+- [x] **NO REGRESSION** — `linux_network --self-test: 38 pass / 0 fail`; `python3 scripts/linux_system.py --self-test` → `103 pass / 0 fail`; the three older systems build to the bytes that their documents name; the quick checks: `rc=0` for each (`target/p7/q/pre.log`).
+- [x] **LOCKSTEP** — the board's list of gaps and its page about running a program, the toolbox, the P7 chapter, live documents. No recorded run yet: that needs a landed commit (`linux_system.py --record`).
 
 `P7-COMPUTER.4` slice e (`2026-12-25`, `SEMULITH-P7-0015`):
 
@@ -343,6 +358,7 @@ preserves the relevant CPU, device and event state.
 | `2026-12-25` | `P7-COMPUTER.4` c | the third board's tests and planted faults | 212 tests pass; 60 of 60 faults caught |
 | `2026-12-25` | `P7-COMPUTER.4` d | the command's tests and planted faults | 44 tests pass; 40 of 40 faults caught |
 | `2026-12-25` | `P7-COMPUTER.4` e | the judge's tests and planted faults | 212 tests pass; 19 of 19 faults caught |
+| `2026-12-28` | `P7-COMPUTER.4` f | `linux_system.py --run alpine-net-on-computer` | passes, 6,517,354,687 steps, 921 packets checked |
 
 ## Commit Log
 
@@ -363,6 +379,7 @@ preserves the relevant CPU, device and event state.
 | `P7-COMPUTER.4` c | `SEMULITH-P7-0013` | the card on the third board, with a wire |
 | `P7-COMPUTER.4` d | `SEMULITH-P7-0014` | the command and the other machine |
 | `P7-COMPUTER.4` e | `SEMULITH-P7-0015` | the card's firmware probe |
+| `P7-COMPUTER.4` f | `SEMULITH-P7-0016` | Linux on the network |
 
 ## Changelog
 
@@ -382,3 +399,4 @@ preserves the relevant CPU, device and event state.
 - `2026-12-25`: `.4` slice c done (`SEMULITH-P7-0013`): the third board has the network card and a wire with a delay; slice d, the command and the other machine, is next.
 - `2026-12-25`: `.4` slice d done (`SEMULITH-P7-0014`): another program is the other machine, and a run can be recorded and played again; slice e, the firmware probe, is next.
 - `2026-12-25`: `.4` slice e done (`SEMULITH-P7-0015`): the network card has a firmware probe; slice f, Linux on the network, is next.
+- `2026-12-28`: `.4` done with slice f (`SEMULITH-P7-0016`): Linux fetches a file and serves files over the network, with packets lost on the way; `.5`, the restart of the whole system, is next.

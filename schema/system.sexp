@@ -20,6 +20,7 @@
   (field (name first_stage) (type form) (head first_stage) (optional yes))
   (field (name disk) (type form) (head disk) (optional yes))
   (field (name work) (type form) (head work) (repeat yes) (optional yes))
+  (field (name network) (type form) (head network) (optional yes))
   (field (name image_sha256) (type string) (pattern "^[0-9a-f]{64}\\Z"))
   (field (name expect) (type form) (head expect) (repeat yes)))
 
@@ -77,6 +78,31 @@
   (field (name run) (type integer))
   (field (name leaves) (type string) (optional yes) (pattern "^(/[A-Za-z0-9._-]+)+\\Z"))
   (field (name output_sha256) (type string) (pattern "^[0-9a-f]{64}\\Z")))
+
+;; The other machine on the network (P7-COMPUTER.4; scripts/linux_network.py): `address` is its own, and `machine` the one that it gives to this system. `gives`: a file that the system fetches from
+;; it and stores at `path`, where the host reads it after the last run. `asks`: a file of the disk, at `path`, that the other machine asks for by `name`, all of them at once. `missing`: a name that it
+;; asks for too, and no file has it. The files follow from their names and numbers of lines by the script's rule, so each `sha256` was known before any run. `loses`: the one packet of this file that
+;; the other machine loses on purpose, in its middle or its last. Each run is recorded, and the recording gives the same run again (`--network-replay`).
+(construct (name network)
+  (field (name address) (type string) (pattern "^[0-9]{1,3}(\\.[0-9]{1,3}){3}\\Z"))
+  (field (name machine) (type string) (pattern "^[0-9]{1,3}(\\.[0-9]{1,3}){3}\\Z"))
+  (field (name gives) (type form) (head gives) (repeat yes))
+  (field (name asks) (type form) (head asks) (repeat yes))
+  (field (name missing) (type string) (pattern "^[a-z0-9]+\\Z")))
+
+(construct (name gives)
+  (field (name name) (type string) (pattern "^[a-z0-9]+\\Z"))
+  (field (name path) (type string) (pattern "^(/[A-Za-z0-9._-]+)+\\Z"))
+  (field (name lines) (type integer))
+  (field (name loses) (type symbol) (values middle) (values last) (optional yes))
+  (field (name sha256) (type string) (pattern "^[0-9a-f]{64}\\Z")))
+
+(construct (name asks)
+  (field (name name) (type string) (pattern "^[a-z0-9]+\\Z"))
+  (field (name path) (type string) (pattern "^(/[A-Za-z0-9._-]+)+\\Z"))
+  (field (name lines) (type integer))
+  (field (name loses) (type symbol) (values middle) (values last) (optional yes))
+  (field (name sha256) (type string) (pattern "^[0-9a-f]{64}\\Z")))
 
 ;; Where each part goes in memory: the kernel at the address its own header asks for, the rest above it.
 (construct (name place)

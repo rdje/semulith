@@ -4,8 +4,9 @@
   linux_system.py --fetch <id>    download what the document names into .app-data/systems/, checked by size and SHA-256 (needs the network)
   linux_system.py --build <id>    write generated/systems/<id>/: the device tree, the initial RAM disk, and one ELF that holds the whole system
   linux_system.py --run <id>      run the ELF with `semulith board run`, keep the console, and judge it by the document's `expect`; with a disk, once for each `expect`, on the disk
-                                  that the time before left, and then look at the disk here (scripts/linux_disk.py)
-  linux_system.py --record <id>   from a clean commit: fetch, build, run twice side by side, and write systems/<id>/run.sexp if both runs pass and agree to the byte
+                                  that the time before left, and then look at the disk here (scripts/linux_disk.py); with a network, another machine is at its other end
+                                  (scripts/linux_network.py), and what passes between the two is recorded
+  linux_system.py --record <id>   from a clean commit: fetch, build, run twice, and write systems/<id>/run.sexp if both runs pass and agree to the byte
   linux_system.py --check         every document of systems/ fits its schema, and its device tree describes the board it names: regions, sizes and clock;
                                   a recorded run is one of the document as it stands
   linux_system.py --self-test     the controls, offline, on synthetic archives
@@ -30,6 +31,7 @@ import urllib.request
 
 import check_sexp_schema as Schema
 import linux_disk as D
+import linux_network as N
 import linux_work as W
 import sexp as S
 
@@ -73,7 +75,9 @@ def read(system: str, root: Path = ROOT) -> dict:
     require(len(runs) == 1 or disk is not None, "a system without a disk has nothing that a second run could find")
     work = [dict(id=str(one(f, "id")), kind=str(one(f, "kind")), file=folder / str(one(f, "file")), run=int(one(f, "run")), leaves=str(one(f, "leaves", "")), output=str(one(f, "output_sha256"))) for f in forms(tree, "work")]
     require(disk is not None or not (work or "package 1" in downloads), "a system without a disk has no place for a package or for work")
-    known = dict(id=system, folder=folder, board=str(one(tree, "board")), downloads=downloads, device_tree=folder / str(one(tree, "device_tree")),
+    network = network_of(tree)
+    require(disk is not None or network is None, "a system without a disk has no place for the files of a network")
+    known = dict(id=system, folder=folder, network=network, board=str(one(tree, "board")), downloads=downloads, device_tree=folder / str(one(tree, "device_tree")),
                 first=folder / str(one(tree, "first_program")), session=folder / said if (said := str(one(tree, "session", ""))) else None, arguments=str(one(tree, "boot_arguments")), image=str(one(tree, "image_sha256")),
                 place={k: int(str(one(place, k)), 16) for k in ("kernel", "root", "start", "device_tree")}, runs=runs, disk=disk, work=work,
                 early={kind: [str(f[1]) for form in forms(tree, "first_stage") for f in forms(form, kind)] for kind in ("file", "driver")})
@@ -85,6 +89,30 @@ def expected(expect) -> dict:
     """What one run must show."""
     return dict(lines=[str(f[1]) for f in forms(expect, "line")], never=[str(f[1]) for f in forms(expect, "never")], read_only=str(one(expect, "disk_access", "")) == "read-only", cut=str(one(expect, "power", "")) == "cut",
                 status=int(one(expect, "exit_status")), bound=int(one(expect, "step_bound")), restarts=int(one(expect, "restarts", 0)), shared=int(one(expect, "shared_least", 0)))
+
+
+def network_of(tree) -> dict | None:
+    found = forms(tree, "network")
+    require(len(found) <= 1, f"network: stated {len(found)} times")
+    if not found:
+        return None
+    files = {way: [dict(name=str(one(f, "name")), path=str(one(f, "path")), lines=int(one(f, "lines")), sha256=str(one(f, "sha256")), loses=str(one(f, "loses", ""))) for f in forms(found[0], way)]
+             for way in ("gives", "asks")}
+    plan = dict(address=str(one(found[0], "address")), machine=str(one(found[0], "machine")), missing=str(one(found[0], "missing")), **files)
+    names = [f["name"] for f in plan["gives"] + plan["asks"]] + [plan["missing"], "serving"]
+    require(len(set(names)) == len(names), f"two files of the network have one name: {', '.join(sorted(names))}")
+    for f in plan["asks"]:
+        require(f["path"].rsplit("/", 1)[1] == f["name"], f"the other machine asks for {f['name']}, and the disk has that file as {f['path']}")
+    return plan
+
+
+def on_the_network(plan: dict) -> dict[str, bytes]:
+    """The files that go over the network, by their place on this system's disk."""
+    files = {}
+    for f in plan["gives"] + plan["asks"]:
+        files[f["path"]] = N.text(f["name"], f["lines"])
+        require(sha(files[f["path"]]) == f["sha256"], f"the file {f['name']} has SHA-256 {sha(files[f['path']])} by its rule, and the document says {f['sha256']}")
+    return files
 
 
 def disk_of(tree, folder: Path) -> dict | None:
@@ -140,7 +168,8 @@ def board(name: str, root: Path = ROOT) -> dict:
     memory = [(base, base + size) for base, size, kind in regions if kind == "ram"]
     require(len(memory) == 1, f"{name}: a system is placed in one RAM region, and the board has {len(memory)}")
     disk = any(str(one(d, "kind", "")) == "virtio-blk" for d in forms(tree, "device"))
-    return dict(regions={(base, size) for base, size, _ in regions}, ram=memory[0], disk=disk, hertz=int(one(forms(tree, "timers")[0], "frequency-hz", 0)))
+    network = any(str(one(d, "kind", "")) == "virtio-net" for d in forms(tree, "device"))
+    return dict(regions={(base, size) for base, size, _ in regions}, ram=memory[0], disk=disk, network=network, hertz=int(one(forms(tree, "timers")[0], "frequency-hz", 0)))
 
 
 MARKS = ("@BOOT_ARGUMENTS@", "@ROOT_START@", "@ROOT_END@")
@@ -201,7 +230,16 @@ def check(root: Path = ROOT) -> list[str]:
         if disk:
             if of and not of["disk"]:
                 faults.append(f"{folder.name}: it has a disk, and its board {system['board']} has none")
-            if len(system["runs"]) < 2 and not system["work"]:
+            if system["network"]:
+                try:
+                    on_the_network(system["network"])
+                except Refused as error:
+                    faults.append(f"{folder.name}: {error}")
+                if of and not of["network"]:
+                    faults.append(f"{folder.name}: it has a network, and its board {system['board']} has none")
+                faults += [f"{folder.name}: no run has to show that {f['name']} came whole, with SHA-256 {f['sha256']}" for f in system["network"]["gives"]
+                           if not any(f["sha256"] in line for run in system["runs"] for line in run["lines"])]
+            if len(system["runs"]) < 2 and not system["work"] and not system["network"]:
                 faults.append(f"{folder.name}: it is switched on once, so nothing shows that its disk keeps a file")
             for number, run in enumerate(system["runs"][1:] if disk["left"] else [], 2):
                 if not any(D.left_sum(disk, number - 1) in line for line in run["lines"]):
@@ -394,10 +432,13 @@ def build(system: dict, root: Path = ROOT) -> str:
     if system["disk"]:
         made = folder / "disk.img"
         authored = {path: (mode, file.read_bytes()) for path, (mode, file) in system["disk"]["add"].items()} | ({system["disk"]["archive"]: (0o644, W.made())} if system["disk"]["archive"] else {})
+        if system["network"]:
+            files = on_the_network(system["network"])
+            authored |= {f["path"]: (0o644, files[f["path"]]) for f in system["network"]["asks"]}
         files = D.image(system["disk"], archive, authored, disk_tools(system, root), made, tuple(whole(system, role, root) for role in system["downloads"] if role.startswith("package")))
         for w in system["work"]:
             by_host(w)
-        for number, part in enumerate(system["runs"] if system["disk"]["left"] else [], 1):
+        for number, part in enumerate(system["runs"] if system["disk"]["left"] or system["network"] else [], 1):
             require(any(f"{files} of {files}" in line for line in part["lines"]), f"the disk holds {files} files, and run {number} does not have to find each with its bytes")
         found = sha(made.read_bytes())
         require(found == system["disk"]["image"], f"the disk built here has SHA-256 {found}; the document names {system['disk']['image']}")
@@ -448,7 +489,24 @@ def judge(system: dict, console: str, status: int, report: str = "") -> list[str
     return faults
 
 
-def run(system: dict, tool: Path, root: Path = ROOT, name: str = "") -> tuple[list[str], str]:
+def wired(system: dict, folder: Path, number: int, play: Path | None, root: Path) -> list[str]:
+    """The options of the command for the other end of the network: the other machine and a recording of what passes, or the recording in the folder `play` and no other machine.
+    The recording that an earlier run left is removed, for the command never writes over one."""
+    if not system["network"]:
+        return []
+    if play:
+        return ["--network-replay", str(recording(play, number))]
+    words = [sys.executable, "-B", str(root / "scripts" / "linux_network.py"), "--system", system["id"]]
+    require(not any(" " in word for word in words), f"the command names the other machine in words with spaces between them, and one of these has a space in it: {words}")
+    recording(folder, number).unlink(missing_ok=True)
+    return ["--other-machine", " ".join(words), "--network-record", str(recording(folder, number))]
+
+
+def recording(folder: Path, number: int) -> Path:
+    return folder / f"network{f'-{number}' if number > 1 else ''}.txt"
+
+
+def run(system: dict, tool: Path, root: Path = ROOT, name: str = "", play: Path | None = None) -> tuple[list[str], str]:
     image = root / BUILD / system["id"] / "system.elf"
     folder = image.parent / name
     folder.mkdir(parents=True, exist_ok=True)
@@ -464,7 +522,7 @@ def run(system: dict, tool: Path, root: Path = ROOT, name: str = "") -> tuple[li
         with open(console_at, "wb") as console, open(report_at, "wb") as errors:
             typed = ["--serial-script", str(system["session"])] if system["session"] else []
             stored_on = ["--disk-read-only" if part["read_only"] else "--disk", str(used)] if disk else []
-            done = subprocess.run([str(tool), "board", "run", str(image), "--board", system["board"], "--steps", str(part["bound"]), "--restarts", str(part["restarts"]), *typed, *stored_on],
+            done = subprocess.run([str(tool), "board", "run", str(image), "--board", system["board"], "--steps", str(part["bound"]), "--restarts", str(part["restarts"]), *typed, *stored_on, *wired(system, folder, number, play, root)],
                                   stdout=console, stderr=errors, stdin=subprocess.DEVNULL, check=False)
         said = console_at.read_bytes()
         report = report_at.read_text(errors="replace").strip()
@@ -483,6 +541,10 @@ def run(system: dict, tool: Path, root: Path = ROOT, name: str = "") -> tuple[li
         faults += D.inspect(disk, used, disk_tools(system, root))
         faults += [f"{w['id']}: {fault}" for w in system["work"] if w["leaves"] for fault in (W.kept if w["kind"] == "database" else W.packed)(D.there(w["leaves"], used, disk_tools(system, root)))]
         words.append(f"the disk that it left: SHA-256 {sha(used.read_bytes())}")
+    if system["network"]:
+        files = on_the_network(system["network"])
+        faults += [f"the file {f['path']} on the disk is not the one that the other machine sent" for f in system["network"]["gives"] if D.there(f["path"], used, disk_tools(system, root)) != files[f["path"]]]
+        words += [f"the network of run {number}: SHA-256 {sha(recording(play or folder, number).read_bytes())}" for number in range(1, 1 + len(system["runs"]))]
     return faults, "\n  ".join(words)
 
 
@@ -509,7 +571,8 @@ def inputs(system: dict, root: Path = ROOT) -> dict[str, str]:
     files = {"document": system["folder"] / "system.sexp", "first-program": system["first"], "device-tree": system["device_tree"], "session": system["session"],
              "board": root / "profiles" / system["board"] / "board.sexp"}
     return ({name: sha(path.read_bytes()) for name, path in files.items() if path} | {"image": system["image"]} | ({"disk": system["disk"]["image"]} if system["disk"] else {})
-            | ({"work": sha("\n".join(w["output"] for w in system["work"]).encode())} if system["work"] else {}))
+            | ({"work": sha("\n".join(w["output"] for w in system["work"]).encode())} if system["work"] else {})
+            | ({"network": sha((ROOT / "scripts" / "linux_network.py").read_bytes())} if system["network"] else {}))
 
 
 def machine(root: Path = ROOT) -> str:
@@ -564,8 +627,13 @@ def record(name: str, runs: int = 2, root: Path = ROOT) -> list[str]:
     build(system, root)
     subprocess.run(["make", "-s", "sources"], cwd=root, check=True, stdout=subprocess.DEVNULL)
     subprocess.run(["cargo", "build", "--release", "--offline", "-q", "-p", "semulith-cli"], cwd=root, check=True)
-    with ThreadPoolExecutor(runs) as pool:
-        results = list(pool.map(lambda k: run(system, root / "target" / "release" / "semulith", root, f"run-{k + 1}"), range(runs)))
+    tool = root / "target" / "release" / "semulith"
+    if system["network"]:                                       # the first is with the other machine, and the others play what it said
+        results = [run(system, tool, root, "run-1")]
+        results += [run(system, tool, root, f"run-{k + 1}", root / BUILD / name / "run-1") for k in range(1, runs)]
+    else:
+        with ThreadPoolExecutor(runs) as pool:
+            results = list(pool.map(lambda k: run(system, tool, root, f"run-{k + 1}"), range(runs)))
     faults = [f"run {k + 1}: {fault}" for k, (wrong, _) in enumerate(results) for fault in wrong]
     if faults:
         return faults
@@ -574,6 +642,9 @@ def record(name: str, runs: int = 2, root: Path = ROOT) -> list[str]:
     results = [agreed([outcome(console.read_bytes(), report.read_text(errors="replace")) for console, report in (kept(f, number) for f in folders)]) for number in range(1, 1 + len(system["runs"]))]
     if system["disk"]:
         results[-1] |= agreed([dict(disk_sha256=sha((f / "disk-used.img").read_bytes())) for f in folders])
+    if system["network"]:
+        for number, result in enumerate(results, 1):
+            result["network_sha256"] = sha(recording(folders[0], number).read_bytes())
     compiler = subprocess.run(["rustc", "--version"], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
     (system["folder"] / "run.sexp").write_text(written(name, datetime.date.today().isoformat(), commit, f"{platform.machine()} {platform.system()}", compiler,
                                                        inputs(system, root) | {"machine": machine(root)}, runs, results, told))
@@ -740,18 +811,18 @@ def self_test() -> int:
         arm("RED two findings of one name", "two findings are named BF-A", lambda: documents(findings_sexp=("BF-B", "BF-A")))
         arm("RED an owner that is the boot itself", "owner", lambda: documents(findings_sexp=("(owner device)", "(owner boot)")))
 
-        def with_disk(old: str = "", new: str = "", kind: str = "virtio-blk", twice: bool = True) -> None:
+        def with_disk(old: str = "", new: str = "", kind: str = "virtio-blk", twice: bool = True, shows: str = "") -> None:
             home, rule = base / "disk", dict(left=[dict(path="/k/a", line="x", times=2, run=1)])
             disk = ('(first_stage (file "bin/sh") (driver "fs/a/a")) (disk (mebibytes 8) (uuid "00000000-0000-0000-0000-000000000001") (time 1) (add (file "init") (path "/check") (mode program))'
                     f' (left (path "/k/a") (line "x") (times 2) (run 1)) (gone "/k/b") (image_sha256 "{"3" * 64}"))')
-            second = f'(expect (line "hello") (line "{D.left_sum(rule)}") (never "panic") (exit_status 0) (step_bound 9))'
+            second = f'(expect (line "hello") (line "{D.left_sum(rule)}") ' + (f'(line "{shows}") ' if shows else "") + f'(never "panic") (exit_status 0) (step_bound 9))'
             for name, text in CONTROL.items():
                 if name.endswith("system.sexp"):
                     text = text.replace("(device_tree ", f"{_download('disk-tools')} {disk} (device_tree ", 1).rstrip()[:-1] + (second if twice else "") + ")\n"
                     require(old in text, f"the control's document has no {old!r}")
                     text = text.replace(old, new, 1) if old else text
                 if name.endswith("board.sexp"):
-                    text = text.replace("(board ", f"(board (device (kind {kind})) ", 1)
+                    text = text.replace("(board ", f"(board (device (kind {kind})) " + ("(device (kind virtio-blk)) " if kind == "virtio-net" else ""), 1)
                 (home / name).parent.mkdir(parents=True, exist_ok=True)
                 (home / name).write_text(text)
             faults = check(home)
@@ -786,6 +857,36 @@ def self_test() -> int:
         arm("RED a database whose power failure is the last thing", "and a whole run after it", lambda: with_cut("database", twice=False))
         arm("RED other work in a run that is cut off", "W-A cannot end in run 1, for the power fails there", lambda: with_cut("program"))
         arm("RED a package without a disk", "no place for a package", lambda: documents(system_sexp=("(device_tree ", _download("package") + " (device_tree ")))
+        def with_network(old: str = "", new: str = "", kind: str = "virtio-net") -> None:
+            of = {name: sha(N.text(name, 3)) for name in ("big", "one")}
+            stated = (f'(network (address "10.0.0.1") (machine "10.0.0.2") (gives (name "big") (path "/k/big") (lines 3) (loses middle) (sha256 "{of["big"]}")) '
+                      f'(asks (name "one") (path "/srv/one") (lines 3) (sha256 "{of["one"]}")) (missing "two")) (place (kernel ')
+            require(old in stated, f"the control's network has no {old!r}")
+            with_disk("(place (kernel ", stated.replace(old, new, 1) if old else stated, kind=kind, shows=of["big"])
+        arm("GREEN a system with another machine on its network", None, with_network)
+        arm("RED a network on a board that has none", "it has a network, and its board b0 has none", lambda: with_network(kind="virtio-blk"))
+        arm("RED a file of another rule than the document's hash", "the file big has SHA-256", lambda: with_network('(path "/k/big") (lines 3)', '(path "/k/big") (lines 4)'))
+        arm("RED two files of one name", "two files of the network have one name", lambda: with_network('(missing "two")', '(missing "one")'))
+        arm("RED a file that the disk has under another name", "and the disk has that file as /srv/three", lambda: with_network("/srv/one", "/srv/three"))
+        arm("RED a file that no run has to show", "no run has to show that one came whole", lambda: with_network('(asks (name "one") (path "/srv/one")', f'(gives (name "one") (path "/srv/one") (lines 3) (sha256 "{sha(N.text("one", 3))}")) (asks (name "three") (path "/srv/three")'))
+        arm("RED a network without a disk", "no place for the files of a network", lambda: documents(system_sexp=("(place ", '(network (address "10.0.0.1") (machine "10.0.0.2") (gives (name "big") (path "/k/big") (lines 3) (sha256 "'
+                                                                                                                  + "5" * 64 + '")) (asks (name "one") (path "/srv/one") (lines 3) (sha256 "' + "5" * 64 + '")) (missing "two")) (place ')))
+        ends = dict(id="s", network=dict())
+        arm("GREEN a system without a network gets no option", None, lambda: require(wired(ends, base, 1, None, base) == [], "an option"))
+        ends["network"] = dict(address="10.0.0.1")
+        arm("GREEN the other machine is started, and recorded", None, lambda: require(wired(ends, base, 2, None, Path("/r"))[:1] + wired(ends, base, 2, None, Path("/r"))[2:] == ["--other-machine", "--network-record", str(base / "network-2.txt")]
+                                                                                  and wired(ends, base, 2, None, Path("/r"))[1].endswith(" -B /r/scripts/linux_network.py --system s"), "other options"))
+        arm("GREEN a recording is played instead", None, lambda: require(wired(ends, base, 1, Path("/r"), base) == ["--network-replay", "/r/network.txt"], "other options"))
+
+        def second_time(play: bool) -> bool:
+            old = recording(base, 1)
+            old.write_text("start 1\n")
+            wired(ends, base, 1, base if play else None, base)
+            there = old.exists()
+            old.unlink(missing_ok=True)
+            return there
+        arm("GREEN a second run makes room for its recording, and a replay keeps the one it plays", None, lambda: require([second_time(False), second_time(True)] == [False, True], "the wrong recording is gone"))
+        arm("RED a checkout whose path has a space", "one of these has a space in it", lambda: wired(ends, base, 1, None, Path("/a b")))
         program = base / "a.c"
         program.write_text('#include <stdio.h>\nint main(void) { puts("one"); return 7; }\n')
         arm("GREEN the host prints what the document names", None, lambda: require(by_host(dict(id="W-A", kind="program", file=program, output=sha(b"one\n"))) == (b"one\n", 7), "misread"))

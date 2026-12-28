@@ -1,7 +1,7 @@
 ;; run.sexp — the schema for the recorded run of a whole system (systems/<id>/run.sexp, P6-LINUX.4 slice c).
 ;;
 ;; `scripts/linux_system.py --record <id>` writes it and nobody edits it: from a tree with nothing uncommitted it fetches, builds, and runs the system as often as `runs` says, side by side,
-;; and records only runs that pass the document and agree to the byte. An `input` is something the run depends on, by its SHA-256. `machine` stands for the Rust code that is the board, the
+;; and records only runs that pass the document and agree to the byte. With another machine on the network, one run is with that machine and the others play its recording (`network_sha256`). An `input` is something the run depends on, by its SHA-256. `machine` stands for the Rust code that is the board, the
 ;; processor and the command, for what that code is generated from, and for the pinned compiler. The outputs themselves are not kept: the same inputs give them again.
 
 (schema (id "run"))
@@ -17,7 +17,7 @@
   (field (name judged) (type form) (head judged) (repeat yes)))
 
 (construct (name input)
-  (field (name name) (type symbol) (values document) (values first-program) (values device-tree) (values session) (values board) (values image) (values disk) (values work) (values machine))
+  (field (name name) (type symbol) (values document) (values first-program) (values device-tree) (values session) (values board) (values image) (values disk) (values work) (values network) (values machine))
   (field (name sha256) (type string) (pattern "^[0-9a-f]{64}\\Z")))
 
 ;; A contract of systems/ that another script judges on this system, with the same command: how many statements it has, and how many hold.
@@ -36,4 +36,5 @@
   (field (name starts) (type integer))
   (field (name taken) (type integer))
   (field (name shared) (type integer))
-  (field (name disk_sha256) (type string) (optional yes) (pattern "^[0-9a-f]{64}\\Z")))
+  (field (name disk_sha256) (type string) (optional yes) (pattern "^[0-9a-f]{64}\\Z"))
+  (field (name network_sha256) (type string) (optional yes) (pattern "^[0-9a-f]{64}\\Z")))
