@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## SEMULITH-P5-0057 (leaf P5-BOARD.15 slice k) — A program by others runs on the second board
+
+archogen is a sibling project that generates operating systems. Its first program, written for QEMU, now runs on our second board without a change and ends as it should.
+On the way there the board showed two mistakes in it that QEMU cannot show, because in QEMU a character needs no time and a serial port no settings. Both are repaired at archogen.
+
 ## SEMULITH-P7-0016 (leaf P7-COMPUTER.4 slice f) — Linux fetches and serves files over the network
 
 Linux on our third machine now has a network. It gets an address, downloads a file, and serves files to several requests at once. We lose packets on purpose, and every file still arrives whole. You can open the recorded conversation in Wireshark.
@@ -212,12 +217,4 @@ Somebody who had not written the model read it against the chip's manual. It dif
 ## SEMULITH-P5-0039 (leaf P5-BOARD.17 slice c5) — both devices of the board now keep every promise
 
 The network chip can also be wired to a narrower bus, where each transfer comes in two halves. The model now has that mode too, for a later board. It was the last open requirement: both devices do all that their manuals define, and each of their 148 declared checks runs. Only one question of the board's gate is left, the decision to accept it.
-
-## SEMULITH-P5-0038 (leaf P5-BOARD.17 slice c4) — the network chip can sleep, and wakes for the right frame
-
-A program can now put the network chip to sleep. It then answers almost nothing, until it is woken by a write, by a frame the program described beforehand, by a "magic packet", or by a signal on the cable. This was the last function the model lacked, so no program is stopped for asking any more. One detail is missing from the manual, and the board says which choice it made.
-
-## SEMULITH-XTASK-0117 (leaf XTASK.31) — A commit's quick checks run side by side
-
-Before each commit 31 quick commands run. Most of them only read the project, yet they waited for each other. Now they run several at a time, and the report says the same, in the same order: 383 and 480 s before, 213 and 317 s after.
 

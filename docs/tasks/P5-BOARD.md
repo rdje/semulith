@@ -702,7 +702,7 @@ incompatible CPU/environment assumption remains**.
   needs 16 waiting characters, the trigger level is reached then, and the read that ends this begins the count anew.
 
 - ID: `P5-BOARD.15` — **a board for archogen's first machine**
-  Status: `active` (opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; slices a to j done `2026-12-24`)
+  Status: `done` (`2026-12-28`; opened `2026-12-23` by `AG-OS.1`, `SEMULITH-AG-0001`; slices a to k)
   Goal: a board that runs archogen's bare-metal spike, then its first generated OS: `rv64gc-lab-v0`, 128 MiB of RAM at `0x8000_0000`, a CLINT
   at `0x0200_0000`, a 16550-style UART at `0x1000_0000` and the test device at `0x0010_0000` (the facts and their source: `AG-OS.1`).
   Needs first: a processor contract version that admits a machine-timer source, since version 5 holds MTIP at zero. It belongs in the window
@@ -778,14 +778,17 @@ incompatible CPU/environment assumption remains**.
   Slice j (`2026-12-24`, `SEMULITH-P5-0051`; evidence target/p5-board-15/j): **the board and its three devices are registered units**, each with a book, 24 answers in
   `materials/category-needs.sexp` and its generated tables under MATERIALS-BILL. Until now those checks did not look at them: they read the registry, and the four were not in it.
   Found while writing: the three device dossiers still said that no board composes them, a slice after one did; and the chapter on what a unit demands still called boards prospective.
-  Left in this leaf: archogen's program, once its session names the commit that sets the serial format.
+  Slice k (`2026-12-28`, `SEMULITH-P5-0057`; evidence target/p5-board-15/k): **archogen's program runs, and the leaf is done.** The spike at archogen's commit `de9f2d5a` prints its six lines on
+  `virtboard-lab-v0` and ends with status 0 after 139,031 steps, unchanged from the source that runs in QEMU. Its build with a damaged context is caught: code 2, after 116,460 steps. `computer-lab-v0` gives the same numbers.
+  **The board had found two mistakes in it that QEMU does not show.** The first was the serial format (slice g). The second came with the repaired format: a line now took the time of its characters, so the timer was due
+  before the program waited for it. It took the interrupt first, then slept for one that had already come, and hung. archogen repaired it (its leaf `M4.51`) and has kept a build that shows it, `due`; that one passes too.
+  By that session's report, not measured here: the first system that archogen generates runs whole on this board, from the image that ran in QEMU. It is `AG-OS`'s to run and to judge.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P5-BOARD.15` | `active` | archogen's machine: archogen's spike on the second board, once it sets the serial format |
-| 2 | `P5-BOARD.20` | `active` | slice c: the second board's decision, after the processor's version 3 |
+| 1 | `P5-BOARD.20` | `active` | slice c: the second board's decision, after the processor's version 3 |
 
 ## Decisions
 
@@ -996,6 +999,14 @@ incompatible CPU/environment assumption remains**.
 - `2026-12-23`: resolved. The netboard composes `rv64gc-lab-v0` version 2, which is accepted, so nothing outside this tree holds `.5` and `.7`.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P5-BOARD.15` slice k (`2026-12-28`, `SEMULITH-P5-0057`):
+
+- [x] **ROOT CAUSE (the issue)** — archogen's program slept past its interrupt on this board, which QEMU does not show: its own repair, `git show de9f2d5a` there, says so.
+- [x] **FIX** — none on this side: the board was right. The records say what ran.
+- [x] **ADDRESSED (verified)** — `semulith board run plain.elf --board virtboard-lab-v0` → `rc=0` after 139,031 steps; `due.elf` → `rc=0`; `clobber.elf` → `rc=1`, code 2 (`target/p5-board-15/k/runs.log`).
+- [x] **NO REGRESSION** — documents only: `git diff --cached --stat` names no code.
+- [x] **LOCKSTEP** — this tree, `AG-OS`, the live documents.
 
 `P5-BOARD.15` slice j (`2026-12-24`, `SEMULITH-P5-0051`):
 

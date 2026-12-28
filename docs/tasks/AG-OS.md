@@ -56,7 +56,7 @@ failure/control outcomes are distinguishable; evidence limitations are explicit.
   an overrun: each run records its ticks per step, and shows behaviour, never real timing. The first systems are periodic and do not end, so
   reaching the step budget is an outcome of its own, not a failure (`AG-OS.4`). How a generated OS reports completion is archogen's to decide.
   Not there yet on this side: a machine timer (`OB-GC-ENV-INTERRUPT-SOURCES-V2` holds MTIP at zero), a 16550, the test device and the board
-  (`P5-BOARD.15`). Nothing at archogen waits for them: its first generated bare-metal image is still to come.
+  (`P5-BOARD.15`). All of that is there since `2026-12-24`, and archogen's program ran on the board on `2026-12-28`. Its session reports that a first generated system does too.
 
 - ID: `AG-OS.2` — **the versioned realization adapter**
   Status: `pending`
