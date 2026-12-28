@@ -90,3 +90,4 @@ up, to the records beside the index.
 | [Several harts take turns (2026-12-28)](../decision_several-harts-take-turns.md) | `decision` | In which order do several harts of one machine execute, and what is promised to each? |
 | [Every board keeps declared rules (2026-12-28)](../decision_every-board-keeps-declared-rules.md) | `decision` | Which rules does a board's description have to keep, where are they written, and what refuses a board that breaks one? |
 | [Models and boards come before the console page (2026-12-25)](../decision_models-and-boards-before-the-console.md) | `decision` | What is worked on next, and when does work on the console page go on? |
+| [Speed comes after correctness (2026-12-28)](../decision_speed-comes-after-correctness.md) | `decision` | When is Semulith made fast, how fast, and what may that change? |

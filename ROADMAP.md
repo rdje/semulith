@@ -33,7 +33,7 @@ Processor breadth and the software computer are successive deliverables. Evidenc
 | RV32 detour | Not required; validate scalar machinery directly at 64 bits | A real RV32 deliverable is requested |
 | Semantic authority | One versioned canonical executable definition per processor, with source provenance | Representation may evolve; authority must remain singular |
 | Execution authority | The semantics data executes directly: P1's definitional interpreter evaluates the declared semantic forms; compiled handlers enter only as generated, fingerprinted artifacts behind an observational-equivalence regression | A measured P2/P4 performance need, or the explicit semantic-IR migration decision (`decision_interpreter-before-compiler`) |
-| Initial backend | Readable definitional interpreter over the semantics data | Optimize only with equivalent evidence and measured need |
+| Initial backend | Readable definitional interpreter over the semantics data | After the gates: `SPEED`, results equal to the engine's |
 | DSP strategy | Real-spec interface review, synthetic stress cases, then a bounded real DSP slice | Oracle/evidence availability determines the real target; no automatic postponement until Linux |
 | Reference strategy | Configured Sail and Spike candidates; ACT4 external tests; provenance recorded per subsystem | Actual smoke tests or coverage reveal unsuitable references |
 | Production numeric code | Rust; external C/C++ tools may be development-time references | An explicit architecture decision is required for production FFI |

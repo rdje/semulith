@@ -20,6 +20,9 @@ an incidental emulator feature.
 
 ## Optimization keeps the reference
 
+The aim is a computer that feels like a real one, about 1,000 million steps a second where the engine makes 13 million today. The work has its own task
+tree, `SPEED`, and begins when the gates for the board, for Linux and for the whole system have decided.
+
 Profile-guided optimization and JIT work retain the reference interpreter and the
 observational-equivalence regression path. Measured performance limitations may justify earlier
 optimization — they never justify a skipped CPU gate or altered semantics.
