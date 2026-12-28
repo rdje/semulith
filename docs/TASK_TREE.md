@@ -55,7 +55,7 @@ on the same commit. One commit per completed leaf.
 | [`AG-OS`](tasks/AG-OS.md) | `active` | `.1` — active: inspect the real eADL interfaces, readable since 2026-12-23 (gate `ARCHOGEN-OS`) | repo-local |
 | [`P6-LINUX`](tasks/P6-LINUX.md) | `active` | `.1` a done: a Linux shell, a reboot | repo-local |
 | [`P7-COMPUTER`](tasks/P7-COMPUTER.md) | `active` | `.5` — restart of the whole system (gate `SYSTEM`) | repo-local |
-| [`MC-MULTICORE`](tasks/MC-MULTICORE.md) | `proposed` | `.1` — extend the CPU/environment contract | repo-local |
+| [`MC-MULTICORE`](tasks/MC-MULTICORE.md) | `active` | `.1` — active: a decided; b, contract version 8 | repo-local |
 | [`CAPTURE-REPLAY`](tasks/CAPTURE-REPLAY.md) | `proposed` | `.1` — brief: what stops hosted CI replaying a capture | repo-local |
 | [`LAB-BENCH`](tasks/LAB-BENCH.md) | `active` | `.3` — proposed: a device on the runtime view (2 of 4 leaves done; the engine seen at runtime, live, lands) | repo-local |
 | [`ARTIFACT-CLEANUP`](tasks/ARTIFACT-CLEANUP.md) | `active` | `ARTIFACT-CLEANUP.56` — the next recurring cleanup (due 24 h after 2026-12-23T15:41Z), the orphan act before its four; the feature cycle resumes meanwhile | repo-local |
