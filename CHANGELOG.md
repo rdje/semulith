@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-FE-0003 (leaf MCU-FE310.2 slice c) — The part of the microcontroller that never sleeps
+
+The third device of the FE310-G002 is the part that stays on when the rest is switched off: a watchdog, a counter for the time, sixteen words
+of memory, and a small unit that puts the chip to sleep and wakes it. The contract has 48 rules. The manual disagrees with itself in five
+places, and the contract names each. 96 mistakes planted on purpose were all caught. No board uses it yet.
+
 ## SEMULITH-FE-0002 (leaf MCU-FE310.2 slice b) — The pins of the microcontroller
 
 The second device of the FE310-G002: 32 pins with which a program switches lights, reads buttons and is interrupted, and which it can give to
@@ -236,11 +242,4 @@ campaigns must run again on the new engine, and once on GitHub's machines.
 
 Each of the 42 comparisons declared in the previous change ran once. In every one, our processor and the reference model agree step by step, and a deliberately wrong expectation is caught. The 41 programs that did
 not change gave exactly the traces they gave before, byte for byte. The results count for the processor's report with the next change.
-
-## SEMULITH-P4-0453 (leaf P4-SYSTEM.26 slice c) — the register that Linux's firmware asks for, and 42 cases to measure again
-
-Our trial with Linux stopped on one missing register, `mcountinhibit`. The processor now has it: it reads zero, since this processor never pauses a counter. The register is part of the table that every recorded comparison
-with the reference model depends on, so all 42 recorded results were withdrawn and the 42 comparisons declared again. They run in the next step, and until then the processor's report reads `incomplete`.
-
-The processor also learns that a device can write to memory by itself, as a disk does. If that happens while a program is about to take a lock in the same place, the attempt now fails, as the architecture demands.
 

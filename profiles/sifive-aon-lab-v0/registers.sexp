@@ -1,0 +1,28 @@
+;; registers.sexp — where the registers of `sifive-aon-lab-v0` (MCU-FE310.2, 2026-12-28) are. A test compares them with the model.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/sifive-aon-lab-v0/registers.sexp schema/registers.sexp
+
+(registers (profile_id "sifive-aon-lab-v0")
+  (note "The words of Table 36. wdogs, rtcs and pmucause can only be read. The two that have no description are taken as readable and writable (REQ-D-AON-NAMED).")
+  (register (id "wdogcfg") (at 0x0) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-AON-MAP"))
+  (register (id "wdogcount") (at 0x8) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-AON-MAP"))
+  (register (id "wdogs") (at 0x10) (width_bits 32) (access_bits 32) (access read) (requirement "REQ-D-AON-MAP"))
+  (register (id "wdogfeed") (at 0x18) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-AON-WDOG-FEED"))
+  (register (id "wdogkey") (at 0x1c) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-AON-WDOG-KEY"))
+  (register (id "wdogcmp0") (at 0x20) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-AON-MAP"))
+  (register (id "rtccfg") (at 0x40) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-AON-MAP"))
+  (register (id "rtccountlo") (at 0x48) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-AON-MAP"))
+  (register (id "rtccounthi") (at 0x4c) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-AON-MAP"))
+  (register (id "rtcs") (at 0x50) (width_bits 32) (access_bits 32) (access read) (requirement "REQ-D-AON-MAP"))
+  (register (id "rtccmp0") (at 0x60) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-AON-MAP"))
+  (register (id "lfrosccfg") (at 0x70) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-AON-MAP"))
+  (register (id "lfclkmux") (at 0x7c) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-AON-MAP"))
+  (register (id "backup") (at 0x80) (width_bits 32) (access_bits 32) (access read-write) (each (of "register") (first 0) (apart 0x4) (count 16)) (requirement "REQ-D-AON-MAP"))
+  (register (id "pmuwakeupi") (at 0x100) (width_bits 32) (access_bits 32) (access read-write) (each (of "instruction") (first 0) (apart 0x4) (count 8)) (requirement "REQ-D-AON-MAP"))
+  (register (id "pmusleepi") (at 0x120) (width_bits 32) (access_bits 32) (access read-write) (each (of "instruction") (first 0) (apart 0x4) (count 8)) (requirement "REQ-D-AON-MAP"))
+  (register (id "pmuie") (at 0x140) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-AON-MAP"))
+  (register (id "pmucause") (at 0x144) (width_bits 32) (access_bits 32) (access read) (requirement "REQ-D-AON-MAP"))
+  (register (id "pmusleep") (at 0x148) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-AON-SLEEP-READ"))
+  (register (id "pmukey") (at 0x14c) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-AON-PMU-KEY-READ"))
+  (register (id "sifive_bandgap") (at 0x210) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-AON-NAMED"))
+  (register (id "aoncfg") (at 0x300) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-AON-NAMED")))

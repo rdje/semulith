@@ -56,6 +56,13 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
   that is not let in counts as low. So `low_ip` is set at every pin soon after a reset.
   Choice worth naming: which signals of its pin a device of the chip controls is "fixed in the hardware" and listed nowhere, so whoever composes the chip has to say it with each function. Rejected: a
   list of our own in the model, which would look like a fact.
+  Slice c (`2026-12-28`, `SEMULITH-FE-0003`; evidence target/fe310/devices/3): **`sifive-aon-lab-v0`**, the always-on domain, dossier, book and model
+  (`crates/semulith-board/src/aon.rs`). 48 rules, of which the manual leaves 20 open for a board, and 28 expected steps that were derived by hand from the manual.
+  It has the watchdog, the real-time counter, sixteen backup registers, the unit that puts the chip to sleep, the causes of a reset, and the slow clock. One `tick` is one cycle of that clock.
+  **The manual disagrees with itself in five places**, which the dossier lists: 16 or 32 backup registers, whether the counter's pending bit can be written, the width of `rtccounthi`, the first
+  frequency of the slow oscillator, and a cause register with two fields whose places are given nowhere.
+  Choices worth naming: `wakeupcause` in the bits 0 and 1 and `resetcause` in the bits 8 and 9 of `pmucause`, which programs for the real chip can confirm or refute (`.5`); and registers without a
+  reset value keep what they hold unless power was off. Rejected: clearing them at every reset, as one sentence could be read, since their tables have an X and not a 0.
 
 - ID: `MCU-FE310.3` — **the chip, composed**
   Status: `pending`
@@ -77,7 +84,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-FE310.1` | `pending` | the processor: every program needs it |
-| 2 | `MCU-FE310.2` | `active` | slice c: the always-on domain; done: the clock generator, the pins |
+| 2 | `MCU-FE310.2` | `active` | slice d: pulse-width modulation; done: the clock generator, the pins, the always-on domain |
 
 ## Decisions
 
@@ -100,6 +107,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | --- | --- | --- | --- |
 | `2026-12-28` | `MCU-FE310.2` a | the tests, checks and planted faults of the clock generator | 237 tests pass; 52 of 52 faults caught |
 | `2026-12-28` | `MCU-FE310.2` b | the tests, checks and planted faults of the pins | 246 tests pass; 56 of 56 faults caught |
+| `2026-12-28` | `MCU-FE310.2` c | the tests, checks and planted faults of the always-on domain | 256 tests pass; 96 of 96 faults caught |
 
 ## Commit Log
 
@@ -107,6 +115,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | --- | --- | --- |
 | `MCU-FE310.2` a | `SEMULITH-FE-0001` | the clock generator |
 | `MCU-FE310.2` b | `SEMULITH-FE-0002` | the pins |
+| `MCU-FE310.2` c | `SEMULITH-FE-0003` | the always-on domain |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -126,8 +135,17 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 - [x] **NO REGRESSION** — the board crate's other tests are among these 246 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-FE310.2` slice c (`2026-12-28`, `SEMULITH-FE-0003`):
+
+- [x] **ROOT CAUSE (the issue)** — the always-on domain of the FE310-G002 had no model: `git ls-files crates/semulith-board/src/aon.rs` named no file.
+- [x] **FIX** — `profiles/sifive-aon-lab-v0/`, `docs/models/sifive-aon-lab-v0/`, `crates/semulith-board/src/aon.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 256 passed; 0 failed`, with the 28 expected steps and 96 checks; `python3 -B target/fe310/devices/mutate.py 3 aon` → `96 of 96 caught`.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 256 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-28`: `.2` slice c done (`SEMULITH-FE-0003`): the always-on domain.
 - `2026-12-28`: `.2` slice b done (`SEMULITH-FE-0002`): the pins.
 - `2026-12-28`: `.2` slice a done (`SEMULITH-FE-0001`): the clock generator.
 - `2026-12-28`: opened, from the user's word of that day.
