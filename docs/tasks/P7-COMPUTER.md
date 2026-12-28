@@ -190,9 +190,17 @@ preserves the relevant CPU, device and event state.
   44 faults were planted, and all are caught. Two of them were not at first, a stop that lies beyond the budget and a packet that is reported long before it leaves; the tests have a case for each now.
 
 - ID: `P7-COMPUTER.7` — **the `SYSTEM` gate report**
-  Status: `pending`
+  Status: `active` (`2026-12-28`)
   Goal: generate from pinned inputs.
   Acceptance: the report names the declared suite as the boundary of the claim.
+  Slices: a, the third board has a gate report of its own; b, what two readers found on that board is repaired; c, the report of the gate `SYSTEM`, whose boundary is the declared suite; d, the recorded runs of its systems, and
+  the two decisions, after the processor's version 3.
+  Slice a (`2026-12-28`, `SEMULITH-P7-0021`; evidence target/p7/w): **the third board says itself what is open.** `profiles/computer-lab-v0/board-gate.sexp` declares its evidence, its limits and what stands open, and
+  `gate_report.py computer-lab-v0 --gate BOARD` measures the rest. Its devices, its composition and its firmware are green. Two axes are open, and each names its owner: the processor's version 3 waits for its decision
+  (`P4-SYSTEM.26`), and the board for its own (this leaf).
+  **The first draft of the report was wrong, and said that no probe reaches the timer and the test device.** They are reached: this board's judge runs the second board's five probes too, and the script could not see it. The
+  manifest names such a board now (`probes-of`), and the script believes it only after a look: the judge has to say so in its own text, and a device counts only if both boards have the same unit in the same region.
+  15 faults were planted in this. Six got past the first self-test, which had no case for a judge that is there and does not say so, nor for a device that no probe uses; each has one now.
 
 ## Current Frontier
 
@@ -200,6 +208,7 @@ preserves the relevant CPU, device and event state.
 | --- | --- | --- | --- |
 | 1 | `P7-COMPUTER.6` | `active` | slice c: a Linux run in more than a hundred processes (`W-SNAPSHOT`) |
 | 2 | `P7-COMPUTER.5` | `pending` | the whole system restarts while its disk and its network are busy; the first test of it left the network idle and is being repaired |
+| 3 | `P7-COMPUTER.7` | `active` | slice b: what two readers found on the third board is repaired |
 
 ## Decisions
 
@@ -222,6 +231,14 @@ preserves the relevant CPU, device and event state.
 - `P6-LINUX` gate `LINUX`: it blocks the claim, not the work.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P7-COMPUTER.7` slice a (`2026-12-28`, `SEMULITH-P7-0021`):
+
+- [x] **ROOT CAUSE (the issue)** — `git grep -c 'computer-lab-v0' -- scripts/regenerate_pages.py` found no line: the third board had no gate report, and its book said so.
+- [x] **FIX** — `profiles/computer-lab-v0/board-gate.sexp`; `probes-of` in `schema/board-gate.sexp`; `regions`, `records`, `same`, `takes` and `taken` in `scripts/board_gate.py`; the report is one of the generated pages.
+- [x] **ADDRESSED (verified)** — `python3 scripts/board_gate.py --self-test`: `rc=0`, 41 pass and 0 fail, where there were 28; 15 of 15 planted defects caught (`target/p7/w/mutations.log`).
+- [x] **NO REGRESSION** — the reports of the two older boards are the same to the byte; the quick checks: `rc=0` for each (`target/p7/w/pre.log`).
+- [x] **LOCKSTEP** — the board's list of gaps, the toolbox, the P7 chapter, live documents.
 
 `P7-COMPUTER.6` slice b (`2026-12-28`, `SEMULITH-P7-0019`):
 
@@ -399,6 +416,7 @@ preserves the relevant CPU, device and event state.
 | `2026-12-28` | `P7-COMPUTER.4` f | `linux_system.py --run alpine-net-on-computer` | passes, 6,517,354,687 steps, 921 packets checked |
 | `2026-12-28` | `P7-COMPUTER.6` a | state out and back at every step of the probes; planted faults | 221 tests pass; 38 of 38 faults caught |
 | `2026-12-28` | `P7-COMPUTER.6` b | runs whole and in pieces; snapshots that do not fit; planted faults | 52 tests pass; 44 of 44 faults caught |
+| `2026-12-28` | `P7-COMPUTER.7` a | the third board's gate report; planted faults | three axes green, two open with an owner; 15 of 15 faults caught |
 
 ## Commit Log
 
@@ -422,6 +440,7 @@ preserves the relevant CPU, device and event state.
 | `P7-COMPUTER.4` f | `SEMULITH-P7-0016` | Linux on the network |
 | `P7-COMPUTER.6` a | `SEMULITH-P7-0018` | the state of a board, out and back |
 | `P7-COMPUTER.6` b | `SEMULITH-P7-0019` | the command stops a run and goes on |
+| `P7-COMPUTER.7` a | `SEMULITH-P7-0021` | the third board's own gate report |
 
 ## Changelog
 
@@ -444,3 +463,4 @@ preserves the relevant CPU, device and event state.
 - `2026-12-28`: `.4` done with slice f (`SEMULITH-P7-0016`): Linux fetches a file and serves files over the network, with packets lost on the way; `.5`, the restart of the whole system, is next.
 - `2026-12-28`: `.6` begun with slice a (`SEMULITH-P7-0018`): the whole state of a board can be taken out and put back, proved at every step of every firmware probe; slice b, the command, is next.
 - `2026-12-28`: `.6` slice b done (`SEMULITH-P7-0019`): the command stops a run, saves it and goes on in another process, and refuses each snapshot that does not fit; slice c, Linux in a hundred pieces, is next.
+- `2026-12-28`: `.7` slice a done (`SEMULITH-P7-0021`): the third board has a gate report, with two axes open and an owner for each; slice b, what two readers found, is next.

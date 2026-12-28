@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P7-0021 (leaf P7-COMPUTER.7 slice a) — The third board has a gate report
+
+The third board, the one with a disk and a network card, now has a report that says what is proven about it and what is still open. Three of its five questions are answered. The other two wait for release decisions, first of the processor and then of the board.
+
 ## SEMULITH-BC-0002 (leaf BOARD-COMPOSE.2 slice a) — The registers of the parts are data, and boards are judged by them
 
 Each of the eight devices has a file with its registers: place, size, widths and direction of access. A board is refused
@@ -225,8 +229,4 @@ The 16550 now works: it sends and receives through its two 16-character buffers,
 ## SEMULITH-P5-0043 (leaf P5-BOARD.15 slice a) — the next board's serial port is described
 
 The next board is the machine archogen's first operating system expects. Its serial port is a 16550, the kind most boards and Linux use. Its contract is now written from the maker's data sheet: 46 rules, of which 16 say that the sheet leaves something open and the board must decide. There is no model yet; the readings it will be judged by were written first.
-
-## SEMULITH-P5-0042 (leaf P5-BOARD.18) — the first board is accepted
-
-The network board, a processor with memory, a serial port and a network chip, is now accepted, like its processor before it. That means its gate's five questions all read green, on finite evidence and within limits that the report lists. The main limits: it has no timer, so it cannot boot Linux; what it receives is always a recording; and its code was tested on one Mac. The report now refuses a board that calls itself accepted while its gate does not agree.
 

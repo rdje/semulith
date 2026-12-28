@@ -32,6 +32,12 @@
   (field (name unit) (type string) (pattern "^[A-Za-z][A-Za-z0-9._:/-]*\\Z"))
   (field (name path) (type string) (pattern "^crates/[A-Za-z0-9_/-]+\\.rs\\Z")))
 
+;; Another board whose firmware probes run on this one too, because this board has the same parts at the same addresses.
+;; The gate looks that this board's judge takes them, and counts a device as reached by them only if both boards have the
+;; same unit in the same region.
+(construct (name probes-of)
+  (field (name board) (type string) (pattern "^[A-Za-z][A-Za-z0-9._:/-]*\\Z")))
+
 ;; What the board is NOT evidence for, in the reader's words. An `accepted` decision needs at least one.
 (construct (name limit)
   (field (name statement) (type string) (min-length 1)))

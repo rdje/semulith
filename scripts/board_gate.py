@@ -9,7 +9,8 @@ CPU/environment assumption remains". Five axes, each measured from files and nev
                  declare is realized by the registry `board-gate.sexp` names for it
   B-COMPOSITION  `board_verdict.py` accepts the composition, and a test runs the laboratory's programs on the board
   B-FIRMWARE     each firmware probe has its program and its record, some probe reaches each device, a test runs them all
-                 and a test gives planted faults to their owner
+                 and a test gives planted faults to their owner. `probes-of` names another board whose probes run here too:
+                 the judge has to take them, and they reach what is the same unit in the same region on both boards
   B-RELEASE      a recorded decision accepts this version of this dossier, with every other axis green and a limit declared,
                  and the board's own definition reads `accepted` with it
 
@@ -53,6 +54,43 @@ def named(ids: list[str]) -> str:
     return shown + (f" and {len(ids) - NAMED} more" if len(ids) > NAMED else "")
 
 
+def regions(definition) -> dict[str, tuple]:
+    """Each device of a board: its unit, and where it stands."""
+    units = {str(S.field(d, "id")): str(S.field(d, "unit")) for d in S.children(definition, "device")}
+    space = S.children(definition, "memory-map")[0]
+    return {str(S.field(r, "device")): (units[str(S.field(r, "device"))], str(S.field(r, "name")), *(int(str(S.field(r, k)), 0) for k in ("base", "size")))
+            for r in S.children(space, "region") if S.children(r, "device")}
+
+
+def records(d: Path) -> dict[str, dict]:
+    """Each firmware probe that a board's dossier has: its program, and the regions that it uses."""
+    forms = {record.name: S.read_file(record)[0] for record in sorted((d / "probes").glob("*.probe.sexp"))}
+    return {name: {"program": str(S.field(form, "program")), "regions": {str(S.field(a, "region")) for a in S.children(form, "access")}} for name, form in forms.items()}
+
+
+def same(used: set[str], here: dict[str, tuple], there: dict[str, tuple]) -> set[str]:
+    """Of the devices that another board's probes use, those that are the same unit in the same region here."""
+    return {name for name in used if name in here and here[name] == there.get(name)}
+
+
+def takes(judge: str, other: str) -> bool:
+    """Whether the text of a board's judge says that it runs the probes of `other`."""
+    return f"shared: {other.replace('-', '_')}::SUBJECT.probes," in judge
+
+
+def taken(board: str, manifest: Path, tracked: set[str], definition) -> dict[str, dict]:
+    """The boards whose probes run here too: how many they are, whether the judge takes them, and which devices they reach that are the same here."""
+    found, here = {}, regions(definition)
+    for other in (G._one(f, "board") for f in G._forms(manifest, "probes-of")):
+        d = ROOT / "profiles" / other
+        judge = f"crates/semulith-board/src/probe/{board.replace('-', '_')}.rs"
+        there = regions(S.read_file(d / "board.sexp")[0])
+        used = set().union(*(probe["regions"] for probe in records(d).values()), set())
+        found[other] = {"probes": len(records(d)), "judged": judge in tracked and takes((ROOT / judge).read_text(), other),
+                        "reached": same(used, here, there)}
+    return found
+
+
 def read(board: str) -> dict:
     """Everything the axes are judged on. The controls damage a copy of this and judge again."""
     d = ROOT / "profiles" / board
@@ -80,18 +118,13 @@ def read(board: str) -> dict:
             "declared": [(o["id"], c) for o in R.load(ROOT / "profiles" / name / "contract-obligations.sexp") for c in o["required_checks"]],
             "registry": path,
             "realized": E._registry_pairs(ROOT / path) if path in tracked else set()}
-    probes = {}
-    for record in sorted((d / "probes").glob("*.probe.sexp")):
-        form = S.read_file(record)[0]
-        probes[record.name] = {"program": str(S.field(form, "program")),
-                               "regions": {str(S.field(a, "region")) for a in S.children(form, "access")}}
     return {
         "board": board, "version": str(S.field(definition, "version")), "status": str(S.field(definition, "status")),
         "digest": G.dossier_digest(d),
         "processor": {"unit": unit, "pinned": (str(S.field(processor, "version")), str(S.field(processor, "dossier-sha256"))),
                       "here": (G.release_identity(ROOT / "profiles" / unit, unit)["version"], G.dossier_digest(ROOT / "profiles" / unit)),
                       "gate": gate[1] if gate else "unreadable"},
-        "composition": composition, "devices": devices, "probes": probes,
+        "composition": composition, "devices": devices, "probes": records(d), "taken": taken(board, manifest, tracked, definition),
         "programs": {p.name for p in (d / "probes").glob("*.s")}, "tracked": tracked,
         "evidence": [(G._one(f, "axis"), G._one(f, "kind"), f) for f in G._forms(manifest, "evidence")],
         "limits": [G._one(f, "statement") for f in G._forms(manifest, "limit")],
@@ -137,12 +170,13 @@ def judge(x: dict) -> tuple[dict[str, tuple[str, bool]], list[tuple[str, str, st
                              refused is None and claimed > 0 and not missing("B-COMPOSITION"))
 
     programs = {probe["program"] for probe in x["probes"].values()}
-    reached = set().union(*(probe["regions"] for probe in x["probes"].values()), set())
+    reached = set().union(*(probe["regions"] for probe in x["probes"].values()), *(other["reached"] for other in x["taken"].values() if other["judged"]))
+    also = "".join(f"; and the {other['probes']} of `{name}`" + ("" if other["judged"] else ", which this board's judge does not take") for name, other in x["taken"].items())
     unreached = [name for name in x["devices"] if name not in reached]
     unpaired = sorted(programs ^ x["programs"])
-    axes["B-FIRMWARE"] = (f"{len(x['probes'])} probes" + (f"; a program or its record is missing: {named(unpaired)}" if unpaired else ", each a program and its record")
+    axes["B-FIRMWARE"] = (f"{len(x['probes'])} probes" + (f"; a program or its record is missing: {named(unpaired)}" if unpaired else ", each a program and its record") + also
                           + (f"; no probe reaches {named(unreached)}" if unreached else "; every device reached") + lacks("B-FIRMWARE"),
-                          bool(x["probes"]) and not unpaired and not unreached and not missing("B-FIRMWARE"))
+                          bool(x["probes"]) and not unpaired and not unreached and not missing("B-FIRMWARE") and all(other["judged"] for other in x["taken"].values()))
 
     owned = {axis for axis, _, _ in x["open"]}
     if owned - set(AXES):
@@ -253,7 +287,7 @@ def self_test(board: str) -> int:
         x["open"], x["status"] = [], "experimental"
         x["processor"].update(here=x["processor"]["pinned"], gate="passed")
         x["composition"] = (1, 1, None)
-        x["evidence"] = [e for e in x["evidence"] if e[1] != "decision"]
+        x["evidence"], x["taken"] = [e for e in x["evidence"] if e[1] != "decision"], {}
         for device in x["devices"].values():
             device["requirements"] = dict.fromkeys(device["requirements"], "implemented")
             device["realized"] = set(device["declared"])
@@ -285,6 +319,52 @@ def self_test(board: str) -> int:
     damaged("a program with no record", "B-FIRMWARE", lambda x: x["programs"].add("extra.s"))
     damaged("a device no probe reaches", "B-FIRMWARE", lambda x: [probe["regions"].discard(first) for probe in x["probes"].values()])
     damaged("no probe", "B-FIRMWARE", lambda x: x.update(probes={}, programs=set()))
+
+    def with_others(judged: bool, reached: set[str]):
+        """The first device is left to another board's probes."""
+        def change(x: dict) -> None:
+            for probe in x["probes"].values():
+                probe["regions"].discard(first)
+            x["taken"] = {"b1": {"probes": 2, "judged": judged, "reached": reached}}
+        return change
+
+    got = state(lambda x: [whole(x), with_others(True, {first})(x)])
+    arm("a device that another board's probe reaches", all(got[a] for a in others))
+    damaged("another board's probes that the judge does not take", "B-FIRMWARE", with_others(False, {first}))
+    damaged("another board's probes that reach a device which is not the same here", "B-FIRMWARE", with_others(True, set()))
+
+    def firmware(judged: bool, left: bool) -> tuple[str, bool]:
+        """The axis when another board's probes reach the first device, and this board's own do too unless it is `left` to them."""
+        x = copy.deepcopy({k: v for k, v in base.items() if k not in ("tracked", "evidence")}) | {k: base[k] for k in ("tracked", "evidence")}
+        whole(x)
+        if left:
+            with_others(judged, {first})(x)
+        else:
+            x["taken"] = {"b1": {"probes": 2, "judged": judged, "reached": {first}}}
+        return judge(x)[0]["B-FIRMWARE"]
+
+    arm("probes that the judge does not take leave the axis open, though they are not needed", firmware(True, False)[1] and not firmware(False, False)[1])
+    arm("and the report says that it does not take them", "does not take" in firmware(False, False)[0] and "does not take" not in firmware(True, False)[0])
+    arm("a device that only such probes reach is named", f"`{first}`" in firmware(False, True)[0] and f"`{first}`" not in firmware(True, True)[0])
+    one, two = ("u", "r", 0, 16), ("u", "r", 16, 16)
+    arm("a device counts if a probe uses it and it is the same on both boards", same({"a", "b", "d"}, {"a": one, "b": one, "c": one}, {"a": one, "b": two, "c": one, "d": one}) == {"a"})
+    said = "    shared: virtboard_lab_v0::SUBJECT.probes,"
+    arm("a judge says whose probes it takes", takes(said, "virtboard-lab-v0") and not takes(said, "netboard-lab-v0") and not takes("    probes: &PROBES,", "virtboard-lab-v0"))
+    here = regions(S.read_file(ROOT / "profiles" / "computer-lab-v0" / "board.sexp")[0])
+    tracked = G._tracked()
+
+    def of(definition: str) -> dict:
+        return taken("computer-lab-v0", ROOT / "profiles/computer-lab-v0/board-gate.sexp", tracked, S.parse(definition)[0])["virtboard-lab-v0"]
+
+    text = (ROOT / "profiles" / "computer-lab-v0" / "board.sexp").read_text()
+    shared = of(text)
+    arm("the third board takes the second board's five probes", shared == {"probes": 5, "judged": True, "reached": {"uart0", "clint0", "test0"}} and set(here) > shared["reached"])
+    moved = re.sub(r'(\(name "clint0"\)\s+\(base )"[^"]+"', r'\1"0x300_0000"', text)
+    arm("a device at another address is not reached by them", moved != text and of(moved)["reached"] == {"uart0", "test0"})
+    other = text.replace('(unit "sifive-test-lab-v0")', '(unit "sifive-test-lab-v1")')
+    arm("nor is another unit at the same address", other != text and of(other)["reached"] == {"uart0", "clint0"})
+    arm("a judge that is there and does not say so takes nothing", not taken("virtboard-lab-v0", ROOT / "profiles/computer-lab-v0/board-gate.sexp", tracked, S.parse(text)[0])["virtboard-lab-v0"]["judged"])
+    arm("a judge that is not there takes nothing", not taken("computer-lab-v0", ROOT / "profiles/computer-lab-v0/board-gate.sexp", set(), S.parse(text)[0])["virtboard-lab-v0"]["judged"])
     for axis in others:
         damaged("an open item its author declares", axis, lambda x, axis=axis: x.update(open=[(axis, "P5-BOARD.7", "s")]))
 
