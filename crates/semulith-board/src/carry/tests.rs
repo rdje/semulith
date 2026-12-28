@@ -12,6 +12,7 @@ use semulith_core::privilege::{PrivilegeMode, PrivilegedHart};
 use semulith_core::reservation::Reservation;
 use semulith_core::state_rv64gc::{ArchitecturalState, CSR_COUNT};
 use semulith_core::translation::{Tlb, TlbEntry};
+use std::collections::BTreeSet;
 use std::collections::VecDeque;
 
 /// A machine: the hart and its board.
@@ -229,6 +230,23 @@ fn all_of_a_hart_comes_back() {
         let saved = Carrier::out(&mut one.clone());
         Carrier::back(&saved, &mut other).unwrap();
         assert_eq!(&other, one);
+    }
+}
+
+#[test]
+fn a_set_has_one_form() {
+    let mut set = BTreeSet::from([7, 2, u32::MAX]);
+    let saved = Carrier::out(&mut set);
+    let mut back = BTreeSet::from([1]);
+    assert_eq!(Carrier::back(&saved, &mut back), Ok(()));
+    assert_eq!(back, set);
+    for wrong in [vec![2_u32, 2], vec![7, 2]] {
+        let bytes = Carrier::out(&mut wrong.clone());
+        assert_eq!(
+            Carrier::back(&bytes, &mut back),
+            Err(Damaged("a set of numbers")),
+            "{wrong:?}"
+        );
     }
 }
 

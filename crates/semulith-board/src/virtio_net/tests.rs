@@ -295,7 +295,8 @@ fn nonsense_in_the_queues_is_survived() {
                 BASE + 0xFFFF,
             ];
             let len = [0, 1, 11, 12, 13, 26, 60, 1526, 0x8000, u32::MAX];
-            let part = (addr[dice.roll(9)], len[dice.roll(10)]);
+            let among = [5, 5, 5, 9][dice.roll(4)];
+            let part = (addr[dice.roll(among)], len[dice.roll(10)]);
             let mut flags = dice.roll(2) as u16;
             if dice.roll(8) == 0 {
                 flags |= dice.roll(8) as u16;

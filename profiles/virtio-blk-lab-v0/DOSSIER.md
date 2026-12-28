@@ -43,16 +43,17 @@ decision. `computer-lab-v0` has. The model alone makes the choice on the right.
 | `VENDOR`, `ID-STRING` | the vendor's number, and the disk's name | `SEML`, and `semulith-lab-disk` |
 | `FEATURES-CHOICE` | which optional features there are | one, the number of data parts in a request (126) |
 | `FEATURES-VERSION` | a driver of the old kind | it does not get past the features |
-| `FEATURES-LATE`, `STATUS-CLEAR`, `QUEUE-LOCKED`, `EARLY-NOTIFY` | a store that comes too late, too early or takes a flag back | nothing, and it is counted |
+| `FEATURES-LATE`, `QUEUE-LOCKED`, `EARLY-NOTIFY` | a store that comes too late or too early | nothing, and it is counted |
+| `STATUS-CLEAR` | a store that leaves out a flag which is set | that flag stays, those that the store names are set, and it is counted |
 | `QUEUE-SIZE` | how large the queue can be | 128 descriptors |
 | `QUEUE-RESTART`, `RESET-REST` | where a queue begins again, and what a reset leaves | at 0, and nothing but the disk |
-| `QUEUE-BROKEN`, `REQUEST-SHORT` | a queue or a request that makes no sense | the device stops and asks for a reset |
+| `QUEUE-BROKEN`, `REQUEST-SHORT` | a queue or a request that makes no sense | the device stops and asks for a reset; it looks at every part of a chain first, also at those that the request would not touch |
 | `TIME`, `ORDER` | when requests are carried out, and in which order | when the board lets it, one after another as they came |
 | `NOTIFY-LESS` | whether the device spares the driver some notifications | it does not |
 | `BEYOND` | a request that does not fit the disk | it fails, and nothing of it is carried out |
 | `POWER-LOSS` | a write that was not yet stable when the power went | it is lost |
-| `ACCESS-OTHER` | an access of another width | refused |
-| `DIRECTION`, `CONFIG-ABSENT` | registers read or written the wrong way, and fields that are not there | read 0, ignore the store, and count it |
+| `ACCESS-OTHER` | an access of a width that the text does not give | refused; the configuration space also answers its bytes and half-words |
+| `DIRECTION`, `CONFIG-ABSENT` | registers read or written the wrong way, fields that are not there, and `QueueReset`, which belongs to a feature that is not offered | read 0, ignore the store, and count it |
 
 ## What is stable
 
@@ -68,6 +69,8 @@ write with status 1, and stays as it is, also for a driver that has not looked a
 
 Beside its registers the model holds the disk in two parts, stable and not, its place in the queue, and whether it was notified
 ([`state.sexp`](state.sexp)). Out of scope are the legacy interface, the packed queue format, and every other transport and kind of device.
+
+The flag `FAILED`, by which a driver says that it has given up, is only remembered: the device goes on as before.
 
 ## Status
 

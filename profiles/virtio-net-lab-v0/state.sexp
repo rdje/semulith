@@ -14,7 +14,7 @@
     (comment "Written by the driver before the register that they select.")
     (reset (value "unspecified") (authority architecture) (source "VIRTIO 1.2 §2.4.1, §4.2.2.1") (statement "The specification does not say (REQ-D-VNET-RESET-REST).")))
   (register_family (id "driver-features") (count 2) (width_bits 32) (ids "DriverFeatures[0..1]") (authority architecture) (source "VIRTIO 1.2 §4.2.2")
-    (comment "What the driver accepts. All features that exist are in the first two words.")
+    (comment "What the driver accepts. All features that exist are in the first two words. The model also keeps which words above them hold something: such a driver is refused until it takes that back.")
     (reset (value "unspecified") (authority architecture) (source "VIRTIO 1.2 §2.4.1, §4.2.2.1") (statement "The specification does not say (REQ-D-VNET-RESET-REST).")))
   (register_family (id "queue-ready") (count 2) (width_bits 1) (ids "QueueReady[0..1]") (authority architecture) (source "VIRTIO 1.2 §4.2.2")
     (comment "Whether the device may use the queue.")

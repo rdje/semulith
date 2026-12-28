@@ -17,9 +17,9 @@ pub use crate::bus::{OutsideRam, Region};
 use crate::plic::Plic;
 use crate::virtboard::Virtboard;
 pub use crate::virtboard::{Line, Stop, CLOCK_HZ};
-use crate::virtio_blk::{self, Memory, VirtioBlk};
+use crate::virtio_blk::{Memory, VirtioBlk};
 use crate::virtio_net::VirtioNet;
-use semulith_core::env::{AccessWidth, BoundaryError, Environment, Request, Response};
+use semulith_core::env::{BoundaryError, Environment, Request, Response};
 use semulith_core::exec_rv64gc::{HartObserver, NoHartObserver};
 use semulith_core::inputs::Inputs;
 use semulith_core::state_rv64gc::ArchitecturalState;
@@ -112,18 +112,12 @@ impl Computer {
     /// The board after a cold reset, with `serial_input` recorded as what the console will receive.
     /// What is on `disk0` stays, stable or not, and the rest of it is reset too (`D-COMP-RESET`).
     /// Nothing is on the wire.
-    ///
-    /// # Panics
-    /// Never: the disk answers its status register.
     #[must_use]
-    pub fn new(serial_input: &[u8], mut disk0: VirtioBlk) -> Self {
-        disk0
-            .store(virtio_blk::STATUS, AccessWidth::W, 0)
-            .expect("the disk answers its status register");
+    pub fn new(serial_input: &[u8], disk0: VirtioBlk) -> Self {
         Self {
             base: Virtboard::new(serial_input),
             plic0: Plic::new(map::PLIC0_SHAPE),
-            disk0,
+            disk0: disk0.restarted(),
             disk_turn: Turn::every(DISK_TICKS),
             net0: VirtioNet::new(NET0_ADDRESS),
             net_turn: Turn::every(NET_TICKS),
@@ -328,6 +322,10 @@ struct Port<'a> {
 }
 
 impl Memory for Port<'_> {
+    fn holds(&self, addr: u64, len: u64) -> bool {
+        map::RAM0.offset(addr, len).is_some()
+    }
+
     fn read(&self, addr: u64, out: &mut [u8]) -> Result<(), OutsideRam> {
         self.board.read_ram(addr, out)
     }

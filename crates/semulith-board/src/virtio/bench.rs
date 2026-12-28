@@ -53,6 +53,10 @@ impl Ram {
 }
 
 impl Memory for Ram {
+    fn holds(&self, addr: u64, len: u64) -> bool {
+        usize::try_from(len).is_ok_and(|len| Self::range(addr, len).is_some())
+    }
+
     fn read(&self, addr: u64, out: &mut [u8]) -> Result<(), OutsideRam> {
         let range = Self::range(addr, out.len()).ok_or(OutsideRam)?;
         out.copy_from_slice(&self.bytes[range]);

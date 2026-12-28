@@ -160,6 +160,10 @@ pub(super) struct Reached<'a> {
 }
 
 impl Memory for Reached<'_> {
+    fn holds(&self, addr: u64, len: u64) -> bool {
+        in_ram(map::RAM0, addr, len)
+    }
+
     fn read(&self, addr: u64, out: &mut [u8]) -> Result<(), OutsideRam> {
         if !in_ram(map::RAM0, addr, out.len() as u64) {
             return Err(OutsideRam);

@@ -33,7 +33,7 @@
 (open (axis B-PROCESSOR) (owner "P4-SYSTEM.26")
   (statement "The board pins version 3 of its processor, which has its evidence and waits for its release decision."))
 (open (axis B-RELEASE) (owner "P7-COMPUTER.7")
-  (statement "Two readers who did not write the board have to compare it with its sources. Then it needs a decision of its own, after its processor's version 3."))
+  (statement "The board needs a decision of its own, after its processor's version 3. Two readers who did not write it have compared it with its sources, and what they found is repaired."))
 
 (limit (statement "The board has one place for a disk and one for a network card, where QEMU's machine has eight for either. A program that looks at the other six gets an access fault."))
 (limit (statement "An atomic operation on a device is an access fault. The manual of the FU540 allows it for the timer block."))

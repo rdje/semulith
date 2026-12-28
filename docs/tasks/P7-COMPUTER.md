@@ -201,6 +201,17 @@ preserves the relevant CPU, device and event state.
   **The first draft of the report was wrong, and said that no probe reaches the timer and the test device.** They are reached: this board's judge runs the second board's five probes too, and the script could not see it. The
   manifest names such a board now (`probes-of`), and the script believes it only after a look: the judge has to say so in its own text, and a device counts only if both boards have the same unit in the same region.
   15 faults were planted in this. Six got past the first self-test, which had no case for a judge that is there and does not say so, nor for a device that no probe uses; each has one now.
+  Slice b (`2026-12-28`, `SEMULITH-P7-0022`; evidence target/p7/y, target/p7/w/review): **two readers who did not write the third board compared it with its sources, and what they found is repaired.** Each had a copy of the tree, the
+  specifications, and a brief that asked for contradictions. They found nothing wrong in the interrupt controller, the map, the wiring and the saved runs. In the disk and the card they found six faults of behaviour, though every check passed:
+  - **A device that had stopped counted as busy for ever.** The command then said that the program was still running, not that it had ended, and a snapshot listed a request to the disk that nobody would carry out. Both readers found it.
+  - **A part of a chain that is not in memory was noticed only when it was used**, and the board's decision says that it breaks the queue. The device looks at every part first now. A write whose status byte has no place changes nothing on the disk.
+  - A chain of more than 2^32 bytes was accepted (§2.7.5.2). It breaks the queue now.
+  - A driver that accepted a feature above number 63 could not take it back before the agreement. It can now.
+  - The card alone took anything that arrives as a packet, and left the limit of 14 to 1514 bytes to the wire. It has the limit itself now.
+  - The disk went on counting forbidden accesses over a restart, where every other device begins at 0. It begins at 0 now, and keeps what is written on it.
+  Six records were wrong or behind, and are corrected: a store to `Status` that leaves a flag out does set the others; the configuration space answers bytes and half-words; `QueueReset` and `FAILED` had no word about them; the disk's time is the
+  board's and no store to `mtime` moves it; and two pages said that nothing shows Linux on this board. One doubt was unfounded: the numbers of the interrupts do stand in the held description of QEMU's machine.
+  **Why the checks passed:** each was written by the author of the code, from the same reading of the text. Each fault has a test now that fails when its repair alone is undone; those are among the 24 faults that were planted, and all are caught.
 
 ## Current Frontier
 
@@ -208,7 +219,7 @@ preserves the relevant CPU, device and event state.
 | --- | --- | --- | --- |
 | 1 | `P7-COMPUTER.6` | `active` | slice c: a Linux run in more than a hundred processes (`W-SNAPSHOT`) |
 | 2 | `P7-COMPUTER.5` | `pending` | the whole system restarts while its disk and its network are busy; the first test of it left the network idle and is being repaired |
-| 3 | `P7-COMPUTER.7` | `active` | slice b: what two readers found on the third board is repaired |
+| 3 | `P7-COMPUTER.7` | `active` | slice c: the report of the gate `SYSTEM` |
 
 ## Decisions
 
@@ -231,6 +242,14 @@ preserves the relevant CPU, device and event state.
 - `P6-LINUX` gate `LINUX`: it blocks the claim, not the work.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P7-COMPUTER.7` slice b (`2026-12-28`, `SEMULITH-P7-0022`):
+
+- [x] **ROOT CAUSE (the issue)** — two readers' findings with a verdict on each (`target/p7/w/review/findings.md`); each old behaviour, put back alone, fails a test (`target/p7/y/mutations.log`: `CAUGHT`), and `git grep -c 'accepted_more' -- crates` found it in the code; the cause of each is in the leaf.
+- [x] **FIX** — `crates/semulith-board/src/virtio.rs`, `virtio/chain.rs`, `virtio_blk.rs`, `virtio_net.rs`, `computer.rs`; both dossiers, `board.sexp`, the board's `DOSSIER.md` and its list of gaps.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 225 passed; 0 failed`; 24 of 24 planted defects caught (`target/p7/y/mutations.log`).
+- [x] **NO REGRESSION** — the commands' tests pass unchanged; Linux starts from the disk and prints the same console to the byte (`target/p7/y/linux.log`); the quick checks: `rc=0` for each (`target/p7/y/pre.log`).
+- [x] **LOCKSTEP** — both dossiers and their catalogues, the board's definition and book, the P7 chapter, live documents.
 
 `P7-COMPUTER.7` slice a (`2026-12-28`, `SEMULITH-P7-0021`):
 
@@ -417,6 +436,7 @@ preserves the relevant CPU, device and event state.
 | `2026-12-28` | `P7-COMPUTER.6` a | state out and back at every step of the probes; planted faults | 221 tests pass; 38 of 38 faults caught |
 | `2026-12-28` | `P7-COMPUTER.6` b | runs whole and in pieces; snapshots that do not fit; planted faults | 52 tests pass; 44 of 44 faults caught |
 | `2026-12-28` | `P7-COMPUTER.7` a | the third board's gate report; planted faults | three axes green, two open with an owner; 15 of 15 faults caught |
+| `2026-12-28` | `P7-COMPUTER.7` b | two readers; repairs, each with a test; planted faults | six faults of behaviour and six records repaired; 24 of 24 faults caught |
 
 ## Commit Log
 
@@ -441,6 +461,7 @@ preserves the relevant CPU, device and event state.
 | `P7-COMPUTER.6` a | `SEMULITH-P7-0018` | the state of a board, out and back |
 | `P7-COMPUTER.6` b | `SEMULITH-P7-0019` | the command stops a run and goes on |
 | `P7-COMPUTER.7` a | `SEMULITH-P7-0021` | the third board's own gate report |
+| `P7-COMPUTER.7` b | `SEMULITH-P7-0022` | what two readers found on the third board is repaired |
 
 ## Changelog
 
@@ -464,3 +485,4 @@ preserves the relevant CPU, device and event state.
 - `2026-12-28`: `.6` begun with slice a (`SEMULITH-P7-0018`): the whole state of a board can be taken out and put back, proved at every step of every firmware probe; slice b, the command, is next.
 - `2026-12-28`: `.6` slice b done (`SEMULITH-P7-0019`): the command stops a run, saves it and goes on in another process, and refuses each snapshot that does not fit; slice c, Linux in a hundred pieces, is next.
 - `2026-12-28`: `.7` slice a done (`SEMULITH-P7-0021`): the third board has a gate report, with two axes open and an owner for each; slice b, what two readers found, is next.
+- `2026-12-28`: `.7` slice b done (`SEMULITH-P7-0022`): two readers compared the third board with its sources, and the six faults and six records that they found are repaired; slice c, the report of the gate `SYSTEM`, is next.

@@ -385,6 +385,21 @@ fn random_use_agrees_with_a_plain_account() {
     assert_eq!(machine.device.power_off(), stable);
 }
 
+/// A part of no length has no byte that could lie outside the memory, so its address does not matter.
+#[test]
+fn a_part_of_no_length_may_be_anywhere() {
+    for at in [0, BASE - 1, u64::MAX] {
+        let mut machine = Bench::new(VirtioBlk::new(image()));
+        machine.start(BOTH);
+        machine.lay_out(READ, 2, &Data::Room(512));
+        machine.describe(0, HEADER_AT, 16, NEXT, 3);
+        machine.describe(3, at, 0, NEXT, 1);
+        machine.offer(0);
+        machine.notify();
+        assert_eq!((machine.used(), machine.answer()), (1, 0), "{at:#x}");
+    }
+}
+
 /// Descriptors and rings full of nonsense: the device stops and says so, or carries out what happens to
 /// be a request. It never fails itself, and a reset always brings it back.
 #[test]
@@ -411,7 +426,8 @@ fn nonsense_in_the_queue_is_survived() {
                 BASE + 0xFFFF,
             ];
             let len = [0, 1, 15, 16, 20, 512, 513, 0x8000, u32::MAX];
-            let (addr, len) = (addr[dice.roll(9)], len[dice.roll(9)]);
+            let among = [5, 5, 5, 9][dice.roll(4)];
+            let (addr, len) = (addr[dice.roll(among)], len[dice.roll(9)]);
             let kinds = if dice.roll(4) == 0 { 8 } else { 4 };
             let flags = dice.roll(kinds);
             machine.describe(number, addr, len, flags as u16, dice.roll(5) as u16);

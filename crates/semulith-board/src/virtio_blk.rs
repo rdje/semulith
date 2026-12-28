@@ -89,6 +89,18 @@ impl VirtioBlk {
         }
     }
 
+    /// The machine around it starts again, and the power stays: the registers are as [`VirtioBlk::new`] has
+    /// them, no access is counted any more, and what is on the disk stays, stable or not.
+    #[must_use]
+    pub fn restarted(self) -> Self {
+        let read_only = self.transport.offers(F_RO);
+        let features = FEATURES | if read_only { F_RO } else { 0 };
+        Self {
+            transport: Transport::new(DEVICE, features),
+            ..self
+        }
+    }
+
     /// The power goes. What is left is the disk, as far as it was stable.
     #[must_use]
     pub fn power_off(self) -> Vec<u8> {

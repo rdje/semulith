@@ -8,8 +8,8 @@ card can interrupt the processor, and the last two read and write memory by them
 RISC-V `virt` machine, so a driver written for that machine finds the parts it knows.
 
 > **Claim scope.** EXPERIMENTAL. The board is defined, judged against the processor's contract, and runs programs from Rust
-> (`crates/semulith-board/src/computer.rs`) and from the command line, and its firmware probes pass. Linux starts from its disk
-> ([`systems/alpine-on-computer/`](../../systems/alpine-on-computer/system.sexp)); no such run is on record yet.
+> (`crates/semulith-board/src/computer.rs`) and from the command line, and its firmware probes pass. Linux starts from its disk and works over its
+> network ([`systems/`](../../systems/)). The recorded runs, from a landed commit and a fresh clone, are still to come.
 > No decision releases it.
 
 ## The canonical definition

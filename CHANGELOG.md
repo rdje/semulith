@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P7-0022 (leaf P7-COMPUTER.7 slice b) — Two readers checked the third board, and what they found is repaired
+
+Two independent readers compared the third board with the documents it is built from. They found six mistakes in how the disk and the network card behave in unusual cases, and six places where our own records were wrong or out of date. All are repaired, and each repair has a test that fails without it.
+
 ## SEMULITH-P7-0021 (leaf P7-COMPUTER.7 slice a) — The third board has a gate report
 
 The third board, the one with a disk and a network card, now has a report that says what is proven about it and what is still open. Three of its five questions are answered. The other two wait for release decisions, first of the processor and then of the board.
@@ -225,8 +229,4 @@ Operating systems need a timer that interrupts them. The next board's timer now 
 ## SEMULITH-P5-0044 (leaf P5-BOARD.15 slice b) — the next board's serial port has a model
 
 The 16550 now works: it sends and receives through its two 16-character buffers, raises its interrupts in the documented order, and passes the self-test by which drivers recognise the part. Each of its 46 rules is tested on the model and on a deliberately broken port. No board uses it yet; the timer comes next.
-
-## SEMULITH-P5-0043 (leaf P5-BOARD.15 slice a) — the next board's serial port is described
-
-The next board is the machine archogen's first operating system expects. Its serial port is a 16550, the kind most boards and Linux use. Its contract is now written from the maker's data sheet: 46 rules, of which 16 say that the sheet leaves something open and the board must decide. There is no model yet; the readings it will be judged by were written first.
 

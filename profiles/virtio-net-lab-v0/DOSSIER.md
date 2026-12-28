@@ -45,25 +45,28 @@ decision. `computer-lab-v0` has. The model alone makes the choice on the right.
 | `ADDRESS-VALUE` | which address the card has | the one that the board gives it |
 | `FEATURES-CHOICE` | which optional features there are | one, the address |
 | `FEATURES-VERSION` | a driver of the old kind | it does not get past the features |
-| `FEATURES-LATE`, `STATUS-CLEAR`, `QUEUE-LOCKED`, `EARLY-NOTIFY` | a store that comes too late, too early or takes a flag back | nothing, and it is counted |
+| `FEATURES-LATE`, `QUEUE-LOCKED`, `EARLY-NOTIFY` | a store that comes too late or too early | nothing, and it is counted |
+| `STATUS-CLEAR` | a store that leaves out a flag which is set | that flag stays, those that the store names are set, and it is counted |
 | `QUEUE-SIZE` | how large a queue can be | 128 descriptors |
 | `QUEUE-RESTART`, `RESET-REST` | where a queue begins again, and what a reset leaves | at 0, and nothing |
-| `QUEUE-BROKEN`, `SEND-BROKEN`, `RECEIVE-BROKEN` | a queue or a chain that makes no sense | the device stops and asks for a reset |
+| `QUEUE-BROKEN`, `SEND-BROKEN`, `RECEIVE-BROKEN` | a queue or a chain that makes no sense | the device stops and asks for a reset; it looks at every part of a chain first, also at those that the request would not touch |
 | `TIME` | when a packet goes out, and when one that has arrived is given to the driver | when the board says so |
 | `NOTIFY-LESS` | whether the device spares the driver some notifications | it does not |
 | `SEND-OFFLOAD` | a packet whose check sum or segments the device was not asked to complete by a feature | it is sent as it is, and counted |
-| `SEND-SIZE` | a packet that is no Ethernet frame | under 14 or over 1514 bytes: not sent, and counted; a short frame is sent as it is |
+| `SEND-SIZE` | a packet that is no Ethernet frame | under 14 or over 1514 bytes: not sent, and counted; a short frame is sent as it is. What arrives and is no such frame is lost, and counted |
 | `RECEIVE-EMPTY`, `RECEIVE-ROOM` | a packet for which there is no buffer, or one that is too small | it is lost, and counted; the buffer waits for the next |
 | `RECEIVE-FILTER` | a packet that is meant for somebody else | it is given to the driver |
 | `RECEIVE-REST` | the other fields of the header of a packet that arrived | 0 |
-| `ACCESS-OTHER` | an access of another width | refused |
-| `DIRECTION`, `CONFIG-ABSENT` | registers read or written the wrong way, and fields that are not there | read 0, ignore the store, and count it |
+| `ACCESS-OTHER` | an access of a width that the text does not give | refused; the configuration space also answers its bytes and half-words |
+| `DIRECTION`, `CONFIG-ABSENT` | registers read or written the wrong way, fields that are not there, and `QueueReset`, which belongs to a feature that is not offered | read 0, ignore the store, and count it |
 
 ## State and scope
 
 Beside its registers the model holds its place in each queue, and whether it was notified ([`state.sexp`](state.sexp)). It keeps no packet: what it
 takes from the driver is on the wire at once, and what arrives is in the driver's buffer or lost. Out of scope are the legacy interface, the packed queue format, and
 every other transport and kind of device.
+
+The flag `FAILED`, by which a driver says that it has given up, is only remembered: the device goes on as before.
 
 ## Status
 

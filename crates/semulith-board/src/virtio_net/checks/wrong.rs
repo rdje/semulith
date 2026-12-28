@@ -344,6 +344,10 @@ struct Seen<'a> {
 }
 
 impl Memory for Seen<'_> {
+    fn holds(&self, addr: u64, len: u64) -> bool {
+        self.ram.holds(addr, len)
+    }
+
     fn read(&self, addr: u64, out: &mut [u8]) -> Result<(), OutsideRam> {
         const FIRST: u64 = AVAILABLE[Q] + 4;
         const SECOND: u64 = AVAILABLE[Q] + 6;

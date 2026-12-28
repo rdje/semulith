@@ -15,10 +15,12 @@
 //! - `QUEUE-BROKEN`: the device sets `DEVICE_NEEDS_RESET` and stops.
 //! - `ACCESS-OTHER`: a misaligned access is refused as such, and one of a width that the place does not have
 //!   with an access fault.
-//! - `DIRECTION`, `CONFIG-ABSENT`: a load reads 0 and a store does nothing. `FEATURES-LATE`, `STATUS-CLEAR`,
-//!   `QUEUE-LOCKED`, `EARLY-NOTIFY`: the store does nothing. `Transport::forbidden` counts them all.
+//! - `DIRECTION`, `CONFIG-ABSENT`: a load reads 0 and a store does nothing. `FEATURES-LATE`,
+//!   `QUEUE-LOCKED`, `EARLY-NOTIFY`: the store does nothing. `STATUS-CLEAR`: the flag that the store leaves
+//!   out stays, and those that it sets are set. `Transport::forbidden` counts them all.
 use crate::bus::OutsideRam;
 use semulith_core::env::{AccessWidth, Failure};
+use std::collections::BTreeSet;
 
 mod chain;
 pub(crate) use chain::Chain;
@@ -97,6 +99,9 @@ pub(crate) const CONFIGURATION: u32 = 2;
 /// Whoever answers a [`Memory::write`] also owes the processor the news of it, before its next step:
 /// a store-conditional must not succeed over it.
 pub trait Memory {
+    /// Whether there is memory at each of the `len` addresses from `addr` on.
+    fn holds(&self, addr: u64, len: u64) -> bool;
+
     /// Copy the bytes from `addr` into `out`.
     ///
     /// # Errors
@@ -164,15 +169,15 @@ pub(crate) struct Setup<const N: usize> {
     pub(crate) driver_features_sel: u32,
     /// The features that the driver accepts.
     pub(crate) accepted: [u32; 2],
-    /// The driver has accepted a feature beyond those two words.
-    accepted_more: bool,
+    /// The words beyond those two in which the driver accepts something. No device has a feature there.
+    accepted_beyond: BTreeSet<u32>,
     queue_sel: u32,
     pub(crate) queues: [Queue; N],
     /// For each queue: the driver has notified the device, and it has not been found empty since.
     pub(crate) notified: [bool; N],
 }
 
-carried!(Setup<N> { status, interrupts, device_features_sel, driver_features_sel, accepted, accepted_more, queue_sel, queues, notified });
+carried!(Setup<N> { status, interrupts, device_features_sel, driver_features_sel, accepted, accepted_beyond, queue_sel, queues, notified });
 
 impl<const N: usize> Default for Setup<N> {
     fn default() -> Self {
@@ -182,7 +187,7 @@ impl<const N: usize> Default for Setup<N> {
             device_features_sel: 0,
             driver_features_sel: 0,
             accepted: [0; 2],
-            accepted_more: false,
+            accepted_beyond: BTreeSet::new(),
             queue_sel: 0,
             queues: [Queue::default(); N],
             notified: [false; N],
@@ -235,7 +240,7 @@ impl<const N: usize> Transport<N> {
 
     /// Whether [`Transport::serve`] has something to look at in queue `number`.
     pub(crate) fn is_notified(&self, number: usize) -> bool {
-        self.setup.notified[number]
+        self.setup.notified[number] && self.is_live()
     }
 
     /// How many accesses there were whose effect the specification leaves open because a driver must not
@@ -304,9 +309,15 @@ impl<const N: usize> Transport<N> {
             (DEVICE_FEATURES_SEL, _) => setup.device_features_sel = data,
             (DRIVER_FEATURES_SEL, _) => setup.driver_features_sel = data,
             (DRIVER_FEATURES, _) if setup.status & FEATURES_OK == 0 => {
-                match setup.accepted.get_mut(setup.driver_features_sel as usize) {
+                let number = setup.driver_features_sel;
+                match setup.accepted.get_mut(number as usize) {
                     Some(word) => *word = data,
-                    None => setup.accepted_more |= data != 0,
+                    None if data == 0 => {
+                        setup.accepted_beyond.remove(&number);
+                    }
+                    None => {
+                        setup.accepted_beyond.insert(number);
+                    }
                 }
             }
             (QUEUE_SEL, _) => setup.queue_sel = data,
@@ -345,7 +356,7 @@ impl<const N: usize> Transport<N> {
         memory: &mut M,
         work: impl FnOnce(&mut M, &Chain) -> Result<Option<u32>, Broken>,
     ) -> bool {
-        if !self.setup.notified[number] || !self.is_live() {
+        if !self.is_notified(number) {
             return false;
         }
         match self.next(number, memory, work) {
@@ -448,7 +459,8 @@ impl<const N: usize> Transport<N> {
         self.setup.notified[number] = false;
     }
 
-    /// The driver sets flags, or resets the device with 0.
+    /// The driver sets flags, or resets the device with 0. A flag that is set stays, whatever else the store
+    /// says (`STATUS-CLEAR`).
     fn set_status(&mut self, data: u32) {
         if data == 0 {
             self.setup = Setup::default();
@@ -457,7 +469,9 @@ impl<const N: usize> Transport<N> {
         let setup = &mut self.setup;
         self.forbidden += u64::from(setup.status & DRIVERS & !data != 0);
         let [first, second] = setup.accepted;
-        let agreed = first & !self.offered[0] == 0 && second == F_VERSION_1 && !setup.accepted_more;
+        let agreed = first & !self.offered[0] == 0
+            && second == F_VERSION_1
+            && setup.accepted_beyond.is_empty();
         let refused = if agreed { 0 } else { FEATURES_OK };
         setup.status |= data & DRIVERS & !refused;
     }

@@ -18,7 +18,7 @@
 //! - `SEND-SIZE`: a packet of 14 to 1514 bytes is sent as it is, however short. Any other is not sent, and
 //!   counted there too.
 //! - `SEND-BROKEN`, `RECEIVE-BROKEN`: the device sets `DEVICE_NEEDS_RESET` and stops, as with a broken queue.
-//! - `RECEIVE-REST`: 0.
+//! - `RECEIVE-REST`: 0. What arrives and is no packet, being shorter or longer, is lost too.
 //! - `RECEIVE-EMPTY`, `RECEIVE-ROOM`: the packet is lost, as on a wire, and its buffer waits for the next.
 //!   [`VirtioNet::lost`] counts them.
 //! - `RECEIVE-FILTER`: every packet that arrives is given to the driver.
@@ -90,7 +90,8 @@ impl VirtioNet {
         self.transport.forbidden() + self.forbidden
     }
 
-    /// How many packets arrived that the driver had no room for.
+    /// How much arrived that was not given to the driver: packets for which it had no room, and what is no
+    /// packet.
     #[must_use]
     pub fn lost(&self) -> u64 {
         self.lost
@@ -139,22 +140,24 @@ impl VirtioNet {
         sent
     }
 
-    /// A packet arrives. Returns whether the driver had room for it.
+    /// A packet arrives. Returns whether it was given to the driver.
     pub fn receive(&mut self, memory: &mut impl Memory, packet: &[u8]) -> bool {
-        let taken = self
-            .transport
-            .use_next(RECEIVE as usize, memory, |memory, chain| {
-                let room = chain.writable.len().checked_sub(HEADER as u64);
-                let (Some(room), 0) = (room, chain.readable.len()) else {
-                    return Err(Broken);
-                };
-                if room < packet.len() as u64 {
-                    return Ok(None);
-                }
-                chain.writable.write(memory, 0, &ARRIVED)?;
-                chain.writable.write(memory, HEADER as u64, packet)?;
-                Ok(Some((HEADER + packet.len()) as u32))
-            });
+        let is_packet = PACKET.contains(&(packet.len() as u64));
+        let taken = is_packet
+            && self
+                .transport
+                .use_next(RECEIVE as usize, memory, |memory, chain| {
+                    let room = chain.writable.len().checked_sub(HEADER as u64);
+                    let (Some(room), 0) = (room, chain.readable.len()) else {
+                        return Err(Broken);
+                    };
+                    if room < packet.len() as u64 {
+                        return Ok(None);
+                    }
+                    chain.writable.write(memory, 0, &ARRIVED)?;
+                    chain.writable.write(memory, HEADER as u64, packet)?;
+                    Ok(Some((HEADER + packet.len()) as u32))
+                });
         self.lost += u64::from(!taken);
         taken
     }

@@ -812,6 +812,18 @@ fn features_ok(wrong: Option<Wrong>) -> Result<(), String> {
             }
         }
     }
+    // A bit that nobody offers may be taken back before the agreement, in any word.
+    for (word, bits) in [(0, 1), (1, F_VERSION_1 | 2), (2, 1), (u32::MAX, 1 << 31)] {
+        for status in [0, 1, 3] {
+            bench.writes(STATUS, status);
+        }
+        for (word, bits) in [(word, bits), (word, 0), (0, 0), (1, F_VERSION_1)] {
+            bench.writes(DRIVER_FEATURES_SEL, word);
+            bench.writes(DRIVER_FEATURES, bits);
+        }
+        bench.writes(STATUS, 11);
+        bench.is(STATUS, 11, "the driver has taken the bit back")?;
+    }
     for (more, wanted) in [(0, 11), (1, 3)] {
         for status in [0, 1, 3] {
             bench.writes(STATUS, status);
@@ -864,11 +876,19 @@ fn status(wrong: Option<Wrong>) -> Result<(), String> {
 }
 
 /// The choice: the flag stays, and the store is counted.
+/// The choice: the flag stays, the flags that the store sets are set, and the store is counted.
 fn status_clear(wrong: Option<Wrong>) -> Result<(), String> {
     let mut bench = machine(wrong);
     bench.writes(STATUS, 1);
     bench.is(STATUS, 15, "only a reset clears a flag")?;
-    bench.counted(1)
+    bench.counted(1)?;
+    let mut bench = Port::bench(wrong);
+    for (number, (flag, status)) in (0..).zip([(1, 1), (2, 3), (0x80, 0x83)]) {
+        bench.writes(STATUS, flag);
+        bench.is(STATUS, status, "each flag on its own")?;
+        bench.counted(number)?;
+    }
+    Ok(())
 }
 
 fn reset(wrong: Option<Wrong>) -> Result<(), String> {
@@ -1327,8 +1347,34 @@ fn queue_broken(wrong: Option<Wrong>) -> Result<(), String> {
         bench.notify();
         bench.is(STATUS, STOPPED, name)?;
         bench.gave_back(0, (0, 0), name)?;
+        at_rest(&bench)?;
     }
-    Ok(())
+    // Whether or not the request would touch it: a flush, a read behind the end, and a kind that is not there.
+    for (kind, sector) in [(FLUSH, 0), (READ, 1 << 40), (WRITE, 1 << 40), (11, 0)] {
+        let mut bench = machine(wrong);
+        bench.lay_out(kind, sector, &Data::Room(512));
+        bench.describe(1, BASE - 512, 512, NEXT | OUT, 2);
+        bench.offer(0);
+        bench.notify();
+        bench.is(STATUS, STOPPED, "a part that is not in memory")?;
+        bench.gave_back(0, (0, 0), "a part that is not in memory")?;
+    }
+    // And nothing of a write is carried out whose status has no place.
+    let mut bench = machine(wrong);
+    bench.lay_out(WRITE, 2, &Data::Bytes(&[0x77; 512]));
+    bench.describe(2, BASE - 1, 1, OUT, 0);
+    bench.offer(0);
+    bench.notify();
+    bench.is(STATUS, STOPPED, "the status is not in memory")?;
+    bench.start(BOTH);
+    bench.holds(2, 0xA2, "the disk is as it was")
+}
+
+/// A device that has stopped has nothing to look at, whatever the driver tells it.
+fn at_rest(bench: &Bench<Port>) -> Result<(), String> {
+    held(!bench.device.part.is_notified(), || {
+        "a device that has stopped has something to look at".to_owned()
+    })
 }
 
 /// The choice: when the board lets the device work, one request at a time.

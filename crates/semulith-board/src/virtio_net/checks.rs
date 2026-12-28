@@ -866,11 +866,19 @@ fn status(wrong: Option<Wrong>) -> Result<(), String> {
 }
 
 /// The choice: the flag stays, and the store is counted.
+/// The choice: the flag stays, the flags that the store sets are set, and the store is counted.
 fn status_clear(wrong: Option<Wrong>) -> Result<(), String> {
     let mut bench = machine(wrong);
     bench.writes(STATUS, 1);
     bench.is(STATUS, 15, "only a reset clears a flag")?;
-    bench.counted(1)
+    bench.counted(1)?;
+    let mut bench = Port::bench(wrong);
+    for (number, (flag, status)) in (0..).zip([(1, 1), (2, 3), (0x80, 0x83)]) {
+        bench.writes(STATUS, flag);
+        bench.is(STATUS, status, "each flag on its own")?;
+        bench.counted(number)?;
+    }
+    Ok(())
 }
 
 fn reset(wrong: Option<Wrong>) -> Result<(), String> {
@@ -1333,8 +1341,19 @@ fn queue_broken(wrong: Option<Wrong>) -> Result<(), String> {
         bench.is(STATUS, STOPPED, name)?;
         bench.gave_back(SEND, 0, (0, 0), name)?;
         bench.sent(&[], name)?;
+        held(!bench.device.part.is_notified(), || {
+            format!("{name}, and the card has something to look at")
+        })?;
     }
-    Ok(())
+    // Whether or not the packet would touch it: a buffer that runs out of memory behind a short packet.
+    let mut bench = machine(wrong);
+    let last = bench.ram.bytes.len() as u64 + BASE - 100;
+    bench.describe(RECEIVE, 0, (last, ROOM), OUT, 0);
+    bench.offer(RECEIVE, 0);
+    held(!bench.arrives(&packet(60, 0)), || {
+        "a packet arrives in a buffer that is not all in memory".to_owned()
+    })?;
+    bench.is(STATUS, STOPPED, "a buffer that is not all in memory")
 }
 
 /// The choice: when the board lets the card work, one packet at a time.
@@ -1407,7 +1426,21 @@ fn packet_is_a_frame(wrong: Option<Wrong>) -> Result<(), String> {
             format!("a packet of {len} bytes ends with {last:x?}")
         })?;
     }
-    Ok(())
+    for (number, len, taken) in [
+        (0, 13, false),
+        (1, 14, true),
+        (2, 1514, true),
+        (3, 1515, false),
+    ] {
+        bench.make_room(number, 1600);
+        held(bench.arrives(&packet(len, 6)) == taken, || {
+            format!("{len} bytes arrive: {}", !taken)
+        })?;
+    }
+    let lost = bench.device.part.lost();
+    held(lost == 2, || {
+        format!("{lost} are lost that were no packet, not 2")
+    })
 }
 
 fn header(wrong: Option<Wrong>) -> Result<(), String> {

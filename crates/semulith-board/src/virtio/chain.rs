@@ -13,6 +13,8 @@ const NEXT: u16 = 1;
 const WRITE: u16 = 2;
 /// The part holds more descriptors. Only with a feature that this device does not offer.
 const INDIRECT: u16 = 4;
+/// The most bytes that a chain may string together (section 2.7.5.2).
+const LONGEST: u64 = 1 << 32;
 
 /// Parts of memory, one after another.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -73,7 +75,8 @@ pub(crate) struct Chain {
 }
 
 impl Chain {
-    /// The chain that begins with descriptor `head` of `queue`.
+    /// The chain that begins with descriptor `head` of `queue`. Every part of it is in memory, whether or not
+    /// the request will touch it: a driver hears of a wrong address at the first request that has it.
     pub(crate) fn follow(memory: &impl Memory, queue: &Queue, head: u16) -> Result<Self, Broken> {
         let mut chain = Self::default();
         let mut number = head;
@@ -87,7 +90,7 @@ impl Chain {
             let descriptor = u128::from_le_bytes(bytes);
             let part = (descriptor as u64, (descriptor >> 64) as u32);
             let flags = (descriptor >> 96) as u16;
-            if flags & INDIRECT != 0 {
+            if flags & INDIRECT != 0 || part.1 > 0 && !memory.holds(part.0, part.1.into()) {
                 return Err(Broken);
             }
             if flags & WRITE != 0 {
@@ -95,6 +98,9 @@ impl Chain {
             } else if chain.writable.0.is_empty() {
                 chain.readable.0.push(part);
             } else {
+                return Err(Broken);
+            }
+            if chain.readable.len() + chain.writable.len() > LONGEST {
                 return Err(Broken);
             }
             if flags & NEXT == 0 {

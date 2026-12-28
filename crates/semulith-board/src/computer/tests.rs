@@ -8,9 +8,9 @@ use crate::virtio_blk::{
     INTERRUPT_STATUS, QUEUE_DESC, QUEUE_DEVICE, QUEUE_DRIVER, QUEUE_NOTIFY, QUEUE_NUM, QUEUE_READY,
     SECTOR, STATUS,
 };
-use crate::{clint, plic, tl16c550c, virtboard, virtio_net};
+use crate::{clint, plic, tl16c550c, virtboard, virtio_blk, virtio_net};
 use semulith_core::env::AccessWidth::{B, D, W};
-use semulith_core::env::Failure;
+use semulith_core::env::{AccessWidth, Failure};
 use semulith_core::state_rv64gc::{CSR_MCAUSE, CSR_MIE, CSR_MIP, CSR_MSTATUS};
 use semulith_verify::guests_rv64gc::GUESTS;
 
@@ -472,20 +472,21 @@ fn the_disk_and_the_hart_see_one_memory() {
 }
 
 /// RAM is all that the disk reaches: a part of a request in a device's region, or past the end of
-/// RAM, stops the disk, and it writes nothing there.
+/// RAM, stops the disk, and it writes nothing there. A read would touch that part and a flush would not.
 #[test]
 fn the_disk_reaches_ram_alone() {
-    for at in [
+    let places = [
         UART0.base,
         CLINT0.base,
         DISK0.base,
         RAM0.base + RAM0.size - 511,
         0,
-    ] {
+    ];
+    for (at, kind) in places.into_iter().flat_map(|at| [(at, 0), (at, 4)]) {
         let mut board = board();
         let mut hart = runs(&mut board, &NOPS);
         start(&mut board, F_FLUSH);
-        offer(&mut board, 0, 0, 2, at);
+        offer(&mut board, 0, kind, if kind == 0 { 2 } else { 0 }, at);
         let (serial, timer) = (
             board.base.uart0().sent().to_vec(),
             load(&mut board, CLINT0.base),
@@ -493,10 +494,61 @@ fn the_disk_reaches_ram_alone() {
         board.run(&mut hart, 1000);
         let status = load(&mut board, DISK0.base + STATUS);
         assert_eq!(status, u64::from(15 | DEVICE_NEEDS_RESET), "{at:#x}");
+        assert!(board.rests(), "a disk that has stopped does nothing more");
         assert_eq!(board.held(USED, 16), [0; 16]);
         assert_eq!(board.base.uart0().sent(), serial);
         assert_eq!(load(&mut board, CLINT0.base), timer);
         assert_eq!(board.held(RAM0.base + RAM0.size - 511, 511), [0; 511]);
+    }
+}
+
+/// Section 2.7.5.2: a chain has at most 2^32 bytes. One byte more and the disk stops, though every part is in
+/// RAM and a flush touches none of them.
+#[test]
+fn a_chain_has_at_most_four_gigabytes() {
+    const LONG_TABLE: u64 = RAM0.base + 0x8000;
+    const PARTS: u64 = (1 << 32) / RAM0.size;
+    // The header and the status are the other 17 bytes.
+    for (last, stops) in [(RAM0.size - 17, false), (RAM0.size - 16, true)] {
+        let mut board = board();
+        let mut hart = runs(&mut board, &NOPS);
+        start(&mut board, F_FLUSH);
+        for (offset, data) in [
+            (QUEUE_READY, 0),
+            (QUEUE_NUM, 64),
+            (QUEUE_DESC, LONG_TABLE as u32),
+            (QUEUE_READY, 1),
+        ] {
+            store(&mut board, DISK0.base + offset, W, data.into());
+        }
+        offer(&mut board, 0, 4, 0, DATA);
+        let data = (1..=PARTS).map(|number| {
+            (
+                RAM0.base,
+                if number < PARTS { RAM0.size } else { last },
+                3_u16,
+            )
+        });
+        let parts = [(HEADER, 16, 1)]
+            .into_iter()
+            .chain(data)
+            .chain([(ANSWER, 1, 2)]);
+        for (number, (addr, len, flags)) in (0_u64..).zip(parts) {
+            let entry = u128::from(addr)
+                | u128::from(len) << 64
+                | u128::from(flags) << 96
+                | u128::from(number + 1) << 112;
+            board.place(LONG_TABLE + 16 * number, &entry.to_le_bytes());
+        }
+        board.run(&mut hart, 1000);
+        let status = load(&mut board, DISK0.base + STATUS);
+        assert_eq!(
+            status & u64::from(DEVICE_NEEDS_RESET) != 0,
+            stops,
+            "{last:#x}"
+        );
+        assert_eq!(board.held(USED + 2, 1)[0], u8::from(!stops));
+        assert_eq!(board.held(ANSWER, 1)[0], if stops { 0xFF } else { 0 });
     }
 }
 
@@ -516,18 +568,36 @@ fn a_reset_keeps_the_disk_and_a_loss_of_power_what_is_stable() {
         offer(&mut board, 0, 1, 3, DATA);
         board.run(&mut hart, 1000);
         assert_eq!(board.held(ANSWER, 1), [0]);
+        store(&mut board, DISK0.base, W, 1);
+        assert_eq!(board.disk0.forbidden(), 1);
         let (input, mut disk0) = board.into_parts();
         if power_goes {
             disk0 = VirtioBlk::new(disk0.power_off());
         }
         let mut board = Computer::new(&input, disk0);
         assert_eq!(load(&mut board, DISK0.base + STATUS), 0);
+        assert_eq!(board.disk0.forbidden(), 0, "each start counts for itself");
         assert_eq!(board.held(DATA, 8), [0; 8], "RAM is gone either way");
         let mut hart = runs(&mut board, &NOPS);
         start(&mut board, F_FLUSH);
         offer(&mut board, 0, 0, 3, DATA);
         board.run(&mut hart, 1000);
         assert_eq!(board.held(DATA, 512), [wanted; 512]);
+    }
+}
+
+/// A disk that can only be read is one after a reset too, and one that can be written stays that.
+#[test]
+fn a_reset_leaves_the_kind_of_the_disk() {
+    let image = disk().power_off();
+    for (disk, read_only) in [
+        (VirtioBlk::read_only(image.clone()), true),
+        (VirtioBlk::new(image), false),
+    ] {
+        let board = Computer::new(b"", disk);
+        let mut board = Computer::new(b"", board.into_parts().1);
+        let offered = load(&mut board, DISK0.base + virtio_blk::DEVICE_FEATURES);
+        assert_eq!(offered & u64::from(virtio_blk::F_RO) != 0, read_only);
     }
 }
 

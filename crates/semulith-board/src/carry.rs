@@ -10,7 +10,7 @@ use semulith_core::privilege::{PrivilegeMode, PrivilegedHart};
 use semulith_core::reservation::Reservation;
 use semulith_core::state_rv64gc::{ArchitecturalState, CSR_COUNT};
 use semulith_core::translation::{Tlb, TlbEntry};
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 
 /// Where the values go, or where they come from.
 #[derive(Debug)]
@@ -205,6 +205,19 @@ impl<T: Carry + Default> Carry for VecDeque<T> {
         let count = by.count(self.len())?;
         self.resize_with(count, T::default);
         T::carry_all(self.make_contiguous(), by)
+    }
+}
+
+/// In their order, so there is one form of each set. One that comes twice or out of order is damaged.
+impl Carry for BTreeSet<u32> {
+    fn carry(&mut self, by: &mut Carrier<'_>) -> Result<(), Damaged> {
+        let mut inside: Vec<u32> = self.iter().copied().collect();
+        inside.carry(by)?;
+        if !inside.is_sorted_by(|one, next| one < next) {
+            return Err(Damaged("a set of numbers"));
+        }
+        *self = inside.into_iter().collect();
+        Ok(())
     }
 }
 

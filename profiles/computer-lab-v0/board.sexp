@@ -300,7 +300,7 @@
   (decision
     (id "D-COMP-DEVICE-MEMORY")
     (authority laboratory)
-    (statement "disk0 and net0 read and write RAM by themselves, by physical address, and they are the only devices that do. They work between two steps of the hart, never within one, and the disk before the card, so everything the program did before is complete by then and the next step sees all that they wrote. The board reports each of their writes to the hart, address and length, before the next step, and the hart drops a reservation that one of them touches. RAM is all that they reach: a part of a request or of a packet that lies outside, or in a device's region, breaks the queue.")
+    (statement "disk0 and net0 read and write RAM by themselves, by physical address, and they are the only devices that do. They work between two steps of the hart, never within one, and the disk before the card, so everything the program did before is complete by then and the next step sees all that they wrote. The board reports each of their writes to the hart, address and length, before the next step, and the hart drops a reservation that one of them touches. RAM is all that they reach: a part of a request or of a packet that lies outside, or in a device's region, breaks the queue, whether or not the request would touch it.")
     (source "RISC-V Unprivileged ISA, A extension §12.1.2; VIRTIO 1.2 §2.7; profiles/rv64gc-lab-v0/contract-obligations.sexp (OB-GC-ENV-ORDERING-V7, OB-GC-ENV-RESERVATION-EVENTS-V7)")
     (satisfies "OB-GC-ENV-ORDERING-V7")
     (satisfies "OB-GC-ENV-RESERVATION-EVENTS-V7"))
@@ -330,7 +330,7 @@
   (decision
     (id "D-COMP-DISK-TIME")
     (authority laboratory)
-    (statement "From a notification on, disk0 looks at its queue each 1,000 ticks of mtime, which is 100 microseconds, and carries out one request each time, whatever its size, until it finds none. So a program sees a disk that is busy for a while, as on hardware, and the same one in every run. Requests are carried out and given back in the order in which the driver offered them. The number is a choice of the board and says nothing about a real disk's speed.")
+    (statement "From a notification on, disk0 looks at its queue each 1,000 ticks of the board's time, which is 100 microseconds and which no store to mtime moves, and carries out one request each time, whatever its size, until it finds none. So a program sees a disk that is busy for a while, as on hardware, and the same one in every run. Requests are carried out and given back in the order in which the driver offered them. The number is a choice of the board and says nothing about a real disk's speed.")
     (source "VIRTIO 1.2 §2.7.13, §2.7.14; P7-COMPUTER.2")
     (answers "OB-VBLK-TIME")
     (answers "OB-VBLK-ORDER"))
@@ -350,7 +350,7 @@
   (decision
     (id "D-COMP-DISK-SILENCES")
     (authority laboratory)
-    (statement "Where VIRTIO says nothing because a driver must not do it, disk0 behaves as follows. A feature written once FEATURES_OK is set, a flag left out of a store to Status, a store to a queue that is ready, and a notification before DRIVER_OK or for no ready queue do nothing. A queue that is made ready again starts at its beginning. A queue that breaks its rules, or a request with no room for its header or its status, stops the device, which sets DEVICE_NEEDS_RESET and works again after a reset. A request that does not fit the disk fails with VIRTIO_BLK_S_IOERR, and no part of it is carried out.")
+    (statement "Where VIRTIO says nothing because a driver must not do it, disk0 behaves as follows. A feature written once FEATURES_OK is set, a store to a queue that is ready, and a notification before DRIVER_OK or for no ready queue do nothing. A store to Status leaves each flag set that it leaves out, and sets those it names. A queue that is made ready again starts at its beginning. A queue that breaks its rules, or a request with no room for its header or its status, stops the device, which sets DEVICE_NEEDS_RESET and works again after a reset. A request that does not fit the disk fails with VIRTIO_BLK_S_IOERR, and no part of it is carried out.")
     (source "VIRTIO 1.2 §2.1, §2.7, §3.1.1, §5.2.6; profiles/virtio-blk-lab-v0/requirements.sexp")
     (answers "OB-VBLK-FEATURES-LATE")
     (answers "OB-VBLK-STATUS-CLEAR")
@@ -390,7 +390,7 @@
   (decision
     (id "D-COMP-NET-SILENCES")
     (authority laboratory)
-    (statement "Where VIRTIO says nothing because a driver must not do it, net0 behaves as disk0 does: a feature written too late, a flag left out of a store to Status, a store to a queue that is ready and a notification that comes too early do nothing, a queue that is made ready again starts at its beginning, and a queue that breaks its rules stops the device, which sets DEVICE_NEEDS_RESET and works again after a reset. So does a chain that has no room for the header, or that has parts of the wrong direction. A packet whose header asks for a check sum or for segments is sent as it is. One of fewer than 14 or more than 1514 bytes is not sent, and its chain is given back. The model counts both. In the header of a packet that has arrived the fields that nothing prescribes are 0.")
+    (statement "Where VIRTIO says nothing because a driver must not do it, net0 behaves as disk0 does: a feature written too late, a store to a queue that is ready and a notification that comes too early do nothing, a store to Status leaves each flag set that it leaves out and sets those it names, a queue that is made ready again starts at its beginning, and a queue that breaks its rules stops the device, which sets DEVICE_NEEDS_RESET and works again after a reset. So does a chain that has no room for the header, or that has parts of the wrong direction. A packet whose header asks for a check sum or for segments is sent as it is. One of fewer than 14 or more than 1514 bytes is not sent, and its chain is given back. The model counts both. In the header of a packet that has arrived the fields that nothing prescribes are 0.")
     (source "VIRTIO 1.2 §2.1, §2.7, §3.1.1, §5.1.6; profiles/virtio-net-lab-v0/requirements.sexp")
     (answers "OB-VNET-FEATURES-LATE")
     (answers "OB-VNET-STATUS-CLEAR")
