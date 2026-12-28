@@ -1,0 +1,276 @@
+//! Machines that are put together from a board's description (`BOARD-COMPOSE.3`), from the outside.
+use super::{elf, scratch, semulith, words, ENOUGH, WAIT};
+use semulith_board::probe::{computer_lab_v0, virtboard_lab_v0};
+use std::path::Path;
+
+/// How a run ends, what it says, and what it leaves in `--save`.
+type Run = (i32, String, String, [Vec<u8>; 2]);
+
+fn run(program: &Path, board: &str, how: &[&str], name: &str) -> Run {
+    let kept = scratch(name);
+    let _ = std::fs::remove_dir_all(&kept);
+    let save = format!("--save={}", kept.to_str().unwrap());
+    let mut args = vec!["board", "run", program.to_str().unwrap()];
+    args.extend(["--board", board, ENOUGH, "--serial-input=hello", &save]);
+    args.extend(how);
+    let (code, out, err) = semulith(&args);
+    let left = [kept.join("processor.sexp"), kept.join("ram.bin")];
+    let left = left.map(|file| std::fs::read(file).unwrap());
+    std::fs::remove_dir_all(&kept).unwrap();
+    (code, out, err, left)
+}
+
+/// The command says the same of a board that was written by hand and of the one from its description: the
+/// text, the steps, the notes, the processor and the memory at the end.
+#[test]
+fn a_board_from_its_description_runs_as_the_one_written_by_hand() {
+    let mut passed = 0;
+    for (board, probes) in [
+        ("virtboard-lab-v0", virtboard_lab_v0::PROBES),
+        ("computer-lab-v0", virtboard_lab_v0::PROBES),
+        ("computer-lab-v0", computer_lab_v0::PROBES),
+    ] {
+        for probe in probes {
+            let program = elf("same.elf", 0x8000_0000, probe.image);
+            let by_hand = run(&program, board, &[], "same-by-hand");
+            let assembled = run(&program, board, &["--assembled"], "same-assembled");
+            let said = |run: &Run| (run.0, run.2.clone());
+            assert_eq!(said(&by_hand), said(&assembled), "{board}, {}", probe.name);
+            assert!(
+                by_hand == assembled,
+                "{board}, {}: what is left",
+                probe.name
+            );
+            passed += usize::from(by_hand.0 == 0);
+        }
+    }
+    assert!(passed > 5, "only {passed} of them ended well");
+}
+
+/// A program that waits has ended on the one if it has on the other, whichever interrupt it waits for.
+#[test]
+fn both_know_when_a_program_waits_for_ever() {
+    // addi x6, x0, …: MTIE, MSIE, SEIE, and MEIE with all above it.
+    let waits_for = [0x0800_0313, 0x0080_0313, 0x2000_0313, 0x8000_0313];
+    let mut ended = Vec::new();
+    for enable in waits_for {
+        let mut code = WAIT;
+        code[3] = enable;
+        // mtimecmp far away, so that the timer's interrupt is not pending: addi x6, x0, -1.
+        code[1] = 0xfff0_0313;
+        let program = words("waits-for.elf", &code);
+        for board in ["virtboard-lab-v0", "computer-lab-v0"] {
+            let by_hand = run(&program, board, &[], "waits-by-hand");
+            let assembled = run(&program, board, &["--assembled"], "waits-assembled");
+            assert!(
+                by_hand == assembled,
+                "{board}, {enable:#x}: {}",
+                assembled.2
+            );
+            ended.push(by_hand.0 == 0);
+        }
+    }
+    assert_eq!(ended, [false, false, true, true, true, true, true, true]);
+}
+
+#[test]
+fn a_snapshot_of_one_machine_is_none_of_the_other() {
+    let program = elf("other-machine.elf", 0x8000_0000, &[0x6f, 0, 0, 0]);
+    let file = scratch("other-machine.snapshot");
+    let _ = std::fs::remove_file(&file);
+    let (program, file) = (program.to_str().unwrap(), file.to_str().unwrap());
+    let run = [
+        "board",
+        "run",
+        program,
+        "--board",
+        "computer-lab-v0",
+        ENOUGH,
+    ];
+    let with = |more: &[&str]| semulith(&[&run[..], more].concat());
+    let taken = ["--assembled", "--snapshot-after=0", "--snapshot", file];
+    let (code, _, err) = with(&taken);
+    assert_eq!(code, 0, "{err}");
+    let (code, _, err) = with(&["--resume", file]);
+    let why = "it is of computer-lab-v0, assembled, and this is computer-lab-v0";
+    assert!(code == 2 && err.contains(why), "{err}");
+    let (code, _, err) = with(&["--assembled", "--resume", file]);
+    assert_eq!(code, 0, "{err}");
+}
+
+#[test]
+fn a_board_whose_parts_are_not_all_known_is_refused() {
+    let args = ["board", "run", "none.elf", "--assembled"];
+    let (code, _, err) = semulith(&args);
+    let why = "--assembled: not all parts of netboard-lab-v0 can be put together";
+    assert!(code == 2 && err.contains(why), "{err}");
+}
+
+// ---- `oddboard-lab-v0`, of which there is a description and nothing else
+
+const RAM: u64 = 0x4000_0000;
+
+/// It needs the zeros that its file only counts, and the memory after them as the reset leaves it.
+const HELLO: [u32; 16] = [
+    0x0000_0497, // auipc x9, 0: the program's first address
+    0x0b00_02b7, // lui x5, 0xb000: the serial port
+    0x0030_0313, // addi x6, x0, 3
+    0x0062_a623, // sw x6, 12(x5): LCR: 8 data bits
+    0x1004_a383, // lw x7, 0x100(x9): the program's, and 0
+    0x2004_a403, // lw x8, 0x200(x9): nobody's, so the complement of its address
+    0x0413_8313, // addi x6, x7, 65
+    0x0062_a023, // sw x6, 0(x5): "A"
+    0x0094_0433, // add x8, x8, x9
+    0x2014_0413, // addi x8, x8, 0x201: 0
+    0x0900_0537, // lui x10, 0x9000: the test device
+    0x0000_5737, // lui x14, 5
+    0x5557_0713, // addi x14, x14, 0x555
+    0x0087_0733, // add x14, x14, x8
+    0x00e5_2023, // sw x14, 0(x10): 0x5555: passed
+    0x0000_006f, // jal x0, 0
+];
+
+/// It sets the timer to its second tick, does something for 60 steps, so that the old level has gone, and
+/// waits.
+const WAITS: [u32; 10] = [
+    0x0a00_42b7, // lui x5, 0xa004: mtimecmp
+    0x0020_0313, // addi x6, x0, 2
+    0x0062_b023, // sd x6, 0(x5)
+    0x0800_0313, // addi x6, x0, 128
+    0x3043_2073, // csrrs x0, mie, x6: MTIE
+    0x01e0_0393, // addi x7, x0, 30
+    0xfff3_8393, // addi x7, x7, -1
+    0xfe03_9ee3, // bne x7, x0, -4
+    0x1050_0073, // wfi
+    0x0000_006f, // jal x0, 0
+];
+
+/// It says "B" and asks for a reset.
+const AGAIN: [u32; 10] = [
+    0x0b00_02b7, // lui x5, 0xb000
+    0x0030_0313, // addi x6, x0, 3
+    0x0062_a623, // sw x6, 12(x5)
+    0x0420_0313, // addi x6, x0, 66
+    0x0062_a023, // sw x6, 0(x5)
+    0x0900_0537, // lui x10, 0x9000
+    0x0000_7737, // lui x14, 7
+    0x7777_0713, // addi x14, x14, 0x777
+    0x00e5_2023, // sw x14, 0(x10): 0x7777
+    0x0000_006f, // jal x0, 0
+];
+
+/// `semulith board run` on `code` on that board, its segment `size` bytes long in memory.
+fn odd(name: &str, code: &[u32], size: u64, more: &[&str]) -> (i32, String, String) {
+    let bytes: Vec<u8> = code.iter().flat_map(|word| word.to_le_bytes()).collect();
+    let program = elf(name, RAM, &bytes);
+    let mut file = std::fs::read(&program).unwrap();
+    let memsz = 64 + 40;
+    file[memsz..memsz + 8].copy_from_slice(&size.to_le_bytes());
+    std::fs::write(&program, file).unwrap();
+    let mut args = vec!["board", "run", program.to_str().unwrap()];
+    args.extend(["--board", "oddboard-lab-v0"]);
+    args.extend(more);
+    semulith(&args)
+}
+
+#[test]
+fn a_board_that_is_only_a_description_runs_a_program() {
+    let (code, out, err) = odd("odd-hello.elf", &HELLO, 0x180, &[ENOUGH]);
+    assert_eq!((code, out.as_str()), (0, "A"), "{err}");
+    // 43 steps are the boot program's.
+    let said = "board run: passed, as the program says, after 58 steps";
+    assert!(err.contains(said), "{err}");
+    // Of a program that counts fewer zeros the word is nobody's.
+    let (code, _, err) = odd("odd-short.elf", &HELLO, 0x100, &[ENOUGH]);
+    assert!(code == 0 && err.contains(said), "{err}");
+    let (_, out, _) = odd("odd-short.elf", &HELLO, 0x100, &[ENOUGH]);
+    assert_ne!(out, "A");
+}
+
+#[test]
+fn a_slow_clock_wakes_a_program_late() {
+    let (code, _, err) = odd("odd-waits.elf", &WAITS, 40, &["--steps=2068"]);
+    assert!(code == 1 && err.contains("still running"), "{err}");
+    // The second tick comes with step 2,048, and its level reaches the hart 20 steps later.
+    let (code, _, err) = odd("odd-waits.elf", &WAITS, 40, &["--steps=3000"]);
+    assert!(code == 0 && err.contains("ended after 2070 steps"), "{err}");
+}
+
+#[test]
+fn a_run_goes_on_with_the_slow_clock_where_it_was() {
+    let file = scratch("odd-waits.snapshot");
+    let _ = std::fs::remove_file(&file);
+    let file = file.to_str().unwrap();
+    let stop = ["--snapshot-after=200", "--snapshot", file, "--steps=3000"];
+    let (code, _, err) = odd("odd-stops.elf", &WAITS, 40, &stop);
+    assert_eq!(code, 0, "{err}");
+    assert!(err.contains("a timer that expires in 1848 steps"), "{err}");
+    let (code, _, err) = odd(
+        "odd-stops.elf",
+        &WAITS,
+        40,
+        &["--resume", file, "--steps=3000"],
+    );
+    assert!(code == 0 && err.contains("ended after 2070 steps"), "{err}");
+}
+
+#[test]
+fn a_reset_leads_through_the_boot_program_again() {
+    let (code, out, err) = odd("odd-again.elf", &AGAIN, 40, &["--restarts=2", ENOUGH]);
+    assert_eq!((code, out.as_str()), (1, "BBB"), "{err}");
+    assert!(err.contains("the program asks for a reset"), "{err}");
+}
+
+#[test]
+fn a_memory_with_a_gap_is_kept_in_two_files() {
+    let kept = scratch("odd-kept");
+    let _ = std::fs::remove_dir_all(&kept);
+    let save = format!("--save={}", kept.to_str().unwrap());
+    let (code, _, err) = odd("odd-kept.elf", &HELLO, 0x180, &[ENOUGH, &save]);
+    assert_eq!(code, 0, "{err}");
+    let processor = std::fs::read_to_string(kept.join("processor.sexp")).unwrap();
+    let bases = "(ram_base \"0x40000000\")\n  (ram_base \"0x41100000\")\n";
+    assert!(processor.contains(bases), "{processor}");
+    for (name, base, size) in [
+        ("ram.bin", 0x4000_0000_u32, 16 << 20),
+        ("ram-2.bin", 0x4110_0000, 0x6f0_0000),
+    ] {
+        let ram = std::fs::read(kept.join(name)).unwrap();
+        assert_eq!(ram.len(), size, "{name}");
+        let last = base + size as u32 - 4;
+        assert_eq!(ram[size - 4..], (!last).to_le_bytes(), "{name}");
+    }
+    std::fs::remove_dir_all(&kept).unwrap();
+}
+
+#[test]
+fn the_odd_board_has_no_other_memory_and_no_disk() {
+    let high = elf("odd-high.elf", 0x4110_0000, &[0x6f, 0, 0, 0]);
+    let run = [
+        "board",
+        "run",
+        high.to_str().unwrap(),
+        "--board",
+        "oddboard-lab-v0",
+    ];
+    let (code, _, err) = semulith(&run);
+    let why = "4 bytes at 0x41100000 lie outside RAM, 0x40000000 to 0x41000000";
+    assert!(code == 2 && err.contains(why), "{err}");
+    for (option, why) in [
+        (
+            "--disk=x",
+            "--disk: oddboard-lab-v0 has no disk, computer-lab-v0 has",
+        ),
+        (
+            "--network-replay=x",
+            "--network-replay: only computer-lab-v0 has that network",
+        ),
+        (
+            "--frames=x",
+            "--frames: oddboard-lab-v0 has no network chip",
+        ),
+    ] {
+        let (code, _, err) = semulith(&[&run[..], &[option]].concat());
+        assert!(code == 2 && err.contains(why), "{option}: {err}");
+    }
+}

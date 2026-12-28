@@ -82,11 +82,14 @@
   (field (name base) (type string) (pattern "^0x[0-9a-f]{1,4}(_[0-9a-f]{4})*\\Z"))
   (field (name size) (type string) (pattern "^0x[0-9a-f]{1,4}(_[0-9a-f]{4})*\\Z"))
   (field (name end) (type string) (pattern "^0x[0-9a-f]{1,4}(_[0-9a-f]{4})*\\Z"))
-  (field (name kind) (type symbol) (values ram) (values mmio))
+  (field (name kind) (type symbol) (values ram) (values rom) (values mmio))
   (field (name executable) (type symbol) (values true) (values false))
   (field (name device) (type string) (optional yes))
+  (field (name after-reset) (type symbol) (values complemented-addresses) (optional yes))
   (field (name presence) (type symbol) (values offered)))
 
+;; `after-reset` stands where memory holds something else than zero: in each aligned word of 4 bytes the complement of its
+;; own address. `register-spacing` of a device is how many bytes its registers are apart, where that is not 1.
 ;; A wired device: the datasheet pin (material + revision + sha256), its region, the
 ;; datasheet-legal access widths, the declared interrupt state and the backend wiring.
 (construct (name device)
@@ -99,6 +102,7 @@
   (field (name sha256) (type string) (pattern "^[0-9a-f]{64}\\Z"))
   (field (name region) (type string) (min-length 1))
   (field (name access-widths) (type integer) (repeat yes) (min 1) (unique yes))
+  (field (name register-spacing) (type integer) (optional yes))
   (field (name interrupt) (type symbol) (values unconnected) (values machine-levels) (values external-levels)
          (values controller-source) (values none))
   (field (name interrupt-source) (type integer) (optional yes))
@@ -126,7 +130,7 @@
   (field (name image-format) (type symbol) (values elf64))
   (field (name load-region) (type string) (min-length 1))
   (field (name entry) (type symbol) (values image-entry))
-  (field (name register-state) (type symbol) (values zeroed-x1-x31) (values cold-reset-state))
+  (field (name register-state) (type symbol) (values zeroed-x1-x31) (values cold-reset-state) (values as-the-boot-program-leaves))
   (field (name argument-convention) (type symbol) (values none))
   (field (name firmware-services) (type symbol) (values none))
   (field (name abi) (type symbol) (values freestanding))
@@ -145,6 +149,8 @@
   (field (name device) (type string) (min-length 1) (optional yes))
   (field (name frequency-hz) (type integer) (optional yes))
   (field (name ticks-per-step) (type integer) (optional yes))
+  (field (name steps-per-tick) (type integer) (optional yes))
+  (field (name level-delay-steps) (type integer) (optional yes))
   (field (name frozen-counter-disposition) (type string) (pattern "^D-[A-Z0-9-]+\\Z") (optional yes))
   (field (name timing-fidelity) (type symbol) (values functional-only))
   (field (name presence) (type symbol) (values absent-by-contract) (values offered)))
@@ -163,6 +169,7 @@
   (field (name sources) (type integer) (optional yes))
   (field (name priority-bits) (type integer) (optional yes))
   (field (name context) (type string) (min-length 1) (repeat yes) (optional yes))
+  (field (name request-delay-steps) (type integer) (optional yes))
   (field (name presence) (type symbol) (values limited)))
 
 ;; Ordering and scheduling — one hart, sequential, no memory-ordering claim, and no

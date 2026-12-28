@@ -38,6 +38,16 @@
   (authority laboratory) (source "P5-BOARD.3") (kept-by rules)
   (control (change (from "(kind ram) (executable true)") (to "(kind ram) (executable true) (device \"nobody\")"))))
 
+(rule (id "BR-ROM-PROGRAM") (of description)
+  (statement "Boot memory names the program in it and is executable. A board has at most one, and nothing else has a program. Only RAM holds something else than zero after a reset.")
+  (reason "The hart begins at its first byte, and no program can write it. So what is there is part of the board.")
+  (authority laboratory) (source "BOARD-COMPOSE.3") (kept-by rules)
+  (control (change (from "(kind ram) (executable true)") (to "(kind ram) (executable true) (program \"rom/boot.s\")")))
+  (control (change (from "(name \"disk0\") (base \"0x1000_1000\") (size \"0x1000\") (kind mmio) (executable false) (device \"disk0\")") (to "(name \"disk0\") (base \"0x1000_1000\") (size \"0x1000\") (kind mmio) (executable false) (device \"disk0\") (after-reset complemented-addresses)")))
+  (control (change (from "  (memory-map\n") (to "  (memory-map\n    (region (name \"rom0\") (base \"0x1000\") (size \"0x1000\") (kind rom) (executable true))\n")))
+  (control (change (from "  (memory-map\n") (to "  (memory-map\n    (region (name \"rom0\") (base \"0x1000\") (size \"0x1000\") (kind rom) (executable false) (program \"rom/boot.s\"))\n")))
+  (control (change (from "  (memory-map\n") (to "  (memory-map\n    (region (name \"rom0\") (base \"0x1000\") (size \"0x1000\") (kind rom) (executable true) (program \"rom/boot.s\"))\n    (region (name \"rom1\") (base \"0x3000\") (size \"0x1000\") (kind rom) (executable true) (program \"rom/boot.s\"))\n"))))
+
 (rule (id "BR-WINDOW-DEVICE") (of description)
   (statement "Every region that is not memory names a device that the board declares.")
   (reason "An access there needs somebody who answers it.")
@@ -94,10 +104,12 @@
            (change (from "    (access-widths 32)\n    (access-widths 64)\n") (to "    (access-widths 32)\n"))))
 
 (rule (id "BR-CLOCK-RATE") (of description)
-  (statement "A clock has a rate and at least one tick for each step.")
-  (reason "A clock that stands still never ends a wait.")
+  (statement "A clock has a rate, and a whole number of ticks for each step or of steps for each tick. Its levels reach the processor at most 63 steps late.")
+  (reason "A clock that stands still never ends a wait. The machine that is put together from a description remembers the levels of 64 steps.")
   (authority laboratory) (source "P5-BOARD.15") (kept-by rules)
   (control (change (from "(ticks-per-step 1)") (to "(ticks-per-step 0)")))
+  (control (change (from "(ticks-per-step 1)") (to "(steps-per-tick 0)")))
+  (control (change (from "(ticks-per-step 1)") (to "(ticks-per-step 1)\n    (level-delay-steps 64)")))
   (control (change (from "(frequency-hz 10000000)") (to "(frequency-hz 0)"))))
 
 ;; The interrupts.
@@ -199,6 +211,17 @@
   (reason "Two boards may choose differently, and a program may see it. So the choice is written down.")
   (authority laboratory) (source "P5-BOARD.4") (kept-by tool)
   (controlled-in (file "xtask/src/check_board_verdict.rs") (name "RED a deferred obligation no decision answers")))
+
+(rule (id "BR-PART-FACTS") (of part)
+  (statement "A device states what its part leaves to the board and a machine cannot do without: a serial port the clock at its input, a disk and a network card how often they look at their queues, a network card its address. No other device states it.")
+  (reason "A machine is put together from the description alone. What nobody wrote down it would have to guess.")
+  (authority laboratory) (source "BOARD-COMPOSE.3") (kept-by rules)
+  (control (change (from "    (input-hz 3686400)\n") (to "")))
+  (control (change (from "    (input-hz 3686400)\n") (to "    (input-hz 0)\n")))
+  (control (change (from "    (steps-between-looks 1000)\n") (to "")))
+  (control (change (from "    (steps-between-looks 1000)\n") (to "    (steps-between-looks 1000)\n    (ethernet-address \"02:53:45:4d:4c:01\")\n")))
+  (control (change (from "    (steps-between-looks 1000)\n") (to "    (steps-between-looks 1000)\n    (register-spacing 4)\n")))
+  (control (change (from "    (input-hz 3686400)\n") (to "    (input-hz 3686400)\n    (register-spacing 3)\n"))))
 
 (rule (id "BR-PART-REGISTERS") (of part)
   (statement "Every device's part says where its registers are, and no two can be reached at one place in one direction.")

@@ -23,7 +23,7 @@ use semulith_core::env::{BoundaryError, Environment, Request, Response};
 use semulith_core::exec_rv64gc::{HartObserver, NoHartObserver};
 use semulith_core::inputs::Inputs;
 use semulith_core::state_rv64gc::ArchitecturalState;
-use wire::Wire;
+pub(crate) use wire::Wire;
 pub use wire::{NotOnTheWire, Passage, WIRE_TICKS};
 
 mod wire;
@@ -31,6 +31,7 @@ mod wire;
 /// The board's address map and the wiring of its interrupts, generated from its definition.
 pub mod map {
     use super::Region;
+    use crate::assembled::*;
     use crate::plic::Shape;
     use crate::registers::*;
     include!(concat!(
@@ -54,7 +55,8 @@ const MACHINE: usize = 0;
 const SUPERVISOR: usize = 1;
 
 /// When a device next looks at its queue: a fixed time after it was notified, and again and again.
-struct Turn {
+#[derive(Clone)]
+pub(crate) struct Turn {
     whole: u64,
     left: u64,
 }
@@ -62,12 +64,12 @@ struct Turn {
 carried!(Turn { whole, left });
 
 impl Turn {
-    fn every(whole: u64) -> Self {
+    pub(crate) fn every(whole: u64) -> Self {
         Self { whole, left: whole }
     }
 
     /// One tick has passed. Returns whether the device looks at its queue now.
-    fn comes(&mut self, notified: bool) -> bool {
+    pub(crate) fn comes(&mut self, notified: bool) -> bool {
         self.left = if notified { self.left - 1 } else { self.whole };
         let comes = self.left == 0;
         if comes {

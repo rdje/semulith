@@ -28,6 +28,7 @@
 //! and whatever the machine sends has to be what it sent then. One thing can differ. A program that
 //! waits for ever is found out as soon as nothing more is recorded, and not only when the other machine
 //! has said that it has nothing to say.
+use semulith_board::assembled::Assembled;
 use semulith_board::carried;
 use semulith_board::carry::{Carrier, Carry, Damaged};
 #[cfg(doc)]
@@ -139,7 +140,7 @@ impl Network {
     ///
     /// # Errors
     /// Why the run cannot go on.
-    pub fn look(&mut self, board: &mut Computer, begins: bool) -> Result<(), String> {
+    pub fn look(&mut self, board: &mut impl Networked, begins: bool) -> Result<(), String> {
         let now = board.now();
         if begins {
             self.starts += 1;
@@ -287,8 +288,37 @@ impl Other {
     }
 }
 
+/// A board with a network card, as its other end sees it.
+pub trait Networked {
+    /// The board's time.
+    fn now(&self) -> u64;
+    /// What the card has sent since this was last asked.
+    fn take_sent(&mut self) -> Vec<Passage>;
+    /// `passage` is on its way to the card.
+    fn bring(&mut self, passage: Passage) -> Result<(), NotOnTheWire>;
+}
+
+macro_rules! networked {
+    ($($board:ty),*) => {$(
+        impl Networked for $board {
+            fn now(&self) -> u64 {
+                <$board>::now(self)
+            }
+
+            fn take_sent(&mut self) -> Vec<Passage> {
+                <$board>::take_sent(self)
+            }
+
+            fn bring(&mut self, passage: Passage) -> Result<(), NotOnTheWire> {
+                <$board>::bring(self, passage)
+            }
+        }
+    )*};
+}
+networked!(Computer, Assembled);
+
 /// `passage` is on its way to the machine.
-fn bring(board: &mut Computer, passage: Passage) -> Result<(), String> {
+fn bring(board: &mut impl Networked, passage: Passage) -> Result<(), String> {
     let (tick, bytes, now) = (passage.tick, passage.packet.len(), board.now());
     board.bring(passage).map_err(|why| match why {
         NotOnTheWire::TooLate => {

@@ -30,6 +30,7 @@
     (access-widths 8)
     (interrupt controller-source)
     (interrupt-source 10)
+    (input-hz 3686400)
     (backend
       (rx recorded-input)
       (tx host-console)))
@@ -89,6 +90,7 @@
     (access-widths 32)
     (interrupt controller-source)
     (interrupt-source 1)
+    (steps-between-looks 1000)
     (comment "8 and 16 bits in the configuration space only")
     (backend
       (rx disk-image)
@@ -106,6 +108,8 @@
     (access-widths 32)
     (interrupt controller-source)
     (interrupt-source 2)
+    (steps-between-looks 1000)
+    (ethernet-address "02:53:45:4d:4c:01")
     (comment "8 and 16 bits in the configuration space only")
     (backend
       (rx recorded-trace-replay)

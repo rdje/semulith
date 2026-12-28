@@ -47,6 +47,10 @@ impl Board for Virtboard {
         self.test0().asked()
     }
 
+    fn ram(&self, addr: u64, out: &mut [u8]) -> bool {
+        self.read_ram(addr, out).is_ok()
+    }
+
     fn output(&mut self, place: Place) -> Vec<Vec<u8>> {
         match place {
             Place::Uart0 => vec![self.console().to_vec()],

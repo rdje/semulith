@@ -4,7 +4,7 @@ use crate::tl16c550c::{Ear, Frame, Leaving, Notes, Tl16c550c, CTS, DCD, DLAB, DS
 use semulith_core::env::{AccessWidth, Failure};
 use std::collections::VecDeque;
 
-/// The part's input clock, in Hz. The baud rate is a sixteenth of it, divided by the divisor.
+/// The input clock of this board's part, in Hz. The baud rate is a sixteenth of it, divided by the divisor.
 const INPUT_HZ: u64 = 3_686_400;
 
 /// Ticks after which the line is looked at when nothing is due on it.
@@ -66,6 +66,9 @@ impl Terminal {
 /// The serial port with its line: a recording that arrives, and a console that keeps what is sent.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Line {
+    /// Ticks in a second, and cycles of the part's input clock in one.
+    clock_hz: u64,
+    input_hz: u64,
     part: Tl16c550c,
     terminal: Terminal,
     /// Ticks until something happens on the line.
@@ -73,11 +76,13 @@ pub struct Line {
     /// What `left` was when the part's clock was last brought up to the machine's.
     of: u64,
     /// The input clock's cycles run a little behind the ticks: the part of one that had passed
-    /// then, in units of 1 / [`CLOCK_HZ`].
+    /// then, in units of 1 / `clock_hz`.
     behind: u64,
 }
 
 carried!(Line {
+    clock_hz,
+    input_hz,
     part,
     terminal,
     left,
@@ -86,12 +91,19 @@ carried!(Line {
 });
 
 impl Line {
-    pub(super) fn new(recorded: &[u8]) -> Self {
+    pub(crate) fn new(recorded: &[u8]) -> Self {
+        Self::at(CLOCK_HZ, INPUT_HZ, recorded)
+    }
+
+    /// [`Line::new`], where a second has `clock_hz` ticks and `input_hz` cycles of the part's input clock.
+    pub(crate) fn at(clock_hz: u64, input_hz: u64, recorded: &[u8]) -> Self {
         let mut part = Tl16c550c::new();
         // The terminal was ready before the reset ended, so MSR reports no change.
         part.drive(CTS | DSR | DCD);
         part.master_reset();
         let mut line = Self {
+            clock_hz,
+            input_hz,
             part,
             terminal: Terminal {
                 recorded: recorded.iter().copied().collect(),
@@ -109,7 +121,7 @@ impl Line {
     }
 
     /// One tick of the machine's clock.
-    pub(super) fn tick(&mut self) {
+    pub(crate) fn tick(&mut self) {
         self.left -= 1;
         if self.left == 0 {
             self.catch_up();
@@ -119,10 +131,10 @@ impl Line {
 
     /// Give both ends the time that has passed since they last had some.
     fn catch_up(&mut self) {
-        let passed = (self.of - self.left) * INPUT_HZ + self.behind;
-        self.behind = passed % CLOCK_HZ;
+        let passed = (self.of - self.left) * self.input_hz + self.behind;
+        self.behind = passed % self.clock_hz;
         self.of = self.left;
-        self.clock(passed / CLOCK_HZ);
+        self.clock(passed / self.clock_hz);
     }
 
     /// `cycles` of the input clock pass, no more than to the next change at either end.
@@ -142,7 +154,7 @@ impl Line {
             .hear(self.part.line_out(), self.part.format());
         // Rounded up to a whole tick. The rest of it counts for the next change.
         self.left = self.cycles_to_change().map_or(NOTHING_DUE, |cycles| {
-            (cycles * CLOCK_HZ - self.behind).div_ceil(INPUT_HZ)
+            (cycles * self.clock_hz - self.behind).div_ceil(self.input_hz)
         });
         self.of = self.left;
     }
@@ -157,7 +169,7 @@ impl Line {
     }
 
     /// A load, or a store of `data`, of one byte: the registers are one byte apart.
-    pub(super) fn access(
+    pub(crate) fn access(
         &mut self,
         offset: u64,
         width: AccessWidth,
@@ -182,7 +194,7 @@ impl Line {
 
     /// The run is over: the other end stops sending, the characters in the transmitter leave, and the
     /// console is whole.
-    pub(super) fn finish(&mut self) -> &[u8] {
+    pub(crate) fn finish(&mut self) -> &[u8] {
         self.catch_up();
         self.terminal.ready = false;
         self.terminal.sending = None;
@@ -198,14 +210,14 @@ impl Line {
     }
 
     /// The other end sends `characters` too, after what it is still sending.
-    pub(super) fn will_arrive(&mut self, characters: &[u8]) {
+    pub(crate) fn will_arrive(&mut self, characters: &[u8]) {
         self.terminal.recorded.extend(characters);
         self.catch_up();
         self.settle();
     }
 
     /// The run is over: what has not arrived, first the character that was on the line.
-    pub(super) fn take_input(&mut self) -> Vec<u8> {
+    pub(crate) fn take_input(&mut self) -> Vec<u8> {
         self.terminal.recorded.drain(..).collect()
     }
 

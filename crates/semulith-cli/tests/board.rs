@@ -6,6 +6,8 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 
+#[path = "board/assembled.rs"]
+mod assembled;
 #[path = "board/snapshot.rs"]
 mod snapshot;
 use std::sync::{Mutex, PoisonError};
@@ -615,7 +617,7 @@ fn the_probes_pass_and_say_so() {
     }
     let (code, out, err) = semulith(&["board", "probe", "--board", "x"]);
     assert_eq!((code, out.as_str()), (2, ""), "{err}");
-    let why = "board probe: no board x: netboard-lab-v0, virtboard-lab-v0 or computer-lab-v0";
+    let why = "board probe: no board x: netboard-lab-v0, virtboard-lab-v0, computer-lab-v0 or oddboard-lab-v0";
     assert!(err.contains(why), "{err}");
 }
 

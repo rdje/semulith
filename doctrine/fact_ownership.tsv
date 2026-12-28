@@ -159,4 +159,16 @@ requirements (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/profile.sexp	profile
 obligations (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/requirements.sexp	profiles/virtio-net-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 expected-results (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/expectations/	-	-
 internal-contracts (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/	docs/models/virtio-net-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
+obligations (oddboard-lab-v0)	generated/profiles/oddboard-lab-v0/requirements.sexp	generated/profiles/oddboard-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
+encodings (oddboard-lab-v0)	definitions/riscv/	generated/profiles/oddboard-lab-v0/encoding.sexp	BOARD-GEN
+composed-catalogues (oddboard-lab-v0)	profiles/oddboard-lab-v0/board.sexp	generated/profiles/oddboard-lab-v0/requirements.sexp	BOARD-GEN
+composed-catalogues (oddboard-lab-v0)	profiles/oddboard-lab-v0/board.sexp	generated/profiles/oddboard-lab-v0/contract-obligations.sexp	BOARD-GEN
+composed-catalogues (oddboard-lab-v0)	profiles/oddboard-lab-v0/board.sexp	generated/profiles/oddboard-lab-v0/sources.sexp	BOARD-GEN
+composition-manifest (oddboard-lab-v0)	profiles/oddboard-lab-v0/board.sexp	generated/profiles/oddboard-lab-v0/composition.sexp	BOARD-GEN
+board-map (oddboard-lab-v0)	profiles/oddboard-lab-v0/board.sexp	generated/profiles/oddboard-lab-v0/hardware.sexp	BOARD-GEN
+board-map (oddboard-lab-v0)	profiles/oddboard-lab-v0/board.sexp	generated/profiles/oddboard-lab-v0/map.md	BOARD-GEN
+board-map (oddboard-lab-v0)	profiles/oddboard-lab-v0/board.sexp	generated/profiles/oddboard-lab-v0/map.rs	BOARD-GEN
+platform-export (oddboard-lab-v0)	profiles/oddboard-lab-v0/board.sexp	generated/profiles/oddboard-lab-v0/platform.sexp	PLATFORM-GEN
+platform-processor-facts (oddboard-lab-v0)	profiles/rv64gc-lab-v0/profile.sexp	generated/profiles/oddboard-lab-v0/platform.sexp	PLATFORM-GEN
+platform-environment-parameters (oddboard-lab-v0)	profiles/rv64gc-lab-v0/contract-obligations.sexp	generated/profiles/oddboard-lab-v0/platform.sexp	PLATFORM-GEN
 book index (semulith-book)	docs/book/src/	docs/book/src/index.md	BOOK-INDEX

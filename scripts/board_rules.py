@@ -29,8 +29,13 @@ ROOT = Path(__file__).resolve().parents[1]
 CATALOGUE = "systems/board-rules-v0.sexp"
 SCHEMA = "schema/board-rules.sexp"
 SERIAL = ("sifive-uart", "tl16c550c")   # the kinds of device that are a serial port, a clock, an interrupt controller
+LATEST = 63                             # the machine of semulith_board::assembled keeps the levels of so many steps
 CLOCK, CONTROLLER = ("sifive-clint",), ("riscv-plic",)
 SOURCES, CONTEXTS, PRIORITY = 1023, 15872, 32   # the most a RISC-V PLIC has (REQ-D-PLIC-SOURCES, -CONTEXTS, -MAP)
+NUMBERS = ("register-spacing", "input-hz", "steps-between-looks")   # what a part may leave to its board, but for an address
+FACTS = {"tl16c550c": ("input_hz",), "virtio-blk": ("steps_between_looks",), "virtio-net": ("steps_between_looks", "ethernet_address")}
+SPACED = ("tl16c550c",)                 # the kinds whose registers a board may put further apart
+MEMORY = ("ram", "rom")
 HARTS = 1                               # every contract of a processor here has one hart; MC-MULTICORE.1 changes that
 GENERATORS = ("scripts/gen_board.py", "scripts/gen_platform.py")
 
@@ -115,7 +120,10 @@ def laid_out(board: dict, device: str) -> list[dict]:
     """A device's registers as this board has them: every count a number."""
     c = board["controller"]
     # of more than a controller can have (BR-CONTROLLER-SHAPE) the registers have no place
-    return counted(board["registers"][device], min(c["sources"], SOURCES) if c else 0, min(len(c["contexts"]), CONTEXTS) if c else 0)
+    there = counted(board["registers"][device], min(c["sources"], SOURCES) if c else 0, min(len(c["contexts"]), CONTEXTS) if c else 0)
+    apart = next(d["register_spacing"] for d in board["devices"] if d["id"] == device) or 1
+    return [{**r, "at": r["at"] * apart, "widths": [w for w in (8, 16, 32, 64) if w <= 8 * apart], "each": [{**e, "apart": e["apart"] * apart} for e in r["each"]]}
+            for r in there] if apart > 1 else there
 
 
 def counted(registers: list[dict], sources: int, contexts: int) -> list[dict]:
@@ -153,20 +161,20 @@ def region_apart(b):
 
 
 def ram_alone(b):
-    return [f"ram region '{r['name']}' names device '{r['device']}' — memory serves no device"
-            for r in b["regions"] if r["kind"] == "ram" and r["device"] is not None]
+    return [f"{r['kind']} region '{r['name']}' names device '{r['device']}' — memory serves no device"
+            for r in b["regions"] if r["kind"] in MEMORY and r["device"] is not None]
 
 
 def window_device(b):
     known = {d["id"] for d in b["devices"]}
-    windows = [r for r in b["regions"] if r["kind"] != "ram"]
+    windows = [r for r in b["regions"] if r["kind"] not in MEMORY]
     return ([f"mmio region '{r['name']}' names no device — an mmio window is a device's, never free-floating" for r in windows if r["device"] is None]
             + [f"mmio region '{r['name']}' names undeclared device '{r['device']}'" for r in windows if r["device"] is not None and r["device"] not in known])
 
 
 def window_no_fetch(b):
     return [f"mmio region '{r['name']}' is executable — instruction fetch is served from RAM only (OB-ENV-FETCH-SUPPLY)"
-            for r in b["regions"] if r["kind"] != "ram" and r["executable"]]
+            for r in b["regions"] if r["kind"] not in MEMORY and r["executable"]]
 
 
 def device_name(b):
@@ -174,7 +182,7 @@ def device_name(b):
 
 
 def device_window(b):
-    served = Counter(r["device"] for r in b["regions"] if r["kind"] != "ram")
+    served = Counter(r["device"] for r in b["regions"] if r["kind"] not in MEMORY)
     ids = dict.fromkeys(d["id"] for d in b["devices"])
     return ([f"device '{i}' has no mmio region — a wired device the map does not reach" for i in ids if not served[i]]
             + [f"device '{i}' has {served[i]} mmio regions — its registers have one place" for i in ids if served[i] > 1])
@@ -198,7 +206,9 @@ def clock_kind(b):
 
 def clock_rate(b):
     clock = b["timers"]
-    return ["timers: a clock has a rate and ticks at every step"] if clock and min(clock["frequency_hz"], clock["ticks_per_step"]) < 1 else []
+    if clock and min(clock["frequency_hz"], clock["steps"]) < 1:
+        return ["timers: a clock has a rate and a pace, each above zero"]
+    return [f"timers: the levels reach the hart {clock['level_delay']} steps late, and the machine remembers {LATEST}"] if clock and not 0 <= clock["level_delay"] <= LATEST else []
 
 
 def controller_owner(b):
@@ -218,6 +228,8 @@ def controller_shape(b):
     if not c:
         return []
     said = [] if c["sources"] >= 1 and c["priority_bits"] >= 0 else ["interrupt-controller: a controller has a source"]
+    if not 0 <= c["request_delay"] < 1 << 32:
+        said.append(f"interrupt-controller: no request comes {c['request_delay']} steps after a completion")
     for count, most, what in ((c["sources"], SOURCES, "sources"), (len(c["contexts"]), CONTEXTS, "contexts"), (c["priority_bits"], PRIORITY, "bits of priority")):
         said += [f"interrupt-controller: {count:,} {what}, and a PLIC has at most {most:,}"] if count > most else []
     return said
@@ -252,6 +264,30 @@ def console_serial(b):
     return _kind(b, {"device": b["console"]}, SERIAL, "serial console", "a serial port")
 
 
+def rom_program(b):
+    roms = [r for r in b["regions"] if r["kind"] == "rom"]
+    said = [f"region '{r['name']}' is {r['kind']} and {'names no' if r['program'] is None else 'names a'} program: boot memory holds one, and nothing else does"
+            for r in b["regions"] if (r["kind"] == "rom") != (r["program"] is not None)]
+    said += [f"region '{r['name']}' is {r['kind']}, and only RAM has something else than zero after a reset" for r in b["regions"]
+             if r["kind"] != "ram" and r["after_reset"] != "zero"]
+    said += [f"region '{r['name']}' is not executable, and the hart begins in it" for r in roms if not r["executable"]]
+    return said + ([f"the regions {', '.join(r['name'] for r in roms)} each hold a boot program, and the hart begins in one"] if len(roms) > 1 else [])
+
+
+def part_facts(b):
+    said = []
+    for d in b["devices"]:
+        given = {n for n in ("input_hz", "steps_between_looks", "ethernet_address") if d[n] is not None}
+        wanted = set(FACTS.get(d["kind"], ()))
+        said += [f"device '{d['id']}' does not say its {n.replace('_', '-')}, which its part leaves to the board" for n in sorted(wanted - given)]
+        said += [f"device '{d['id']}' says its {n.replace('_', '-')}, and a {d['kind']} has none" for n in sorted(given - wanted)]
+        said += [f"device '{d['id']}' has a {n} of {d[n]}" for n in ("input_hz", "steps_between_looks") if d[n] is not None and d[n] < 1]
+        apart = d["register_spacing"]
+        if apart is not None and (d["kind"] not in SPACED or apart not in (1, 2, 4, 8)):
+            said.append(f"device '{d['id']}' has its registers {apart} bytes apart, which its part does not allow")
+    return said
+
+
 def part_registers(b):
     said = []
     for d in b["devices"]:
@@ -263,7 +299,7 @@ def part_registers(b):
 
 def _placed(b):
     """Each device whose registers are known, with its one region. Another part's registers (BR-DEVICE-UNIT) say nothing about it."""
-    windows = [r for r in b["regions"] if r["kind"] != "ram"]
+    windows = [r for r in b["regions"] if r["kind"] not in MEMORY]
     for d in b["devices"]:
         its = [r for r in windows if r["device"] == d["id"]]
         if isinstance(b["registers"][d["id"]], list) and len(its) == 1 and d["unit"].startswith(f"{d['kind']}-lab-"):
@@ -311,7 +347,7 @@ RULES = {
     "BR-CONTROLLER-OWNER": controller_owner, "BR-CONTROLLER-KIND": controller_kind, "BR-CONTROLLER-SHAPE": controller_shape,
     "BR-SOURCE-NUMBER": source_number, "BR-SOURCE-THERE": source_there, "BR-SOURCE-ONE": source_one,
     "BR-CONSOLE-WIRED": console_wired, "BR-CONSOLE-SERIAL": console_serial,
-    "BR-PART-REGISTERS": part_registers, "BR-PART-WINDOW": part_window, "BR-PART-ALIGNED": part_aligned, "BR-PART-WIDTHS": part_widths,
+    "BR-ROM-PROGRAM": rom_program, "BR-PART-FACTS": part_facts, "BR-PART-REGISTERS": part_registers, "BR-PART-WINDOW": part_window, "BR-PART-ALIGNED": part_aligned, "BR-PART-WIDTHS": part_widths,
 }
 
 

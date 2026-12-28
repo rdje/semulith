@@ -556,6 +556,7 @@ obligations (sifive-test-lab-v0)\tprofiles/sifive-test-lab-v0/requirements.sexp\
 obligations (netboard-lab-v0)\tgenerated/profiles/netboard-lab-v0/requirements.sexp\tgenerated/profiles/netboard-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (virtboard-lab-v0)\tgenerated/profiles/virtboard-lab-v0/requirements.sexp\tgenerated/profiles/virtboard-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (computer-lab-v0)\tgenerated/profiles/computer-lab-v0/requirements.sexp\tgenerated/profiles/computer-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
+obligations (oddboard-lab-v0)\tgenerated/profiles/oddboard-lab-v0/requirements.sexp\tgenerated/profiles/oddboard-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (rv64gc-lab-v0)\tprofiles/rv64gc-lab-v0/requirements.sexp\tprofiles/rv64gc-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n");
     tally.arm(
         root,
@@ -563,7 +564,7 @@ obligations (rv64gc-lab-v0)\tprofiles/rv64gc-lab-v0/requirements.sexp\tprofiles/
         fixture_pairs,
         "GREEN a well-formed registry naming every fixture pair",
         0,
-        "__CHECKED__ 18",
+        "__CHECKED__ 19",
     );
     write("state\tprofiles/rv64i-lab-v0/state.sexp\tprofiles/rv64i-lab-v0/profile.sexp\tNOT-A-DOCTRINE\n");
     tally.arm(

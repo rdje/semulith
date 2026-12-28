@@ -22,6 +22,7 @@ pub use line::Line;
 /// The board's address map, generated from its definition.
 pub mod map {
     use super::Region;
+    use crate::assembled::*;
     use crate::registers::*;
     include!(concat!(
         env!("CARGO_MANIFEST_DIR"),

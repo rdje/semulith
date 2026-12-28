@@ -9,8 +9,12 @@ use crate::carry::{Carrier, Carry, Damaged};
 const PAGE: usize = 0x1000;
 
 /// `size` bytes of memory, addressed by offset.
+#[derive(Clone)]
 pub(crate) struct Ram {
     pages: Vec<Option<Box<[u8; PAGE]>>>,
+    /// Where the memory begins, if each aligned word of 4 bytes holds the complement of its own address
+    /// after a reset. Otherwise it holds 0.
+    complemented: Option<u64>,
 }
 
 /// The numbers of the pages that exist, and then those pages.
@@ -47,7 +51,26 @@ impl Ram {
         let pages = usize::try_from(size).expect("the host can address the memory") / PAGE;
         let mut table = Vec::new();
         table.resize_with(pages, || None);
-        Self { pages: table }
+        Self {
+            pages: table,
+            complemented: None,
+        }
+    }
+
+    /// Memory of `size` bytes from `base` on, a multiple of a page, where each aligned word of 4 bytes holds
+    /// the complement of its own address until it is written.
+    pub(crate) fn complemented(base: u64, size: u64) -> Self {
+        assert!(base.is_multiple_of(PAGE as u64), "{base:#x}");
+        Self {
+            complemented: Some(base),
+            ..Self::new(size)
+        }
+    }
+
+    /// The bytes of the page `number`.
+    fn page(&self, number: usize) -> [u8; PAGE] {
+        let there = self.pages[number].as_deref().copied();
+        there.unwrap_or_else(|| blank(self.complemented, number))
     }
 
     /// Copy the bytes from `at` into `out`. The caller has checked that they are inside.
@@ -59,7 +82,8 @@ impl Ram {
             let part = &mut out[done..done + len];
             match &self.pages[page] {
                 Some(bytes) => part.copy_from_slice(&bytes[start..start + len]),
-                None => part.fill(0),
+                None if self.complemented.is_none() => part.fill(0),
+                None => part.copy_from_slice(&self.page(page)[start..start + len]),
             }
             done += len;
         }
@@ -98,11 +122,25 @@ impl Ram {
         while done < bytes.len() {
             let (page, start) = ((at + done) / PAGE, (at + done) % PAGE);
             let len = (bytes.len() - done).min(PAGE - start);
-            let target = self.pages[page].get_or_insert_with(|| Box::new([0; PAGE]));
+            let target =
+                (self.pages[page]).get_or_insert_with(|| Box::new(blank(self.complemented, page)));
             target[start..start + len].copy_from_slice(&bytes[done..done + len]);
             done += len;
         }
     }
+}
+
+/// The page `number` as a reset leaves it, in a memory whose words hold the complements of their addresses if
+/// it begins at an address `complemented`.
+fn blank(complemented: Option<u64>, number: usize) -> [u8; PAGE] {
+    let mut bytes = [0; PAGE];
+    if let Some(base) = complemented {
+        let first = base + (number * PAGE) as u64;
+        for (word, at) in bytes.chunks_exact_mut(4).zip((first..).step_by(4)) {
+            word.copy_from_slice(&(!at as u32).to_le_bytes());
+        }
+    }
+    bytes
 }
 
 /// The bits of a number's low `len` bytes, 1 to 8 of them.

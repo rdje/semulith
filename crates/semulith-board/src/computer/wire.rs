@@ -34,27 +34,27 @@ pub enum NotOnTheWire {
 
 /// Both directions of the wire, as the board has them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Wire {
+pub(crate) struct Wire {
     arriving: VecDeque<Passage>,
-    pub(super) sent: Vec<Passage>,
+    pub(crate) sent: Vec<Passage>,
 }
 
 carried!(Wire { arriving, sent });
 
 impl Wire {
     /// The tick of the next arrival.
-    pub(super) fn due(&self) -> Option<u64> {
+    pub(crate) fn due(&self) -> Option<u64> {
         self.arriving.front().map(|passage| passage.tick)
     }
 
     /// The packet that arrives as the time comes to `now`.
-    pub(super) fn arrival(&mut self, now: u64) -> Option<Vec<u8>> {
+    pub(crate) fn arrival(&mut self, now: u64) -> Option<Vec<u8>> {
         self.due().filter(|tick| *tick == now)?;
         self.arriving.pop_front().map(|passage| passage.packet)
     }
 
     /// `passage` is on its way to the board, whose time is `now`.
-    pub(super) fn bring(&mut self, passage: Passage, now: u64) -> Result<(), NotOnTheWire> {
+    pub(crate) fn bring(&mut self, passage: Passage, now: u64) -> Result<(), NotOnTheWire> {
         if !crate::virtio_net::PACKET.contains(&(passage.packet.len() as u64)) {
             return Err(NotOnTheWire::NoFrame);
         }

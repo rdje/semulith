@@ -50,9 +50,10 @@
   (field (name base) (type string) (pattern "^0x[0-9a-f]{1,4}(_[0-9a-f]{4})*\\Z"))
   (field (name size) (type string) (pattern "^0x[0-9a-f]{1,4}(_[0-9a-f]{4})*\\Z"))
   (field (name end) (type string) (pattern "^0x[0-9a-f]{1,4}(_[0-9a-f]{4})*\\Z"))
-  (field (name kind) (type symbol) (values ram) (values mmio))
+  (field (name kind) (type symbol) (values ram) (values rom) (values mmio))
   (field (name executable) (type symbol) (values true) (values false))
-  (field (name device) (type string) (optional yes)))
+  (field (name device) (type string) (optional yes))
+  (field (name after-reset) (type symbol) (values complemented-addresses) (optional yes)))
 
 ;; The wiring, one form per device: which region serves it, the datasheet-legal access
 ;; widths, the declared interrupt state, and where its effects go (the evidence leg is
@@ -68,6 +69,10 @@
   (field (name interrupt) (type symbol) (values unconnected) (values machine-levels) (values external-levels)
          (values controller-source) (values none))
   (field (name interrupt-source) (type integer) (optional yes))
+  (field (name register-spacing) (type integer) (optional yes))
+  (field (name input-hz) (type integer) (optional yes))
+  (field (name steps-between-looks) (type integer) (optional yes))
+  (field (name ethernet-address) (type string) (pattern "^[0-9a-f]{2}(:[0-9a-f]{2}){5}\\Z") (optional yes))
   (field (name backend-rx) (type symbol) (values recorded-input) (values recorded-trace-replay) (values disk-image) (values none))
   (field (name backend-tx) (type symbol) (values host-console) (values recording-sink) (values run-outcome) (values disk-image) (values none)))
 
@@ -80,13 +85,16 @@
 (construct (name timers)
   (field (name device) (type string) (min-length 1))
   (field (name frequency-hz) (type integer))
-  (field (name ticks-per-step) (type integer)))
+  (field (name ticks-per-step) (type integer) (optional yes))
+  (field (name steps-per-tick) (type integer) (optional yes))
+  (field (name level-delay-steps) (type integer) (optional yes)))
 
 (construct (name interrupt-controller)
   (field (name device) (type string) (min-length 1))
   (field (name sources) (type integer))
   (field (name priority-bits) (type integer))
-  (field (name context) (type string) (min-length 1) (repeat yes) (min 1)))
+  (field (name context) (type string) (min-length 1) (repeat yes) (min 1))
+  (field (name request-delay-steps) (type integer) (optional yes)))
 
 ;; A declared absence, carried from the board definition with the obligation ids it
 ;; satisfies — the composition verdict's pre-wired edges, preserved through generation.

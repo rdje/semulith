@@ -80,10 +80,24 @@ Three things follow, in this order:
   of the two virtio devices are not in the files: they exist only with a feature that our models do not offer.
 
 - ID: `BOARD-COMPOSE.3` — **a machine from its description**
-  Status: `pending`
+  Status: `active` (`2026-12-28`)
   Goal: `semulith board run` takes a board's file and puts the machine together from it at run time.
   Acceptance: the boards that were written by hand are the judges. On the same programs, the probes and a start of Linux
   among them, the machine from the file writes the same recording to the byte. Its speed is measured against theirs.
+  Slices: a, the machine, from a plan that is generated when the project is built, and the first board that is only a description; b, the odd board's book and its registration;
+  c, its firmware probes; d, a board's file that the command reads when it runs; e, the first board's two older devices.
+  Slice a (`2026-12-28`, `SEMULITH-BC-0003`; evidence target/odd): **one machine runs any board of known parts from its description** (`crates/semulith-board/src/assembled.rs`).
+  `gen_board.py` writes a plan into each board's `map.rs`: what answers where, how the devices reach the processor, and the clocks. `semulith board run --assembled` takes it.
+  A description says now what only the hand-written models knew: the serial port's input clock, how often the disk and the card work, and the card's address (`BR-PART-FACTS`).
+  It can also say what no board here had: a boot memory with its program (`BR-ROM-PROGRAM`), registers 1, 2, 4 or 8 bytes apart, memory that is not zero after a
+  reset, a clock slower than the processor, a timer whose level comes late, and an interrupt source that rests after its completion.
+  **The judges are the boards that were written by hand.** Each firmware probe of the second and the third board, 960,000 random requests on both, and a start of Linux from
+  the disk of the third (3,000,000,000 steps) leave the same answers, console text, recording, registers and memory, to the byte.
+  A step of the assembled machine costs 2,020 instructions of this Mac, and one of the hand-written board 1,909.
+  **What those boards do not have is judged on `oddboard-lab-v0`**, a board that is unlike QEMU's `virt` machine on purpose and that archogen asked for (`AG-OS`). There is no code for it, only
+  its description, and a test holds the machine to each number of its dossier.
+  **What it found.** The loader counted on a memory that reads zero, so on this board a program's `.bss` would have held something else; it writes the zeros now. The export for
+  compatibility checkers could not state a resting source, the spacing of the registers or a memory that is not zero.
 
 - ID: `BOARD-COMPOSE.4` — **a board from a wish**
   Status: `pending`
@@ -108,6 +122,7 @@ Three things follow, in this order:
 | --- | --- | --- | --- |
 | 1 | `BOARD-COMPOSE.1` | `active` | slice b: what a start needs, for a board that says it is for Linux |
 | 2 | `BOARD-COMPOSE.2` | `active` | slice b: interrupts, memory accesses, clocks and usual answers of the parts, as data |
+| 3 | `BOARD-COMPOSE.3` | `active` | slice b: the odd board's book and its registration; then c, its probes |
 
 ## Decisions
 
@@ -120,10 +135,12 @@ Three things follow, in this order:
 - `2026-12-28` (`.2`): **a part's registers are data beside its model, not the model's source.** Two sources that a test compares find an error in either one; a model that is generated from
   the table would repeat the table's error.
 
+- `2026-12-28` (`.3`): **the machine takes a plan that is generated, not a file.** The project's crates read no S-expressions (`docs/ARCHITECTURE.md` §1.1), so the generator, which has judged the
+  board already, writes the plan as Rust data. A form that the command reads at run time is slice d.
+- `2026-12-28` (`.3`): **the hand-written boards stay.** They are the judges of the assembled machine, and a mistake in the one is not a mistake in the other.
+
 ## Open Questions
 
-- How `.3` gets a board's file into the machine. The project's crates read no S-expressions (`docs/ARCHITECTURE.md` §1.1), so either the generator writes a
-  form that the command reads, or the LinkedSpec reader is there by then.
 - The same idea for processors, from their descriptions: which extension needs which, which registers exist together, what
   a random processor would be good for. It gets its own tree when `.5` has shown what rules and random descriptions find.
 
@@ -137,6 +154,7 @@ Three things follow, in this order:
 | --- | --- | --- | --- |
 | `2026-12-28` | `BOARD-COMPOSE.1` a | 12 broken boards before and after; 45 controls; planted faults; `BOARD-GEN` and `PLATFORM-GEN` | 4 more boards refused, 4 named as open; 48 of 48 faults caught |
 | `2026-12-28` | `BOARD-COMPOSE.2` a | 67 controls; each device in both directions; planted faults; `BOARD-GEN` and `PLATFORM-GEN` | 3 open rules kept, 1 new; 49 of 49 faults caught |
+| `2026-12-28` | `BOARD-COMPOSE.3` a | every probe and 960,000 random requests on two boards; 3,000,000,000 steps of Linux; the odd board's numbers; planted faults | the same to the byte; 43 of 43 faults caught |
 
 ## Commit Log
 
@@ -144,6 +162,7 @@ Three things follow, in this order:
 | --- | --- | --- |
 | `BOARD-COMPOSE.1` a | `SEMULITH-BC-0001` | the catalogue of the boards' rules, and the tool that keeps them |
 | `BOARD-COMPOSE.2` a | `SEMULITH-BC-0002` | the registers of the parts as data, and the rules that rest on them |
+| `BOARD-COMPOSE.3` a | `SEMULITH-BC-0003` | the machine that is put together from a board's description, and the first board without a model of its own |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -163,7 +182,16 @@ Three things follow, in this order:
 - [x] **NO REGRESSION** — `cargo test -p semulith-board` → `test result: ok. 229 passed; 0 failed`; `check-board-gen` and `check-platform-gen` with their self-tests: `rc=0` (`target/bc/2/gates.log`).
 - [x] **LOCKSTEP** — the dossiers' lists of files, the schema facets, the book, the decision on what comes next, the live documents.
 
+`BOARD-COMPOSE.3` slice a (`2026-12-28`, `SEMULITH-BC-0003`):
+
+- [x] **ROOT CAUSE (the issue)** — each board needed a model written by hand, `virtboard.rs` and `computer.rs`, though both are the same known parts on other wires; `git ls-files crates/semulith-board/src/assembled.rs` named no file.
+- [x] **FIX** — `crates/semulith-board/src/assembled.rs`, the plan that `scripts/gen_board.py` writes, `--assembled` in the command, two rules for boards, the facts in three `board.sexp`, and `profiles/oddboard-lab-v0/`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board -- assembled oddboard plic:: ram::` → `test result: ok. 23 passed; 0 failed`; Linux on both machines the same to the byte (`target/odd/cmp-computer.log`); 43 of 43 planted faults caught (`target/odd/mutations.log`).
+- [x] **NO REGRESSION** — both crates whole: `test result: ok. 241 passed; 0 failed` and `test result: ok. 92 passed; 0 failed`; `check-board-gen` and `check-platform-gen` with their self-tests `rc=0`; `board_rules.py --self-test` → `80 pass / 0 fail` (`target/odd/gates.log`).
+- [x] **LOCKSTEP** — the board's dossier and verdict, the schemas and their facets, the book's plan page and the page on running a program, the toolbox, the live documents.
+
 ## Changelog
 
+- `2026-12-28`: `.3` slice a (`SEMULITH-BC-0003`): a machine from a board's description, judged by the two hand-written boards, and `oddboard-lab-v0`, the first board that is only a description.
 - `2026-12-28`: `.2` slice a (`SEMULITH-BC-0002`): the registers of the eight parts are data, a test holds them and the models equal, and three open rules are kept.
 - `2026-12-28`: opened from the director's idea of `2026-12-24`, with `.1` slice a (`SEMULITH-BC-0001`): the rules that every board keeps, each with a source and a proof.

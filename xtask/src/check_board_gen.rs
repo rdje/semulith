@@ -226,7 +226,7 @@ fn clock_controls(repo: &Path, t: &Path, tally: &mut Tally) {
         rc,
         2,
         &out,
-        "a clock has a rate and ticks at every step",
+        "a clock has a rate and a pace, each above zero",
     );
 }
 

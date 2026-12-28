@@ -18,6 +18,7 @@
 
 #[macro_use]
 pub mod carry;
+pub mod assembled;
 mod bus;
 pub mod clint;
 pub mod computer;
@@ -30,6 +31,7 @@ pub mod finisher;
 mod laboratory;
 pub mod lan9118;
 pub mod netboard;
+pub mod oddboard;
 pub mod plic;
 pub mod probe;
 mod ram;

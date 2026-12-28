@@ -287,12 +287,12 @@ def environment_facts(board: dict, prof: dict, params: dict[str, dict]) -> dict:
     if "timers" in present and "OB-ENV-VIRTUAL-TIME" not in params:
         t, control = board["timers"], board["controller"]
         sources = [d["id"] for d in board["devices"] if d["source"] is not None]
+        pace = f"{t['steps']} tick per step of the hart" if t["pace"] == "ticks-per-step" else f"one tick for every {t['steps']} steps of the hart"
         ends = "test-device-or-" if any(d["kind"] == "sifive-test" for d in board["devices"]) else ""
         facts.update(
-            time=f'(time-source timer-block) (device "{t["device"]}") (frequency-hz {t["frequency_hz"]}) '
-                 f'(ticks-per-step {t["ticks_per_step"]})',
+            time=f'(time-source timer-block) (device "{t["device"]}") {B.clock(t)}',
             asynchronous="hart-and-devices" if control else "hart-and-timer-block", completion=ends + facts["completion"], limitations=[
-                f"the only clock is mtime in {t['device']}: {t['ticks_per_step']} tick per step of the hart, never host time; "
+                f"the only clock is mtime in {t['device']}: {pace}, never host time; "
                 f"it says nothing about how long anything takes on hardware",
                 (f"{t['device']} interrupts the guest by its timer and software interrupts, and {' and '.join(sources)} through "
                  f"{control['device']}; no other device does" if control else
@@ -306,6 +306,8 @@ def environment_facts(board: dict, prof: dict, params: dict[str, dict]) -> dict:
                        f"{'that' if len(present) == 1 else 'both'} yet")
     control = board["controller"]
     kind = next((d["kind"] for d in board["devices"] if control and d["id"] == control["device"]), None)
+    if any(r["kind"] == "rom" for r in board["regions"]):
+        facts["register_state"] = "as-the-boot-program-leaves"
     facts["controller"] = f"(interrupt-controller {kind}) {B._controller(control)}" if control else "(interrupt-controller none)"
     return facts
 
@@ -380,10 +382,14 @@ def render_platform(board: dict, prof: dict, params: dict[str, dict],
         if r["device"] is not None:
             line += f' (device "{r["device"]}")'
             region_of[r["device"]] = r["name"]
+        if r["after_reset"] != "zero":
+            line += f' (after-reset {r["after_reset"]})'
         out.append(line + " (presence offered))")
     out[-1] += ")"
     for d in board["devices"]:
         widths = " ".join(f"(access-widths {w})" for w in d["access_widths"])
+        if (d["register_spacing"] or 1) != 1:
+            widths += f' (register-spacing {d["register_spacing"]})'
         out.append(
             f'  (device (id "{d["id"]}") (unit "{d["unit"]}") (kind {d["kind"]}) '
             f'(material "{d["material"]}") (revision "{d["revision"]}") '

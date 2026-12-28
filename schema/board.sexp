@@ -61,7 +61,9 @@
 ;; `access-widths` are the datasheet-legal MMIO widths in bits; any other width is a
 ;; contract violation, never silently serviced. `interrupt` says where the device's request goes: nowhere
 ;; (`unconnected`, or `none` for a part without one), to the hart's own levels (`machine-levels`, `external-levels`),
-;; or to the interrupt controller as source `interrupt-source` (P7-COMPUTER.2).
+;; or to the interrupt controller as source `interrupt-source` (P7-COMPUTER.2). The four fields before `backend` are what a
+;; part leaves to its board (BR-PART-FACTS): the bytes from one register to the next, the clock at its input, how many steps
+;; pass from one look at its queue to the next, and its Ethernet address (BOARD-COMPOSE.3).
 (construct (name device)
   (field (name id) (type string) (min-length 1))
   (field (name unit) (type string) (min-length 1))
@@ -74,6 +76,10 @@
   (field (name interrupt) (type symbol) (values unconnected) (values machine-levels) (values external-levels)
          (values controller-source) (values none))
   (field (name interrupt-source) (type integer) (optional yes))
+  (field (name register-spacing) (type integer) (optional yes))
+  (field (name input-hz) (type integer) (optional yes))
+  (field (name steps-between-looks) (type integer) (optional yes))
+  (field (name ethernet-address) (type string) (pattern "^[0-9a-f]{2}(:[0-9a-f]{2}){5}\\Z") (optional yes))
   (field (name backend) (type form) (head backend)))
 
 ;; Where the device's effects go. The evidence leg is recorded and deterministic; a live
@@ -89,13 +95,17 @@
 (construct (name memory-map)
   (field (name region) (type form) (head region) (repeat yes) (min 1)))
 
+;; Memory is `ram`, which programs write, or `rom`, which holds the board's boot program (`program`, a file beside this one)
+;; and which no program writes. RAM reads zero after a reset if `after-reset` does not say otherwise (BOARD-COMPOSE.3).
 (construct (name region)
   (field (name name) (type string) (min-length 1))
   (field (name base) (type string) (pattern "^0x[0-9a-f]{1,4}(_[0-9a-f]{4})*\\Z"))
   (field (name size) (type string) (pattern "^0x[0-9a-f]{1,4}(_[0-9a-f]{4})*\\Z"))
-  (field (name kind) (type symbol) (values ram) (values mmio))
+  (field (name kind) (type symbol) (values ram) (values rom) (values mmio))
   (field (name executable) (type symbol) (values true) (values false))
-  (field (name device) (type string) (optional yes)))
+  (field (name device) (type string) (optional yes))
+  (field (name program) (type string) (pattern "^[a-z0-9/-]+\\.s\\Z") (optional yes))
+  (field (name after-reset) (type symbol) (values zero) (values complemented-addresses) (optional yes)))
 
 ;; Reset: cold only for this board — the entry state is the CPU contract's, cited, not
 ;; restated (one owner per fact).
@@ -107,24 +117,30 @@
 
 ;; The timers and the interrupt controller, each present or declared absent, with the reason either way.
 ;; A board with a timer block names it, the rate of its clock, and how many ticks one step of the hart is (P5-BOARD.15).
+;; A clock slower than the hart has `steps-per-tick` in the place of `ticks-per-step`. The block's levels reach the hart
+;; `level-delay-steps` after they change, at once without it (BOARD-COMPOSE.3).
 ;; scripts/gen_board.py refuses the three without `present true`, and `present true` without the three.
 (construct (name timers)
   (field (name present) (type symbol) (values true) (values false))
   (field (name device) (type string) (min-length 1) (optional yes))
   (field (name frequency-hz) (type integer) (optional yes))
   (field (name ticks-per-step) (type integer) (optional yes))
+  (field (name steps-per-tick) (type integer) (optional yes))
+  (field (name level-delay-steps) (type integer) (optional yes))
   (field (name reason) (type string) (min-length 1))
   (field (name satisfies) (type string) (pattern "^OB-[A-Z0-9-]+\\Z") (repeat yes) (min 1)))
 
 ;; A board with an interrupt controller names it, how many sources it has, how many bits a priority has, and its
 ;; contexts in their order: which hart in which mode each one is (P7-COMPUTER.2). A device whose request is one of the
-;; sources says which, on itself. scripts/gen_board.py refuses the four without `present true`, and the reverse.
+;; sources says which, on itself. A source that a program has completed asks again after `request-delay-steps`, at once
+;; without it (BOARD-COMPOSE.3). scripts/gen_board.py refuses the four without `present true`, and the reverse.
 (construct (name interrupt-controller)
   (field (name present) (type symbol) (values true) (values false))
   (field (name device) (type string) (min-length 1) (optional yes))
   (field (name sources) (type integer) (optional yes))
   (field (name priority-bits) (type integer) (optional yes))
   (field (name context) (type string) (min-length 1) (repeat yes) (optional yes))
+  (field (name request-delay-steps) (type integer) (optional yes))
   (field (name reason) (type string) (min-length 1))
   (field (name satisfies) (type string) (pattern "^OB-[A-Z0-9-]+\\Z") (repeat yes) (min 1)))
 
@@ -141,7 +157,7 @@
   (field (name image-format) (type symbol) (values elf64))
   (field (name load-region) (type string) (min-length 1))
   (field (name entry) (type symbol) (values image-entry))
-  (field (name register-state) (type symbol) (values zeroed-x1-x31) (values cold-reset-state))
+  (field (name register-state) (type symbol) (values zeroed-x1-x31) (values cold-reset-state) (values as-the-boot-program-leaves))
   (field (name argument-convention) (type symbol) (values none))
   (field (name firmware-services) (type symbol) (values none))
   (field (name abi) (type symbol) (values freestanding))

@@ -41,14 +41,17 @@
 //! `semulith board probe` runs each firmware probe of the board, which `--board` names as well, and
 //! prints what it found. The third board runs the second one's too. Exit codes: 0 all passed; 1 otherwise; 2 usage.
 use crate::usage;
+use semulith_board::assembled::{Assembled, Part};
 use semulith_board::carried;
 use semulith_board::carry::{Carrier, Carry, Damaged};
 use semulith_board::clint::Clint;
 use semulith_board::computer::{self, Computer, WIRE_TICKS};
-use semulith_board::finisher::Ask;
+use semulith_board::finisher::{Ask, Finisher};
 use semulith_board::netboard::{self, Netboard, Region};
-use semulith_board::virtboard::{self, Virtboard};
+use semulith_board::plic::Plic;
+use semulith_board::virtboard::{self, Line, Virtboard};
 use semulith_board::virtio_blk::VirtioBlk;
+use semulith_board::virtio_net::VirtioNet;
 use semulith_board::{lan9118, probe};
 use semulith_core::env::Environment;
 use semulith_core::exec_rv64gc::{self, HartEvent, StepRv64gc};
@@ -62,6 +65,7 @@ use semulith_verify::events::summary::cause_name;
 use std::io::Write;
 use std::process::ExitCode;
 
+mod assembled;
 mod disk;
 mod live;
 mod network;
@@ -80,6 +84,8 @@ const DEFAULT_STEPS: u64 = 100_000_000;
 const NETBOARD: &str = "netboard-lab-v0";
 const VIRTBOARD: &str = "virtboard-lab-v0";
 const COMPUTER: &str = "computer-lab-v0";
+/// No model of this one was written: its machine is always put together from its description.
+const ODDBOARD: &str = "oddboard-lab-v0";
 /// The processor has the C extension, so an instruction starts at any even address.
 const IALIGN_BITS: u64 = 16;
 /// Steps between two looks at the console: some milliseconds. Keys arrive at a look.
@@ -88,6 +94,12 @@ const SHOW_EVERY: u64 = 1 << 16;
 pub fn command(args: &[String]) -> ExitCode {
     match args.split_first() {
         Some((action, rest)) if action == "run" => match Request::read(rest) {
+            Ok(request) if request.assembled => {
+                let plan = assembled::plan(&request.board).expect("the request was looked at");
+                run(&request, |serial, _, disk| {
+                    Assembled::new(plan, serial, disk)
+                })
+            }
             Ok(request) if request.board == VIRTBOARD => {
                 run(&request, |serial, _, _| Virtboard::new(serial))
             }
@@ -108,6 +120,8 @@ pub fn command(args: &[String]) -> ExitCode {
 
 struct Request {
     board: String,
+    /// The machine is put together from the board's description.
+    assembled: bool,
     program: String,
     steps: u64,
     serial_input: String,
@@ -133,6 +147,7 @@ impl Request {
         let mut program = None;
         let mut request = Self {
             board: NETBOARD.to_owned(),
+            assembled: false,
             program: String::new(),
             steps: DEFAULT_STEPS,
             serial_input: String::new(),
@@ -169,10 +184,12 @@ impl Request {
             } else if let Some(path) = arg.strip_prefix("--resume=") {
                 request.resume = Some(path.to_owned());
             } else if let Some(name) = arg.strip_prefix("--board=") {
-                if ![NETBOARD, VIRTBOARD, COMPUTER].contains(&name) {
+                if ![NETBOARD, VIRTBOARD, COMPUTER, ODDBOARD].contains(&name) {
                     return Err(no_board(name));
                 }
                 request.board = name.to_owned();
+            } else if arg == "--assembled" {
+                request.assembled = true;
             } else if let Some(text) = arg.strip_prefix("--serial-input=") {
                 request.serial_input = text.to_owned();
             } else if let Some(path) = arg.strip_prefix("--serial-script=") {
@@ -197,11 +214,18 @@ impl Request {
                 return Err("more than one program".to_owned());
             }
         }
+        request.assembled |= request.board == ODDBOARD;
         let board = &request.board;
+        if request.assembled && assembled::plan(board).is_none() {
+            return Err(format!(
+                "--assembled: not all parts of {board} can be put together from its description yet"
+            ));
+        }
         if board != NETBOARD && request.frames.is_some() {
             return Err(format!("--frames: {board} has no network chip"));
         }
-        if board != COMPUTER && request.disk.is_some() {
+        let has_disk = assembled::has(board, |part| matches!(part, Part::Disk { .. }));
+        if !has_disk && request.disk.is_some() {
             return Err(format!("--disk: {board} has no disk, {COMPUTER} has"));
         }
         let ends = [
@@ -211,7 +235,7 @@ impl Request {
         ];
         let mut named = ends.iter().filter(|(_, given)| *given);
         if let Some((option, _)) = named.next() {
-            if board != COMPUTER {
+            if !assembled::has(board, |part| matches!(part, Part::Network { .. })) {
                 return Err(format!("{option}: only {COMPUTER} has that network"));
             }
             if request.network_replay.is_some() && named.next().is_some() {
@@ -231,6 +255,13 @@ impl Request {
         request.fits_a_snapshot()?;
         request.program = program.ok_or("a program is required, as an ELF file")?;
         Ok(request)
+    }
+
+    /// The board's name, and that its machine is put together if there is another: a snapshot of the one
+    /// is none of the other.
+    fn machine(&self) -> String {
+        let how = if self.assembled { ", assembled" } else { "" };
+        self.board.clone() + how
     }
 
     /// Whether the options go with `--snapshot` and `--resume`, if one of them is there.
@@ -264,7 +295,7 @@ impl Request {
 }
 
 fn no_board(name: &str) -> String {
-    format!("no board {name}: {NETBOARD}, {VIRTBOARD} or {COMPUTER}")
+    format!("no board {name}: {NETBOARD}, {VIRTBOARD}, {COMPUTER} or {ODDBOARD}")
 }
 
 /// The file that a disk option names, and whether the disk can only be read.
@@ -339,14 +370,26 @@ enum Step {
 
 /// What this command needs of a board.
 trait Machine: Environment {
-    const RAM: Region;
+    /// The regions of its RAM. Programs are loaded into the first.
+    fn ram_regions(&self) -> Vec<Region>;
+    /// Where the hart begins, when the program's first instruction is at `entry`.
+    fn start(&mut self, entry: u64) -> u64 {
+        entry
+    }
     /// Place `part` in RAM, or say that it does not fit.
     fn place(&mut self, addr: u64, part: &[u8]) -> bool;
-    /// The whole RAM.
-    fn ram(&self) -> Vec<u8> {
-        let mut bytes = vec![0; usize::try_from(Self::RAM.size).expect("it is in this memory")];
-        self.read(Self::RAM.base, &mut bytes);
-        bytes
+    /// `len` bytes from `addr` on belong to the program and are not in its file, so they are 0. RAM that
+    /// reads 0 after a reset needs nothing for that.
+    fn clear(&mut self, _addr: u64, _len: u64) {}
+    /// The whole RAM, each region with its first address.
+    fn ram(&self) -> Vec<(u64, Vec<u8>)> {
+        let whole = |region: Region| {
+            let size = usize::try_from(region.size).expect("it is in this memory");
+            let mut bytes = vec![0; size];
+            self.read(region.base, &mut bytes);
+            (region.base, bytes)
+        };
+        self.ram_regions().into_iter().map(whole).collect()
     }
     /// `out.len()` bytes of RAM from `addr` on.
     fn read(&self, addr: u64, out: &mut [u8]);
@@ -411,7 +454,9 @@ fn supervisor_timer_expired(hart: &mut ArchitecturalState) -> bool {
 }
 
 impl Machine for Netboard {
-    const RAM: Region = netboard::map::RAM0;
+    fn ram_regions(&self) -> Vec<Region> {
+        vec![netboard::map::RAM0]
+    }
 
     fn place(&mut self, addr: u64, part: &[u8]) -> bool {
         self.load_image(addr, part).is_ok()
@@ -482,7 +527,9 @@ fn never_read(characters: usize) -> String {
 }
 
 impl Machine for Virtboard {
-    const RAM: Region = virtboard::map::RAM0;
+    fn ram_regions(&self) -> Vec<Region> {
+        vec![virtboard::map::RAM0]
+    }
 
     fn place(&mut self, addr: u64, part: &[u8]) -> bool {
         self.load_image(addr, part).is_ok()
@@ -530,7 +577,8 @@ impl Machine for Virtboard {
     }
 
     fn under_way(&self, hart: &ArchitecturalState) -> Vec<String> {
-        a_timer(self.clint0(), hart).into_iter().collect()
+        let steps = |due| due - self.clint0().mtime();
+        a_timer(self.clint0(), hart, steps).into_iter().collect()
     }
 
     fn console(&mut self) -> &[u8] {
@@ -538,14 +586,18 @@ impl Machine for Virtboard {
     }
 
     fn remarks(&mut self) -> Vec<String> {
-        remarks_of(self)
+        remarks_of(Some(self.uart0()), Some(self.clint0()), Some(self.test0()))
     }
 }
 
-/// What there is to say about the devices that two boards have.
-fn remarks_of(board: &Virtboard) -> Vec<String> {
+/// What there is to say about the serial port, the timer block and the test device of a board that has them.
+fn remarks_of(
+    uart0: Option<&Line>,
+    clint0: Option<&Clint>,
+    test0: Option<&Finisher>,
+) -> Vec<String> {
     let mut said = Vec::new();
-    let (unread, notes) = (board.uart0().unread(), board.uart0().notes());
+    let (unread, notes) = uart0.map_or_else(Default::default, |line| (line.unread(), line.notes()));
     if unread > 0 {
         said.push(format!(
             "characters of the serial input that never arrived: {unread}"
@@ -556,10 +608,13 @@ fn remarks_of(board: &Virtboard) -> Vec<String> {
     }
     for (count, what) in [
         (
-            board.clint0().off_map(),
+            clint0.map_or(0, Clint::off_map),
             "the timer block's reserved offsets",
         ),
-        (board.test0().ignored(), "the test device that mean nothing"),
+        (
+            test0.map_or(0, Finisher::ignored),
+            "the test device that mean nothing",
+        ),
     ] {
         if count > 0 {
             said.push(format!("accesses to {what}: {count}"));
@@ -569,7 +624,9 @@ fn remarks_of(board: &Virtboard) -> Vec<String> {
 }
 
 impl Machine for Computer {
-    const RAM: Region = computer::map::RAM0;
+    fn ram_regions(&self) -> Vec<Region> {
+        vec![computer::map::RAM0]
+    }
 
     fn place(&mut self, addr: u64, part: &[u8]) -> bool {
         self.load_image(addr, part).is_ok()
@@ -629,7 +686,7 @@ impl Machine for Computer {
     }
 
     fn under_way(&self, hart: &ArchitecturalState) -> Vec<String> {
-        let mut begun: Vec<String> = a_timer(self.base().clint0(), hart).into_iter().collect();
+        let mut begun = self.base().under_way(hart);
         if self.disk0().is_notified() {
             begun.push("a request to the disk".to_owned());
         }
@@ -648,27 +705,41 @@ impl Machine for Computer {
     }
 
     fn remarks(&mut self) -> Vec<String> {
-        let mut said = remarks_of(self.base());
-        for (count, what) in [
-            (
-                self.plic0().off_map(),
-                "the interrupt controller that reach no register",
-            ),
-            (
-                self.disk0().forbidden(),
-                "the disk that a driver must not make",
-            ),
-            (
-                self.net0().forbidden(),
-                "the network card that a driver must not make",
-            ),
-        ] {
-            if count > 0 {
-                said.push(format!("accesses to {what}: {count}"));
-            }
-        }
+        let base = self.base();
+        let mut said = remarks_of(Some(base.uart0()), Some(base.clint0()), Some(base.test0()));
+        said.extend(remarks_of_masters(
+            Some(self.plic0()),
+            Some(self.disk0()),
+            Some(self.net0()),
+        ));
         said
     }
+}
+
+/// What there is to say about the interrupt controller, the disk and the network card of a board that has them.
+fn remarks_of_masters(
+    plic0: Option<&Plic>,
+    disk0: Option<&VirtioBlk>,
+    net0: Option<&VirtioNet>,
+) -> Vec<String> {
+    [
+        (
+            plic0.map_or(0, Plic::off_map),
+            "the interrupt controller that reach no register",
+        ),
+        (
+            disk0.map_or(0, VirtioBlk::forbidden),
+            "the disk that a driver must not make",
+        ),
+        (
+            net0.map_or(0, VirtioNet::forbidden),
+            "the network card that a driver must not make",
+        ),
+    ]
+    .into_iter()
+    .filter(|(count, _)| *count > 0)
+    .map(|(count, what)| format!("accesses to {what}: {count}"))
+    .collect()
 }
 
 /// Whether `hart`, which has just stayed where it was, stays there for ever. A jump to itself may
@@ -926,19 +997,19 @@ fn until_it_ends(
 
 /// Place what `image` loads in the board's RAM.
 fn load<M: Machine>(board: &mut M, image: &elf::Image, bytes: &[u8]) -> Result<(), String> {
+    let ram = board.ram_regions()[0];
     let mut placed: Vec<std::ops::Range<u64>> = Vec::new();
     // An empty segment has no bytes to lie anywhere.
     for segment in image.segments.iter().filter(|segment| segment.memsz > 0) {
         let part = &bytes[segment.offset..segment.offset + segment.filesz];
-        // RAM reads zero where the file has nothing, so only the end of the segment matters.
-        let fits = M::RAM.offset(segment.paddr, segment.memsz).is_some();
+        let fits = ram.offset(segment.paddr, segment.memsz).is_some();
         if !fits || !board.place(segment.paddr, part) {
             return Err(format!(
                 "{} bytes at {:#x} lie outside RAM, {:#x} to {:#x}",
                 segment.memsz,
                 segment.paddr,
-                M::RAM.base,
-                M::RAM.base + M::RAM.size
+                ram.base,
+                ram.base + ram.size
             ));
         }
         let range = segment.paddr..segment.paddr + segment.memsz;
@@ -948,6 +1019,8 @@ fn load<M: Machine>(board: &mut M, image: &elf::Image, bytes: &[u8]) -> Result<(
         {
             return Err(format!("two of its parts overlap at {:#x}", range.start));
         }
+        let held = segment.filesz as u64;
+        board.clear(segment.paddr + held, segment.memsz - held);
         placed.push(range);
     }
     if !placed.iter().any(|part| part.contains(&image.entry)) {
@@ -1020,17 +1093,17 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk)
     let mut origin = Origin::default();
     if request.snapshot.is_some() || saved.is_some() {
         let given = file.as_ref().map(|(_, file)| (&disk, file.is_read_only()));
-        origin = match Origin::new(&request.board, &bytes, given) {
+        origin = match Origin::new(&request.machine(), &bytes, given) {
             Err(why) => return refused("a snapshot", &why),
             Ok(origin) => origin,
         };
     }
-    let start = || ArchitecturalState::zeroed_at(image.entry);
+    let start = |board: &mut M| ArchitecturalState::zeroed_at(board.start(image.entry));
     let mut shares = Shares::default();
     let mut progress = Progress::default();
     let mut shown = Console::new(std::io::stdout());
     let mut board = new(request.serial_input.as_bytes(), &recorded, disk);
-    let mut hart = start();
+    let mut hart = start(&mut board);
     let live = None;
     let typist = Typist { script, live };
     let mut outside = Outside { typist, network };
@@ -1141,7 +1214,8 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk)
                 shown.written = 0;
                 let disk = board.into_disk();
                 let disk = disk.unwrap_or_else(|| VirtioBlk::new(Vec::new()));
-                (board, hart) = (new(&input, &recorded, disk), start());
+                board = new(&input, &recorded, disk);
+                hart = start(&mut board);
                 if let Err(why) = load(&mut board, &image, &bytes) {
                     return refused(&request.program, &why);
                 }
@@ -1153,7 +1227,7 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk)
     // The terminal is put back before the report.
     drop(outside.typist.live);
     if let Some(directory) = &request.save {
-        if let Err(why) = save::save(directory, &hart, M::RAM.base, &board.ram()) {
+        if let Err(why) = save::save(directory, &hart, &board.ram()) {
             return refused(directory, &why);
         }
     }
@@ -1230,12 +1304,19 @@ fn goes_on(
 }
 
 /// The timer that expires next, the machine's or the supervisor's, if one is set.
-fn a_timer(clint: &Clint, hart: &ArchitecturalState) -> Option<String> {
+fn a_timer(
+    clint: &Clint,
+    hart: &ArchitecturalState,
+    steps_until: impl Fn(u64) -> u64,
+) -> Option<String> {
     let now = clint.mtime();
     // One that has expired is not under way, and all ones is what a program writes for never.
     let due = [clint.mtimecmp(0), hart.csr_raw(CSR_STIMECMP)].into_iter();
     let next = due.filter(|due| *due > now && *due != u64::MAX).min()?;
-    Some(format!("a timer that expires in {} steps", next - now))
+    Some(format!(
+        "a timer that expires in {} steps",
+        steps_until(next)
+    ))
 }
 
 /// What became of the run, on standard error.

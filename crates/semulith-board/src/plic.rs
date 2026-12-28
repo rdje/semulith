@@ -17,6 +17,8 @@
 //! - `ENABLE-FIXED`: no enable bit is hardwired, but for those of sources that do not exist.
 //! - `NOTIFY-DELAY`: none.
 //! - `CLAIM-PRIORITY-0`: a claim does not return a source of priority 0.
+//! - `REQUEST-AGAIN`: a gateway forwards the next request at once after a completion, or as many steps
+//!   later as [`Plic::resting`] was told. The board counts the steps ([`Plic::pass`]).
 //! - `COMPLETE-UNCLAIMED`: a completion for a source of which no claim is open does nothing.
 //! - `PENDING-WRITE`: nothing, and [`Plic::off_map`] counts the store.
 //! - `ACCESS-OTHER`: a misaligned access is refused as such, and one of another width than 32 bits with
@@ -98,6 +100,15 @@ struct Context {
 
 carried!(Context { enabled, threshold });
 
+/// A source that was completed and may not ask yet.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Rest {
+    source: usize,
+    left: u32,
+}
+
+carried!(Rest { source, left });
+
 /// One block.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Plic {
@@ -105,6 +116,9 @@ pub struct Plic {
     /// Source 0 is among them and never does anything.
     sources: Vec<Source>,
     contexts: Vec<Context>,
+    /// The steps from the completion of a source to its next request, and the sources that wait for them.
+    rest: u32,
+    resting: Vec<Rest>,
     off_map: u64,
 }
 
@@ -112,6 +126,8 @@ carried!(Plic {
     shape,
     sources,
     contexts,
+    rest,
+    resting,
     off_map
 });
 
@@ -146,14 +162,47 @@ impl Plic {
                 };
                 shape.contexts
             ],
+            rest: 0,
+            resting: Vec::new(),
             off_map: 0,
         }
+    }
+
+    /// This block, with `rest` steps from the completion of a source to its next request.
+    #[must_use]
+    pub fn resting(mut self, rest: u32) -> Self {
+        self.rest = rest;
+        self
+    }
+
+    /// One step has passed. Returns whether a source may ask again.
+    pub fn pass(&mut self) -> bool {
+        if self.resting.is_empty() {
+            return false;
+        }
+        for rest in &mut self.resting {
+            rest.left -= 1;
+            if rest.left == 0 {
+                self.sources[rest.source].claimed = false;
+                self.sources[rest.source].ask();
+            }
+        }
+        let waiting = self.resting.len();
+        self.resting.retain(|rest| rest.left > 0);
+        self.resting.len() < waiting
+    }
+
+    /// Whether a source that was completed is still waiting to ask again.
+    #[must_use]
+    pub fn is_resting(&self) -> bool {
+        !self.resting.is_empty()
     }
 
     /// A reset. The lines are the devices', so they stay, and one that is on asks at once.
     pub fn reset(&mut self) {
         let lines: Vec<bool> = self.sources.iter().map(|source| source.asserted).collect();
         *self = Self {
+            rest: self.rest,
             off_map: self.off_map,
             ..Self::new(self.shape)
         };
@@ -263,8 +312,15 @@ impl Plic {
     fn complete(&mut self, context: usize, source: usize) {
         let enabled = self.contexts[context].enabled.get(source / 32);
         if enabled.is_some_and(|word| word >> (source % 32) & 1 != 0) {
-            self.sources[source].claimed = false;
-            self.sources[source].ask();
+            if self.rest == 0 {
+                self.sources[source].claimed = false;
+                self.sources[source].ask();
+            } else if self.sources[source].claimed
+                && !self.resting.iter().any(|r| r.source == source)
+            {
+                let left = self.rest;
+                self.resting.push(Rest { source, left });
+            }
         }
     }
 

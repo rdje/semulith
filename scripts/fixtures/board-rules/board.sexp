@@ -21,6 +21,7 @@
     (access-widths 8)
     (interrupt controller-source)
     (interrupt-source 3)
+    (input-hz 3686400)
     (backend (rx recorded-input) (tx host-console)))
 
   (device
@@ -56,6 +57,7 @@
     (access-widths 32)
     (interrupt controller-source)
     (interrupt-source 1)
+    (steps-between-looks 1000)
     (backend (rx disk-image) (tx disk-image)))
 
   (memory-map

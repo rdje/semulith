@@ -61,6 +61,7 @@ import board_rules as R                            # noqa: E402
 import check_sexp_schema as K                      # noqa: E402
 import compose_units as C                          # noqa: E402
 import gen_probes as P                             # noqa: E402
+from riscv_asm import AsmError, Assembler          # noqa: E402
 import sexp as S                                   # noqa: E402
 import unit_documents as U                         # noqa: E402
 
@@ -159,6 +160,9 @@ def _read_definition(board_dir: Path) -> dict:
                               for w in f[1:]],
             "interrupt": str(S.field(d, "interrupt")),
             "source": next((int(f[1]) for f in S.children(d, "interrupt-source")), None),
+            # BOARD-COMPOSE.3: what the part leaves to the board; None where the board says nothing
+            **{name.replace("-", "_"): next((int(f[1]) for f in S.children(d, name)), None) for name in R.NUMBERS},
+            "ethernet_address": R.one(d, "ethernet-address"),
             "backend_rx": str(S.field(backend, "rx")),
             "backend_tx": str(S.field(backend, "tx")),
         })
@@ -172,6 +176,8 @@ def _read_definition(board_dir: Path) -> dict:
             "kind": str(S.field(r, "kind")),
             "executable": str(S.field(r, "executable")) == "true",
             "device": str(device[0][1]) if device else None,
+            "program": R.one(r, "program"),
+            "after_reset": R.one(r, "after-reset") or "zero",
         })
     return {
         "dir": board_dir,
@@ -236,15 +242,18 @@ def read_controller(form) -> dict | None:
     present, given = _whole(form, ("device", "sources", "priority-bits", "context"), "a controller",
                             "BR-CONTROLLER-WHOLE")
     return {"device": str(given["device"][0][1]), "sources": int(given["sources"][0][1]),
-            "priority_bits": int(given["priority-bits"][0][1]),
-            "contexts": _strings(form, "context")} if present else None
+            "priority_bits": int(given["priority-bits"][0][1]), "contexts": _strings(form, "context"),
+            "request_delay": int(R.one(form, "request-delay-steps") or 0)} if present else None
 
 
 def read_timers(form) -> dict | None:
     """The timer block a board names and the clock it holds, or None where the board declares no timer."""
-    present, given = _whole(form, ("device", "frequency-hz", "ticks-per-step"), "a clock", "BR-CLOCK-WHOLE")
+    pace = "steps-per-tick" if S.children(form, "steps-per-tick") and not S.children(form, "ticks-per-step") else "ticks-per-step"
+    present, given = _whole(form, ("device", "frequency-hz", pace), "a clock", "BR-CLOCK-WHOLE")
+    if pace == "ticks-per-step" and S.children(form, "steps-per-tick"):
+        raise GenError("BR-CLOCK-WHOLE: timers declares ticks-per-step and steps-per-tick: a clock has one pace")
     return {"device": str(given["device"][0][1]), "frequency_hz": int(given["frequency-hz"][0][1]),
-            "ticks_per_step": int(given["ticks-per-step"][0][1])} if present else None
+            "pace": pace, "steps": int(given[pace][0][1]), "level_delay": int(R.one(form, "level-delay-steps") or 0)} if present else None
 
 
 def check_consistency(board: dict) -> None:
@@ -264,8 +273,26 @@ def _interrupt(device: dict) -> str:
 def _controller(control: dict) -> str:
     """What a controller is made of, as fields."""
     contexts = " ".join(f'(context "{c}")' for c in control["contexts"])
+    delay = f' (request-delay-steps {control["request_delay"]})' if control["request_delay"] else ""
     return (f'(device "{control["device"]}") (sources {control["sources"]}) '
-            f'(priority-bits {control["priority_bits"]}) {contexts}')
+            f'(priority-bits {control["priority_bits"]}) {contexts}{delay}')
+
+
+def clock(timers: dict) -> str:
+    """How the clock goes, as fields."""
+    delay = f' (level-delay-steps {timers["level_delay"]})' if timers["level_delay"] else ""
+    return f'(frequency-hz {timers["frequency_hz"]}) ({timers["pace"]} {timers["steps"]}){delay}'
+
+
+def _left_to_the_board(device: dict) -> str:
+    """What a part leaves to its board, as fields."""
+    said = "".join(f" ({name} {value})" for name in R.NUMBERS if (value := device[name.replace("-", "_")]) is not None)
+    return said + (f' (ethernet-address "{device["ethernet_address"]}")' if device["ethernet_address"] else "")
+
+
+def pace(timers: dict) -> str:
+    """How the clock goes, in words."""
+    return f"{timers['steps']} tick at each step of the hart" if timers["pace"] == "ticks-per-step" else f"one tick for every {timers['steps']:,} steps of the hart"
 
 
 def part_dirs(board: dict) -> list[Path]:
@@ -321,19 +348,20 @@ def render_hardware(board: dict) -> str:
         if r["device"] is not None:
             line += f' (device "{r["device"]}")'
             region_of[r["device"]] = r["name"]
+        if r["after_reset"] != "zero":
+            line += f' (after-reset {r["after_reset"]})'
         out.append(line + ")")
     for d in board["devices"]:
         widths = " ".join(f"(access-widths {w})" for w in d["access_widths"])
         out.append(f'  (wiring (device "{d["id"]}") (unit "{d["unit"]}") (kind {d["kind"]})'
                    f' (region "{region_of[d["id"]]}") {widths}'
-                   f' {_interrupt(d)} (backend-rx {d["backend_rx"]})'
+                   f' {_interrupt(d)}{_left_to_the_board(d)} (backend-rx {d["backend_rx"]})'
                    f' (backend-tx {d["backend_tx"]}))')
     out.append(f'  (serial-console (device "{board["console"]}"))')
     out.append("  (reset" + "".join(f" (kinds {k})" for k in board["reset_kinds"]) + ")")
     if board["timers"]:
         t = board["timers"]
-        out.append(f'  (timers (device "{t["device"]}") (frequency-hz {t["frequency_hz"]}) '
-                   f'(ticks-per-step {t["ticks_per_step"]}))')
+        out.append(f'  (timers (device "{t["device"]}") {clock(t)})')
     if board["controller"]:
         out.append(f'  (interrupt-controller {_controller(board["controller"])})')
     for a in board["absences"]:
@@ -387,7 +415,8 @@ def render_map(board: dict) -> str:
                    f"| {widths}-bit | {d['interrupt']}{'' if d['source'] is None else ' ' + str(d['source'])} "
                    f"| {d['backend_rx']} | {d['backend_tx']} |")
     t = board["timers"]
-    clock = (f" Clock: `{t['device']}`, {t['frequency_hz']:,} Hz, {t['ticks_per_step']} tick at each step of the hart."
+    late = f" Its levels reach the hart {t['level_delay']} steps late." if t and t["level_delay"] else ""
+    clock = (f" Clock: `{t['device']}`, {t['frequency_hz']:,} Hz, {pace(t)}.{late}"
              if t else "")
     out += ["", f"Serial console: `{board['console']}`. Reset: "
             + ", ".join(board["reset_kinds"]) + f" only.{clock}\n"]
@@ -421,7 +450,7 @@ def render_rust_map(board: dict) -> str:
             if d["source"] is not None:
                 out += ["", f"/// `{d['id']}` is this source of `{control['device']}`.",
                         f"pub const {d['id'].upper()}_SOURCE: usize = {d['source']};"]
-    return "\n".join(out + _rust_devices(board)) + "\n"
+    return "\n".join(out + _rust_devices(board) + _rust_plan(board)) + "\n"
 
 
 def _rust_devices(board: dict) -> list[str]:
@@ -438,6 +467,73 @@ def _rust_devices(board: dict) -> list[str]:
                        f"access: Access::{access}, each: &[{each}] }},")
         out += ["        ],", "    },"]
     return out + ["];"]
+
+
+def _boot_program(board: dict, region: dict) -> list[int]:
+    """The words of the program that a boot memory holds, assembled for its place."""
+    source = board["dir"] / region["program"]
+    try:
+        image = Assembler(part_dirs(board)[0] / "encoding.sexp").assemble_image(source.read_text().splitlines(), region["base"])
+    except (OSError, AsmError) as exc:
+        raise GenError(f"BR-ROM-PROGRAM: region '{region['name']}': its program {region['program']} — {exc}") from None
+    if len(image) + 8 > region["size"]:
+        raise GenError(f"BR-ROM-PROGRAM: region '{region['name']}': its program has {len(image)} bytes, and the last 8 of "
+                       f"{fmt_hex(region['size'])} hold the loaded program's first address")
+    image += bytes(-len(image) % 4)
+    return [int.from_bytes(image[at:at + 4], "little") for at in range(0, len(image), 4)]
+
+
+def _part(board: dict, region: dict) -> str:
+    """What stands in a region, as `semulith_board::assembled::Part` says it."""
+    if region["kind"] == "ram":
+        return f"Part::Ram {{ complemented: {str(region['after_reset'] == 'complemented-addresses').lower()} }}"
+    if region["kind"] == "rom":
+        return f"Part::BootRom {{ words: {region['name'].upper()}_PROGRAM }}"
+    d = next(d for d in board["devices"] if d["id"] == region["device"])
+    if d["kind"] == "tl16c550c":
+        source = "None" if d["source"] is None else f"Some({d['source']})"
+        return f"Part::Serial {{ apart: {d['register_spacing'] or 1}, input_hz: {d['input_hz']}, source: {source} }}"
+    if d["kind"] == "riscv-plic":
+        modes = [c.split(" in ")[1] for c in board["controller"]["contexts"]]
+        contexts = ", ".join(str(modes.index(f"{mode} mode")) for mode in ("machine", "supervisor"))
+        return f"Part::Controller {{ shape: {d['id'].upper()}_SHAPE, contexts: [{contexts}], rest: {board['controller']['request_delay']} }}"
+    if d["kind"] == "virtio-blk":
+        return f"Part::Disk {{ every: {d['steps_between_looks']}, source: {d['source']} }}"
+    if d["kind"] == "virtio-net":
+        address = ", ".join(f"0x{byte}" for byte in d["ethernet_address"].split(":"))
+        return f"Part::Network {{ every: {d['steps_between_looks']}, source: {d['source']}, address: [{address}] }}"
+    return {"sifive-clint": "Part::Timer", "sifive-test": "Part::Finisher"}[d["kind"]]
+
+
+ASSEMBLED = ("tl16c550c", "riscv-plic", "virtio-blk", "virtio-net", "sifive-clint", "sifive-test")   # the kinds that _part knows
+
+
+def _rust_plan(board: dict) -> list[str]:
+    """The board as the machine that is put together from its description needs it (BOARD-COMPOSE.3)."""
+    out = []
+    unknown = [d["id"] for d in board["devices"] if d["kind"] not in ASSEMBLED]
+    t = board["timers"]
+    if unknown or not t or t["pace"] == "ticks-per-step" and t["steps"] != 1:
+        why = f"cannot have {' or '.join(unknown)} yet" if unknown else "needs a clock of one tick for each step or fewer"
+        return ["", f"// There is no `PLAN`: a machine that is put together from its description {why}."]
+    for r in board["regions"]:
+        if r["kind"] == "rom":
+            words = _boot_program(board, r)
+            out += ["", f"/// `{r['name']}`: the words of {r['program']}.", f"pub const {r['name'].upper()}_PROGRAM: &[u32] = &[",
+                    *("    " + " ".join(f"0x{w:08x}," for w in words[at:at + 8]) for at in range(0, len(words), 8)), "];"]
+    slow = t["steps"] if t["pace"] == "steps-per-tick" else 1
+    out += ["", "/// The board, for the machine that is put together from its description.", "pub static PLAN: Plan = Plan {",
+            f'    board: "{board["id"]}",', f"    steps_hz: {t['frequency_hz'] * slow},", f"    steps_per_tick: {slow},",
+            f"    level_delay: {t['level_delay']},", "    places: &["]
+    devices = [d["id"] for d in board["devices"]]
+
+    def place(r: dict) -> tuple:
+        """Boot memory, then RAM with the region that programs are loaded into first, then the devices as they are declared."""
+        return {"rom": (0, 0), "ram": (1, r["name"] != board["boot"]["load-region"])}.get(r["kind"]) or (2, devices.index(r["device"]))
+
+    out += [f'        Place {{ name: "{r["name"]}", region: {r["name"].upper()}, part: {_part(board, r)} }},'
+            for r in sorted(board["regions"], key=place)]
+    return out + ["    ],", "};"]
 
 
 # --------------------------------------------------------------------------- the derivation

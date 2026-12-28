@@ -44,6 +44,7 @@ use semulith_core::state_rv64gc::ArchitecturalState;
 use std::collections::BTreeMap;
 use std::fmt;
 
+mod assembled;
 pub mod computer_lab_v0;
 pub mod netboard_lab_v0;
 pub mod virtboard_lab_v0;

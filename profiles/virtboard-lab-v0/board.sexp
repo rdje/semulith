@@ -28,6 +28,7 @@
     (sha256 "3ef2d68733a8599cc2d0d7300b69c3530bc714de3ebb0fcfda03df60a4c7694e")
     (access-widths 8)
     (interrupt unconnected)
+    (input-hz 3686400)
     (backend
       (rx recorded-input)
       (tx host-console)))
