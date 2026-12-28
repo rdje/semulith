@@ -279,3 +279,29 @@ fn random_use_agrees_with_a_plain_account() {
     );
     assert_eq!(plic.off_map(), 0);
 }
+
+/// The FE310-G002's block (manual v1p7, chapter 10): 52 sources, one context, seven priorities.
+#[test]
+fn the_block_takes_the_shape_of_the_fe310() {
+    let mut plic = Plic::new(Shape {
+        sources: 52,
+        contexts: 1,
+        priority_bits: 3,
+    });
+    for (offset, wanted) in [
+        (PRIORITY + 4 * 52, 7),
+        (ENABLE, 0xFFFF_FFFE),
+        (ENABLE + 4, 0x001F_FFFF),
+        (THRESHOLD_0, 7),
+    ] {
+        plic.store(offset, W, u64::from(u32::MAX)).unwrap();
+        assert_eq!(plic.load(offset, W), Ok(wanted), "{offset:#x}");
+    }
+    assert_eq!(plic.off_map(), 0);
+    // Tables 25 and 30: nothing follows the last source, the second word, or the only context.
+    let strays = [PRIORITY + 4 * 53, PENDING + 8, ENABLE + 8, CLAIM_1];
+    for (count, offset) in (1..).zip(strays) {
+        assert_eq!(plic.load(offset, W), Ok(0));
+        assert_eq!(plic.off_map(), count, "{offset:#x}");
+    }
+}

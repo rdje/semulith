@@ -52,6 +52,8 @@ Registered units:
   pulse-width modulator of the FE310-G002: a counter, four comparators and four outputs. No board composes it yet.
 - **`sifive-spi-lab-v0`** (kind: device) — `docs/models/sifive-spi-lab-v0/`. A
   serial interface of the FE310-G002: frames of up to 8 bits, and a window on a flash memory. No board composes it yet.
+- **`sifive-otp-lab-v0`** (kind: device) — `docs/models/sifive-otp-lab-v0/`. The
+  memory of the FE310-G002 that is programmed once, with its controller. No board composes it yet.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network
   device of VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 - **`computer-lab-v0`** (kind: board) — `docs/models/computer-lab-v0/`. The third board: the second one with

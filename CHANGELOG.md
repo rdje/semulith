@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-FE-0006 (leaf MCU-FE310.2 slice f) — A memory that a program can write only once
+
+The sixth device of the FE310-G002 is a memory of 8 KiB whose bits can be turned from 0 to 1 and never back. The model follows the manual's nine
+steps strictly: a pulse that is too short, too early or has a wrong voltage programs nothing, so that a mistake is noticed here and not on a
+chip. The contract has 28 rules, and 70 mistakes planted on purpose were all caught. No board uses it yet.
+
 ## SEMULITH-FE-0005 (leaf MCU-FE310.2 slice e) — The interface behind which the microcontroller has its programs
 
 The fifth device of the FE310-G002 exchanges short frames with other chips. The first of its three instances also shows a flash memory as if it
@@ -241,13 +247,4 @@ An unmodified Linux, as the Alpine distribution publishes it, now boots on the s
 ## SEMULITH-P5-0051 (leaf P5-BOARD.15 slice j) — the second board has its handbook
 
 The second board and its serial port, timer and test device each have a book now: what they were built from, what those documents leave open, and what was tested. They are also registered as units, so the checks that hold the other models to their sources hold these four too.
-
-## SEMULITH-P5-0050 (leaf P5-BOARD.15 slice i) — the second board tests its own devices
-
-Five small programs now test the second board: its serial port, its timer, what it must refuse, and switching itself off. When one fails, the tool says which part is at fault: the processor, a device, or the way the board joins them. They found one fault in the board, which is repaired: after a reset the serial port reported a change on its lines that had not happened. `semulith board probe --board virtboard-lab-v0` runs them.
-
-## SEMULITH-P4-0455 (leaf P4-SYSTEM.26 slice e) — the 42 comparisons count again
-
-The 42 comparisons measured in the previous change now count: 46 of the processor's 48 requirements read `implemented` again, each backed by a recorded result. Before version 3 can be accepted, the long test
-campaigns must run again on the new engine, and once on GitHub's machines.
 

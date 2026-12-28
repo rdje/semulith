@@ -75,6 +75,20 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
   queues when it is made. It exchanges whole frames with what is on its lines, each at the cycle of its last edge.
   **How many frames a queue holds stands nowhere in the manual**, so the board that composes the block has to say it. Choices worth naming: a read of the window takes no time, and a long read command
   ends when a register gets another value. Rejected: a depth of eight as a fact, which is that of the same chip's UART.
+  Slice f (`2026-12-28`, `SEMULITH-FE-0006`; evidence target/fe310/devices/6): **`sifive-otp-lab-v0`**, the memory that is programmed once, dossier, book and model
+  (`crates/semulith-board/src/otp.rs`). 28 rules, of which the manual leaves 17 open for a board, and 14 expected steps that were derived by hand from the manual.
+  The controller is described, and the memory behind it is not: for its signals the chapter refers to a data sheet that it does not name. So 17 of the 28 rules are open points.
+  Choice worth naming: **a pulse that is not as the procedure has it programs nothing**, be it too short, too early, with a wrong voltage, with several bits, or with a clock outside 1 MHz to 37 MHz.
+  Rejected: programming a bit after any pulse, which would hide the mistakes that damage a real chip.
+
+  The three devices whose kinds have models, compared with chapters 9, 10 and 18 of the manual:
+
+  - **Timer** (`sifive-clint-lab-v0`): fits as it is, `Clint::new(1)`. It counts the slow clock of the always-on domain. The manual's Table 24 lists the
+    reserved range after `mtimecmp` twice, the first time in the wrong place.
+  - **Interrupt controller** (`riscv-plic-lab-v0`): fits as it is, with 52 sources, one context and 3 bits of priority; a test of the model has this shape. Sources: 1 watchdog,
+    2 real-time counter, 3 and 4 the serial ports, 5 to 7 the serial interfaces, 8 to 39 the pins, 40 to 51 the modulators, 52 the I²C device.
+  - **Serial port** (`sifive-uart-lab-v0`): **does not fit yet**. The registers and the queues of 8 are the same. But `div` has 16 bits here and 20 in the model, and it is 3 after a
+    reset here and 289 in the model, where both are constants. The model needs these two as parameters before `.3` can compose the chip.
 
 - ID: `MCU-FE310.3` — **the chip, composed**
   Status: `pending`
@@ -96,7 +110,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-FE310.1` | `pending` | the processor: every program needs it |
-| 2 | `MCU-FE310.2` | `active` | slice f: the memory that is programmed once; done: the clock generator, the pins, the always-on domain, pulse-width modulation, the serial interface |
+| 2 | `MCU-FE310.2` | `active` | I²C, when its source is here; done: the clock generator, the pins, the always-on domain, pulse-width modulation, the serial interface, the memory that is programmed once |
 
 ## Decisions
 
@@ -122,6 +136,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | `2026-12-28` | `MCU-FE310.2` c | the tests, checks and planted faults of the always-on domain | 256 tests pass; 96 of 96 faults caught |
 | `2026-12-28` | `MCU-FE310.2` d | the tests, checks and planted faults of pulse-width modulation | 269 tests pass; 69 of 69 faults caught |
 | `2026-12-28` | `MCU-FE310.2` e | the tests, checks and planted faults of the serial interface | 281 tests pass; 126 of 126 faults caught |
+| `2026-12-28` | `MCU-FE310.2` f | the tests, checks and planted faults of the memory that is programmed once | 293 tests pass; 70 of 70 faults caught |
 
 ## Commit Log
 
@@ -132,6 +147,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | `MCU-FE310.2` c | `SEMULITH-FE-0003` | the always-on domain |
 | `MCU-FE310.2` d | `SEMULITH-FE-0004` | pulse-width modulation |
 | `MCU-FE310.2` e | `SEMULITH-FE-0005` | the serial interface |
+| `MCU-FE310.2` f | `SEMULITH-FE-0006` | the memory that is programmed once |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -175,8 +191,17 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 - [x] **NO REGRESSION** — the board crate's other tests are among these 281 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-FE310.2` slice f (`2026-12-28`, `SEMULITH-FE-0006`):
+
+- [x] **ROOT CAUSE (the issue)** — the memory that is programmed once of the FE310-G002 had no model: `git ls-files crates/semulith-board/src/otp.rs` named no file.
+- [x] **FIX** — `profiles/sifive-otp-lab-v0/`, `docs/models/sifive-otp-lab-v0/`, `crates/semulith-board/src/otp.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 293 passed; 0 failed`, with the 14 expected steps and 56 checks; `python3 -B target/fe310/devices/mutate.py 6 otp` → `70 of 70 caught`.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 293 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-28`: `.2` slice f done (`SEMULITH-FE-0006`): the memory that is programmed once.
 - `2026-12-28`: `.2` slice e done (`SEMULITH-FE-0005`): the serial interface.
 - `2026-12-28`: `.2` slice d done (`SEMULITH-FE-0004`): pulse-width modulation.
 - `2026-12-28`: `.2` slice c done (`SEMULITH-FE-0003`): the always-on domain.
