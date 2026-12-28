@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-FE-0002 (leaf MCU-FE310.2 slice b) — The pins of the microcontroller
+
+The second device of the FE310-G002: 32 pins with which a program switches lights, reads buttons and is interrupted, and which it can give to
+the chip's other devices. The contract has 25 rules, some of them read from the manual's drawing of the circuit. The model was compared
+with a second account that has this circuit gate by gate, and 56 mistakes planted on purpose were all caught. No board uses it yet.
+
 ## SEMULITH-FE-0001 (leaf MCU-FE310.2 slice a) — The first device of a microcontroller: its clock generator
 
 SiFive's FE310-G002, on the HiFive1 Rev B, is the first microcontroller that this project models. Its clock generator comes first: two
@@ -237,8 +243,4 @@ Our trial with Linux stopped on one missing register, `mcountinhibit`. The proce
 with the reference model depends on, so all 42 recorded results were withdrawn and the 42 comparisons declared again. They run in the next step, and until then the processor's report reads `incomplete`.
 
 The processor also learns that a device can write to memory by itself, as a disk does. If that happens while a program is about to take a lock in the same place, the attempt now fails, as the architecture demands.
-
-## SEMULITH-P5-0049 (leaf P5-BOARD.15 slice h) — the console is shown while the program runs, and Linux was tried
-
-`semulith board run` printed a program's text only at its end. It now prints it as it comes, which a run of several minutes needs. That run was Linux: in a trial, an unmodified kernel started on the second board, ran a script as its first process and switched the board off. It needs one more register in the processor, which comes next. A trial is not yet the project's Linux milestone.
 

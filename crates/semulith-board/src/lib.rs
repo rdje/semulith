@@ -13,7 +13,7 @@
 //! [`virtboard`] is the second board, `virtboard-lab-v0`: it has a clock. [`tl16c550c`] is its serial port,
 //! [`clint`] its timer, and [`finisher`] the device by which a program ends its run. [`plic`] is an interrupt
 //! controller, [`virtio_blk`] a disk and [`virtio_net`] a network card. [`computer`] is the third board,
-//! `computer-lab-v0`: the second with those three. [`prci`] is the clock generator of the FE310-G002, which no board has yet. [`carry`] takes the whole state of the last two out of them, and puts it back.
+//! `computer-lab-v0`: the second with those three. [`prci`] is the clock generator and [`gpio`] the pins of the FE310-G002, which no board has yet. [`carry`] takes the whole state of the last two out of them, and puts it back.
 //! [`hardware`] has what each board says of itself.
 #![forbid(unsafe_code)]
 
@@ -30,6 +30,7 @@ mod contract;
 mod expectations;
 pub mod finisher;
 pub mod goldfish;
+pub mod gpio;
 pub mod hardware;
 #[cfg(test)]
 mod laboratory;

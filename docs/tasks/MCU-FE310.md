@@ -50,6 +50,12 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
   (`crates/semulith-board/src/prci.rs`). 25 rules, of which the manual leaves 13 open for a board, and 12 expected steps that were derived by hand from the manual.
   Points that a simple model gets wrong: the ring oscillator's divider is before the PLL, the last divider also divides a PLL that is bypassed, and `pllr` has three bits in the table and two in the text.
   Choice worth naming: a PLL with settings that the manual does not allow never locks, so that a program's mistake shows. Rejected: a clock outside of the ranges, which would hide it.
+  Slice b (`2026-12-28`, `SEMULITH-FE-0002`; evidence target/fe310/devices/2): **`sifive-gpio-lab-v0`**, the pins, dossier, book and model
+  (`crates/semulith-board/src/gpio.rs`). 25 rules, of which the manual leaves 7 open for a board, and 18 expected steps that were derived by hand from the manual.
+  Four rules stand in no sentence of the chapter, only in its Figure 9: edges are taken behind the input gate, a pending bit does not need its enable, a level that goes on is noted again, and a pin
+  that is not let in counts as low. So `low_ip` is set at every pin soon after a reset.
+  Choice worth naming: which signals of its pin a device of the chip controls is "fixed in the hardware" and listed nowhere, so whoever composes the chip has to say it with each function. Rejected: a
+  list of our own in the model, which would look like a fact.
 
 - ID: `MCU-FE310.3` — **the chip, composed**
   Status: `pending`
@@ -71,7 +77,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-FE310.1` | `pending` | the processor: every program needs it |
-| 2 | `MCU-FE310.2` | `active` | slice b: the pins; done: the clock generator |
+| 2 | `MCU-FE310.2` | `active` | slice c: the always-on domain; done: the clock generator, the pins |
 
 ## Decisions
 
@@ -93,12 +99,14 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | Date | Leaf | What ran | Result |
 | --- | --- | --- | --- |
 | `2026-12-28` | `MCU-FE310.2` a | the tests, checks and planted faults of the clock generator | 237 tests pass; 52 of 52 faults caught |
+| `2026-12-28` | `MCU-FE310.2` b | the tests, checks and planted faults of the pins | 246 tests pass; 56 of 56 faults caught |
 
 ## Commit Log
 
 | Leaf | Commit | What it carries |
 | --- | --- | --- |
 | `MCU-FE310.2` a | `SEMULITH-FE-0001` | the clock generator |
+| `MCU-FE310.2` b | `SEMULITH-FE-0002` | the pins |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -110,7 +118,16 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 - [x] **NO REGRESSION** — the board crate's other tests are among these 237 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-FE310.2` slice b (`2026-12-28`, `SEMULITH-FE-0002`):
+
+- [x] **ROOT CAUSE (the issue)** — the pins of the FE310-G002 had no model: `git ls-files crates/semulith-board/src/gpio.rs` named no file.
+- [x] **FIX** — `profiles/sifive-gpio-lab-v0/`, `docs/models/sifive-gpio-lab-v0/`, `crates/semulith-board/src/gpio.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 246 passed; 0 failed`, with the 18 expected steps and 50 checks; `python3 -B target/fe310/devices/mutate.py 2 gpio` → `56 of 56 caught`.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 246 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-28`: `.2` slice b done (`SEMULITH-FE-0002`): the pins.
 - `2026-12-28`: `.2` slice a done (`SEMULITH-FE-0001`): the clock generator.
 - `2026-12-28`: opened, from the user's word of that day.

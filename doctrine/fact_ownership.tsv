@@ -166,6 +166,13 @@ requirements (sifive-prci-lab-v0)	profiles/sifive-prci-lab-v0/profile.sexp	profi
 obligations (sifive-prci-lab-v0)	profiles/sifive-prci-lab-v0/requirements.sexp	profiles/sifive-prci-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 expected-results (sifive-prci-lab-v0)	profiles/sifive-prci-lab-v0/expectations/	-	-
 internal-contracts (sifive-prci-lab-v0)	profiles/sifive-prci-lab-v0/	docs/models/sifive-prci-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
+configuration (sifive-gpio-lab-v0)	profiles/sifive-gpio-lab-v0/profile.sexp	-	-
+state (sifive-gpio-lab-v0)	profiles/sifive-gpio-lab-v0/state.sexp	profiles/sifive-gpio-lab-v0/profile.sexp	PROFILE-CONSISTENCY
+pinned-sources (sifive-gpio-lab-v0)	profiles/sifive-gpio-lab-v0/sources.sexp	docs/models/sifive-gpio-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
+requirements (sifive-gpio-lab-v0)	profiles/sifive-gpio-lab-v0/profile.sexp	profiles/sifive-gpio-lab-v0/requirements.sexp	RECORD-SCHEMA
+obligations (sifive-gpio-lab-v0)	profiles/sifive-gpio-lab-v0/requirements.sexp	profiles/sifive-gpio-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
+expected-results (sifive-gpio-lab-v0)	profiles/sifive-gpio-lab-v0/expectations/	-	-
+internal-contracts (sifive-gpio-lab-v0)	profiles/sifive-gpio-lab-v0/	docs/models/sifive-gpio-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 configuration (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/profile.sexp	-	-
 state (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/state.sexp	profiles/virtio-net-lab-v0/profile.sexp	PROFILE-CONSISTENCY
 pinned-sources (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/sources.sexp	docs/models/virtio-net-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
