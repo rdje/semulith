@@ -242,10 +242,11 @@
 
 (request
   (id "REQ-GOLDFISH-RTC")
-  (status open)
+  (status resolved)
   (wanted "the goldfish real-time clock: hw/rtc/goldfish_rtc.c and include/hw/rtc/goldfish_rtc.h of the QEMU commit already held (11.1.50, 9c88811b); and, if it is public, the device's own description, GOLDFISH-VIRTUAL-HARDWARE.TXT of the Android emulator, whose section on the timer or the RTC names the registers")
   (why "P7-COMPUTER: the third board has no clock that knows the date. virt.c, held, places a google,goldfish-rtc at 0x101000 with source 11 of the interrupt controller and does not define its registers, and no held document does. archogen asked for this device after the board's first system. A device is modelled here only from a source that says what it does")
   (doc "QEMU source files, at the commit of qemu/riscv-virt/current/virt.c; the Android emulator's docs/GOLDFISH-VIRTUAL-HARDWARE.TXT")
+  (answer "FULFILLED 2026-12-28 by chipdoc (REQ-060): the two files of QEMU at the held commit, and the Android emulator's description of the older form; adopted as QEMU-GOLDFISH-RTC-C, QEMU-GOLDFISH-RTC-H and ANDROID-GOLDFISH-HARDWARE")
   (updated "2026-12-25"))
 
 (request

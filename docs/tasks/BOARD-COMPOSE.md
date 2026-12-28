@@ -124,6 +124,17 @@ Three things follow, in this order:
   Goal: the pinned Linux system starts on a board of `.4`, with the device tree that comes from the same definition.
   Acceptance: the workloads of the system it is made from pass there.
 
+- ID: `BOARD-COMPOSE.7` — **a board that knows the date**
+  Status: `active` (`2026-12-28`)
+  Goal: archogen generates systems that read a clock and set an alarm, and asked for a board that has one. First a board laid out like the machine its systems were
+  written for, QEMU's `virt`, and later one that is not.
+  Acceptance: the clock is a unit with rules, expectations and a model. A board with it is judged like the others, and a program that sleeps until an alarm runs on it.
+  Slices: a, the clock; b, a board with it, at QEMU's addresses; c, a board with it that is unlike QEMU's.
+  Slice a (`2026-12-28`, `SEMULITH-BC-0006`; evidence target/clock/a): **`goldfish-rtc-lab-v0`**, the real-time clock of QEMU's `virt` machine, dossier, book and model (`crates/semulith-board/src/goldfish.rs`).
+  No chip has it, so its authority is QEMU's code at the held commit. 29 rules, of which that code leaves 6 open for a board, and 20 expected steps, written before the model.
+  Choice worth naming: **the model asks no clock of the computer.** The board says at which date it is switched on and how much time has passed, so a run can be repeated.
+  Rejected: the Android emulator's older description as the first source. It has four registers less, and an alarm that does nothing; a program meets the code.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
@@ -131,6 +142,7 @@ Three things follow, in this order:
 | 1 | `BOARD-COMPOSE.1` | `active` | slice b: what a start needs, for a board that says it is for Linux |
 | 2 | `BOARD-COMPOSE.2` | `active` | slice b: interrupts, memory accesses, clocks and usual answers of the parts, as data |
 | 3 | `BOARD-COMPOSE.3` | `active` | slice c: the odd board's firmware probes |
+| 2 | `BOARD-COMPOSE.7` | `active` | slice b: a board with the clock, for archogen |
 
 ## Decisions
 
@@ -165,6 +177,7 @@ Three things follow, in this order:
 | `2026-12-28` | `BOARD-COMPOSE.3` a | every probe and 960,000 random requests on two boards; 3,000,000,000 steps of Linux; the odd board's numbers; planted faults | the same to the byte; 43 of 43 faults caught |
 | `2026-12-28` | `BOARD-COMPOSE.3` b | UNIT-BOOKS, MATERIALS-BILL and SCOPE-COVERAGE with the new unit; the program of the book's page run on the board | hold; it says `ok` and passes after 348 steps |
 | `2026-12-28` | `BOARD-COMPOSE.3` f | the description of each board against the machine's plan; the command's tests; planted faults | the same places and clocks; every form of the verdict held; 11 of 11 faults caught |
+| `2026-12-28` | `BOARD-COMPOSE.7` a | the unit's tests, checks and planted faults | 251 tests pass; 51 of 51 faults caught |
 
 ## Commit Log
 
@@ -175,6 +188,7 @@ Three things follow, in this order:
 | `BOARD-COMPOSE.3` a | `SEMULITH-BC-0003` | the machine that is put together from a board's description, and the first board without a model of its own |
 | `BOARD-COMPOSE.3` b | `SEMULITH-BC-0004` | the odd board's book and registration; programs in assembly begin where the board's RAM does |
 | `BOARD-COMPOSE.3` f | `SEMULITH-BC-0005` | the command writes a board's hardware description; a spent budget has a status of its own |
+| `BOARD-COMPOSE.7` a | `SEMULITH-BC-0006` | QEMU's real-time clock: dossier, book and model |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -218,8 +232,17 @@ Three things follow, in this order:
 - [x] **NO REGRESSION** — the other statuses are as they were: `a_program_says_how_it_ended` is unchanged, and `the_verdict_has_the_form_that_the_books_promise` holds all seven (`cargo test -p semulith-cli --test board`).
 - [x] **LOCKSTEP** — the books of the first, the second and the odd board, the toolbox, live documents.
 
+`BOARD-COMPOSE.7` slice a (`2026-12-28`, `SEMULITH-BC-0006`):
+
+- [x] **ROOT CAUSE (the issue)** — no device here knew the date: `git ls-files crates/semulith-board/src/goldfish.rs` → no line, and `REQ-GOLDFISH-RTC` in `materials/requests.sexp` was open.
+- [x] **FIX** — `profiles/goldfish-rtc-lab-v0/`, `docs/models/goldfish-rtc-lab-v0/`, `crates/semulith-board/src/goldfish.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`; three sources in `materials/catalog.sexp`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board --lib` → `test result: ok. 251 passed; 0 failed`, with the 20 expected steps and 58 checks; `python3 -B target/clock/mutate.py goldfish goldfish` → `51 of 51 caught`.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 251 (`cargo test -p semulith-board --lib`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-28`: `.7` slice a (`SEMULITH-BC-0006`): QEMU's real-time clock is a unit.
 - `2026-12-28`: `.3` slice f (`SEMULITH-BC-0005`): the command writes a board's hardware description, and a spent budget has exit status 3.
 - `2026-12-28`: `.3` slice b (`SEMULITH-BC-0004`): the odd board is a registered unit with a book.
 - `2026-12-28`: `.3` slice a (`SEMULITH-BC-0003`): a machine from a board's description, judged by the two hand-written boards, and `oddboard-lab-v0`, the first board that is only a description.

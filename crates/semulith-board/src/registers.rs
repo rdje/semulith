@@ -74,4 +74,4 @@ fn within(rest: u64, each: &[Each], bytes: u64) -> bool {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

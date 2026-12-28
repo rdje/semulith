@@ -145,6 +145,13 @@ requirements (riscv-plic-lab-v0)	profiles/riscv-plic-lab-v0/profile.sexp	profile
 obligations (riscv-plic-lab-v0)	profiles/riscv-plic-lab-v0/requirements.sexp	profiles/riscv-plic-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 expected-results (riscv-plic-lab-v0)	profiles/riscv-plic-lab-v0/expectations/	-	-
 internal-contracts (riscv-plic-lab-v0)	profiles/riscv-plic-lab-v0/	docs/models/riscv-plic-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
+configuration (goldfish-rtc-lab-v0)	profiles/goldfish-rtc-lab-v0/profile.sexp	-	-
+state (goldfish-rtc-lab-v0)	profiles/goldfish-rtc-lab-v0/state.sexp	profiles/goldfish-rtc-lab-v0/profile.sexp	PROFILE-CONSISTENCY
+pinned-sources (goldfish-rtc-lab-v0)	profiles/goldfish-rtc-lab-v0/sources.sexp	docs/models/goldfish-rtc-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
+requirements (goldfish-rtc-lab-v0)	profiles/goldfish-rtc-lab-v0/profile.sexp	profiles/goldfish-rtc-lab-v0/requirements.sexp	RECORD-SCHEMA
+obligations (goldfish-rtc-lab-v0)	profiles/goldfish-rtc-lab-v0/requirements.sexp	profiles/goldfish-rtc-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
+expected-results (goldfish-rtc-lab-v0)	profiles/goldfish-rtc-lab-v0/expectations/	-	-
+internal-contracts (goldfish-rtc-lab-v0)	profiles/goldfish-rtc-lab-v0/	docs/models/goldfish-rtc-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 configuration (virtio-blk-lab-v0)	profiles/virtio-blk-lab-v0/profile.sexp	-	-
 state (virtio-blk-lab-v0)	profiles/virtio-blk-lab-v0/state.sexp	profiles/virtio-blk-lab-v0/profile.sexp	PROFILE-CONSISTENCY
 pinned-sources (virtio-blk-lab-v0)	profiles/virtio-blk-lab-v0/sources.sexp	docs/models/virtio-blk-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL

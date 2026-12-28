@@ -28,6 +28,7 @@ mod contract;
 #[cfg(test)]
 mod expectations;
 pub mod finisher;
+pub mod goldfish;
 pub mod hardware;
 #[cfg(test)]
 mod laboratory;

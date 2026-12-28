@@ -24,6 +24,21 @@ impl Region {
     }
 }
 
+/// Hold an access at a device to an aligned word of 32 bits, for a device that takes nothing else.
+///
+/// # Errors
+/// [`Failure::Misaligned`] for an offset that is not a multiple of the width, and [`Failure::AccessFault`] for
+/// another width.
+pub(crate) fn one_word(offset: u64, width: AccessWidth) -> Result<(), Failure> {
+    if !offset.is_multiple_of(width.bytes()) {
+        Err(Failure::Misaligned)
+    } else if width == AccessWidth::W {
+        Ok(())
+    } else {
+        Err(Failure::AccessFault)
+    }
+}
+
 /// An address range that does not lie wholly inside the board's RAM.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OutsideRam;

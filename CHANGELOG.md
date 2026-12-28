@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-BC-0006 (leaf BOARD-COMPOSE.7 slice a) — A clock that knows the date
+
+The real-time clock of QEMU's RISC-V machine has a dossier, a book and a model, `goldfish-rtc-lab-v0`. It counts nanoseconds since 1970 and has an alarm. The model never asks
+the computer for the time: the board says at which date it is switched on, so a run can be repeated. The contract has 29 rules, and 51 mistakes planted on
+purpose were all caught. No board uses it yet.
+
 ## SEMULITH-BC-0005 (leaf BOARD-COMPOSE.3 slice f) — A board says what it is
 
 `semulith board hardware --board NAME` writes a board's hardware description, from the same definition as the machine, so another project can
@@ -235,8 +241,4 @@ The new board has 128 MiB of memory, a serial port, a timer and a device by whic
 ## SEMULITH-P5-0046 (leaf P5-BOARD.15 slice d) — a program can say that it has finished
 
 On the first board a program can only stop by doing nothing for ever. The next board gets a small device to which a program writes one number: finished, failed with a code, or start again. It behaves as the same device in QEMU, with 13 rules, each tested on the model and on a deliberately broken one. All parts of the next board now exist.
-
-## SEMULITH-P4-0452 (leaf P4-SYSTEM.26 slice b) — a board can interrupt the processor
-
-Until now nothing outside the processor could interrupt it, and it kept its own time. A board can now hand it interrupt signals and the time of its own clock between two instructions. The rules are version 6 of the processor's contract, each with tests, and a processor that no board drives behaves exactly as before. This is what the next board's timer needs, and later an operating system's clock tick.
 

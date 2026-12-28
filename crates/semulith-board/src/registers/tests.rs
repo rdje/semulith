@@ -4,7 +4,7 @@ use crate::computer::{self, Computer};
 use crate::netboard::{self, Netboard};
 use crate::virtboard::{self, Virtboard};
 use crate::virtio_blk::VirtioBlk;
-use semulith_core::env::{AccessWidth, Environment, Request, Response};
+use semulith_core::env::{AccessWidth, Environment, Failure, Request, Response};
 
 const WIDTHS: [AccessWidth; 4] = [
     AccessWidth::B,
@@ -185,4 +185,64 @@ fn the_third_board_answers_where_its_registers_are() {
     every_device(computer::map::DEVICES, &names, || {
         Computer::new(b"", VirtioBlk::new(vec![0; 512]))
     });
+}
+
+/// The registers in a part's own file, for a part that no board has yet. Each has 32 bits and is reached by a
+/// word, and an array has a fixed number of them, the next one right behind the last.
+pub(crate) fn of_part(text: &str) -> Vec<Register> {
+    let number = |text: &str| match text.strip_prefix("0x") {
+        Some(digits) => u64::from_str_radix(digits, 16).unwrap(),
+        None => text.parse().unwrap(),
+    };
+    let mut registers = Vec::new();
+    for row in text.split("(register (id \"").skip(1) {
+        let (name, row) = row.split_once("\") (at ").unwrap();
+        let (at, row) = row
+            .split_once(") (width_bits 32) (access_bits 32) (access ")
+            .unwrap();
+        let (access, row) = row.split_once(')').unwrap();
+        let count = row.split_once("(apart 0x4) (count ").map(|(_, rest)| {
+            let count = number(rest.split(')').next().unwrap());
+            Each { apart: 4, count }
+        });
+        registers.push(Register {
+            name: name.to_owned().leak(),
+            at: number(at),
+            bytes: 4,
+            widths: &[32],
+            access: match access {
+                "read" => Access::Read,
+                "write" => Access::Write,
+                "read-write" => Access::ReadWrite,
+                other => panic!("{other}"),
+            },
+            each: Vec::from_iter(count).leak(),
+        });
+    }
+    assert!(!registers.is_empty());
+    registers
+}
+
+/// Every place of a block of `size` bytes, both ways. `access` makes one access to a new block and says whether
+/// it reached a register: a word does where the table has one that goes that way, and nothing else is answered.
+pub(crate) fn every_place_of(
+    registers: &[Register],
+    size: u64,
+    access: impl Fn(Access, u64, AccessWidth) -> Result<bool, Failure>,
+) {
+    for (way, against) in [(Access::Read, Access::Write), (Access::Write, Access::Read)] {
+        for width in WIDTHS {
+            for offset in 0..size {
+                let is_there =
+                    |register: &Register| register.has(offset) && register.access != against;
+                let wanted = match width {
+                    _ if !offset.is_multiple_of(width.bytes()) => Err(Failure::Misaligned),
+                    AccessWidth::W => Ok(registers.iter().any(is_there)),
+                    _ => Err(Failure::AccessFault),
+                };
+                let answer = access(way, offset, width);
+                assert_eq!(answer, wanted, "{way:?} {width:?} at {offset:#x}");
+            }
+        }
+    }
 }

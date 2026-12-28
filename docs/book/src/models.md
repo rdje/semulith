@@ -37,6 +37,8 @@ Registered units:
   by which a program ends its run, described from QEMU's source.
 - **`riscv-plic-lab-v0`** (kind: device) — `docs/models/riscv-plic-lab-v0/`. RISC-V's interrupt
   controller, which brings the interrupts of the devices to the harts. `computer-lab-v0` composes it.
+- **`goldfish-rtc-lab-v0`** (kind: device) — `docs/models/goldfish-rtc-lab-v0/`. The goldfish
+  real-time clock of QEMU's RISC-V machine: the date in nanoseconds, and an alarm. No board composes it yet.
 - **`virtio-blk-lab-v0`** (kind: device) — `docs/models/virtio-blk-lab-v0/`. A disk: the block device of
   VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network
