@@ -38,6 +38,7 @@
             - [Memory runtime witnesses](plan/p4/contract-memory.md)
     - [P5–P7 — board, Linux, computer](plan/p5-p7.md)
     - [Multicore and optimization](plan/multicore.md)
+    - [A design beside a model](plan/cosimulation.md)
 
 # The contracts
 

@@ -1,0 +1,155 @@
+# A design beside a model
+
+A model says what a program sees of a device. The design of the same device, its RTL, says what each register does at each edge of the clock. An event-driven
+simulator runs the design. This chapter is what Semulith and such a simulator agree on, so that the two can be compared edge by edge, and one can stand in for
+the other. The work is the task tree `COSIM`.
+
+Nothing of it is built yet. NEXSIM, the first simulator meant for the other end, has checked both texts against its engine. Nothing in them is special
+to it.
+
+## The messages
+
+### Who does what
+
+- Semulith leads. It owns the time and the clock, and starts the simulator as a child process.
+- The simulator has one design with named inputs and outputs. It answers, and never speaks first.
+- Every signal of the cut belongs to one clock, which is one of the inputs.
+
+### Form
+
+- Requests on stdin, answers on stdout, one message a line, ASCII, fields separated by one space. Anything for people goes to stderr.
+- A time is a decimal number of femtoseconds since the start, below 2^64.
+- A value has one character for each bit, the highest first, out of `0 1 x z`, and always the full width.
+- Each request has exactly one final line as its answer: `ok ...` or `error CODE TEXT`. Lines before it are part of the answer.
+- After an `error` the simulator only takes `bye`.
+- A name has no space and no `=`. A design with another one is refused at `open`.
+- Semulith gives the child process a time limit: a design can run for ever at one time without the simulator seeing it.
+
+### Requests
+
+| Request | Lines before the final one | Final line |
+| --- | --- | --- |
+| `hello 0` | | `ok 0 NAME VERSION` |
+| `open DESIGN` | `port NAME in\|out WIDTH`, one for each | `ok` |
+| `set T NAME=VALUE ...` | | `ok` |
+| `run T` | `change T1 NAME VALUE`, in the order of time, then of the ports | `ok now T next T2`, `ok now T next none`, or `ok now T1 finished` |
+| `get NAME ...` | `value NAME VALUE`, one for each | `ok now T` |
+| `bye` | | `ok`, and the process ends with status 0 |
+
+### Rules
+
+1. `set T` needs a T that is not before the present time, and not before the T of an earlier `set`. It only records; `run` carries it out.
+2. An input that is set at T changes after everything the design does at T by itself. Then everything at T settles again.
+3. All inputs of one time change together: no process of the design sees one new and another one old.
+4. `run T` does all work up to T and at T, with every delta cycle. Afterwards the time is T, also when the last event was before.
+5. `change` tells only settled values: at most one line for an output and a time, and only if it differs from the last value told. The first `run` tells every output once.
+6. `next` is the time of the next event of the design itself, or of the next recorded `set`. It is a hint: perhaps no output changes there.
+7. `x` and `z` are told as they are. Semulith refuses one only where it samples it: before the reset they are normal.
+8. The same requests give the same answers, byte for byte.
+9. A design can end by itself. `run` then says `finished` with that time, which may be before T, and only `get` and `bye` are taken. An end with a failure is the error `fatal`.
+10. A port is a vector of bits. An `x` or `z` for an input that cannot hold one is an error, and never becomes 0.
+
+Codes: `version`, `syntax`, `name` (unknown), `direction` (an output was set), `width`, `past`, `limit` (the time does not fit), `unsettled` (one time never comes to rest), `state` (rule 10), `fatal`, `internal`.
+
+### The clock and the data
+
+Rising edge number n, from 1 on, is at E(n) = floor(n * 10^15 / hz), computed anew for each n, so that nothing adds up. At time 0 Semulith sets every input, and the clock to 0. Then it does this for each edge:
+
+1. `run E(n)-1` and `get`: these are the outputs as they hold when the edge comes. Only here are they sampled, and from the second edge on: before the first one a design has not been reset, and its outputs may be x.
+2. `set E(n) clk=1`, `run E(n)`.
+3. At E(n) plus a quarter of the period: `set` of the inputs that Semulith changes because of edge n.
+4. At E(n) plus half of the period: `set clk=0`.
+
+So both sides take, at each edge, what the other one had before it. No input ever changes together with the clock.
+
+### A bus access
+
+Semulith's adapter does it with these messages: it sets address, data and strobe behind an edge, looks at `ready` before each following edge, and takes the data at the first one with `ready` high. It counts the edges. After a declared number of them without `ready` it is an error.
+
+### What version 0 leaves out
+
+- Several cycles in one request. Each cycle costs a few messages, so version 0 is slow. A request "go on for n cycles, but stop at a change of an output" can follow when the proof stands.
+- Saving. A board with such a part refuses to be saved. Because of rule 8, repeating all requests leads to the same state.
+- More than one clock, wires that both sides drive, and paths without a clock.
+
+### The proof
+
+1. A small timer with a bus port and an interrupt, described in one text that both sides build from without looking at each other: a model in Semulith, a design in the simulator.
+2. A list of random accesses goes to both. Every read, every level of the interrupt and every number of cycles must agree.
+3. The same list twice gives the same answers, byte for byte.
+4. Mistakes are planted on either side, one at a time, and each must be found.
+5. The design takes the place of the model on a board, and a program uses it.
+
+## The first shared block: a timer
+
+Both sides build it from this text alone: Semulith a model, NEXSIM a design. Nobody looks at the other one's work before the comparison.
+
+### Ports
+
+Inputs `clk` 1, `rst_n` 1, `req` 1, `we` 1, `addr` 2, `wdata` 32. Outputs `ready` 1, `rdata` 32, `irq` 1. All are 4-state, bit 0 is the lowest.
+
+### What it holds
+
+COUNT (32 bits), COMPARE (32), EN (1), IE (1), HIT (1), and `ready` and `rdata`, which are registers too. `irq` is HIT and IE, without a register behind it.
+So an output only changes because of a rising edge of `clk`, and then in the same moment. A falling edge does nothing.
+
+### What a rising edge does
+
+"Before" is what a register held, or an input was, just before the edge.
+1. If `rst_n` is 0: COUNT, EN, IE, HIT, `ready` and `rdata` become 0, and COMPARE becomes 0xffffffff. Nothing else happens. The reset is only looked at here: between two edges it has no effect.
+2. Otherwise an access is taken if `req` is 1 and `ready` was 0 before. Then `ready` becomes 1, else it becomes 0. So `ready` is 1 for one cycle, and while it is, no access is taken.
+3. `rdata` becomes, for a read that is taken, the register that `addr` names, as it was before the edge. At every other edge it becomes 0, also for a write.
+4. If EN was 1 before, COUNT becomes COUNT + 1, and 0 after 0xffffffff.
+5. There is a match if EN was 1, no write to COUNT is taken at this edge, and the new COUNT equals COMPARE as it was before the edge.
+6. A write that is taken puts `wdata` into its register, and wins over the counting:
+
+| addr | Register | A read gives | A write does |
+| --- | --- | --- | --- |
+| 0 | COUNT | COUNT | COUNT becomes `wdata` |
+| 1 | COMPARE | COMPARE | COMPARE becomes `wdata` |
+| 2 | CTRL | bit 0 EN, bit 1 IE, the others 0 | EN and IE become bits 0 and 1, the others are ignored |
+| 3 | STATUS | bit 0 HIT, the others 0 | HIT becomes 0 if bit 0 is 1, the others are ignored |
+
+7. A match makes HIT 1. If a write clears it at the same edge, the match wins.
+
+What follows from this:
+
+- A new COMPARE counts from the next edge on. If the counter reaches the old value at the edge of the write, that is a match. If the new value is what COUNT has already, that is none.
+- A write to COUNT is never a match, whatever the value is.
+- A write that sets EN does not count at its own edge, and one that clears it still does.
+- `irq` is 1 behind an edge exactly when HIT and IE are both 1 behind it. So it rises with a match while IE is 1 or becomes 1 at the same edge, and with a write that sets IE while HIT is 1. It falls with a write that clears IE, with one that clears HIT unless a match comes at the same edge, and at a reset edge.
+
+### What whoever uses it does
+
+- Before the first edge no register has a value: `ready`, `rdata` and `irq` are x there, and nobody samples them. Whoever compares begins with what is behind edge 1.
+- `rst_n` is 0 from the start for the first two edges, and becomes 1 a quarter of a period behind the second one. All other inputs are 0 from the start.
+- For an access `req`, `we`, `addr` and `wdata` are set behind an edge and stay until `ready` was 1 before an edge. Behind that edge they may change, to the next access too.
+- So an access takes two edges: the one at which it is taken, and the one before which `ready` and `rdata` can be read.
+
+### A worked example
+
+The inputs are those at the edge, and all the rest is what there is behind it. COMPARE is hexadecimal where it is ffffffff, all other numbers are decimal. It was computed from the rules above by a small script, not by a simulator.
+
+| edge | rst_n req we addr wdata | ready rdata irq | COUNT COMPARE EN IE HIT |
+| --- | --- | --- | --- |
+| 1 | 0 0 0 0 0 | 0 0 0 | 0 ffffffff 0 0 0 |
+| 2 | 0 0 0 0 0 | 0 0 0 | 0 ffffffff 0 0 0 |
+| 3 | 1 1 1 1 3 | 1 0 0 | 0 3 0 0 0 |
+| 4 | 1 1 1 1 3 | 0 0 0 | 0 3 0 0 0 |
+| 5 | 1 1 1 2 3 | 1 0 0 | 0 3 1 1 0 |
+| 6 | 1 1 1 2 3 | 0 0 0 | 1 3 1 1 0 |
+| 7 | 1 0 0 0 0 | 0 0 0 | 2 3 1 1 0 |
+| 8 | 1 0 0 0 0 | 0 0 1 | 3 3 1 1 1 |
+| 9 | 1 1 0 0 0 | 1 3 1 | 4 3 1 1 1 |
+| 10 | 1 1 0 0 0 | 0 0 1 | 5 3 1 1 1 |
+| 11 | 1 1 1 3 1 | 1 0 0 | 6 3 1 1 0 |
+| 12 | 1 1 1 3 1 | 0 0 0 | 7 3 1 1 0 |
+| 13 | 1 1 1 1 10 | 1 0 0 | 8 10 1 1 0 |
+| 14 | 1 1 1 1 10 | 0 0 0 | 9 10 1 1 0 |
+| 15 | 1 1 1 3 1 | 1 0 1 | 10 10 1 1 1 |
+| 16 | 1 1 1 3 1 | 0 0 1 | 11 10 1 1 1 |
+| 17 | 1 0 0 0 0 | 0 0 1 | 12 10 1 1 1 |
+| 18 | 1 1 0 3 0 | 1 1 1 | 13 10 1 1 1 |
+| 19 | 1 1 0 3 0 | 0 0 1 | 14 10 1 1 1 |
+
+At edge 8 the counter reaches 3. At edge 9 a read of COUNT gives 3, what it was before. At edge 15 a write clears HIT, and the counter reaches 10 at the same edge: the match wins.

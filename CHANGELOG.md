@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-CO-0001 (leaf COSIM.1) — A design in an event-driven simulator, beside a model or in its place
+
+The user asked that Semulith and NEXSIM, an event-driven simulator, run together. The two agreed on a list of messages and on the text of a first block that each
+builds alone. Semulith leads and owns the time; the simulator runs as a child process and answers. Outputs are sampled just before an edge, and an unknown
+value is an error, never a 0. The new tree `COSIM` plans our side, the comparison, a design on a board, and published RTL as the judge of a model.
+
 ## SEMULITH-FE-0006 (leaf MCU-FE310.2 slice f) — A memory that a program can write only once
 
 The sixth device of the FE310-G002 is a memory of 8 KiB whose bits can be turned from 0 to 1 and never back. The model follows the manual's nine
@@ -243,8 +249,4 @@ The Linux system on the second board now gives a shell on its serial port, and a
 ## SEMULITH-P6-0001 (leaf P6-LINUX.1 slice a) — Linux boots from a pinned description
 
 An unmodified Linux, as the Alpine distribution publishes it, now boots on the second board from three commands. Every file it needs is named by its hash, and the first program checks the machine and powers it off. Two runs printed the same text to the last byte. A shell to type into and a reboot are the next steps.
-
-## SEMULITH-P5-0051 (leaf P5-BOARD.15 slice j) — the second board has its handbook
-
-The second board and its serial port, timer and test device each have a book now: what they were built from, what those documents leave open, and what was tested. They are also registered as units, so the checks that hold the other models to their sources hold these four too.
 

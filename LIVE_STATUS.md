@@ -14,7 +14,7 @@ summarize the snapshot in every commit-workflow completion message.
 | Project doctrines (45 registered) | Done | `scripts/check_doctrines.project.sh` — 1866 self-test arms, each fired RED before registration |
 | Spine defects repaired at source | Done | fixed in `check_task_acceptance.sh`, watched by `SEAM-INTEGRITY` |
 | README policy + routing closure | Done | 85 lines / 4,864 B; 44 destinations |
-| mdBook is the review surface | Done | 51 chapters; the doctrine chapter is gated against the registry; the API reference is rustdoc, built with it |
+| mdBook is the review surface | Done | 52 chapters; the doctrine chapter is gated against the registry; the API reference is rustdoc, built with it |
 | Hand-kept mirrors gated | Done | [`MIRROR-DRIFT`](docs/tasks/MIRROR-DRIFT.md) 4/4 |
 | Generated artifacts leave Git | In Progress | [`GEN-UNTRACK`](docs/tasks/GEN-UNTRACK.md) 12/14; `.14` c next |
 | Roadmap converted to task-trees | Done | [`SEMULITH-TREES`](docs/tasks/SEMULITH-TREES.md) — all 11 lanes are trees |
