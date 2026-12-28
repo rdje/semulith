@@ -10,7 +10,7 @@ const STICK: u8 = 1 << 5;
 ///
 /// A line at rest marks, which is a 1. The start bit is a space, a 0. After it come the data bits
 /// from the lowest, a parity bit where the format has one, and the stop bits, which mark.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Frame {
     /// Bit n is the level in half bit time n.
     levels: u32,
@@ -19,6 +19,12 @@ pub struct Frame {
     /// How many of them have passed in the middle of the first stop bit.
     to_arrive: u8,
 }
+
+carried!(Frame {
+    levels,
+    half_bits,
+    to_arrive
+});
 
 /// The data bits of a character in LCR's format.
 #[must_use]

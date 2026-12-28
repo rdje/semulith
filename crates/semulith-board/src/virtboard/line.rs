@@ -23,6 +23,14 @@ struct Terminal {
     sent: Vec<u8>,
 }
 
+carried!(Terminal {
+    recorded,
+    ready,
+    sending,
+    ear,
+    sent
+});
+
 impl Terminal {
     /// The periods until it does something by itself.
     fn next_change(&self) -> Option<u16> {
@@ -68,6 +76,14 @@ pub struct Line {
     /// then, in units of 1 / [`CLOCK_HZ`].
     behind: u64,
 }
+
+carried!(Line {
+    part,
+    terminal,
+    left,
+    of,
+    behind
+});
 
 impl Line {
     pub(super) fn new(recorded: &[u8]) -> Self {

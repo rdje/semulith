@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P7-0018 (leaf P7-COMPUTER.6 slice a) — The whole state of a machine can be saved and put back
+
+Everything our second and third machines are doing at a given moment can now be saved and put back. We tested it by stopping each firmware probe after every single step, moving it to another machine, and going on. Nothing changed.
+
 ## SEMULITH-MC-0001 (leaf MC-MULTICORE.1 slice a) — how several processor cores will run together
 
 Semulith's processor has one core. We decided how several of them will work side by side on one memory: they take turns, and a run can always be repeated exactly. A trial with up to four cores showed that no work gets lost, and it showed that very short turns can leave one core waiting for ever, so turns are longer than that.
@@ -217,8 +221,4 @@ The second reader also tried the command itself. A program that had finished cou
 ## SEMULITH-P5-0040 (leaf P5-BOARD.19 slice a) — a second reader found seven errors in the network chip, now repaired
 
 Somebody who had not written the model read it against the chip's manual. It differed in seven rare settings: for example, a program that forced a slower speed was told that nothing had changed, and a wake-up signal for another machine could wake this one. No test had noticed, because the tests were written from the same misreading. Each point now has a test of its own, and what the manual leaves unclear is written down as this board's choice.
-
-## SEMULITH-P5-0039 (leaf P5-BOARD.17 slice c5) — both devices of the board now keep every promise
-
-The network chip can also be wired to a narrower bus, where each transfer comes in two halves. The model now has that mode too, for a later board. It was the last open requirement: both devices do all that their manuals define, and each of their 148 declared checks runs. Only one question of the board's gate is left, the decision to accept it.
 

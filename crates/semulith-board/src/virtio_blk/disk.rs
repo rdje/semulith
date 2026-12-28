@@ -1,4 +1,5 @@
 //! What is on the disk: the sectors that outlast a loss of power, and those written since the last flush.
+use crate::carry::{Carrier, Carry, Damaged};
 use std::collections::BTreeMap;
 
 /// The bytes of a sector. Every size and place on the disk counts in sectors.
@@ -9,6 +10,22 @@ pub const SECTOR: usize = 512;
 pub(super) struct Disk {
     stable: Vec<u8>,
     volatile: BTreeMap<u64, [u8; SECTOR]>,
+}
+
+impl Carry for Disk {
+    fn carry(&mut self, by: &mut Carrier<'_>) -> Result<(), Damaged> {
+        let Self { stable, volatile } = self;
+        stable.carry(by)?;
+        let written = by.count(volatile.len())?;
+        let mut sectors = std::mem::take(volatile).into_iter();
+        for _ in 0..written {
+            let (mut place, mut bytes) = sectors.next().unwrap_or((0, [0; SECTOR]));
+            place.carry(by)?;
+            bytes.carry(by)?;
+            volatile.insert(place, bytes);
+        }
+        Ok(())
+    }
 }
 
 impl Disk {

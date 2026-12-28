@@ -13,9 +13,11 @@
 //! [`virtboard`] is the second board, `virtboard-lab-v0`: it has a clock. [`tl16c550c`] is its serial port,
 //! [`clint`] its timer, and [`finisher`] the device by which a program ends its run. [`plic`] is an interrupt
 //! controller, [`virtio_blk`] a disk and [`virtio_net`] a network card. [`computer`] is the third board,
-//! `computer-lab-v0`: the second with those three.
+//! `computer-lab-v0`: the second with those three. [`carry`] takes the whole state of the last two out of them, and puts it back.
 #![forbid(unsafe_code)]
 
+#[macro_use]
+pub mod carry;
 mod bus;
 pub mod clint;
 pub mod computer;

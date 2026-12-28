@@ -3,12 +3,42 @@
 //! A board declares gigabytes and a probe touches kilobytes, so a page exists once something
 //! is stored in it. Until then it reads zero, as the cold reset declares.
 
+use crate::carry::{Carrier, Carry, Damaged};
+
 /// The bytes of one page. Only the host sees pages; the guest sees one range of bytes.
 const PAGE: usize = 0x1000;
 
 /// `size` bytes of memory, addressed by offset.
 pub(crate) struct Ram {
     pages: Vec<Option<Box<[u8; PAGE]>>>,
+}
+
+/// The numbers of the pages that exist, and then those pages.
+impl Carry for Ram {
+    fn carry(&mut self, by: &mut Carrier<'_>) -> Result<(), Damaged> {
+        let mut there = Vec::new();
+        for (number, page) in self.pages.iter().enumerate() {
+            if page.is_some() {
+                there.push(number);
+            }
+        }
+        there.carry(by)?;
+        let inside = there.last().is_none_or(|last| *last < self.pages.len());
+        if !inside || !there.is_sorted_by(|one, next| one < next) {
+            return Err(Damaged("a page of the memory"));
+        }
+        let mut next = 0;
+        for (number, page) in self.pages.iter_mut().enumerate() {
+            if there.get(next) == Some(&number) {
+                next += 1;
+                let page = page.get_or_insert_with(|| Box::new([0; PAGE]));
+                by.bytes(page.as_mut_slice())?;
+            } else if page.is_some() {
+                *page = None;
+            }
+        }
+        Ok(())
+    }
 }
 
 impl Ram {

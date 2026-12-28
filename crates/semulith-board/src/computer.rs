@@ -58,6 +58,8 @@ struct Turn {
     left: u64,
 }
 
+carried!(Turn { whole, left });
+
 impl Turn {
     fn every(whole: u64) -> Self {
         Self { whole, left: whole }
@@ -91,6 +93,19 @@ pub struct Computer {
     /// The controller's notifications, for machine and for supervisor mode.
     external: [bool; 2],
 }
+
+carried!(Computer {
+    base,
+    plic0,
+    disk0,
+    disk_turn,
+    net0,
+    net_turn,
+    wire,
+    now,
+    lines,
+    external
+});
 
 impl Computer {
     /// The board after a cold reset, with `serial_input` recorded as what the console will receive.

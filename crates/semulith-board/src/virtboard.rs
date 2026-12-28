@@ -51,6 +51,13 @@ pub struct Virtboard {
     test0: Finisher,
 }
 
+carried!(Virtboard {
+    ram,
+    uart0,
+    clint0,
+    test0
+});
+
 impl Virtboard {
     /// The board after a cold reset: RAM reads zero, `mtime` is 0, and `serial_input` is recorded as
     /// what the console will receive.

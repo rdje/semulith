@@ -13,13 +13,15 @@ pub const WIRE_TICKS: u64 = 1_000;
 
 /// A packet at the board's end of the wire: it leaves the board, or reaches it, as the board's time comes
 /// to `tick`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Passage {
     /// Ticks since the board's reset ([`super::Computer::now`]).
     pub tick: u64,
     /// An Ethernet frame, from its destination address to the end of its data.
     pub packet: Vec<u8>,
 }
+
+carried!(Passage { tick, packet });
 
 /// Why a packet cannot arrive as asked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,6 +38,8 @@ pub(super) struct Wire {
     arriving: VecDeque<Passage>,
     pub(super) sent: Vec<Passage>,
 }
+
+carried!(Wire { arriving, sent });
 
 impl Wire {
     /// The tick of the next arrival.

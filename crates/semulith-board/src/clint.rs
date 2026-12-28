@@ -36,6 +36,8 @@ struct Hart {
     mtimecmp: u64,
 }
 
+carried!(Hart { software, mtimecmp });
+
 /// One block: the counter, and two registers for each hart.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Clint {
@@ -43,6 +45,12 @@ pub struct Clint {
     harts: Vec<Hart>,
     off_map: u64,
 }
+
+carried!(Clint {
+    mtime,
+    harts,
+    off_map
+});
 
 /// What an offset reaches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

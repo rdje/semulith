@@ -56,6 +56,12 @@ pub struct Shape {
     pub priority_bits: u32,
 }
 
+carried!(Shape {
+    sources,
+    contexts,
+    priority_bits
+});
+
 /// What the block holds for one source.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Source {
@@ -68,6 +74,13 @@ struct Source {
     priority: u32,
 }
 
+carried!(Source {
+    asserted,
+    pending,
+    claimed,
+    priority
+});
+
 impl Source {
     /// The gateway forwards a request if the line is on and none is under way.
     fn ask(&mut self) {
@@ -76,12 +89,14 @@ impl Source {
 }
 
 /// What the block holds for one context.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Context {
     /// One bit for each source.
     enabled: Vec<u32>,
     threshold: u32,
 }
+
+carried!(Context { enabled, threshold });
 
 /// One block.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -92,6 +107,13 @@ pub struct Plic {
     contexts: Vec<Context>,
     off_map: u64,
 }
+
+carried!(Plic {
+    shape,
+    sources,
+    contexts,
+    off_map
+});
 
 /// What an offset reaches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -131,6 +131,15 @@ pub(crate) struct Queue {
     pub(crate) done: u16,
 }
 
+carried!(Queue {
+    ready,
+    size,
+    descriptors,
+    available,
+    used,
+    done
+});
+
 impl Queue {
     /// Whether its size and its addresses are allowed.
     fn is_sound(&self) -> bool {
@@ -163,6 +172,8 @@ pub(crate) struct Setup<const N: usize> {
     pub(crate) notified: [bool; N],
 }
 
+carried!(Setup<N> { status, interrupts, device_features_sel, driver_features_sel, accepted, accepted_more, queue_sel, queues, notified });
+
 impl<const N: usize> Default for Setup<N> {
     fn default() -> Self {
         Self {
@@ -192,6 +203,8 @@ pub(crate) struct Transport<const N: usize> {
     pub(crate) setup: Setup<N>,
     forbidden: u64,
 }
+
+carried!(Transport<N> { device, offered, setup, forbidden });
 
 impl<const N: usize> Transport<N> {
     /// The registers after the power came. `VIRTIO_F_VERSION_1` is on offer beside `features`, which are

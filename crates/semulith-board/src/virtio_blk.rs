@@ -65,6 +65,8 @@ pub struct VirtioBlk {
     disk: Disk,
 }
 
+carried!(VirtioBlk { transport, disk });
+
 impl VirtioBlk {
     /// The device after its power came, with `image` on the disk.
     ///

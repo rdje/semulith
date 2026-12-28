@@ -5,6 +5,7 @@
 //! The part has one of each. So has whatever is at the other end of its line.
 use super::frame::{data_bits, half_bits, parity, Frame};
 use super::{BI, FE, PARITY, PE};
+use crate::carry::{Carrier, Carry, Damaged};
 
 /// The periods in half a bit time.
 pub const HALF_BIT: u16 = 8;
@@ -18,11 +19,13 @@ pub fn character_periods(lcr: u8) -> u16 {
 }
 
 /// A character that is leaving, bit after bit.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Leaving {
     frame: Frame,
     passed: u16,
 }
+
+carried!(Leaving { frame, passed });
 
 impl Leaving {
     /// The start bit of `frame` begins.
@@ -81,6 +84,47 @@ enum Hearing {
     Break { marks: u8 },
 }
 
+impl Carry for Hearing {
+    fn carry(&mut self, by: &mut Carrier<'_>) -> Result<(), Damaged> {
+        let mut what = match self {
+            Self::Nothing => 0u8,
+            Self::Character { .. } => 1,
+            Self::Break { .. } => 2,
+        };
+        what.carry(by)?;
+        let (mut lcr, mut passed, mut bits, mut spaced, mut marks) = (0, 0, 0, false, 0);
+        if let Self::Character {
+            lcr: a,
+            passed: b,
+            bits: c,
+            spaced: d,
+        } = *self
+        {
+            (lcr, passed, bits, spaced) = (a, b, c, d);
+        }
+        if let Self::Break { marks: seen } = *self {
+            marks = seen;
+        }
+        lcr.carry(by)?;
+        passed.carry(by)?;
+        bits.carry(by)?;
+        spaced.carry(by)?;
+        marks.carry(by)?;
+        *self = match what {
+            0 => Self::Nothing,
+            1 => Self::Character {
+                lcr,
+                passed,
+                bits,
+                spaced,
+            },
+            2 => Self::Break { marks },
+            _ => return Err(Damaged("what the receiver does")),
+        };
+        Ok(())
+    }
+}
+
 /// The receiver's shift register: it samples the line in the middle of each bit.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Ear {
@@ -88,6 +132,8 @@ pub struct Ear {
     spaces: bool,
     hearing: Hearing,
 }
+
+carried!(Ear { spaces, hearing });
 
 impl Ear {
     /// The line has this level from now on: `true` marks. A start bit begins a character, which the

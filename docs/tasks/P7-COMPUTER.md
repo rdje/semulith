@@ -164,9 +164,21 @@ preserves the relevant CPU, device and event state.
   Acceptance: retained state that must survive reset is identified, not discovered.
 
 - ID: `P7-COMPUTER.6` — **system snapshots**
-  Status: `pending`
+  Status: `active` (`2026-12-28`)
   Goal: snapshot and restore preserving relevant CPU, device and event state.
   Acceptance: a mid-execution snapshot captures **all future-relevant pending state** and validates compatibility; a seed without the generator version and event stream is insufficient (`docs/ARCHITECTURE.md` §7).
+  Slices: a, the whole state of the second and the third board goes into bytes and comes back; b, `semulith board run` stops a run, saves it and goes on in another process, and refuses what does not fit
+  (`W-SNAPSHOT-REFUSED`); c, a Linux run in more than a hundred processes against the one that nobody stopped (`W-SNAPSHOT`).
+  Slice a (`2026-12-28`, `SEMULITH-P7-0018`; evidence target/p7/t): **the whole state of a board and its processor can be taken out and put back** (`crates/semulith-board/src/carry.rs`). Each part has one function
+  for both ways, so nothing is saved in one order and put back in another. The macro `carried!` makes that function from the list of all the fields of a part. A field that is not in the list does not compile, so one that somebody
+  adds later cannot be forgotten.
+  **The proof goes through every step.** Each firmware probe of both boards runs once as it is, and once with a stop after each of its steps. After a stop everything goes into bytes, and from there into another board that was in
+  use and another processor; the run goes on there. The end, the state at the end, the console, the disk and every packet are the same.
+  What no probe reaches has tests of its own: translation, floating point, a reservation and the wait of the processor, and a break on the serial line. A state that is cut short, goes on too long or has a value that the part cannot
+  hold is refused.
+  38 faults were planted. 35 were caught at once. The other three, a value that is there no longer and two about a break, needed tests that did not exist; they are there now.
+  Rejected: a format that outlives the code. It would need a rule for each old form of each part, and a snapshot can be made again by its run. Slice b's file names the build that wrote it instead. And copying the memory of this
+  process: it holds addresses of this computer.
 
 - ID: `P7-COMPUTER.7` — **the `SYSTEM` gate report**
   Status: `pending`
@@ -177,7 +189,8 @@ preserves the relevant CPU, device and event state.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P7-COMPUTER.5` | `pending` | the whole system restarts while its disk and its network are busy |
+| 1 | `P7-COMPUTER.6` | `active` | slice b: the command stops a run, and goes on with it in another process |
+| 2 | `P7-COMPUTER.5` | `pending` | the whole system restarts while its disk and its network are busy; the first test of it left the network idle and is being repaired |
 
 ## Decisions
 
@@ -200,6 +213,14 @@ preserves the relevant CPU, device and event state.
 - `P6-LINUX` gate `LINUX`: it blocks the claim, not the work.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P7-COMPUTER.6` slice a (`2026-12-28`, `SEMULITH-P7-0018`):
+
+- [x] **ROOT CAUSE (the issue)** — `git grep -c 'fn carry' -- crates/semulith-board/src` found no line: a board could only be made new, so a run could not go on anywhere but in the process that began it.
+- [x] **FIX** — `crates/semulith-board/src/carry.rs`, and a line with all its fields beside each part of the two boards.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board`: `test result: ok. 221 passed; 0 failed`, nine of them new. 38 of 38 planted defects caught, three of them after a test was added (`target/p7/t/mutations.log`).
+- [x] **NO REGRESSION** — no part changed what it does: the nine probes of the third board and the five of the second pass as before; the quick checks: `rc=0` for each (`target/p7/t/pre.log`).
+- [x] **LOCKSTEP** — the P7 chapter, live documents. The command and the books follow with slice b, when somebody can use it.
 
 `P7-COMPUTER.4` slice f (`2026-12-28`, `SEMULITH-P7-0016`):
 
@@ -359,6 +380,7 @@ preserves the relevant CPU, device and event state.
 | `2026-12-25` | `P7-COMPUTER.4` d | the command's tests and planted faults | 44 tests pass; 40 of 40 faults caught |
 | `2026-12-25` | `P7-COMPUTER.4` e | the judge's tests and planted faults | 212 tests pass; 19 of 19 faults caught |
 | `2026-12-28` | `P7-COMPUTER.4` f | `linux_system.py --run alpine-net-on-computer` | passes, 6,517,354,687 steps, 921 packets checked |
+| `2026-12-28` | `P7-COMPUTER.6` a | state out and back at every step of the probes; planted faults | 221 tests pass; 38 of 38 faults caught |
 
 ## Commit Log
 
@@ -380,6 +402,7 @@ preserves the relevant CPU, device and event state.
 | `P7-COMPUTER.4` d | `SEMULITH-P7-0014` | the command and the other machine |
 | `P7-COMPUTER.4` e | `SEMULITH-P7-0015` | the card's firmware probe |
 | `P7-COMPUTER.4` f | `SEMULITH-P7-0016` | Linux on the network |
+| `P7-COMPUTER.6` a | `SEMULITH-P7-0018` | the state of a board, out and back |
 
 ## Changelog
 
@@ -400,3 +423,4 @@ preserves the relevant CPU, device and event state.
 - `2026-12-25`: `.4` slice d done (`SEMULITH-P7-0014`): another program is the other machine, and a run can be recorded and played again; slice e, the firmware probe, is next.
 - `2026-12-25`: `.4` slice e done (`SEMULITH-P7-0015`): the network card has a firmware probe; slice f, Linux on the network, is next.
 - `2026-12-28`: `.4` done with slice f (`SEMULITH-P7-0016`): Linux fetches a file and serves files over the network, with packets lost on the way; `.5`, the restart of the whole system, is next.
+- `2026-12-28`: `.6` begun with slice a (`SEMULITH-P7-0018`): the whole state of a board can be taken out and put back, proved at every step of every firmware probe; slice b, the command, is next.

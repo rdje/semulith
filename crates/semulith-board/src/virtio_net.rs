@@ -52,6 +52,13 @@ pub struct VirtioNet {
     lost: u64,
 }
 
+carried!(VirtioNet {
+    transport,
+    address,
+    forbidden,
+    lost
+});
+
 impl VirtioNet {
     /// The card after its power came, with its Ethernet address.
     #[must_use]

@@ -10,6 +10,7 @@
 //! - `RESET-REACH`: the machine's reset reaches the device ([`Finisher::reset`]), so its request is over.
 //! - `WIDTH-OTHER`: a misaligned access is refused as such, and one of 1 or 8 bytes with an access fault.
 //! - `STOP`: the first request counts. When to stop is the board's.
+use crate::carry::{Carrier, Carry, Damaged};
 use semulith_core::env::{AccessWidth, Failure};
 
 /// The status of a write that ends the run.
@@ -30,12 +31,35 @@ pub enum Ask {
     Reset,
 }
 
+impl Carry for Option<Ask> {
+    fn carry(&mut self, by: &mut Carrier<'_>) -> Result<(), Damaged> {
+        let (mut what, mut status) = match *self {
+            None => (0, 0),
+            Some(Ask::Pass(status)) => (1u8, status),
+            Some(Ask::Fail(status)) => (2, status),
+            Some(Ask::Reset) => (3, 0),
+        };
+        what.carry(by)?;
+        status.carry(by)?;
+        *self = match what {
+            0 => None,
+            1 => Some(Ask::Pass(status)),
+            2 => Some(Ask::Fail(status)),
+            3 => Some(Ask::Reset),
+            _ => return Err(Damaged("a request to the test device")),
+        };
+        Ok(())
+    }
+}
+
 /// One device: the request it holds until the board acts on it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Finisher {
     asked: Option<Ask>,
     ignored: u64,
 }
+
+carried!(Finisher { asked, ignored });
 
 impl Finisher {
     /// The device after a reset.

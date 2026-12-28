@@ -32,6 +32,7 @@ pub use frame::Frame;
 use shift::{character_periods, BIT, HALF_BIT};
 pub use shift::{Ear, Leaving};
 
+use crate::carry::{Carrier, Carry, Damaged};
 use std::collections::VecDeque;
 
 /// Address 0: RBR on a read, THR on a write; the divisor's low byte (DLL) while DLAB is set.
@@ -162,12 +163,22 @@ pub struct Notes {
     pub without_a_divisor: u64,
 }
 
+carried!(Notes {
+    lost_characters,
+    empty_reads,
+    status_writes,
+    reserved_bits,
+    without_a_divisor
+});
+
 /// A received character, and those of its errors that LSR does not show yet.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Received {
     character: u8,
     errors: u8,
 }
+
+carried!(Received { character, errors });
 
 /// What the transmitter's shift register does. Times are in periods of BAUDOUT.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -179,6 +190,30 @@ enum Sending {
     /// A character is leaving. In the middle of its last stop bit `another` has been decided:
     /// whether the next one follows it directly.
     Character { leaving: Leaving, another: bool },
+}
+
+impl Carry for Sending {
+    fn carry(&mut self, by: &mut Carrier<'_>) -> Result<(), Damaged> {
+        let (mut what, mut soon, mut character, mut next) = match *self {
+            Self::Nothing => (0u8, 0, Leaving::default(), false),
+            Self::Soon(periods) => (1, periods, Leaving::default(), false),
+            Self::Character { leaving, another } => (2, 0, leaving, another),
+        };
+        what.carry(by)?;
+        soon.carry(by)?;
+        character.carry(by)?;
+        next.carry(by)?;
+        *self = match what {
+            0 => Self::Nothing,
+            1 => Self::Soon(soon),
+            2 => Self::Character {
+                leaving: character,
+                another: next,
+            },
+            _ => return Err(Damaged("what the transmitter does")),
+        };
+        Ok(())
+    }
 }
 
 /// One serial port: the registers a guest reaches, and the pins a board connects.
@@ -223,6 +258,33 @@ pub struct Tl16c550c {
     rts_withheld: bool,
     notes: Notes,
 }
+
+carried!(Tl16c550c {
+    receiver,
+    transmitter,
+    sending,
+    ear,
+    spaces,
+    last_read,
+    ier,
+    fcr,
+    lcr,
+    mcr,
+    scr,
+    divisor,
+    counted,
+    errors,
+    changes,
+    inputs,
+    empty_pending,
+    empty_in,
+    two_at_once,
+    fifos_changed,
+    quiet,
+    timed_out,
+    rts_withheld,
+    notes
+});
 
 impl Tl16c550c {
     /// The part after power is applied and a master reset.
