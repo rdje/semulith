@@ -57,6 +57,7 @@ on the same commit. One commit per completed leaf.
 | [`P7-COMPUTER`](tasks/P7-COMPUTER.md) | `active` | `.6` — snapshots of the whole system (gate `SYSTEM`) | repo-local |
 | [`MC-MULTICORE`](tasks/MC-MULTICORE.md) | `active` | `.1` — active: a decided; b, contract version 8 | repo-local |
 | [`BOARD-COMPOSE`](tasks/BOARD-COMPOSE.md) | `active` | `.1` — active: a done; b, what a start needs; `.2` a done; `.3` a done: a machine from a description | repo-local |
+| [`MCU-FE310`](tasks/MCU-FE310.md) | `active` | `.1` — the processor; `.2` active: the devices | repo-local |
 | [`SPEED`](tasks/SPEED.md) | `proposed` | `.1` — after the gates | repo-local |
 | [`CAPTURE-REPLAY`](tasks/CAPTURE-REPLAY.md) | `proposed` | `.1` — brief: what stops hosted CI replaying a capture | repo-local |
 | [`LAB-BENCH`](tasks/LAB-BENCH.md) | `active` | `.3` — proposed: a device on the runtime view (2 of 4 leaves done; the engine seen at runtime, live, lands) | repo-local |

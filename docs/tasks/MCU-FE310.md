@@ -1,0 +1,116 @@
+# MCU-FE310: the first microcontroller, SiFive's FE310-G002, and its board
+
+## Metadata
+
+- Tree ID: `MCU-FE310`
+- Status: `active`
+- Roadmap lane: `ROADMAP.md`'s north star: model widely, microcontrollers among it
+- Gate: none of its own yet
+- Depends on: the rules for boards (`BOARD-COMPOSE`), the models of the serial port, the timer and the interrupt controller
+- Unlocks: the first chip as a composed unit; a board on which small systems for microcontrollers can run
+- Created: `2026-12-28`
+- Owner: repo-local workflow
+
+## Goal
+
+The user's word of `2026-12-25`: as many processors, microcontrollers and boards as possible, and boards that ARCHOGEN can
+run on ([`decision_models-and-boards-before-the-console.md`](../decisions/decision_models-and-boards-before-the-console.md)).
+
+The FE310-G002 is a small RISC-V microcontroller, and the HiFive1 Rev B is the board that carries it. It is a good first one for
+four reasons: its manual is public and in the corpus; its processor speaks an instruction set that this project has; three of its devices,
+the serial port, the timer and the interrupt controller, are kinds that have models; and real programs exist for it.
+
+## Non-Goals
+
+- The time that an instruction or an access takes on the real chip.
+- Analogue behaviour: voltages, currents, the shape of an edge.
+- The debug interface (chapters 21 and 22 of the manual).
+
+## Acceptance Criteria
+
+- Each device has a dossier, a book and a model, with every rule checked in both directions.
+- A program that was built for the HiFive1 Rev B, not for this project, runs on the modelled board.
+
+## Task Tree
+
+- ID: `MCU-FE310.1` — **the processor**
+  Status: `pending`
+  Goal: the E31 core: RV32IMAC with machine and user mode, its control registers and its physical memory protection.
+  Acceptance: the core has a dossier and an engine, and is compared with a second model on programs of its own.
+
+- ID: `MCU-FE310.2` — **the devices**
+  Status: `active` (`2026-12-28`)
+  Goal: the devices of the chip that have no model: clocks, pins, the always-on domain, pulse-width modulation, the serial interface with its
+  flash memory, and the memory that is programmed once. For the serial port, the timer and the interrupt controller, whose kinds have
+  models: what is different here.
+  Acceptance: each device has its rules, steps that were derived by hand from the manual, a positive and a negative check for each rule, and
+  planted faults that are all caught.
+  Slices: a the clock generator; b the pins; c the always-on domain; d pulse-width modulation; e the serial interface; f the memory that is programmed once.
+  Slice a (`2026-12-28`, `SEMULITH-FE-0001`; evidence target/fe310/devices/1): **`sifive-prci-lab-v0`**, the clock generator, dossier, book and model
+  (`crates/semulith-board/src/prci.rs`). 25 rules, of which the manual leaves 13 open for a board, and 12 expected steps that were derived by hand from the manual.
+  Points that a simple model gets wrong: the ring oscillator's divider is before the PLL, the last divider also divides a PLL that is bypassed, and `pllr` has three bits in the table and two in the text.
+  Choice worth naming: a PLL with settings that the manual does not allow never locks, so that a program's mistake shows. Rejected: a clock outside of the ranges, which would hide it.
+
+- ID: `MCU-FE310.3` — **the chip, composed**
+  Status: `pending`
+  Goal: the processor and the devices on the chip's own address map, with its clocks and its interrupt sources.
+  Acceptance: one description says what the chip is made of, and the rules for boards judge it.
+
+- ID: `MCU-FE310.4` — **the board**
+  Status: `pending`
+  Goal: the HiFive1 Rev B: the chip, its crystals, its flash memory, its lights and its connectors.
+  Acceptance: the board's own schematic gives every connection, and its definition keeps the rules.
+
+- ID: `MCU-FE310.5` — **software on it**
+  Status: `pending`
+  Goal: programs that were made for the board, up to a small operating system.
+  Acceptance: what they print and what they do at the pins is what their sources say.
+
+## Current Frontier
+
+| Order | Leaf | Status | Why next |
+| --- | --- | --- | --- |
+| 1 | `MCU-FE310.1` | `pending` | the processor: every program needs it |
+| 2 | `MCU-FE310.2` | `active` | slice b: the pins; done: the clock generator |
+
+## Decisions
+
+- `2026-12-28`: **a device model has no clock of its own.** The clock generator gives a frequency, and the other devices count ticks. The chip
+  (`.3`) decides what a tick is in steps of the processor.
+- `2026-12-28`: **the I²C device is left out until its source is here.** The manual gives its address and refers to the specification of
+  OpenCores' I2C Master Core, which the corpus does not have.
+
+## Open Questions
+
+- Which commands the board's flash memory answers. The corpus has the data sheet of another part of that kind (Winbond W25Q128JV).
+
+## Blockers
+
+- None.
+
+## Verification Log
+
+| Date | Leaf | What ran | Result |
+| --- | --- | --- | --- |
+| `2026-12-28` | `MCU-FE310.2` a | the tests, checks and planted faults of the clock generator | 237 tests pass; 52 of 52 faults caught |
+
+## Commit Log
+
+| Leaf | Commit | What it carries |
+| --- | --- | --- |
+| `MCU-FE310.2` a | `SEMULITH-FE-0001` | the clock generator |
+
+## Acceptance Checklist (filled per leaf at execution time)
+
+`MCU-FE310.2` slice a (`2026-12-28`, `SEMULITH-FE-0001`):
+
+- [x] **ROOT CAUSE (the issue)** — the clock generator of the FE310-G002 had no model: `git ls-files crates/semulith-board/src/prci.rs` named no file.
+- [x] **FIX** — `profiles/sifive-prci-lab-v0/`, `docs/models/sifive-prci-lab-v0/`, `crates/semulith-board/src/prci.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 237 passed; 0 failed`, with the 12 expected steps and 50 checks; `python3 -B target/fe310/devices/mutate.py 1 prci` → `52 of 52 caught`.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 237 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
+## Changelog
+
+- `2026-12-28`: `.2` slice a done (`SEMULITH-FE-0001`): the clock generator.
+- `2026-12-28`: opened, from the user's word of that day.

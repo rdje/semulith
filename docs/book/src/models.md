@@ -41,6 +41,8 @@ Registered units:
   real-time clock of QEMU's RISC-V machine: the date in nanoseconds, and an alarm. No board composes it yet.
 - **`virtio-blk-lab-v0`** (kind: device) — `docs/models/virtio-blk-lab-v0/`. A disk: the block device of
   VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
+- **`sifive-prci-lab-v0`** (kind: device) — `docs/models/sifive-prci-lab-v0/`. The clock
+  generator of the FE310-G002: two oscillators, a PLL and the choice between them. No board composes it yet.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network
   device of VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 - **`computer-lab-v0`** (kind: board) — `docs/models/computer-lab-v0/`. The third board: the second one with

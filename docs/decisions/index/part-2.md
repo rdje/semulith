@@ -91,3 +91,4 @@ up, to the records beside the index.
 | [Every board keeps declared rules (2026-12-28)](../decision_every-board-keeps-declared-rules.md) | `decision` | Which rules does a board's description have to keep, where are they written, and what refuses a board that breaks one? |
 | [Models and boards come before the console page (2026-12-25)](../decision_models-and-boards-before-the-console.md) | `decision` | What is worked on next, and when does work on the console page go on? |
 | [Speed comes after correctness (2026-12-28)](../decision_speed-comes-after-correctness.md) | `decision` | When is Semulith made fast, how fast, and what may that change? |
+| [What grows with each modelled unit has bounds for 64 units (2026-12-28)](../decision_what-grows-with-each-unit-is-bounded-for-64.md) | `decision` | Which bounds follow from the number of modelled units, and what happens at the next crossing? |

@@ -207,7 +207,8 @@ definitions/	reader_navigation	partitioned	reusable definition fragments; one fi
 # Re-derivation, SEMULITH-PS-0068 (2026-09-30), when the ACT4 campaign record gained its
 #   family: schema/ 16 -> 17 files / 47,347 B (act4.sexp — one schema per construct family,
 #   the SOT-FORMAT.4 shape). Health 16 -> 18 files; bytes and ceilings unchanged.
-schema/	reader_navigation	partitioned	the schema language and per-family construct declarations; schema.sexp is the fixpoint; bounds re-derived by decision_schema-and-decisions-families-rederivation.md (2026-10-23) and decision_schema-family-second-rederivation.md (2026-11-14)	42	262144	48	524288	65536
+# schema/, MCU-FE310.2 a / SEMULITH-FE-0001 (2026-12-28): bounds for 64 units (decision_what-grows-with-each-unit-is-bounded-for-64).
+schema/	reader_navigation	partitioned	the schema language and per-family construct declarations; schema.sexp is the fixpoint; bounds re-derived by decision_schema-and-decisions-families-rederivation.md (2026-10-23) and decision_schema-family-second-rederivation.md (2026-11-14)	56	262144	64	524288	65536
 # Re-derivation, SEMILITH-PL-0001 (2026-09-27), when the family hit its file-count ceiling:
 #   docs/changelog/  22 files at the breach — the family carries shards for TWO append heads
 #               (CHANGELOG.md sharded from 2026-09-27, DOC-SHARDING.1), and a working
@@ -385,7 +386,8 @@ docs/tasks/	author_overflow	partitioned	one file per tree; closed records move v
 #   rows (~70 more); a part nearing the ceiling is followed by the next, named in INDEX.md. No axis
 #   moved; the file count bites next (138 of 160 after this unit). Reviewed decision:
 #               docs/decisions/decision_decisions-index-in-parts.md.
-docs/decisions/	author_overflow	partitioned	one record per file; exactly one row in INDEX.md or a part under index/ that INDEX.md names, required by MEMORY-ARCH (decision_decisions-index-in-parts.md, 2026-11-14); per-part and health re-derived by decision_schema-and-decisions-families-rederivation.md (2026-10-23), the aggregate doubled by decision_decisions-family-third-rederivation.md (2026-11-06)	136	917504	160	1048576	32768
+# docs/decisions/, MCU-FE310.2 a / SEMULITH-FE-0001 (2026-12-28): bounds for 64 units (decision_what-grows-with-each-unit-is-bounded-for-64).
+docs/decisions/	author_overflow	partitioned	one record per file; exactly one row in INDEX.md or a part under index/ that INDEX.md names, required by MEMORY-ARCH (decision_decisions-index-in-parts.md, 2026-11-14); per-part and health re-derived by decision_schema-and-decisions-families-rederivation.md (2026-10-23), the aggregate doubled by decision_decisions-family-third-rederivation.md (2026-11-06)	182	917504	208	1048576	32768
 docs/knowledge/	author_overflow	partitioned	one card per question; INDEX.md row required by LESSON-PROMOTION; bounds re-derived by decision_knowledge-family-second-rederivation.md (2026-10-27)	48	157696	56	180224	16384
 # Director ruling, LIVE-CONTAINMENT.4 slice (m) / SEMULITH-LC-0052 (2026-10-21), at 524,247 of
 #   524,288 B: the book is the review surface and carries NO size containment on any axis — "it is
@@ -488,13 +490,15 @@ docs/models/	reader_navigation	partitioned	one mdBook per modelled unit (decisio
 #              is named in the record and applies on the director's word only.
 # Per-part, P4-SYSTEM.22 f4 / SEMULITH-P4-0446 (2026-12-22): profiles/rv64gc-lab-v0/act4.sexp 75,300 B with all 391 applicable
 #   arch-test files; ceiling_part_bytes 65,536 -> 81,920 (decision_profiles-part-ceiling-for-the-complete-campaign).
-profiles/	reader_navigation	partitioned	one directory per modelled unit; PROFILE-CONSISTENCY gates each processor dossier; the 5× aggregate bound is decision_profiles-family-five-units, its byte ceiling re-derived for the processor's evidence corpus by decision_profiles-family-processor-corpus (2026-10-06) both aggregates again by decision_profiles-family-corpus-second-rederivation (2026-10-21) and the byte ceiling once more by decision_profiles-family-corpus-third-rederivation (2026-11-06), the two-tier per-part (80 KiB authored since decision_profiles-part-ceiling-for-the-complete-campaign (2026-12-22), derived exempt via FACT-OWNERSHIP) decision_derived-members-of-bounded-families (2026-10-02)	684	5505024	800	6291456	81920
+# profiles/, MCU-FE310.2 a / SEMULITH-FE-0001 (2026-12-28): bounds for 64 units (decision_what-grows-with-each-unit-is-bounded-for-64).
+profiles/	reader_navigation	partitioned	one directory per modelled unit; PROFILE-CONSISTENCY gates each processor dossier; the 5× aggregate bound is decision_profiles-family-five-units, its byte ceiling re-derived for the processor's evidence corpus by decision_profiles-family-processor-corpus (2026-10-06) both aggregates again by decision_profiles-family-corpus-second-rederivation (2026-10-21) and the byte ceiling once more by decision_profiles-family-corpus-third-rederivation (2026-11-06), the two-tier per-part (80 KiB authored since decision_profiles-part-ceiling-for-the-complete-campaign (2026-12-22), derived exempt via FACT-OWNERSHIP) decision_derived-members-of-bounded-families (2026-10-02)	1344	9175040	1536	10485760	81920
 docs/provenance/	reader_navigation	frozen	DELIVERY-PROVENANCE; never an overflow destination	8	16384	20	65536	16384
 docs/CLAIM_VERIFICATION.md	reader_navigation	normative	locally owned standard; body changes only by reviewed re-import	0	0	0	32768	0
 docs/EVIDENCE_AND_GATES.md	reader_navigation	normative	delivered contract, frozen-in-place	0	0	0	16384	0
 # materials/, P4-SYSTEM.22 g / SEMULITH-P4-0447 (2026-12-22): 12 files / 176,944 B -> 13 / 191,528 B with act4-suites.sexp, the
 #   pinned arch-test suites; files 12 -> 16, health 4 / 65,536 -> 14 / 196,608 (decision_the-applicable-arch-test-suites).
-materials/	reader_navigation	partitioned	the primary-source catalogue; one record per document, identity and licence tracked, bytes not	14	196608	16	262144	131072
+# materials/, MCU-FE310.2 a / SEMULITH-FE-0001 (2026-12-28): bounds for 64 units (decision_what-grows-with-each-unit-is-bounded-for-64).
+materials/	reader_navigation	partitioned	the primary-source catalogue; one record per document, identity and licence tracked, bytes not	14	573440	16	655360	393216
 docs/upstream/	reader_navigation	partitioned	upstream issue tracker; one directory per project, one per issue, each self-contained	60	262144	150	1048576	32768
 # LC.4g: exact neutral body20208B/343lines + local-note allowance2048B/40lines.
 LIVE_DOCUMENT_SIZE_CONTAINMENT.md	reader_navigation	normative	local neutral containment contract; LC.4g import, full inventory/checker adoption remains LC.4	0	0	383	22256	0

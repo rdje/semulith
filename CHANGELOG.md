@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-FE-0001 (leaf MCU-FE310.2 slice a) — The first device of a microcontroller: its clock generator
+
+SiFive's FE310-G002, on the HiFive1 Rev B, is the first microcontroller that this project models. Its clock generator comes first: two
+oscillators, a PLL that multiplies one of them, and the choice of what drives the processor. It has a written contract of 25 rules, a book
+and a model, and 52 mistakes planted on purpose were all caught. No board uses it yet; the other devices and the processor follow.
+
 ## SEMULITH-BC-0007 (leaf BOARD-COMPOSE.7 slice b) — A board that knows the date
 
 `clockboard-lab-v0` has the serial port, the timers, the interrupt controller and the real-time clock of QEMU's `virt` machine, at the same addresses. It is put together from its
@@ -235,12 +241,4 @@ The processor also learns that a device can write to memory by itself, as a disk
 ## SEMULITH-P5-0049 (leaf P5-BOARD.15 slice h) — the console is shown while the program runs, and Linux was tried
 
 `semulith board run` printed a program's text only at its end. It now prints it as it comes, which a run of several minutes needs. That run was Linux: in a trial, an unmodified kernel started on the second board, ran a script as its first process and switched the board off. It needs one more register in the processor, which comes next. A trial is not yet the project's Linux milestone.
-
-## SEMULITH-P5-0048 (leaf P5-BOARD.15 slice g) — any program runs on the second board
-
-`semulith board run --board virtboard-lab-v0` runs a file on the board with a clock. The program says itself whether it passed, and that is the command's exit code. An example that sleeps on the timer is in the board's dossier.
-
-## SEMULITH-P5-0047 (leaf P5-BOARD.15 slice f) — a second board, with a clock
-
-The new board has 128 MiB of memory, a serial port, a timer and a device by which a program ends its run, at the addresses QEMU uses. A program on it can sleep until the timer wakes it, and can say whether it passed. Every run is the same, tick for tick. 203 of the laboratory's 210 programs run on it unchanged. It runs from Rust; the command comes next.
 

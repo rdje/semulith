@@ -48,3 +48,6 @@ rd0
 table1
 zimm5
 23fdb8
+FE310
+FU740
+HiFive1
