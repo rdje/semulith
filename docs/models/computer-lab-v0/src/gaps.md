@@ -18,7 +18,7 @@
   landed commit and with every hash, is still to come.
 - **A gate's report and a release decision.** The first two boards have a report that measures what is open. This one has none yet.
 - **A disk that fails.** The device can report an error, and nothing on the board makes it do so for a chosen sector.
-- **A trace or a snapshot of a run.** The runner has both for the processor alone.
+- **A trace of a run.** The runner has one for the processor alone.
 
 ## What the board never owed
 

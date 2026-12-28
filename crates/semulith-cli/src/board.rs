@@ -34,9 +34,16 @@
 //! `--stop-at` ends the run before the instruction at an address, and `--save` keeps the processor
 //! and the RAM as the run left them ([`save`], `P6-LINUX.3`).
 //!
+//! `--snapshot-after` stops the run after so many steps, and `--snapshot` names the new file that all of it goes into.
+//! `--resume` goes on from there in another process, and nothing that follows shows that the run ever stopped
+//! ([`snapshot`], `P7-COMPUTER.6`).
+//!
 //! `semulith board probe` runs each firmware probe of the board, which `--board` names as well, and
 //! prints what it found. The third board runs the second one's too. Exit codes: 0 all passed; 1 otherwise; 2 usage.
 use crate::usage;
+use semulith_board::carried;
+use semulith_board::carry::{Carrier, Carry, Damaged};
+use semulith_board::clint::Clint;
 use semulith_board::computer::{self, Computer, WIRE_TICKS};
 use semulith_board::finisher::Ask;
 use semulith_board::netboard::{self, Netboard, Region};
@@ -53,7 +60,6 @@ use semulith_core::state_rv64gc::{ArchitecturalState, CSR_MCYCLE, CSR_MINSTRET, 
 use semulith_verify::elf;
 use semulith_verify::events::summary::cause_name;
 use std::io::Write;
-use std::ops::RangeInclusive;
 use std::process::ExitCode;
 
 mod disk;
@@ -62,11 +68,13 @@ mod network;
 mod save;
 mod script;
 mod share;
+mod snapshot;
 use disk::DiskFile;
 use live::{Live, Look};
 use network::Network;
 use script::Script;
 use share::Shares;
+use snapshot::{Origin, Run, Saved};
 
 const DEFAULT_STEPS: u64 = 100_000_000;
 const NETBOARD: &str = "netboard-lab-v0";
@@ -115,6 +123,9 @@ struct Request {
     restarts: u64,
     stop_at: Option<u64>,
     save: Option<String>,
+    /// The steps after which the run stops, and the new file it goes into.
+    snapshot: Option<(u64, String)>,
+    resume: Option<String>,
 }
 
 impl Request {
@@ -135,7 +146,10 @@ impl Request {
             restarts: 0,
             stop_at: None,
             save: None,
+            snapshot: None,
+            resume: None,
         };
+        let (mut after, mut file) = (None, None);
         for arg in args {
             if let Some(steps) = arg.strip_prefix("--steps=") {
                 request.steps = steps.parse().map_err(|_| "--steps wants an integer")?;
@@ -147,6 +161,13 @@ impl Request {
                 request.stop_at = Some(address.map_err(|_| "--stop-at wants an address, as 0x…")?);
             } else if let Some(path) = arg.strip_prefix("--save=") {
                 request.save = Some(path.to_owned());
+            } else if let Some(path) = arg.strip_prefix("--snapshot=") {
+                file = Some(path.to_owned());
+            } else if let Some(steps) = arg.strip_prefix("--snapshot-after=") {
+                let steps = steps.parse::<u64>();
+                after = Some(steps.map_err(|_| "--snapshot-after wants an integer")?);
+            } else if let Some(path) = arg.strip_prefix("--resume=") {
+                request.resume = Some(path.to_owned());
             } else if let Some(name) = arg.strip_prefix("--board=") {
                 if ![NETBOARD, VIRTBOARD, COMPUTER].contains(&name) {
                     return Err(no_board(name));
@@ -202,8 +223,43 @@ impl Request {
                 "--restarts: no program can ask {NETBOARD} for a reset"
             ));
         }
+        request.snapshot = match (after, file) {
+            (None, None) => None,
+            (Some(after), Some(file)) => Some((after, file)),
+            _ => return Err("--snapshot and --snapshot-after belong together".to_owned()),
+        };
+        request.fits_a_snapshot()?;
         request.program = program.ok_or("a program is required, as an ELF file")?;
         Ok(request)
+    }
+
+    /// Whether the options go with `--snapshot` and `--resume`, if one of them is there.
+    fn fits_a_snapshot(&self) -> Result<(), String> {
+        let option = match (&self.resume, &self.snapshot) {
+            (Some(_), _) => "--resume",
+            (None, Some(_)) => "--snapshot",
+            (None, None) => return Ok(()),
+        };
+        if self.board == NETBOARD {
+            return Err(format!("{option}: {NETBOARD} has no snapshots"));
+        }
+        if self.other_machine.is_some() || self.network_record.is_some() {
+            return Err(format!("{option}: a snapshot cannot hold the other machine: record a whole run, and play it with --network-replay"));
+        }
+        if self.snapshot.is_some() && self.save.is_some() {
+            return Err("--save: a run that stops for --snapshot has not ended".to_owned());
+        }
+        if self.resume.is_some() {
+            if self.network_replay.is_some() {
+                return Err(
+                    "--network-replay: the snapshot has what is left of its recording".to_owned(),
+                );
+            }
+            if !self.serial_input.is_empty() {
+                return Err("--serial-input: that arrived when the run began".to_owned());
+            }
+        }
+        Ok(())
     }
 }
 
@@ -256,12 +312,13 @@ fn frames(text: &str) -> Result<Vec<Vec<u8>>, String> {
 }
 
 /// A synchronous trap, for the report.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, Default)]
 struct Trap {
     cause: u64,
     value: u64,
     at: u64,
 }
+carried!(Trap { cause, value, at });
 
 impl std::fmt::Display for Trap {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -311,6 +368,14 @@ trait Machine: Environment {
     /// What has not arrived on the serial port, for the next start. Only a board that a program can
     /// reset is asked.
     fn take_input(&mut self) -> Vec<u8> {
+        Vec::new()
+    }
+    /// All of the board's state goes to `by`, or comes from there. Only a board that has snapshots is asked.
+    fn state(&mut self, _by: &mut Carrier<'_>) -> Result<(), Damaged> {
+        Err(Damaged("a board without snapshots"))
+    }
+    /// What has begun and not ended, a few words for each. `hart` is where the supervisor sets its timer.
+    fn under_way(&self, _hart: &ArchitecturalState) -> Vec<String> {
         Vec::new()
     }
     /// The run is over: the disk, with its power on, from a board that has one.
@@ -460,6 +525,14 @@ impl Machine for Virtboard {
         Virtboard::take_input(self)
     }
 
+    fn state(&mut self, by: &mut Carrier<'_>) -> Result<(), Damaged> {
+        self.carry(by)
+    }
+
+    fn under_way(&self, hart: &ArchitecturalState) -> Vec<String> {
+        a_timer(self.clint0(), hart).into_iter().collect()
+    }
+
     fn console(&mut self) -> &[u8] {
         Virtboard::console(self)
     }
@@ -551,6 +624,25 @@ impl Machine for Computer {
         Some(self.into_parts().1)
     }
 
+    fn state(&mut self, by: &mut Carrier<'_>) -> Result<(), Damaged> {
+        self.carry(by)
+    }
+
+    fn under_way(&self, hart: &ArchitecturalState) -> Vec<String> {
+        let mut begun: Vec<String> = a_timer(self.base().clint0(), hart).into_iter().collect();
+        if self.disk0().is_notified() {
+            begun.push("a request to the disk".to_owned());
+        }
+        if self.net0().is_notified() {
+            begun.push("a packet to send".to_owned());
+        }
+        // A recording is known to its end. Whoever sent this packet has done so by now.
+        if let Some(steps) = self.packet_in().filter(|steps| *steps <= WIRE_TICKS) {
+            begun.push(format!("a packet that arrives in {steps} steps"));
+        }
+        begun
+    }
+
     fn console(&mut self) -> &[u8] {
         Computer::console(self)
     }
@@ -604,6 +696,8 @@ fn stays_for_ever(board: &mut impl Machine, hart: &mut ArchitecturalState, outsi
 enum Halt {
     /// It asks for a reset, at this step.
     Reset(u64),
+    /// It has not ended: this is where a snapshot is wanted.
+    Snapshot,
     /// Anything else, in words.
     Failed(String),
 }
@@ -690,26 +784,70 @@ impl Outside {
     }
 }
 
-/// Run `hart` until its program ends, crashes, or has taken the last of `steps`: how it ended, or
-/// why it did not. The steps of an earlier start count too. The console text goes to `console` as it
-/// comes, and `outside` types and answers. The network is looked at when the board starts and each
-/// [`WIRE_TICKS`] after that, so that no answer comes too late.
+/// How far a run has come.
+#[derive(Debug, Default)]
+struct Progress {
+    /// The first step since the machine started last.
+    first: u64,
+    /// The steps taken. Those of an earlier start count too.
+    taken: u64,
+    /// How often the machine has started again.
+    restarts: u64,
+    /// The last trap since it started last.
+    last: Option<Trap>,
+    /// The first of the traps that the latest steps took without a break.
+    chain: Option<Trap>,
+}
+carried!(Progress {
+    first,
+    taken,
+    restarts,
+    last,
+    chain
+});
+
+impl Progress {
+    /// The machine starts, and the next step is its first.
+    fn starts(&mut self) {
+        let Self {
+            first,
+            taken,
+            restarts: _,
+            last,
+            chain,
+        } = self;
+        *first = *taken + 1;
+        (*last, *chain) = (None, None);
+    }
+}
+
+/// Run `hart` until its program ends, crashes, or has spent the budget of `request`: how it ended, or
+/// why it did not. The console text goes to `console` as it comes, and `outside` types and answers. The
+/// network is looked at when the board starts and each [`WIRE_TICKS`] after that, so that no answer comes
+/// too late.
 fn until_it_ends(
     board: &mut impl Machine,
     hart: &mut ArchitecturalState,
-    steps: RangeInclusive<u64>,
-    stop_at: Option<u64>,
+    progress: &mut Progress,
+    request: &Request,
     outside: &mut Outside,
     shares: &mut Shares,
     console: &mut Console<impl Write>,
 ) -> Result<String, Halt> {
     let failed = |why| Err(Halt::Failed(why));
-    let (first_step, budget) = (*steps.start(), *steps.end());
+    let budget = request.steps;
+    let snapshot = request.snapshot.as_ref().map(|(after, _)| *after);
+    let goal = snapshot.map_or(budget, |after| after.min(budget));
+    let Progress {
+        first: first_step,
+        taken,
+        restarts: _,
+        last,
+        chain,
+    } = progress;
+    let first_step = *first_step;
     let mut events = Vec::new();
-    let mut last: Option<Trap> = None;
-    // The first of the traps that the latest steps took without a break.
-    let mut chain: Option<Trap> = None;
-    for step in steps {
+    for step in *taken + 1..=goal {
         if step % SHOW_EVERY == 0 {
             console.show(board.said());
             // Nobody reads on, as when the output is piped to `head`.
@@ -728,7 +866,7 @@ fn until_it_ends(
             }
         }
         let from_pc = hart.pc();
-        if stop_at == Some(from_pc) {
+        if request.stop_at == Some(from_pc) {
             let taken = step - 1;
             return Ok(format!("stopped at {from_pc:#x}, after {taken} steps"));
         }
@@ -758,7 +896,7 @@ fn until_it_ends(
                 value: tval,
                 at: epc,
             };
-            last = Some(trap);
+            *last = Some(trap);
             let first = before.unwrap_or(trap);
             // A second trap in a row is at the first instruction of a handler. When it stays in
             // its mode it leads there again and changes nothing that matters, so the next will be
@@ -772,11 +910,15 @@ fn until_it_ends(
                     "crashed after {step} steps: {first}, and no handler runs at {handler:#x}"
                 ));
             }
-            chain = Some(first);
+            *chain = Some(first);
         }
         if quiet && hart.pc() == from_pc && stays_for_ever(board, hart, outside.may_begin()) {
             return Ok(format!("ended after {step} steps"));
         }
+    }
+    *taken = goal;
+    if snapshot == Some(goal) {
+        return Err(Halt::Snapshot);
     }
     let trap = last.map_or_else(String::new, |trap| format!("; its last trap: {trap}"));
     failed(format!("still running after {budget} steps{trap}"))
@@ -850,7 +992,7 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk)
         Err(why) => return refused(&request.program, &why),
     };
     // Without a file the disk has no sectors.
-    let (file, mut disk) = match &request.disk {
+    let (file, disk) = match &request.disk {
         None => (None, VirtioBlk::new(Vec::new())),
         Some((path, read_only)) => match DiskFile::open(path, *read_only) {
             Err(why) => return refused(path, &why),
@@ -867,37 +1009,99 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk)
         Err((what, why)) => return refused(&what, &why),
         Ok(network) => network,
     };
-    // Last, so that nothing is refused with the terminal prepared or an empty file left behind.
-    let live = match &request.serial_live {
+    let saved = match &request.resume {
         None => None,
-        Some(path) => match Live::open(path) {
+        Some(path) => match Saved::read(path) {
             Err(why) => return refused(path, &why),
-            Ok(live) => Some(live),
+            Ok(saved) => Some((path, saved)),
         },
     };
+    // What a snapshot has to say of the run, and must agree with to go on.
+    let mut origin = Origin::default();
+    if request.snapshot.is_some() || saved.is_some() {
+        let given = file.as_ref().map(|(_, file)| (&disk, file.is_read_only()));
+        origin = match Origin::new(&request.board, &bytes, given) {
+            Err(why) => return refused("a snapshot", &why),
+            Ok(origin) => origin,
+        };
+    }
+    let start = || ArchitecturalState::zeroed_at(image.entry);
+    let mut shares = Shares::default();
+    let mut progress = Progress::default();
+    let mut shown = Console::new(std::io::stdout());
+    let mut board = new(request.serial_input.as_bytes(), &recorded, disk);
+    let mut hart = start();
+    let live = None;
     let typist = Typist { script, live };
     let mut outside = Outside { typist, network };
-    let mut shares = Shares::default();
-    let mut shown = Console::new(std::io::stdout());
-    let mut input = request.serial_input.clone().into_bytes();
-    let (mut taken, mut restarts) = (0, 0);
-    let mut powered = false; // the disk still has its power when the command ends
-    let (mut board, hart, end) = loop {
-        let mut board = new(&input, &recorded, disk);
+    if let Some((path, saved)) = saved {
+        let next = std::mem::take(&mut outside.typist.script);
+        let mut run = Run {
+            hart: &mut hart,
+            board: &mut board,
+            progress: &mut progress,
+            shares: &mut shares,
+            outside: &mut outside,
+        };
+        origin = match saved.go_on(&origin, &mut run) {
+            Err(why) => return refused(path, &why),
+            Ok(origin) => origin,
+        };
+        if let Err(why) = goes_on(request, &progress, &mut outside.typist.script, next) {
+            return refused(path, &why);
+        }
+        shown.written = board.said().len();
+    } else {
         if let Err(why) = load(&mut board, &image, &bytes) {
             return refused(&request.program, &why);
         }
-        let mut hart = ArchitecturalState::zeroed_at(image.entry);
-        let steps = taken + 1..=request.steps;
+        progress.starts();
+    }
+    // Last, so that nothing is refused with the terminal prepared or an empty file left behind.
+    if let Some(path) = &request.serial_live {
+        match Live::open(path) {
+            Err(why) => return refused(path, &why),
+            Ok(live) => outside.typist.live = Some(live),
+        }
+    }
+    let mut powered = false; // the disk still has its power when the command ends
+    let end = loop {
         let mut end = until_it_ends(
             &mut board,
             &mut hart,
-            steps,
-            request.stop_at,
+            &mut progress,
+            request,
             &mut outside,
             &mut shares,
             &mut shown,
         );
+        if let (Err(Halt::Snapshot), Some((after, path))) = (&end, &request.snapshot) {
+            shown.show(board.said());
+            if let Some(why) = shown.failed {
+                return refused("standard output", &why);
+            }
+            let mut run = Run {
+                hart: &mut hart,
+                board: &mut board,
+                progress: &mut progress,
+                shares: &mut shares,
+                outside: &mut outside,
+            };
+            if let Err(why) = snapshot::save(path, &origin, &mut run) {
+                return refused(path, &why);
+            }
+            drop(outside.typist.live);
+            let pc = hart.pc();
+            let begun: String = board
+                .under_way(&hart)
+                .iter()
+                .map(|what| format!("; {what}"))
+                .collect();
+            eprintln!(
+                "board run: stopped after {after} steps, to go on from {path}; pc = {pc:#x}{begun}"
+            );
+            return ExitCode::SUCCESS;
+        }
         // What left the board last, too.
         if let Err(why) = board.meet(&mut outside.network, false) {
             end = end.and(Err(Halt::Failed(why)));
@@ -912,33 +1116,37 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk)
             eprintln!(); // the report gets a line of its own on a terminal that shows both
         }
         match end {
-            Ok(how) => break (board, hart, Ok(how)),
-            Err(Halt::Failed(why)) => break (board, hart, Err(why)),
-            Err(Halt::Reset(step)) if restarts == request.restarts => {
+            Ok(how) => break Ok(how),
+            Err(Halt::Failed(why)) => break Err(why),
+            Err(Halt::Snapshot) => unreachable!("it has been taken"),
+            Err(Halt::Reset(step)) if progress.restarts >= request.restarts => {
                 let why = "the program asks for a reset, and --restarts allows no other start";
                 powered = true;
-                break (
-                    board,
-                    hart,
-                    Err(format!("stopped after {step} steps: {why}")),
-                );
+                break Err(format!("stopped after {step} steps: {why}"));
             }
             Err(Halt::Reset(step)) => {
-                restarts += 1;
-                eprintln!("board run: the program asks for a reset after {step} steps: restart {restarts}");
-                input = board.take_input();
+                progress.restarts += 1;
+                let restart = progress.restarts;
+                eprintln!(
+                    "board run: the program asks for a reset after {step} steps: restart {restart}"
+                );
+                let mut input = board.take_input();
                 match outside.typist.look(step, board.said()) {
                     Ok(keys) => input.extend(keys),
-                    Err(why) => break (board, hart, Err(why)),
+                    Err(why) => break Err(why),
                 }
                 remarks(&mut board);
                 outside.typist.script.starts_again();
                 shares.starts_again();
                 shown.written = 0;
-                taken = step;
-                disk = board
-                    .into_disk()
-                    .unwrap_or_else(|| VirtioBlk::new(Vec::new()));
+                let disk = board.into_disk();
+                let disk = disk.unwrap_or_else(|| VirtioBlk::new(Vec::new()));
+                (board, hart) = (new(&input, &recorded, disk), start());
+                if let Err(why) = load(&mut board, &image, &bytes) {
+                    return refused(&request.program, &why);
+                }
+                progress.taken = step;
+                progress.starts();
             }
         }
     };
@@ -955,6 +1163,12 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk)
     }
     if let Some(left) = outside.typist.script.left() {
         eprintln!("{left}");
+    }
+    if let Some((after, _)) = &request.snapshot {
+        eprintln!("no snapshot: the run ended first, not after {after} steps");
+    }
+    if file.is_none() && origin.has_a_file() {
+        eprintln!("what the program wrote on the disk is not kept: the run began with --disk, and went on without it");
     }
     match outside.network.ends() {
         Ok(None) => {}
@@ -981,6 +1195,47 @@ fn run<M: Machine>(request: &Request, new: impl Fn(&[u8], &[Vec<u8>], VirtioBlk)
         }
     }
     code
+}
+
+/// Whether the run that `progress` comes from can go on as `request` says, with `next` to type when its own
+/// `script` is done.
+fn goes_on(
+    request: &Request,
+    progress: &Progress,
+    script: &mut Script,
+    next: Script,
+) -> Result<(), String> {
+    let taken = progress.taken;
+    if taken >= request.steps {
+        let steps = request.steps;
+        return Err(format!(
+            "it is after {taken} steps, and --steps allows {steps} in all"
+        ));
+    }
+    if let Some((after, _)) = request
+        .snapshot
+        .as_ref()
+        .filter(|(after, _)| *after <= taken)
+    {
+        return Err(format!(
+            "it is after {taken} steps, and --snapshot-after wants to stop after {after}"
+        ));
+    }
+    if request.serial_script.is_some() {
+        script
+            .goes_on_with(next)
+            .map_err(|left| format!("{left}: --serial-script comes too early"))?;
+    }
+    Ok(())
+}
+
+/// The timer that expires next, the machine's or the supervisor's, if one is set.
+fn a_timer(clint: &Clint, hart: &ArchitecturalState) -> Option<String> {
+    let now = clint.mtime();
+    // One that has expired is not under way, and all ones is what a program writes for never.
+    let due = [clint.mtimecmp(0), hart.csr_raw(CSR_STIMECMP)].into_iter();
+    let next = due.filter(|due| *due > now && *due != u64::MAX).min()?;
+    Some(format!("a timer that expires in {} steps", next - now))
 }
 
 /// What became of the run, on standard error.

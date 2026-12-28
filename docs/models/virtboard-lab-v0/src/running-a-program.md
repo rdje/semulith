@@ -31,6 +31,23 @@ command counts that on the processor, by the page table each program runs under.
 `--stop-at 0x80200000` ends the run before the instruction at that address, with exit code 0. `--save DIRECTORY` makes the directory and writes two files at the end of any run:
 `processor.sexp` with the pc, the mode, the registers and the CSRs, and `ram.bin` with the whole RAM. The devices are not in them.
 
+## Stopping a run and going on later
+
+```text
+$ cargo run --release -p semulith-cli -- board run system.elf --board virtboard-lab-v0 --steps 90000000000 \
+    --serial-script log-in.script --snapshot-after 4000000000 --snapshot ready.snapshot
+$ cargo run --release -p semulith-cli -- board run system.elf --board virtboard-lab-v0 --steps 90000000000 \
+    --resume ready.snapshot --serial-script experiment.script
+```
+
+The first command stops after 4,000,000,000 steps and writes everything into a new file. The second one goes on with the next step, in another process, today or next week. What it prints and does is what the first would have
+printed and done. You can go on from one file as often as you like, so a system has to start only once.
+
+- `--steps` and `--restarts` count from the beginning of the run, not from the stop.
+- What the script still had to do is in the file. When it is done, another `--serial-script` may follow, and its first `wait` looks behind what the last one found.
+- The file belongs to the board, the program and the very build of the command that wrote it. Another one refuses it, and says why. So does a file that is damaged.
+- The first board, `netboard-lab-v0`, has no snapshots.
+
 ## How a run ends
 
 | What is said | When | Exit code |
@@ -39,6 +56,7 @@ command counts that on the processor, by the page table each program runs under.
 | `failed`, or another status | the program stored another request there | 1 |
 | `the program asks for a reset` | it stored `0x7777` there, and `--restarts` allows no other start | 1 |
 | `stopped at` | the program came to the address of `--stop-at` | 0 |
+| `stopped after` | `--snapshot-after` steps are taken, and the run is in the file | 0 |
 | `ended` | the program jumps to itself or waits, and neither the processor's nor the board's timer can wake it | 0 |
 | `crashed` | a trap leads to a handler that traps at its own first instruction, again and again | 1 |
 | `still running` | the step budget is spent | 1 |

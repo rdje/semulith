@@ -220,8 +220,10 @@ physical address/width/valid reservation, ACTIVE/WAITING state, and the complete
 declared memory region. CSR aliases are reconstructed from their shared storage.
 Cleared reservation metadata and invalid TLB slots remain exact. The library
 also retains typed laboratory fault regions; the ELF CLI uses ordinary flat memory.
-This format covers the single-hart laboratory. Board/device state and external
-event streams need their own declared snapshot contract.
+This format covers the single-hart laboratory. A run on a board has a snapshot of its
+own, which `semulith board run --snapshot` writes and `--resume` reads (`P7-COMPUTER.6`).
+It holds the processor, the memory, the disk, what each device has under way, and what is
+left of the script and of a network recording. It is bound to the build that wrote it.
 
 For an ELF built at `target/guest.elf`, these commands record and resume a run
 with 64 KiB of memory. All paths are relative to the repository root:

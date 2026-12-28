@@ -134,7 +134,7 @@
     (input-injection recorded-backends)
     (execution-budget step-budget)
     (trace-selection absent)
-    (snapshots absent))
+    (snapshots snapshot-resume))
 
   (decision
     (id "D-VIRT-SCOPE")

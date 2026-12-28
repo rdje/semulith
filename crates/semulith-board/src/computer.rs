@@ -258,6 +258,12 @@ impl Computer {
         self.now
     }
 
+    /// The ticks until the next packet arrives, if one is on its way.
+    #[must_use]
+    pub fn packet_in(&self) -> Option<u64> {
+        self.wire.due().map(|tick| tick - self.now)
+    }
+
     /// `passage` is on its way to the board. Packets that arrive in the same tick do so in the order in
     /// which they were brought.
     ///

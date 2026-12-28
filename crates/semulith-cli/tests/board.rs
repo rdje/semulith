@@ -5,6 +5,9 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
+
+#[path = "board/snapshot.rs"]
+mod snapshot;
 use std::sync::{Mutex, PoisonError};
 
 fn probe(name: &str) -> &'static Probe {

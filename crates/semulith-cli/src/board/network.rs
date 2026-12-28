@@ -28,6 +28,8 @@
 //! and whatever the machine sends has to be what it sent then. One thing can differ. A program that
 //! waits for ever is found out as soon as nothing more is recorded, and not only when the other machine
 //! has said that it has nothing to say.
+use semulith_board::carried;
+use semulith_board::carry::{Carrier, Carry, Damaged};
 #[cfg(doc)]
 use semulith_board::computer::WIRE_TICKS;
 use semulith_board::computer::{Computer, NotOnTheWire, Passage};
@@ -51,6 +53,7 @@ struct Start {
     arrives: Vec<Passage>,
     sent: VecDeque<Passage>,
 }
+carried!(Start { arrives, sent });
 
 enum End {
     Nobody,
@@ -65,6 +68,27 @@ pub struct Network {
     starts: usize,
     /// The packets that have left it.
     sent: u64,
+}
+/// Nobody at the other end, or what is left of a recording. A run with another program there has no snapshot,
+/// and neither has one that is being recorded: the options refuse both.
+impl Carry for Network {
+    fn carry(&mut self, by: &mut Carrier<'_>) -> Result<(), Damaged> {
+        let Self {
+            end,
+            record: _,
+            starts,
+            sent,
+        } = self;
+        let mut recording = match end {
+            End::Nobody => None,
+            End::Recording(starts) => Some(std::mem::take(starts)),
+            End::Program(_) => return Err(Damaged("another machine that is a program")),
+        };
+        recording.carry(by)?;
+        *end = recording.map_or(End::Nobody, End::Recording);
+        starts.carry(by)?;
+        sent.carry(by)
+    }
 }
 
 impl Network {

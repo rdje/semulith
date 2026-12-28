@@ -179,6 +179,15 @@ preserves the relevant CPU, device and event state.
   38 faults were planted. 35 were caught at once. The other three, a value that is there no longer and two about a break, needed tests that did not exist; they are there now.
   Rejected: a format that outlives the code. It would need a rule for each old form of each part, and a snapshot can be made again by its run. Slice b's file names the build that wrote it instead. And copying the memory of this
   process: it holds addresses of this computer.
+  Slice b (`2026-12-28`, `SEMULITH-P7-0019`; evidence target/p7/u): **`semulith board run` can stop a run and go on with it in another process.** `--snapshot-after N --snapshot FILE` stops after N steps and writes the file;
+  `--resume FILE` goes on. Beside the board the file holds what a run knows outside it: how far it has come, the last traps, what is still to be typed, and what is left of a recording. The command looks at the console and at the wire at
+  fixed steps of the run and never by a clock, so a stop between two looks changes nothing.
+  **What does not fit is refused before anything runs** (`W-SNAPSHOT-REFUSED`): a file that is cut short, too long or has one bit changed (a SHA-256 stands before the contents), another build of the command, another board, another
+  program, and another disk than the one with which the run began. Each refusal has its own words.
+  At a stop the command says what was under way: a request to the disk, a packet, a timer. The workload asks for a stop with all three at once, and slice c has to show one.
+  Choices worth naming: a snapshot belongs to the very executable that wrote it. That is strict, and it can never read a state wrongly. The file that is the disk stays as it was at a stop, and only the process that ends the
+  run writes it. Another machine that is a program has a state that nobody here can save, so its recording is played instead. Another script may follow one that is done, so a system need start only once for many experiments.
+  44 faults were planted, and all are caught. Two of them were not at first, a stop that lies beyond the budget and a packet that is reported long before it leaves; the tests have a case for each now.
 
 - ID: `P7-COMPUTER.7` — **the `SYSTEM` gate report**
   Status: `pending`
@@ -189,7 +198,7 @@ preserves the relevant CPU, device and event state.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `P7-COMPUTER.6` | `active` | slice b: the command stops a run, and goes on with it in another process |
+| 1 | `P7-COMPUTER.6` | `active` | slice c: a Linux run in more than a hundred processes (`W-SNAPSHOT`) |
 | 2 | `P7-COMPUTER.5` | `pending` | the whole system restarts while its disk and its network are busy; the first test of it left the network idle and is being repaired |
 
 ## Decisions
@@ -213,6 +222,14 @@ preserves the relevant CPU, device and event state.
 - `P6-LINUX` gate `LINUX`: it blocks the claim, not the work.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P7-COMPUTER.6` slice b (`2026-12-28`, `SEMULITH-P7-0019`):
+
+- [x] **ROOT CAUSE (the issue)** — `git grep -c 'snapshot-after' -- crates/semulith-cli/src` found no line: the command had a snapshot of the processor alone (`semulith snapshot`), and none of a board.
+- [x] **FIX** — `crates/semulith-cli/src/board/snapshot.rs`; three options and the loop of a run in `board.rs`; the state of the script, of the recording and of the count of shares.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-cli --test board`: `test result: ok. 52 passed; 0 failed`, seven of them new: runs with packets on the wire, with requests at the disk, over a reset, with a script and with both timers, each whole and in pieces. 44 of 44 planted defects caught (`target/p7/u/mutations.log`).
+- [x] **NO REGRESSION** — the other tests of the command pass unchanged, though the loop of a run was rewritten: the first board is made before the terminal is prepared now; the quick checks: `rc=0` for each (`target/p7/u/pre.log`).
+- [x] **LOCKSTEP** — the page of both boards about running a program, their lists of gaps, `docs/ARCHITECTURE.md` §7, the toolbox, the P7 chapter, live documents.
 
 `P7-COMPUTER.6` slice a (`2026-12-28`, `SEMULITH-P7-0018`):
 
@@ -381,6 +398,7 @@ preserves the relevant CPU, device and event state.
 | `2026-12-25` | `P7-COMPUTER.4` e | the judge's tests and planted faults | 212 tests pass; 19 of 19 faults caught |
 | `2026-12-28` | `P7-COMPUTER.4` f | `linux_system.py --run alpine-net-on-computer` | passes, 6,517,354,687 steps, 921 packets checked |
 | `2026-12-28` | `P7-COMPUTER.6` a | state out and back at every step of the probes; planted faults | 221 tests pass; 38 of 38 faults caught |
+| `2026-12-28` | `P7-COMPUTER.6` b | runs whole and in pieces; snapshots that do not fit; planted faults | 52 tests pass; 44 of 44 faults caught |
 
 ## Commit Log
 
@@ -403,6 +421,7 @@ preserves the relevant CPU, device and event state.
 | `P7-COMPUTER.4` e | `SEMULITH-P7-0015` | the card's firmware probe |
 | `P7-COMPUTER.4` f | `SEMULITH-P7-0016` | Linux on the network |
 | `P7-COMPUTER.6` a | `SEMULITH-P7-0018` | the state of a board, out and back |
+| `P7-COMPUTER.6` b | `SEMULITH-P7-0019` | the command stops a run and goes on |
 
 ## Changelog
 
@@ -424,3 +443,4 @@ preserves the relevant CPU, device and event state.
 - `2026-12-25`: `.4` slice e done (`SEMULITH-P7-0015`): the network card has a firmware probe; slice f, Linux on the network, is next.
 - `2026-12-28`: `.4` done with slice f (`SEMULITH-P7-0016`): Linux fetches a file and serves files over the network, with packets lost on the way; `.5`, the restart of the whole system, is next.
 - `2026-12-28`: `.6` begun with slice a (`SEMULITH-P7-0018`): the whole state of a board can be taken out and put back, proved at every step of every firmware probe; slice b, the command, is next.
+- `2026-12-28`: `.6` slice b done (`SEMULITH-P7-0019`): the command stops a run, saves it and goes on in another process, and refuses each snapshot that does not fit; slice c, Linux in a hundred pieces, is next.

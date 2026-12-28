@@ -102,6 +102,7 @@ impl<'a> Carrier<'a> {
 }
 
 /// `carried!(Part { every, field, of, it });`, and `carried!(Part<N> { … });` for one with `N` of something.
+#[macro_export]
 macro_rules! carried {
     ($part:ident $(<$n:ident>)? { $($field:ident),* $(,)? }) => {
         impl $(<const $n: usize>)? $crate::carry::Carry for $part $(<$n>)? {
@@ -159,6 +160,15 @@ impl Carry for usize {
         let mut number = *self as u64;
         number.carry(by)?;
         *self = Self::try_from(number).map_err(|_| Damaged("a number of this host"))?;
+        Ok(())
+    }
+}
+
+impl Carry for String {
+    fn carry(&mut self, by: &mut Carrier<'_>) -> Result<(), Damaged> {
+        let mut bytes = std::mem::take(self).into_bytes();
+        bytes.carry(by)?;
+        *self = Self::from_utf8(bytes).map_err(|_| Damaged("a text"))?;
         Ok(())
     }
 }

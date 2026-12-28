@@ -10,6 +10,8 @@
 //! An empty line does nothing, and neither does one that starts with `#`. The console is looked at
 //! every so many steps of the program and never by a clock of the host, so one program and one
 //! script always give the same run.
+use semulith_board::carried;
+use semulith_board::carry::{Carrier, Carry, Damaged};
 use std::collections::VecDeque;
 
 const ENTER: u8 = b'\r';
@@ -19,6 +21,32 @@ enum Act {
     Wait(String),
     At(u64),
     Keys(Vec<u8>),
+}
+impl Default for Act {
+    fn default() -> Self {
+        Self::Keys(Vec::new())
+    }
+}
+
+impl Carry for Act {
+    fn carry(&mut self, by: &mut Carrier<'_>) -> Result<(), Damaged> {
+        let (mut what, mut text, mut step, mut keys) = match std::mem::take(self) {
+            Self::Wait(text) => (0u8, text, 0, Vec::new()),
+            Self::At(step) => (1, String::new(), step, Vec::new()),
+            Self::Keys(keys) => (2, String::new(), 0, keys),
+        };
+        what.carry(by)?;
+        text.carry(by)?;
+        step.carry(by)?;
+        keys.carry(by)?;
+        *self = match what {
+            0 => Self::Wait(text),
+            1 => Self::At(step),
+            2 => Self::Keys(keys),
+            _ => return Err(Damaged("an act of the script")),
+        };
+        Ok(())
+    }
 }
 
 /// The acts that are still to be done.
@@ -30,6 +58,7 @@ pub struct Script {
     /// How much of the console the present `wait` has seen in vain.
     seen: usize,
 }
+carried!(Script { acts, from, seen });
 
 impl Script {
     /// Read a script.
@@ -87,6 +116,20 @@ impl Script {
     /// The machine starts again, with an empty console.
     pub fn starts_again(&mut self) {
         (self.from, self.seen) = (0, 0);
+    }
+
+    /// `next` goes on where this script ended: its first `wait` starts to look behind what the last one found.
+    ///
+    /// # Errors
+    /// What this script is still waiting for.
+    pub fn goes_on_with(&mut self, next: Self) -> Result<(), String> {
+        match self.left() {
+            Some(left) => Err(left),
+            None => {
+                self.acts = next.acts;
+                Ok(())
+            }
+        }
     }
 
     /// Whether every act is done.

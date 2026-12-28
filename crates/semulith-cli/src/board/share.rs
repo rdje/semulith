@@ -3,6 +3,7 @@
 //! It is seen on the processor and not asked of the operating system. A program is what runs in user
 //! mode under one page table, which `satp` names. Between a supervisor timer interrupt that is taken
 //! in user mode and the next instruction in user mode no program ran, so none gave the processor up.
+use semulith_board::carried;
 use semulith_core::exec_rv64gc::HartEvent;
 use semulith_core::privilege::{PrivilegeMode, PrivilegedHart};
 use semulith_core::state_rv64gc::{ArchitecturalState, CSR_SATP};
@@ -19,6 +20,11 @@ pub struct Shares {
     /// Those after which another program went on.
     given: u64,
 }
+carried!(Shares {
+    waiting,
+    taken,
+    given
+});
 
 impl Shares {
     /// Before each instruction of `hart`.

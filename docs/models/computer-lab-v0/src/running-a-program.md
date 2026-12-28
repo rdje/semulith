@@ -28,6 +28,16 @@ $ python3 scripts/linux_system.py --build alpine-on-computer
 $ python3 scripts/linux_system.py --run alpine-on-computer
 ```
 
+## Stopping a run with a disk or a network
+
+The [second board's page](../../virtboard-lab-v0/src/running-a-program.md) shows how to stop a run and go on later. Two things are special here.
+
+- **The disk is in the snapshot.** The file that `--disk` names stays as it was when the run stops, and the process that ends the run writes it. Name it again when you go on, unchanged. If you leave it out the run goes on
+  all the same, and the command says that nobody keeps what is on the disk.
+- **The other machine is not.** It is a program with a state of its own. Record a whole run with `--network-record`, and stop and go on with `--network-replay`. What is left of the recording is in the snapshot.
+
+When a run stops, the command says what was under way: a request to the disk, a packet, a timer.
+
 ## Another program is the other machine
 
 ```text

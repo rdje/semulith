@@ -113,6 +113,15 @@ impl Clint {
         self.mtime >= self.harts[hart].mtimecmp
     }
 
+    /// When the timer of `hart` expires, on the clock that [`Clint::mtime`] reads.
+    ///
+    /// # Panics
+    /// If the block has no such hart.
+    #[must_use]
+    pub fn mtimecmp(&self, hart: usize) -> u64 {
+        self.harts[hart].mtimecmp
+    }
+
     /// Accesses to a reserved offset (`REQ-D-CLINT-RESERVED`), which a guest cannot see.
     #[must_use]
     pub fn off_map(&self) -> u64 {

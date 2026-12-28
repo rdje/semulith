@@ -52,6 +52,11 @@ impl DiskFile {
         Ok((file, disk))
     }
 
+    /// Whether no program can write the disk.
+    pub fn is_read_only(&self) -> bool {
+        self.read_only
+    }
+
     /// The machine is off, and `left` is on its disk: write that to the file, if it is new.
     pub fn keep(&self, left: &[u8]) -> Result<(), String> {
         if self.read_only {
