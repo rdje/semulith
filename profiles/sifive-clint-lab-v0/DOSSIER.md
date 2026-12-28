@@ -58,3 +58,4 @@ Its book is [`docs/models/sifive-clint-lab-v0/`](../../docs/models/sifive-clint-
 | `contract-obligations.sexp` | the same 18 as promises, each with a positive and a negative check in `crates/semulith-board/src/clint/checks.rs` |
 | `expectations/` | 14 steps in three files: the timer, the software interrupt, a compare value written in halves |
 | `sources.sexp`, `state.sexp`, `profile.sexp`, `identity.sexp` | the pins, the state, the decisions, the release identity |
+| `registers.sexp` | where each register is, how wide it is and how it is accessed; a test compares it with the model |

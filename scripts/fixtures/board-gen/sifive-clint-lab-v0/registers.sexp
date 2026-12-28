@@ -1,0 +1,5 @@
+(registers (profile_id "sifive-clint-lab-v0")
+  (note "A frozen part for the controls.")
+  (register (id "msip") (at 0x0) (width_bits 32) (access_bits 32) (access read-write) (each (of "hart") (first 0) (apart 0x4) (count-of harts)) (requirement "REQ-D-CLINT-MAP"))
+  (register (id "mtimecmp") (at 0x4000) (width_bits 64) (access_bits 32) (access_bits 64) (access read-write) (each (of "hart") (first 0) (apart 0x8) (count-of harts)) (requirement "REQ-D-CLINT-MAP"))
+  (register (id "mtime") (at 0xbff8) (width_bits 64) (access_bits 32) (access_bits 64) (access read-write) (requirement "REQ-D-CLINT-MAP")))

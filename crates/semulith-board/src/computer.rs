@@ -32,6 +32,7 @@ mod wire;
 pub mod map {
     use super::Region;
     use crate::plic::Shape;
+    use crate::registers::*;
     include!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../generated/profiles/computer-lab-v0/map.rs"

@@ -90,7 +90,8 @@
   (reason "Only a timer block has the registers mtime and mtimecmp.")
   (authority specification) (source "FU540-C000 v1p5 §9.1, Table 37 (REQ-D-CLINT-MAP)") (kept-by rules)
   (control (change (from "(unit \"sifive-clint-lab-v0\")") (to "(unit \"sifive-test-lab-v0\")"))
-           (change (from "(kind sifive-clint)") (to "(kind sifive-test)"))))
+           (change (from "(kind sifive-clint)") (to "(kind sifive-test)"))
+           (change (from "    (access-widths 32)\n    (access-widths 64)\n") (to "    (access-widths 32)\n"))))
 
 (rule (id "BR-CLOCK-RATE") (of description)
   (statement "A clock has a rate and at least one tick for each step.")
@@ -199,23 +200,31 @@
   (authority laboratory) (source "P5-BOARD.4") (kept-by tool)
   (controlled-in (file "xtask/src/check_board_verdict.rs") (name "RED a deferred obligation no decision answers")))
 
+(rule (id "BR-PART-REGISTERS") (of part)
+  (statement "Every device's part says where its registers are, and no two can be reached at one place in one direction.")
+  (reason "What a region has to hold and how it may be read follows from them.")
+  (authority laboratory) (source "BOARD-COMPOSE.2") (kept-by rules)
+  (control (change (from "(unit \"virtio-blk-lab-v0\")") (to "(unit \"virtio-blk-lab-v99\")"))))
+
 (rule (id "BR-PART-WINDOW") (of part)
   (statement "A device's region holds all of its registers.")
   (reason "A register past the end of the region cannot be reached.")
-  (authority specification) (source "the part's register map") (kept-by nothing)
-  (open (owner "BOARD-COMPOSE.2") (today "A controller with a region of 4 KiB, whose claim registers lie 2 MiB further on, is accepted.")))
+  (authority specification) (source "the part's registers.sexp") (kept-by rules)
+  (control (change (from "(base \"0xc00_0000\") (size \"0x60_0000\")") (to "(base \"0xc00_0000\") (size \"0x20_1000\")")))
+  (control (change (from "(base \"0x200_0000\") (size \"0x1_0000\")") (to "(base \"0x200_0000\") (size \"0xbff8\")"))))
 
 (rule (id "BR-PART-ALIGNED") (of part)
   (statement "A device's region begins where its widest register can be read in one aligned access.")
   (reason "The processor asks for aligned accesses, and the board refuses others at a device.")
-  (authority contract) (source "rv64gc-lab-v0: OB-GC-ENV-DATA-ACCESS-V4") (kept-by nothing)
-  (open (owner "BOARD-COMPOSE.2") (today "A timer block at the odd address 0x2000001 is accepted.")))
+  (authority contract) (source "rv64gc-lab-v0: OB-GC-ENV-DATA-ACCESS-V4") (kept-by rules)
+  (control (change (from "(base \"0x200_0000\")") (to "(base \"0x200_0004\")"))))
 
 (rule (id "BR-PART-WIDTHS") (of part)
   (statement "A device answers the widths of access that its registers have.")
   (reason "A register of 32 bits cannot be read a byte at a time unless its source says so.")
-  (authority specification) (source "the part's register map") (kept-by nothing)
-  (open (owner "BOARD-COMPOSE.2") (today "A timer block that answers single bytes only is accepted.")))
+  (authority specification) (source "the part's registers.sexp") (kept-by rules)
+  (control (change (from "    (access-widths 32)\n    (access-widths 64)\n") (to "    (access-widths 32)\n    (access-widths 64)\n    (access-widths 8)\n")))
+  (control (change (from "    (access-widths 32)\n    (access-widths 64)\n") (to "    (access-widths 64)\n"))))
 
 ;; The start: what firmware and a kernel need before they can run.
 (rule (id "BR-START-MEMORY") (of start)

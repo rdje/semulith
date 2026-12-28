@@ -89,3 +89,4 @@ up, to the records beside the index.
 | [Linux's firmware is OpenSBI (2026-12-24)](../decision_linux-firmware-is-opensbi.md) | `decision` | Which firmware runs below Linux on a board, in which version, and what would change that? |
 | [Several harts take turns (2026-12-28)](../decision_several-harts-take-turns.md) | `decision` | In which order do several harts of one machine execute, and what is promised to each? |
 | [Every board keeps declared rules (2026-12-28)](../decision_every-board-keeps-declared-rules.md) | `decision` | Which rules does a board's description have to keep, where are they written, and what refuses a board that breaks one? |
+| [Models and boards come before the console page (2026-12-25)](../decision_models-and-boards-before-the-console.md) | `decision` | What is worked on next, and when does work on the console page go on? |

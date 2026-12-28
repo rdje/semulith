@@ -1,0 +1,5 @@
+(registers (profile_id "virtio-blk-lab-v0")
+  (note "A frozen part for the controls.")
+  (register (id "magic_value") (at 0x0) (width_bits 32) (access_bits 32) (access read) (requirement "REQ-D-VBLK-LAYOUT"))
+  (register (id "status") (at 0x70) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-VBLK-LAYOUT"))
+  (register (id "capacity") (at 0x100) (width_bits 64) (access_bits 8) (access_bits 16) (access_bits 32) (access read) (requirement "REQ-D-VBLK-CAPACITY")))

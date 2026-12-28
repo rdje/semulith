@@ -1,0 +1,7 @@
+(registers (profile_id "tl16c550c-lab-v0")
+  (note "A frozen part for the controls.")
+  (register (id "rbr") (at 0x0) (width_bits 8) (access_bits 8) (access read) (when (register "lcr") (bit 7) (is 0)) (requirement "REQ-D-16550-MAP"))
+  (register (id "thr") (at 0x0) (width_bits 8) (access_bits 8) (access write) (when (register "lcr") (bit 7) (is 0)) (requirement "REQ-D-16550-MAP"))
+  (register (id "dll") (at 0x0) (width_bits 8) (access_bits 8) (access read-write) (when (register "lcr") (bit 7) (is 1)) (requirement "REQ-D-16550-DLAB"))
+  (register (id "lcr") (at 0x3) (width_bits 8) (access_bits 8) (access read-write) (requirement "REQ-D-16550-MAP"))
+  (register (id "lsr") (at 0x5) (width_bits 8) (access_bits 8) (access read) (requirement "REQ-D-16550-MAP")))

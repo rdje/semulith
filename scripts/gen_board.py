@@ -21,7 +21,7 @@ generator emits eight artifacts into the board's own directory:
                               P5-BOARD.4) mirrored for the model route
   map.md                      the human-readable generated map (the DOSSIER links to it, the
                               unit book includes it — one owner, two readers)
-  map.rs                      the same regions as Rust constants, which `crates/semulith-board`
+  map.rs                      the same regions and the devices' registers as Rust constants, which `crates/semulith-board`
                               decodes an address with (P5-BOARD.5 b)
   probes.rs                   the board's firmware probes, assembled, with what each must see
                               (`gen_probes.py`, P5-BOARD.5 d); only for a board with probes/
@@ -128,6 +128,12 @@ def _strings(form, name) -> list[str]:
 
 
 def read_board(board_dir: Path) -> dict:
+    """The board as its definition says, with the registers of its parts."""
+    board = _read_definition(board_dir)
+    return {**board, "registers": R.read_registers(board)}
+
+
+def _read_definition(board_dir: Path) -> dict:
     path = board_dir / "board.sexp"
     if not path.is_file():
         raise GenError(f"{board_dir}: no board.sexp — a board is discovered by its "
@@ -415,7 +421,23 @@ def render_rust_map(board: dict) -> str:
             if d["source"] is not None:
                 out += ["", f"/// `{d['id']}` is this source of `{control['device']}`.",
                         f"pub const {d['id'].upper()}_SOURCE: usize = {d['source']};"]
-    return "\n".join(out) + "\n"
+    return "\n".join(out + _rust_devices(board)) + "\n"
+
+
+def _rust_devices(board: dict) -> list[str]:
+    """Each device with its region and the registers of its part, as many of each as this board has (BOARD-COMPOSE.2)."""
+    out = ["", "/// The devices with their regions and registers, in the order of the board's definition.", "pub const DEVICES: &[Device] = &["]
+    for d in board["devices"]:
+        region = next(r["name"] for r in board["regions"] if r["device"] == d["id"])
+        out += ["    Device {", f'        name: "{d["id"]}",', f"        region: {region.upper()},", "        registers: &["]
+        for r in R.laid_out(board, d["id"]):
+            each = ", ".join(f'Each {{ apart: {fmt_hex(e["apart"])}, count: {e["count"]} }}' for e in r["each"])
+            widths = ", ".join(str(w) for w in r["widths"] if w in d["access_widths"])
+            access = "".join(word.capitalize() for word in r["access"].split("-"))
+            out.append(f'            Register {{ name: "{r["id"]}", at: {fmt_hex(r["at"])}, bytes: {r["bits"] // 8}, widths: &[{widths}], '
+                       f"access: Access::{access}, each: &[{each}] }},")
+        out += ["        ],", "    },"]
+    return out + ["];"]
 
 
 # --------------------------------------------------------------------------- the derivation

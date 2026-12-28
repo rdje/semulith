@@ -65,3 +65,4 @@ Beside its registers the model holds two bits for each source: the level of its 
 | `contract-obligations.sexp` | the same 30 as promises, each with a positive and a negative check in `crates/semulith-board/src/plic/checks.rs` |
 | `expectations/` | 22 steps in four files: from request to completion, the threshold, a completion that does not count, two contexts |
 | `sources.sexp`, `state.sexp`, `profile.sexp`, `identity.sexp` | the pin, the state, the decisions, the release identity |
+| `registers.sexp` | where each register is, how wide it is and how it is accessed; a test compares it with the model |

@@ -55,3 +55,4 @@ Its book is [`docs/models/sifive-test-lab-v0/`](../../docs/models/sifive-test-la
 | `contract-obligations.sexp` | the same 13 as promises, each with a positive and a negative check in `crates/semulith-board/src/finisher/checks.rs` |
 | `expectations/` | nine writes and what each asks for |
 | `sources.sexp`, `state.sexp`, `profile.sexp`, `identity.sexp` | the pins, the state, the decisions, the release identity |
+| `registers.sexp` | where each register is, how wide it is and how it is accessed; a test compares it with the model |

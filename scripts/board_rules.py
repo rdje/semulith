@@ -13,7 +13,9 @@ keep it. A board that keeps the rules can be put together; that it is right is f
 from __future__ import annotations
 
 from collections import Counter
+import itertools
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -29,6 +31,7 @@ SCHEMA = "schema/board-rules.sexp"
 SERIAL = ("sifive-uart", "tl16c550c")   # the kinds of device that are a serial port, a clock, an interrupt controller
 CLOCK, CONTROLLER = ("sifive-clint",), ("riscv-plic",)
 SOURCES, CONTEXTS, PRIORITY = 1023, 15872, 32   # the most a RISC-V PLIC has (REQ-D-PLIC-SOURCES, -CONTEXTS, -MAP)
+HARTS = 1                               # every contract of a processor here has one hart; MC-MULTICORE.1 changes that
 GENERATORS = ("scripts/gen_board.py", "scripts/gen_platform.py")
 
 
@@ -40,6 +43,90 @@ def hexa(value: int) -> str:
 
 def twice(names) -> list[str]:
     return [name for name, count in Counter(names).items() if count > 1]
+
+
+# ---------------------------------------------------------------------------- the registers of the parts
+
+def read_registers(board: dict) -> dict:
+    """For each device where its registers are (profiles/<unit>/registers.sexp), or None. A copied board's own parts come first."""
+    found = {}
+    for unit in {d["unit"] for d in board["devices"]}:
+        paths = [folder / unit / "registers.sexp" for folder in (board["dir"].resolve().parent, ROOT / "profiles")]
+        path = next((p for p in paths if p.is_file()), None)
+        found[unit] = path and _registers(path)
+    return {d["id"]: found[d["unit"]] for d in board["devices"]}
+
+
+def _registers(path: Path) -> list[dict] | str:
+    """The registers of one part, or what is wrong with their file. Whether two of them are at one place depends on the board (`crowded`)."""
+    faults = Schema.validate_file(path, *Schema.load_schema(ROOT / "schema" / "registers.sexp"))
+    if faults:
+        return "; ".join(str(f) for f in faults)
+    number = lambda form, name: int(S.field(form, name))
+    registers = []
+    for r in S.children(S.read_file(path)[0], "register"):
+        when = S.children(r, "when")
+        registers.append({
+            "id": one(r, "id"), "at": number(r, "at"), "bits": number(r, "width_bits"), "access": one(r, "access"), "requirement": one(r, "requirement"),
+            "widths": [int(w) for f in S.children(r, "access_bits") for w in f[1:]],
+            "each": [{"of": one(e, "of"), "first": number(e, "first"), "apart": number(e, "apart"),
+                      "count": int(one(e, "count")) if S.children(e, "count") else one(e, "count-of")} for e in S.children(r, "each")],
+            "when": {"register": one(when[0], "register"), "bit": number(when[0], "bit"), "is": number(when[0], "is")} if when else None})
+    bits = {r["id"]: r["bits"] for r in registers}
+    said = [f"register '{n}' is declared twice" for n in twice(r["id"] for r in registers)]
+    for r in registers:
+        if r["at"] < 0 or r["bits"] < 8 or r["bits"] % 8:
+            said.append(f"register '{r['id']}' has no whole bytes from its place on")
+        said += [f"register '{r['id']}' takes accesses of {w} bits, which no processor makes" for w in r["widths"] if w not in (8, 16, 32, 64)]
+        if (w := r["when"]) and not (0 <= w["bit"] < bits.get(w["register"], 0) and w["is"] in (0, 1)):
+            said.append(f"register '{r['id']}' depends on bit {w['bit']} of '{w['register']}', which this part does not have")
+    said += [f"register '{r['id']}' has an array without a room or a number" for r in registers for e in r["each"]
+             if e["apart"] < 1 or (isinstance(e["count"], int) and e["count"] < 1)]
+    return "; ".join(said) or registers
+
+
+def crowded(registers: list[dict]) -> str | None:
+    """Two registers that a program would reach at one place in one direction, both there at the same time. Every count is a number here."""
+    for r in registers:
+        for outer, inner in zip(r["each"], r["each"][1:]):
+            if min(outer["count"], inner["count"]) > 0 and inner["count"] * inner["apart"] > outer["apart"]:
+                return f"the {inner['of']}s of '{r['id']}' need {hexa(inner['count'] * inner['apart'])} bytes, and the next {outer['of']} begins after {hexa(outer['apart'])}"
+    asked = sorted({(w["register"], w["bit"]) for r in registers if (w := r["when"])})
+    for way in ("read", "write"):
+        for bits in itertools.product((0, 1), repeat=len(asked)):
+            now = dict(zip(asked, bits))
+            there = [r for r in registers if way in r["access"] and (not (w := r["when"]) or now[w["register"], w["bit"]] == w["is"])]
+            places = sorted((start, r["bits"] // 8, r["id"]) for r in there for start in _places(r))
+            for (start, size, name), (following, _, other) in zip(places, places[1:]):
+                if following < start + size:
+                    return f"'{name}' and '{other}' are both at {hexa(following)} for a {way}"
+    return None
+
+
+def _places(register: dict) -> list[int]:
+    """The first byte of each one of a register."""
+    starts = [register["at"]]
+    for e in register["each"]:
+        starts = [start + n * e["apart"] for start in starts for n in range(e["count"])]
+    return starts
+
+
+def laid_out(board: dict, device: str) -> list[dict]:
+    """A device's registers as this board has them: every count a number."""
+    c = board["controller"]
+    # of more than a controller can have (BR-CONTROLLER-SHAPE) the registers have no place
+    return counted(board["registers"][device], min(c["sources"], SOURCES) if c else 0, min(len(c["contexts"]), CONTEXTS) if c else 0)
+
+
+def counted(registers: list[dict], sources: int, contexts: int) -> list[dict]:
+    has = {"harts": HARTS, "sources": sources, "source-words": sources // 32 + 1 if sources else 0, "contexts": contexts}
+    return [{**r, "each": [{**e, "count": has.get(e["count"], e["count"])} for e in r["each"]]} for r in registers]
+
+
+def reach(register: dict) -> int:
+    """The bytes from the device's base to the end of the last one of a register, 0 if there is none."""
+    counts = [e["count"] for e in register["each"]]
+    return register["at"] + sum((e["count"] - 1) * e["apart"] for e in register["each"]) + register["bits"] // 8 if all(counts) else 0
 
 
 # ---------------------------------------------------------------------------- the rules of a description
@@ -165,6 +252,51 @@ def console_serial(b):
     return _kind(b, {"device": b["console"]}, SERIAL, "serial console", "a serial port")
 
 
+def part_registers(b):
+    said = []
+    for d in b["devices"]:
+        r = b["registers"][d["id"]]
+        wrong = crowded(laid_out(b, d["id"])) if isinstance(r, list) else r or f"the part '{d['unit']}' has no registers.sexp"
+        said += [f"device '{d['id']}': {wrong}"] if wrong else []
+    return said
+
+
+def _placed(b):
+    """Each device whose registers are known, with its one region. Another part's registers (BR-DEVICE-UNIT) say nothing about it."""
+    windows = [r for r in b["regions"] if r["kind"] != "ram"]
+    for d in b["devices"]:
+        its = [r for r in windows if r["device"] == d["id"]]
+        if isinstance(b["registers"][d["id"]], list) and len(its) == 1 and d["unit"].startswith(f"{d['kind']}-lab-"):
+            yield d, its[0], laid_out(b, d["id"])
+
+
+def part_window(b):
+    said = []
+    for d, window, registers in _placed(b):
+        last = max(registers, key=reach)
+        if 0 < window["size"] < reach(last):
+            said.append(f"region '{window['name']}' has {hexa(window['size'])} bytes, and the registers of '{d['id']}' need {hexa(reach(last))}, "
+                        f"up to {last['id']}")
+    return said
+
+
+def part_aligned(b):
+    widest = {d["id"]: max(w for r in registers for w in r["widths"]) // 8 for d, _, registers in _placed(b)}
+    return [f"region '{window['name']}' begins at {hexa(window['base'])}, which is no multiple of the {widest[d['id']]} bytes that '{d['id']}' "
+            "is read by at once" for d, window, _ in _placed(b) if window["base"] % widest[d["id"]]]
+
+
+def part_widths(b):
+    said = []
+    for d, _, registers in _placed(b):
+        answers = set(d["access_widths"])
+        said += [f"device '{d['id']}' answers accesses of {w} bits, and none of its registers takes one" for w in sorted(answers)
+                 if not any(w in r["widths"] for r in registers)]
+        lost = [r["id"] for r in registers if not answers & set(r["widths"])]
+        said += [f"device '{d['id']}' answers accesses of {' and '.join(map(str, sorted(answers)))} bits, and none reaches {', '.join(lost)}"] if lost else []
+    return said
+
+
 def _kind(b, names, kinds, what, wanted):
     """The device that an element names is of a kind that can be that. A device that is not there is another rule's."""
     found = {d["id"]: d["kind"] for d in b["devices"]}.get(names["device"]) if names else None
@@ -179,6 +311,7 @@ RULES = {
     "BR-CONTROLLER-OWNER": controller_owner, "BR-CONTROLLER-KIND": controller_kind, "BR-CONTROLLER-SHAPE": controller_shape,
     "BR-SOURCE-NUMBER": source_number, "BR-SOURCE-THERE": source_there, "BR-SOURCE-ONE": source_one,
     "BR-CONSOLE-WIRED": console_wired, "BR-CONSOLE-SERIAL": console_serial,
+    "BR-PART-REGISTERS": part_registers, "BR-PART-WINDOW": part_window, "BR-PART-ALIGNED": part_aligned, "BR-PART-WIDTHS": part_widths,
 }
 
 
@@ -292,8 +425,25 @@ def listed() -> int:
     return 0
 
 
+def judge_parts(units: Path) -> list[str]:
+    """What is wrong with the parts' registers, on a board or not: the file, their places, and the requirements that they name."""
+    faults = []
+    for path in sorted(units.glob("*/registers.sexp")):
+        registers = _registers(path)
+        if isinstance(registers, str):
+            faults.append(f"{path.parent.name}: {registers}")
+            continue
+        wrong = crowded(counted(registers, sources=40, contexts=2))
+        faults += [f"{path.parent.name}: {wrong}"] if wrong else []
+        records = path.parent / "requirements.sexp"
+        known = set(re.findall(r'\(requirement \(id "([^"]+)"\)', records.read_text() if records.is_file() else ""))
+        faults += [f"{path.parent.name}: register '{r['id']}' names {r['requirement']}, which is no requirement of that unit"
+                   for r in registers if r["requirement"] not in known]
+    return faults
+
+
 def check() -> int:
-    faults = judge_catalogue()
+    faults = judge_catalogue() + judge_parts(ROOT / "profiles")
     boards = sorted((ROOT / "profiles").glob("*/board.sexp"))
     for path in boards:
         board, said = read(path)
@@ -324,7 +474,9 @@ def self_test() -> int:
 
     frozen = (ROOT / one(head, "board")).read_text()
     with tempfile.TemporaryDirectory(dir=scratch()) as tmp:
-        place = Path(tmp) / "board.sexp"
+        shutil.copytree((ROOT / one(head, "board")).parent, tmp, dirs_exist_ok=True)
+        place = Path(tmp) / "board" / "board.sexp"
+        place.parent.mkdir()
 
         def broken(text: str) -> list[tuple[str, str]]:
             place.write_text(text)
@@ -343,7 +495,39 @@ def self_test() -> int:
                 said = [] if lost else broken(text)
                 arm(f"{name} alone refuses its broken board", {n for n, _ in said} == {name}, f"the text stands not once: {lost}" if lost else said)
         many = frozen.replace('(context "hart 0 in machine mode")', '(context "hart 0 in machine mode") ' * 15872)   # and the other one
-        arm("one context too many", [n for n, _ in broken(many)] == ["BR-CONTROLLER-SHAPE"])
+        clint, serial = "sifive-clint-lab-v0", "tl16c550c-lab-v0"
+        for what, unit, old, new, wanted in (
+                ("a part without its registers", clint, "", None, "has no registers.sexp"),
+                ("a part whose registers do not fit the schema", clint, "(access read-write)", "(access sometimes)", "registers.sexp"),
+                ("a register twice", clint, '(id "mtime")', '(id "msip")', "is declared twice"),
+                ("a register of twelve bits", clint, "(width_bits 32)", "(width_bits 12)", "no whole bytes"),
+                ("an access of 24 bits", clint, "(access_bits 32)", "(access_bits 24)", "accesses of 24 bits"),
+                ("a condition on a register that is not there", serial, '(register "lcr")', '(register "nobody")', "depends on bit 7 of 'nobody'"),
+                ("a condition on a bit that is not there", serial, "(bit 7)", "(bit 8)", "depends on bit 8 of 'lcr'"),
+                ("an array without room", clint, "(apart 0x4)", "(apart 0x0)", "without a room"),
+                ("two registers at one place", clint, "(at 0xbff8)", "(at 0x4004)", "'mtimecmp' and 'mtime' are both at 0x4004 for a read"),
+                ("two registers at one place for a write alone", serial, '(id "thr") (at 0x0)', '(id "thr") (at 0x3)', "are both at 0x3 for a write"),
+                ("two registers at one place under one condition", serial, '(id "dll") (at 0x0) (width_bits 8) (access_bits 8) (access read-write) (when (register "lcr") (bit 7) (is 1))',
+                 '(id "dll") (at 0x0) (width_bits 8) (access_bits 8) (access read-write) (when (register "lcr") (bit 7) (is 0))', "are both at 0x0 for a read"),
+                ("a register at the place of an array's second one", "riscv-plic-lab-v0", '(id "pending") (at 0x1000)', '(id "pending") (at 0x8)', "are both at 0x8 for a read"),
+                ("arrays that run into each other", "riscv-plic-lab-v0", '(of "context") (first 0) (apart 0x80)', '(of "context") (first 0) (apart 0x2)', "and the next context begins after 0x2")):
+            file = place.parent.parent / unit / "registers.sexp"
+            kept = file.read_text()
+            file.unlink() if new is None else file.write_text(kept.replace(old, new, 1))
+            # a part that is not beside the board is looked for among the project's, so this one gets a name that nobody has
+            said = broken(frozen.replace(unit, unit.replace("-v0", "-v99")) if new is None else frozen)
+            arm(what, old in kept and [n for n, _ in said] == ["BR-PART-REGISTERS"] and wanted in said[0][1], said)
+            file.write_text(kept)
+        folder = Path(tmp) / "units"
+        shutil.copytree(place.parent.parent / clint, folder / clint)
+        records = folder / clint / "requirements.sexp"
+        for what, text, count in (("a part whose registers have their requirement", '(requirement (id "REQ-D-CLINT-MAP"))', 0), ("a part whose registers have none", "", 3)):
+            records.write_text(text)
+            arm(what, len(said := judge_parts(folder)) == count and all("REQ-D-CLINT-MAP" in f for f in said), said)
+        file = folder / clint / "registers.sexp"
+        file.write_text(file.read_text().replace('(id "mtime")', '(id "msip")'))
+        arm("a wrong file of a part that no board has", len(said := judge_parts(folder)) == 1 and "is declared twice" in said[0], said)
+        arm("one context too many", "BR-CONTROLLER-SHAPE" in [n for n, _ in broken(many)])
         broken(frozen.replace("(size \"0x100\")", "(size \"0x0\")"))
         try:
             G.check_consistency(G.read_board(place.parent))
@@ -362,7 +546,7 @@ def self_test() -> int:
             ("a rule twice", f'(id "{one(rules[1], "id")}")', f'(id "{first}")', "stands twice"),
             ("a rule called kept without its proof", "(kept-by nothing)", "(kept-by tool)", "needs (controlled-in …) and nothing else"),
             ("a control that its file does not have", controlled, "RED nobody wrote this", "has no control"),
-            ("an open rule whose leaf is not there", owner, owner.rpartition(".")[0] + ".99", "there is no leaf"),
+            ("an open rule whose leaf is not there", f'(owner "{owner}")', f'(owner "{owner.rpartition(".")[0]}.99")', "there is no leaf"),
             ("a rule without a reason", "(reason ", "(comment ", "reason")):
         said = judge_catalogue(text.replace(old, new, 1))
         arm(what, old in text and any(wanted in s for s in said), said)

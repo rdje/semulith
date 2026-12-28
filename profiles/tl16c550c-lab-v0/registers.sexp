@@ -1,0 +1,16 @@
+;; registers.sexp — where the registers of `tl16c550c-lab-v0` are (BOARD-COMPOSE.2). `python3 scripts/check_sexp_schema.py profiles/tl16c550c-lab-v0/registers.sexp schema/registers.sexp`
+
+(registers (profile_id "tl16c550c-lab-v0")
+  (note "Twelve registers behind eight addresses. An offset here is one of the part's addresses, one byte from the next; a board that puts them further apart would have to say so.")
+  (register (id "rbr") (at 0x0) (width_bits 8) (access_bits 8) (access read) (when (register "lcr") (bit 7) (is 0)) (requirement "REQ-D-16550-MAP"))
+  (register (id "thr") (at 0x0) (width_bits 8) (access_bits 8) (access write) (when (register "lcr") (bit 7) (is 0)) (requirement "REQ-D-16550-MAP"))
+  (register (id "dll") (at 0x0) (width_bits 8) (access_bits 8) (access read-write) (when (register "lcr") (bit 7) (is 1)) (requirement "REQ-D-16550-DLAB"))
+  (register (id "ier") (at 0x1) (width_bits 8) (access_bits 8) (access read-write) (when (register "lcr") (bit 7) (is 0)) (requirement "REQ-D-16550-MAP"))
+  (register (id "dlm") (at 0x1) (width_bits 8) (access_bits 8) (access read-write) (when (register "lcr") (bit 7) (is 1)) (requirement "REQ-D-16550-DLAB"))
+  (register (id "iir") (at 0x2) (width_bits 8) (access_bits 8) (access read) (requirement "REQ-D-16550-MAP"))
+  (register (id "fcr") (at 0x2) (width_bits 8) (access_bits 8) (access write) (requirement "REQ-D-16550-MAP"))
+  (register (id "lcr") (at 0x3) (width_bits 8) (access_bits 8) (access read-write) (requirement "REQ-D-16550-MAP"))
+  (register (id "mcr") (at 0x4) (width_bits 8) (access_bits 8) (access read-write) (requirement "REQ-D-16550-MAP"))
+  (register (id "lsr") (at 0x5) (width_bits 8) (access_bits 8) (access read) (requirement "REQ-D-16550-MAP"))
+  (register (id "msr") (at 0x6) (width_bits 8) (access_bits 8) (access read) (requirement "REQ-D-16550-MAP"))
+  (register (id "scr") (at 0x7) (width_bits 8) (access_bits 8) (access read-write) (requirement "REQ-D-16550-MAP")))

@@ -182,7 +182,8 @@ the CLI demo (`semulith demo`) and the browser bench (`bench/index.html` over th
   change to the page. Scheduled when that device lands, or when a feedback round asks for it sooner.
 
 - ID: `LAB-BENCH.4` — **a machine that boots, seen**
-  Status: `proposed` (`2026-12-24`; the user's question that day, asked as an idea: a console or terminal to see what happens, above all while an operating system boots)
+  Status: `proposed` (parked since `2026-12-25` by the user's word, models and boards come first:
+  [`decision_models-and-boards-before-the-console.md`](../decisions/decision_models-and-boards-before-the-console.md); proposed `2026-12-24`, the user's question that day, asked as an idea: a console or terminal to see what happens, above all while an operating system boots)
   Goal: one page of the bench with a terminal that shows the console and takes keys, a line of the boot's stages with the time of each (firmware, kernel, drivers, first program, shell), and
   the board drawn with its devices, lit when they are used, and the mode the processor is in.
   What makes it more than a console: a run repeats exactly, so any moment of it can be shown again. A crash can be wound back instead of being made to happen again.

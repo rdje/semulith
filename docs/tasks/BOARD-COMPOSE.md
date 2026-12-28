@@ -62,13 +62,22 @@ Three things follow, in this order:
   reader and the catalogue's own check are caught. Three were not at first: each had no control, and has one now.
 
 - ID: `BOARD-COMPOSE.2` — **what a part asks of its board, as data**
-  Status: `pending`
+  Status: `active` (`2026-12-28`)
   Goal: a device's dossier says what is only prose and Rust today: the size and the alignment of its window, the widths of
   an access, its registers with their offsets, the interrupts it raises or takes, whether it reads and writes memory by
   itself, and which clock it needs. Also the usual answer to each point that the part's source leaves to the board: the
   third board answers 57 of them by hand, and a board that nobody writes needs them from the parts.
   Acceptance: the three boards are judged by these facts; a board that contradicts one of its parts is refused; the model's
   own constants and the dossier's are held equal by test. The page's list of device accesses then has the registers' names.
+  Slices: a, the registers of the parts as data, and the rules that rest on them; b, the interrupts, the memory accesses, the clock and the usual answers of each part.
+  Slice a (`2026-12-28`, `SEMULITH-BC-0002`; evidence target/bc/2): **each of the eight devices has its registers in a file of its dossier** (`profiles/<unit>/registers.sexp`,
+  `schema/registers.sexp`): the place, the size, the widths of an access, whether it is read or written, the arrays with what they are counted by, and the bit of another register that decides
+  whether it is there. Each one names the requirement that states it. Three rules that were open are kept now, and one is new: a region holds all of its device's registers and
+  begins where the widest one can be read, a device answers the widths that its registers have, and a part has such a file, in which no two registers are at one place.
+  **The data and the models are two sources, and a test holds them equal.** `gen_board.py` writes the table of each board into its `map.rs`. The test loads from and stores to every
+  device of the three boards, at and around each register and at samples of the empty space, and compares whether the model has something there with what the table says, in both directions.
+  **What it found.** Three controls of the generators had judged boards whose part did not fit into its region; they have room now. The models had no error. The registers `queue_reset`
+  of the two virtio devices are not in the files: they exist only with a feature that our models do not offer.
 
 - ID: `BOARD-COMPOSE.3` — **a machine from its description**
   Status: `pending`
@@ -98,6 +107,7 @@ Three things follow, in this order:
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `BOARD-COMPOSE.1` | `active` | slice b: what a start needs, for a board that says it is for Linux |
+| 2 | `BOARD-COMPOSE.2` | `active` | slice b: interrupts, memory accesses, clocks and usual answers of the parts, as data |
 
 ## Decisions
 
@@ -106,6 +116,9 @@ Three things follow, in this order:
 
 - `2026-12-28` (`.1`): **every rule has a source and a proof that it is kept, or stands as open with an owner**
   ([`decision_every-board-keeps-declared-rules.md`](../decisions/decision_every-board-keeps-declared-rules.md)).
+
+- `2026-12-28` (`.2`): **a part's registers are data beside its model, not the model's source.** Two sources that a test compares find an error in either one; a model that is generated from
+  the table would repeat the table's error.
 
 ## Open Questions
 
@@ -123,12 +136,14 @@ Three things follow, in this order:
 | Date | Leaf | What ran | Result |
 | --- | --- | --- | --- |
 | `2026-12-28` | `BOARD-COMPOSE.1` a | 12 broken boards before and after; 45 controls; planted faults; `BOARD-GEN` and `PLATFORM-GEN` | 4 more boards refused, 4 named as open; 48 of 48 faults caught |
+| `2026-12-28` | `BOARD-COMPOSE.2` a | 67 controls; each device in both directions; planted faults; `BOARD-GEN` and `PLATFORM-GEN` | 3 open rules kept, 1 new; 49 of 49 faults caught |
 
 ## Commit Log
 
 | Leaf | Commit | What it carries |
 | --- | --- | --- |
 | `BOARD-COMPOSE.1` a | `SEMULITH-BC-0001` | the catalogue of the boards' rules, and the tool that keeps them |
+| `BOARD-COMPOSE.2` a | `SEMULITH-BC-0002` | the registers of the parts as data, and the rules that rest on them |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -140,6 +155,15 @@ Three things follow, in this order:
 - [x] **NO REGRESSION** — `cargo xtask check-board-gen` and `check-platform-gen`, with their self-tests: `rc=0`; the three boards of the project keep every rule (`python3 scripts/board_rules.py --check` → `ok, 35 rules, 6 of them open; 3 boards`).
 - [x] **LOCKSTEP** — the decision and its index, the toolbox, the book, the live documents.
 
+`BOARD-COMPOSE.2` slice a (`2026-12-28`, `SEMULITH-BC-0002`):
+
+- [x] **ROOT CAUSE (the issue)** — where a device's registers are stood only in prose and in Rust, and `git ls-files '*registers.sexp'` named no file: four of the 12 boards that cannot work were accepted after `BOARD-COMPOSE.1` a (`target/bc/1/holes3.log`), three of them for this reason.
+- [x] **FIX** — `schema/registers.sexp`, eight `profiles/<unit>/registers.sexp`, the rules `BR-PART-REGISTERS`, `BR-PART-WINDOW`, `BR-PART-ALIGNED` and `BR-PART-WIDTHS` in `scripts/board_rules.py`, and the table `DEVICES` in each board's `map.rs`.
+- [x] **ADDRESSED (verified)** — `python3 scripts/board_rules.py --self-test` → `67 pass / 0 fail`; `--check` → `ok, 36 rules, 3 of them open; 3 boards`; 49 of 49 planted faults in the rules, the table, the data and two models caught (`target/bc/2/mutations.log`).
+- [x] **NO REGRESSION** — `cargo test -p semulith-board` → `test result: ok. 229 passed; 0 failed`; `check-board-gen` and `check-platform-gen` with their self-tests: `rc=0` (`target/bc/2/gates.log`).
+- [x] **LOCKSTEP** — the dossiers' lists of files, the schema facets, the book, the decision on what comes next, the live documents.
+
 ## Changelog
 
+- `2026-12-28`: `.2` slice a (`SEMULITH-BC-0002`): the registers of the eight parts are data, a test holds them and the models equal, and three open rules are kept.
 - `2026-12-28`: opened from the director's idea of `2026-12-24`, with `.1` slice a (`SEMULITH-BC-0001`): the rules that every board keeps, each with a source and a proof.

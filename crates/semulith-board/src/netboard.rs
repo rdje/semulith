@@ -18,6 +18,7 @@ use semulith_core::state_rv64gc::ArchitecturalState;
 /// The board's address map, generated from its definition.
 pub mod map {
     use super::Region;
+    use crate::registers::*;
     include!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../generated/profiles/netboard-lab-v0/map.rs"

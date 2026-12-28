@@ -80,3 +80,4 @@ a time.
 | `contract-obligations.sexp` | the same 58 as promises, each with a positive and a negative check in `crates/semulith-board/src/virtio_blk/checks.rs` |
 | `expectations/` | 26 steps in five files: the start-up, reads, the other requests, a loss of power, a disk that can only be read |
 | `sources.sexp`, `state.sexp`, `profile.sexp`, `identity.sexp` | the pin, the state, the decisions, the release identity |
+| `registers.sexp` | where each register is, how wide it is and how it is accessed; a test compares it with the model |

@@ -33,6 +33,7 @@ pub mod netboard;
 pub mod plic;
 pub mod probe;
 mod ram;
+pub mod registers;
 pub mod tl16c550c;
 pub mod uart;
 pub mod virtboard;

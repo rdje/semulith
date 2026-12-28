@@ -84,3 +84,4 @@ Its book is [`docs/models/tl16c550c-lab-v0/`](../../docs/models/tl16c550c-lab-v0
 | `contract-obligations.sexp` | the same 46 as promises, each with a positive and a negative check in `crates/semulith-board/src/tl16c550c/checks.rs` |
 | `expectations/` | 14 steps in four files: reset, the receiver FIFO, the transmitter interrupt, the loop-back |
 | `sources.sexp`, `state.sexp`, `profile.sexp`, `identity.sexp` | the pin, the state, the decisions, the release identity |
+| `registers.sexp` | where each register is, how wide it is and how it is accessed; a test compares it with the model |

@@ -173,6 +173,7 @@ fn clock_controls(repo: &Path, t: &Path, tally: &mut Tally) {
         let mut changes = vec![
             ("(unit \"lan9118-lab-v0\")", "(unit \"sifive-clint-lab-v0\")"),
             ("(kind lan9118)", "(kind sifive-clint)"),
+            ("(size \"0x100\")", "(size \"0x1_0000\")"),
             // the serial port's line first, and then the timer block's
             ("(interrupt unconnected)", "(interrupt none)"),
             ("(interrupt unconnected)", "(interrupt machine-levels)"),
@@ -236,6 +237,8 @@ fn interrupt_controls(repo: &Path, t: &Path, tally: &mut Tally) {
         let mut changes = vec![
             ("(unit \"lan9118-lab-v0\")", "(unit \"riscv-plic-lab-v0\")"),
             ("(kind lan9118)", "(kind riscv-plic)"),
+            ("(base \"0x1002_0000\")", "(base \"0xc00_0000\")"),
+            ("(size \"0x100\")", "(size \"0x60_0000\")"),
             ("(interrupt unconnected)", "(interrupt controller-source)\n    (interrupt-source 3)"),
             ("(interrupt unconnected)", "(interrupt external-levels)"),
             (

@@ -481,7 +481,7 @@ fn privileged_controls(repo: &Path, t: &Path, tally: &mut Tally) {
         ("(unit \"lan9118-lab-v0\")", "(unit \"sifive-test-lab-v0\")"),
         ("(kind lan9118)", "(kind sifive-test)"),
         ("(completion idle-or-step-budget)", "(completion test-device-or-idle-or-step-budget)"),
-        ("  (memory-map\n", "  (device\n    (id \"plic0\")\n    (unit \"riscv-plic-lab-v0\")\n    (kind riscv-plic)\n    (material \"RVI-PLIC\")\n    (revision \"1\")\n    (sha256 \"0000000000000000000000000000000000000000000000000000000000000000\")\n    (access-widths 32)\n    (interrupt external-levels)\n    (backend\n      (rx none)\n      (tx none)))\n\n  (memory-map\n    (region\n      (name \"plic0\")\n      (base \"0x100\")\n      (size \"0x100\")\n      (kind mmio)\n      (executable false)\n      (device \"plic0\"))\n"),
+        ("  (memory-map\n", "  (device\n    (id \"plic0\")\n    (unit \"riscv-plic-lab-v0\")\n    (kind riscv-plic)\n    (material \"RVI-PLIC\")\n    (revision \"1\")\n    (sha256 \"0000000000000000000000000000000000000000000000000000000000000000\")\n    (access-widths 32)\n    (interrupt external-levels)\n    (backend\n      (rx none)\n      (tx none)))\n\n  (memory-map\n    (region\n      (name \"plic0\")\n      (base \"0xc00_0000\")\n      (size \"0x60_0000\")\n      (kind mmio)\n      (executable false)\n      (device \"plic0\"))\n"),
         ("(interrupt-controller\n    (present false)", "(interrupt-controller\n    (present true)\n    (device \"plic0\")\n    (sources 4)\n    (priority-bits 2)\n    (context \"hart 0 in machine mode\")"),
     ];
     let (rc, out) = on("wired", &board, Some(&unit), &wired);

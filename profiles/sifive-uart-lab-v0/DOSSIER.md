@@ -91,6 +91,7 @@ host console, and a live host socket stays laboratory play at the `Environment` 
 | `requirements.sexp` | **present** — 13 defined + 6 unspecified records |
 | `contract-obligations.sexp` | **present** — contract `sifive-uart-v0` v0; the schema's third `direction` value (`device-guarantee`) lands with this dossier |
 | `state.sexp` | **present** — registers, FIFOs, the earned census |
+| `registers.sexp` | **present** — where each register is, how wide it is and how it is accessed; a test compares it with the model |
 | `profile.sexp` | **present** — the decision dossier; the schema's device-shaped generalization lands with this dossier |
 | expected results (register-read expectations) | **present** — datasheet-derived, pre-implementation |
 | unit registration (`materials/units.sexp`), the per-unit book | **present** — `P5-BOARD.11` registered the three units together; the book is `docs/models/sifive-uart-lab-v0/` |
