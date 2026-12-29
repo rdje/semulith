@@ -1491,4 +1491,15 @@ mod tests {
             assert!(said.starts_with(why), "{said}");
         }
     }
+
+    /// A user finds a board in the table of the project's book, or not at all. The command names the ones that it
+    /// knows when it does not know one.
+    #[test]
+    fn the_book_lists_every_board_and_no_other() {
+        let page = include_str!("../../../docs/book/src/using/first-steps.md");
+        let rows = page.lines().filter_map(|row| row.strip_prefix("| `"));
+        let listed: Vec<&str> = rows.map(|row| row.split('`').next().unwrap()).collect();
+        let known = super::no_board("x").replace(" or ", ", ");
+        assert_eq!(known, format!("no board x: {}", listed.join(", ")));
+    }
 }

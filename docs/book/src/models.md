@@ -13,9 +13,9 @@ Registered units:
   Linux-oriented profile, registered with its pinned materials and prospective
   evidence policy. Version 2 was accepted on 2026-12-23 at `ea249325`: it runs the arch-test
   suites that version 1's campaign had missed, and version 3 is open (version 1 accepted 2026-11-15 at `88a438c7`, after version 0 on
-  2026-11-10). Registration itself establishes neither,
-  and no Linux boot result exists. Read its introduction, policy and generated gate
-  separately.
+  2026-11-10). Registration itself establishes neither. Linux boots on the second and
+  the third board, which have this processor, and no such run is recorded as evidence yet.
+  Read its introduction, policy and generated gate separately.
 - **`dsp56300-lab-v0`** (kind: processor) — `docs/models/dsp56300-lab-v0/`. The
   bounded EXPERIMENTAL DSP subset, compared against its pinned reference; the unit
   that extended the abstraction beyond scalar CPUs (`P3-BREADTH`).

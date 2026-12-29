@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## SEMULITH-BA-0003 (leaf BOOK-APPARATUS.3) — the book says how Semulith is used
+
+The book has a new part, "Using Semulith": the way from a fresh copy of the project to a program on a board and to Linux, and every command with every option. Tests refuse a commit in which the book and the program differ.
+The steps were followed in a fresh clone, which showed that the co-simulation chapter's first step did not build there; that is repaired, and so is an introduction that knew one board of five.
+
 ## SEMULITH-CO-0007 (leaf COSIM.5 slice c) — a board beside a design runs 3.2 to 3.5 times as fast
 
 A step of a board whose device runs in another simulator needs five requests. Semulith waited for each answer before it sent the next one. Now it sends the five together, and a step with NEXSIM takes 250 microseconds in place of 805.
@@ -246,8 +251,4 @@ Many of the project's checks are tested by planting a mistake in a copy and expe
 ## SEMULITH-P5-0055 (leaf P5-BOARD.22) — The serial port keeps its own time
 
 The second board's serial port now sends and hears bit by bit, by its own clock, as the real part does. Before, the board told it when a character had passed, and that was too coarse: an interrupt that the data sheet delays came at once, and a time-out could come too early. A reader who had not written the model found this, and three more rules it broke, while every check passed. Each now has a check that failed before. Linux boots on the new port.
-
-## SEMULITH-P5-0054 (leaf P5-BOARD.21 slice b) — The serial port counts its own clock
-
-The second board's serial port now makes its speed itself: it counts its input clock and divides it by the number a program has set. When a program changes that number, the new speed holds at once, as the data sheet says; before, it waited for the next character. The same hour, a reader who had not written the model found five rules that it still breaks. They are written down and come next.
 

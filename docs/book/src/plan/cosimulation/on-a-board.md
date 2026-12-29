@@ -34,10 +34,11 @@ It is not made for speed. [How fast it is](#how-fast-it-is) has the numbers.
 ### 1. Build the command
 
 ```sh
+make refs vendor sources
 cargo build --release -p semulith-cli
 ```
 
-The command is `target/release/semulith`.
+The first line is needed once in a fresh copy of the project, and [First steps](../../using/first-steps.md) says what it does. The command is `target/release/semulith`.
 
 ### 2. Look at the program
 

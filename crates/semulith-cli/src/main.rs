@@ -211,8 +211,8 @@ const USAGE: &str = "semulith — the laboratory control surface\n\
 \x20       semulith demo [--profile NAME] [--guest NAME] [--mutate NAME] [--json]\n\
                      \x20       semulith bundle --guest NAME [--mutate NAME] [--profile NAME]\n\
                      \x20       semulith replay <file.json> [--profile NAME]\n\
-                     \x20       semulith snapshot <elf> --at N [--steps N] [--base ADDR] [--size BYTES]\n\
-                     \x20       semulith resume <file.json>\n\
+                     \x20       semulith snapshot <elf> --at N [--profile NAME] [--steps N] [--base ADDR] [--size BYTES]\n\
+                     \x20       semulith resume <file.json> [--profile NAME]\n\
                      \x20       semulith reduce --guest NAME --mutate NAME [--profile NAME] [--evaluations N]\n\
                      \x20       semulith bench [--iterations N] [--reps R] [--warmup W]\n\
                      \x20       semulith version\n\
@@ -1944,7 +1944,7 @@ fn usage(why: &str) -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::{joined_option_values, USAGE, VALUE_OPTIONS};
-    use std::collections::BTreeSet;
+    use std::collections::{BTreeMap, BTreeSet};
 
     fn joined(args: &[&str]) -> Result<Vec<String>, String> {
         let args: Vec<String> = args.iter().map(ToString::to_string).collect();
@@ -1994,5 +1994,72 @@ mod tests {
             .filter(|word| word.starts_with("--"))
             .collect();
         assert_eq!(shown, listed);
+    }
+
+    /// The page of the project's book on this program. The book is all that a user of it reads, so what the page
+    /// leaves out does not exist for anybody.
+    const COMMANDS: &str = include_str!("../../../docs/book/src/using/commands.md");
+
+    type Options<'a> = BTreeMap<&'a str, BTreeSet<&'a str>>;
+
+    /// Each command that a usage text shows, with its options.
+    fn shown(usage: &str) -> Options<'_> {
+        let commands = usage.split("semulith ").skip(1);
+        let commands = commands.filter(|text| text.starts_with(|c: char| c.is_ascii_lowercase()));
+        commands
+            .map(|text| {
+                let text = text.split(['\n', '·']).next().unwrap();
+                let end = [" <", " [", " --"].iter().filter_map(|at| text.find(at));
+                let name = &text[..end.min().unwrap_or(text.len())];
+                let words = text.split([' ', '[', ']']);
+                (
+                    name.trim(),
+                    words.filter(|word| word.starts_with("--")).collect(),
+                )
+            })
+            .collect()
+    }
+
+    /// Each command that has a section in a page, with the options that have a row there.
+    fn explained(page: &str) -> Options<'_> {
+        let sections = page.split("\n## `semulith ").skip(1);
+        sections
+            .map(|section| {
+                let (name, text) = section.split_once('`').unwrap();
+                let rows = text.split("\n## ").next().unwrap().lines();
+                let options = rows.filter_map(|row| row.strip_prefix("| `--"));
+                let options = options.map(|row| row.split([' ', '`']).next().unwrap());
+                (name, options.collect())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_book_explains_every_command_and_every_option_and_no_other() {
+        let shown = shown(USAGE).into_iter().map(|(name, options)| {
+            let options = options.iter().map(|option| &option[2..]);
+            (name, options.collect())
+        });
+        assert_eq!(explained(COMMANDS), shown.collect::<Options>());
+    }
+
+    /// The two readers above see what is there.
+    #[test]
+    fn a_page_that_leaves_something_out_is_not_the_same() {
+        let usage = "semulith — a name\n usage: semulith one two <x> [--a N] [--b]\n semulith three · semulith four --c C\n";
+        let page = "\n## `semulith one two`\n| `--a N` | a |\n| `--b` | b |\n## `semulith three`\n--d\n\n## Else\n| `--e` |\n## `semulith four`\n| `--c C` |\n";
+        let options = |list: &[&'static str]| list.iter().copied().collect::<BTreeSet<_>>();
+        let wanted = [
+            ("one two", options(&["--a", "--b"])),
+            ("three", options(&[])),
+            ("four", options(&["--c"])),
+        ];
+        assert_eq!(shown(usage), wanted.into_iter().collect());
+        let wanted = [
+            ("one two", options(&["a", "b"])),
+            ("three", options(&[])),
+            ("four", options(&["c"])),
+        ];
+        assert_eq!(explained(page), wanted.into_iter().collect());
     }
 }

@@ -2,6 +2,11 @@
 
 [Introduction](introduction.md)
 
+# Using Semulith
+
+- [First steps](using/first-steps.md)
+- [The commands](using/commands.md)
+
 # The project
 
 - [What is claimed, and what is not](claim-scope.md)

@@ -401,9 +401,12 @@ fn an_empty_part_of_a_file_lies_nowhere() {
     }
 }
 
-/// A reader that has left is reported, and is never a panic.
+/// A standard output that takes nothing is reported, and is never a panic. It is a socket that nothing can be
+/// written to any more. The reading end of a pipe would not do: a program that another test starts at that
+/// moment can hold a copy of it.
 #[test]
 fn a_closed_standard_output_is_said() {
+    use std::{net::Shutdown, os::fd::OwnedFd, os::unix::net::UnixStream};
     let serial = elf("closed.elf", 0x8000_0000, probe("serial").image);
     let serial = serial.to_str().unwrap();
     for args in [
@@ -411,11 +414,11 @@ fn a_closed_standard_output_is_said() {
         &["board", "run", serial, ENOUGH, "--serial-input", "hi"],
         &["demo", "--guest", "smoke-arith"],
     ] {
-        let (reader, writer) = std::io::pipe().unwrap();
-        drop(reader);
+        let (writer, _reader) = UnixStream::pair().unwrap();
+        writer.shutdown(Shutdown::Write).unwrap();
         let out = Command::new(env!("CARGO_BIN_EXE_semulith"))
             .args(args)
-            .stdout(writer)
+            .stdout(OwnedFd::from(writer))
             .output()
             .unwrap();
         let err = String::from_utf8(out.stderr).unwrap();

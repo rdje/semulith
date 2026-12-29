@@ -3,7 +3,7 @@
 ## Metadata
 
 - Tree ID: `BOOK-APPARATUS`
-- Status: `done` (`2026-10-02` — both leaves complete)
+- Status: `done` (`2026-12-29` — all three leaves complete)
 - Roadmap lane: cross-cutting — the mdBook is the project's review surface (session-directive §7;
   `README.md` routes `docs/book/` as "the reviewable narrative surface")
 - Gate: none of its own beyond the doctrine it registers (`BOOK-INDEX`)
@@ -43,7 +43,7 @@ the policy survives the session.
 - ID: `BOOK-APPARATUS`
   Status: `done` (`2026-10-02`, `SEMULITH-BA-0002`)
   Goal: the project book carries a governed glossary, annexes, and index
-  Children: `BOOK-APPARATUS.1`, `BOOK-APPARATUS.2`
+  Children: `BOOK-APPARATUS.1`, `BOOK-APPARATUS.2`, `BOOK-APPARATUS.3`
 
 - ID: `BOOK-APPARATUS.1` — **the index, generated and gated; the annex policy stated**
   Status: `done` (`2026-10-02`)
@@ -124,14 +124,26 @@ the policy survives the session.
   registry-mirror tables in `working/doctrines.md` (REGISTRY-MIRROR mandates them — they
   cannot move to an annex).
 
+- ID: `BOOK-APPARATUS.3` — **the book says how Semulith is used, and is held to the program**
+  Status: `done` (`2026-12-29`)
+  Goal: a user who has only the book can build the command, run a program of their own, and find every option.
+  Acceptance: the steps work in a fresh clone as they are written; a command, an option or a board that the program has and the book does not, or the other way round, fails a test.
+  Result (`2026-12-29`, `SEMULITH-BA-0003`; evidence target/book-use): a comparison of the program with all books found seven options in no book, `--base`, `--size`, `--root`, `--evaluations`, `--iterations`, `--reps` and
+  `--warmup`, and eleven that only the book of one unit had. No page of the project's book said how to begin. The part "Using Semulith" now has the way from a fresh clone to Linux, and 16 commands with 51 rows of options.
+  Found on the way and repaired: the co-simulation chapter's first step does not build in a fresh clone, which needs `make refs vendor sources`; the introduction knew one board of five; the usage text left `--profile` out for `snapshot` and `resume`.
+  One test failed once in the runs for this leaf, `a_closed_standard_output_is_said`. It took a pipe whose reader it had closed for one that nobody reads. While other threads start programs, such a pipe took 182 of 5,218,224 writes, because a program that is being started can hold a copy
+  of the reading end. A socket that is shut down for writing took none of 2,878,987, and the test uses one now (evidence target/book-use/pipe-race.log).
+  Commit: `SEMULITH-BA-0003`
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| — | — | — | 2/2 leaves complete — the tree closes (the apparatus exists and the first audit pass landed); further passes are new leaves the day the director's record grows |
+| — | — | — | 3/3 leaves complete — the tree closes again; further passes are new leaves the day the director's record grows |
 
 ## Decisions
 
+- `2026-12-29` (the user): the book is the only surface that a user sees, so it changes with the code, in the same commit: `decision_the-book-is-the-user-surface`.
 - `2026-10-02`: the index is **derived, never handwritten**. A curated index is a fact about the
   book's text maintained by memory — the same failure `DERIVED-COUNTS` was founded on (a running
   total is a memory of a measurement, not a measurement). The generator reads `SUMMARY.md` (the
@@ -156,6 +168,15 @@ the policy survives the session.
 - None.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`BOOK-APPARATUS.3` (`2026-12-29`, `SEMULITH-BA-0003`):
+
+- [x] **ROOT CAUSE (measured)** — the test of the options compared the parsers with the usage text and left the book out, so a new option could land without a page: `git grep -c "docs/book" crates/semulith-cli | wc -l` → 0.
+- [x] **FIX** — `docs/book/src/using/first-steps.md` and `commands.md`, `examples/first-steps/hello.s`, and three tests in `crates/semulith-cli/src/main.rs` and `board.rs`; the three repairs above.
+- [x] **ADDRESSED (verified)** — in a new clone without any link to this one, `make refs vendor sources`, `cargo build --release -p semulith-cli` and the first program, as the page has them → exit=0 each, and `Hi!`; 11 planted faults, differences between
+  the book and the program and one in the report of a closed output, all 11 caught.
+- [x] **NO REGRESSION** — `cargo test -p semulith-cli` → `test result: ok`, 117 passed and 0 failed.
+- [x] **LOCKSTEP** — this is what the leaf is about: both pages, the introduction, the models, the co-simulation chapter, `COMMIT.md`, the decision and its index row.
 
 `BOOK-APPARATUS.2` (`2026-10-02`, `SEMULITH-BA-0002`):
 
@@ -251,6 +272,7 @@ the policy survives the session.
 | --- | --- | --- | --- |
 | `2026-10-02` | `.2` | six parallel read-only chapter audits against the decision's four criteria; every flag re-verified at its line before editing (`ls crates/`, `grep -c` on the contract, the G1/G0 reports, git history for the capture date); `mdbook build docs/book` rc 0; `gen_book_index.py` regenerated (15259 B, 40 terms) and `--check` rc 0; `check_doctrines.sh` all green | 29 main-line chapters audited, 16 kept / 13 revised — the yield was factual drift (twelve stale facts, each fixed and verified) plus three genuine style violations; the tree closes |
 | `2026-10-02` | `.1` | `gen_book_index.py` → wrote index.md (15019 B, 40 terms); `mdbook build docs/book` rc 0; `check_book_index.sh` → ok; `--self-test` 6/6 (RED arms fired before registration); `check_doctrines.sh` all green | the index exists, is generated, and is gated; the annex policy is stated in the book's introduction; glossary/annexes verified present and on-policy |
+| `2026-12-29` | `.3` | the pages followed in a fresh clone; `cargo test -p semulith-cli`; 11 planted faults | exit=0 each; 117 pass, 0 fail; 11 of 11 caught |
 
 ## Commit Log
 
@@ -258,6 +280,7 @@ the policy survives the session.
 | --- | --- | --- |
 | `.2` | `SEMULITH-BA-0002 (leaf BOOK-APPARATUS.2): the reading-experience audit — 29 main-line chapters, 16 kept / 13 revised; the yield was factual drift` | six-chapter-group parallel audit against decision_mdbook-incremental-engaging; every flag re-verified before editing; twelve stale facts fixed (claim-scope/p0/p1/p5-p7/architecture/risks/sources/live-status), three style violations (overview duplication, p3's accreted chain, p7's cold open), two raw-mermaid blocks rendered as text flows, the doctrines.md capture date-stamped |
 | `.1` | `SEMULITH-BA-0001 (leaf BOOK-APPARATUS.1): the book's index — generated from the book's own text, gated against drift; the annex policy stated` | generator + BOOK-INDEX gate (6 self-test arms, fired RED before registration); index.md; SUMMARY + introduction; registration + all mirrors + fact-ownership row |
+| `.3` | `SEMULITH-BA-0003` | How Semulith is used, in the book, held to the program |
 
 ## Changelog
 
@@ -282,3 +305,4 @@ the policy survives the session.
   accreted update chain collapsed to its final state with the incidents kept, P7's cold open),
   and two mermaid blocks that rendered as raw source replaced by text flows (no new
   dependency). The book builds; the index regenerates clean; the tree closes (2/2).
+- `2026-12-29`: `.3` done (`SEMULITH-BA-0003`), from the user's word of that day that the book is the only surface they see: how to begin, every command, and tests that hold both to the program.

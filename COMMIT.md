@@ -47,7 +47,9 @@ apply to code changes.
   per-unit narrative.
 - `docs/decisions/` — add/supersede a decision record (+ its INDEX entry) when a durable
   cross-cutting fact/decision was established.
-- `docs/book/` (mdBook) — update when a user-facing surface it already covers changes.
+- `docs/book/` (mdBook) — the only surface that a user sees (`docs/decisions/decision_the-book-is-the-user-surface.md`). What a user can do or
+  see changes there in the same commit, with how it is used. The tests of `semulith-cli` hold `using/commands.md` and
+  `using/first-steps.md` to the program.
 - `git_message_brief.txt` — MUST stay untracked; used with `git commit -F`; cleared to 0
   bytes after commit.
 - Generated artifacts are NEVER tracked (the director's rule of 2026-11-18,
