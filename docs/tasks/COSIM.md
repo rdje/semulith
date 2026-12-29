@@ -54,7 +54,7 @@ Two uses follow, in this order:
 - ID: `COSIM`
   Status: `active`
   Goal: a design and a model run together, first side by side and then one in the other's place.
-  Children: `COSIM.1`, `COSIM.2`, `COSIM.3`, `COSIM.4`, `COSIM.5`, `COSIM.6`
+  Children: `COSIM.1`, `COSIM.2`, `COSIM.3`, `COSIM.4`, `COSIM.5`, `COSIM.6`, `COSIM.7`
 
 - ID: `COSIM.1` — **what both sides agree on**
   Status: `done` (`2026-12-29`)
@@ -130,6 +130,14 @@ Two uses follow, in this order:
   find the other's mistakes.
   Acceptance: a list of the differences, each with its cause: the model, the RTL, or a sentence that can be read in two ways.
 
+- ID: `COSIM.7` — **two descriptions of any design**
+  Status: `done` (`2026-12-29`)
+  Goal: a program that runs a design in two simulators with the same random inputs and names the first edge at which an output differs, without knowing the design.
+  Acceptance: the same design twice gives no difference; planted mistakes are found, and how surely is measured; the book shows a run of each kind, and a test holds it to them.
+  Done (`2026-12-29`, `SEMULITH-CO-0008`; evidence target/cosim/h): **`semulith-compare DESIGN --a "…" --b "…"`**. FSMGEN, another project of this maintainer, asked for it: it executes the source of a state machine and also makes HDL of it, and wants to know that the two do the same.
+  Its own timer, a state machine written from the book's text alone, had no difference to the model in `semulith-timer` (40,000 random steps with 11 seeds), and the board's program `ticker.elf` ran with it as with the model. These are its reports of 2026-12-29, not runs of ours.
+  **How sure it is.** 18 mistakes planted in the timer: with 2,000 edges a seed found one 84 times in 100, with 20,000 edges 99 times in 100, and four seeds found all. Quite random inputs would find few: the wide ones often repeat what an output has just had.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
@@ -161,6 +169,7 @@ Two uses follow, in this order:
 | `2026-12-29` | `COSIM.5` a | `cargo test -p semulith-board -p semulith-cosim -p semulith-cli`; 69 planted faults; the example program with both timers of NEXSIM and with the model | 490 pass, 0 fail; 69 of 69 caught; the same runs, exit=0 |
 | `2026-12-29` | `COSIM.5` b | `cargo test -p semulith-cosim`; 14 planted faults; `semulith-order` with NEXSIM | 43 pass, 0 fail; 14 of 14 caught; both rules kept, exit=0 |
 | `2026-12-29` | `COSIM.5` c | `cargo test -p semulith-cosim -p semulith-cli`; 28 planted faults; `semulith-timer` with NEXSIM; the board's program with the command before and now, in turns | 160 pass, 0 fail; 28 of 28 caught; 43,145 edges agree; 3.2 to 3.5 times as fast, the same output |
+| `2026-12-29` | `COSIM.7` | `cargo test -p semulith-cosim`; 56 planted faults in the comparison; 18 in the timer that it judges | 59 pass, 0 fail; 56 of 56 caught; 18 of 18 found |
 
 ## Commit Log
 
@@ -173,6 +182,7 @@ Two uses follow, in this order:
 | `COSIM.5` a | `SEMULITH-CO-0005` | `Design` and `Beside` in `semulith-board`; `--design`, `--simulator` and `board simulator` in the command |
 | `COSIM.5` b | `SEMULITH-CO-0006` | The design `order` in SystemVerilog and in the stand-in, and `semulith-order` |
 | `COSIM.5` c | `SEMULITH-CO-0007` | The requests of an edge are sent together |
+| `COSIM.7` | `SEMULITH-CO-0008` | `semulith-compare`: two descriptions of any design, side by side |
 
 `COSIM.2` (`2026-12-29`, `SEMULITH-CO-0002`):
 
@@ -212,6 +222,14 @@ Two uses follow, in this order:
 - [x] **NO REGRESSION** — `cargo test -p semulith-cosim -p semulith-cli` → `test result: ok`, 160 passed and 0 failed. The tests of every rule of the messages are the old ones.
 - [x] **LOCKSTEP** — both chapters of the book, the live documents.
 
+`COSIM.7` (`2026-12-29`, `SEMULITH-CO-0008`):
+
+- [x] **ROOT CAUSE (missing)** — only the timer could be compared: `git grep -c semulith-compare HEAD -- crates | wc -l` → 0.
+- [x] **FIX** — `semulith_cosim::pair` and the program `semulith-compare`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-cosim` → `test result: ok`, 59 passed and 0 failed; 56 planted faults, all caught; 18 of 18 mistakes in a timer found by one of four seeds.
+- [x] **NO REGRESSION** — nothing that was there is changed: `cargo test -p semulith-cosim` → `test result: ok`, with every earlier test.
+- [x] **LOCKSTEP** — both chapters of the book, the live documents.
+
 ## Changelog
 
 - `2026-12-29`: `.3` done (`SEMULITH-CO-0003`): the timer, twice, and a program that compares.
@@ -221,3 +239,4 @@ Two uses follow, in this order:
 - `2026-12-29`: `.5` slice a (`SEMULITH-CO-0005`): a design stands beside a board.
 - `2026-12-29`: `.5` slice b (`SEMULITH-CO-0006`): the order in the simulator.
 - `2026-12-29`: `.5` slice c (`SEMULITH-CO-0007`): the requests of an edge together; the leaf is done.
+- `2026-12-29`: `.7` (`SEMULITH-CO-0008`): two descriptions of any design, compared; opened and done.

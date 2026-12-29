@@ -234,3 +234,154 @@ fn the_order_is_checked() {
     assert_eq!(run(&[]).0, Some(2));
     assert_eq!(run(&["--steps", "5"]).0, Some(2));
 }
+
+fn compares_two(words: &[&str]) -> (Option<i32>, String, String) {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+    let done = Command::new(env!("CARGO_BIN_EXE_semulith-compare"))
+        .args(words)
+        .current_dir(root)
+        .env("PYTHONDONTWRITEBYTECODE", "1")
+        .output()
+        .unwrap();
+    let text = |bytes| String::from_utf8(bytes).unwrap();
+    (done.status.code(), text(done.stdout), text(done.stderr))
+}
+
+const COSIMULATION: &str = include_str!("../../../docs/book/src/plan/cosimulation.md");
+
+/// The two runs that the book shows, word for word: the timer in Python beside the stand-in's, and beside one that never interrupts.
+#[test]
+fn two_simulators_as_the_book_shows_them() {
+    let example = "python3 examples/cosimulation/timer.py";
+    let standin = env!("CARGO_BIN_EXE_semulith-standin");
+    let deaf = format!("{standin} deaf 0");
+    for (other, status) in [(standin, 0), (deaf.as_str(), 1)] {
+        let words = [
+            "timer", "--a", example, "--b", other, "--reset", "rst_n", "--steps", "2000",
+        ];
+        let (code, said, wrong) = compares_two(&words);
+        assert_eq!((code, wrong.as_str()), (Some(status), ""), "{said}");
+        let shown = format!("```text\n{said}```\n");
+        assert!(
+            COSIMULATION.contains(&shown),
+            "the book does not have\n{shown}"
+        );
+    }
+}
+
+/// Other numbers, a reset at the other level, another name of the clock, and none of them.
+#[test]
+fn the_options_of_the_comparison() {
+    let standin = env!("CARGO_BIN_EXE_semulith-standin");
+    let run = |more: &[&str]| {
+        compares_two(&[&["--b", standin, "register", "--a", standin], more].concat())
+    };
+    let (code, said, _) = run(&[
+        "--reset", "rst_n", "--steps", "100", "--seed", "9", "--hertz", "1000", "--limit", "30",
+    ]);
+    assert!(
+        code == Some(0) && said.contains("\nseed 9: the two are the same at 98 edges\n"),
+        "{said}"
+    );
+    // It is in its reset for most of the time, and without the option the reset is an input as any other.
+    let (code, held, _) = run(&["--reset", "rst_n:1", "--steps", "100", "--seed", "9"]);
+    assert!(
+        code == Some(0) && held.contains("at 98 edges") && held != said,
+        "{held}"
+    );
+    let (code, free, _) = run(&["--steps", "100"]);
+    assert!(
+        code == Some(0)
+            && free.contains("at 100 edges\n  held changed ")
+            && free.contains(", and was unknown in both 1 times\n"),
+        "{free}"
+    );
+    // The design looks at its `clk`, which is random now, and its reset comes and goes at each edge.
+    let (code, clock, _) = run(&["--steps", "100", "--clock", "rst_n"]);
+    assert!(
+        code == Some(0) && clock.contains("at 100 edges\n") && clock != free,
+        "{clock}"
+    );
+    let (code, short, _) = run(&["--reset", "rst_n", "--steps", "3"]);
+    assert!(code == Some(0) && short.ends_with("at 1 edges\n  held never changed, so this says little about it\n  sum never changed, so this says little about it\n"), "{short}");
+    let (code, _, wrong) = run(&["--clock", "clock"]);
+    assert_eq!(
+        (code, wrong.as_str()),
+        (
+            Some(2),
+            "semulith-compare: there is no input clock of one bit\n"
+        )
+    );
+}
+
+/// One side shows a register too, and nothing is said of the number of edges.
+#[test]
+fn an_output_that_only_one_side_has() {
+    let example = include_str!("../../../examples/cosimulation/timer.py");
+    let more = example
+        .replace("\"irq\": 1}", "\"irq\": 1, \"count_q\": 32}")
+        .replace("\"irq\": None}", "\"irq\": None, \"count_q\": None}")
+        .replace(
+            "self.hit & self.interrupts}",
+            "self.hit & self.interrupts, \"count_q\": self.count}",
+        );
+    let path = format!("{}/timer-with-more.py", env!("CARGO_TARGET_TMPDIR"));
+    std::fs::write(&path, more).unwrap();
+    let (more, standin) = (
+        format!("python3 {path}"),
+        env!("CARGO_BIN_EXE_semulith-standin"),
+    );
+    for (side, a, b) in [("a", more.as_str(), standin), ("b", standin, more.as_str())] {
+        let (code, said, wrong) = compares_two(&[
+            "timer", "--a", a, "--b", b, "--reset", "rst_n", "--steps", "60",
+        ]);
+        let told = format!(
+            "\ncompared: ready rdata[32] irq\nonly in {side}, not compared: count_q[32]\nseed 1: "
+        );
+        assert!(code == Some(0) && said.contains(&told), "{said}{wrong}");
+    }
+    let (code, said, _) = compares_two(&["register", "--a", standin, "--b", standin]);
+    assert!(code == Some(0) && said.contains("at 20000 edges"), "{said}");
+}
+
+#[test]
+fn two_simulators_that_cannot_be_compared() {
+    let standin = env!("CARGO_BIN_EXE_semulith-standin");
+    let both = ["--a", standin, "--b", standin];
+    for words in [
+        &[][..],
+        &["timer"],
+        &["timer", "--a", standin],
+        &["timer", "--b", standin],
+        &["timer", "more", "--a", standin, "--b", standin],
+        &["timer", "--a", standin, "--b"],
+        &["timer", "--a", standin, "--b", standin, "--steps", "x"],
+        &["timer", "--a", standin, "--b", standin, "--fast"],
+        &["timer", "--a", standin, "--b", standin, "--hertz", "0"],
+        &["timer", "--a", standin, "--b", standin, "--reset"],
+        &["timer", "--a", standin, "--b", standin, "--clock"],
+        &both,
+        &[&["--fast"], &both[..]].concat(),
+    ] {
+        let (code, said, wrong) = compares_two(words);
+        assert_eq!((code, said.as_str()), (Some(2), ""), "{words:?}");
+        assert!(
+            wrong.starts_with("usage: semulith-compare DESIGN "),
+            "{wrong}"
+        );
+    }
+    // One that ends in the middle, and one that reports a failure behind its farewell.
+    for how in ["ends 20", "fails 0"] {
+        let ends = format!("{standin} {how}");
+        for (side, a, b) in [("a", ends.as_str(), standin), ("b", standin, ends.as_str())] {
+            let (code, _, wrong) = compares_two(&["timer", "--a", a, "--b", b, "--steps", "50"]);
+            let why = format!("semulith-compare: {side}: the simulator has ended\n");
+            assert_eq!((code, wrong), (Some(3), why), "{how}");
+        }
+    }
+    let (code, _, wrong) = compares_two(&["timer", "--a", "", "--b", standin]);
+    assert!(
+        code == Some(3) && wrong.starts_with("semulith-compare: a: "),
+        "{wrong}"
+    );
+}

@@ -140,6 +140,8 @@ every edge: first the example below, then 2,000 random steps, then the same step
 NEXSIM's timer was not. Its author and the model's did not see each other's work before the first comparison, on 2026-12-29. The two agreed at once, and over
 60,000 random steps, which are 129,903 edges of the clock.
 
+FSMGEN has a third one, a state machine in its own language, written from this text alone. Its authors ran `semulith-timer` with it on 2026-12-29 and report: no difference at the first comparison, none in 12 runs with 40,000 random steps in all, and three mistakes that they planted were found.
+
 ### A worked example
 
 The inputs are those at the edge, and all the rest is what there is behind it. COMPARE is hexadecimal where it is ffffffff, all other numbers are decimal. It was computed from the rules above by a small script, not by a simulator.
@@ -188,6 +190,76 @@ nexsim 0.1.0: 200 times an input changed when the design's own clock rose, and c
 ```
 
 It ends with 0 if both rules are kept, with 1 if one is not, and with 3 if the simulator fails. These two lines are of 2026-12-29.
+
+## Two descriptions of any design
+
+`semulith-timer` knows the timer and nothing else. `semulith-compare` knows no design at all: it starts two simulators that both have one of the same name, gives both the same random inputs, and compares their outputs just before each edge of the clock. So a model
+can be held against its RTL, a source against what a tool has made of it, or the same file in two simulators. Neither side needs a board.
+
+```sh
+cargo build --release -p semulith-cosim
+target/release/semulith-compare timer --a "python3 examples/cosimulation/timer.py" --b target/release/semulith-standin --reset rst_n --steps 2000
+```
+
+```text
+a: timer.py 1
+b: semulith-standin 0.1.0
+inputs: clk rst_n req we addr[2] wdata[32]
+compared: ready rdata[32] irq
+seed 1: the two are the same at 1998 edges
+  ready changed 970 times
+  rdata changed 244 times
+  irq changed 12 times
+```
+
+It ends with 0 if every output was the same at every edge. A line for each output says how often it changed, because an output that never changes has not been tested.
+
+Here the second timer never interrupts (`--b "target/release/semulith-standin deaf 0"`). The run stops at the first difference with exit status 1, and shows this edge and the three before it: the inputs that both got, and the outputs, with a star at the one that differs.
+
+```text
+a: timer.py 1
+b: semulith-standin 0.1.0
+inputs: clk rst_n req we addr[2] wdata[32]
+compared: ready rdata[32] irq
+seed 1: the two differ just before edge 496
+edge 493: rst_n=1 req=1 we=1 addr=0x2 wdata=0xffffffff
+    ready = 0
+    rdata = 0x0
+    irq = 0
+edge 494: rst_n=1 req=0 we=1 addr=0x2 wdata=0x0
+    ready = 1
+    rdata = 0x0
+    irq = 0
+edge 495: rst_n=1 req=0 we=1 addr=0x1 wdata=0x0
+    ready = 0
+    rdata = 0x0
+    irq = 0
+edge 496: rst_n=1 req=0 we=1 addr=0x1 wdata=0x0
+    ready = 0
+    rdata = 0x0
+  * irq = 1 in a, 0 in b
+```
+
+The difference is seen where an output shows it. What caused it can have happened long before: a register that was written wrongly shows nothing until it is read.
+
+| Option | What it says | Without it |
+| --- | --- | --- |
+| `--a "PROGRAM …"`, `--b "PROGRAM …"` | The two simulators. The words are divided at spaces, so a path cannot have one | they are needed |
+| `--reset NAME` | This input is the reset, and is on while it is 0. `NAME:1` is on while it is 1. It is held for the first two edges, and now and then for one or two later | no input is special |
+| `--clock NAME` | This input is the clock | `clk` |
+| `--steps N` | So many edges | 20,000 |
+| `--seed N` | Another number gives other inputs, the same number the same ones | 1 |
+| `--hertz N`, `--limit SECONDS` | The clock's frequency, and how long a simulator may be silent | 16,000,000 and 20 |
+
+**The ports.** Both sides must have the same inputs, with the same widths. The outputs that both have are compared, and the others are named at the start. So registers can be compared too: give them to both designs as more outputs, with the same names.
+
+**An unknown bit** is the same as an unknown bit, and as nothing else. With `--reset` the comparison begins behind the first reset, because what a register has before that depends on the simulator.
+
+**The inputs are not quite random.** A counter of 32 bits would never meet a random number. So a wide input often gets what an output or another input had at the edge before, or a number near it, and else a small number, a very large one, a single 1, or any. A single bit is
+mostly 0 for 32 edges, then perhaps mostly 1.
+
+**What it cannot do.** It does not know which side is right. It does not keep the rules of a bus: a request can go away before its answer. Both sides have to agree on that too, or the design needs a small wrapper that keeps the rule. And a run without a difference is no proof. We planted 18 mistakes in
+the timer, one at a time. With 2,000 edges and one seed, a mistake was found 84 times in 100, and with 20,000 edges 99 times in 100. With 20,000 edges and four seeds, every mistake was found. So give it several seeds.
 
 ## A design on a board
 

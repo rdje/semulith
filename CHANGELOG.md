@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## SEMULITH-CO-0008 (leaf COSIM.7) — two descriptions of any design are compared, edge by edge
+
+`semulith-compare` starts two simulators that have a design of the same name, gives both the same random inputs, and stops at the first edge at which an output differs. It needs to know nothing of the design. The book's chapter "A design beside a model" shows how it is used.
+18 mistakes planted in a timer were all found with four runs of 20,000 edges. One run found 99 in 100.
+
 ## SEMULITH-BA-0003 (leaf BOOK-APPARATUS.3) — the book says how Semulith is used
 
 The book has a new part, "Using Semulith": the way from a fresh copy of the project to a program on a board and to Linux, and every command with every option. Tests refuse a commit in which the book and the program differ.
@@ -247,8 +252,4 @@ Two readers who had not written the second board compared it with its sources. T
 ## SEMULITH-XTASK-0118 (leaf XTASK.20) — A guard that no longer guards says so
 
 Many of the project's checks are tested by planting a mistake in a copy and expecting a failure. If the mistake no longer fitted its place, the test could still report the failure we expect. Now that is an error of its own, in 13 more scripts, and a test reads every such script.
-
-## SEMULITH-P5-0055 (leaf P5-BOARD.22) — The serial port keeps its own time
-
-The second board's serial port now sends and hears bit by bit, by its own clock, as the real part does. Before, the board told it when a character had passed, and that was too coarse: an interrupt that the data sheet delays came at once, and a time-out could come too early. A reader who had not written the model found this, and three more rules it broke, while every check passed. Each now has a check that failed before. Linux boots on the new port.
 
