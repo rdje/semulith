@@ -311,3 +311,19 @@
   (doc "LSM303AGR data sheet, DocID027765, from st.com")
   (answer "FULFILLED 2026-12-29 from st.com (72 pp), digest checked")
   (updated "2026-12-29"))
+
+(request
+  (id "REQ-FLASH-IS25LP032D")
+  (status open)
+  (wanted "the data sheet of the ISSI IS25LP032D, a serial NOR flash memory of 32 Mbit (a data sheet that covers it together with the IS25LP064D or the IS25LP128 will do)")
+  (why "MCU-FE310.3: the memory for programs on the HiFive1 Rev B, U5 of its schematic, which is held. The model follows the data sheet of a sister part, the Winbond W25Q128JV, and marks as open what makers do differently: the identification, the pause of a read over four lines, the bit that allows four lines, and the times of the writes. This one settles them")
+  (doc "IS25LP032D data sheet, from the maker")
+  (updated "2026-12-29"))
+
+(request
+  (id "REQ-OPENCORES-I2C")
+  (status open)
+  (wanted "OpenCores' I2C-Master Core Specification, by Richard Herveille, revision 0.9 of 2003 or later")
+  (why "MCU-FE310.2: the I2C block of the FE310-G002. Its manual (held, chapter 21) gives the address and one line on the registers, and refers to this document for all else. Two pins of the board lead to it, and the chip refuses every access to the block until its rules are known")
+  (doc "i2c_specs.pdf, from the project page of the core or a mirror of it")
+  (updated "2026-12-29"))

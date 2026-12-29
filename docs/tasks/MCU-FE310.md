@@ -112,9 +112,16 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
     reset here and 289 in the model, where both are constants. The model needs these two as parameters before `.3` can compose the chip.
 
 - ID: `MCU-FE310.3` — **the chip, composed**
-  Status: `pending`
+  Status: `active` (`2026-12-29`)
   Goal: the processor and the devices on the chip's own address map, with its clocks and its interrupt sources.
   Acceptance: one description says what the chip is made of, and the rules for boards judge it.
+  Slices: a the flash memory beside the chip; b the chip as a machine; c what the chip is made of as data, with rules that judge it, and its answers to what its parts leave open.
+
+  Slice a (`2026-12-29`, `SEMULITH-FE-0009`; evidence target/fe310/chip/flash): **`spi-nor-lab-v0`**, the memory that a microcontroller of this kind takes its programs from, dossier, book and model
+  (`crates/semulith-board/src/flash.rs`). 39 rules, 13 of them open for a board, and 14 expected steps that were derived by hand from the data sheet. It comes first because the chip's tests talk to it.
+  Its source is the data sheet of a sister part, the W25Q128JV: the board's own memory is an IS25LP032D, whose data sheet the corpus does not have (`REQ-FLASH-IS25LP032D`). Where two makers may differ, the point is open.
+  Choice worth naming: **the memory is strict.** A write takes the time that the data sheet gives, and until then only the status is answered; a command in another form, with bytes too many, or before its time does nothing, and is counted.
+  Rejected: a memory that has done a write as soon as it is told, which this model was at first. A program that forgets to wait would run here and fail on the board.
 
 - ID: `MCU-FE310.4` — **the board**
   Status: `pending`
@@ -132,6 +139,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | --- | --- | --- | --- |
 | 1 | `MCU-FE310.1` | `active` | slice c: the public architecture tests as a recorded campaign; done: one engine, and the processor as a registered unit |
 | 2 | `MCU-FE310.2` | `active` | I²C, when its source is here; done: the clock generator, the pins, the always-on domain, pulse-width modulation, the serial interface, the memory that is programmed once |
+| 3 | `MCU-FE310.3` | `active` | slice b: the chip as a machine; done: the flash memory beside it |
 
 ## Decisions
 
@@ -142,7 +150,8 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 
 ## Open Questions
 
-- Which commands the board's flash memory answers. The corpus has the data sheet of another part of that kind (Winbond W25Q128JV).
+- What the board's flash memory, an IS25LP032D, does differently from the Winbond W25Q128JV, after whose data sheet `spi-nor-lab-v0` was made (`REQ-FLASH-IS25LP032D`).
+- What the I²C block does (`REQ-OPENCORES-I2C`).
 
 ## Blockers
 
@@ -160,6 +169,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | `2026-12-28` | `MCU-FE310.2` f | the tests, checks and planted faults of the memory that is programmed once | 293 tests pass; 70 of 70 faults caught |
 | `2026-12-29` | `MCU-FE310.1` a | the core crate and every other crate; 400,000,000 steps of a Linux start on the engine before and after | 200 and 764 tests pass; console, processor state and 128 MiB of memory the same to the byte; 4.0 % more host instructions a step |
 | `2026-12-29` | `MCU-FE310.1` b | every crate's tests; the guests on the engine, on Sail and on Spike; faults planted in the engine and its data, in the second reading, and in the two tools | 563 and 503 tests pass; 30 guests, 0 findings; 76 of 76, 96 of 96 and 19 of 19 faults caught |
+| `2026-12-29` | `MCU-FE310.3` a | the tests, checks and planted faults of the flash memory | 348 tests pass; 72 of 72 faults caught |
 
 ## Commit Log
 
@@ -173,6 +183,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | `MCU-FE310.2` f | `SEMULITH-FE-0006` | the memory that is programmed once |
 | `MCU-FE310.1` a | `SEMULITH-FE-0007` | `hart.rs`; the evaluator, the decoder and the trap path over any hart |
 | `MCU-FE310.1` b | `SEMULITH-FE-0008` | `e31-lab-v0`: profile, definition, guests, second reading, book; `run --profile e31-lab-v0`; ELF files of 32 bits |
+| `MCU-FE310.3` a | `SEMULITH-FE-0009` | `spi-nor-lab-v0`: dossier, book, model; two documents asked for |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -240,8 +251,17 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 - [x] **NO REGRESSION** — the other crates 503 pass / 0 fail; `bash target/rv32/cmp.sh 400000000 OLD NEW` → `console: the same`, `ram.bin: the same` for the 64-bit processor.
 - [x] **LOCKSTEP** — dossier, book, catalogue of units, the 24 answers, `README.md`, the plan's chapter, the toolbox, live documents.
 
+`MCU-FE310.3` slice a (`2026-12-29`, `SEMULITH-FE-0009`):
+
+- [x] **ROOT CAUSE (the issue)** — what the serial interface of the chip talks to had no model: `git ls-files crates/semulith-board/src/flash.rs` named no file, and the interface's tests had a stand-in of a few lines.
+- [x] **FIX** — `profiles/spi-nor-lab-v0/`, `docs/models/spi-nor-lab-v0/`, `crates/semulith-board/src/flash.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`; the data sheet in `materials/catalog.sexp`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board --lib` → `test result: ok. 348 passed; 0 failed`, with the 14 expected steps and 78 checks; `python3 -B target/fe310/chip/mutate.py flash flash` → `72 of 72 caught`.
+- [x] **NO REGRESSION** — the board crate's other tests are among these (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, `materials/requests.sexp`, the live documents.
+
 ## Changelog
 
+- `2026-12-29`: `.3` slice a (`SEMULITH-FE-0009`): a serial flash memory.
 - `2026-12-29`: `.1` slice b (`SEMULITH-FE-0008`): the E31 is a registered unit.
 - `2026-12-29`: `.1` slice a (`SEMULITH-FE-0007`): one engine for every RISC-V hart.
 - `2026-12-28`: `.2` slice f done (`SEMULITH-FE-0006`): the memory that is programmed once.

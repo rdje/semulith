@@ -1222,6 +1222,25 @@
            is a potential second implementation for differential checking. LAN9220 is the same
            family. Fulfilled from the official Microchip source."))
   (material
+    (id "WINBOND-W25Q128JV")
+    (title "W25Q128JV 3V 128M-bit Serial Flash Memory with Dual/Quad SPI")
+    (revision "revision F, 2018-03-27")
+    (release-kind final)
+    (pages 78)
+    (licence "unrecorded")
+    (licence-evidence "the document states no terms for its own use, read 2026-12-29 (MCU-FE310.3): its last page has a notice on trademarks and on the use
+                       of the products. Nothing of it is redistributed: the dossier states facts by locator, in its own words.")
+    (corpus "chipdoc")
+    (corpus-path "peripherals/spi-nor-w25q128jv/current/W25Q128JV_RevF_2018-03-27_datasheet.pdf")
+    (cache-path "peripherals/w25q128jv-revf.pdf")
+    (sha256 "809f066e62bcde10b12c2202daf05f4776929ad7dc5f9d3b5131cdcc84502bc1")
+    (bytes 2462647)
+    (supplies "the commands of a serial NOR flash memory: reading over one, two and four lines, the write enable latch, programming and erasing with
+               their times, the status and the reset")
+    (status adopted)
+    (note "It stands in for the data sheet of the HiFive1 Rev B's own memory, an IS25LP032D, which the corpus does not have yet
+           (REQ-FLASH-IS25LP032D)."))
+  (material
     (id "TI-TL16C550C")
     (title "TL16C550C Asynchronous Communications Element With Autoflow Control")
     (revision "SLLS177I 2021-03")

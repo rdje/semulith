@@ -230,14 +230,21 @@ def check_extraction(unit) -> dict:
                                 f"is absent")
     scope = _scope_names(profile_form, prof_path.name)
 
-    if not scope:
-        gaps.append(f"{prof_path.name}: the scope declares no instruction names")
-
     # P3-BREADTH.7 (decision_gate-applicability-by-declared-vehicle): a unit declaring
     # (vehicle (route sibling-crate)) has no definition pipeline for this contract to
     # judge — reported by name, and a declaration contradicting the documents is a gap.
     vehicle = S.children(profile_form, "vehicle")
     routes = [str(c[1]) for v in vehicle for c in S.children(v, "route")]
+
+    # MCU-FE310.3 (case spi-nor-lab-v0): a device behind a serial interface has no register in
+    # an address map. Its scope says so with a count_total of 0. A scope that names nothing and
+    # does not say so is still a gap, for a device too.
+    counts = [c[1] for s in S.children(profile_form, "scope") for c in S.children(s, "count_total")]
+    has_no_registers = routes[:1] == ["device-model"] and counts == [0]
+    if not scope and not has_no_registers:
+        gaps.append(f"{prof_path.name}: the scope declares no instruction names")
+    if scope and has_no_registers:
+        gaps.append(f"{prof_path.name}: the scope names registers and counts none")
     if routes and routes[0] == "sibling-crate":
         if (unit / "encoding.sexp").is_file():
             raise ExtractionRefused(

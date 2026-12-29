@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-FE-0009 (leaf MCU-FE310.3 slice a) — The memory beside the chip that holds its programs
+
+A microcontroller takes its programs from a small memory beside it, over a serial interface. That memory has a model now, with 39 rules from the
+data sheet of a part of its kind. Writes take their real time, and a program that does not wait for them gets nothing. 72 mistakes planted on
+purpose were all caught. The data sheet of the very part on the HiFive1 Rev B is asked for.
+
 ## SEMULITH-XTASK-0122 (leaf XTASK.34) — A busy computer no longer looks like an endless loop
 
 The checks before a commit end a program that never finishes. They judged that by the clock, after seconds, so on a very busy computer they ended good programs too and refused a good commit. They wait half an hour now. Where a check looks for an endless loop on purpose, it counts the processor time that the loop uses.
@@ -252,8 +258,4 @@ A disk works while the processor does something else, and then has to say that i
 ## SEMULITH-P7-0001 (leaf P7-COMPUTER.1) — What the computer has to do, written down first
 
 Before any disk or network is built, a list now says what the finished computer must be able to do: eleven workloads, from starting off a disk to continuing after a stop in the middle. Each one names how its expected result is found without asking the model. What the list leaves out is not claimed, and a check at every commit keeps the list from shrinking to fit what gets built.
-
-## SEMULITH-P6-0010 (leaf P6-LINUX.8) — The Linux gate, measured
-
-The project's goal for Linux was one sentence in the roadmap. A report now measures it, in eight questions, each answered from files: what is pinned, what a recorded run showed, who owns each complaint of the kernel. It reads `incomplete` today, because no landed commit has a recorded run yet and the board is not released. It also says plainly that a Linux boot does not prove the processor.
 

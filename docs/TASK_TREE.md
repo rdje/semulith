@@ -57,7 +57,7 @@ on the same commit. One commit per completed leaf.
 | [`P7-COMPUTER`](tasks/P7-COMPUTER.md) | `active` | `.6` — snapshots of the whole system (gate `SYSTEM`) | repo-local |
 | [`MC-MULTICORE`](tasks/MC-MULTICORE.md) | `active` | `.1` — active: a decided; b, contract version 8 | repo-local |
 | [`BOARD-COMPOSE`](tasks/BOARD-COMPOSE.md) | `active` | `.1` — active: a done; b, what a start needs; `.2` a done; `.3` a done: a machine from a description | repo-local |
-| [`MCU-FE310`](tasks/MCU-FE310.md) | `active` | `.1` — active: a, b done, a registered unit; c, the public tests; `.2` active: the devices | repo-local |
+| [`MCU-FE310`](tasks/MCU-FE310.md) | `active` | `.1` — active: a, b done, a registered unit; c, the public tests; `.2` done but for I²C: the devices; `.3` active: the chip | repo-local |
 | [`COSIM`](tasks/COSIM.md) | `active` | `.6` — a published RTL judges its model; a design runs beside a board | repo-local |
 | [`ARM-ALL`](tasks/ARM-ALL.md) | `active` | `.1` — active: Armv6-M; `.2` Armv7-M | repo-local |
 | [`SPEED`](tasks/SPEED.md) | `proposed` | `.1` — after the gates | repo-local |

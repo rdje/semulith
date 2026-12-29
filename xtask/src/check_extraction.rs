@@ -410,6 +410,35 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         1,
         "positive AND a negative",
     );
+    // A device behind a serial interface (MCU-FE310.3, case spi-nor-lab-v0) has no register in an address map.
+    let names = " (mmio_registers \"UART_RXDATA\" \"UART_TXDATA\")";
+    let scope = |total: &str, names_after: &str| {
+        device_docs(&device, RESET, &["CHK-D-POS", "CHK-D-NEG"]);
+        let path = device.join("profile.sexp");
+        let text = fs::read_to_string(&path).unwrap_or_default();
+        let text = text
+            .replace("(count_total 2)", total)
+            .replace(names, names_after);
+        write(&path, &text);
+    };
+    scope("(count_total 0)", "");
+    tally.arm(
+        "GREEN a device whose scope says that it has no registers",
+        0,
+        "0 scope registers",
+    );
+    scope("(count_total 2)", "");
+    tally.arm(
+        "RED   a device whose scope counts registers and names none",
+        1,
+        "declares no instruction names",
+    );
+    scope("(count_total 0)", names);
+    tally.arm(
+        "RED   a device whose scope names registers and counts none",
+        1,
+        "names registers and counts none",
+    );
     let _ = fs::remove_dir_all(&device);
     // ── the profile-resolution leg (P4-SYSTEM.1, case rv64gc-lab-v0): the selection is resolved and citable; the
     // definition pipeline has not started. The obligation leg still applies; a definition-pipeline document beside

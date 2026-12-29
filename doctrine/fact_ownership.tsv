@@ -201,6 +201,13 @@ requirements (sifive-otp-lab-v0)	profiles/sifive-otp-lab-v0/profile.sexp	profile
 obligations (sifive-otp-lab-v0)	profiles/sifive-otp-lab-v0/requirements.sexp	profiles/sifive-otp-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 expected-results (sifive-otp-lab-v0)	profiles/sifive-otp-lab-v0/expectations/	-	-
 internal-contracts (sifive-otp-lab-v0)	profiles/sifive-otp-lab-v0/	docs/models/sifive-otp-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
+configuration (spi-nor-lab-v0)	profiles/spi-nor-lab-v0/profile.sexp	-	-
+state (spi-nor-lab-v0)	profiles/spi-nor-lab-v0/state.sexp	profiles/spi-nor-lab-v0/profile.sexp	PROFILE-CONSISTENCY
+pinned-sources (spi-nor-lab-v0)	profiles/spi-nor-lab-v0/sources.sexp	docs/models/spi-nor-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
+requirements (spi-nor-lab-v0)	profiles/spi-nor-lab-v0/profile.sexp	profiles/spi-nor-lab-v0/requirements.sexp	RECORD-SCHEMA
+obligations (spi-nor-lab-v0)	profiles/spi-nor-lab-v0/requirements.sexp	profiles/spi-nor-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
+expected-results (spi-nor-lab-v0)	profiles/spi-nor-lab-v0/expectations/	-	-
+internal-contracts (spi-nor-lab-v0)	profiles/spi-nor-lab-v0/	docs/models/spi-nor-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 configuration (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/profile.sexp	-	-
 state (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/state.sexp	profiles/virtio-net-lab-v0/profile.sexp	PROFILE-CONSISTENCY
 pinned-sources (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/sources.sexp	docs/models/virtio-net-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
