@@ -261,3 +261,4 @@ reference-settings (e31-lab-v0)	profiles/e31-lab-v0/reference/sail-settings.sexp
 guest-programs (e31-lab-v0)	profiles/e31-lab-v0/guests/	crates/semulith-verify/src/guests_e31.rs	GUEST-GEN
 guest-expectations (e31-lab-v0)	profiles/e31-lab-v0/guests/	crates/semulith-verify/src/guests_e31.rs	GUEST-GEN
 internal-contracts (e31-lab-v0)	profiles/e31-lab-v0/	docs/models/e31-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
+instructions (armv6-m)	definitions/arm/v6m.sexp	crates/semulith-armv6m/src/definition.rs	DEF-GEN

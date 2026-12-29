@@ -9,6 +9,7 @@
 # semulith-verify 86 -> 0 (RUSTDOC.7): every row 0, so any new undocumented public item is refused.
 #
 # crate	undocumented
+semulith-armv6m	0
 semulith-board	0
 semulith-cli	0
 semulith-core	0

@@ -38,7 +38,11 @@ const CORPUS_MIRRORS: &[(&str, &str)] = &[
     ("profiles/*/encoding.sexp", "definitions/"),
     ("crates/*/src/state.rs", "profiles/*/state.sexp"),
     ("crates/*/src/definition.rs", "definitions/"),
-    ("crates/*/src/definition.rs", "profiles/*/state.sexp"),
+    // Only the core's module holds a unit's registers too. That of Armv6-M has the instructions alone.
+    (
+        "crates/semulith-core/src/definition.rs",
+        "profiles/*/state.sexp",
+    ),
     ("profiles/*/platform.sexp", "profiles/*/board.sexp"),
     (
         "profiles/*/platform.sexp",

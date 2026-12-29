@@ -1,5 +1,15 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0001 (leaf MCU-RP2040.1 slice a) — The first Arm processor: an engine for the Cortex-M0+
+
+Arm's Cortex-M0+ is the processor of Raspberry Pi's RP2040 and of many other microcontrollers. Its engine is a new crate, `semulith-armv6m`. The 86
+instructions stand in `definitions/arm/v6m.sexp`, one row each, and a generator makes a function of each row. Exceptions, the interrupt controller, the
+timer and the protection of memory are there too.
+
+65 tests pass, one of which compares every 16-bit instruction with a second reading of the manual. Random programs gave the same registers as
+QEMU's processors at each of 15,393,049 steps. 2,597 changes were made to the crate one at a time, and the tests noticed each one that changes
+what the processor does. The engine is not yet part of a board, and has no dossier yet.
+
 ## SEMULITH-FE-0011 (leaf MCU-FE310.4 slice a) — A program for a real microcontroller board runs
 
 A program that was built for SiFive's HiFive1 Rev B runs with `semulith board run program.elf --board hifive1b-lab-v0`. The board starts it the way the
@@ -254,12 +264,4 @@ The third board has its own small test programs: one drives the disk, one follow
 ## SEMULITH-P7-0005 (leaf P7-COMPUTER.2 slice d) — A file on your computer is the machine's disk
 
 `semulith board run program.elf --board computer-lab-v0 --disk my.img` runs a program on the third board, and `my.img` is its disk. What the program writes and flushes is in the file when the command ends, and the next run finds it. What it forgot to flush is lost, as on a real machine, and the command says so. The file is replaced in one move, so a run that is cut off never leaves half a disk.
-
-## SEMULITH-P7-0004 (leaf P7-COMPUTER.2 slice c) — A machine with a disk
-
-The third board is the second one with an interrupt controller and a disk. A program can ask the disk for a block, go to sleep, and be woken when it is there. The disk writes memory by itself, and the processor hears of each write, so that a lock taken at that moment cannot go wrong. After a restart the disk still has everything; after a loss of power it has what was flushed. Every run is the same, tick for tick, and 37 mistakes planted on purpose were all caught. The board runs programs from Rust; the command for it comes next.
-
-## SEMULITH-P7-0003 (leaf P7-COMPUTER.2 slice b) — A disk, for the machine that keeps its files
-
-The laboratory's machines forget everything when they are switched off. This is the disk that will change that: the simple one that virtual machines offer, for which Linux has a driver. It has a written contract of 58 rules, a book and a model. The model met all 26 predictions at once, agrees with a plain second account over 20,000 random requests, survives a queue full of nonsense, and catches 93 mistakes planted on purpose. What a program writes and does not flush is lost when the power goes, as on a real disk. No board uses it yet; the one that will comes next.
 

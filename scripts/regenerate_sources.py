@@ -12,12 +12,13 @@ scripts/gen_owned_expectations.py writes from the guests' tracked sources throug
 a). They come second because the author's assembler reads the GC encoding, which composes the fragments, and before the
 crates' files because gen_guests.py composes them into the guests' module. They too are installed whole or not at all.
 
-Then nine files the crates compile or read are written by five generators, in eight invocations, from tracked inputs only
+Then the files that the crates compile or read are written by six generators, one invocation each, from tracked inputs only
 (the profiles' encoding, state and guest descriptors, the arithmetic module, and the generators' own modules; measured
 2026-11-30, target/gen-untrack/gu0032 and gu0033):
 
   crates/semulith-core/src/definition{,_rv64gc,_e31}.rs            scripts/gen_definition.py
   crates/semulith-core/src/state{,_rv64gc,_e31}.rs                 scripts/gen_state.py
+  crates/semulith-armv6m/src/definition.rs                         scripts/gen_thumb.py
   crates/semulith-verify/src/guests{,_rv64gc,_e31}.rs              scripts/gen_guests.py
   crates/semulith-core/src/fp/tests/vectors.rs, fixtures.txt       scripts/gen_fp_vectors.py
   crates/semulith-verify/src/m_vectors/vectors.txt                 scripts/gen_m_vectors.py
@@ -81,6 +82,7 @@ import tempfile
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
 CORE = "crates/semulith-core/src"
+ARMV6M = "crates/semulith-armv6m/src"
 VERIFY = "crates/semulith-verify/src"
 RV64I = "profiles/rv64i-lab-v0"
 RV64GC = "profiles/rv64gc-lab-v0"
@@ -106,6 +108,7 @@ SOURCES: tuple[tuple[tuple[str, ...], tuple[tuple[str, str], ...]], ...] = (
      (("--out", f"{CORE}/definition_rv64gc.rs"),)),
     (("scripts/gen_definition.py", "--encoding", f"{E31}/encoding.sexp", "--state", f"{E31}/state.sexp"),
      (("--out", f"{CORE}/definition_e31.rs"),)),
+    (("scripts/gen_thumb.py",), (("--out", f"{ARMV6M}/definition.rs"),)),
     (("scripts/gen_state.py", "--state", f"{RV64I}/state.sexp", "--arith", f"{CORE}/arith.rs"),
      (("--out", f"{CORE}/state.rs"),)),
     (("scripts/gen_state.py", "--state", f"{RV64GC}/state.sexp", "--arith", f"{CORE}/arith.rs"),

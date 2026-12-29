@@ -97,3 +97,6 @@ up, to the records beside the index.
 | [The book is what a user of Semulith sees (2026-12-29)](../decision_the-book-is-the-user-surface.md) | `decision` | What has to be in the book, when does it change, and what holds it to the program? |
 | [Every Arm processor (2026-12-29)](../decision_every-arm-processor.md) | `decision` | Which Arm processors, with how many engines, in which order? |
 | [A step is a cycle of the core's clock (2026-12-29)](../decision_a-step-is-a-cycle-of-the-cores-clock.md) | `decision` | What is a step on a microcontroller whose program chooses its clock, and what is one while its core sleeps? |
+| [An Arm instruction is one row of data (2026-12-30)](../decision_an-armv6m-instruction-is-one-row.md) | `decision` | How are the instructions of a second architecture written down, and does the evaluator of the RISC-V processors run them? |
+| [UNPREDICTABLE is treated as UNDEFINED on Armv6-M (2026-12-30)](../decision_v6m-unpredictable-is-undefined.md) | `decision` | What does an instruction do to which the Arm manual gives no meaning? |
+| [What Armv6-M leaves open, and what the model does (2026-12-30)](../decision_v6m-what-the-architecture-leaves-open.md) | `decision` | What does the model do where the Arm manual says UNKNOWN, IMPLEMENTATION DEFINED or nothing, and where does the Cortex-M0+ differ? |

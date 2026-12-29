@@ -11,6 +11,8 @@ next to these pages (`decision_rust-native-tooling.md`, tree `RUSTDOC`):
 - [`semulith_board`](../api/semulith_board/index.html) — the devices and the boards.
 - [`semulith_cosim`](../api/semulith_cosim/index.html) — a design in an event-driven simulator, beside a model or in its place.
 - [`semulith_dsp56300`](../api/semulith_dsp56300/index.html) — the DSP56300 slice.
+- [`semulith_armv6m`](../api/semulith_armv6m/index.html) — the engine of Arm's smallest processors, the Cortex-M0 and M0+.
+- [`semulith_board`](../api/semulith_board/index.html) — the devices, and the boards that hold them with a processor.
 - [`semulith`](../api/semulith/index.html) — the command-line front end.
 
 ## What holds it

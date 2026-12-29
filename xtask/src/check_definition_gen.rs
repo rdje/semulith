@@ -3,7 +3,8 @@
 //!
 //! `crates/semulith-core/src/definition.rs`, `definition_rv64gc.rs` and `definition_e31.rs` are GENERATED from the units' canonical definitions
 //! by `scripts/gen_definition.py`; the check regenerates each in memory (`--check`) and refuses the day it stops
-//! byte-matching the committed file. The generator, the C-expansion probe (`scripts/probe_c_expansions.py`), the C-engine
+//! byte-matching the committed file. `crates/semulith-armv6m/src/definition.rs` is judged the same way, by the generator that writes it from
+//! `definitions/arm/v6m.sexp` (`scripts/gen_thumb.py`, `MCU-RP2040.1`), whose own controls are one arm here. The generator, the C-expansion probe (`scripts/probe_c_expansions.py`), the C-engine
 //! probe (`scripts/probe_c_engine.py`) and the controls' four inline Python programs (the fence mutator over the pinned
 //! `sexp`/`records_sexp`, the ghost instruction, the fieldless operand, the reversed decode rows) are spawned as the
 //! script spawned them; nothing of them is ported. The controls run over scratch copies of the real fragments and over
@@ -30,6 +31,10 @@ const OUT_GC: &str = "crates/semulith-core/src/definition_rv64gc.rs";
 const ENCODING_E31: &str = "profiles/e31-lab-v0/encoding.sexp";
 const STATE_E31: &str = "profiles/e31-lab-v0/state.sexp";
 const OUT_E31: &str = "crates/semulith-core/src/definition_e31.rs";
+// MCU-RP2040.1: the Armv6-M instructions, one file and a generator of its own, whose controls read a small definition that it holds.
+const GENERATOR_V6M: &str = "scripts/gen_thumb.py";
+const DEFINITION_V6M: &str = "definitions/arm/v6m.sexp";
+const OUT_V6M: &str = "crates/semulith-armv6m/src/definition.rs";
 /// The controls' frozen copy (ruling 5; `XTASK.13` slice a): both units' encodings and states, the twenty
 /// `definitions/riscv` fragments and the rv64gc module regenerated at its own path (a module records its sources' paths),
 /// laid out as the repository is, so the generator resolves `<encoding's parent^3>/<fragment-root>` the same way. The
@@ -423,6 +428,16 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         2,
         captured(&out),
         "no semantics document",
+    );
+
+    // ---- the Armv6-M generator (MCU-RP2040.1) -------------------------------------------------------
+    let (rc, out) = generator_v6m(repo, "--self-test");
+    tally.arm(
+        "GREEN gen_thumb.py's own controls",
+        rc,
+        0,
+        captured(&out),
+        "GEN-THUMB --self-test: ",
     );
 
     // ---- a module that shares its types, and the width of the rules (MCU-FE310.1) -----------------
@@ -1107,6 +1122,43 @@ fn judge_pair(root: &Path, encoding: &str, state: &str, module: &str) -> Result<
     Ok(())
 }
 
+fn generator_v6m(root: &Path, mode: &str) -> (i32, String) {
+    combined(
+        Command::new("python3")
+            .args(["-B", GENERATOR_V6M, mode])
+            .current_dir(root),
+    )
+}
+
+/// The Armv6-M module against its definition. One without a definition is an orphan, as the units' modules are.
+fn judge_v6m(root: &Path) -> Result<bool, ExitCode> {
+    if !root.join(DEFINITION_V6M).is_file() {
+        if root.join(OUT_V6M).is_file() {
+            eprintln!("DEF-GEN: {OUT_V6M} is generated, but {DEFINITION_V6M} is absent — an orphaned module.");
+            return Err(ExitCode::from(1));
+        }
+        return Ok(false);
+    }
+    let (rc, out) = generator_v6m(root, "--check");
+    let out = captured(&out);
+    match rc {
+        0 => {
+            println!("DEF-GEN: ok ({OUT_V6M} matches {DEFINITION_V6M})");
+            Ok(true)
+        }
+        1 => {
+            eprintln!("{out}");
+            eprintln!("DEF-GEN: FAIL — {OUT_V6M} is out of sync with {DEFINITION_V6M}. Regenerate — never edit:\n  python3 {GENERATOR_V6M}");
+            Err(ExitCode::from(1))
+        }
+        _ => {
+            eprintln!("{out}");
+            eprintln!("DEF-GEN: REFUSED — {DEFINITION_V6M} could not be judged.");
+            Err(ExitCode::from(2))
+        }
+    }
+}
+
 /// `cargo xtask check-definition-gen [--self-test]`: the shell driver's verdict lines and exit statuses.
 pub fn run(root: &Path, args: &[String]) -> ExitCode {
     // `command -v python3`
@@ -1149,6 +1201,11 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
             return code;
         }
         judged += 1;
+    }
+    match judge_v6m(root) {
+        Ok(true) => judged += 1,
+        Ok(false) => {}
+        Err(code) => return code,
     }
     if judged == 0 {
         println!("DEF-GEN: ok (no encoding composition yet)");

@@ -9,12 +9,13 @@
   guest corpora as generated fixtures, the runners, replay / snapshot / reduce, the record
   graph and schema checks, bench, mutation, the wasm bench exports), `semulith-cli` (the
   `semulith` binary: run, replay, snapshot, resume, reduce, bundle, bench, demo,
-  check-examples), `semulith-board` (two serial ports, a timer, an interrupt controller, a disk, a network card, a device that ends a run, the network chip and the three boards) and
-  `semulith-dsp56300` (the DSP slice).
+  check-examples), `semulith-board` (two serial ports, a timer, an interrupt controller, a disk, a network card, a device that ends a run, the network chip and the boards),
+  `semulith-dsp56300` (the DSP slice) and `semulith-armv6m` (the engine of Arm's Cortex-M0 and M0+).
   `semulith-cosim` runs a design in an event-driven simulator beside a model (the messages, the clock, a stand-in).
 - `definitions/riscv/` — the canonical definition FRAGMENTS (`<ext>.sexp`, generated from
   the pinned riscv-opcodes tables) beside their hand-written, cited semantics
-  (`<ext>.sem.sexp`); `profiles/<unit>/encoding.sexp` composes them.
+  (`<ext>.sem.sexp`); `profiles/<unit>/encoding.sexp` composes them. `definitions/arm/v6m.sexp` has
+  Arm's Armv6-M instructions, one hand-written row each; `scripts/gen_thumb.py` makes the engine's functions of them.
 - `profiles/` — one directory per modelled unit (`rv64i-lab-v0`, `rv64gc-lab-v0`,
   `dsp56300-lab-v0`, `sifive-uart-lab-v0`, `lan9118-lab-v0`, `netboard-lab-v0`): the
   dossier, pinned sources and references, state, requirements, obligations, guests with
