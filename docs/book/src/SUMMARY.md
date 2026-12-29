@@ -39,6 +39,7 @@
     - [P5–P7 — board, Linux, computer](plan/p5-p7.md)
     - [Multicore and optimization](plan/multicore.md)
     - [A design beside a model](plan/cosimulation.md)
+        - [Co-simulation: a design on a board](plan/cosimulation/on-a-board.md)
 
 # The contracts
 

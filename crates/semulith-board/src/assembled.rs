@@ -120,6 +120,18 @@ pub enum Part {
     },
 }
 
+impl Part {
+    /// Its source of the interrupt controller, if it has one.
+    #[must_use]
+    pub const fn source(&self) -> Option<usize> {
+        match *self {
+            Self::Serial { source, .. } | Self::Clock { source, .. } => source,
+            Self::Disk { source, .. } | Self::Network { source, .. } => Some(source),
+            _ => None,
+        }
+    }
+}
+
 /// Memory at its place.
 #[derive(Clone)]
 struct Store {
@@ -522,7 +534,7 @@ impl Assembled {
     }
 
     /// What a program has asked of the test device.
-    fn asked(&self) -> Option<crate::finisher::Ask> {
+    pub(crate) fn asked(&self) -> Option<crate::finisher::Ask> {
         self.finisher.as_ref().and_then(Finisher::asked)
     }
 
@@ -599,6 +611,14 @@ impl Assembled {
             drive(card.source, &mut card.line, level);
         }
         if changed {
+            controller.look();
+        }
+    }
+
+    /// The line of `source` has the level `level` now, by something that is not one of the board's parts.
+    pub(crate) fn drives(&mut self, source: usize, level: bool) {
+        if let Some(controller) = &mut self.controller {
+            controller.plic.drive(source, level);
             controller.look();
         }
     }

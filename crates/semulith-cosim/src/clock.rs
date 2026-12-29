@@ -250,6 +250,19 @@ impl<'a, L: Link> Bus<'a, L> {
     /// # Errors
     /// If nothing is ready in time, or if what is sampled has no level.
     pub fn access(&mut self, address: u128, data: Option<u128>) -> Result<Done, Error> {
+        self.access_watched(address, data, |_| Ok(()))
+    }
+
+    /// [`Bus::access`], with a look at the design's other outputs at each edge.
+    ///
+    /// # Errors
+    /// Those of an access, and those of `each`.
+    pub fn access_watched(
+        &mut self,
+        address: u128,
+        data: Option<u128>,
+        mut each: impl FnMut(&Clocked<L>) -> Result<(), Error>,
+    ) -> Result<Done, Error> {
         let signals = self.signals;
         self.drives(signals.request, 1)?;
         self.drives(signals.write, data.is_some().into())?;
@@ -259,6 +272,7 @@ impl<'a, L: Link> Bus<'a, L> {
         }
         for edges in 1..=self.most {
             self.pins.edge()?;
+            each(&self.pins)?;
             if self.pins.number(signals.ready)? != 0 {
                 self.drives(signals.request, 0)?;
                 let data = if data.is_some() {

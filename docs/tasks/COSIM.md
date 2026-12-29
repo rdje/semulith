@@ -104,10 +104,20 @@ Two uses follow, in this order:
   for each other when the pipes are full, and must count only the first error, for every later request on its way is refused too.
 
 - ID: `COSIM.5` — **a design on a board**
-  Status: `pending`
-  Goal: the timer as a unit with a dossier, and a part of a board that answers through the messages. The processor waits as long as the design makes it wait.
+  Status: `active` (`2026-12-29`)
+  Goal: a part of a board that answers through the messages. The processor waits as long as the design makes it wait.
   Acceptance: a program uses the timer on a board and sees no difference between the model and the design; a board with such a part refuses to be saved;
   and a design in NEXSIM that shows it if the inputs of one time do not change together, or not behind the design's own work.
+  Slice a (`2026-12-29`, `SEMULITH-CO-0005`; evidence target/cosim/e): **a program on a board uses a timer that runs in another simulator.** `semulith board run --design timer@0x60000000:12 --simulator COMMAND` puts the design at that
+  address of any board that is put together from its description, with its interrupt line at source 12. Without `--simulator` the block is the project's model of that name.
+  One step of the board is one edge of the design's clock. The processor waits for as many edges as the design wants, and everything else on the board goes on meanwhile. The interrupt controller sees the line at an edge, as it was just before.
+  With NEXSIM's timer (`nexsim-cosim` 0.1.0) a program that sleeps until its interrupts ran 61,239 steps of the board with 1,802 accesses: the console, the notes, the processor and the memory are those of the run with the model.
+  **Since the same day the design can be a SystemVerilog file.** NEXSIM serves one (its commit `5b9818b2`, with PGEN's parser). Its `timer.sv` agrees with the model over 30,000 random steps, 64,802 edges, and the board's runs are the same again.
+  A device that has no model here, `examples/cosimulation/adder.sv`, does its work on the board too. Six mistakes planted in `timer.sv` were all found by the comparison edge by edge, and none by the program on the board: a passing program says little about a device.
+  A step costs 951 microseconds with NEXSIM and 0.7 with the model, and nearly all of that is the way between the two processes.
+  **The book has a chapter for it**, `docs/book/src/plan/cosimulation/on-a-board.md`: every step from the build to a design of one's own, what happens inside, every limit with its reason, and what could be better and what that needs. Its program and its simulator in Python run in the tests.
+  **Changed on the way**: the timer gets no dossier, and no board is made for it. A dossier names a published source, and this timer has only the page that describes it. What a person has is a design of their own and a board to try it on, so the design is an option of the run.
+  Open for slice b: the design in NEXSIM that shows whether the inputs of one time change together, and behind the design's own work. For slice c: requests sent ahead of the answers.
 
 - ID: `COSIM.6` — **the published RTL of a chip judges its model**
   Status: `pending`
@@ -119,7 +129,7 @@ Two uses follow, in this order:
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `COSIM.5` | `pending` | the timer on a board, with a program that uses it; it waits for nobody |
+| 1 | `COSIM.5` | `active` | slice b: a design that shows whether the inputs of one time change together; done: a design beside a board |
 
 ## Decisions
 
@@ -143,6 +153,7 @@ Two uses follow, in this order:
 | `2026-12-29` | `COSIM.2` | `cargo test -p semulith-cosim`; planted faults | 28 tests pass, 6 of them with the stand-in as a process; 106 of 106 faults caught |
 | `2026-12-29` | `COSIM.3` | `cargo test -p semulith-cosim`; planted faults; `semulith-timer` with the stand-in | 39 tests pass; 66 of 66 faults caught; 43,108 edges agree, twice |
 | `2026-12-29` | `COSIM.4` | `semulith-timer --seed N --steps 20000 nexsim-cosim` for the seeds 2, 3 and 4 | exit=0 three times; 129,903 edges agree, twice |
+| `2026-12-29` | `COSIM.5` a | `cargo test -p semulith-board -p semulith-cosim -p semulith-cli`; 69 planted faults; the example program with both timers of NEXSIM and with the model | 490 pass, 0 fail; 69 of 69 caught; the same runs, exit=0 |
 
 ## Commit Log
 
@@ -152,6 +163,7 @@ Two uses follow, in this order:
 | `COSIM.2` | `SEMULITH-CO-0002` | the crate `semulith-cosim` with its stand-in |
 | `COSIM.3` | `SEMULITH-CO-0003` | the timer as a model and as a design, and the program that compares them |
 | `COSIM.4` | `SEMULITH-CO-0004` | the record of the comparison with NEXSIM's timer |
+| `COSIM.5` a | `SEMULITH-CO-0005` | `Design` and `Beside` in `semulith-board`; `--design`, `--simulator` and `board simulator` in the command |
 
 `COSIM.2` (`2026-12-29`, `SEMULITH-CO-0002`):
 
@@ -167,9 +179,18 @@ Two uses follow, in this order:
 - [x] **ADDRESSED (verified)** — `cargo test -p semulith-cosim` → `test result: ok`, 39 tests; `python3 -B target/cosim/c/faults.py` → 66 planted faults on both sides and in the comparison, each caught; `semulith-timer semulith-standin` → exit=0.
 - [x] **NO REGRESSION** — the tests of `.2` are among these. No other crate depends on this one. `cargo clippy -p semulith-cosim --all-targets -- -D warnings` → rc=0.
 
+`COSIM.5` slice a (`2026-12-29`, `SEMULITH-CO-0005`):
+
+- [x] **ROOT CAUSE (the need)** — nothing on a board could answer from outside: `git ls-files crates/semulith-board/src/beside.rs | wc -l` → 0, and `--design` was an unknown option, exit=2.
+- [x] **FIX** — `crates/semulith-board/src/beside.rs`; `crates/semulith-cli/src/board/design.rs` with the options; `Bus::access_watched` in `semulith-cosim`; tests beside each and in `crates/semulith-cli/tests/board/design.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board -p semulith-cosim -p semulith-cli` → `test result: ok`, 490 passed and 0 failed, 24 of them new; 69 planted faults, all caught, two of them only after a test had been made stricter; with NEXSIM at the other end, built in and from a SystemVerilog file, the runs are those with the model, exit=0.
+- [x] **NO REGRESSION** — the machine without a block beside it runs by the same loop as before, and its tests are among these 490 (`cargo test`).
+- [x] **LOCKSTEP** — the book's new chapter, the tool's row, the structure, the live documents.
+
 ## Changelog
 
 - `2026-12-29`: `.3` done (`SEMULITH-CO-0003`): the timer, twice, and a program that compares.
 - `2026-12-29`: `.2` done (`SEMULITH-CO-0002`): our side of the messages, and a stand-in for the simulator.
 - `2026-12-29`: tree created, `.1` done (`SEMULITH-CO-0001`).
 - `2026-12-29`: `.4` done (`SEMULITH-CO-0004`): the model and NEXSIM's design agree.
+- `2026-12-29`: `.5` slice a (`SEMULITH-CO-0005`): a design stands beside a board.

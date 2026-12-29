@@ -1,6 +1,7 @@
 //! The stand-in as a child process: what it says arrives, and a process that misbehaves is an error within the limit.
 use semulith_cosim::{Clock, Clocked, Error, Process, Rule, Simulator, Value};
-use std::process::Command;
+use std::io::Write;
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 fn start(words: &[&str], limit: u64) -> Result<Process, Error> {
@@ -141,4 +142,57 @@ fn a_comparison_with_another_seed() {
         said.lines().nth(1).unwrap()[7..].to_owned()
     };
     assert_ne!(line("3"), line("4"));
+}
+
+/// The simulator that the book gives as an example is one that the comparison takes.
+#[test]
+fn the_simulator_of_the_book_agrees_with_the_model() {
+    let example = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/cosimulation/timer.py"
+    );
+    let run = Command::new(env!("CARGO_BIN_EXE_semulith-timer"))
+        .args(["--steps", "300", "python3", "-B", example])
+        .output()
+        .unwrap();
+    let said = String::from_utf8(run.stdout).unwrap();
+    assert!(
+        run.status.success() && said.contains("the same again"),
+        "{said}"
+    );
+    // What it does not take ends with the code of the text.
+    for (requests, code) in [
+        ("hello 1", "error version "),
+        ("hello 0\nopen clock", "error name "),
+        ("hello 0\nopen timer\nset 0 irq=0", "error direction "),
+        ("hello 0\nopen timer\nset 0 addr=0", "error width "),
+        ("hello 0\nopen timer\nset 0 clk=x", "error state "),
+        ("hello 0\nopen timer\nrun 5\nset 4 clk=0", "error past "),
+        (
+            "hello 0\nopen timer\nset 5 clk=0\nset 4 clk=0",
+            "error past ",
+        ),
+        ("hello 0\nrun 5", "error syntax "),
+        ("hello 0\nopen timer\nrun soon", "error syntax "),
+    ] {
+        let mut child = Command::new("python3")
+            .args(["-B", example])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let text = format!("{requests}\nbye\n");
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(text.as_bytes())
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        let said = String::from_utf8(out.stdout).unwrap();
+        let mut last = said.lines().rev();
+        assert_eq!(last.next(), Some("ok"), "{requests}: {said}");
+        assert!(last.next().unwrap().starts_with(code), "{requests}: {said}");
+        assert!(out.status.success(), "{requests}");
+    }
 }

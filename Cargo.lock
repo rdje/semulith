@@ -32,6 +32,7 @@ version = "0.1.0"
 dependencies = [
  "semulith-board",
  "semulith-core",
+ "semulith-cosim",
  "semulith-verify",
 ]
 

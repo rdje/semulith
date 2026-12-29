@@ -8,6 +8,8 @@ use std::process::{Command, Output, Stdio};
 
 #[path = "board/assembled.rs"]
 mod assembled;
+#[path = "board/design.rs"]
+mod design;
 #[path = "board/snapshot.rs"]
 mod snapshot;
 use std::sync::{Mutex, PoisonError};

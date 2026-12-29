@@ -165,3 +165,9 @@ The inputs are those at the edge, and all the rest is what there is behind it. C
 | 19 | 1 1 0 3 0 | 0 0 1 | 14 10 1 1 1 |
 
 At edge 8 the counter reaches 3. At edge 9 a read of COUNT gives 3, what it was before. At edge 15 a write clears HIT, and the counter reaches 10 at the same edge: the match wins.
+
+NEXSIM's timer in SystemVerilog agrees too, since 2026-12-29: 30,000 random steps, 64,802 edges.
+
+## A design on a board
+
+A program on a processor of Semulith can use such a design like any other device. [The next chapter](cosimulation/on-a-board.md) shows how, step by step, with its limits and with what could be better.

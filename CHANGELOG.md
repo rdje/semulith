@@ -1,5 +1,16 @@
 # CHANGELOG.md
 
+## SEMULITH-CO-0005 (leaf COSIM.5 slice a) — A program on a board uses a timer that runs in NEXSIM
+
+`semulith board run --design timer@0x60000000:12 --simulator COMMAND` puts a design at a free address of a board. The design runs in another simulator, and a program on the processor uses it
+like any other device: it reads and writes its registers and sleeps until its interrupt. The processor waits as long as the design wants, and the rest of the board goes on.
+
+The design can be a SystemVerilog file, which NEXSIM reads with PGEN's parser. A program ran 61,239 steps of the board with 1,802 accesses to NEXSIM's timer, built in and from its file, and everything it left is what it leaves
+with Semulith's own model. A small device without a model works too. The book's new chapter "Co-simulation: a design on a board" explains every step, every limit and what could be better.
+
+It is slow: a step of the board takes 951 microseconds, against 0.7 with the model. A run with a design cannot be saved. And a program that passes says little about the device: it noticed none of six planted
+mistakes, and the comparison edge by edge found them all. 69 mistakes planted in Semulith's side were all caught, two of them only after a test had been made stricter.
+
 ## SEMULITH-CO-0004 (leaf COSIM.4) — Semulith's timer and NEXSIM's agree, edge by edge
 
 Semulith and the event-driven simulator NEXSIM simulated together for the first time. Each had built the same small timer from one text, without a look at the other's work.
@@ -237,16 +248,4 @@ A character on a serial line is a start bit, the data, perhaps a parity bit, and
 ## SEMULITH-P5-0052 (leaf P5-BOARD.20 slice a) — The second board has its gate report
 
 The gate for a board asks five questions, and a report answers them from the board's own records. The second board has that report now. Two answers are green: its parts fit together, and its test programs pass. Three are open, each with an owner: the processor's new version, two rules of the serial port that the model keeps only in part, and the release itself.
-
-## SEMULITH-P6-0008 (leaf P6-LINUX.7) — What Linux complains about has an owner
-
-When Linux boots it says what it does not like about the machine. Each of its five complaints now stands in a document with its cause, the part of the machine it belongs to, and the place that states the fact. A new complaint, one that nobody has explained, refuses the run. The one real failure met so far, a register the processor lacked, is on record the same way.
-
-## SEMULITH-P6-0007 (leaf P6-LINUX.5) — Programs under Linux share the modelled processor, counted on the processor
-
-Linux runs several programs on one processor by letting a timer interrupt them. The board's command now counts how often that happens by watching the processor itself, without asking Linux. The run must show it at least a stated number of times.
-
-## SEMULITH-P6-0006 (leaf P6-LINUX.2) — The firmware below Linux answers as its specification says
-
-A small program now takes Linux's place on the board and calls the firmware's services one by one: version, timer, console, processor state and shutdown. Each answer is compared with the official specification. All 22 calls are answered as it says.
 

@@ -14,6 +14,7 @@
 //! [`clint`] its timer, and [`finisher`] the device by which a program ends its run. [`plic`] is an interrupt
 //! controller, [`virtio_blk`] a disk and [`virtio_net`] a network card. [`computer`] is the third board,
 //! `computer-lab-v0`: the second with those three. [`prci`] is the clock generator, [`gpio`] the pins, [`aon`] the always-on domain, [`pwm`] a modulator, [`spi`] a serial interface and [`otp`] the memory that is programmed once, all of the FE310-G002, which no board has yet. [`carry`] takes the whole state of the last two out of them, and puts it back.
+//! [`beside`] is a block that stands beside a board, and whose inside can be in another simulator.
 //! [`hardware`] has what each board says of itself.
 #![forbid(unsafe_code)]
 
@@ -21,6 +22,7 @@
 pub mod carry;
 pub mod aon;
 pub mod assembled;
+pub mod beside;
 mod bus;
 pub mod clint;
 pub mod clockboard;

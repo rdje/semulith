@@ -4,6 +4,7 @@ use super::{
     a_timer, remarks_of, remarks_of_masters, supervisor_timer_expired, Machine, Network, Step,
 };
 use semulith_board::assembled::{Assembled, Part, Plan, PLANS};
+use semulith_board::beside::Beside;
 use semulith_board::carry::{Carrier, Carry, Damaged};
 use semulith_board::computer::WIRE_TICKS;
 use semulith_board::goldfish::Goldfish;
@@ -158,6 +159,85 @@ impl Machine for Assembled {
                 "accesses to the clock that reach no register: {ignored}"
             ));
         }
+        said
+    }
+}
+
+/// A board with a design beside it. It is the board for everything but a step, a reset, and what there is to save.
+impl Machine for Beside {
+    fn ram_regions(&self) -> Vec<Region> {
+        self.board().ram_regions()
+    }
+
+    fn start(&mut self, entry: u64) -> u64 {
+        self.board_mut().start(entry)
+    }
+
+    fn place(&mut self, addr: u64, part: &[u8]) -> bool {
+        self.board_mut().place(addr, part)
+    }
+
+    fn clear(&mut self, addr: u64, len: u64) {
+        self.board_mut().clear(addr, len);
+    }
+
+    fn read(&self, addr: u64, out: &mut [u8]) {
+        self.board().read(addr, out);
+    }
+
+    fn step(&mut self, hart: &mut ArchitecturalState, seen: &mut Vec<HartEvent>) -> Step {
+        match self.run_heard(hart, 1, seen) {
+            Err(why) => Step::Broke(why),
+            Ok(Stop::Steps) => Step::Went,
+            Ok(Stop::Asked(ask)) => Step::Asked(ask),
+            Ok(Stop::Failed(error)) => Step::Failed(error),
+        }
+    }
+
+    /// Nobody can tell what a design will do, so its line may always rise.
+    fn may_be_interrupted(&self, hart: &mut ArchitecturalState, outside: bool) -> bool {
+        self.board()
+            .may_be_interrupted(hart, outside || self.interrupts())
+    }
+
+    fn said(&self) -> &[u8] {
+        self.board().said()
+    }
+
+    fn type_in(&mut self, characters: &[u8]) {
+        self.board_mut().type_in(characters);
+    }
+
+    fn meet(&mut self, network: &mut Network, begins: bool) -> Result<(), String> {
+        self.board_mut().meet(network, begins)
+    }
+
+    fn take_input(&mut self) -> Vec<u8> {
+        self.board_mut().take_input()
+    }
+
+    fn restarted(self, serial_input: &[u8]) -> Self {
+        Beside::restarted(self, serial_input)
+    }
+
+    fn into_disk(self) -> Option<VirtioBlk> {
+        self.into_board().into_disk()
+    }
+
+    fn under_way(&self, hart: &ArchitecturalState) -> Vec<String> {
+        self.board().under_way(hart)
+    }
+
+    fn console(&mut self) -> &[u8] {
+        self.board_mut().console()
+    }
+
+    fn remarks(&mut self) -> Vec<String> {
+        let [accesses, waited] = self.uses();
+        let mut said = self.board_mut().remarks();
+        said.push(format!(
+            "accesses to the design: {accesses}, for which the processor waited {waited} steps"
+        ));
         said
     }
 }

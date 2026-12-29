@@ -35,6 +35,9 @@
 //! `--network-record` writes down what passed, and `--network-replay` plays it again without the program
 //! ([`network`], `P7-COMPUTER.4`).
 //!
+//! `--design` puts a block beside a board that is put together from its description, at an address where the board has nothing. Its inside is
+//! a design in another program, which `--simulator` starts, or the model of this project ([`design`], `COSIM.5`).
+//!
 //! `--stop-at` ends the run before the instruction at an address, and `--save` keeps the processor
 //! and the RAM as the run left them ([`save`], `P6-LINUX.3`).
 //!
@@ -71,6 +74,7 @@ use std::io::Write;
 use std::process::ExitCode;
 
 mod assembled;
+mod design;
 mod disk;
 mod live;
 mod network;
@@ -105,6 +109,17 @@ pub fn command(args: &[String]) -> ExitCode {
         Some((action, rest)) if action == "run" => match Request::read(rest) {
             Ok(request) if request.assembled => {
                 let plan = assembled::plan(&request.board).expect("the request was looked at");
+                if let Some(asked) = &request.design {
+                    return match asked.open(plan) {
+                        Err(why) => {
+                            eprintln!("board run: the design: {why}");
+                            ExitCode::from(2)
+                        }
+                        Ok(design) => run(&request, |serial, _, disk| {
+                            asked.beside(plan, design, serial, disk)
+                        }),
+                    };
+                }
                 run(&request, |serial, _, disk| {
                     Assembled::new(plan, serial, disk)
                 })
@@ -123,6 +138,10 @@ pub fn command(args: &[String]) -> ExitCode {
             [option] if option.starts_with("--board=") => probes(&option["--board=".len()..]),
             _ => usage("board probe: takes --board and nothing else"),
         },
+        Some((action, rest)) if action == "simulator" => match rest {
+            [] => design::serve(),
+            _ => usage("board simulator: takes nothing"),
+        },
         Some((action, rest)) if action == "hardware" => match rest {
             [option] if option.starts_with("--board=") => {
                 let board = &option["--board=".len()..];
@@ -136,7 +155,7 @@ pub fn command(args: &[String]) -> ExitCode {
             }
             _ => usage("board hardware: takes --board and nothing else"),
         },
-        _ => usage("board: run <elf> | probe | hardware"),
+        _ => usage("board: run <elf> | probe | hardware | simulator"),
     }
 }
 
@@ -162,6 +181,8 @@ struct Request {
     /// The steps after which the run stops, and the new file it goes into.
     snapshot: Option<(u64, String)>,
     resume: Option<String>,
+    /// The block beside the board.
+    design: Option<design::Asked>,
 }
 
 impl Request {
@@ -185,8 +206,10 @@ impl Request {
             save: None,
             snapshot: None,
             resume: None,
+            design: None,
         };
         let (mut after, mut file) = (None, None);
+        let (mut beside, mut simulator) = (None, None);
         for arg in args {
             if let Some(steps) = arg.strip_prefix("--steps=") {
                 request.steps = steps.parse().map_err(|_| "--steps wants an integer")?;
@@ -210,6 +233,12 @@ impl Request {
                     return Err(no_board(name));
                 }
                 request.board = name.to_owned();
+            } else if let Some(text) = arg.strip_prefix("--design=") {
+                if beside.replace(text).is_some() {
+                    return Err("more than one --design".to_owned());
+                }
+            } else if let Some(command) = arg.strip_prefix("--simulator=") {
+                simulator = Some(command.to_owned());
             } else if arg == "--assembled" {
                 request.assembled = true;
             } else if let Some(text) = arg.strip_prefix("--serial-input=") {
@@ -242,6 +271,16 @@ impl Request {
             return Err(format!(
                 "--assembled: not all parts of {board} can be put together from its description yet"
             ));
+        }
+        match beside {
+            None if simulator.is_some() => {
+                return Err("--simulator: there is no --design for it".to_owned())
+            }
+            None => {}
+            Some(_) if !request.assembled => {
+                return Err(format!("--design: only a board that is put together from its description can have one: {board} needs --assembled"));
+            }
+            Some(text) => request.design = Some(design::Asked::read(text, simulator)?),
         }
         if board != NETBOARD && request.frames.is_some() {
             return Err(format!("--frames: {board} has no network chip"));
@@ -295,6 +334,11 @@ impl Request {
         };
         if self.board == NETBOARD {
             return Err(format!("{option}: {NETBOARD} has no snapshots"));
+        }
+        if self.design.is_some() {
+            return Err(format!(
+                "{option}: a snapshot cannot hold what is in the design"
+            ));
         }
         if self.other_machine.is_some() || self.network_record.is_some() {
             return Err(format!("{option}: a snapshot cannot hold the other machine: record a whole run, and play it with --network-replay"));
@@ -391,6 +435,8 @@ enum Step {
     Asked(Ask),
     /// The model failed, or its contract did.
     Failed(ModelError),
+    /// The design beside the board failed.
+    Broke(String),
 }
 
 /// What this command needs of a board.
@@ -988,6 +1034,7 @@ fn until_it_ends(
             Step::Went => {}
             Step::Asked(ask) => return asked(ask, step),
             Step::Failed(error) => return failed(format!("the model failed: {error:?}")),
+            Step::Broke(why) => return failed(format!("the design failed: {why}")),
         }
         let quiet = events.is_empty();
         let before = chain.take();
