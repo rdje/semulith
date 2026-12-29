@@ -4,7 +4,8 @@ A model says what a program sees of a device. The design of the same device, its
 simulator runs the design. This chapter is what Semulith and such a simulator agree on, so that the two can be compared edge by edge, and one can stand in for
 the other. The work is the task tree `COSIM`.
 
-Nothing of it is built yet. NEXSIM, the first simulator meant for the other end, has checked both texts against its engine. Nothing in them is special
+Semulith's side is the crate `semulith-cosim`. It holds every answer of the simulator against the rules below, and has a small stand-in for the simulator, so that
+its tests need no other program. NEXSIM, the first simulator meant for the other end, has checked both texts against its engine; its side is not built yet. Nothing in them is special
 to it.
 
 ## The messages

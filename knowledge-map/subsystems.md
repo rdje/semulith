@@ -11,6 +11,7 @@
   `semulith` binary: run, replay, snapshot, resume, reduce, bundle, bench, demo,
   check-examples), `semulith-board` (two serial ports, a timer, an interrupt controller, a disk, a network card, a device that ends a run, the network chip and the three boards) and
   `semulith-dsp56300` (the DSP slice).
+  `semulith-cosim` runs a design in an event-driven simulator beside a model (the messages, the clock, a stand-in).
 - `definitions/riscv/` — the canonical definition FRAGMENTS (`<ext>.sexp`, generated from
   the pinned riscv-opcodes tables) beside their hand-written, cited semantics
   (`<ext>.sem.sexp`); `profiles/<unit>/encoding.sexp` composes them.

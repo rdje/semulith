@@ -12,6 +12,7 @@
 semulith-board	0
 semulith-cli	0
 semulith-core	0
+semulith-cosim	0
 semulith-dsp56300	0
 semulith-verify	0
 xtask	0

@@ -168,6 +168,7 @@ LAB and BOARD are alternative providers. The laboratory supplies controlled memo
 | Source/evidence graph, adapters, comparators, reducer | `semulith-verify` | Does not supply production instruction semantics |
 | User commands and report presentation | `semulith-cli` | Calls core/verification APIs without duplicating behavior |
 | Definition generation | Initially build/development module with deterministic outputs | Separate crate only when its scope warrants it |
+| A design in an event-driven simulator: the messages, their rules, the clock, a bus access, and a stand-in for the simulator | `semulith-cosim` | Depends on nothing of the project; knows signals and time, and no processor, board or device |
 | Device models, and the board that composes them with a hart | `semulith-board` | Consumes versioned core types; no dependency on test-only fixtures |
 | Project automation front door (`cargo xtask`) | `xtask` | Development only: runs the Makefile's targets and the development commands ported to it; no product behavior; no dependency on or from the product crates |
 

@@ -67,11 +67,16 @@ Two uses follow, in this order:
   in two places less than its own rules about when the interrupt rises and falls.
 
 - ID: `COSIM.2` — **our side of the messages**
-  Status: `pending`
+  Status: `done` (`2026-12-29`)
   Goal: a crate that starts the simulator, speaks the messages, makes the clock and does a bus access; and a small stand-in for the simulator, so that every
   test runs without one.
   Acceptance: each rule of the text has a stand-in that breaks it and is refused by the rule's name; a simulator that does not answer, ends early or never
   stops is an error within a limit.
+  Done (`2026-12-29`, `SEMULITH-CO-0002`; evidence target/cosim/b): **the crate `semulith-cosim`**. It starts a simulator as a child process, holds every answer against 13 rules,
+  makes the clock, samples just before an edge, changes inputs behind it, and does a bus access. It depends on no other crate: it knows signals and time, and
+  no device of this project. The stand-in is a small simulator for designs written in Rust, as a library and as the program `semulith-standin`.
+  Two rules cannot be seen from outside in general: that the inputs of one time change together, and that they come behind the design's own work. A design
+  that shows it if they do not is part of the tests here, and is needed again for `.4`.
 
 - ID: `COSIM.3` — **the timer, twice**
   Status: `pending`
@@ -98,7 +103,7 @@ Two uses follow, in this order:
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `COSIM.2` | `pending` | everything else needs our side of the messages, and it waits for nobody |
+| 1 | `COSIM.3` | `pending` | the first comparison; both descriptions of the timer can be written here |
 
 ## Decisions
 
@@ -119,13 +124,23 @@ Two uses follow, in this order:
 | Date | Leaf | Command | Result |
 | --- | --- | --- | --- |
 | `2026-12-29` | `COSIM.1` | the example of the timer, computed by a script here and by a second one that NEXSIM wrote from the text | the 19 rows are the same; NEXSIM reports 4,000 random runs of 40 edges against the sentences that follow from the rules |
+| `2026-12-29` | `COSIM.2` | `cargo test -p semulith-cosim`; planted faults | 28 tests pass, 6 of them with the stand-in as a process; 106 of 106 faults caught |
 
 ## Commit Log
 
 | Leaf | Commit | Carries |
 | --- | --- | --- |
 | `COSIM.1` | `SEMULITH-CO-0001` | the tree, its decision, and the two texts |
+| `COSIM.2` | `SEMULITH-CO-0002` | the crate `semulith-cosim` with its stand-in |
+
+`COSIM.2` (`2026-12-29`, `SEMULITH-CO-0002`):
+
+- [x] **ROOT CAUSE (the issue)** — the messages were agreed on and nothing spoke them: `git ls-files crates/semulith-cosim | wc -l` gave 0.
+- [x] **FIX** — the crate `semulith-cosim`: `Value`, `Link` and `Process`, `Simulator` with its rules, `Clocked`, `Bus`, and the stand-in.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-cosim` → `test result: ok. 28 passed; 0 failed` over its two test programs; `python3 -B target/cosim/b/faults.py` → 106 planted faults, each caught.
+- [x] **NO REGRESSION** — no other crate depends on it, and none was changed. `cargo clippy -p semulith-cosim --all-targets -- -D warnings` → rc=0.
 
 ## Changelog
 
+- `2026-12-29`: `.2` done (`SEMULITH-CO-0002`): our side of the messages, and a stand-in for the simulator.
 - `2026-12-29`: tree created, `.1` done (`SEMULITH-CO-0001`).

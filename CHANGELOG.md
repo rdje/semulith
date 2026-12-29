@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-CO-0002 (leaf COSIM.2) — Semulith can speak to an event-driven simulator
+
+The crate `semulith-cosim` starts a simulator as a child process, makes the clock for its design, samples the outputs just before each edge, and does bus
+accesses. Every answer is held against 13 rules, and an unknown bit is an error where it is sampled. A small stand-in for the simulator, for designs written
+in Rust, breaks each rule once in the tests. 106 mistakes planted on purpose were all caught.
+
 ## SEMULITH-FE-0007 (leaf MCU-FE310.1 slice a) — One engine for every RISC-V hart
 
 The engine that runs the 64-bit processor runs any RISC-V hart from its data now: width, instruction table, registers, protection of memory. The first
@@ -247,8 +253,4 @@ One control of the commit gate plants a fault in the program that collects refer
 ## SEMULITH-P6-0003 (leaf P6-LINUX.6) — Linux reboots on the modelled board
 
 A program that asks its board for a reset can now get one: the board and the processor start cold, and the program is loaded again. In the recorded session Linux reboots from its shell, boots a second time, passes the same checks and powers off.
-
-## SEMULITH-P6-0002 (leaf P6-LINUX.4 slice a) — A shell on the modelled board answers
-
-The Linux system on the second board now gives a shell on its serial port, and a small script can talk to it: it waits for a text on the console and then types. The recorded session writes a program, runs it, and stops another with Ctrl-C. The same script always gives the same run.
 

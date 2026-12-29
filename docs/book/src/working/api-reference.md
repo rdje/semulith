@@ -8,6 +8,8 @@ next to these pages (`decision_rust-native-tooling.md`, tree `RUSTDOC`):
   tables, the architectural state, execution, the floating-point and environment layers.
 - [`semulith_verify`](../api/semulith_verify/index.html) — evidence: fixtures, the comparison and replay
   paths, reduction, the bench.
+- [`semulith_board`](../api/semulith_board/index.html) — the devices and the boards.
+- [`semulith_cosim`](../api/semulith_cosim/index.html) — a design in an event-driven simulator, beside a model or in its place.
 - [`semulith_dsp56300`](../api/semulith_dsp56300/index.html) — the DSP56300 slice.
 - [`semulith`](../api/semulith/index.html) — the command-line front end.
 

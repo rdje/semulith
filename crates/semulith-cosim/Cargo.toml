@@ -1,0 +1,11 @@
+# semulith-cosim: a design in an event-driven simulator, spoken to by messages (docs/book/src/plan/cosimulation.md).
+# Dependency rule: none. It knows signals, time and a clock, and nothing of a processor, a board or a device of this project.
+[package]
+name = "semulith-cosim"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Runs a design in an event-driven simulator beside a model: the messages, the clock, a bus access, and a stand-in for the simulator"
+
+[lints]
+workspace = true
