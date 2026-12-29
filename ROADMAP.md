@@ -30,7 +30,7 @@ Processor breadth and the software computer are successive deliverables. Evidenc
 | Decision | v0.3 choice | Revisit condition |
 |---|---|---|
 | First CPU | Small **RV64I** profile in a specified laboratory execution environment | Align width/features with archogen's named first target at P0 if that makes another choice more useful |
-| RV32 | Requested `2026-12-25`: the FE310's processor (`MCU-FE310.1`) | Closed; it was no detour for the first CPU |
+| Beyond RV64 | RV32 (`MCU-FE310.1`); every Arm family, `2026-12-29` (`ARM-ALL`) | The director narrows it |
 | Semantic authority | One versioned canonical executable definition per processor, with source provenance | Representation may evolve; authority must remain singular |
 | Execution authority | The semantics data executes directly: P1's definitional interpreter evaluates the declared semantic forms; compiled handlers enter only as generated, fingerprinted artifacts behind an observational-equivalence regression | A measured P2/P4 performance need, or the explicit semantic-IR migration decision (`decision_interpreter-before-compiler`) |
 | Initial backend | Readable definitional interpreter over the semantics data | After the gates: `SPEED`, results equal to the engine's |

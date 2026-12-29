@@ -22,6 +22,7 @@ AArch#
 aarch#
 ARM#
 arm#
+Armv#
 powerpc#
 riscv#
 python#

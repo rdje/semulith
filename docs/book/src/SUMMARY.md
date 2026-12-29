@@ -42,6 +42,7 @@
             - [Control transfer witnesses](plan/p4/contract-control.md)
             - [Memory runtime witnesses](plan/p4/contract-memory.md)
     - [P5–P7 — board, Linux, computer](plan/p5-p7.md)
+    - [Every Arm processor](plan/arm.md)
     - [Multicore and optimization](plan/multicore.md)
     - [A design beside a model](plan/cosimulation.md)
         - [Co-simulation: a design on a board](plan/cosimulation/on-a-board.md)

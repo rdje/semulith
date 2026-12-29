@@ -256,3 +256,57 @@
   (why "MCU-FE310.1: the E31 core of the FE310-G002. Its manual (held, v1p7) defers to version 1.10 for its control registers and its memory protection, and the held releases are 1.13: which registers exist, and which only came later, is decided by 1.10. The core's own manual names the identification registers and the instructions that the chip's manual leaves out")
   (doc "riscv-privileged-v1.10.pdf, from the RISC-V foundation or the riscv-isa-manual repository's release archive; the E31 manual from SiFive's documentation archive")
   (updated "2026-12-25"))
+
+(request
+  (id "REQ-ARM-V8R")
+  (status resolved)
+  (wanted "the two supplements of Arm's architecture manuals for the Armv8-R profile: the one for the AArch32 state (Cortex-R52) and the one for the AArch64 state (Cortex-R82), current versions")
+  (why "ARM-ALL.7: the director wants every Arm processor, all families. The held A-profile manual does not describe the R profile's memory protection at two levels, and the held Armv7-R part ends before Armv8")
+  (doc "Arm Architecture Reference Manual Supplement, Armv8, for the Armv8-R AArch32 architecture profile; and the same for the AArch64 profile; from developer.arm.com")
+  (answer "FULFILLED 2026-12-29: Arm has replaced the two supplements by whole manuals, DDI 111353 A.a for the AArch32 state (3,728 pp) and DDI 0628 A.b for the AArch64 state (4,360 pp), both of July 2026; held, digests checked")
+  (updated "2026-12-29"))
+
+(request
+  (id "REQ-ARM-CLASSIC-ARM")
+  (status resolved)
+  (wanted "a manual of the architectures before Armv7: the ARM Architecture Reference Manual that covers Armv4 to Armv6, and any public data sheet of a processor before Armv4 (ARM2, ARM3, ARM6)")
+  (why "ARM-ALL.6 and .8: the held Armv7-A manual has two appendices with the differences of Armv4 to Armv6, and says nothing about the 26-bit processors before them")
+  (doc "ARM Architecture Reference Manual, issue I (2005); data sheets of the ARM2, ARM3 or ARM610 from VLSI, GEC Plessey or ARM")
+  (answer "FULFILLED in part 2026-12-29: ARM DDI 0100I (1,138 pp), which describes Armv4 to Armv6; for older processors the data sheets of the ARM7DI (DDI 0027D) and the ARM710a (DDI 0033D). No public data sheet of the ARM2, ARM3 or ARM610 was found at Arm. Digests checked")
+  (updated "2026-12-29"))
+
+(request
+  (id "REQ-ARM-CORTEX-M-TRMS")
+  (status resolved)
+  (wanted "the Technical Reference Manuals of the Cortex-M0, M1, M7, M23, M33, M35P, M52, M55 and M85; one of the Cortex-M4 for a later revision than the held r0p0; and the errata notices of the Cortex-M0+, M3, M4 and M7")
+  (why "ARM-ALL.1 to .3: a processor's own registers, its options and its cycles stand in no architecture manual. Held are those of the M0+, M3 and M4. The M7 and the M33 are needed first")
+  (doc "Technical Reference Manuals from developer.arm.com, one for each processor; the last revision")
+  (answer "FULFILLED in part 2026-12-29: the M0, M1, M7, M23, M33, M52, M55, M85, the M4 at revision r0p1, and the errata notices of the M0+, M3, M4 and M7. Arm offers no manual of the M35P. Digests checked")
+  (updated "2026-12-29"))
+
+(request
+  (id "REQ-ARM-CORTEX-A-TRMS")
+  (status resolved)
+  (wanted "the Technical Reference Manuals of the Cortex-A processors and of Neoverse. First the A8 (BeagleBone Black), the A72 (Raspberry Pi 4) and the A53; then the A5, A7, A9, A15, A17, A32, A35, A55, A57, A73, A75, A77, A78, A510, A520, A710, A715, A720, the Cortex-X line and the Neoverse N, V and E lines")
+  (why "ARM-ALL.4 and .5: identification registers and registers of the implementation. Held is the A76. The three named first belong to boards whose documents are held")
+  (doc "Technical Reference Manuals from developer.arm.com, one for each processor; the last revision")
+  (answer "FULFILLED in part 2026-12-29: 29 manuals, that is every one asked for but that of the Neoverse V2, which Arm does not offer. Digests checked")
+  (updated "2026-12-29"))
+
+(request
+  (id "REQ-ARM-CORTEX-R-CLASSIC-TRMS")
+  (status resolved)
+  (wanted "the Technical Reference Manuals of the Cortex-R4, R5, R7, R8, R52 and R82, and of the ARM7TDMI, ARM920T, ARM926EJ-S, ARM946E-S, ARM1026EJ-S, ARM1136 and ARM1176")
+  (why "ARM-ALL.5 to .7: the same as for the Cortex-A processors. The R5 and the ARM926EJ-S are needed first, because an independent simulator can judge them")
+  (doc "Technical Reference Manuals from developer.arm.com, one for each processor; the last revision")
+  (answer "FULFILLED in part 2026-12-29: every one asked for but that of the ARM1026EJ-S, which Arm does not offer. Digests checked")
+  (updated "2026-12-29"))
+
+(request
+  (id "REQ-SENSOR-LSM303AGR")
+  (status resolved)
+  (wanted "ST LSM303AGR data sheet: the accelerometer and magnetometer with an I2C interface")
+  (why "the micro:bit V2, a board with a Cortex-M4 (ARM-ALL.2): its circuit diagram, held, has this part at two addresses of the internal I2C bus, and every program that uses the motion sensor reads its registers")
+  (doc "LSM303AGR data sheet, DocID027765, from st.com")
+  (answer "FULFILLED 2026-12-29 from st.com (72 pp), digest checked")
+  (updated "2026-12-29"))

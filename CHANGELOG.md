@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-ARM-0001 (tree ARM-ALL) — Every Arm processor, all families
+
+The director wants Semulith to support all Arm processors, without exceptions. The new tree `ARM-ALL` has a leaf for each architecture, from the first ARM to
+Armv9-A, with the order of the work. The book has a page, "Every Arm processor", that says for each family what is in work, what is planned and which manuals
+are missing. Most of them came on the same day, on six requests of this project.
+
 ## SEMULITH-CO-0008 (leaf COSIM.7) — two descriptions of any design are compared, edge by edge
 
 `semulith-compare` starts two simulators that have a design of the same name, gives both the same random inputs, and stops at the first edge at which an output differs. It needs to know nothing of the design. The book's chapter "A design beside a model" shows how it is used.
@@ -248,8 +254,4 @@ One command now takes a commit, boots Linux twice from it, and writes a short re
 ## SEMULITH-P5-0056 (leaf P5-BOARD.20 slice b) — The second board, read by others
 
 Two readers who had not written the second board compared it with its sources. The board answered nothing wrong, but some of its records claimed too much. One proof said that the laboratory's programs run on the board as it is, while the test set the timer first. Now 198 of them do run that way, five need the timer set and are named, and every register is compared after every step.
-
-## SEMULITH-XTASK-0118 (leaf XTASK.20) — A guard that no longer guards says so
-
-Many of the project's checks are tested by planting a mistake in a copy and expecting a failure. If the mistake no longer fitted its place, the test could still report the failure we expect. Now that is an error of its own, in 13 more scripts, and a test reads every such script.
 

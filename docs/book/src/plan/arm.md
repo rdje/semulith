@@ -1,0 +1,36 @@
+# Every Arm processor
+
+Semulith shall run programs for every Arm processor, of all families. This page says what that means, how far it is, and what is missing. The work is the task
+tree `ARM-ALL`.
+
+Arm has sold hundreds of processors, and they share few architectures. An architecture says what a program sees: the instructions, the registers, how an
+exception begins. A processor adds the choices that its architecture leaves open, a few registers of its own, and its timing. So Semulith has one engine for each
+architecture, and a processor is that engine with options.
+
+| Architecture | Processors | State | Manuals that are missing | Judge |
+| --- | --- | --- | --- | --- |
+| Armv6-M | Cortex-M0, M0+, M1 | in work: the M0+ first, for the Raspberry Pi Pico | none | QEMU: M0 |
+| Armv7-M | Cortex-M3, M4, M7 | in work: the M4 first, for the micro:bit V2 | none | QEMU: M3, M4, M7 |
+| Armv8-M | Cortex-M23, M33, M35P, M52, M55, M85 | planned | the M35P's | QEMU: M33, M55 |
+| Armv8-A and Armv9-A, 64-bit | Cortex-A34 to A78, A510 and later, Cortex-X, Neoverse | planned: the A76 first | those of the A34, the A65, the Neoverse V2 and the newest ones | QEMU: twelve of them, the A76 among them |
+| Armv7-A, and 32-bit Armv8-A | Cortex-A5, A7, A8, A9, A12, A15, A17, A32 | planned: the A8 first | the A12's | QEMU: A7, A8, A9, A15 |
+| Armv7-R | Cortex-R4, R5, R7, R8 | planned | none | QEMU: R5 |
+| Armv4 to Armv6 | ARM7, ARM9, ARM10, ARM11, StrongARM | planned: the ARM926 first | those of the ARM10 and of StrongARM | QEMU: ARM926, ARM946, ARM1026, ARM1136, ARM1176, SA-1100, SA-1110 |
+| Armv8-R | Cortex-R52, R82 | planned | none | QEMU: R52 |
+| before Armv4 | ARM1 to ARM6, ARM7DI, ARM710a | planned | all but those of the ARM7DI and the ARM710a | none yet |
+
+"Planned" means that nothing runs yet. A processor counts as supported when it has its row in [the collection of models](../models.md), and not before.
+
+## What a model of a processor is, and what it is not
+
+- **What a program computes is exact.** Registers, memory, flags, exceptions and the order of events are what the manual says. Where the manual leaves a choice,
+  the model's page says which one it takes.
+- **Time is counted as the manual states it.** The small processors have a table of cycles, and the model follows it. For the large ones Arm publishes no such
+  table, because their time depends on caches and on many instructions at once. There a model says what a program does, and not how long it takes.
+- **A processor's own registers need its own manual.** The table names those that are missing; the others are held, and so is the manual of every architecture
+  from Armv4 on. Without its manual a processor can follow its architecture, and its page then says so.
+
+## Which size of work this is
+
+The three architectures of the Cortex-M family are small and close to each other. The 64-bit architecture is the largest piece by far: its manual has 17,145 pages,
+where that of the Cortex-M4 has 858. It comes in slices, and the first goal is Linux with a shell on a Cortex-A76.
