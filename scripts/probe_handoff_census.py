@@ -11,6 +11,8 @@ import tempfile
 import time
 import unittest
 
+from hang_guard import HANG
+
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / 'scripts/check_no_background_jobs.sh'
 UPDATER = ROOT / 'scripts/update_scaffold.sh'
@@ -73,7 +75,7 @@ class Census(unittest.TestCase):
                 process = subprocess.Popen(command, cwd=root, stdout=subprocess.PIPE,
                                            stderr=subprocess.PIPE, text=True, env=environment)
                 try:
-                    deadline = time.monotonic() + 5
+                    deadline = time.monotonic() + HANG
                     while not (root / 'census-ready').exists() and process.poll() is None:
                         if time.monotonic() > deadline:
                             self.fail('host-tool fixture did not reach its checkpoint')
@@ -81,16 +83,16 @@ class Census(unittest.TestCase):
                     self.assertIsNone(process.poll(), 'census exited before interruption')
                     process.terminate()
                     (root / 'census-release').touch()
-                    stdout, stderr = process.communicate(timeout=20)
+                    stdout, stderr = process.communicate(timeout=HANG)
                     result = subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
                 finally:
                     (root / 'census-release').touch()
                     if process.poll() is None:
                         process.kill()
-                    process.communicate(timeout=20)
+                    process.communicate(timeout=HANG)
             else:
                 result = subprocess.run(command, cwd=root, capture_output=True, text=True,
-                                        env=environment, timeout=20)
+                                        env=environment, timeout=HANG)
             self.assertEqual(list((root / 'target/handoff-census').glob('*')), [],
                              'owned stderr file leaked after exit')
             return result
@@ -266,7 +268,7 @@ print(project)
             environment = {**os.environ, 'PATH': str(tools) + os.pathsep + os.environ['PATH']}
             result = subprocess.run(['bash', 'scripts/update_scaffold.sh', str(incoming)],
                                     cwd=project, env=environment, capture_output=True,
-                                    text=True, timeout=20)
+                                    text=True, timeout=HANG)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(result.stderr, '')
             expected = dict(original)

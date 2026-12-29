@@ -16,6 +16,7 @@ import unittest
 from unittest.mock import patch
 
 import capture_div as A
+from hang_guard import HANG
 import probe_div_command as Command  # a43b-2b: a planned copy declares its control
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -125,7 +126,7 @@ class AuthorityTests(unittest.TestCase):
     def inspect(self, mode="audit"):
         result = subprocess.run([sys.executable, *(["-O"] if sys.flags.optimize else []),
                                  "-c", CHILD, str(self.runtime), mode, Command.FIXTURE_CASE], cwd=self.runtime,
-                                capture_output=True, text=True, timeout=10)
+                                capture_output=True, text=True, timeout=HANG)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return json.loads(result.stdout)
 
@@ -196,11 +197,11 @@ class AuthorityTests(unittest.TestCase):
         command = [sys.executable, *(["-O"] if sys.flags.optimize else []), "scripts/capture_div.py",
                    "--case", Command.FIXTURE_CASE]
         result = subprocess.run([*command, "--review-authorities"], cwd=self.runtime,
-                                capture_output=True, text=True, timeout=10)
+                                capture_output=True, text=True, timeout=HANG)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(json.loads(result.stdout)["disposition"], "pending")
         result = subprocess.run([*command, "--capture"], cwd=self.runtime,
-                                capture_output=True, text=True, timeout=10)
+                                capture_output=True, text=True, timeout=HANG)
         self.assertEqual(result.returncode, 2)
         self.assertEqual(json.loads(result.stdout)["disposition"], "unavailable")
 

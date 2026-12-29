@@ -19,6 +19,7 @@ import unittest
 from unittest.mock import patch
 
 sys.dont_write_bytecode = True
+from hang_guard import HANG
 import probe_artifact_cleanup as P
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -387,7 +388,7 @@ class CargoTests(unittest.TestCase):
                 "publication=None if c.publication is None else asdict(c.publication),line=C.describe(c))));"
                 "raise SystemExit(c.result.returncode)")
         result = subprocess.run([sys.executable, "-B", "-c", code, str(self.root / "scripts")],
-            cwd=ROOT.parent, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, text=True)
+            cwd=ROOT.parent, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=HANG, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         report = json.loads(result.stdout)
         self.assertIn("1 passed", report["stdout"]);self.assertEqual(retained.read_bytes(), before)

@@ -26,6 +26,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
+from hang_guard import HANG
 import capture_div as A
 import case_outcome as Outcome
 
@@ -239,7 +240,7 @@ def declare_control(runtime: Path, case_id: str = A.P.CASE_ID, control=HISTORICA
     """Write a control id and statement (by default the historical ones) into a runtime copy's declaration. The copy's
     own case reader does it, against the copy's own schema (XTASK.13 slice o), so no live file is read."""
     result = subprocess.run([sys.executable, "-B", "-c", DECLARE, str(runtime), case_id, *control], cwd=runtime,
-                            capture_output=True, text=True, timeout=120)
+                            capture_output=True, text=True, timeout=HANG)
     if result.returncode != 0:
         raise RuntimeError(f"the copy's case reader refused {case_id}: {result.stderr.strip()[-1000:]}")
 
@@ -327,7 +328,7 @@ def built_inputs(scratch: Path) -> dict[str, bytes]:
     root = scratch / "build"
     copy_frozen(root, PREPARER, parts=("runtime", "build"))
     result = subprocess.run([sys.executable, "-B", "-c", BUILD, str(root), FIXTURE_CASE], cwd=root,
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, timeout=HANG)
     if result.returncode != 0:
         raise RuntimeError(f"the frozen copy's preparer refused {FIXTURE_CASE}: {result.stderr.strip()[-1000:]}")
     built = {name: bytes.fromhex(payload) for name, payload in json.loads(result.stdout.splitlines()[-1]).items()}
@@ -381,7 +382,7 @@ def synthesize_reference(runtime: Path, *, exit_code=0, case_id=A.P.CASE_ID) -> 
     probe_div_method, whose deep arms run against such a synthetic current capture of the
     retained case (a42ax), and with probe_div_capture_retention."""
     authored = subprocess.run([sys.executable, "-B", "-c", AUTHOR, str(runtime), case_id], cwd=runtime,
-                              capture_output=True, text=True, timeout=300)
+                              capture_output=True, text=True, timeout=HANG)
     if authored.returncode != 0:
         raise RuntimeError(f"the copy's author refused {case_id}: {authored.stderr.strip()[-1000:]}")
     trace = authored.stdout.encode()
@@ -446,7 +447,7 @@ class CommandTests(unittest.TestCase):
     def inspect(self, mode="audit", *, runtime=None, case=FIXTURE_CASE):
         result = subprocess.run([sys.executable, *(["-O"] if sys.flags.optimize else []),
                                  "-B", "-c", CHILD, str(runtime or self.runtime), mode, case], cwd=ROOT,
-                                capture_output=True, text=True, timeout=120)
+                                capture_output=True, text=True, timeout=HANG)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return json.loads(result.stdout.splitlines()[-1])
 
@@ -689,12 +690,12 @@ class CommandTests(unittest.TestCase):
     def test_cli_declaration_is_readonly_and_capture_is_unavailable(self):
         command = [sys.executable, *(["-O"] if sys.flags.optimize else []), "-B",
                    str(self.runtime / "scripts/capture_div.py")]
-        result = subprocess.run([*command, "--declare", "--case", FIXTURE_CASE], cwd=ROOT, capture_output=True, text=True, timeout=120)
+        result = subprocess.run([*command, "--declare", "--case", FIXTURE_CASE], cwd=ROOT, capture_output=True, text=True, timeout=HANG)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         declared = json.loads(result.stdout)
         self.assertEqual((declared["canonical_capture"], declared["qualification"]), (False, False))
         self.assertEqual(len(declared["files"]), 3)
-        result = subprocess.run([*command, "--capture", "--case", FIXTURE_CASE], cwd=ROOT, capture_output=True, text=True, timeout=120)
+        result = subprocess.run([*command, "--capture", "--case", FIXTURE_CASE], cwd=ROOT, capture_output=True, text=True, timeout=HANG)
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
         self.assertEqual(json.loads(result.stdout)["disposition"], "unavailable")
 

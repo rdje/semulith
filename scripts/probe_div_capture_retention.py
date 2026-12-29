@@ -22,6 +22,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
+from hang_guard import HANG
 import capture_div as A
 import probe_div_command as Command
 import retain_div_capture as T
@@ -204,7 +205,7 @@ class RetentionTests(unittest.TestCase):
         Command.declare_control(self.runtime, FIXTURE_CASE)  # a43b-2b, D1: a planned case declares its control
         Command.synthesize_reference(self.runtime, exit_code=exit_code, case_id=FIXTURE_CASE)
         result = subprocess.run([sys.executable, *(["-O"] if sys.flags.optimize else []), "-B", "-c", CHILD,
-                                 str(self.runtime), mode, COMMIT, FIXTURE_CASE], cwd=ROOT, capture_output=True, text=True, timeout=300)
+                                 str(self.runtime), mode, COMMIT, FIXTURE_CASE], cwd=ROOT, capture_output=True, text=True, timeout=HANG)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return json.loads(result.stdout.splitlines()[-1])
 

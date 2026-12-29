@@ -33,6 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+from hang_guard import HANG  # noqa: E402
 import derive_rv64gc_expectations as Author  # noqa: E402
 from riscv_asm import Assembler, write_elf64  # noqa: E402
 
@@ -133,7 +134,7 @@ def engine_trap(text: str, asm: Assembler, scratch: Path, engine: Path):
     elf = scratch / "reserved.elf"
     write_elf64(elf, Author.ENTRY, asm.assemble_image(text.splitlines(), base=Author.ENTRY), asm.ialign)
     p = subprocess.run([str(engine), "run", str(elf), "--profile=rv64gc-lab-v0", "--steps=11"],
-                       capture_output=True, text=True, timeout=60, check=False)
+                       capture_output=True, text=True, timeout=HANG, check=False)
     last = lambda r: (lambda f: int(f[-1], 16) if f else "none")(re.findall(rf"x{r} <- (0x[0-9a-f]+)", p.stdout))  # noqa: E731
     return (last(30), last(29))
 
@@ -161,7 +162,7 @@ def engine_reads(text: str, asm: Assembler, scratch: Path, engine: Path) -> int 
     elf = scratch / "probe.elf"
     write_elf64(elf, Author.ENTRY, asm.assemble_image(text.splitlines(), base=Author.ENTRY), asm.ialign)
     p = subprocess.run([str(engine), "run", str(elf), "--profile=rv64gc-lab-v0", f"--steps={n}"],
-                       capture_output=True, text=True, timeout=60, check=False)
+                       capture_output=True, text=True, timeout=HANG, check=False)
     found = re.findall(r"x3 <- (0x[0-9a-f]+)", p.stdout)
     if not found or int(found[-1], 16) == SENTINEL:
         return f"no x3 write (rc={p.returncode})" if p.returncode else "no x3 write"

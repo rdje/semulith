@@ -17,6 +17,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
+from hang_guard import HANG
 import probe_artifact_cleanup as P
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -232,7 +233,7 @@ class OperatorTests(unittest.TestCase):
         results = {}
         for flag, expected in (("--inspect", 0), ("--delete", 0), ("--delete", 1), ("--plan", 2)):
             result = subprocess.run(command + [flag, "--workdir", self.work], cwd=ROOT, env=env,
-                                    capture_output=True, text=True, timeout=60)
+                                    capture_output=True, text=True, timeout=HANG)
             self.assertEqual(result.returncode, expected, flag + ": " + result.stdout + result.stderr)
             results.setdefault(flag, []).append(result.stdout)
         report = json.loads(results["--delete"][0])

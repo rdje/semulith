@@ -544,6 +544,14 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   The probe waits since `SEMULITH-P5-0051`. The collector should: after the signal, ask for the group until it is gone, no longer than `SETTLE_SECONDS`.
   When: with the next change that captures the processor's cases again. All 42 pin this script, so an edit now would only make them stale.
 
+- ID: `XTASK.34` — **a busy computer is no endless loop**
+  Status: `done` (`2026-12-29`, `SEMULITH-XTASK-0122`; evidence target/xtask/xt0122; maintenance, taken when it refused a commit)
+  Defect: checks end a program that they started after 3 to 300 seconds on the clock, so that one which never ends cannot hold the gate. On a computer with much to do a good program needs longer.
+  **Impact:** the gate refused `SEMULITH-FE-0008` with 13 misses after 77 minutes at a load of about 200. Eleven were such limits. The two others were a fault of that unit, and stood unseen among them.
+  Result: `scripts/hang_guard.py` has one long wait for all, half an hour, and 19 probes use it. Three programs that ask Git wait 300 s, as their neighbour does. Where a control plants an endless loop
+  (`probe_contract_ancestry.py`), it is found by the processor time that it uses, 3 s, which other programs do not change. A program that really hangs now holds the gate for half an hour instead of seconds or minutes.
+  Still on the clock: `scripts/matched_gpr_collector.py`, 30 s. All 42 captured cases pin it, so it goes with `XTASK.32`.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
@@ -599,6 +607,13 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 - [x] **ROOT CAUSE** — an assertion decided whether a planted change fits: `grep -c '^before .*rc=0' target/xtask/xt0118/spoil.log` = 5, and `probe_statement_trace.py` prints `STATEMENT-TRACE-PROBE: 1 tests / 1 failures / 0 errors` for a change that was never applied.
 - [x] **ADDRESSED** — `grep -c '^after .*RuntimeError' target/xtask/xt0118/spoil.log` = 26: 13 probes, plain and `-O`; `cargo test -p xtask probe_seams` → `test result: ok. 2 passed; 0 failed`.
 - [x] **NO REGRESSION** — `python3 -B target/xtask/xt0118/s/census.py` → every counted target occurs once; the policy probe gains one test and one seam, `DIV-POLICY-PROBE: 1 tests / 1 failures / 0 errors` with `walk-case` planted, plain and `-O`.
+
+## Acceptance Checklist (leaf XTASK.34)
+
+- [x] **ROOT CAUSE** — `bash try.sh COPY before.txt`, every started program beginning late: unchanged code is refused, `CONTRACT-ANCESTRY: 4 tests / 7 failures / 0 errors` at 4 s, and `subprocess.TimeoutExpired`, rc=1, at 11 s.
+- [x] **ADDRESSED** — the same trials after: `CONTRACT-ANCESTRY: 4 tests / 0 failures / 0 errors` at 4 s, and `Ran 1 test`, `OK`, rc=0, at 11 s.
+- [x] **NO REGRESSION** — the two planted loops are still found, late or not: `4 tests / 3 failures / 0 errors` in all four trials; the 19 changed probes `rc=0`; no capture pins a changed file (`grep -l` over `evidence/*/dependencies.sexp` prints 0).
+- [x] **LOCKSTEP** — `hang_guard.py` states the rule; nothing that a user sees changed, so no book page did.
 
 ## Acceptance Checklist (leaf XTASK.31)
 
@@ -716,6 +731,7 @@ Slice q: [retained verbatim](archive/XTASK-15.md#acceptance-rows-13q).
 ## Changelog
 
 - `2026-12-24`: XTASK.20 done — a planted change that does not fit is an error in every probe, never the failure the gate expects; XTASK.22 to .24 moved to the archive, part 16.
+- `2026-12-29`: XTASK.34 done — a check waits long for a program that may hang, and finds an endless loop by its processor time.
 - `2026-12-24`: XTASK.31 done — the focused checks that only read the project run side by side.
 - `2026-12-24`: XTASK.30 done — the requirements check walks the project once and stays out of `target/`: 341 s of searching became 0.6 s.
 - `2026-12-24`: XTASK.29 done — no check reads a pipe with `grep -q` under `pipefail`; on a busy host 28 places could report a text missing that was there.

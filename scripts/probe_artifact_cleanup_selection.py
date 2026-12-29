@@ -16,6 +16,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
+from hang_guard import HANG
 import probe_artifact_cleanup as P
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -215,7 +216,7 @@ class SelectionTests(unittest.TestCase):
         results = {}
         for flag, expected in (("--select", 0), ("--inspect", 0), ("--select", 2), ("--delete", 2)):
             result = subprocess.run(command + [flag, "--workdir", self.work], cwd=ROOT, env=env,
-                                    capture_output=True, text=True, timeout=30)
+                                    capture_output=True, text=True, timeout=HANG)
             self.assertEqual(result.returncode, expected, flag + ": " + result.stdout + result.stderr)
             results.setdefault(flag, result.stdout)
         report = json.loads(results["--select"])

@@ -12,6 +12,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
+from hang_guard import HANG
 import gate_report as G
 import record_catalog as C
 
@@ -105,7 +106,7 @@ class RuntimeRootTests(unittest.TestCase):
         result = subprocess.run(
             [sys.executable, *(["-O"] if sys.flags.optimize else []), "-c", CHILD,
              str(self.runtime), mode], cwd=ROOT, capture_output=True, text=True,
-            timeout=10)
+            timeout=HANG)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return json.loads(result.stdout)
 

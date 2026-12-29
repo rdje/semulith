@@ -18,6 +18,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
+from hang_guard import HANG
 import probe_artifact_cleanup as P
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -427,7 +428,7 @@ class JournalTests(unittest.TestCase):
         self.assertFalse((cold / ".git").exists())
         result = subprocess.run([sys.executable, *(["-O"] if sys.flags.optimize else []), "-B",
                                  str(cold / self.object), "--workdir", self.work], cwd=ROOT,
-                                capture_output=True, text=True, timeout=20)
+                                capture_output=True, text=True, timeout=HANG)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         report = json.loads(result.stdout)
         self.assertEqual((report["recorded_state"], report["unresolved_intent"]), ("incomplete", 0))

@@ -56,7 +56,7 @@ def safe_name(name):
 def git_read(root, *arguments, data=None):
     result = subprocess.run(['git', '--no-pager', '--no-optional-locks',
                              '--no-replace-objects', '-C', str(root), *arguments],
-                            input=data, capture_output=True, timeout=30)
+                            input=data, capture_output=True, timeout=300)
     require(result.returncode == 0 and not result.stderr,
             f'Git read failed (rc={result.returncode}): ' + ' '.join(arguments) + ': ' +
             result.stderr.decode('utf-8', errors='replace').strip())

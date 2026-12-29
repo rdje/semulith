@@ -20,6 +20,8 @@ import unicodedata
 import unittest
 from unittest.mock import patch
 
+from hang_guard import HANG
+
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "scripts/artifact_cleanup.py"
 MUTATION = None
@@ -483,14 +485,14 @@ class CohortTests(unittest.TestCase):
         cache = self.file("target/debug/incremental/a/s/dep-graph.bin")
         command = [sys.executable, *( ["-O"] if sys.flags.optimize else []), "-B", str(self.source)]
         unavailable = subprocess.run(command + ["--plan", "--workdir", self.work], cwd=ROOT,
-                                     capture_output=True, text=True, timeout=20)
+                                     capture_output=True, text=True, timeout=HANG)
         self.assertEqual(unavailable.returncode, 2, unavailable.stdout + unavailable.stderr)
         self.assertIn("runtime root lacks", unavailable.stdout)
         env = dict(os.environ, **self.fake_git())
         for flag, expected in (("--plan", 0), ("--check", 0), ("--check-after", 1), ("--delete", 2)):
             with self.subTest(flag=flag):
                 result = subprocess.run(command + [flag, "--workdir", self.work], cwd=ROOT,
-                                        env=env, capture_output=True, text=True, timeout=20)
+                                        env=env, capture_output=True, text=True, timeout=HANG)
                 self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
         self.assertEqual(cache.read_bytes(), b"fixture")
 

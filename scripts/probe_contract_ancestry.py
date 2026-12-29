@@ -14,13 +14,14 @@ from tempfile import TemporaryDirectory
 import unittest
 
 import check_sexp_schema as K
+from hang_guard import HANG, processor_time, used_it_up
 import record_catalog as C
 import records_sexp as R
 import sexp as S
 
 ROOT = Path(__file__).resolve().parent.parent
 PROFILE = ROOT / "scripts/fixtures/contract-freeze/profiles/u"
-DEADLINE_SECONDS = 3
+PROCESSOR_SECONDS = 3
 MUTATION = None
 FREEZE_GUARD = '''            if p in ancestry:
                 findings.append(f"EXTENDS CYCLE {unit} [{vid}]: revisits {p}")
@@ -41,8 +42,9 @@ def without_guard(source, guard):
 def run_owner(owner, directory):
     """Run the real shell judge/public measure; join even a hanging omission.
 
-    The deadline protects this diagnostic, not production runtime. Omitted guards
+    The limit protects this diagnostic, not production runtime. Omitted guards
     must fail assertions rather than hanging a gate or leaving child processes.
+    It counts processor time, so that a busy computer is no endless loop.
     """
     if owner == "freeze":
         source = (ROOT / "scripts/check_contract_freeze.sh").read_text()
@@ -81,11 +83,15 @@ def run_owner(owner, directory):
     environment = dict(os.environ, PYTHONOPTIMIZE=str(sys.flags.optimize))
     process = subprocess.Popen(command, cwd=ROOT, env=environment,
                                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                               stderr=subprocess.STDOUT, start_new_session=True)
+                               stderr=subprocess.STDOUT, start_new_session=True,
+                               preexec_fn=processor_time(PROCESSOR_SECONDS))
     try:
         payload = source.encode() if owner == "scope" else None
-        output, _ = process.communicate(input=payload, timeout=DEADLINE_SECONDS)
-        return process.returncode, output.decode("utf-8", errors="replace")
+        output, _ = process.communicate(input=payload, timeout=HANG)
+        text = output.decode("utf-8", errors="replace")
+        if used_it_up(process.returncode):
+            return 124, "ANCESTRY DEADLINE: owner did not terminate\n" + text
+        return process.returncode, text
     except subprocess.TimeoutExpired:
         try:
             os.killpg(process.pid, signal.SIGKILL)

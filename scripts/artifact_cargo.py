@@ -189,7 +189,7 @@ def run(producer: str, manifest: Path):
 
 def tool_version() -> str:
     """One bounded `cargo --version` line, recorded with each observation."""
-    result = _process(("cargo", "--version"), environment(), timeout=30, pipe_bytes=4096)
+    result = _process(("cargo", "--version"), environment(), pipe_bytes=4096)
     O.need(result.returncode == 0, "Cargo version query failed")
     text = result.stdout.strip()
     O.need(0 < len(text.encode("utf-8")) <= 1024 and "\n" not in text and "\r" not in text, "tool version bound")

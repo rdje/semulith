@@ -20,6 +20,7 @@ import unittest
 from unittest.mock import patch
 
 sys.dont_write_bytecode = True
+from hang_guard import HANG
 import probe_artifact_cleanup as P
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -317,7 +318,7 @@ class ProvenanceTests(unittest.TestCase):
                 ' raw,ledger=O.load(owned);print(json.dumps([p.written,p.records,len(ledger.outputs),ledger.format,unclaimed]))')
         argv = json.dumps(list(self.observation().argv))
         result = subprocess.run([sys.executable, "-B", "-c", code, str(self.root / "scripts"), self.actor, argv],
-                                cwd=ROOT.parent, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=30)
+                                cwd=ROOT.parent, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=HANG)
         self.assertEqual((result.returncode, result.stdout), (0, '[true, 1, 1, "artifact-output-provenance-v2", 0]\n'), result.stderr)
         self.assertEqual(self.authorize(require_captured=True).approved, frozenset({self.output}))
 
@@ -571,7 +572,7 @@ class ProvenanceTests(unittest.TestCase):
         for raw in (self.raw(self.observation()), self.captured_raw(self.captured())):
             self.fixture.file(self.m.LEDGER, raw)
             result = subprocess.run([sys.executable, "-B", "-c", code, str(self.root / "scripts")],
-                                    cwd=ROOT.parent, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=30)
+                                    cwd=ROOT.parent, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=HANG)
             self.assertEqual((result.returncode, result.stdout), (0, "1\n"), result.stderr)
 
 
@@ -589,7 +590,7 @@ def cargo_contract():
         env = {k: v for k, v in os.environ.items() if not k.startswith(("CARGO_", "RUSTC_", "RUSTFLAGS", "RUSTDOC"))}
         env.update(CARGO_HOME=str(root / "cargo-home"), TMPDIR=str(ROOT / "target/tmp"), CARGO_TERM_COLOR="never")
         result = subprocess.run(["cargo", "clean", "--dry-run", "--verbose", "--offline", "--profile", "dev"],
-                                cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+                                cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=HANG)
         if len(result.stdout) + len(result.stderr) > 262144:raise RuntimeError("Cargo diagnostic output bound")
         listed = {line.removeprefix(str(root) + "/") for line in result.stdout.decode().splitlines()}
         if result.returncode or not set(names[:2]) <= listed or names[2] in listed:

@@ -13,6 +13,7 @@ import tempfile
 import types
 import unittest
 
+from hang_guard import HANG
 import book_navigation as N
 
 
@@ -198,7 +199,7 @@ class NavigationTests(unittest.TestCase):
             with self.subTest(flags=flags):
                 result = subprocess.run([sys.executable, *flags, str(self.tool())],
                                         input=payload, text=True, capture_output=True,
-                                        env=env, timeout=60)
+                                        env=env, timeout=HANG)
                 self.assertEqual(result.returncode, 2)
                 self.assertEqual(result.stdout, '')
                 self.assertEqual(result.stderr, 'BOOK-NAVIGATION: REFUSED — '

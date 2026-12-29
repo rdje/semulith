@@ -18,6 +18,7 @@ import review_div_capture as R
 import matched_gpr_property as P
 import capture_div as A
 import effective_contract as Effective
+from hang_guard import HANG
 import matched_gpr_artifacts as F
 import probe_div_command as Command
 import record_catalog as Catalog
@@ -305,7 +306,7 @@ class ReviewTests(unittest.TestCase):
                 [sys.executable, "-c", "pass"],
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
-            process.communicate(timeout=10)
+            process.communicate(timeout=HANG)
             return context
 
         with patch.object(A, "review_authorities", side_effect=process_owner), \

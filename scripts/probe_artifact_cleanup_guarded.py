@@ -17,6 +17,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
+from hang_guard import HANG
 import probe_artifact_cleanup as P
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -270,12 +271,12 @@ class GuardedTests(unittest.TestCase):
         env = dict(os.environ, **self.fixture.fake_git())
         command = [sys.executable, *(["-O"] if sys.flags.optimize else []), "-B", str(self.root / OBJECT)]
         result = subprocess.run(command + ["--dry-run", "--workdir", self.work], cwd=ROOT, env=env,
-                                capture_output=True, text=True, timeout=30)
+                                capture_output=True, text=True, timeout=HANG)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         report = json.loads(result.stdout)
         self.assertEqual((report["disposition"], report["approved"], report["unrecorded"]), ("ready", 2, 2))
         for flag in ("--delete", "--remove"):
-            refused = subprocess.run(command + [flag, "--workdir", self.work], cwd=ROOT, env=env, capture_output=True, text=True, timeout=30)
+            refused = subprocess.run(command + [flag, "--workdir", self.work], cwd=ROOT, env=env, capture_output=True, text=True, timeout=HANG)
             self.assertEqual(refused.returncode, 2, flag)
         self.assertFalse((self.root / self.work / self.j.NAME).exists())
         self.untouched(self.first, self.second, self.legacy, self.input, self.log)

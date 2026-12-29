@@ -15,6 +15,7 @@ import types
 import unittest
 from unittest import mock
 
+from hang_guard import HANG
 import artifact_task_history as A
 import artifact_task_history_preservation as P
 
@@ -396,14 +397,14 @@ class RetentionTests(unittest.TestCase):
                     selector = [] if generation == self.count else ['--generation', str(generation)]
                     result = subprocess.run([sys.executable, '-B', str(scripts / 'artifact_task_history.py'),
                                              '--read', role, *selector], cwd=parent, capture_output=True,
-                                            env=environment, timeout=30)
+                                            env=environment, timeout=HANG)
                     self.assertEqual((result.returncode, result.stderr), (0, b''))
                     self.assertEqual(result.stdout, self.bodies[generation - 1]['retired_suffix' if role == 'ledger' else role])
             after = {str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*') if p.is_file()}
             self.assertEqual(before, after, 'reader must not extract or generate files')
             (root / A.LIVE).write_bytes(self.live.replace(A.INDEX_SHA256.encode(), b'0' * 64, 1))
             result = subprocess.run([sys.executable, '-B', str(scripts / 'artifact_task_history.py'),
-                                     '--read', 'ledger'], capture_output=True, timeout=30,
+                                     '--read', 'ledger'], capture_output=True, timeout=HANG,
                                     env={'PATH': '', 'PYTHONDONTWRITEBYTECODE': '1'})
             self.assertEqual(result.returncode, 2)
             self.assertEqual(result.stdout, b'', 'refusal must precede all original output')

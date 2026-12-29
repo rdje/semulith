@@ -18,6 +18,7 @@ sys.dont_write_bytecode = True
 import capture_div as A
 import case_outcome as Outcome
 import probe_div_command as Command  # the synthetic reference and the manifest reading (a42as)
+from hang_guard import HANG
 import review_div_method as M
 
 
@@ -310,7 +311,7 @@ def withdraw_control(runtime: Path, case_id: str) -> None:
     """Clear a runtime copy's control id and statement, the history the producer refuses to prepare. The copy's own case
     reader does it, against the copy's own schema (XTASK.13 slice p), as `Command.declare_control` writes one."""
     result = subprocess.run([sys.executable, "-B", "-c", WITHDRAW, str(runtime), case_id], cwd=runtime,
-                            capture_output=True, text=True, timeout=120)
+                            capture_output=True, text=True, timeout=HANG)
     if result.returncode != 0:
         raise RuntimeError(f"the copy's case reader refused {case_id}: {result.stderr.strip()[-1000:]}")
 
@@ -350,7 +351,7 @@ class MethodTests(unittest.TestCase):
         Command.declare_control(cls.template, cls.case)  # a43b-2b, D1: a planned case declares its control
         Command.synthesize_reference(cls.template, case_id=cls.case)
         done = subprocess.run([sys.executable, "-B", "-c", SYNTHESIZE, str(cls.template)], cwd=ROOT,
-                              capture_output=True, text=True, timeout=120)
+                              capture_output=True, text=True, timeout=HANG)
         if done.returncode != 0 or json.loads(done.stdout.splitlines()[-1]).get("status") != "pending":
             raise RuntimeError("synthetic current capture failed: " + done.stdout + done.stderr)
         measured = (cls.template / cls.prefix / "measured-experiment.sexp").read_bytes()
@@ -380,7 +381,7 @@ class MethodTests(unittest.TestCase):
         result = subprocess.run(
             [sys.executable, *(["-O"] if sys.flags.optimize else []), "-B", "-c", CHILD,
              str(self.runtime), mode, *([] if argument is None else [str(argument)])],
-            cwd=ROOT, capture_output=True, text=True, timeout=60)  # a hang guard: 1-2 s idle, >20 s once under the self-test pool (a44-2c)
+            cwd=ROOT, capture_output=True, text=True, timeout=HANG)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         payload = json.loads(result.stdout)
         self.assertEqual(payload["processes"], 0, payload)
@@ -484,7 +485,7 @@ class MethodTests(unittest.TestCase):
                 moved = Command.moved_inputs(ROOT, case_id)
                 done = subprocess.run([sys.executable, *(["-O"] if sys.flags.optimize else []), "-B",
                                        str(ROOT / "scripts/review_div_method.py"), "--case", case_id],
-                                      cwd=ROOT, capture_output=True, text=True, timeout=120)
+                                      cwd=ROOT, capture_output=True, text=True, timeout=HANG)
                 r = json.loads(done.stdout)
                 row = M.RETAINED_CAPTURES[case_id]
                 self.assertEqual((r["case_id"], r["origin"][:2]),
@@ -531,7 +532,7 @@ class MethodTests(unittest.TestCase):
                 self.assertEqual((r["checker_disposition"], len(r["checker_sources"])), ("matched", 39), r)
                 self.assertEqual(r["replay_disposition"], "not-checked")
         done = subprocess.run([sys.executable, "-B", str(ROOT / "scripts/review_div_method.py"), "--case", "rv64gc-m-forms-v3"],
-                              cwd=ROOT, capture_output=True, text=True, timeout=60)
+                              cwd=ROOT, capture_output=True, text=True, timeout=HANG)
         r = json.loads(done.stdout)
         self.assertEqual((done.returncode, r["disposition"], r["charged_read_bytes"], r["origin"]), (2, "unsupported", 0, []), r)
 

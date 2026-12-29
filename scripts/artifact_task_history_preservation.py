@@ -30,7 +30,7 @@ require = A.require
 def git_read(root, *arguments, data=None):
     result = subprocess.run(['git', '--no-pager', '--no-optional-locks',
                              '--no-replace-objects', '-C', str(root), *arguments],
-                            input=data, capture_output=True, timeout=30,
+                            input=data, capture_output=True, timeout=300,
                             env=dict(os.environ, GIT_NO_LAZY_FETCH='1'))
     require(result.returncode == 0 and not result.stderr,
             'cleanup publishing Git read unavailable: ' + ' '.join(arguments))

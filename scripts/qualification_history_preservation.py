@@ -28,7 +28,7 @@ def git_read(root, *args, data=None):
     environment = dict(os.environ, GIT_NO_LAZY_FETCH='1')
     result = subprocess.run(['git', '--no-pager', '--no-optional-locks',
                              '--no-replace-objects', '-C', str(root), *args],
-                            input=data, capture_output=True, timeout=30, env=environment)
+                            input=data, capture_output=True, timeout=300, env=environment)
     require(result.returncode == 0 and not result.stderr,
             'qualification Git read unavailable: ' + ' '.join(args))
     return result.stdout

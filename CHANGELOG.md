@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-XTASK-0122 (leaf XTASK.34) — A busy computer no longer looks like an endless loop
+
+The checks before a commit end a program that never finishes. They judged that by the clock, after seconds, so on a very busy computer they ended good programs too and refused a good commit. They wait half an hour now. Where a check looks for an endless loop on purpose, it counts the processor time that the loop uses.
+
 ## SEMULITH-FE-0008 (leaf MCU-FE310.1 slice b) — A 32-bit processor: SiFive's E31
 
 `e31-lab-v0` is the processor of the FE310 microcontroller: RV32IMAC, machine and user mode, protection of physical memory. It is a registered unit with a
@@ -252,8 +256,4 @@ Before any disk or network is built, a list now says what the finished computer 
 ## SEMULITH-P6-0010 (leaf P6-LINUX.8) — The Linux gate, measured
 
 The project's goal for Linux was one sentence in the roadmap. A report now measures it, in eight questions, each answered from files: what is pinned, what a recorded run showed, who owns each complaint of the kernel. It reads `incomplete` today, because no landed commit has a recorded run yet and the board is not released. It also says plainly that a Linux boot does not prove the processor.
-
-## SEMULITH-P6-0009 (leaf P6-LINUX.4 slice c) — A Linux run can be put on record
-
-One command now takes a commit, boots Linux twice from it, and writes a short record if both boots pass and give the same bytes. The record names everything the run depended on by its hash. If one of these things changes later, the record no longer counts, and the project says so.
 

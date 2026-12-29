@@ -32,6 +32,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+from hang_guard import HANG  # noqa: E402
 import dossier_sexp as D  # noqa: E402
 import probe_csr_author_engine as AE  # noqa: E402
 import run_rv64gc_sail as Sail  # noqa: E402
@@ -141,7 +142,7 @@ def outcomes(seq: Seq, at: dict[int, str], handler: int) -> dict[str, tuple]:
 
 def run_engine(engine: Path, elf: Path, steps: int) -> Seq:
     p = subprocess.run([str(engine), "run", str(elf), "--profile=rv64gc-lab-v0", f"--steps={steps}"],
-                       capture_output=True, text=True, timeout=60, check=False)
+                       capture_output=True, text=True, timeout=HANG, check=False)
     seq: Seq = []
     for line in p.stdout.splitlines():
         if m := re.match(r"\[(\d+)\] \[\w\]: (0x[0-9a-f]+)$", line):
@@ -158,7 +159,7 @@ def run_sail(binary: Path, config: Path, elf: Path, steps: int) -> Seq:
     trace = elf.with_suffix(".trace")
     p = subprocess.run([str(binary), "--config-override", str(config), "--inst-limit", str(steps), "--trace-instr",
                         "--trace-gpr", "--trace-output", str(trace), str(elf)],
-                       capture_output=True, text=True, timeout=60, check=False)
+                       capture_output=True, text=True, timeout=HANG, check=False)
     if p.returncode != 0 or not trace.is_file():
         raise SystemExit(f"CSR-ENGINE-SAIL: REFUSED — Sail failed on {elf.name} (rc={p.returncode})")
     rows, _ = Sail.parse_trace(trace.read_text())
