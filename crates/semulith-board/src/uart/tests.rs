@@ -365,3 +365,92 @@ fn a_store_uses_its_low_word_only() {
         (0x10, Notes::default())
     );
 }
+
+// ---- the port of a chip that has a clock ------------------------------------------------------------------------------
+
+/// Table 54 of the FE310-G002's manual: 16 bits, 3 after a reset.
+const SMALL: Shape = Shape {
+    div_bits: 16,
+    div_init: 3,
+};
+
+#[test]
+fn the_divisor_is_the_chips() {
+    let mut uart = Uart::clocked(SMALL);
+    assert_eq!((read(&mut uart, DIV), uart.bit()), (3, 4));
+    write(&mut uart, DIV, 0xFFFF_FFFF);
+    assert_eq!((read(&mut uart, DIV), uart.bit()), (0xFFFF, 0x1_0000));
+    assert_eq!(uart.notes().undefined_bits, 1);
+    let mut wide = Uart::clocked(Shape {
+        div_bits: 32,
+        div_init: 289,
+    });
+    write(&mut wide, DIV, 0xFFFF_FFFF);
+    assert_eq!(read(&mut wide, DIV), 0xFFFF_FFFF);
+}
+
+#[test]
+#[should_panic(expected = "div_bits: 0")]
+fn a_divisor_has_a_bit() {
+    let _ = Uart::clocked(Shape {
+        div_bits: 0,
+        div_init: 0,
+    });
+}
+
+#[test]
+fn a_character_leaves_when_the_chip_takes_it() {
+    let mut uart = Uart::clocked(SMALL);
+    write(&mut uart, TXDATA, u32::from(b'a'));
+    write(&mut uart, TXDATA, u32::from(b'b'));
+    assert_eq!(uart.begin(), None, "the transmitter is off");
+    write(&mut uart, TXCTRL, 1);
+    for _ in 0..20 {
+        read(&mut uart, TXDATA);
+        read(&mut uart, IP);
+    }
+    assert_eq!(uart.sent(), b"", "a poll moves nothing");
+    // A start bit, eight, and one stop bit or two.
+    assert_eq!(uart.begin(), Some((b'a', 10)));
+    write(&mut uart, TXCTRL, 0b11);
+    assert_eq!(uart.begin(), Some((b'b', 11)));
+    assert_eq!(uart.begin(), None);
+}
+
+#[test]
+fn a_character_arrives_when_the_chip_brings_it() {
+    let mut uart = Uart::clocked(SMALL);
+    assert!(!uart.listens());
+    uart.arrives(b'x');
+    write(&mut uart, DIV, 100);
+    write(&mut uart, RXCTRL, 1);
+    assert_eq!(read(&mut uart, RXDATA), EMPTY, "it was off");
+    for character in 0..8 {
+        assert!(uart.listens());
+        uart.arrives(character);
+    }
+    assert!(!uart.listens(), "no place is left");
+    uart.arrives(8);
+    for character in 0..8 {
+        assert_eq!(read(&mut uart, RXDATA), character);
+    }
+    assert_eq!(read(&mut uart, RXDATA), EMPTY);
+}
+
+#[test]
+fn a_watermark_that_is_enabled_asks() {
+    let mut uart = Uart::clocked(SMALL);
+    // Fewer than one character waits to leave.
+    write(&mut uart, TXCTRL, 1 << 16);
+    assert!(!uart.interrupt(), "it is not enabled");
+    write(&mut uart, IE, RXWM);
+    assert!(!uart.interrupt(), "the other one is");
+    write(&mut uart, IE, TXWM);
+    assert!(uart.interrupt());
+    write(&mut uart, TXDATA, 0);
+    assert!(!uart.interrupt());
+    write(&mut uart, IE, RXWM);
+    write(&mut uart, RXCTRL, 1);
+    uart.arrives(0);
+    assert!(uart.interrupt());
+}

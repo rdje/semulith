@@ -17,6 +17,13 @@ pub(crate) struct Ram {
     complemented: Option<u64>,
 }
 
+impl std::fmt::Debug for Ram {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let there = self.pages.iter().flatten().count();
+        write!(f, "Ram({there} of {} pages)", self.pages.len())
+    }
+}
+
 /// The numbers of the pages that exist, and then those pages.
 impl Carry for Ram {
     fn carry(&mut self, by: &mut Carrier<'_>) -> Result<(), Damaged> {

@@ -2,9 +2,9 @@
 use crate::ram::Ram;
 use semulith_core::env::{AccessWidth, Environment, Failure, Request, Response};
 use semulith_core::exec_rv64gc::{self, HartEvent, HartObserver, StepRv64gc};
+use semulith_core::hart::Hart;
 use semulith_core::outcome::ModelError;
 use semulith_core::privilege;
-use semulith_core::state_rv64gc::ArchitecturalState;
 
 /// One region of the physical address map.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,7 +93,7 @@ pub(crate) fn memory(ram: &mut Ram, request: Request, at: usize, len: usize) -> 
 /// The processor's model or its contract failed. Never the guest's doing.
 pub(crate) fn step(
     board: &mut impl Environment,
-    hart: &mut ArchitecturalState,
+    hart: &mut impl Hart,
     seen: &mut dyn HartObserver,
 ) -> Result<(), ModelError> {
     match exec_rv64gc::step_observed(hart, board, seen) {

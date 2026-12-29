@@ -290,6 +290,18 @@ impl Spi {
         Ok(value)
     }
 
+    /// The levels of the chip-select pins, the first in bit 0.
+    #[must_use]
+    pub fn levels(&self) -> u32 {
+        self.levels
+    }
+
+    /// The clock's line is high between two frames.
+    #[must_use]
+    pub fn rests_high(&self) -> bool {
+        self.used(SCKMODE) & 0b10 != 0
+    }
+
     /// The block's interrupt.
     #[must_use]
     pub fn interrupt(&self) -> bool {

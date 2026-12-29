@@ -170,6 +170,13 @@ impl Gpio {
         self.registers[offset as usize / 4]
     }
 
+    /// Whether pin `number` is given to the devices behind the first (0) or the second (1) function.
+    #[must_use]
+    pub fn is_given(&self, number: u32, which: usize) -> bool {
+        let chosen = self.at(IOF_SEL) >> number & 1 == which as u32;
+        self.at(IOF_EN) & HAS_FUNCTION[which] & 1 << number != 0 && chosen
+    }
+
     /// One signal of the pins: from its register, or from the function that the pin is given to.
     fn signal(&self, register: u64, of: impl Fn(&Function) -> Control) -> u32 {
         let mut signal = self.at(register);

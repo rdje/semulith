@@ -73,6 +73,15 @@ pub struct Notes {
     pub broken_rules: u64,
 }
 
+/// How a chip's instance is made (Table 58; for the FE310-G002, Table 54 of its manual v19p07).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shape {
+    /// The bits of `div` that hold something, `div_width`.
+    pub div_bits: u32,
+    /// The divisor after a reset, `div_init`.
+    pub div_init: u32,
+}
+
 /// One UART with its two ends: the registers a guest reaches, and the recorded wire.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Uart {
@@ -82,6 +91,9 @@ pub struct Uart {
     rxctrl: u32,
     ie: u32,
     div: u32,
+    div_fields: u32,
+    /// Characters move when the guest polls. If not, the owner says when they do.
+    moves_when_polled: bool,
     arriving: VecDeque<u8>,
     sent: Vec<u8>,
     notes: Notes,
@@ -99,10 +111,60 @@ impl Uart {
             rxctrl: 0,
             ie: 0,
             div: DIV_INIT,
+            div_fields: DIV_FIELDS,
+            moves_when_polled: true,
             arriving: input.iter().copied().collect(),
             sent: Vec::new(),
             notes: Notes::default(),
         }
+    }
+
+    /// A UART after a reset whose owner has a clock: [`Uart::begin`] and [`Uart::arrives`] move the characters.
+    ///
+    /// # Panics
+    /// If `div` has no bit, or more than 32.
+    #[must_use]
+    pub fn clocked(shape: Shape) -> Self {
+        assert!((1..=32).contains(&shape.div_bits), "{shape:?}");
+        Self {
+            div: shape.div_init,
+            div_fields: u32::MAX >> (32 - shape.div_bits),
+            moves_when_polled: false,
+            ..Self::new(&[])
+        }
+    }
+
+    /// The next character begins to leave, if the transmitter is on and there is one: the character, and how many bits
+    /// its frame has, with the start bit and the stop bits.
+    pub fn begin(&mut self) -> Option<(u8, u64)> {
+        let is_on = self.txctrl & ENABLE != 0;
+        let character = is_on.then(|| self.tx.pop_front())??;
+        Some((character, 10 + u64::from(self.txctrl >> 1 & 1)))
+    }
+
+    /// How many cycles of the input clock a bit takes (§13.9).
+    #[must_use]
+    pub fn bit(&self) -> u64 {
+        u64::from(self.div) + 1
+    }
+
+    /// The receiver is on and has a place.
+    #[must_use]
+    pub fn listens(&self) -> bool {
+        self.rxctrl & ENABLE != 0 && self.rx.len() < FIFO_DEPTH
+    }
+
+    /// `character` has arrived whole. It is lost if the receiver is off or has no place.
+    pub fn arrives(&mut self, character: u8) {
+        if self.listens() {
+            self.rx.push_back(character);
+        }
+    }
+
+    /// The block's interrupt: a watermark that is enabled.
+    #[must_use]
+    pub fn interrupt(&self) -> bool {
+        self.watermarks() & self.ie != 0
     }
 
     /// A guest load of `width` at `offset`, in raw bits.
@@ -126,7 +188,7 @@ impl Uart {
                 0
             }
         };
-        if matches!(offset, TXDATA | RXDATA | IP) {
+        if self.moves_when_polled && matches!(offset, TXDATA | RXDATA | IP) {
             self.character_time();
         }
         Ok(u64::from(value))
@@ -152,7 +214,7 @@ impl Uart {
             TXCTRL => self.txctrl = self.fields(word, TXCTRL_FIELDS),
             RXCTRL => self.rxctrl = self.fields(word, RXCTRL_FIELDS),
             IE => self.ie = self.fields(word, IE_FIELDS),
-            DIV => self.div = self.fields(word, DIV_FIELDS),
+            DIV => self.div = self.fields(word, self.div_fields),
             // Read-only registers: the write does nothing, and is noted as any other is.
             RXDATA => {
                 self.fields(word, EMPTY | 0xFF);

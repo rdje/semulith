@@ -296,6 +296,26 @@ impl Aon {
         self.rtcs() >= self.rtccmp0
     }
 
+    /// The domain will do something by itself: its power unit runs a program or can be woken, or the watchdog can bite.
+    #[must_use]
+    pub fn may_act(&self) -> bool {
+        if self.lfclk().is_none() {
+            return false;
+        }
+        let is_awake = self.outputs & CORERST == 0;
+        let counts = self.wdogcfg & ENALWAYS != 0 || self.wdogcfg & COREAWAKE != 0 && is_awake;
+        let bites = self.wdogcfg & RSTEN != 0 && (counts || self.wdogs() >= self.wdogcmp0);
+        let moves = match self.phase {
+            AWAKE => self.wants_sleep,
+            ASLEEP => {
+                let rings = self.rtccfg & ENALWAYS != 0 || self.rtc_interrupt();
+                self.pmuie & (u32::from(rings) << 1 | u32::from(self.dwakeup) << 2) != 0
+            }
+            _ => true,
+        };
+        moves || bites
+    }
+
     /// The signals of the power unit, each at its bit of an instruction.
     #[must_use]
     pub fn outputs(&self) -> u32 {

@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-FE-0010 (leaf MCU-FE310.3 slice b) — The first microcontroller
+
+The FE310-G002, SiFive's 32-bit microcontroller, runs as a whole: processor, clocks, pins, timers, serial ports, serial interfaces, modulators and
+its always-on domain, started the way the real one starts. A program can change its clock, let the chip sleep and be woken by an alarm. 129 mistakes
+planted on purpose were all caught. The next slice puts it on its board.
+
 ## SEMULITH-FE-0009 (leaf MCU-FE310.3 slice a) — The memory beside the chip that holds its programs
 
 A microcontroller takes its programs from a small memory beside it, over a serial interface. That memory has a model now, with 39 rules from the
@@ -254,8 +260,4 @@ The laboratory's machines forget everything when they are switched off. This is 
 ## SEMULITH-P7-0002 (leaf P7-COMPUTER.2 slice a) — An interrupt controller, for the machine with a disk
 
 A disk works while the processor does something else, and then has to say that it is done. RISC-V's interrupt controller carries that message. It now has a written contract of 30 rules, a book and a model, tested on the rules, on a second plain account of the same behaviour, and with 40 mistakes planted on purpose, all of them caught. No board uses it yet; the disk comes next.
-
-## SEMULITH-P7-0001 (leaf P7-COMPUTER.1) — What the computer has to do, written down first
-
-Before any disk or network is built, a list now says what the finished computer must be able to do: eleven workloads, from starting off a disk to continuing after a stop in the middle. Each one names how its expected result is found without asking the model. What the list leaves out is not claimed, and a check at every commit keeps the list from shrinking to fit what gets built.
 

@@ -96,3 +96,4 @@ up, to the records beside the index.
 | [One engine runs every RISC-V hart (2026-12-29)](../decision_one-engine-for-every-risc-v-hart.md) | `decision` | Does a second RISC-V processor get an evaluator of its own, and what does sharing one cost? |
 | [The book is what a user of Semulith sees (2026-12-29)](../decision_the-book-is-the-user-surface.md) | `decision` | What has to be in the book, when does it change, and what holds it to the program? |
 | [Every Arm processor (2026-12-29)](../decision_every-arm-processor.md) | `decision` | Which Arm processors, with how many engines, in which order? |
+| [A step is a cycle of the core's clock (2026-12-29)](../decision_a-step-is-a-cycle-of-the-cores-clock.md) | `decision` | What is a step on a microcontroller whose program chooses its clock, and what is one while its core sleeps? |

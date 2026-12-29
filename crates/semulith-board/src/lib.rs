@@ -13,7 +13,7 @@
 //! [`virtboard`] is the second board, `virtboard-lab-v0`: it has a clock. [`tl16c550c`] is its serial port,
 //! [`clint`] its timer, and [`finisher`] the device by which a program ends its run. [`plic`] is an interrupt
 //! controller, [`virtio_blk`] a disk and [`virtio_net`] a network card. [`computer`] is the third board,
-//! `computer-lab-v0`: the second with those three. [`prci`] is the clock generator, [`gpio`] the pins, [`aon`] the always-on domain, [`pwm`] a modulator, [`spi`] a serial interface and [`otp`] the memory that is programmed once, all of the FE310-G002, and [`flash`] is a memory that hangs on such an interface. No board has them yet. [`carry`] takes the whole state of the last two out of them, and puts it back.
+//! `computer-lab-v0`: the second with those three. [`prci`] is the clock generator, [`gpio`] the pins, [`aon`] the always-on domain, [`pwm`] a modulator, [`spi`] a serial interface and [`otp`] the memory that is programmed once, all of the FE310-G002, and [`flash`] is a memory that hangs on such an interface. [`fe310`] is that chip, composed. No board has them yet. [`carry`] takes the whole state of the last two out of them, and puts it back.
 //! [`beside`] is a block that stands beside a board, and whose inside can be in another simulator.
 //! [`hardware`] has what each board says of itself.
 #![forbid(unsafe_code)]
@@ -31,6 +31,7 @@ pub mod computer;
 mod contract;
 #[cfg(test)]
 mod expectations;
+pub mod fe310;
 pub mod finisher;
 pub mod flash;
 pub mod goldfish;

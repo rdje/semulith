@@ -123,6 +123,16 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
   Choice worth naming: **the memory is strict.** A write takes the time that the data sheet gives, and until then only the status is answered; a command in another form, with bytes too many, or before its time does nothing, and is counted.
   Rejected: a memory that has done a write as soon as it is told, which this model was at first. A program that forgets to wait would run here and fail on the board.
 
+  Slice b (`2026-12-29`, `SEMULITH-FE-0010`; evidence target/fe310/chip/b): **the FE310-G002 as a machine** (`crates/semulith-board/src/fe310.rs`): the E31, nine kinds of devices, two memories
+  and two ROMs on the address map of the manual's Table 4, the 51 interrupt lines of Table 26 that have a device here, and the pins of Table 53. A reset goes the chip's own way: the power unit runs its wakeup program, the core starts
+  at `0x1004`, and the mode pins lead it to the flash memory, to the memory that is programmed once, or to the mask ROM.
+  How time goes is a decision of its own ([`decision_a-step-is-a-cycle-of-the-cores-clock.md`](../decisions/decision_a-step-is-a-cycle-of-the-cores-clock.md)): the program chooses its clock, a second one of 32,768 Hz goes beside it, and a chip that sleeps goes at that one.
+  Three parts were changed for it, and the boards that use them behave as before: the serial port takes its divisor's width and first value from its chip, and moves its characters with a clock if its owner has one;
+  the pins say which function has them; a step on a board takes any RISC-V hart.
+  Choices worth naming: when power is applied the chip's memories hold the complement of their addresses, so that no program can rely on zeros; when the power unit switches the core's supply off, they lose what they held;
+  a load-reserved and a store-conditional are refused everywhere, as section 3.5 of the manual says for uncached memory; an access to the I²C block is refused and counted, because it has no model.
+  Not in it: how many cycles an instruction takes, the caches, the debugger.
+
 - ID: `MCU-FE310.4` — **the board**
   Status: `pending`
   Goal: the HiFive1 Rev B: the chip, its crystals, its flash memory, its lights and its connectors.
@@ -139,7 +149,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | --- | --- | --- | --- |
 | 1 | `MCU-FE310.1` | `active` | slice c: the public architecture tests as a recorded campaign; done: one engine, and the processor as a registered unit |
 | 2 | `MCU-FE310.2` | `active` | I²C, when its source is here; done: the clock generator, the pins, the always-on domain, pulse-width modulation, the serial interface, the memory that is programmed once |
-| 3 | `MCU-FE310.3` | `active` | slice b: the chip as a machine; done: the flash memory beside it |
+| 3 | `MCU-FE310.3` | `active` | slice c: what the chip is made of as data, with rules that judge it, and its answers to what its parts leave open; done: the flash memory, and the chip as a machine |
 
 ## Decisions
 
@@ -170,6 +180,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | `2026-12-29` | `MCU-FE310.1` a | the core crate and every other crate; 400,000,000 steps of a Linux start on the engine before and after | 200 and 764 tests pass; console, processor state and 128 MiB of memory the same to the byte; 4.0 % more host instructions a step |
 | `2026-12-29` | `MCU-FE310.1` b | every crate's tests; the guests on the engine, on Sail and on Spike; faults planted in the engine and its data, in the second reading, and in the two tools | 563 and 503 tests pass; 30 guests, 0 findings; 76 of 76, 96 of 96 and 19 of 19 faults caught |
 | `2026-12-29` | `MCU-FE310.3` a | the tests, checks and planted faults of the flash memory | 348 tests pass; 72 of 72 faults caught |
+| `2026-12-29` | `MCU-FE310.3` b | the tests of the chip and of the parts that it changed; planted faults | 392 tests pass, 39 of them the chip's own; 129 of 129 faults caught |
 
 ## Commit Log
 
@@ -184,6 +195,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | `MCU-FE310.1` a | `SEMULITH-FE-0007` | `hart.rs`; the evaluator, the decoder and the trap path over any hart |
 | `MCU-FE310.1` b | `SEMULITH-FE-0008` | `e31-lab-v0`: profile, definition, guests, second reading, book; `run --profile e31-lab-v0`; ELF files of 32 bits |
 | `MCU-FE310.3` a | `SEMULITH-FE-0009` | `spi-nor-lab-v0`: dossier, book, model; two documents asked for |
+| `MCU-FE310.3` b | `SEMULITH-FE-0010` | `fe310.rs`: the chip; a serial port with a clock; how time goes on a chip |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -259,8 +271,17 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 - [x] **NO REGRESSION** — the board crate's other tests are among these (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, `materials/requests.sexp`, the live documents.
 
+`MCU-FE310.3` slice b (`2026-12-29`, `SEMULITH-FE-0010`):
+
+- [x] **ROOT CAUSE (the issue)** — nine devices and a processor of this chip had models, and nothing put them together: `git ls-files crates/semulith-board/src/fe310.rs` named no file.
+- [x] **FIX** — `crates/semulith-board/src/fe310.rs` with its tests; `Shape` and `clocked` in `uart.rs`; `is_given` in `gpio.rs`, `may_act` in `aon.rs`, `levels` and `rests_high` in `spi.rs`; `bus.rs` steps any hart.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board --lib` → `test result: ok. 392 passed; 0 failed`; planted faults: `97 of 97 caught` in the chip, `18 of 18 caught` in what says that it rests, `14 of 14 caught` in the serial port (`target/fe310/chip/mut/*/mutations.log`).
+- [x] **NO REGRESSION** — the tests of the four boards are among these (`cargo test -p semulith-board`) and unchanged; the serial port's own tests are unchanged, and new ones were added behind them.
+- [x] **LOCKSTEP** — the decision record on time, the plan's chapter, the live documents. The chip has no dossier yet: that is slice c, and the tree says so.
+
 ## Changelog
 
+- `2026-12-29`: `.3` slice b (`SEMULITH-FE-0010`): the FE310-G002 as a machine.
 - `2026-12-29`: `.3` slice a (`SEMULITH-FE-0009`): a serial flash memory.
 - `2026-12-29`: `.1` slice b (`SEMULITH-FE-0008`): the E31 is a registered unit.
 - `2026-12-29`: `.1` slice a (`SEMULITH-FE-0007`): one engine for every RISC-V hart.
