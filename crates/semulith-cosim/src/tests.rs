@@ -1,8 +1,8 @@
 //! The messages against a stand-in that keeps the rules, and against one that breaks each of them.
 use crate::standin::{designs, Design, Entry, Reaction, Server};
 use crate::{
-    Bus, Change, Clock, Clocked, Done, Error, Link, Port, Ran, Repeated, Rule, Signals, Simulator,
-    Value, Way,
+    Answers, Bus, Change, Clock, Clocked, Done, Error, Link, Port, Ran, Repeated, Request, Rule,
+    Signals, Simulator, Value, Way,
 };
 use std::collections::VecDeque;
 
@@ -641,6 +641,127 @@ fn a_design_with_events_of_its_own() {
     assert_eq!(ran.next, Some(4_000));
 }
 
+/// Several requests are answered as if each had been asked alone.
+#[test]
+fn requests_that_are_sent_together() {
+    let (low, high) = ([(0, Value::bit(false))], [(0, Value::bit(true))]);
+    let requests = [
+        Request::Set(5, &low),
+        Request::Run(10),
+        Request::Get(&[2, 0]),
+        Request::Set(20, &high),
+        Request::Run(20),
+        Request::Get(&[2]),
+    ];
+    let open = |spoils| Simulator::open(direct(spoils), "pair").unwrap();
+    let mut alone = open(None);
+    alone.set(0, &[(1, Value::bit(true))]).unwrap();
+    let mut together = open(None);
+    together.set(0, &[(1, Value::bit(true))]).unwrap();
+    let mut answers = Answers::default();
+    for request in &requests {
+        let one = alone.ask_all(std::slice::from_ref(request)).unwrap();
+        answers.ran.extend(one.ran);
+        answers.values.extend(one.values);
+    }
+    assert_eq!((answers.ran.len(), answers.values.len()), (2, 3));
+    assert_eq!(together.ask_all(&requests), Ok(answers));
+    assert_eq!((alone.now(), together.now()), (20, 20));
+    assert!(together.bye().is_ok());
+
+    // An answer that breaks a rule, in the middle. The farewell still finds its own answer.
+    for (at, rule) in [
+        ("run 10", Rule::Now),
+        ("get equal one", Rule::Now),
+        ("run 20", Rule::Now),
+    ] {
+        let spoils: Spoils = |lines| *lines.last_mut().unwrap() = "ok now 7 next none".to_owned();
+        let mut it = open(Some((at, spoils)));
+        it.set(0, &[(1, Value::bit(true))]).unwrap();
+        let why = it.ask_all(&requests).unwrap_err();
+        assert!(
+            matches!(&why, Error::Breaks(broken, _) if *broken == rule),
+            "{at}: {why:?}"
+        );
+        assert_eq!(it.run(30), Err(Error::Over));
+        assert!(it.bye().is_ok(), "{at}");
+    }
+    // One that is refused, and all behind it.
+    let unknown = [(0, Value::unknown(1))];
+    let mut it = open(None);
+    let refused = [
+        Request::Run(5),
+        Request::Set(6, &unknown),
+        Request::Run(7),
+        Request::Get(&[2]),
+    ];
+    assert!(matches!(it.ask_all(&refused), Err(Error::Refused(code, _)) if code == "state"));
+    assert_eq!(
+        (it.now(), it.ask_all(&[Request::Run(8)])),
+        (5, Err(Error::Over))
+    );
+    assert!(it.bye().is_ok());
+}
+
+/// What cannot be asked behind an earlier request is seen before anything is sent.
+#[test]
+fn requests_together_that_are_not_asked() {
+    let mut it = Simulator::open(Repeated::first(direct(None)), "pair").unwrap();
+    let count = it.link().said.len();
+    let low = [(0, Value::bit(false))];
+    let set = |at| Request::Set(at, &low);
+    for requests in [
+        &[Request::Run(30), set(29)][..],
+        &[Request::Run(30), Request::Run(29)],
+        &[set(20), Request::Run(10), set(19)],
+        &[set(20), set(19)],
+        &[Request::Get(&[2]), Request::Run(10)],
+        &[Request::Run(10), Request::Get(&[3])],
+        &[Request::Run(10), Request::Get(&[])],
+    ] {
+        let why = it.ask_all(requests);
+        assert!(matches!(why, Err(Error::Asked(_))), "{requests:?}: {why:?}");
+    }
+    assert_eq!((it.link().said.len(), it.now()), (count, 0));
+    assert_eq!(it.ask_all(&[]), Ok(Answers::default()));
+    let good = [
+        Request::Run(10),
+        Request::Get(&[2]),
+        set(20),
+        Request::Run(15),
+        set(20),
+        Request::Run(30),
+        set(30),
+    ];
+    assert_eq!(it.ask_all(&good).unwrap().ran.len(), 3);
+    // Eight are few enough that nobody waits for the other side's reading.
+    assert_eq!(it.ask_all(&[Request::Run(40); 8]).unwrap().ran.len(), 8);
+    let why = it.ask_all(&[Request::Run(40); 9]);
+    assert!(matches!(why, Err(Error::Asked(_))), "{why:?}");
+}
+
+/// A design ends itself in the middle of several requests, or at the last one.
+#[test]
+fn an_end_in_the_middle() {
+    let high = [(0, Value::bit(true))];
+    let open = || Simulator::open(direct(None), "ends").unwrap();
+    let mut it = open();
+    let answers = it.ask_all(&[
+        Request::Run(100),
+        Request::Get(&[1]),
+        Request::Set(100, &high),
+        Request::Run(100),
+    ]);
+    let answers = answers.unwrap();
+    assert_eq!((answers.ran.len(), answers.ran[0].finished), (1, Some(70)));
+    assert_eq!((answers.values, it.now()), (vec![], 70));
+    assert_eq!(it.get(&[1]), Err(Error::Over));
+    assert!(it.bye().is_ok());
+    let mut it = open();
+    it.ask_all(&[Request::Run(60), Request::Run(100)]).unwrap();
+    assert_eq!(it.get(&[1]), Ok(vec![Value::bit(true)]));
+}
+
 /// Inputs of one time change together, whether one request names them or two.
 #[test]
 fn inputs_that_change_together() {
@@ -749,6 +870,14 @@ fn what_an_edge_consists_of() {
         "run 3000",
     ];
     assert_eq!(requests, wanted);
+    // All five of the last edge were sent before an answer to one of them was taken.
+    let said = &it.simulator().link().said;
+    let last = said
+        .iter()
+        .position(|line| line == ">set 2500 clk=0")
+        .unwrap();
+    let signs: String = said[last..].iter().map(|line| &line[..1]).collect();
+    assert_eq!(signs, ">>>>><<<<<<<", "{said:?}");
     for (name, value) in [("clk", 1), ("held", 8), ("rst_n", 8), ("nothing", 1)] {
         assert!(matches!(
             it.drive(name, Value::unknown(value)),
@@ -782,6 +911,13 @@ fn a_clocked_design_needs_all_its_inputs() {
     // This one ends itself at 70, long before the first edge.
     let mut it = Clocked::new(open("ends"), clock, "clk", &[]).unwrap();
     assert_eq!(it.edge(), Err(Error::Finished(70)));
+    assert!(it.bye().is_ok());
+    // And here 70 is the first edge, and not before it.
+    let clock = Clock::new(14_285_714_285_714).unwrap();
+    assert_eq!(clock.edge(1), Ok(70));
+    let mut it = Clocked::new(open("ends"), clock, "clk", &[]).unwrap();
+    assert_eq!(it.edge(), Err(Error::Finished(70)));
+    assert!(it.bye().is_ok());
 }
 
 const SIGNALS: Signals<'static> = Signals {

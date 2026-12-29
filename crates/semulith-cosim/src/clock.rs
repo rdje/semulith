@@ -1,5 +1,5 @@
 //! The clock, the edges at which both sides look at each other, and a bus access.
-use crate::{Change, Error, Link, Simulator, Value, Way};
+use crate::{Change, Error, Link, Request, Simulator, Value, Way};
 
 /// A second in femtoseconds.
 const SECOND: u128 = 1_000_000_000_000_000;
@@ -119,7 +119,8 @@ impl<L: Link> Clocked<L> {
         Ok(())
     }
 
-    /// The next edge: the outputs are sampled just before it, then the clock rises.
+    /// The next edge: the outputs are sampled just before it, then the clock rises. All requests for it are sent together, for none of them
+    /// depends on the answer to another one.
     ///
     /// # Errors
     /// If the design ends itself, or if the simulator fails.
@@ -129,27 +130,26 @@ impl<L: Link> Clocked<L> {
             self.clock.edge(self.edges + 1)?,
         );
         let changes = std::mem::take(&mut self.changes);
+        let [low, high] = [false, true].map(|level| [(self.pin, Value::bit(level))]);
+        let mut requests = Vec::new();
         if !changes.is_empty() {
-            self.simulator.set(last + (at - last) / 4, &changes)?;
+            requests.push(Request::Set(last + (at - last) / 4, &changes));
         }
         if self.edges > 0 {
-            let low = [(self.pin, Value::bit(false))];
-            self.simulator.set(last + (at - last) / 2, &low)?;
+            requests.push(Request::Set(last + (at - last) / 2, &low));
         }
-        self.between = self.runs(at - 1)?;
-        self.sampled = self.simulator.get(&self.outputs)?;
-        self.simulator.set(at, &[(self.pin, Value::bit(true))])?;
-        self.runs(at)?;
+        requests.push(Request::Run(at - 1));
+        requests.push(Request::Get(&self.outputs));
+        requests.push(Request::Set(at, &high));
+        requests.push(Request::Run(at));
+        let mut answers = self.simulator.ask_all(&requests)?;
+        if let Some(time) = answers.ran.iter().find_map(|ran| ran.finished) {
+            return Err(Error::Finished(time));
+        }
+        self.between = answers.ran.swap_remove(0).changes;
+        self.sampled = answers.values;
         self.edges += 1;
         Ok(())
-    }
-
-    fn runs(&mut self, until: u64) -> Result<Vec<Change>, Error> {
-        let ran = self.simulator.run(until)?;
-        match ran.finished {
-            Some(time) => Err(Error::Finished(time)),
-            None => Ok(ran.changes),
-        }
     }
 
     /// The outputs that changed between the last two edges, and not at the first of them. A design whose outputs are registers has none. If there

@@ -104,7 +104,7 @@ Two uses follow, in this order:
   for each other when the pipes are full, and must count only the first error, for every later request on its way is refused too.
 
 - ID: `COSIM.5` — **a design on a board**
-  Status: `active` (`2026-12-29`)
+  Status: `done` (`2026-12-29`)
   Goal: a part of a board that answers through the messages. The processor waits as long as the design makes it wait.
   Acceptance: a program uses the timer on a board and sees no difference between the model and the design; a board with such a part refuses to be saved;
   and a design in NEXSIM that shows it if the inputs of one time do not change together, or not behind the design's own work.
@@ -119,7 +119,10 @@ Two uses follow, in this order:
   **Changed on the way**: the timer gets no dossier, and no board is made for it. A dossier names a published source, and this timer has only the page that describes it. What a person has is a design of their own and a board to try it on, so the design is an option of the run.
   Slice b (`2026-12-29`, `SEMULITH-CO-0006`; evidence target/cosim/f): **NEXSIM keeps the two rules that no single answer can break.** The design `order` (`examples/cosimulation/order.sv`) says when a process has seen one of two inputs of a time without the other,
   and what its own clock took of an input that changed at that moment. `semulith-order PROGRAM` asks: 200 times two inputs changed at one time, in one request or in two, and nobody saw them apart; 200 times an input changed when the design's own clock rose, and the clock took the old value.
-  Whoever connects another simulator has the same tool. Open for slice c: the requests of an edge sent together.
+  Whoever connects another simulator has the same tool.
+  Slice c (`2026-12-29`, `SEMULITH-CO-0007`; evidence target/cosim/g): **a step beside a design takes 250 microseconds in place of 805.** None of the requests of an edge depends on the answer to another one, so Semulith sends them in one go and then takes the answers,
+  each against the same rules as before. With three simulators at the other end the board's program ran 3.2 to 3.5 times as fast, and every run said the same as before, word for word. The messages have one sentence more: requests may be sent ahead.
+  This closes the leaf. What would be faster still needs a new version of the messages, or no second process; the book's chapter has the list.
 
 - ID: `COSIM.6` — **the published RTL of a chip judges its model**
   Status: `pending`
@@ -131,7 +134,7 @@ Two uses follow, in this order:
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `COSIM.5` | `active` | slice c: the requests of an edge sent together; done: a design beside a board, and the order in the simulator |
+| 1 | `COSIM.6` | `pending` | a design and a model by different hands can be compared edge by edge now; the first device has to be chosen, and its licence looked at |
 
 ## Decisions
 
@@ -157,6 +160,7 @@ Two uses follow, in this order:
 | `2026-12-29` | `COSIM.4` | `semulith-timer --seed N --steps 20000 nexsim-cosim` for the seeds 2, 3 and 4 | exit=0 three times; 129,903 edges agree, twice |
 | `2026-12-29` | `COSIM.5` a | `cargo test -p semulith-board -p semulith-cosim -p semulith-cli`; 69 planted faults; the example program with both timers of NEXSIM and with the model | 490 pass, 0 fail; 69 of 69 caught; the same runs, exit=0 |
 | `2026-12-29` | `COSIM.5` b | `cargo test -p semulith-cosim`; 14 planted faults; `semulith-order` with NEXSIM | 43 pass, 0 fail; 14 of 14 caught; both rules kept, exit=0 |
+| `2026-12-29` | `COSIM.5` c | `cargo test -p semulith-cosim -p semulith-cli`; 28 planted faults; `semulith-timer` with NEXSIM; the board's program with the command before and now, in turns | 160 pass, 0 fail; 28 of 28 caught; 43,145 edges agree; 3.2 to 3.5 times as fast, the same output |
 
 ## Commit Log
 
@@ -168,6 +172,7 @@ Two uses follow, in this order:
 | `COSIM.4` | `SEMULITH-CO-0004` | the record of the comparison with NEXSIM's timer |
 | `COSIM.5` a | `SEMULITH-CO-0005` | `Design` and `Beside` in `semulith-board`; `--design`, `--simulator` and `board simulator` in the command |
 | `COSIM.5` b | `SEMULITH-CO-0006` | The design `order` in SystemVerilog and in the stand-in, and `semulith-order` |
+| `COSIM.5` c | `SEMULITH-CO-0007` | The requests of an edge are sent together |
 
 `COSIM.2` (`2026-12-29`, `SEMULITH-CO-0002`):
 
@@ -199,6 +204,14 @@ Two uses follow, in this order:
 - [x] **NO REGRESSION** — `cargo test -p semulith-cosim` → `test result: ok`, 43 passed and 0 failed.
 - [x] **LOCKSTEP** — both chapters of the book, the tools' table, the live documents.
 
+`COSIM.5` slice c (`2026-12-29`, `SEMULITH-CO-0007`):
+
+- [x] **ROOT CAUSE (measured)** — each request waited for its answer, so the computer had to wake the other process five times for a step: `git grep -c send_all crates/semulith-cosim | wc -l` → 0. With NEXSIM a step took 805 microseconds, and even now the two programs compute for 0.6 of the 3.1 seconds that the run takes.
+- [x] **FIX** — `Simulator::ask_all`, `Link::send_all`, and `Clocked::edge`, which uses them.
+- [x] **ADDRESSED (verified)** — the old and the new command in turns, three times each: 847 → 242 microseconds a step with Semulith's small simulator, 805 → 250 with NEXSIM's built-in timer, 1,076 → 329 with the SystemVerilog file; the output is the same; 28 planted faults, all caught; `semulith-timer` with NEXSIM over 43,145 edges, exit=0.
+- [x] **NO REGRESSION** — `cargo test -p semulith-cosim -p semulith-cli` → `test result: ok`, 160 passed and 0 failed. The tests of every rule of the messages are the old ones.
+- [x] **LOCKSTEP** — both chapters of the book, the live documents.
+
 ## Changelog
 
 - `2026-12-29`: `.3` done (`SEMULITH-CO-0003`): the timer, twice, and a program that compares.
@@ -207,3 +220,4 @@ Two uses follow, in this order:
 - `2026-12-29`: `.4` done (`SEMULITH-CO-0004`): the model and NEXSIM's design agree.
 - `2026-12-29`: `.5` slice a (`SEMULITH-CO-0005`): a design stands beside a board.
 - `2026-12-29`: `.5` slice b (`SEMULITH-CO-0006`): the order in the simulator.
+- `2026-12-29`: `.5` slice c (`SEMULITH-CO-0007`): the requests of an edge together; the leaf is done.

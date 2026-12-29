@@ -153,7 +153,7 @@ femtoseconds, `>` is what Semulith says, and `<` is the answer. The lines are fr
 2. The design runs until one femtosecond before the edge. Then Semulith looks at the outputs. It never looks at another time.
 3. The clock rises, and the design does its work for this edge.
 
-Five requests, five answers, for each step in which nothing is asked of the design. The run above has 551 edges and 2,794 requests.
+Five requests, five answers, for each step in which nothing is asked of the design. Semulith sends the five in one go and then reads the answers. Here each answer stands beside its request. The run above has 551 edges and 2,794 requests.
 
 ### An access
 
@@ -274,8 +274,8 @@ accesses to the design: 3, for which the processor waited 3 steps
 3. The files are read once, when NEXSIM starts. After a change of the file just start the run again.
 4. A mistake in the file ends the run before it begins. NEXSIM says where it is, for example `adder.sv:17:1: syntax error`, and Semulith says `the simulator has ended`.
 
-What a file can hold grows from week to week. NEXSIM's own book has the list, on its page "Running a SystemVerilog File". On 2026-12-29 it had no arrays, structs, functions, packages, `generate`, `inout` ports, nor
-assignments to a part of a signal. A module runs with the values that its parameters have in the file. What NEXSIM does not support is refused with its name, and never left out silently.
+What a file can hold grows from week to week. NEXSIM's own book has the list, on its page "Running a SystemVerilog File". The version of NEXSIM of 2026-12-29 (commit `6bfc9ea0`) takes packages and
+assignments to a part of a signal. It had no arrays, structs, enums, functions, `generate` or `inout` ports yet. A module runs with the values that its parameters have in the file. What NEXSIM does not support is refused with its name, and never left out silently.
 
 VHDL files cannot be read yet.
 
@@ -353,26 +353,28 @@ answers.join()
 sys.exit(child.wait())
 ```
 
-It is used as `--simulator "python3 record.py messages.txt /path/to/nexsim-cosim"`.
+It is used as `--simulator "python3 record.py messages.txt /path/to/nexsim-cosim"`. The requests of a step are sent together, so their answers may stand behind all of them.
 
 ## How fast it is
 
 Slow. That is so for every co-simulation with an exchange at each edge, and these are the numbers for this one. The program is the one above with 120 rounds in place of 5, on 2026-12-29, on a computer that was busy with other work at the same time:
 
-| Who has the timer | One step of the board |
-| --- | --- |
-| the model, in Semulith itself | 0.7 of a microsecond |
-| Semulith's small simulator, in another process | 1,130 microseconds |
-| NEXSIM, built in | 951 microseconds |
-| NEXSIM, from the SystemVerilog file | 854 microseconds |
+| Who has the timer | One step of the board | Before `SEMULITH-CO-0007` |
+| --- | --- | --- |
+| the model, in Semulith itself | 0.7 of a microsecond | |
+| Semulith's small simulator, in another process | 242 microseconds | 847 |
+| NEXSIM, built in | 250 microseconds | 805 |
+| NEXSIM, from the SystemVerilog file | 329 microseconds | 1,076 |
 
-On such a busy computer two runs of the same kind differ by more than the last three numbers do. So these do not say which of the three is the fastest.
+The two rows of NEXSIM are two versions of it, so they do not say what the file itself costs.
 
-A board of 10 MHz has 10 million steps in a second of its own time. With NEXSIM that second takes about 2.6 hours. A test of a driver with 100,000 steps takes about 1.6 minutes.
-A session in Linux is out of reach: the one that is pinned for the second board has 4,661,850,805 steps, which would be about 51 days.
+A board of 10 MHz has 10 million steps in a second of its own time. With NEXSIM that second takes about 42 minutes. A test of a driver with 100,000 steps takes about 25 seconds.
+A session in Linux is out of reach: the one that is pinned for the second board has 4,661,850,805 steps, which would be about 13 days.
 
-**Where the time goes.** In the run with NEXSIM's built-in timer the two programs computed for 1.4 of 11.7 seconds. The rest is the way from one process to the other and back, five times for each step: the computer has to wake the other process each time. The more
-other work it has, the longer that takes. With the same timer, a step took 169 microseconds at one moment of that day and 951 at another.
+**Where the time goes.** In the run with NEXSIM's built-in timer the two programs computed for 0.6 of 3.1 seconds. The rest is the way from one process to the other and back: the computer has to wake the other process for each step.
+The more other work it has, the longer that takes. When the requests still went one by one, a step took 169 microseconds at a quiet moment of 2026-12-29, and 805 at the busy one of this table.
+
+**What has been done about it.** Semulith used to wait for each answer before the next request, five times for a step. None of the five depends on the answer to another one, so they are sent in one go now. That is the difference between the two columns.
 
 ## How it was checked
 
@@ -446,7 +448,6 @@ None of this is there yet.
 
 | Improvement | Gain | What it needs |
 | --- | --- | --- |
-| Send the five requests of an edge together | Measured with NEXSIM without a board: 388 microseconds for an edge became 143 | Only our side. The messages allow it already. It is the next slice of `COSIM.5` |
 | Several edges in one request: "go on for n cycles, but stop when an output changes" | The most for a program that seldom uses the device: n edges for one exchange | A new version of the messages, on both sides. Semulith has to know for how many steps the processor will not touch the device |
 | Skip the time in which the processor sleeps | Most programs wait for most of the time | The same request, and the board's own next event |
 | No second process | No waiting at all between the two. What is left is what both compute | NEXSIM has an interface for C programs. The crate of the boards allows no unsafe code, so the connection needs a place of its own and a decision |

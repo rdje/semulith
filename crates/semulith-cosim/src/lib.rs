@@ -23,7 +23,9 @@ mod value;
 
 pub use clock::{Bus, Clock, Clocked, Done, Signals};
 pub use link::{Link, Process, Repeated};
-pub use simulator::{Change, Error, Port, Ran, Rule, Simulator, Way};
+pub use simulator::{
+    Answers, Change, Error, Port, Ran, Request, Rule, Simulator, Way, MOST_TOGETHER,
+};
 pub use value::Value;
 
 #[cfg(test)]

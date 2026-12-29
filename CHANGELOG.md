@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## SEMULITH-CO-0007 (leaf COSIM.5 slice c) — a board beside a design runs 3.2 to 3.5 times as fast
+
+A step of a board whose device runs in another simulator needs five requests. Semulith waited for each answer before it sent the next one. Now it sends the five together, and a step with NEXSIM takes 250 microseconds in place of 805.
+Every answer is held against the same rules as before, and every run said the same, word for word. It is still far slower than a model. 28 mistakes planted on purpose were all caught.
+
 ## SEMULITH-CO-0006 (leaf COSIM.5 slice b) — NEXSIM changes the inputs of one time together, and behind the design's own work
 
 Two rules of the messages between Semulith and a simulator cannot be seen in any single answer. A small design in SystemVerilog shows them, and the new program `semulith-order` asks a simulator with it. NEXSIM keeps both, 200 times each.
@@ -245,8 +250,4 @@ The second board's serial port now sends and hears bit by bit, by its own clock,
 ## SEMULITH-P5-0054 (leaf P5-BOARD.21 slice b) — The serial port counts its own clock
 
 The second board's serial port now makes its speed itself: it counts its input clock and divides it by the number a program has set. When a program changes that number, the new speed holds at once, as the data sheet says; before, it waited for the next character. The same hour, a reader who had not written the model found five rules that it still breaks. They are written down and come next.
-
-## SEMULITH-P5-0053 (leaf P5-BOARD.21 slice a) — The serial port sends and checks a character bit by bit
-
-A character on a serial line is a start bit, the data, perhaps a parity bit, and one or two stop bits. The second board's serial port now makes all of them as its settings ask, and finds a damaged character itself. Before, the model passed whole characters and the board had to say which one was damaged. Programs see no difference on a good line.
 

@@ -14,6 +14,14 @@ pub trait Link {
     /// If nobody takes it.
     fn send(&mut self, line: &str) -> Result<(), Error>;
 
+    /// Sends several lines together, so that the other side is only woken once.
+    ///
+    /// # Errors
+    /// If nobody takes them.
+    fn send_all(&mut self, lines: &[String]) -> Result<(), Error> {
+        lines.iter().try_for_each(|line| self.send(line))
+    }
+
     /// The next line of the answer, without its end.
     ///
     /// # Errors
@@ -92,8 +100,13 @@ fn line_of(from: &mut impl BufRead) -> Option<Result<String, Error>> {
 
 impl Link for Process {
     fn send(&mut self, line: &str) -> Result<(), Error> {
+        self.send_all(&[line.to_owned()])
+    }
+
+    fn send_all(&mut self, lines: &[String]) -> Result<(), Error> {
         let requests = self.requests.as_mut().ok_or(Error::Ended)?;
-        let sent = requests.write_all(format!("{line}\n").as_bytes());
+        let text: String = lines.iter().flat_map(|line| [line, "\n"]).collect();
+        let sent = requests.write_all(text.as_bytes());
         sent.and_then(|()| requests.flush())
             .map_err(|_| Error::Ended)
     }
@@ -174,6 +187,11 @@ impl<L: Link> Link for Repeated<L> {
     fn send(&mut self, line: &str) -> Result<(), Error> {
         self.notes('>', line)?;
         self.link.send(line)
+    }
+
+    fn send_all(&mut self, lines: &[String]) -> Result<(), Error> {
+        lines.iter().try_for_each(|line| self.notes('>', line))?;
+        self.link.send_all(lines)
     }
 
     fn receive(&mut self) -> Result<String, Error> {

@@ -22,6 +22,8 @@ special to it.
 - A time is a decimal number of femtoseconds since the start, below 2^64.
 - A value has one character for each bit, the highest first, out of `0 1 x z`, and always the full width.
 - Each request has exactly one final line as its answer: `ok ...` or `error CODE TEXT`. Lines before it are part of the answer.
+- Semulith may send several requests before it reads the answer to the first one. The simulator takes them in their order and answers each of them, also those behind an error, which it refuses until `bye`.
+- It sends at most eight requests ahead, and reads all their answers before it sends the next ones. So neither side ever waits for the other one while both of them write. `hello`, `open` and `bye` are always sent alone.
 - After an `error` the simulator only takes `bye`.
 - A name has no space and no `=`. A design with another one is refused at `open`.
 - Semulith gives the child process a time limit: a design can run for ever at one time without the simulator seeing it.

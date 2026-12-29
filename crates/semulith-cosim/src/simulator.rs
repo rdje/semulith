@@ -133,6 +133,29 @@ pub struct Ran {
     pub finished: Option<u64>,
 }
 
+/// So many requests may be sent together. An edge of the clock needs six.
+pub const MOST_TOGETHER: usize = 8;
+
+/// One of several requests that are sent together.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Request<'a> {
+    /// [`Simulator::set`]: the time, and the inputs with their values.
+    Set(u64, &'a [(usize, Value)]),
+    /// [`Simulator::run`]: up to when.
+    Run(u64),
+    /// [`Simulator::get`]: the ports.
+    Get(&'a [usize]),
+}
+
+/// The answers to several requests.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Answers {
+    /// One for each run.
+    pub ran: Vec<Ran>,
+    /// The values of all ports that were asked for, one behind the other.
+    pub values: Vec<Value>,
+}
+
 /// A design in a simulator.
 #[derive(Debug)]
 pub struct Simulator<L> {
@@ -147,6 +170,8 @@ pub struct Simulator<L> {
     has_run: bool,
     is_over: bool,
     is_finished: bool,
+    /// Requests that were sent and whose answers nobody has taken.
+    due: usize,
 }
 
 fn fields(line: &str) -> Vec<&str> {
@@ -202,6 +227,7 @@ impl<L: Link> Simulator<L> {
             has_run: false,
             is_over: false,
             is_finished: false,
+            due: 0,
         };
         let (lines, last) = it.ask(&format!("hello {VERSION}"))?;
         it.has_no_lines(&lines)?;
@@ -254,15 +280,19 @@ impl<L: Link> Simulator<L> {
         // Whatever goes wrong from here on, nothing goes on after it.
         self.is_over = true;
         self.link.send(request)?;
+        let answer = self.answer()?;
+        self.is_over = false;
+        Ok(answer)
+    }
+
+    /// The lines of the next answer, and what the last one says behind `ok`.
+    fn answer(&mut self) -> Result<(Vec<String>, String), Error> {
         let mut lines = Vec::new();
         loop {
             let line = self.link.receive()?;
             let (word, rest) = line.split_once(' ').unwrap_or((&line, ""));
             match word {
-                "ok" => {
-                    self.is_over = false;
-                    return Ok((lines, rest.to_owned()));
-                }
+                "ok" => return Ok((lines, rest.to_owned())),
                 "error" => {
                     let (code, text) = rest.split_once(' ').unwrap_or((rest, ""));
                     return Err(Error::Refused(code.to_owned(), text.to_owned()));
@@ -308,27 +338,7 @@ impl<L: Link> Simulator<L> {
     /// # Errors
     /// If a port is no input or has another width, or if the time is over.
     pub fn set(&mut self, at: u64, inputs: &[(usize, Value)]) -> Result<(), Error> {
-        let earliest = self.waits.last().map_or(self.now, |(time, _, _)| *time);
-        if at < earliest || self.is_finished {
-            return Err(Error::Asked(format!("a change at {at} fs")));
-        }
-        let mut request = format!("set {at}");
-        for (number, value) in inputs {
-            let port = self.ports.get(*number);
-            let Some(port) = port.filter(|port| port.way == Way::In) else {
-                return Err(Error::Asked(format!("an input with the number {number}")));
-            };
-            if port.width != value.width() {
-                return Err(Error::Asked(format!("{value} for {}", port.name)));
-            }
-            request += &format!(" {}={value}", port.name);
-        }
-        let (lines, last) = self.ask(&request)?;
-        self.has_no_lines(&lines)?;
-        self.is_plain(&last)?;
-        let waits = inputs.iter().map(|(number, value)| (at, *number, *value));
-        self.waits.extend(waits);
-        Ok(())
+        self.ask_all(&[Request::Set(at, inputs)]).map(|_| ())
     }
 
     /// Lets the design work up to `until`, with everything at that time.
@@ -336,12 +346,121 @@ impl<L: Link> Simulator<L> {
     /// # Errors
     /// If the time is over, or if the answer breaks a rule.
     pub fn run(&mut self, until: u64) -> Result<Ran, Error> {
-        if until < self.now || self.is_finished {
-            return Err(Error::Asked(format!("a run to {until} fs")));
+        let answers = self.ask_all(&[Request::Run(until)])?;
+        Ok(answers.ran.into_iter().next().unwrap_or_default())
+    }
+
+    /// The values of these ports now.
+    ///
+    /// # Errors
+    /// If there is no such port, if nothing has run yet, or if the answer breaks a rule.
+    pub fn get(&mut self, wanted: &[usize]) -> Result<Vec<Value>, Error> {
+        self.ask_all(&[Request::Get(wanted)]).map(|all| all.values)
+    }
+
+    /// Sends several requests together and then takes their answers, each as if its request had been the only one. Two processes that wait
+    /// for each other lose most of their time with that, and here they do it only once.
+    ///
+    /// There may be [`MOST_TOGETHER`] of them. The simulator does not read while it writes, so with any number of them both sides could wait
+    /// for each other for ever.
+    ///
+    /// If the design ends itself before the last request, the answers behind that are not looked at. Only the farewell is possible then.
+    ///
+    /// # Errors
+    /// Those of each request. One that can be seen before anything is sent stops them all.
+    pub fn ask_all(&mut self, requests: &[Request<'_>]) -> Result<Answers, Error> {
+        if self.is_over {
+            return Err(Error::Over);
         }
-        let (lines, last) = self.ask(&format!("run {until}"))?;
+        if requests.len() > MOST_TOGETHER {
+            return Err(Error::Asked(format!(
+                "{} requests together",
+                requests.len()
+            )));
+        }
+        let texts = self.texts(requests)?;
+        // Whatever goes wrong from here on, nothing goes on after it.
+        self.is_over = true;
+        self.link.send_all(&texts)?;
+        self.due = requests.len();
+        let mut answers = Answers::default();
+        for request in requests {
+            self.due -= 1;
+            let (lines, last) = self.answer()?;
+            match request {
+                Request::Set(at, inputs) => {
+                    self.has_no_lines(&lines)?;
+                    self.is_plain(&last)?;
+                    let waits = inputs.iter().map(|(number, value)| (*at, *number, *value));
+                    self.waits.extend(waits);
+                }
+                Request::Run(until) => answers.ran.push(self.has_run_to(*until, &lines, &last)?),
+                Request::Get(wanted) => answers
+                    .values
+                    .extend(self.values_of(wanted, &lines, &last)?),
+            }
+            if self.is_finished && self.due > 0 {
+                return Ok(answers);
+            }
+        }
+        self.is_over = false;
+        Ok(answers)
+    }
+
+    /// The lines of these requests, if each of them can be asked behind the ones before it.
+    fn texts(&self, requests: &[Request<'_>]) -> Result<Vec<String>, Error> {
+        let (mut now, mut has_run) = (self.now, self.has_run);
+        let mut earliest = self.waits.last().map_or(now, |(time, _, _)| *time);
+        let mut texts = Vec::new();
+        for request in requests {
+            let mut text;
+            match request {
+                Request::Set(at, inputs) => {
+                    if *at < earliest || self.is_finished {
+                        return Err(Error::Asked(format!("a change at {at} fs")));
+                    }
+                    earliest = *at;
+                    text = format!("set {at}");
+                    for (number, value) in *inputs {
+                        let port = self.ports.get(*number);
+                        let Some(port) = port.filter(|port| port.way == Way::In) else {
+                            return Err(Error::Asked(format!("an input with the number {number}")));
+                        };
+                        if port.width != value.width() {
+                            return Err(Error::Asked(format!("{value} for {}", port.name)));
+                        }
+                        text += &format!(" {}={value}", port.name);
+                    }
+                }
+                Request::Run(until) => {
+                    if *until < now || self.is_finished {
+                        return Err(Error::Asked(format!("a run to {until} fs")));
+                    }
+                    (now, has_run, earliest) = (*until, true, earliest.max(*until));
+                    text = format!("run {until}");
+                }
+                Request::Get(wanted) => {
+                    if wanted.is_empty() || !has_run {
+                        return Err(Error::Asked("a value before the first run".to_owned()));
+                    }
+                    text = "get".to_owned();
+                    for number in *wanted {
+                        let Some(port) = self.ports.get(*number) else {
+                            return Err(Error::Asked(format!("a port with the number {number}")));
+                        };
+                        text += &format!(" {}", port.name);
+                    }
+                }
+            }
+            texts.push(text);
+        }
+        Ok(texts)
+    }
+
+    /// The answer to `run`, held against the rules.
+    fn has_run_to(&mut self, until: u64, lines: &[String], last: &str) -> Result<Ran, Error> {
         let mut ran = Ran::default();
-        for line in &lines {
+        for line in lines {
             let change = match self.change(line, until, ran.changes.last()) {
                 Ok(change) => change,
                 Err(rule) => return self.broken(rule, line),
@@ -356,27 +475,27 @@ impl<L: Link> Simulator<L> {
         }
         self.has_run = true;
         let latest = ran.changes.last().map_or(self.now, |change| change.time);
-        match fields(&last)[..] {
+        match fields(last)[..] {
             ["now", now, "next", next] => {
                 let later = time(next);
                 if later.is_none() && next != "none" {
-                    return self.broken(Rule::Form, &last);
+                    return self.broken(Rule::Form, last);
                 }
                 if time(now) != Some(until) {
-                    return self.broken(Rule::Now, &last);
+                    return self.broken(Rule::Now, last);
                 }
                 if later.is_some_and(|later| later <= until) {
-                    return self.broken(Rule::Next, &last);
+                    return self.broken(Rule::Next, last);
                 }
                 (self.now, ran.next) = (until, later);
             }
             ["now", now, "finished"] => {
                 let Some(now) = time(now).filter(|now| (latest..=until).contains(now)) else {
-                    return self.broken(Rule::Finish, &last);
+                    return self.broken(Rule::Finish, last);
                 };
                 (self.now, ran.finished, self.is_finished) = (now, Some(now), true);
             }
-            _ => return self.broken(Rule::Form, &last),
+            _ => return self.broken(Rule::Form, last),
         }
         let now = self.now;
         for (_, number, value) in self.waits.iter().filter(|(time, _, _)| *time <= now) {
@@ -384,6 +503,40 @@ impl<L: Link> Simulator<L> {
         }
         self.waits.retain(|(time, _, _)| *time > now);
         Ok(ran)
+    }
+
+    /// The answer to `get`, held against the rules.
+    fn values_of(
+        &mut self,
+        wanted: &[usize],
+        lines: &[String],
+        last: &str,
+    ) -> Result<Vec<Value>, Error> {
+        if fields(last)[..] != ["now", &self.now.to_string()] {
+            return self.broken(Rule::Now, last);
+        }
+        if lines.len() != wanted.len() {
+            return self.broken(Rule::Form, &format!("{} lines", lines.len()));
+        }
+        let mut values = Vec::new();
+        for (line, number) in lines.iter().zip(wanted) {
+            let port = &self.ports[*number];
+            let value = match fields(line)[..] {
+                ["value", name, value] if name == port.name => Value::parse(value),
+                _ => None,
+            };
+            let Some(value) = value else {
+                return self.broken(Rule::Form, line);
+            };
+            if value.width() != port.width {
+                return self.broken(Rule::Width, line);
+            }
+            if self.values[*number].is_some_and(|told| told != value) {
+                return self.broken(Rule::Same, line);
+            }
+            values.push(value);
+        }
+        Ok(values)
     }
 
     /// A line that tells a change, behind `before` in the same run.
@@ -417,54 +570,19 @@ impl<L: Link> Simulator<L> {
         })
     }
 
-    /// The values of these ports now.
-    ///
-    /// # Errors
-    /// If there is no such port, if nothing has run yet, or if the answer breaks a rule.
-    pub fn get(&mut self, wanted: &[usize]) -> Result<Vec<Value>, Error> {
-        if wanted.is_empty() || !self.has_run {
-            return Err(Error::Asked("a value before the first run".to_owned()));
-        }
-        let mut request = "get".to_owned();
-        for number in wanted {
-            let Some(port) = self.ports.get(*number) else {
-                return Err(Error::Asked(format!("a port with the number {number}")));
-            };
-            request += &format!(" {}", port.name);
-        }
-        let (lines, last) = self.ask(&request)?;
-        if fields(&last)[..] != ["now", &self.now.to_string()] {
-            return self.broken(Rule::Now, &last);
-        }
-        if lines.len() != wanted.len() {
-            return self.broken(Rule::Form, &format!("{} lines", lines.len()));
-        }
-        let mut values = Vec::new();
-        for (line, number) in lines.iter().zip(wanted) {
-            let port = &self.ports[*number];
-            let value = match fields(line)[..] {
-                ["value", name, value] if name == port.name => Value::parse(value),
-                _ => None,
-            };
-            let Some(value) = value else {
-                return self.broken(Rule::Form, line);
-            };
-            if value.width() != port.width {
-                return self.broken(Rule::Width, line);
-            }
-            if self.values[*number].is_some_and(|told| told != value) {
-                return self.broken(Rule::Same, line);
-            }
-            values.push(value);
-        }
-        Ok(values)
-    }
-
     /// Says farewell. This works after an error too.
     ///
     /// # Errors
     /// If the simulator does not end as it should.
     pub fn bye(mut self) -> Result<L, Error> {
+        // Behind an error each request has been refused, and behind the end of a design most.
+        while self.due > 0 {
+            self.due -= 1;
+            match self.answer() {
+                Ok(_) | Err(Error::Refused(..)) => {}
+                Err(why) => return Err(why),
+            }
+        }
         self.is_over = false;
         let (lines, last) = self.ask("bye")?;
         self.has_no_lines(&lines)?;
