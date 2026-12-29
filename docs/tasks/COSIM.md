@@ -90,14 +90,24 @@ Two uses follow, in this order:
   board, and there it gets one.
 
 - ID: `COSIM.4` — **the timer in NEXSIM**
-  Status: `pending`
+  Status: `done` (`2026-12-29`)
   Goal: the comparison of `.3` with NEXSIM's design at the other end.
   Acceptance: as for `.3`, with the versions of both programs in the record.
+  Done (`2026-12-29`, `SEMULITH-CO-0004`; evidence target/cosim/d): **the model and NEXSIM's design agree, from the first run on**: the text's example and 60,000 random
+  steps from three seeds, 129,903 edges with 14,933 reads and 1,611 rises of the interrupt line, each program twice with the same answers word for word.
+  The versions: `semulith-timer` of `SEMULITH-CO-0003`; NEXSIM's `nexsim-cosim` 0.1.0, built from its commit `55aff910`, sha256 `1ee74d2737e03a25fab5111396e9f1d5045460d37744e2e2875b3236e75f8698`.
+  The two descriptions have different authors, who built them from the text and did not see each other's before this run.
+  **What this does not show**: that a chip behaves so. The timer is no chip; it was made for this. `.6` is the comparison with a real one.
+  Nor two of the rules: that the inputs of one time change together, and that they come behind the design's own work. The timer behaves the same without
+  them. `.5` asks for a design at the other end that does not.
+  From NEXSIM, for `.5`: requests may be sent before the earlier answers are read. Who does so must read while it sends, or both sides wait
+  for each other when the pipes are full, and must count only the first error, for every later request on its way is refused too.
 
 - ID: `COSIM.5` — **a design on a board**
   Status: `pending`
   Goal: the timer as a unit with a dossier, and a part of a board that answers through the messages. The processor waits as long as the design makes it wait.
-  Acceptance: a program uses the timer on a board and sees no difference between the model and the design; a board with such a part refuses to be saved.
+  Acceptance: a program uses the timer on a board and sees no difference between the model and the design; a board with such a part refuses to be saved;
+  and a design in NEXSIM that shows it if the inputs of one time do not change together, or not behind the design's own work.
 
 - ID: `COSIM.6` — **the published RTL of a chip judges its model**
   Status: `pending`
@@ -109,8 +119,7 @@ Two uses follow, in this order:
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `COSIM.4` | `pending` | the comparison with a design by other hands; NEXSIM's timer is ready |
-| 2 | `COSIM.5` | `pending` | the timer on a board; it waits for nobody |
+| 1 | `COSIM.5` | `pending` | the timer on a board, with a program that uses it; it waits for nobody |
 
 ## Decisions
 
@@ -124,7 +133,7 @@ Two uses follow, in this order:
 
 ## Blockers
 
-- `.4` waits for NEXSIM, `.6` for a simulator that reads RTL files. `.2`, `.3` and `.5` wait for nobody.
+- `.6` waits for a simulator that reads RTL files. `.5` waits for nobody.
 
 ## Verification Log
 
@@ -133,6 +142,7 @@ Two uses follow, in this order:
 | `2026-12-29` | `COSIM.1` | the example of the timer, computed by a script here and by a second one that NEXSIM wrote from the text | the 19 rows are the same; NEXSIM reports 4,000 random runs of 40 edges against the sentences that follow from the rules |
 | `2026-12-29` | `COSIM.2` | `cargo test -p semulith-cosim`; planted faults | 28 tests pass, 6 of them with the stand-in as a process; 106 of 106 faults caught |
 | `2026-12-29` | `COSIM.3` | `cargo test -p semulith-cosim`; planted faults; `semulith-timer` with the stand-in | 39 tests pass; 66 of 66 faults caught; 43,108 edges agree, twice |
+| `2026-12-29` | `COSIM.4` | `semulith-timer --seed N --steps 20000 nexsim-cosim` for the seeds 2, 3 and 4 | exit=0 three times; 129,903 edges agree, twice |
 
 ## Commit Log
 
@@ -141,6 +151,7 @@ Two uses follow, in this order:
 | `COSIM.1` | `SEMULITH-CO-0001` | the tree, its decision, and the two texts |
 | `COSIM.2` | `SEMULITH-CO-0002` | the crate `semulith-cosim` with its stand-in |
 | `COSIM.3` | `SEMULITH-CO-0003` | the timer as a model and as a design, and the program that compares them |
+| `COSIM.4` | `SEMULITH-CO-0004` | the record of the comparison with NEXSIM's timer |
 
 `COSIM.2` (`2026-12-29`, `SEMULITH-CO-0002`):
 
@@ -161,3 +172,4 @@ Two uses follow, in this order:
 - `2026-12-29`: `.3` done (`SEMULITH-CO-0003`): the timer, twice, and a program that compares.
 - `2026-12-29`: `.2` done (`SEMULITH-CO-0002`): our side of the messages, and a stand-in for the simulator.
 - `2026-12-29`: tree created, `.1` done (`SEMULITH-CO-0001`).
+- `2026-12-29`: `.4` done (`SEMULITH-CO-0004`): the model and NEXSIM's design agree.

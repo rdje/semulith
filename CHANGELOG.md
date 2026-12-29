@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-CO-0004 (leaf COSIM.4) — Semulith's timer and NEXSIM's agree, edge by edge
+
+Semulith and the event-driven simulator NEXSIM simulated together for the first time. Each had built the same small timer from one text, without a look at the other's work.
+They agreed on the first run, and over 60,000 random steps: 129,903 clock edges with 14,933 reads and 1,611 interrupts. A second run of each program gave the same
+answers word for word. Next, the timer becomes a part of a board, and a processor's program uses it while it runs in the other simulator.
+
 ## SEMULITH-CO-0003 (leaf COSIM.3) — A model and a design of one timer run side by side and agree
 
 The timer that Semulith and NEXSIM each build from one text exists here twice: as a model, and as a design with registers and a clock. The new program
@@ -243,12 +249,4 @@ Linux runs several programs on one processor by letting a timer interrupt them. 
 ## SEMULITH-P6-0006 (leaf P6-LINUX.2) — The firmware below Linux answers as its specification says
 
 A small program now takes Linux's place on the board and calls the firmware's services one by one: version, timer, console, processor state and shutdown. Each answer is compared with the official specification. All 22 calls are answered as it says.
-
-## SEMULITH-P6-0005 (leaf P6-LINUX.3) — What Linux expects at its first instruction is written down and checked
-
-The kernel's own documentation says in which state it must be started. Those requirements are now a contract, and a new check stops the board at the kernel's first instruction and judges the processor and the memory there. All six requirements hold. A run can also be stopped at any address, and the machine saved to files.
-
-## SEMULITH-P6-0004 (leaf P6-LINUX.4 slice b) — You can type to a program on a modelled board
-
-A person can now type to a program while it runs on a board, for example in the Linux shell. The command writes down what was typed and when, so the same session can be played again exactly.
 

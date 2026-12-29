@@ -5,8 +5,8 @@ simulator runs the design. This chapter is what Semulith and such a simulator ag
 the other. The work is the task tree `COSIM`.
 
 Semulith's side is the crate `semulith-cosim`. It holds every answer of the simulator against the rules below, and has a small stand-in for the simulator, so that
-its tests need no other program. NEXSIM, the first simulator meant for the other end, has checked both texts against its engine; its side is not built yet. Nothing in them is special
-to it.
+its tests need no other program. NEXSIM, the first simulator meant for the other end, has checked both texts against its engine; its side is the program `nexsim-cosim`. Nothing in them is
+special to it.
 
 ## The messages
 
@@ -134,6 +134,9 @@ every edge: first the example below, then 2,000 random steps, then the same step
 `--seed N`. It ends with 0 if everything agrees and with 1 at the first difference, which it names by its edge.
 
 `semulith-standin` can be at the other end. Its timer was written from this text too, but by the same hand as the model.
+
+NEXSIM's timer was not. Its author and the model's did not see each other's work before the first comparison, on 2026-12-29. The two agreed at once, and over
+60,000 random steps, which are 129,903 edges of the clock.
 
 ### A worked example
 
