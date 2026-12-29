@@ -298,7 +298,7 @@ pub fn page_fault_cause(kind: AccessKind) -> u64 {
 
 /// The access-fault cause for an access kind (a walk-access read fault reports the
 /// original access's fault class, §11.1.3.2 step 2).
-fn access_fault_cause(kind: AccessKind) -> u64 {
+pub(crate) fn access_fault_cause(kind: AccessKind) -> u64 {
     match kind {
         AccessKind::Fetch => 1,
         AccessKind::Load => 5,

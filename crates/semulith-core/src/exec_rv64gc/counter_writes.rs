@@ -2,6 +2,7 @@
 //! replace the instruction's implicit increment. Expectations precede execution.
 
 use super::*;
+use crate::state_rv64gc::ArchitecturalState;
 use crate::state_rv64gc::{CSR_MCAUSE, CSR_MCYCLE, CSR_MINSTRET, CSR_MTVEC};
 
 const ENTRY: u64 = 0x1000;

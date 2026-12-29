@@ -93,3 +93,4 @@ up, to the records beside the index.
 | [Speed comes after correctness (2026-12-28)](../decision_speed-comes-after-correctness.md) | `decision` | When is Semulith made fast, how fast, and what may that change? |
 | [What grows with each modelled unit has bounds for 64 units (2026-12-28)](../decision_what-grows-with-each-unit-is-bounded-for-64.md) | `decision` | Which bounds follow from the number of modelled units, and what happens at the next crossing? |
 | [A design runs beside Semulith in its own process (2026-12-29)](../decision_a-design-runs-beside-semulith-in-its-own-process.md) | `decision` | How do a model and a design in an event-driven simulator run together, and who decides about time? |
+| [One engine runs every RISC-V hart (2026-12-29)](../decision_one-engine-for-every-risc-v-hart.md) | `decision` | Does a second RISC-V processor get an evaluator of its own, and what does sharing one cost? |

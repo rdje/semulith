@@ -4,6 +4,7 @@
 use super::*;
 use crate::privilege::PrivilegedHart;
 use crate::reservation::Reservation;
+use crate::state_rv64gc::ArchitecturalState;
 use crate::state_rv64gc::{
     CSR_COUNT, CSR_MCAUSE, CSR_MCYCLE, CSR_MEPC, CSR_MINSTRET, CSR_MSTATUS, CSR_MTVAL, CSR_MTVEC,
     CSR_SATP,

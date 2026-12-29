@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-FE-0007 (leaf MCU-FE310.1 slice a) — One engine for every RISC-V hart
+
+The engine that runs the 64-bit processor runs any RISC-V hart from its data now: width, instruction table, registers, protection of memory. The first
+other one is the 32-bit processor of SiFive's FE310 microcontroller, in the next slice. A Linux start of 400,000,000 steps is the same to the byte, and
+takes the host 4 % more instructions.
+
 ## SEMULITH-CO-0001 (leaf COSIM.1) — A design in an event-driven simulator, beside a model or in its place
 
 The user asked that Semulith and NEXSIM, an event-driven simulator, run together. The two agreed on a list of messages and on the text of a first block that each
@@ -245,8 +251,4 @@ A program that asks its board for a reset can now get one: the board and the pro
 ## SEMULITH-P6-0002 (leaf P6-LINUX.4 slice a) — A shell on the modelled board answers
 
 The Linux system on the second board now gives a shell on its serial port, and a small script can talk to it: it waits for a text on the console and then types. The recorded session writes a program, runs it, and stops another with Ctrl-C. The same script always gives the same run.
-
-## SEMULITH-P6-0001 (leaf P6-LINUX.1 slice a) — Linux boots from a pinned description
-
-An unmodified Linux, as the Alpine distribution publishes it, now boots on the second board from three commands. Every file it needs is named by its hash, and the first program checks the machine and powers it off. Two runs printed the same text to the last byte. A shell to type into and a reboot are the next steps.
 

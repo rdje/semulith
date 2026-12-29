@@ -5,6 +5,8 @@
 //! expansion evaluated each time.
 
 use super::*;
+use crate::definition_rv64gc::INSNS;
+use crate::state_rv64gc::ArchitecturalState;
 
 /// Answers with the program's word, and every read with a number made of its address.
 struct Around {

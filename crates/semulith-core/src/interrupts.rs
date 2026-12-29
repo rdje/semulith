@@ -106,7 +106,7 @@ pub fn wake_pending<H: PrivilegedHart>(hart: &H) -> bool {
     privilege::pending_bits(hart) & privilege::stored(hart, privilege::at::MIE) != 0
 }
 
-/// Deliver an interrupt (decision 3): mcause/scause carries the Interrupt bit (63)
+/// Deliver an interrupt (decision 3): mcause/scause carries the Interrupt bit (the highest)
 /// with the cause code; mepc/sepc ← the NEXT instruction's pc (interrupts are taken
 /// BETWEEN instructions — the caller's pc at the step head); the xPIE/xIE/xPP stack;
 /// and pc ← the vector HONORING its declared MODE (synchronous delivery keeps BASE;
@@ -116,7 +116,7 @@ pub fn wake_pending<H: PrivilegedHart>(hart: &H) -> bool {
 /// delivery address.
 pub fn deliver<H: PrivilegedHart>(hart: &mut H, pend: Pending, next_pc: u64) -> u64 {
     let origin = hart.mode();
-    let cause = pend.cause | (1u64 << 63);
+    let cause = pend.cause | H::INTERRUPT;
     let (epc, cause_r, tval_r, vec) = if pend.to_s {
         (0x141, 0x142, 0x143, 0x105) // sepc, scause, stval, stvec
     } else {

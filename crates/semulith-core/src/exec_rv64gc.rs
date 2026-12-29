@@ -1,4 +1,4 @@
-//! The rv64gc definitional interpreter — `P4-SYSTEM.2` (the route flip): the privileged
+//! The definitional interpreter of every privileged RISC-V hart ([`crate::hart::Hart`]), written as the rv64gc one — `P4-SYSTEM.2` (the route flip): the privileged
 //! counterpart of [`crate::exec`].
 //!
 //! [`step`] executes ONE instruction of `rv64gc-lab-v0` against the privileged
@@ -62,20 +62,23 @@
 //!   is the diagnostic policy's explicit act, one layer up (the verify-side runner's,
 //!   the same rule as rv64i's, delivered rather than reported on this composition).
 
-use crate::definition_rv64gc::{FieldDef, InsnDef, Sem, FIELDS, INSNS};
+use crate::definition_rv64gc::{FieldDef, InsnDef, Sem};
 use crate::env::{AccessWidth, BoundaryError, Environment, Failure, Request, Response};
 use crate::fp;
+use crate::hart::Hart;
 use crate::interrupts;
 use crate::muldiv;
 use crate::outcome::ModelError;
 use crate::privilege;
-use crate::privilege::PrivilegedHart;
-use crate::state_rv64gc::{ArchitecturalState, CSR_ELEMENTS};
 use crate::timekeeping;
 use crate::translation;
 
 mod decoder;
-use decoder::{Decoded, Operands, Table};
+pub(crate) use decoder::decoding;
+pub use decoder::Decoding;
+#[doc(hidden)]
+pub use decoder::{Decoded, Index, Remembered};
+use decoder::{Operands, Table};
 use std::rc::Rc;
 
 /// Everything observable about one executed instruction: either the effect ran (any
@@ -173,19 +176,19 @@ impl HartObserver for Vec<HartEvent> {
     }
 }
 
-/// Execute the instruction at the current pc — [`step_over`] over the generated
-/// rv64gc definition, the one execution path.
-pub fn step(state: &mut ArchitecturalState, env: &mut impl Environment) -> StepRv64gc {
-    step_over(state, env, INSNS)
+/// Execute the instruction at the current pc — [`step_over`] over the hart's generated
+/// definition, the one execution path.
+pub fn step<H: Hart>(state: &mut H, env: &mut impl Environment) -> StepRv64gc {
+    step_over(state, env, H::insns())
 }
 
 /// [`step`], reporting the hart's own events to `obs` (`LAB-BENCH.2` slice b).
-pub fn step_observed(
-    state: &mut ArchitecturalState,
+pub fn step_observed<H: Hart>(
+    state: &mut H,
     env: &mut impl Environment,
     obs: &mut dyn HartObserver,
 ) -> StepRv64gc {
-    step_observed_over(state, env, INSNS, obs)
+    step_observed_over(state, env, H::insns(), obs)
 }
 
 /// The WFI instruction word (the pinned `rv_system` table's row — its mask is all-ones,
@@ -196,8 +199,8 @@ const WFI_WORD: u32 = 0x1050_0073;
 /// Execute one instruction decoded from a caller-supplied instruction table — the same
 /// seam `exec::step_over` documents for the base profile: the table is data, and over
 /// the generated table this is the production definition.
-pub fn step_over(
-    state: &mut ArchitecturalState,
+pub fn step_over<H: Hart>(
+    state: &mut H,
     env: &mut impl Environment,
     insns: &[InsnDef],
 ) -> StepRv64gc {
@@ -206,13 +209,13 @@ pub fn step_over(
 
 /// [`step_over`], reporting the hart's own events to `obs` (`LAB-BENCH.2` slice b): the one
 /// execution path, observed or not.
-pub fn step_observed_over(
-    state: &mut ArchitecturalState,
+pub fn step_observed_over<H: Hart>(
+    state: &mut H,
     env: &mut impl Environment,
     insns: &[InsnDef],
     obs: &mut dyn HartObserver,
 ) -> StepRv64gc {
-    let table = Table::new(insns);
+    let table = Table::<H>::new(insns);
     let parcel_fetch = table.parcels();
     let pc = state.pc();
     // P4-SYSTEM.5 decision 4: the halted step. While WAITING the step head evaluates
@@ -237,7 +240,7 @@ pub fn step_observed_over(
     // BETWEEN instructions (mepc/sepc the un-fetched pc); the delivery is a step
     // boundary (time ticks) that retires nothing (minstret does not move).
     if let Some(pend) = interrupts::pending(state) {
-        let (cause, from) = (pend.cause | (1u64 << 63), state.mode());
+        let (cause, from) = (pend.cause | H::INTERRUPT, state.mode());
         let handler = interrupts::deliver(state, pend, pc);
         obs.event(HartEvent::Interrupt {
             cause,
@@ -261,7 +264,7 @@ pub fn step_observed_over(
         let parcels = translation::fetch_parcels(pc);
         let mut parcel_pas = [0u64; 2];
         for (i, parcel) in parcels.iter().enumerate() {
-            match translation::translate(state, env, *parcel, translation::AccessKind::Fetch) {
+            match address_of(state, env, *parcel, 2, translation::AccessKind::Fetch) {
                 translation::Translate::Identity(pa) | translation::Translate::Physical(pa) => {
                     parcel_pas[i] = pa;
                 }
@@ -380,7 +383,8 @@ pub fn step_observed_over(
         frame.obs.event(HartEvent::Wait { pc });
     }
     if !frame.pc_written {
-        frame.state.set_pc(pc.wrapping_add(u64::from(insn.length)));
+        let next = H::plain(pc.wrapping_add(u64::from(insn.length)));
+        frame.state.set_pc(next);
     }
     // P4-SYSTEM.5 decision 1: the declared virtual-time domain ticks at every step
     // boundary; minstret counts GENUINELY — a trap-delivering instruction's step
@@ -393,14 +397,14 @@ pub fn step_observed_over(
 /// Fetch only the parcels this instruction needs. Each parcel is translated before
 /// its exact two-byte boundary request; a second-parcel fault carries pc+2 in xtval
 /// and the instruction's start in xepc.
-fn fetch_instruction(
-    state: &mut ArchitecturalState,
+fn fetch_instruction<H: Hart>(
+    state: &mut H,
     env: &mut impl Environment,
     pc: u64,
     obs: &mut dyn HartObserver,
 ) -> Result<u32, StepRv64gc> {
     let mut fetch = |va| {
-        let pa = match translation::translate(state, env, va, translation::AccessKind::Fetch) {
+        let pa = match address_of(state, env, va, 2, translation::AccessKind::Fetch) {
             translation::Translate::Identity(pa) | translation::Translate::Physical(pa) => pa,
             translation::Translate::PageFault { cause, tval }
             | translation::Translate::AccessFault { cause, tval } => {
@@ -437,14 +441,36 @@ fn fetch_instruction(
     if lo & 3 != 3 {
         return Ok(lo);
     }
-    Ok(lo | (u32::from(fetch(pc.wrapping_add(2))?) << 16))
+    Ok(lo | (u32::from(fetch(H::plain(pc.wrapping_add(2)))?) << 16))
+}
+
+/// Where in physical memory an access goes, if translation and the hart's protection of physical memory let it through.
+/// Protection is judged on the physical address, whatever the mode, and a refusal is the access fault of its kind.
+#[inline]
+fn address_of<H: Hart>(
+    state: &mut H,
+    env: &mut dyn Environment,
+    va: u64,
+    bytes: u64,
+    kind: translation::AccessKind,
+) -> translation::Translate {
+    let to = translation::translate(state, env, va, kind);
+    if H::PROTECTS {
+        if let translation::Translate::Identity(pa) | translation::Translate::Physical(pa) = to {
+            if !state.permits(pa, bytes, kind) {
+                let cause = translation::access_fault_cause(kind);
+                return translation::Translate::AccessFault { cause, tval: va };
+            }
+        }
+    }
+    to
 }
 
 /// Deliver a trap through the privilege machinery (the one path): cause, tval, the
 /// faulting instruction's own pc; the hart's pc moves to the handler and the step's
 /// remaining effects end (`trapped`).
-fn deliver(
-    state: &mut ArchitecturalState,
+fn deliver<H: Hart>(
+    state: &mut H,
     obs: &mut dyn HartObserver,
     cause: u64,
     tval: u64,
@@ -532,8 +558,8 @@ impl Before {
 /// The evaluation frame: the READS-AND-WRITES contract (register reads see pre-state),
 /// the pc-transfer record, the trap-END flag, and the model-error slot for environment
 /// contract failures mid-effect.
-struct Frame<'a> {
-    state: &'a mut ArchitecturalState,
+struct Frame<'a, H> {
+    state: &'a mut H,
     env: &'a mut dyn Environment,
     obs: &'a mut dyn HartObserver,
     pc: u64,
@@ -550,7 +576,17 @@ struct Frame<'a> {
     failed: Option<ModelError>,
 }
 
-impl Frame<'_> {
+impl<H: Hart> Frame<'_, H> {
+    /// A value and its width. One as wide as a register, or wider, is held as [`Hart::held`] says.
+    #[inline(always)]
+    fn wide(value: u64, width: u32) -> (u64, u32) {
+        if width >= H::XLEN {
+            (H::held(value), H::XLEN)
+        } else {
+            (value, width)
+        }
+    }
+
     fn operand(&self, name: &str) -> (u64, u32) {
         self.decoded.operands.get(name).unwrap_or_else(|| {
             panic!("tree reads an operand the encoding does not provide: {name}")
@@ -581,17 +617,18 @@ impl Frame<'_> {
             return (0, 64); // a delivered trap or a model failure ends the step: no further effect
         }
         match sem {
-            Sem::Lit(v) => (*v, 64),
+            Sem::Lit(v) => Self::wide(*v, 64),
             Sem::Reg(name) => {
                 let (index, _) = self.operand(name);
                 let held = self.before.get(Before::number(index as u8, false));
-                (held.unwrap_or_else(|| self.state.read_x(index as u8)), 64)
+                let value = held.unwrap_or_else(|| self.state.read_x(index as u8));
+                Self::wide(value, H::XLEN)
             }
             Sem::Imm(name) | Sem::Field(name) => self.operand(name),
-            Sem::Pc => (self.pc, 64),
+            Sem::Pc => Self::wide(self.pc, H::XLEN),
             Sem::Inst => (u64::from(self.word), self.instruction_bits),
             Sem::Mode => (self.state.mode().code(), 64),
-            Sem::Xlen => (64, 64),
+            Sem::Xlen => (u64::from(H::XLEN), 64),
             Sem::Add(a, b) => arith2(self, a, b, u64::wrapping_add),
             Sem::Sub(a, b) => arith2(self, a, b, u64::wrapping_sub),
             Sem::And(a, b) => arith2(self, a, b, |x, y| x & y),
@@ -600,17 +637,17 @@ impl Frame<'_> {
             Sem::Shl(a, b) => {
                 let (x, wx) = self.run(a);
                 let (y, _) = self.run(b);
-                (x.wrapping_shl(y as u32), wx + y as u32)
+                Self::wide(x.wrapping_shl(y as u32), wx + y as u32)
             }
             Sem::Shr(a, b) => {
                 let (x, wx) = self.run(a);
                 let (y, _) = self.run(b);
-                ((x & mask64(wx)).wrapping_shr(y as u32), wx)
+                Self::wide((x & mask64(wx)).wrapping_shr(y as u32), wx)
             }
             Sem::Sar(a, b) => {
                 let (x, wx) = self.run(a);
                 let (y, _) = self.run(b);
-                ((sext64(x, wx) as i64).wrapping_shr(y as u32) as u64, wx)
+                Self::wide((sext64(x, wx) as i64).wrapping_shr(y as u32) as u64, wx)
             }
             Sem::Slt(a, b) => cmp2(self, a, b, |x, y| (x as i64) < (y as i64)),
             Sem::Sltu(a, b) => cmp2(self, a, b, |x, y| x < y),
@@ -631,15 +668,15 @@ impl Frame<'_> {
             Sem::RemU(a, b) => div2(self, a, b, "remu", muldiv::remu),
             Sem::Trunc(w, v) => {
                 let (v, _) = self.run(v);
-                (v & mask64(*w as u32), *w as u32)
+                Self::wide(v & mask64(*w as u32), *w as u32)
             }
             Sem::Sext(w, v) => {
                 let (v, from) = self.run(v);
-                (sext64(v, from), *w as u32)
+                Self::wide(sext64(v, from), *w as u32)
             }
             Sem::Zext(w, v) => {
                 let (v, from) = self.run(v);
-                (v & mask64(from.min(*w as u32)), *w as u32)
+                Self::wide(v & mask64(from.min(*w as u32)), *w as u32)
             }
             Sem::Bits(hi, lo, v) => {
                 let (v, _) = self.run(v);
@@ -650,7 +687,7 @@ impl Frame<'_> {
             }
             Sem::Load(width, _signed, addr) => {
                 let (w, _) = self.run(width);
-                let (a, _) = self.run(addr);
+                let a = H::plain(self.run(addr).0);
                 let Ok(width) = access_width(w) else {
                     self.failed = Some(ModelError::InvalidDescription {
                         what: "a load width outside the access-width vocabulary",
@@ -665,10 +702,11 @@ impl Frame<'_> {
                 // the translation hook (P4-SYSTEM.3): misalignment is judged first by
                 // the pinned implementation-defined priority (decision 7); the address
                 // that crosses the boundary is the translated one
-                let pa = match translation::translate(
+                let pa = match address_of(
                     self.state,
                     self.env,
                     a,
+                    w / 8,
                     translation::AccessKind::Load,
                 ) {
                     translation::Translate::Identity(pa) | translation::Translate::Physical(pa) => {
@@ -685,7 +723,7 @@ impl Frame<'_> {
                     }
                 };
                 match crate::env::request_checked(self.env, Request::Load { width, addr: pa }) {
-                    Ok(Response::Load(v)) => (v, w as u32),
+                    Ok(Response::Load(v)) => Self::wide(v, w as u32),
                     Ok(_) => {
                         self.failed = Some(ModelError::InvalidDescription {
                             what: "environment answered a Load with a non-load response",
@@ -708,7 +746,7 @@ impl Frame<'_> {
             }
             Sem::Store(width, addr, value) => {
                 let (w, _) = self.run(width);
-                let (a, _) = self.run(addr);
+                let a = H::plain(self.run(addr).0);
                 let (v, _) = self.run(value);
                 let Ok(width) = access_width(w) else {
                     self.failed = Some(ModelError::InvalidDescription {
@@ -723,10 +761,11 @@ impl Frame<'_> {
                 }
                 // the translation hook (P4-SYSTEM.3): same ordering as the load — the
                 // address that crosses the boundary is the translated one
-                let pa = match translation::translate(
+                let pa = match address_of(
                     self.state,
                     self.env,
                     a,
+                    w / 8,
                     translation::AccessKind::Store,
                 ) {
                     translation::Translate::Identity(pa) | translation::Translate::Physical(pa) => {
@@ -792,12 +831,12 @@ impl Frame<'_> {
                 } else {
                     let number = Before::number(index as u8, false);
                     self.before.keep(number, self.state.read_x(index as u8));
-                    self.state.write_x(index as u8, v);
+                    self.state.write_x(index as u8, H::plain(v));
                 }
                 (0, 64)
             }
             Sem::SetPc(target) => {
-                let (t, _) = self.run(target);
+                let t = H::plain(self.run(target).0);
                 if t % 2 != 0 {
                     // the misaligned-target rule (D-IALIGN-16), raised on the jump, delivered
                     self.deliver(0, t);
@@ -830,7 +869,10 @@ impl Frame<'_> {
             }
             Sem::CsrState(a) => {
                 let (addr, _) = self.run(a);
-                (privilege::csr_state(self.state, csr_name(addr as u16)), 64)
+                {
+                    let name = csr_name(self.state, addr as u16);
+                    Self::wide(privilege::csr_state(self.state, name), H::XLEN)
+                }
             }
             Sem::CsrRead(a) => {
                 let (addr, _) = self.run(a);
@@ -840,7 +882,7 @@ impl Frame<'_> {
                     privilege::csr_read(self.state, addr as u16)
                 };
                 match read {
-                    Ok(v) => (v, 64),
+                    Ok(v) => Self::wide(v, H::XLEN),
                     Err(_) => {
                         // illegal-instruction, delivered by the architecture (tval = the word)
                         let word = u64::from(self.word);
@@ -851,7 +893,7 @@ impl Frame<'_> {
             }
             Sem::CsrWrite(a, v) => {
                 let (addr, _) = self.run(a);
-                let (v, _) = self.run(v);
+                let v = H::plain(self.run(v).0);
                 if privilege::csr_write(self.state, addr as u16, v).is_err() {
                     let word = u64::from(self.word);
                     self.deliver(2, word);
@@ -867,7 +909,7 @@ impl Frame<'_> {
                 // the new value is the one a set or a clear modifies.
                 let (addr, _) = self.run(a);
                 self.modifying = true;
-                let (v, _) = self.run(v);
+                let v = H::plain(self.run(v).0);
                 self.modifying = false;
                 if self.trapped || self.failed.is_some() {
                     return (0, 64);
@@ -882,11 +924,11 @@ impl Frame<'_> {
                     return (0, 64);
                 }
                 self.counter_writes.record(addr as u16);
-                (old, 64)
+                Self::wide(old, H::XLEN)
             }
             Sem::TrapDeliver(cause, tval) => {
                 let (c, _) = self.run(cause);
-                let (t, _) = self.run(tval);
+                let t = H::plain(self.run(tval).0);
                 self.deliver(c, t);
                 (0, 64)
             }
@@ -926,7 +968,7 @@ impl Frame<'_> {
             }
             Sem::LoadReserved(width, _signed, addr) => {
                 let (w, _) = self.run(width);
-                let (a, _) = self.run(addr);
+                let a = H::plain(self.run(addr).0);
                 let Ok(width) = access_width(w) else {
                     self.failed = Some(ModelError::InvalidDescription {
                         what: "a load-reserved width outside the access-width vocabulary",
@@ -944,10 +986,11 @@ impl Frame<'_> {
                     return (0, 64);
                 }
                 // LR translates under the LOAD rules (RVP-MACHINE's exception table)
-                let pa = match translation::translate(
+                let pa = match address_of(
                     self.state,
                     self.env,
                     a,
+                    w / 8,
                     translation::AccessKind::Load,
                 ) {
                     translation::Translate::Identity(pa) | translation::Translate::Physical(pa) => {
@@ -972,7 +1015,7 @@ impl Frame<'_> {
                         // a COMPLETED LR registers the reservation — any LR replaces
                         // (decision 4); the faulting paths above establish nothing
                         self.state.reservation().establish(pa, (w / 8) as u8);
-                        (v, w as u32)
+                        Self::wide(v, w as u32)
                     }
                     Ok(_) => {
                         self.failed = Some(ModelError::InvalidDescription {
@@ -999,7 +1042,7 @@ impl Frame<'_> {
             }
             Sem::StoreConditional(width, addr, value) => {
                 let (w, _) = self.run(width);
-                let (a, _) = self.run(addr);
+                let a = H::plain(self.run(addr).0);
                 let (v, _) = self.run(value);
                 let Ok(width) = access_width(w) else {
                     self.failed = Some(ModelError::InvalidDescription {
@@ -1013,10 +1056,11 @@ impl Frame<'_> {
                     return (0, 64);
                 }
                 // SC translates under the STORE/AMO rules (RVP-MACHINE's exception table)
-                let pa = match translation::translate(
+                let pa = match address_of(
                     self.state,
                     self.env,
                     a,
+                    w / 8,
                     translation::AccessKind::Store,
                 ) {
                     translation::Translate::Identity(pa) | translation::Translate::Physical(pa) => {
@@ -1092,7 +1136,7 @@ impl Frame<'_> {
             }
             Sem::Amo(funct5, width, addr, value) => {
                 let (w, _) = self.run(width);
-                let (a, _) = self.run(addr);
+                let a = H::plain(self.run(addr).0);
                 let (v, _) = self.run(value);
                 let Ok(width) = access_width(w) else {
                     self.failed = Some(ModelError::InvalidDescription {
@@ -1108,10 +1152,11 @@ impl Frame<'_> {
                 // ONE translation under the store/AMO rules (decision 5): R and W
                 // judged once, the cause always the store/AMO one — never a load
                 // page fault
-                let pa = match translation::translate(
+                let pa = match address_of(
                     self.state,
                     self.env,
                     a,
+                    w / 8,
                     translation::AccessKind::Atomic,
                 ) {
                     translation::Translate::Identity(pa) | translation::Translate::Physical(pa) => {
@@ -1207,7 +1252,7 @@ impl Frame<'_> {
                         data: new,
                     },
                 ) {
-                    Ok(Response::StoreDone) => (old, w as u32),
+                    Ok(Response::StoreDone) => Self::wide(old, w as u32),
                     Ok(_) => {
                         self.failed = Some(ModelError::InvalidDescription {
                             what: "environment answered an AMO's store with a non-store response",
@@ -1471,19 +1516,24 @@ fn touches_fp_state(sem: &Sem) -> bool {
     }
 }
 
-fn arith2(f: &mut Frame, a: &Sem, b: &Sem, op: impl Fn(u64, u64) -> u64) -> (u64, u32) {
+fn arith2<H: Hart>(f: &mut Frame<H>, a: &Sem, b: &Sem, op: impl Fn(u64, u64) -> u64) -> (u64, u32) {
     let (x, wx) = f.run(a);
     let (y, wy) = f.run(b);
-    (op(x, y), wx.max(wy))
+    Frame::<H>::wide(op(x, y), wx.max(wy))
 }
 
 /// An M multiply (`P4-SYSTEM.11`): at the operands' width — the wider of the two — through the
 /// model layer (`muldiv`), which yields a value of that width.
-fn muldiv2(f: &mut Frame, a: &Sem, b: &Sem, op: fn(u64, u64, u32) -> u64) -> (u64, u32) {
+fn muldiv2<H: Hart>(
+    f: &mut Frame<H>,
+    a: &Sem,
+    b: &Sem,
+    op: fn(u64, u64, u32) -> u64,
+) -> (u64, u32) {
     let (x, wx) = f.run(a);
     let (y, wy) = f.run(b);
     let w = wx.max(wy);
-    (op(x, y, w), w)
+    Frame::<H>::wide(op(x, y, w), w)
 }
 
 /// An M division (`P4-SYSTEM.11`). A zero divisor is outside the operator's domain: the
@@ -1491,8 +1541,8 @@ fn muldiv2(f: &mut Frame, a: &Sem, b: &Sem, op: fn(u64, u64, u32) -> u64) -> (u6
 /// it), so reaching one is a DEFINITION defect, never a guest behaviour — refused loudly, as a
 /// tree reading an operand the encoding does not provide is. A step that already trapped or
 /// failed evaluates its operands as 0 and divides nothing.
-fn div2(
-    f: &mut Frame,
+fn div2<H: Hart>(
+    f: &mut Frame<H>,
     a: &Sem,
     b: &Sem,
     name: &str,
@@ -1507,10 +1557,10 @@ fn div2(
     let q = op(x, y, w).unwrap_or_else(|| {
         panic!("({name} …) reached with a zero divisor — the definition must guard it")
     });
-    (q, w)
+    Frame::<H>::wide(q, w)
 }
 
-fn cmp2(f: &mut Frame, a: &Sem, b: &Sem, op: impl Fn(u64, u64) -> bool) -> (u64, u32) {
+fn cmp2<H: Hart>(f: &mut Frame<H>, a: &Sem, b: &Sem, op: impl Fn(u64, u64) -> bool) -> (u64, u32) {
     let (x, _) = f.run(a);
     let (y, _) = f.run(b);
     (u64::from(op(x, y)), 64)
@@ -1518,20 +1568,20 @@ fn cmp2(f: &mut Frame, a: &Sem, b: &Sem, op: impl Fn(u64, u64) -> bool) -> (u64,
 
 /// The CSR name for a `csr-state` node — the state document's own census; an address it
 /// does not carry is a description defect, named.
-fn csr_name(addr: u16) -> &'static str {
-    CSR_ELEMENTS
+fn csr_name<H: Hart>(hart: &H, addr: u16) -> &'static str {
+    hart.csr_meta()
         .iter()
         .find(|e| e.address == addr)
         .map(|e| e.name)
         .unwrap_or_else(|| panic!("csr-state of unimplemented address {addr:#x}"))
 }
 
-/// Operand extraction — `exec`'s rule, over the generated FIELDS table: composed
+/// Operand extraction — `exec`'s rule, over the hart's generated field table: composed
 /// immediates assemble from their scattered halves; every other operand reads its field
 /// (scattered fields reassemble by their declared chunks).
-fn extract(insn: &InsnDef, word: u32) -> Vec<(&'static str, u64, u32)> {
+fn extract(insn: &InsnDef, word: u32, fields: &[FieldDef]) -> Vec<(&'static str, u64, u32)> {
     let field = |name: &str| {
-        FIELDS
+        fields
             .iter()
             .find(|f| f.name == name)
             .expect("declared field")

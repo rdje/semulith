@@ -38,6 +38,7 @@ pub mod env;
 pub mod exec;
 pub mod exec_rv64gc;
 pub mod fp;
+pub mod hart;
 pub mod inputs;
 pub mod interrupts;
 pub mod muldiv;

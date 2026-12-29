@@ -12,11 +12,14 @@
 //! Any other table, such as a test's with one wrong row, still goes through the two plain rules.
 
 use std::cell::RefCell;
+use std::marker::PhantomData;
 use std::rc::Rc;
 use std::sync::OnceLock;
+use std::thread::LocalKey;
 
 use super::{extract, touches_fp_state};
-use crate::definition_rv64gc::{Expansion, InsnDef, Sem, INSNS};
+use crate::definition_rv64gc::{Expansion, FieldDef, InsnDef, Sem};
+use crate::hart::Hart;
 
 /// The word bits that pick a bucket: the opcode, and `funct3` where 32-bit words have it.
 const KEY: u32 = 0x707F;
@@ -93,7 +96,8 @@ fn of_the_word(sem: &Sem) -> bool {
     }
 }
 
-struct Index {
+/// The index of one hart's table.
+pub struct Index {
     rows: Vec<Row>,
     /// Each bucket's rows, in table order.
     buckets: Vec<Vec<u16>>,
@@ -111,8 +115,8 @@ fn key(bucket: usize) -> u32 {
 }
 
 /// Which word bit each operand bit is, read from [`extract`]'s answers to the 32 one-bit words.
-fn wire(insn: &'static InsnDef) -> Vec<Operand> {
-    let mut operands: Vec<Operand> = extract(insn, 0)
+fn wire(insn: &'static InsnDef, fields: &[FieldDef]) -> Vec<Operand> {
+    let mut operands: Vec<Operand> = extract(insn, 0, fields)
         .into_iter()
         .map(|(name, _, width)| Operand {
             name,
@@ -121,7 +125,7 @@ fn wire(insn: &'static InsnDef) -> Vec<Operand> {
         })
         .collect();
     for from in 0..u32::BITS {
-        for (operand, (_, value, _)) in operands.iter_mut().zip(extract(insn, 1 << from)) {
+        for (operand, (_, value, _)) in operands.iter_mut().zip(extract(insn, 1 << from, fields)) {
             for to in (0..u64::BITS).filter(|to| value >> to & 1 == 1) {
                 let up = to as i32 - from as i32;
                 match operand.wires.iter_mut().find(|wires| wires.up == up) {
@@ -137,32 +141,58 @@ fn wire(insn: &'static InsnDef) -> Vec<Operand> {
     operands
 }
 
-fn index() -> &'static Index {
-    static INDEX: OnceLock<Index> = OnceLock::new();
-    INDEX.get_or_init(|| Index {
-        rows: INSNS
+/// Where the engine keeps what it found out about one hart's table: the index, which all threads share, and the words that
+/// this thread has run. `decoding!()` makes the two places.
+#[derive(Clone, Copy)]
+pub struct Decoding {
+    #[doc(hidden)]
+    pub index: &'static OnceLock<Index>,
+    #[doc(hidden)]
+    pub memory: &'static LocalKey<RefCell<Vec<Remembered>>>,
+}
+
+/// The two places of [`Decoding`], new ones for each use of the macro.
+macro_rules! decoding {
+    () => {{
+        static INDEX: std::sync::OnceLock<$crate::exec_rv64gc::Index> = std::sync::OnceLock::new();
+        thread_local! {
+            static MEMORY: std::cell::RefCell<Vec<$crate::exec_rv64gc::Remembered>> =
+                const { std::cell::RefCell::new(Vec::new()) };
+        }
+        $crate::exec_rv64gc::Decoding {
+            index: &INDEX,
+            memory: &MEMORY,
+        }
+    }};
+}
+pub(crate) use decoding;
+
+fn index<H: Hart>() -> &'static Index {
+    let insns = H::insns();
+    H::decoding().index.get_or_init(|| Index {
+        rows: insns
             .iter()
             .map(|insn| Row {
                 insn,
                 touches_fp: touches_fp_state(insn.effect),
-                operands: wire(insn),
+                operands: wire(insn, H::fields()),
             })
             .collect(),
         buckets: (0..BUCKETS)
             .map(|bucket| {
                 (0..)
-                    .zip(INSNS)
+                    .zip(insns)
                     .filter(|(_, insn)| (key(bucket) ^ insn.value) & insn.mask & KEY == 0)
                     .map(|(row, _)| row)
                     .collect()
             })
             .collect(),
-        parcels: INSNS.iter().any(|insn| insn.length == 2),
+        parcels: insns.iter().any(|insn| insn.length == 2),
     })
 }
 
 /// What a step needs to know of the word it fetched. It is shared, not copied.
-pub(super) struct Decoded<'a> {
+pub struct Decoded<'a> {
     pub(super) insn: &'a InsnDef,
     pub(super) touches_fp: bool,
     pub(super) operands: Operands,
@@ -173,25 +203,25 @@ pub(super) struct Decoded<'a> {
 /// How many words are remembered, each in the one place that its bits give it.
 const REMEMBERED: usize = 1 << 12;
 
-type Remembered = Option<(u32, Rc<Decoded<'static>>)>;
-
-thread_local! {
-    static MEMORY: RefCell<Vec<Remembered>> = const { RefCell::new(Vec::new()) };
-}
+/// A place for a word and what it says.
+pub type Remembered = Option<(u32, Rc<Decoded<'static>>)>;
 
 fn place(word: u32) -> usize {
     (word.wrapping_mul(0x9E37_79B1) >> 20) as usize
 }
 
-fn remembered(word: u32) -> Option<Rc<Decoded<'static>>> {
-    MEMORY.with_borrow(|memory| match memory.get(place(word)) {
-        Some(Some((held, decoded))) if *held == word => Some(Rc::clone(decoded)),
-        _ => None,
-    })
+#[inline]
+fn remembered<H: Hart>(word: u32) -> Option<Rc<Decoded<'static>>> {
+    H::decoding()
+        .memory
+        .with_borrow(|memory| match memory.get(place(word)) {
+            Some(Some((held, decoded))) if *held == word => Some(Rc::clone(decoded)),
+            _ => None,
+        })
 }
 
-fn remember(word: u32, decoded: &Rc<Decoded<'static>>) {
-    MEMORY.with_borrow_mut(|memory| {
+fn remember<H: Hart>(word: u32, decoded: &Rc<Decoded<'static>>) {
+    H::decoding().memory.with_borrow_mut(|memory| {
         if memory.is_empty() {
             memory.resize(REMEMBERED, None);
         }
@@ -199,17 +229,19 @@ fn remember(word: u32, decoded: &Rc<Decoded<'static>>) {
     });
 }
 
-/// An instruction table, with the index where there is one.
-pub(super) struct Table<'a> {
+/// An instruction table of the hart `H`, with the index where there is one.
+pub(super) struct Table<'a, H> {
     insns: &'a [InsnDef],
     index: Option<&'static Index>,
+    hart: PhantomData<H>,
 }
 
-impl<'a> Table<'a> {
+impl<'a, H: Hart> Table<'a, H> {
     pub(super) fn new(insns: &'a [InsnDef]) -> Self {
         Self {
             insns,
-            index: std::ptr::eq(insns, INSNS).then(index),
+            index: std::ptr::eq(insns, H::insns()).then(index::<H>),
+            hart: PhantomData,
         }
     }
 
@@ -223,9 +255,9 @@ impl<'a> Table<'a> {
 
     pub(super) fn decode(&self, word: u32) -> Option<Rc<Decoded<'a>>> {
         let Some(index) = self.index else {
-            return plain(self.insns, word).map(Rc::new);
+            return plain(self.insns, word, H::fields()).map(Rc::new);
         };
-        index.decode(word)
+        index.decode::<H>(word)
     }
 
     /// `word`, whose expansion gave `operands`. The next step with that word finds them ready, if they
@@ -248,7 +280,7 @@ impl<'a> Table<'a> {
                 operands,
                 expansion: None,
             });
-            remember(word, &ready);
+            remember::<H>(word, &ready);
             return ready;
         }
         Rc::new(Decoded {
@@ -268,8 +300,8 @@ impl Index {
             .find(|row| word & row.insn.mask == row.insn.value)
     }
 
-    fn decode(&self, word: u32) -> Option<Rc<Decoded<'static>>> {
-        if let Some(decoded) = remembered(word) {
+    fn decode<H: Hart>(&self, word: u32) -> Option<Rc<Decoded<'static>>> {
+        if let Some(decoded) = remembered::<H>(word) {
             return Some(decoded);
         }
         let row = self.row(word)?;
@@ -293,7 +325,7 @@ impl Index {
             expansion: row.insn.expansion,
         });
         if decoded.expansion.is_none() {
-            remember(word, &decoded);
+            remember::<H>(word, &decoded);
         }
         Some(decoded)
     }
@@ -308,10 +340,10 @@ fn follows_from_the_word(expansion: &Expansion) -> bool {
 }
 
 /// The two plain rules.
-fn plain(insns: &[InsnDef], word: u32) -> Option<Decoded<'_>> {
+fn plain<'a>(insns: &'a [InsnDef], word: u32, fields: &[FieldDef]) -> Option<Decoded<'a>> {
     let insn = insns.iter().find(|insn| word & insn.mask == insn.value)?;
     let mut operands = Operands::new();
-    for (name, value, width) in extract(insn, word) {
+    for (name, value, width) in extract(insn, word, fields) {
         operands.push(name, value, width);
     }
     Some(Decoded {
@@ -325,9 +357,12 @@ fn plain(insns: &[InsnDef], word: u32) -> Option<Decoded<'_>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::definition_rv64gc::{FIELDS, INSNS};
+
+    type Table<'a> = super::Table<'a, crate::state_rv64gc::ArchitecturalState>;
 
     fn same(word: u32) {
-        let (indexed, plain) = (Table::new(INSNS).decode(word), plain(INSNS, word));
+        let (indexed, plain) = (Table::new(INSNS).decode(word), plain(INSNS, word, FIELDS));
         match (indexed, plain) {
             (None, None) => {}
             (Some(indexed), Some(plain)) => {

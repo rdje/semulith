@@ -115,6 +115,11 @@ pub struct IllegalCsrAccess {
 /// unit tests exercise the machinery against a fixture hart carrying the same document
 /// facts in miniature.
 pub trait PrivilegedHart {
+    /// The width of an integer register, and of a control register (XLEN and MXLEN, which are the same in every mode here).
+    const XLEN: u32 = 64;
+    /// The bit of xcause that says "interrupt": the highest one (RVP-MACHINE §2.1.1.15).
+    const INTERRUPT: u64 = 1 << (Self::XLEN - 1);
+
     /// The current privilege mode.
     fn mode(&self) -> PrivilegeMode;
     /// Set the current privilege mode (trap delivery and xret).
@@ -136,7 +141,12 @@ pub trait PrivilegedHart {
     /// because the state document's SEM-08 census declares it (the
     /// `translation-cache` candidate). The cache's own rules live in
     /// `crate::translation`.
-    fn tlb(&mut self) -> &mut crate::translation::Tlb;
+    ///
+    /// # Panics
+    /// On a hart without translation: nothing in its data leads here.
+    fn tlb(&mut self) -> &mut crate::translation::Tlb {
+        panic!("the hart translates no address, and has no cache of translations")
+    }
 
     /// The hart's LR/SC reservation (`P4-SYSTEM.4` decision 2) — hart state like the
     /// TLB, owned by the generated state module because the state document's SEM-08
@@ -162,7 +172,12 @@ pub trait PrivilegedHart {
     /// the fcsr behaviour` candidate). 32 × 64-bit raw storage (FLEN=64, D selected):
     /// NaN-boxing is the instructions' write-side discipline, not the file's, and
     /// observation stays through the x-registers (the leaf's decision 8).
-    fn fregs(&mut self) -> &mut [u64; 32];
+    ///
+    /// # Panics
+    /// On a hart without floating point: nothing in its data leads here.
+    fn fregs(&mut self) -> &mut [u64; 32] {
+        panic!("the hart has no floating-point registers")
+    }
 }
 
 // ---- name-addressed plumbing ----------------------------------------------------------

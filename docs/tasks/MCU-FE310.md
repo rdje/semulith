@@ -34,9 +34,16 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 ## Task Tree
 
 - ID: `MCU-FE310.1` — **the processor**
-  Status: `pending`
+  Status: `active` (`2026-12-29`)
   Goal: the E31 core: RV32IMAC with machine and user mode, its control registers and its physical memory protection.
   Acceptance: the core has a dossier and an engine, and is compared with a second model on programs of its own.
+  Slices: a one engine for every RISC-V hart; b the processor as a registered unit; c the public architecture tests as a recorded campaign; d the events that
+  its event counters count; e the gate's report and a release decision.
+
+  Slice a (`2026-12-29`, `SEMULITH-FE-0007`; evidence target/rv32/a): **one engine for every RISC-V hart**
+  ([`decision_one-engine-for-every-risc-v-hart.md`](../decisions/decision_one-engine-for-every-risc-v-hart.md)). The evaluator in `exec_rv64gc.rs` is generic over the
+  new trait `Hart` (`crates/semulith-core/src/hart.rs`): the width of a register, the instruction table, the state, and protection of physical memory. The
+  64-bit processor is its first implementation and behaves as before.
 
 - ID: `MCU-FE310.2` — **the devices**
   Status: `active` (`2026-12-28`)
@@ -109,7 +116,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-FE310.1` | `pending` | the processor: every program needs it |
+| 1 | `MCU-FE310.1` | `active` | slice b: the processor as a registered unit; done: one engine for every RISC-V hart |
 | 2 | `MCU-FE310.2` | `active` | I²C, when its source is here; done: the clock generator, the pins, the always-on domain, pulse-width modulation, the serial interface, the memory that is programmed once |
 
 ## Decisions
@@ -137,6 +144,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | `2026-12-28` | `MCU-FE310.2` d | the tests, checks and planted faults of pulse-width modulation | 269 tests pass; 69 of 69 faults caught |
 | `2026-12-28` | `MCU-FE310.2` e | the tests, checks and planted faults of the serial interface | 281 tests pass; 126 of 126 faults caught |
 | `2026-12-28` | `MCU-FE310.2` f | the tests, checks and planted faults of the memory that is programmed once | 293 tests pass; 70 of 70 faults caught |
+| `2026-12-29` | `MCU-FE310.1` a | the core crate and every other crate; 400,000,000 steps of a Linux start on the engine before and after | 200 and 764 tests pass; console, processor state and 128 MiB of memory the same to the byte; 4.0 % more host instructions a step |
 
 ## Commit Log
 
@@ -148,6 +156,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | `MCU-FE310.2` d | `SEMULITH-FE-0004` | pulse-width modulation |
 | `MCU-FE310.2` e | `SEMULITH-FE-0005` | the serial interface |
 | `MCU-FE310.2` f | `SEMULITH-FE-0006` | the memory that is programmed once |
+| `MCU-FE310.1` a | `SEMULITH-FE-0007` | `hart.rs`; the evaluator, the decoder and the trap path over any hart |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -199,8 +208,17 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 - [x] **NO REGRESSION** — the board crate's other tests are among these 293 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-FE310.1` slice a (`2026-12-29`, `SEMULITH-FE-0007`):
+
+- [x] **ROOT CAUSE (the issue)** — the evaluator could run one processor: `grep -n "ArchitecturalState" crates/semulith-core/src/exec_rv64gc.rs` named the 64-bit state in every signature, and widths were written as `64`.
+- [x] **FIX** — the trait `Hart`; `step`, `step_over`, `step_observed`, `step_observed_over` and the decoder's index and memory for each hart.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-core` → `test result: ok`, 200 pass / 0 fail, with the same functions called for the 64-bit hart as before.
+- [x] **NO REGRESSION** — `bash target/rv32/cmp.sh 400000000 OLD NEW`: `console: the same`, `processor.sexp: the same`, `ram.bin: the same`; the other crates 764 pass / 0 fail.
+- [x] **LOCKSTEP** — the decision record, the roadmap's row on 32 bits, the tree, live documents. No behaviour changed, so no book page did.
+
 ## Changelog
 
+- `2026-12-29`: `.1` slice a (`SEMULITH-FE-0007`): one engine for every RISC-V hart.
 - `2026-12-28`: `.2` slice f done (`SEMULITH-FE-0006`): the memory that is programmed once.
 - `2026-12-28`: `.2` slice e done (`SEMULITH-FE-0005`): the serial interface.
 - `2026-12-28`: `.2` slice d done (`SEMULITH-FE-0004`): pulse-width modulation.
