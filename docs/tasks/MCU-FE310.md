@@ -134,9 +134,22 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
   Not in it: how many cycles an instruction takes, the caches, the debugger.
 
 - ID: `MCU-FE310.4` — **the board**
-  Status: `pending`
+  Status: `active` (`2026-12-30`)
   Goal: the HiFive1 Rev B: the chip, its crystals, its flash memory, its lights and its connectors.
   Acceptance: the board's own schematic gives every connection, and its definition keeps the rules.
+  Slices: a the board as a machine and the command that runs a program on it; b its description, judged by rules, with a dossier and a book.
+
+  Slice a (`2026-12-30`, `SEMULITH-FE-0011`; evidence target/fe310/chip/h): **a program for SiFive's HiFive1 Rev B runs from the command**:
+  `semulith board run program.elf --board hifive1b-lab-v0`. The board's schematic (revision B01) gives what is around the chip: the crystal of 16 MHz, the oscillator of 32,768 Hz that a grounded pin
+  makes the slow clock, the flash memory of 32 Mbit, three lights between the supply and pins 19, 21 and 22, the reset and wake buttons, and the serial port to the terminal at 115,200 bits a second.
+  **Nothing starts a program but the board itself.** The command writes the file into the flash memory, as a person's tool does, and switches the power on. The chip finds its way from the mode pins over the boot program to
+  `0x2001_0000`. What a file wants in the chip's own memories is refused, since they hold nothing when the power comes on: a program copies its data there itself, as it has to on the board.
+  `target/fe310/chip/try/hello.c`, a C program with its own start-up code, prints through the serial port, repeats what is typed there, and rests for good after Enter: 189,784 steps.
+  **When has a program ended that cannot stop its machine?** When it stays where it is and nothing can come any more: no interrupt that it listens to, no bite of the watchdog, no waking, and no character that is still leaving.
+  The command says so with status 0, and it says what a person would notice at a real board or would search for in vain: for how long the board was on, which lights went on, how many characters came at a rate at which the terminal
+  reads rubbish, and what the flash memory did not do because it was busy or not enabled.
+  A Zephyr shell that others built for the board's first revision is refused with status 2, because its place is behind the end of this revision's memory.
+  Not in it: the radio module, snapshots, restarts by option (the board starts again by itself), `--watch`, and the board's description, which slice b brings.
 
 - ID: `MCU-FE310.5` — **software on it**
   Status: `pending`
@@ -150,6 +163,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | 1 | `MCU-FE310.1` | `active` | slice c: the public architecture tests as a recorded campaign; done: one engine, and the processor as a registered unit |
 | 2 | `MCU-FE310.2` | `active` | I²C, when its source is here; done: the clock generator, the pins, the always-on domain, pulse-width modulation, the serial interface, the memory that is programmed once |
 | 3 | `MCU-FE310.3` | `active` | slice c: what the chip is made of as data, with rules that judge it, and its answers to what its parts leave open; done: the flash memory, and the chip as a machine |
+| 4 | `MCU-FE310.4` | `active` | slice b: the board's description, judged by rules, with a dossier and a book; done: the board as a machine, and its command |
 
 ## Decisions
 
@@ -181,6 +195,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | `2026-12-29` | `MCU-FE310.1` b | every crate's tests; the guests on the engine, on Sail and on Spike; faults planted in the engine and its data, in the second reading, and in the two tools | 563 and 503 tests pass; 30 guests, 0 findings; 76 of 76, 96 of 96 and 19 of 19 faults caught |
 | `2026-12-29` | `MCU-FE310.3` a | the tests, checks and planted faults of the flash memory | 348 tests pass; 72 of 72 faults caught |
 | `2026-12-29` | `MCU-FE310.3` b | the tests of the chip and of the parts that it changed; planted faults | 392 tests pass, 39 of them the chip's own; 129 of 129 faults caught |
+| `2026-12-30` | `MCU-FE310.4` a | the board's and the command's tests; a C program; planted faults | 408 and 86 tests pass; it prints, answers and ends after 189,784 steps; 82 of 82 faults caught |
 
 ## Commit Log
 
@@ -196,6 +211,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | `MCU-FE310.1` b | `SEMULITH-FE-0008` | `e31-lab-v0`: profile, definition, guests, second reading, book; `run --profile e31-lab-v0`; ELF files of 32 bits |
 | `MCU-FE310.3` a | `SEMULITH-FE-0009` | `spi-nor-lab-v0`: dossier, book, model; two documents asked for |
 | `MCU-FE310.3` b | `SEMULITH-FE-0010` | `fe310.rs`: the chip; a serial port with a clock; how time goes on a chip |
+| `MCU-FE310.4` a | `SEMULITH-FE-0011` | `hifive1b-lab-v0`: `hifive1.rs`, and `semulith board run --board hifive1b-lab-v0` |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -279,8 +295,17 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 - [x] **NO REGRESSION** — the tests of the four boards are among these (`cargo test -p semulith-board`) and unchanged; the serial port's own tests are unchanged, and new ones were added behind them.
 - [x] **LOCKSTEP** — the decision record on time, the plan's chapter, the live documents. The chip has no dossier yet: that is slice c, and the tree says so.
 
+`MCU-FE310.4` slice a (`2026-12-30`, `SEMULITH-FE-0011`):
+
+- [x] **ROOT CAUSE (the issue)** — no board had a microcontroller: `semulith board run hello.elf --board hifive1b-lab-v0` was refused, `no board hifive1b-lab-v0`, `rc=2`.
+- [x] **FIX** — `crates/semulith-board/src/hifive1.rs`; `crates/semulith-cli/src/board/hifive1.rs`; `board probe` and `board hardware` say that a board has none yet, where they had said that there is no such board.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-cli --test board` → `test result: ok. 86 passed; 0 failed`; `cargo test -p semulith-board --lib` → `408 passed; 0 failed`; planted faults: `42 of 42 caught` in the board, `35 of 35 caught` in the command, `5 of 5 caught` in how time reaches the flash memory.
+- [x] **NO REGRESSION** — the command's tests of the other boards are among these (`cargo test -p semulith-cli --test board`) and unchanged.
+- [x] **LOCKSTEP** — the book's page `using/microcontrollers.md` with a C program in `examples/hifive1`, which was built and run as the page says, `README.md`, the plan's chapter, the toolbox, the live documents. The board has no dossier yet: that is slice b, and the tree says so.
+
 ## Changelog
 
+- `2026-12-30`: `.4` slice a (`SEMULITH-FE-0011`): the HiFive1 Rev B runs programs from the command.
 - `2026-12-29`: `.3` slice b (`SEMULITH-FE-0010`): the FE310-G002 as a machine.
 - `2026-12-29`: `.3` slice a (`SEMULITH-FE-0009`): a serial flash memory.
 - `2026-12-29`: `.1` slice b (`SEMULITH-FE-0008`): the E31 is a registered unit.

@@ -5,7 +5,8 @@
 //! runs until the program ends, crashes, or has spent its step budget. `--board` names the board:
 //! `netboard-lab-v0` when nothing is said, or `virtboard-lab-v0`, on which a program can say that it
 //! has finished or failed (`P5-BOARD.15`), or `computer-lab-v0`, which has a disk as well
-//! (`P7-COMPUTER.2`). On each, a program ends when nothing more can happen: it
+//! (`P7-COMPUTER.2`), or `hifive1b-lab-v0`, a board with a microcontroller, which takes a 32-bit file and starts it as
+//! the real one does ([`hifive1`], `MCU-FE310.4`). On each, a program ends when nothing more can happen: it
 //! jumps to itself, or waits, and no interrupt can come. It has crashed when a trap leads to a
 //! handler whose first instruction traps to itself for ever, as when no handler was ever set. The
 //! program's console text goes to standard output and nothing else does, so it can be redirected;
@@ -76,6 +77,7 @@ use std::process::ExitCode;
 mod assembled;
 mod design;
 mod disk;
+mod hifive1;
 mod live;
 mod network;
 mod save;
@@ -98,7 +100,7 @@ const VIRTBOARD: &str = "virtboard-lab-v0";
 const COMPUTER: &str = "computer-lab-v0";
 /// The boards with a model that was written for them. The machine of any other is always put together from its
 /// description.
-const WRITTEN: [&str; 3] = [NETBOARD, VIRTBOARD, COMPUTER];
+const WRITTEN: [&str; 4] = [NETBOARD, VIRTBOARD, COMPUTER, hifive1::NAME];
 /// The processor has the C extension, so an instruction starts at any even address.
 const IALIGN_BITS: u64 = 16;
 /// Steps between two looks at the console: some milliseconds. Keys arrive at a look.
@@ -124,6 +126,7 @@ pub fn command(args: &[String]) -> ExitCode {
                     Assembled::new(plan, serial, disk)
                 })
             }
+            Ok(request) if request.board == hifive1::NAME => hifive1::run(&request),
             Ok(request) if request.board == VIRTBOARD => {
                 run(&request, |serial, _, _| Virtboard::new(serial))
             }
@@ -150,7 +153,10 @@ pub fn command(args: &[String]) -> ExitCode {
                         print!("{text}");
                         ExitCode::SUCCESS
                     }
-                    None => usage(&format!("board hardware: {}", no_board(board))),
+                    None => usage(&format!(
+                        "board hardware: {}",
+                        has_none(board, "description")
+                    )),
                 }
             }
             _ => usage("board hardware: takes --board and nothing else"),
@@ -229,7 +235,7 @@ impl Request {
             } else if let Some(path) = arg.strip_prefix("--resume=") {
                 request.resume = Some(path.to_owned());
             } else if let Some(name) = arg.strip_prefix("--board=") {
-                if hardware::description(name).is_none() {
+                if name != hifive1::NAME && hardware::description(name).is_none() {
                     return Err(no_board(name));
                 }
                 request.board = name.to_owned();
@@ -313,6 +319,9 @@ impl Request {
             (Some(after), Some(file)) => Some((after, file)),
             _ => return Err("--snapshot and --snapshot-after belong together".to_owned()),
         };
+        if request.board == hifive1::NAME {
+            hifive1::fits(&request)?;
+        }
         request.fits_a_snapshot()?;
         request.program = program.ok_or("a program is required, as an ELF file")?;
         Ok(request)
@@ -360,9 +369,18 @@ impl Request {
     }
 }
 
+/// Why a board that has no `what` has none.
+fn has_none(board: &str, what: &str) -> String {
+    if board == hifive1::NAME || hardware::description(board).is_some() {
+        format!("{board} has no {what} yet")
+    } else {
+        no_board(board)
+    }
+}
+
 fn no_board(name: &str) -> String {
     let boards = hardware::DESCRIPTIONS.iter().map(|(board, _)| *board);
-    let boards: Vec<&str> = boards.collect();
+    let boards: Vec<&str> = boards.chain([hifive1::NAME]).collect();
     let (last, others) = boards.split_last().expect("there are boards");
     format!("no board {name}: {} or {last}", others.join(", "))
 }
@@ -1444,7 +1462,7 @@ fn remarks(board: &mut impl Machine) {
 fn probes(board: &str) -> ExitCode {
     let mut subjects = probe::SUBJECTS.iter();
     let Some(subject) = subjects.find(|subject| subject.board == board) else {
-        return usage(&format!("board probe: {}", no_board(board)));
+        return usage(&format!("board probe: {}", has_none(board, "probes")));
     };
     let mut failed = 0;
     for probe in subject.all() {

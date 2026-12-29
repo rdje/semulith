@@ -37,8 +37,8 @@
 //!   error); 1 — the model reported a model error or an undefined case; 2 —
 //!   usage, unreadable inputs, or an ELF the loader refuses.
 //! - `semulith board run <elf> [--board NAME] [--steps N] [--serial-input TEXT] [--serial-script FILE] [--serial-live FILE] [--frames FILE] [--disk FILE] [--disk-read-only FILE] [--design NAME@ADDRESS[:SOURCE]] [--simulator COMMAND] [--other-machine COMMAND] [--network-record FILE] [--network-replay FILE] [--restarts N] [--snapshot-after N] [--snapshot FILE] [--resume FILE] [--stop-at ADDRESS] [--save DIRECTORY] [--assembled]`
-//!   and `semulith board probe` — run a program on `netboard-lab-v0`, `virtboard-lab-v0`, `computer-lab-v0`, `oddboard-lab-v0` or
-//!   `clockboard-lab-v0`, or the
+//!   and `semulith board probe` — run a program on `netboard-lab-v0`, `virtboard-lab-v0`, `computer-lab-v0`, `oddboard-lab-v0`,
+//!   `clockboard-lab-v0` or `hifive1b-lab-v0`, or the
 //!   first one's firmware probes (`P5-BOARD.16`, `P5-BOARD.15`; the module `board` has the details).
 //! - `semulith demo [--guest NAME] [--mutate NAME] [--json]` — run a tracked guest
 //!   under the real or a mutated model (`LAB-BENCH.1`) and print the full

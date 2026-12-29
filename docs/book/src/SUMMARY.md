@@ -5,6 +5,7 @@
 # Using Semulith
 
 - [First steps](using/first-steps.md)
+- [Boards with a microcontroller](using/microcontrollers.md)
 - [The commands](using/commands.md)
 
 # The project

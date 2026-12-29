@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-FE-0011 (leaf MCU-FE310.4 slice a) — A program for a real microcontroller board runs
+
+A program that was built for SiFive's HiFive1 Rev B runs with `semulith board run program.elf --board hifive1b-lab-v0`. The board starts it the way the
+real one does, from its flash memory, and shows what it prints. The command also says what is hard to see on a real board, such as a serial port at a wrong
+rate. 82 mistakes planted on purpose were all caught. The board's own dossier comes next.
+
 ## SEMULITH-FE-0010 (leaf MCU-FE310.3 slice b) — The first microcontroller
 
 The FE310-G002, SiFive's 32-bit microcontroller, runs as a whole: processor, clocks, pins, timers, serial ports, serial interfaces, modulators and
@@ -256,8 +262,4 @@ The third board is the second one with an interrupt controller and a disk. A pro
 ## SEMULITH-P7-0003 (leaf P7-COMPUTER.2 slice b) — A disk, for the machine that keeps its files
 
 The laboratory's machines forget everything when they are switched off. This is the disk that will change that: the simple one that virtual machines offer, for which Linux has a driver. It has a written contract of 58 rules, a book and a model. The model met all 26 predictions at once, agrees with a plain second account over 20,000 random requests, survives a queue full of nonsense, and catches 93 mistakes planted on purpose. What a program writes and does not flush is lost when the power goes, as on a real disk. No board uses it yet; the one that will comes next.
-
-## SEMULITH-P7-0002 (leaf P7-COMPUTER.2 slice a) — An interrupt controller, for the machine with a disk
-
-A disk works while the processor does something else, and then has to say that it is done. RISC-V's interrupt controller carries that message. It now has a written contract of 30 rules, a book and a model, tested on the rules, on a second plain account of the same behaviour, and with 40 mistakes planted on purpose, all of them caught. No board uses it yet; the disk comes next.
 

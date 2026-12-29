@@ -24,6 +24,7 @@ per-part ceiling (`P4-SYSTEM.14` a42au).
 | `scripts/derive_e31_expectations.py` | what must a guest of the 32-bit processor do at each step, by the specification alone? | writes the records; `--check`; `--self-test` |
 | `scripts/run_e31_smoke.py` | do Sail and Spike do the same as those records? | `python3 -B scripts/run_e31_smoke.py [GUEST …]`; needs the reference binaries; a difference that is not named is a finding |
 | `scripts/sail_settings.py` | with which settings does Sail stand for a unit, and why? | `python3 -B scripts/sail_settings.py e31-lab-v0`, from the unit's `reference/sail-settings.sexp` |
+| `semulith board run --board hifive1b-lab-v0` | does my program for the HiFive1 Rev B run, and what would I not see at the real board? | `cargo run --release -p semulith-cli -- board run program.elf --board hifive1b-lab-v0`; a 32-bit file that starts at `0x2001_0000` (`MCU-FE310.4`) |
 | `scripts/gate_report.py` | what does the gate actually say right now, and why is it not `passed`? | `scripts/gate_report.py <profile> [--gate G0|G1] [--stdout]` |
 | `scripts/board_gate.py` | the same, for a board: which of its five axes is open, and who owns it? | `scripts/gate_report.py <board> --gate BOARD --stdout`; `scripts/board_gate.py --self-test` |
 | `scripts/linux_gate.py` | the same, for a software system: which of its eight axes is open, and who owns it? | `scripts/gate_report.py <system> --gate LINUX --stdout`; `scripts/linux_gate.py --self-test` |

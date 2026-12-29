@@ -47,7 +47,8 @@ The exit status is 0 if the program ended or passed or the run stopped where you
 - `--snapshot`, and `--save`;
 - `--network-replay`, and one of the other two options of the network;
 - `--design`, and one of the first three boards without `--assembled`;
-- `--restarts`, and `netboard-lab-v0`, which no program can reset.
+- `--restarts`, and `netboard-lab-v0`, which no program can reset;
+- a snapshot, `--save` or `--restarts`, and a [board with a microcontroller](microcontrollers.md).
 
 [Co-simulation](../plan/cosimulation/on-a-board.md) has a whole run with a design. The page "Running a program" in the books of `virtboard-lab-v0` and `computer-lab-v0`, in `docs/models/`, has the acts of a script, the messages at the end of a run, and what the
 program at the other end of the network has to say.
@@ -63,7 +64,7 @@ the board against it.
 
 ## `semulith board probe`
 
-Runs the small test programs that belong to a board, and says for each whether it passed. `oddboard-lab-v0` and `clockboard-lab-v0` have none here. The exit status is 0 if all passed, and 1 otherwise.
+Runs the small test programs that belong to a board, and says for each whether it passed. `oddboard-lab-v0`, `clockboard-lab-v0` and the boards with a microcontroller have none here. The exit status is 0 if all passed, and 1 otherwise.
 
 | Option | Meaning |
 | --- | --- |

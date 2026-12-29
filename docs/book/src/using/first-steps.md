@@ -79,8 +79,9 @@ A program that never ends stops after 100,000,000 instructions, or after as many
 | `computer-lab-v0` | the same with an interrupt controller, a disk and a network card; boots Linux from the disk | `0x8000_0000` |
 | `oddboard-lab-v0` | about the parts of `virtboard-lab-v0` and an interrupt controller, all at unusual addresses, to find software that takes too much for granted | `0x4000_0000` |
 | `clockboard-lab-v0` | a serial port, a timer, an interrupt controller and a clock with the date and an alarm | `0x8000_0000` |
+| `hifive1b-lab-v0` | SiFive's HiFive1 Rev B, with a microcontroller of 32 bits, three lights and a serial port | `0x2001_0000`, in the flash memory |
 
-All five have the same processor, `rv64gc-lab-v0`, with 64 bits. Each has a book of its own in `docs/models/`, with its address map and what a program should know. A program for one of them
+The first five have the same processor, `rv64gc-lab-v0`, with 64 bits, and [Boards with a microcontroller](microcontrollers.md) is about the others. Each of the five has a book of its own in `docs/models/`, with its address map and what a program should know. A program for one of them
 does not run on each of the others: on `netboard-lab-v0` the program above crashes at its first `sb`, because the serial port is somewhere else there, and the command says so.
 
 ## 5. Give the program something to read
@@ -114,7 +115,7 @@ login to the end, has 4,661,850,805 of them.
 
 ## What does not work yet
 
-- The command runs programs for RISC-V with 64 bits. The other processors in [The models](../models.md) have no board that the command knows.
+- The command runs programs for RISC-V: with 64 bits, and with 32 bits on the HiFive1. The other processors in [The models](../models.md) have no board that the command knows.
 - It is a model that is made to be right and to be read. It is much slower than a real computer.
 - Nothing here is connected to your own network. The other end of the network card is a program that you name, or nobody.
 - The boards follow no real board to the last detail. Each board's book says what it leaves out.
