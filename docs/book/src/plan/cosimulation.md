@@ -127,6 +127,14 @@ What follows from this:
 - For an access `req`, `we`, `addr` and `wdata` are set behind an edge and stay until `ready` was 1 before an edge. Behind that edge they may change, to the next access too.
 - So an access takes two edges: the one at which it is taken, and the one before which `ready` and `rdata` can be read.
 
+### The comparison
+
+`semulith-timer PROGRAM` starts the program `PROGRAM`, which has to speak the messages and to have a design `timer`, and compares it with the model behind
+every edge: first the example below, then 2,000 random steps, then the same steps again. Another number of steps is `--steps N`, and another program
+`--seed N`. It ends with 0 if everything agrees and with 1 at the first difference, which it names by its edge.
+
+`semulith-standin` can be at the other end. Its timer was written from this text too, but by the same hand as the model.
+
 ### A worked example
 
 The inputs are those at the edge, and all the rest is what there is behind it. COMPARE is hexadecimal where it is ffffffff, all other numbers are decimal. It was computed from the rules above by a small script, not by a simulator.

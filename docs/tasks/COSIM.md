@@ -79,18 +79,24 @@ Two uses follow, in this order:
   that shows it if they do not is part of the tests here, and is needed again for `.4`.
 
 - ID: `COSIM.3` — **the timer, twice**
-  Status: `pending`
-  Goal: the timer as a unit with a dossier and a model like any other, and as a second description in the stand-in, written from the text alone.
+  Status: `done` (`2026-12-29`)
+  Goal: the timer as a model, and as a second description in the stand-in, written from the text alone.
   Acceptance: the example of the text, a list of random accesses, the same list again, and planted mistakes on both sides.
+  Done (`2026-12-29`, `SEMULITH-CO-0003`; evidence target/cosim/c): **the timer's model and its design agree** over the text's example and 20,000 random steps, 43,108 edges with
+  4,950 reads, in two processes. The program `semulith-timer PROGRAM` makes the comparison with whatever program speaks the messages, so `.4` needs no more
+  of our side. The random program aims at the hard places: a match together with a write of each register, and a reset in the middle of an access.
+  **What this does not show**: both descriptions here have one author. A sentence of the text that was read wrongly was read wrongly twice. `.4` is the test of that.
+  Changed on the way: the timer is no unit with a dossier yet. A dossier names a published source, and no board has this timer. `.5` puts it on a
+  board, and there it gets one.
 
 - ID: `COSIM.4` — **the timer in NEXSIM**
-  Status: `blocked` (NEXSIM builds its server when its own user says so)
+  Status: `pending`
   Goal: the comparison of `.3` with NEXSIM's design at the other end.
   Acceptance: as for `.3`, with the versions of both programs in the record.
 
 - ID: `COSIM.5` — **a design on a board**
   Status: `pending`
-  Goal: a part of a board that answers through the messages. The processor waits as long as the design makes it wait.
+  Goal: the timer as a unit with a dossier, and a part of a board that answers through the messages. The processor waits as long as the design makes it wait.
   Acceptance: a program uses the timer on a board and sees no difference between the model and the design; a board with such a part refuses to be saved.
 
 - ID: `COSIM.6` — **the published RTL of a chip judges its model**
@@ -103,7 +109,8 @@ Two uses follow, in this order:
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `COSIM.3` | `pending` | the first comparison; both descriptions of the timer can be written here |
+| 1 | `COSIM.4` | `pending` | the comparison with a design by other hands; NEXSIM's timer is ready |
+| 2 | `COSIM.5` | `pending` | the timer on a board; it waits for nobody |
 
 ## Decisions
 
@@ -125,6 +132,7 @@ Two uses follow, in this order:
 | --- | --- | --- | --- |
 | `2026-12-29` | `COSIM.1` | the example of the timer, computed by a script here and by a second one that NEXSIM wrote from the text | the 19 rows are the same; NEXSIM reports 4,000 random runs of 40 edges against the sentences that follow from the rules |
 | `2026-12-29` | `COSIM.2` | `cargo test -p semulith-cosim`; planted faults | 28 tests pass, 6 of them with the stand-in as a process; 106 of 106 faults caught |
+| `2026-12-29` | `COSIM.3` | `cargo test -p semulith-cosim`; planted faults; `semulith-timer` with the stand-in | 39 tests pass; 66 of 66 faults caught; 43,108 edges agree, twice |
 
 ## Commit Log
 
@@ -132,6 +140,7 @@ Two uses follow, in this order:
 | --- | --- | --- |
 | `COSIM.1` | `SEMULITH-CO-0001` | the tree, its decision, and the two texts |
 | `COSIM.2` | `SEMULITH-CO-0002` | the crate `semulith-cosim` with its stand-in |
+| `COSIM.3` | `SEMULITH-CO-0003` | the timer as a model and as a design, and the program that compares them |
 
 `COSIM.2` (`2026-12-29`, `SEMULITH-CO-0002`):
 
@@ -140,7 +149,15 @@ Two uses follow, in this order:
 - [x] **ADDRESSED (verified)** — `cargo test -p semulith-cosim` → `test result: ok. 28 passed; 0 failed` over its two test programs; `python3 -B target/cosim/b/faults.py` → 106 planted faults, each caught.
 - [x] **NO REGRESSION** — no other crate depends on it, and none was changed. `cargo clippy -p semulith-cosim --all-targets -- -D warnings` → rc=0.
 
+`COSIM.3` (`2026-12-29`, `SEMULITH-CO-0003`):
+
+- [x] **ROOT CAUSE (the issue)** — the text of the timer had an example, and nothing here ran it: `git ls-files crates/semulith-cosim/src/timer.rs | wc -l` gave 0.
+- [x] **FIX** — `semulith_cosim::timer` with the model and the comparison, `standin::Timer` with the design, and the program `semulith-timer`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-cosim` → `test result: ok`, 39 tests; `python3 -B target/cosim/c/faults.py` → 66 planted faults on both sides and in the comparison, each caught; `semulith-timer semulith-standin` → exit=0.
+- [x] **NO REGRESSION** — the tests of `.2` are among these. No other crate depends on this one. `cargo clippy -p semulith-cosim --all-targets -- -D warnings` → rc=0.
+
 ## Changelog
 
+- `2026-12-29`: `.3` done (`SEMULITH-CO-0003`): the timer, twice, and a program that compares.
 - `2026-12-29`: `.2` done (`SEMULITH-CO-0002`): our side of the messages, and a stand-in for the simulator.
 - `2026-12-29`: tree created, `.1` done (`SEMULITH-CO-0001`).

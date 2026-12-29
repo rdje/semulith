@@ -10,11 +10,20 @@ use std::collections::VecDeque;
 type Spoils = fn(&mut Vec<String>);
 
 /// The stand-in without a process.
-struct Direct {
+pub(crate) struct Direct {
     server: Server,
     /// The request whose answer is spoiled, and how.
     spoils: Option<(&'static str, Spoils)>,
     lines: VecDeque<String>,
+}
+
+/// The stand-in with these designs.
+pub(crate) fn serves(designs: Vec<Entry>) -> Direct {
+    Direct {
+        server: Server::new(designs),
+        spoils: None,
+        lines: VecDeque::new(),
+    }
 }
 
 fn direct(spoils: Option<(&'static str, Spoils)>) -> Direct {
@@ -30,9 +39,8 @@ fn direct(spoils: Option<(&'static str, Spoils)>) -> Direct {
         ("keeps", || Box::new(Keeps(None))),
     ];
     Direct {
-        server: Server::new([designs(), more.to_vec()].concat()),
         spoils,
-        lines: VecDeque::new(),
+        ..serves([designs(), more.to_vec()].concat())
     }
 }
 

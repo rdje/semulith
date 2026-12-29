@@ -71,3 +71,74 @@ fn a_process_that_does_not_end_well() {
     let it = Simulator::open(start(&[], 20_000).unwrap(), "register").unwrap();
     assert!(it.bye().is_ok());
 }
+
+fn compares(words: &[&str]) -> (Option<i32>, String, String) {
+    let done = Command::new(env!("CARGO_BIN_EXE_semulith-timer"))
+        .args(words)
+        .output()
+        .unwrap();
+    let text = |bytes| String::from_utf8(bytes).unwrap();
+    (done.status.code(), text(done.stdout), text(done.stderr))
+}
+
+/// The comparison of the timer, with the stand-in as the other simulator.
+#[test]
+fn the_timer_in_two_processes() {
+    let standin = env!("CARGO_BIN_EXE_semulith-standin");
+    let (status, said, wrong) = compares(&["--seed", "7", "--steps", "500", standin]);
+    assert_eq!((status, wrong.as_str()), (Some(0), ""));
+    let lines: Vec<&str> = said.lines().collect();
+    assert!(lines[0].ends_with(": the example of the text agrees over 19 edges"));
+    assert!(lines[1].starts_with("seed 7: 500 random steps agree over "));
+    assert_eq!(
+        lines[2..],
+        ["the same again: every answer is the same, word for word"]
+    );
+}
+
+#[test]
+fn a_comparison_that_cannot_be_made() {
+    let standin = env!("CARGO_BIN_EXE_semulith-standin");
+    for words in [
+        &[][..],
+        &["--seed"],
+        &["--seed", "x", standin],
+        &["--fast", standin],
+        &["--hertz", "0", standin],
+    ] {
+        let (status, said, wrong) = compares(words);
+        assert_eq!((status, said.as_str()), (Some(2), ""), "{words:?}");
+        assert!(wrong.starts_with("usage: semulith-timer "));
+    }
+    let (status, _, wrong) = compares(&[standin, "ends", "9"]);
+    assert_eq!(
+        (status, wrong.as_str()),
+        (Some(3), "semulith-timer: the simulator has ended\n")
+    );
+}
+
+/// A timer that never interrupts, and a simulator that never says the same twice.
+#[test]
+fn a_comparison_that_finds_something() {
+    let standin = env!("CARGO_BIN_EXE_semulith-standin");
+    let (status, said, wrong) = compares(&[standin, "deaf", "0"]);
+    assert_eq!((status, said.as_str()), (Some(1), ""));
+    assert_eq!(
+        wrong,
+        "semulith-timer: behind edge 8 the design has irq = 0, and the model 0x1\n"
+    );
+    let (status, said, wrong) = compares(&["--steps", "5", standin, "restless", "1"]);
+    assert_eq!((status, said.lines().count()), (Some(1), 2), "{wrong}");
+    assert!(wrong.starts_with("semulith-timer: the answer breaks the rule Repeats: "));
+}
+
+/// Another seed is another program.
+#[test]
+fn a_comparison_with_another_seed() {
+    let standin = env!("CARGO_BIN_EXE_semulith-standin");
+    let line = |seed| {
+        let (_, said, _) = compares(&["--steps", "50", "--seed", seed, standin]);
+        said.lines().nth(1).unwrap()[7..].to_owned()
+    };
+    assert_ne!(line("3"), line("4"));
+}

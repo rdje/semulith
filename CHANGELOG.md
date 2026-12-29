@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-CO-0003 (leaf COSIM.3) — A model and a design of one timer run side by side and agree
+
+The timer that Semulith and NEXSIM each build from one text exists here twice: as a model, and as a design with registers and a clock. The new program
+`semulith-timer` runs both in two processes and compares every output behind every clock edge. They agree over 20,000 random steps, 43,108 edges, and a second run gives the
+same answers word for word. 66 mistakes planted in the model, the design and the comparison were all caught. The same program will compare NEXSIM's timer.
+
 ## SEMULITH-CO-0002 (leaf COSIM.2) — Semulith can speak to an event-driven simulator
 
 The crate `semulith-cosim` starts a simulator as a child process, makes the clock for its design, samples the outputs just before each edge, and does bus
@@ -245,12 +251,4 @@ The kernel's own documentation says in which state it must be started. Those req
 ## SEMULITH-P6-0004 (leaf P6-LINUX.4 slice b) — You can type to a program on a modelled board
 
 A person can now type to a program while it runs on a board, for example in the Linux shell. The command writes down what was typed and when, so the same session can be played again exactly.
-
-## SEMULITH-XTASK-0119 (leaf XTASK.26) — A check no longer counts what a busy host adds
-
-One control of the commit gate plants a fault in the program that collects reference runs, and expects one test to fail. On a busy host the same fault made other tests fail as well, so a good commit was refused. That fault is now judged by its own test alone, which imitates the host.
-
-## SEMULITH-P6-0003 (leaf P6-LINUX.6) — Linux reboots on the modelled board
-
-A program that asks its board for a reset can now get one: the board and the processor start cold, and the program is loaded again. In the recorded session Linux reboots from its shell, boots a second time, passes the same checks and powers off.
 

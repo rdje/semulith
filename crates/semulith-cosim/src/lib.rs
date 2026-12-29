@@ -9,12 +9,15 @@
 //! - [`Bus`] does a read or a write with a request and a ready signal, and counts the edges.
 //! - [`standin`] is a small simulator for designs written in Rust, so that tests need no other one.
 //!
+//! [`timer`] is the first part that both sides have built, and its comparison.
+//!
 //! An unknown bit is an error where it is sampled, and never a 0.
 
 mod clock;
 mod link;
 mod simulator;
 pub mod standin;
+pub mod timer;
 mod value;
 
 pub use clock::{Bus, Clock, Clocked, Done, Signals};

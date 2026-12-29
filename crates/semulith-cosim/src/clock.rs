@@ -1,5 +1,5 @@
 //! The clock, the edges at which both sides look at each other, and a bus access.
-use crate::{Error, Link, Simulator, Value, Way};
+use crate::{Change, Error, Link, Simulator, Value, Way};
 
 /// A second in femtoseconds.
 const SECOND: u128 = 1_000_000_000_000_000;
@@ -44,6 +44,8 @@ pub struct Clocked<L> {
     changes: Vec<(usize, Value)>,
     /// The outputs as they were just before the last edge.
     sampled: Vec<Value>,
+    /// What the simulator told of the time between the last two edges.
+    between: Vec<Change>,
     edges: u64,
 }
 
@@ -85,6 +87,7 @@ impl<L: Link> Clocked<L> {
             outputs,
             changes: Vec::new(),
             sampled: Vec::new(),
+            between: Vec::new(),
             edges: 0,
         })
     }
@@ -133,7 +136,7 @@ impl<L: Link> Clocked<L> {
             let low = [(self.pin, Value::bit(false))];
             self.simulator.set(last + (at - last) / 2, &low)?;
         }
-        self.runs(at - 1)?;
+        self.between = self.runs(at - 1)?;
         self.sampled = self.simulator.get(&self.outputs)?;
         self.simulator.set(at, &[(self.pin, Value::bit(true))])?;
         self.runs(at)?;
@@ -141,11 +144,19 @@ impl<L: Link> Clocked<L> {
         Ok(())
     }
 
-    fn runs(&mut self, until: u64) -> Result<(), Error> {
-        match self.simulator.run(until)?.finished {
+    fn runs(&mut self, until: u64) -> Result<Vec<Change>, Error> {
+        let ran = self.simulator.run(until)?;
+        match ran.finished {
             Some(time) => Err(Error::Finished(time)),
-            None => Ok(()),
+            None => Ok(ran.changes),
         }
+    }
+
+    /// The outputs that changed between the last two edges, and not at the first of them. A design whose outputs are registers has none. If there
+    /// was only one edge, these are the first values of all outputs.
+    #[must_use]
+    pub fn between(&self) -> &[Change] {
+        &self.between
     }
 
     /// What an output was just before the last edge, with its unknown bits.

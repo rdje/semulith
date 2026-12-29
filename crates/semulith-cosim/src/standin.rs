@@ -5,6 +5,9 @@
 use crate::{Port, Value, Way};
 use std::collections::BTreeMap;
 
+mod timer;
+pub use timer::Timer;
+
 /// What a design does at a time.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reaction {
@@ -281,7 +284,10 @@ impl Opened {
 /// The designs of the program `semulith-standin`.
 #[must_use]
 pub fn designs() -> Vec<Entry> {
-    vec![("register", || Box::new(Register::default()))]
+    vec![
+        ("register", || Box::new(Register::default())),
+        ("timer", || Box::new(Timer::default())),
+    ]
 }
 
 /// A register of eight bits with a reset, as a first example. `sum` is what it has and what comes next, added without a clock.
