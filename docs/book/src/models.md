@@ -58,6 +58,8 @@ Registered units:
   memory of the FE310-G002 that is programmed once, with its controller. No board composes it yet.
 - **`spi-nor-lab-v0`** (kind: device) — `docs/models/spi-nor-lab-v0/`. A serial
   flash memory as it stands beside a microcontroller, after the data sheet of the W25Q128JV. The HiFive1 Rev B has one of this kind.
+- **`rp2040-resets-lab-v0`** (kind: device) — `docs/models/rp2040-resets-lab-v0/`. The reset
+  controller of the RP2040: 25 parts of the chip that a program lets go. No board composes it yet.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network
   device of VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 - **`computer-lab-v0`** (kind: board) — `docs/models/computer-lab-v0/`. The third board: the second one with

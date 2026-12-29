@@ -15,7 +15,8 @@
 //! controller, [`virtio_blk`] a disk and [`virtio_net`] a network card. [`computer`] is the third board,
 //! `computer-lab-v0`: the second with those three. [`prci`] is the clock generator, [`gpio`] the pins, [`aon`] the always-on domain, [`pwm`] a modulator, [`spi`] a serial interface and [`otp`] the memory that is programmed once, all of the FE310-G002, and [`flash`] is a memory that hangs on such an interface. [`fe310`] is that chip, composed, and [`hifive1`] the board that carries both, `hifive1b-lab-v0`. [`carry`] takes the whole state of the last two out of them, and puts it back.
 //! [`beside`] is a block that stands beside a board, and whose inside can be in another simulator.
-//! [`hardware`] has what each board says of itself.
+//! [`hardware`] has what each board says of itself. [`rp2040_bus`] is what the devices of the RP2040 share, and
+//! the modules `rp2040_…` are those devices, which no board has yet.
 #![forbid(unsafe_code)]
 
 #[macro_use]
@@ -50,6 +51,8 @@ pub mod probe;
 pub mod pwm;
 mod ram;
 pub mod registers;
+pub mod rp2040_bus;
+pub mod rp2040_resets;
 pub mod spi;
 pub mod tl16c550c;
 pub mod uart;

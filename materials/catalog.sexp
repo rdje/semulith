@@ -920,15 +920,15 @@
     (revision "RP-008371-DS-1 2025-02-20")
     (release-kind final)
     (pages 642)
-    (licence "unrecorded")
-    (licence-evidence "not yet read from the document — recorded as unrecorded rather than guessed")
+    (licence "CC-BY-ND-4.0")
+    (licence-evidence "read 2026-12-30 (MCU-RP2040.2) from the colophon, page 1 of the document: \"This documentation is licensed under a Creative Commons Attribution-NoDerivatives 4.0 International (CC BY-ND).\" Nothing of it is redistributed.")
     (corpus "chipdoc")
     (corpus-path "raspberry-pi/mcu/rp2040/current/RP-008371-DS-1_2025-02-20_RP2040_Datasheet.pdf")
     (cache-path "raspberry-pi/rp2040-ds.pdf")
     (sha256 "be56fbb75ba0ae9e26558a73c93ac3e75c2ad4e6878d3b6703de2a76d886ea8c")
     (bytes 5301205)
     (supplies "dual Cortex-M0+ (Armv6-M), the memory map, PIO and every peripheral")
-    (status candidate)
+    (status adopted)
     (note "`P5-BOARD` material, and it pairs exactly with ARM-M-DDI0419E: the architecture manual gives
            the 374-page instruction set, this gives the part built around it. Processor and board,
            two documents, one system — the cleanest test of the layer boundary in the catalogue."))

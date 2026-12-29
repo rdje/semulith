@@ -1,0 +1,35 @@
+;; profile.sexp — the decisions of `rp2040-resets-lab-v0` (MCU-RP2040.2, 2026-12-30), a reset controller: 25 parts of a chip that a program lets go.
+;; Each statement is its requirement's and its obligation's, word for word (RECORD-SCHEMA rules 4 and 9).
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/rp2040-resets-lab-v0/profile.sexp schema/profile.sexp
+
+(profile (id "rp2040-resets-lab-v0") (chapter_version "RP2040 data sheet, build 3184e62 of 2025-02-20") (spec_revision "3184e62")
+  (comment "No architecture, harts or fetch width: the block belongs to a chip, not to a processor. EXPERIMENTAL."
+           "No board composes it yet.")
+  (sources "RP2040-DS")
+  (state (authority architecture) (source "RP2040 data sheet 3184e62 §2.14.3")
+         (comment "Two registers. What is out of reset follows from the first."))
+  (vehicle (route device-model) (comparison register-expectations) (authority laboratory)
+           (source "docs/tasks/MCU-RP2040.md, leaf MCU-RP2040.2; decision_device-applicability-by-declared-vehicle: the evidence is register reads derived from the data sheet (expectations/), not a trace of instructions"))
+  (scope (count_base 3) (count_total 3) (authority architecture) (source "RP2040 data sheet 3184e62 §2.14.3")
+    (comment "The three registers of Table 201. Out of scope: what each part does when it is reset, which is that part's own unit.")
+    (mmio_registers "RESET")
+    (mmio_registers "WDSEL")
+    (mmio_registers "RESET_DONE"))
+  (decision (id "D-RST-MAP") (authority architecture) (statement "Every register is 32 bits wide: RESET at 0x0, WDSEL at 0x4 and RESET_DONE at 0x8.") (source "RP2040 data sheet 3184e62 §2.14.3, Table 201"))
+  (decision (id "D-RST-ALIAS") (authority architecture) (statement "Each register is there four times. A write at its offset + 0x1000 toggles the bits that the data has set, one at + 0x2000 sets them, and one at + 0x3000 clears them; the other bits stay.") (source "RP2040 data sheet 3184e62 §2.1.2"))
+  (decision (id "D-RST-ALIAS-READ") (authority architecture) (statement "What a read at one of the three other places gives is not specified.") (source "RP2040 data sheet 3184e62 §2.1.2"))
+  (decision (id "D-RST-NARROW-WRITE") (authority architecture) (statement "A write of 8 or 16 bits writes the whole register, with the data repeated over the 32 bits.") (source "RP2040 data sheet 3184e62 §2.1.4"))
+  (decision (id "D-RST-NARROW-READ") (authority architecture) (statement "A read of 8 or 16 bits gives that part of the register.") (source "RP2040 data sheet 3184e62 §2.1.4"))
+  (decision (id "D-RST-ACCESS-OTHER") (authority architecture) (statement "What a misaligned access does, or one of more than 32 bits, is not specified.") (source "RP2040 data sheet 3184e62 §2.1.4"))
+  (decision (id "D-RST-RESERVED") (authority architecture) (statement "What an access to an offset that the map does not name does is not specified.") (source "RP2040 data sheet 3184e62 §2.14.3, Table 201"))
+  (decision (id "D-RST-RESERVED-BITS") (authority architecture) (statement "Bits 25 to 31 of the three registers are marked reserved. What they read, and what a write to them does, is not specified.") (source "RP2040 data sheet 3184e62 Tables 202, 203 and 204"))
+  (decision (id "D-RST-READ-ONLY") (authority architecture) (statement "A write to a register or a field that can only be read is ignored.") (source "RP2040 data sheet 3184e62 Appendix A"))
+  (decision (id "D-RST-PARTS") (authority architecture) (statement "Bits 0 to 24 of each register stand for these parts, in this order: ADC, BUSCTRL, DMA, I2C0, I2C1, IO_BANK0, IO_QSPI, JTAG, PADS_BANK0, PADS_QSPI, PIO0, PIO1, PLL_SYS, PLL_USB, PWM, RTC, SPI0, SPI1, SYSCFG, SYSINFO, TBMAN, TIMER, UART0, UART1 and USBCTRL.") (source "RP2040 data sheet 3184e62 Tables 202, 203 and 204"))
+  (decision (id "D-RST-HOLD") (authority architecture) (statement "A part is held in reset while its bit in RESET is 1, and let go when the bit is 0.") (source "RP2040 data sheet 3184e62 §2.14.2; Table 202"))
+  (decision (id "D-RST-DONE") (authority architecture) (statement "A bit of RESET_DONE is 1 once its part is out of reset, and 0 while it is held.") (source "RP2040 data sheet 3184e62 §2.14.2; Table 204"))
+  (decision (id "D-RST-DONE-DELAY") (authority architecture) (statement "How long it takes from the release of a part until its bit in RESET_DONE is 1 is not specified.") (source "RP2040 data sheet 3184e62 §2.14.2"))
+  (decision (id "D-RST-WATCHDOG") (authority architecture) (statement "When the watchdog fires, it resets the parts whose bits in WDSEL are 1, and no others through this block.") (source "RP2040 data sheet 3184e62 §2.14.2; Table 203"))
+  (decision (id "D-RST-WATCHDOG-HELD") (authority architecture) (statement "Whether a part that the watchdog has reset is held afterwards, until a program lets it go, is not specified.") (source "RP2040 data sheet 3184e62 §2.14.2; Table 203"))
+  (decision (id "D-RST-WATCHDOG-SELECT") (authority architecture) (statement "What WDSEL holds after the watchdog has fired is not specified.") (source "RP2040 data sheet 3184e62 §2.14.2; Table 203"))
+  (decision (id "D-RST-RESET") (authority architecture) (statement "After a power-up, and when the power-on state machine resets the block, every part is held, RESET_DONE is 0, and WDSEL chooses none.") (source "RP2040 data sheet 3184e62 §2.14.1; §2.14.2; Tables 202, 203 and 204")))

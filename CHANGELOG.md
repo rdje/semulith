@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0002 (leaf MCU-RP2040.2 slice a) — The first device of the RP2040: its reset controller
+
+The microcontroller of the Raspberry Pi Pico gets its first device. The reset controller holds 25 parts of the chip after a power-up, and a
+program lets go what it needs. What all devices of the chip share came with it: each register can be written, toggled, set and cleared bit by
+bit. The contract has 17 rules, a book and a model, and 60 mistakes planted on purpose were all caught. No board uses it yet.
+
 ## SEMULITH-RP-0001 (leaf MCU-RP2040.1 slice a) — The first Arm processor: an engine for the Cortex-M0+
 
 Arm's Cortex-M0+ is the processor of Raspberry Pi's RP2040 and of many other microcontrollers. Its engine is a new crate, `semulith-armv6m`. The 86
@@ -260,8 +266,4 @@ The computer with a disk has a book now: what it was built from, what those docu
 ## SEMULITH-P7-0006 (leaf P7-COMPUTER.2 slice e) — When the disk writes a wrong byte, we know whose fault it is
 
 The third board has its own small test programs: one drives the disk, one follows an interrupt from the serial port to the processor, and one asks for everything that must be refused. The disk writes memory by itself, so the judge now also checks each byte it writes, each interrupt line, and what is left on the disk when the power goes. If something is wrong, it names the board, the device or the processor.
-
-## SEMULITH-P7-0005 (leaf P7-COMPUTER.2 slice d) — A file on your computer is the machine's disk
-
-`semulith board run program.elf --board computer-lab-v0 --disk my.img` runs a program on the third board, and `my.img` is its disk. What the program writes and flushes is in the file when the command ends, and the next run finds it. What it forgot to flush is lost, as on a real machine, and the command says so. The file is replaced in one move, so a run that is cut off never leaves half a disk.
 

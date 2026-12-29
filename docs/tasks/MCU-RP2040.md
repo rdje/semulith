@@ -53,11 +53,16 @@ register description as data, and the Raspberry Pi Pico is a board that people h
   of several registers that an interrupt breaks off.
 
 - ID: `MCU-RP2040.2` — **the devices**
-  Status: `pending`
+  Status: `active` (`2026-12-30`)
   Goal: the devices of the chip: resets, clocks, oscillators, PLLs, pins, the block that both cores share, UART, SPI, I²C, timers, PWM, DMA, the
   programmable input and output, the interface of the flash memory, and the boot program's place.
   Acceptance: each device has its rules, steps that were derived by hand from the data sheet, a positive and a negative check for each rule, and
   planted faults that are all caught.
+  Slice a (`2026-12-30`, `SEMULITH-RP-0002`; evidence target/m0/devices/resets): **`rp2040-resets-lab-v0`**, the reset controller, dossier, book and model
+  (`crates/semulith-board/src/rp2040_resets.rs`). 17 rules, of which the data sheet leaves 7 open for a board, and 13 expected steps that were derived by hand from it.
+  With it comes what every block of the chip has: its registers stand there four times, for writing, toggling, setting and clearing bits, and a narrow store writes the whole word (data sheet §2.1.2 and
+  §2.1.4). The rules of the bus are examined by one set of checks for all devices.
+  Choice worth naming: a part that the watchdog resets stays held until a program lets it go, as after a power-up. The data sheet does not say it. Rejected: a pulse, which would leave no trace in RESET.
 
 - ID: `MCU-RP2040.3` — **the chip, composed**
   Status: `pending`
@@ -79,7 +84,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2040.1` | `active` | slice b: the processor as a registered unit with its dossier and its book; done: the engine |
-| 2 | `MCU-RP2040.2` | `pending` | the devices, the ones of the shortest program first |
+| 2 | `MCU-RP2040.2` | `active` | slice b: the crystal oscillator; done: the reset controller |
 
 ## Decisions
 
@@ -101,12 +106,14 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | Date | Leaf | What ran | Result |
 | --- | --- | --- | --- |
 | `2026-12-30` | `MCU-RP2040.1` a | the crate's tests; random programs against QEMU; every line changed in turn | 65 tests pass; 13,500 programs, 15,393,049 states, 0 differences; 2,520 of 2,520 changes noticed |
+| `2026-12-30` | `MCU-RP2040.2` a | the tests, checks and planted faults of the reset controller | 418 tests pass; 60 of 60 faults caught |
 
 ## Commit Log
 
 | Leaf | Commit | What it carries |
 | --- | --- | --- |
 | `MCU-RP2040.1` a | `SEMULITH-RP-0001` | the crate `semulith-armv6m`, its definition, its generator and the comparison |
+| `MCU-RP2040.2` a | `SEMULITH-RP-0002` | the reset controller |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -118,7 +125,16 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — no other crate changed; `check-definition-gen --self-test` keeps every arm it had and has one more, `0 fail`.
 - [x] **LOCKSTEP** — the tree and its row, three decisions, the ownership map, the tool and doctrine tables, the plan's chapter, live documents.
 
+`MCU-RP2040.2` slice a (`2026-12-30`, `SEMULITH-RP-0002`):
+
+- [x] **ROOT CAUSE (the issue)** — the reset controller of the RP2040 had no model: `git ls-files crates/semulith-board/src/rp2040_resets.rs` named no file.
+- [x] **FIX** — `profiles/rp2040-resets-lab-v0/`, `docs/models/rp2040-resets-lab-v0/`, `crates/semulith-board/src/rp2040_resets.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`, and what all devices of the chip share in `crates/semulith-board/src/rp2040_bus.rs` with its tests.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 418 passed; 0 failed`, with the 13 expected steps and 34 checks; `python3 -B target/m0/devices/mutate.py resets rp2040_resets` → 60 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 418 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice a done (`SEMULITH-RP-0002`): the reset controller.
 - `2026-12-30`: `.1` slice a (`SEMULITH-RP-0001`): the engine of the Cortex-M0+.
 - `2026-12-30`: opened, from the user's word of that day.
