@@ -117,7 +117,9 @@ Two uses follow, in this order:
   A step costs 951 microseconds with NEXSIM and 0.7 with the model, and nearly all of that is the way between the two processes.
   **The book has a chapter for it**, `docs/book/src/plan/cosimulation/on-a-board.md`: every step from the build to a design of one's own, what happens inside, every limit with its reason, and what could be better and what that needs. Its program and its simulator in Python run in the tests.
   **Changed on the way**: the timer gets no dossier, and no board is made for it. A dossier names a published source, and this timer has only the page that describes it. What a person has is a design of their own and a board to try it on, so the design is an option of the run.
-  Open for slice b: the design in NEXSIM that shows whether the inputs of one time change together, and behind the design's own work. For slice c: requests sent ahead of the answers.
+  Slice b (`2026-12-29`, `SEMULITH-CO-0006`; evidence target/cosim/f): **NEXSIM keeps the two rules that no single answer can break.** The design `order` (`examples/cosimulation/order.sv`) says when a process has seen one of two inputs of a time without the other,
+  and what its own clock took of an input that changed at that moment. `semulith-order PROGRAM` asks: 200 times two inputs changed at one time, in one request or in two, and nobody saw them apart; 200 times an input changed when the design's own clock rose, and the clock took the old value.
+  Whoever connects another simulator has the same tool. Open for slice c: the requests of an edge sent together.
 
 - ID: `COSIM.6` — **the published RTL of a chip judges its model**
   Status: `pending`
@@ -129,7 +131,7 @@ Two uses follow, in this order:
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `COSIM.5` | `active` | slice b: a design that shows whether the inputs of one time change together; done: a design beside a board |
+| 1 | `COSIM.5` | `active` | slice c: the requests of an edge sent together; done: a design beside a board, and the order in the simulator |
 
 ## Decisions
 
@@ -154,6 +156,7 @@ Two uses follow, in this order:
 | `2026-12-29` | `COSIM.3` | `cargo test -p semulith-cosim`; planted faults; `semulith-timer` with the stand-in | 39 tests pass; 66 of 66 faults caught; 43,108 edges agree, twice |
 | `2026-12-29` | `COSIM.4` | `semulith-timer --seed N --steps 20000 nexsim-cosim` for the seeds 2, 3 and 4 | exit=0 three times; 129,903 edges agree, twice |
 | `2026-12-29` | `COSIM.5` a | `cargo test -p semulith-board -p semulith-cosim -p semulith-cli`; 69 planted faults; the example program with both timers of NEXSIM and with the model | 490 pass, 0 fail; 69 of 69 caught; the same runs, exit=0 |
+| `2026-12-29` | `COSIM.5` b | `cargo test -p semulith-cosim`; 14 planted faults; `semulith-order` with NEXSIM | 43 pass, 0 fail; 14 of 14 caught; both rules kept, exit=0 |
 
 ## Commit Log
 
@@ -164,6 +167,7 @@ Two uses follow, in this order:
 | `COSIM.3` | `SEMULITH-CO-0003` | the timer as a model and as a design, and the program that compares them |
 | `COSIM.4` | `SEMULITH-CO-0004` | the record of the comparison with NEXSIM's timer |
 | `COSIM.5` a | `SEMULITH-CO-0005` | `Design` and `Beside` in `semulith-board`; `--design`, `--simulator` and `board simulator` in the command |
+| `COSIM.5` b | `SEMULITH-CO-0006` | The design `order` in SystemVerilog and in the stand-in, and `semulith-order` |
 
 `COSIM.2` (`2026-12-29`, `SEMULITH-CO-0002`):
 
@@ -187,6 +191,14 @@ Two uses follow, in this order:
 - [x] **NO REGRESSION** — the machine without a block beside it runs by the same loop as before, and its tests are among these 490 (`cargo test`).
 - [x] **LOCKSTEP** — the book's new chapter, the tool's row, the structure, the live documents.
 
+`COSIM.5` slice b (`2026-12-29`, `SEMULITH-CO-0006`):
+
+- [x] **ROOT CAUSE (the need)** — rules 2 and 3 of the messages were tested with the stand-in only, whose server is ours: `git ls-files crates/semulith-cosim/src/order.rs | wc -l` → 0.
+- [x] **FIX** — `crates/semulith-cosim/src/order.rs`, the program `semulith-order`, the design in `standin/order.rs` and in `examples/cosimulation/order.sv`.
+- [x] **ADDRESSED (verified)** — with NEXSIM (its commit `5b9818b2`) `semulith-order` ends with exit=0 after 200 tries of each rule; 14 planted faults, all caught; five designs that see a broken rule are refused, each by the rule.
+- [x] **NO REGRESSION** — `cargo test -p semulith-cosim` → `test result: ok`, 43 passed and 0 failed.
+- [x] **LOCKSTEP** — both chapters of the book, the tools' table, the live documents.
+
 ## Changelog
 
 - `2026-12-29`: `.3` done (`SEMULITH-CO-0003`): the timer, twice, and a program that compares.
@@ -194,3 +206,4 @@ Two uses follow, in this order:
 - `2026-12-29`: tree created, `.1` done (`SEMULITH-CO-0001`).
 - `2026-12-29`: `.4` done (`SEMULITH-CO-0004`): the model and NEXSIM's design agree.
 - `2026-12-29`: `.5` slice a (`SEMULITH-CO-0005`): a design stands beside a board.
+- `2026-12-29`: `.5` slice b (`SEMULITH-CO-0006`): the order in the simulator.

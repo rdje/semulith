@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## SEMULITH-CO-0006 (leaf COSIM.5 slice b) — NEXSIM changes the inputs of one time together, and behind the design's own work
+
+Two rules of the messages between Semulith and a simulator cannot be seen in any single answer. A small design in SystemVerilog shows them, and the new program `semulith-order` asks a simulator with it. NEXSIM keeps both, 200 times each.
+Whoever connects another simulator can ask it the same way. 14 mistakes planted on purpose were all caught.
+
 ## SEMULITH-CO-0005 (leaf COSIM.5 slice a) — A program on a board uses a timer that runs in NEXSIM
 
 `semulith board run --design timer@0x60000000:12 --simulator COMMAND` puts a design at a free address of a board. The design runs in another simulator, and a program on the processor uses it
@@ -244,8 +249,4 @@ The second board's serial port now makes its speed itself: it counts its input c
 ## SEMULITH-P5-0053 (leaf P5-BOARD.21 slice a) — The serial port sends and checks a character bit by bit
 
 A character on a serial line is a start bit, the data, perhaps a parity bit, and one or two stop bits. The second board's serial port now makes all of them as its settings ask, and finds a damaged character itself. Before, the model passed whole characters and the board had to say which one was damaged. Programs see no difference on a good line.
-
-## SEMULITH-P5-0052 (leaf P5-BOARD.20 slice a) — The second board has its gate report
-
-The gate for a board asks five questions, and a report answers them from the board's own records. The second board has that report now. Two answers are green: its parts fit together, and its test programs pass. Three are open, each with an owner: the processor's new version, two rules of the serial port that the model keeps only in part, and the release itself.
 

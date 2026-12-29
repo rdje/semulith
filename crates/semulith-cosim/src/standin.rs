@@ -5,7 +5,9 @@
 use crate::{Port, Value, Way};
 use std::collections::BTreeMap;
 
+mod order;
 mod timer;
+pub use order::Order;
 pub use timer::Timer;
 
 /// What a design does at a time.
@@ -285,6 +287,7 @@ impl Opened {
 #[must_use]
 pub fn designs() -> Vec<Entry> {
     vec![
+        ("order", || Box::new(Order::default())),
         ("register", || Box::new(Register::default())),
         ("timer", || Box::new(Timer::default())),
     ]

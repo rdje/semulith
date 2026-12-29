@@ -285,8 +285,9 @@ Any program that speaks [the messages](../cosimulation.md#the-messages) can be a
 
 1. Give it the timer of the text as its first design.
 2. Run `semulith-timer PROGRAM`. It compares the design with the model at every edge, first over 19 edges that the text lists one by one, then over 2,000 random steps. It names the first edge that is different.
-3. Run the program of this chapter on the board.
-4. Only then take a design of your own.
+3. Run `semulith-order PROGRAM`. It asks for [the order in which the simulator does things](../cosimulation.md#the-second-shared-design-the-order), which the timer does not show.
+4. Run the program of this chapter on the board.
+5. Only then take a design of your own.
 
 ```sh
 cargo run --release -p semulith-cosim --bin semulith-timer -- --steps 2000 --seed 1 python3 examples/cosimulation/timer.py

@@ -196,3 +196,41 @@ fn the_simulator_of_the_book_agrees_with_the_model() {
         assert!(out.status.success(), "{requests}");
     }
 }
+
+/// The check of the order as a program: a simulator that keeps it, one without the design, and one that is none.
+#[test]
+fn the_order_is_checked() {
+    let run = |words: &[&str]| {
+        let done = Command::new(env!("CARGO_BIN_EXE_semulith-order"))
+            .args(words)
+            .output()
+            .unwrap();
+        let [said, noted] = [done.stdout, done.stderr].map(|text| String::from_utf8(text).unwrap());
+        (done.status.code(), said, noted)
+    };
+    let standin = env!("CARGO_BIN_EXE_semulith-standin");
+    let (code, said, noted) = run(&[standin]);
+    assert_eq!(
+        (code, said.matches("200 times").count()),
+        (Some(0), 2),
+        "{noted}"
+    );
+    let (code, _, noted) = run(&[standin, "torn", "0"]);
+    assert!(
+        code == Some(1) && noted.contains("rule 3"),
+        "{code:?}: {noted}"
+    );
+    let (code, _, noted) = run(&[standin, "ends", "9"]);
+    assert!(
+        code == Some(3) && noted.contains("has ended"),
+        "{code:?}: {noted}"
+    );
+    assert_eq!(
+        run(&[standin, "fails", "0"]).0,
+        Some(3),
+        "it hears the farewell"
+    );
+    assert_eq!(run(&["./there-is-no-such-program"]).0, Some(3));
+    assert_eq!(run(&[]).0, Some(2));
+    assert_eq!(run(&["--steps", "5"]).0, Some(2));
+}

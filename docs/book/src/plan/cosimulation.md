@@ -168,6 +168,25 @@ At edge 8 the counter reaches 3. At edge 9 a read of COUNT gives 3, what it was 
 
 NEXSIM's timer in SystemVerilog agrees too, since 2026-12-29: 30,000 random steps, 64,802 edges.
 
+## The second shared design: the order
+
+Most rules can be held against each answer, and `semulith-cosim` does that. Rules 2 and 3 cannot: a simulator that gives the design one input before the other, or an input before the design's own work, still gives answers of the right form.
+The design `order` makes it visible. Its text is `examples/cosimulation/order.sv`:
+
+```systemverilog
+{{#include ../../../../examples/cosimulation/order.sv:4:}}
+```
+
+`semulith-order PROGRAM` asks the simulator that has it. It changes `a` and `b` 200 times at one time, in one request or in two, also when `beat` rises, and `apart` has to stay 0. Then it changes `d` 200 times exactly when `beat` rises: `taken`
+has to have the old value and `follows` the new one. At the end it changes `a` alone, so that a design that sees nothing is found out too.
+
+```text
+nexsim 0.1.0: 200 times two inputs changed at one time, and nobody saw one without the other
+nexsim 0.1.0: 200 times an input changed when the design's own clock rose, and came behind it
+```
+
+It ends with 0 if both rules are kept, with 1 if one is not, and with 3 if the simulator fails. These two lines are of 2026-12-29.
+
 ## A design on a board
 
 A program on a processor of Semulith can use such a design like any other device. [The next chapter](cosimulation/on-a-board.md) shows how, step by step, with its limits and with what could be better.
