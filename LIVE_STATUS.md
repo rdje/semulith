@@ -11,7 +11,7 @@ summarize the snapshot in every commit-workflow completion message.
 | Discipline spine (`bedrock` 0.6.1) | Done | memory · task-trees · commit workflow · doctrine enforcement · mdBook |
 | Planning package v0.2 ingested | Done | [`SEMULITH-PKG`](docs/tasks/SEMULITH-PKG.md) |
 | Claim-verification standard adopted | Done | `docs/CLAIM_VERIFICATION.md`; §5A tags and §7 constant sweep not mechanized |
-| Project doctrines (45 registered) | Done | `scripts/check_doctrines.project.sh` — 1866 self-test arms, each fired RED before registration |
+| Project doctrines (45 registered) | Done | `scripts/check_doctrines.project.sh` — 1880 self-test arms, each fired RED before registration |
 | Spine defects repaired at source | Done | fixed in `check_task_acceptance.sh`, watched by `SEAM-INTEGRITY` |
 | README policy + routing closure | Done | 85 lines / 4,864 B; 44 destinations |
 | mdBook is the review surface | Done | 56 chapters; the doctrine chapter is gated against the registry; the API reference is rustdoc, built with it |
@@ -24,7 +24,7 @@ summarize the snapshot in every commit-workflow completion message.
 | Profile dossier in the one format | Done | `SOT-FORMAT.4` — every dossier document behind the schema layer |
 | Environment contract v0 | Done | `P0-PROFILE.4` — `rv64i-lab-env-v0`: 36 obligations; 72 checks **declared not implemented** |
 | Reference independence inventoried | Done | Historical 6 rows; ancestry basis withdrawn; current record sweep: `P4-SYSTEM.14` |
-| North star: model widely, start small | In Progress | `decision_one-definition-one-book` — 17 units today |
+| North star: model widely, start small | In Progress | `decision_one-definition-one-book` — 18 units today |
 | Dual mandate: production + teaching | In Progress | `decision_dual-mandate-production-and-teaching` — mistakes stay in the record |
 | Composition of models | Done | [`MODEL-COMPOSE`](docs/tasks/MODEL-COMPOSE.md) 6 of 6 leaves; closure qualifies no processor/board |
 | Canonical definition (engine input) | Done | [`MODEL-METHOD`](docs/tasks/MODEL-METHOD.md) 19/19 — semantics 52/52, cited not verified |

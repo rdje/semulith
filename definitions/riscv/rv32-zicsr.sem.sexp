@@ -1,0 +1,46 @@
+;; rv32-zicsr.sem.sexp — the Zicsr instructions, and ecall and ebreak of a hart with privilege modes, at XLEN = 32.
+;; The rules are riscv/zicsr's; what differs is the width of the zero-extended immediate. ECALL's cause for supervisor mode
+;; is absent, because the harts that compose this fragment do not have that mode.
+
+(semantics
+  (fragment "riscv/rv32-zicsr")
+  (xlen 32)
+
+  (refines (insn "ecall"))
+  (refines (insn "ebreak"))
+
+  (sem (insn csrrw) (source "RVI-ZICSR §5.1.1 — atomic read/write CSR; if rd=x0 the instruction shall not read the CSR")
+       (effect (if (eq (field rd) (lit 0))
+                   (csr-write (field csr) (reg rs1))
+                   (set (reg rd) (csr-rw (field csr) (reg rs1))))))
+  (sem (insn csrrs) (source "RVI-ZICSR §5.1.1 — atomic read and set bits; if rs1=x0 the instruction shall not write the CSR")
+       (effect (if (eq (field rs1) (lit 0))
+                   (set (reg rd) (csr-read (field csr)))
+                   (set (reg rd) (csr-rw (field csr) (or (csr-read (field csr)) (reg rs1)))))))
+  (sem (insn csrrc) (source "RVI-ZICSR §5.1.1 — atomic read and clear bits; if rs1=x0 the instruction shall not write the CSR")
+       (effect (if (eq (field rs1) (lit 0))
+                   (set (reg rd) (csr-read (field csr)))
+                   (set (reg rd) (csr-rw (field csr) (and (csr-read (field csr))
+                                                          (xor (reg rs1) (lit -1))))))))
+  (sem (insn csrrwi) (source "RVI-ZICSR §5.1.1 — CSRRW with a zero-extended 5-bit immediate; if rd=x0 the instruction shall not read the CSR")
+       (effect (if (eq (field rd) (lit 0))
+                   (csr-write (field csr) (zext 32 (field zimm5)))
+                   (set (reg rd) (csr-rw (field csr) (zext 32 (field zimm5)))))))
+  (sem (insn csrrsi) (source "RVI-ZICSR §5.1.1 — CSRRS with a zero-extended 5-bit immediate; if uimm=0 the instruction shall not write the CSR")
+       (effect (if (eq (field zimm5) (lit 0))
+                   (set (reg rd) (csr-read (field csr)))
+                   (set (reg rd) (csr-rw (field csr) (or (csr-read (field csr))
+                                                         (zext 32 (field zimm5))))))))
+  (sem (insn csrrci) (source "RVI-ZICSR §5.1.1 — CSRRC with a zero-extended 5-bit immediate; if uimm=0 the instruction shall not write the CSR")
+       (effect (if (eq (field zimm5) (lit 0))
+                   (set (reg rd) (csr-read (field csr)))
+                   (set (reg rd) (csr-rw (field csr) (and (csr-read (field csr))
+                                                          (xor (zext 32 (field zimm5)) (lit -1))))))))
+
+  (sem (insn ecall) (source "RVP-MACHINE §2.1.3.1 — the cause names the ORIGINATING mode: 8 from U, 11 from M; mtval is 0")
+       (effect (if (eq (mode) (lit 3))
+                   (trap-deliver (lit 11) (lit 0))
+                   (trap-deliver (lit 8) (lit 0)))))
+  (sem (insn ebreak) (source "RVP-MACHINE §2.1.3.1 — cause 3 (breakpoint). Privileged version 1.10 writes zero to mtval here (RVP-1-10 §3.1.21); the address of the instruction is a value of later versions")
+       (effect (trap-deliver (lit 3) (lit 0))))
+)

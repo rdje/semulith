@@ -38,6 +38,18 @@ import records_sexp as R
 import sexp as S
 import credit_records as CR
 
+def csr_ids(state_path, st):
+    """The control registers that a unit's state documents carry (MCU-FE310.1): the rows of state.sexp and, in a 32-bit hart,
+    the upper halves of its 64-bit registers. A half holds nothing of its own, so it stands in csr-others.sexp beside the
+    state. The ranges of registers that only read zero are named there alone; profile.sexp does not list them."""
+    ids = {c["id"] for c in st.get("csr", [])}
+    beside = state_path.with_name("csr-others.sexp")
+    if beside.is_file():
+        [form] = S.read_file(beside)
+        ids |= {S.field(half, "id") for half in S.children(form, "upper_half")}
+    return ids
+
+
 # P4-SYSTEM.2 slice (c1): the csr-set rule applied OUTSIDE a unit directory — the staged
 # rv64gc state document lives at a scratch path until the route flip, and must validate
 # from there (the same comparison, the same verdict shape).
@@ -46,7 +58,7 @@ if sys.argv[1] == "--csr-cross":
     d = D.load(prof_dir / "profile.sexp")
     st = D.load(state_path)
     want = set(d.get("state", {}).get("csrs", []) or [])
-    got = {c["id"] for c in st.get("csr", [])}
+    got = csr_ids(state_path, st)
     if want == got:
         print(f"csr-cross: ok ({len(got)} csr(s) agree, both directions)")
         sys.exit(0)
@@ -125,7 +137,11 @@ for profile_path in sorted(root.glob("*/profile.sexp")):
             # P4-SYSTEM.2 slice (c1): the (csrs …) enumeration and the state document's CSR
             # set are one fact stated twice — they must agree exactly, both directions.
             want_csrs = set(d.get("state", {}).get("csrs", []) or [])
-            got_csrs = {c["id"] for c in st.get("csr", [])}
+            try:
+                got_csrs = csr_ids(state_path, st)
+            except (S.SexpError, ValueError) as e:
+                findings.append(f"UNPARSEABLE {name}/csr-others.sexp — {e}")
+                got_csrs = want_csrs
             if want_csrs != got_csrs:
                 findings.append(
                     f"CSR SET MISMATCH {name}: profile.sexp declares "
@@ -385,6 +401,11 @@ const GOOD_STATE: &str = r##"(state (profile_id "p1") (xlen 64) (note "n")
                       (reset_authority laboratory)))
   (hidden_state_census (question "q") (answer "No") (candidates (checked (candidate "c") (present false) (why "w"))) (consequence "c"))
 )
+"##;
+/// What stands beside `CSR_STATE` in a 32-bit hart: one upper half, and a range that reads zero.
+const CSR_OTHERS: &str = r##"(csr_others (profile_id "p1")
+  (upper_half (id "mcycleh") (address 0xb80) (of "mcycle") (authority architecture) (source "s") (statement "x"))
+  (zero (ids "mhpmcounter5..mhpmcounter31") (first 0xb05) (last 0xb1f) (authority laboratory) (source "s") (statement "x")))
 "##;
 /// `good_csr`'s state document (the profile side is a `sed` on `GOOD`).
 const CSR_STATE: &str = r##"(state (profile_id "p1") (xlen 64) (note "n")
@@ -893,6 +914,44 @@ fn self_test(repo: &Path, report: &mut Report, prober: &mut Prober) -> bool {
         1,
         "CSR SET MISMATCH",
     );
+    // MCU-FE310.1: a 32-bit hart's upper halves stand in csr-others.sexp, and are part of the same set, both directions.
+    let others = state.with_file_name("csr-others.sexp");
+    let good_halves = || {
+        good();
+        good_csr();
+        sed_i_bak(
+            &profile,
+            &[("(csrs \"mcycle\")", "(csrs \"mcycle\") (csrs \"mcycleh\")")],
+        );
+        let _ = fs::write(&others, CSR_OTHERS);
+    };
+    good_halves();
+    tally.arm(
+        "GREEN the upper half of a register counts, and a range that reads zero does not",
+        0,
+        "__CHECKED__ 1",
+    );
+    sed_i_bak(&profile, &[(" (csrs \"mcycleh\")", "")]);
+    tally.arm(
+        "RED   an upper half that the profile does not declare",
+        1,
+        "CSR SET MISMATCH",
+    );
+    good_halves();
+    let _ = fs::write(&others, "(csr_others (profile_id \"p1\"))\n");
+    tally.arm(
+        "RED   an upper half that the profile declares and no document carries",
+        1,
+        "CSR SET MISMATCH",
+    );
+    good_halves();
+    let _ = fs::write(&others, "(csr_others (profile_id\n");
+    tally.arm(
+        "RED   unparseable csr-others.sexp",
+        1,
+        "UNPARSEABLE p/csr-others.sexp",
+    );
+    let _ = fs::remove_file(&others);
     let _ = fs::remove_file(&state);
     let _ = fs::remove_file(bak(&profile));
     let _ = fs::remove_file(bak(&state));

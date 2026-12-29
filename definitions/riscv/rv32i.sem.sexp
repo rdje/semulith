@@ -1,0 +1,92 @@
+;; rv32i.sem.sexp — what each RV32I instruction DOES.
+;;
+;; Written by hand from the pinned specification, as rv64i.sem.sexp was, and for the same reason not in the file of the
+;; encodings, which is generated (scripts/gen_fragments.py). Every rule carries the locator it was derived from.
+;;
+;; XLEN is 32 throughout: a rule that yields a register's value yields 32 bits. The hart holds a register as a plain
+;; 32-bit number and the evaluator widens it as its comparisons need (crates/semulith-core/src/hart.rs).
+
+(semantics
+  (fragment "riscv/rv32i")
+  (xlen 32)
+
+  (sem (insn lui)   (source "RVI-RV32I §1.1.4.1 — LUI places the 32-bit U-immediate value into rd, the lowest 12 bits zeros")
+       (effect (set (reg rd) (sext 32 (shl (imm imm20) (lit 12))))))
+  (sem (insn auipc) (source "RVI-RV32I §1.1.4.1 — AUIPC adds the 32-bit offset to the address of the AUIPC instruction")
+       (effect (set (reg rd) (add (pc) (sext 32 (shl (imm imm20) (lit 12)))))))
+
+  (sem (insn jal)  (source "RVI-RV32I §1.1.5.1 — JAL adds the offset to this instruction's address and stores pc+4 in rd; the misaligned-target check precedes the link write (§1.1.5.2)")
+       (effect (seq (set-pc (add (pc) (sext 32 (imm jimm20))))
+                    (set (reg rd) (add (pc) (lit 4))))))
+  (sem (insn jalr) (source "RVI-RV32I §1.1.5.1 — add, THEN set the least-significant bit to zero; the misaligned-target check precedes the link write (§1.1.5.2)")
+       (effect (seq (set-pc (and (add (reg rs1) (sext 32 (imm imm12))) (lit -2)))
+                    (set (reg rd) (add (pc) (lit 4))))))
+
+  (sem (insn beq)  (source "RVI-RV32I §1.1.5.2")
+       (effect (if (eq  (reg rs1) (reg rs2)) (set-pc (add (pc) (sext 32 (imm bimm12)))) (nop))))
+  (sem (insn bne)  (source "RVI-RV32I §1.1.5.2")
+       (effect (if (ne  (reg rs1) (reg rs2)) (set-pc (add (pc) (sext 32 (imm bimm12)))) (nop))))
+  (sem (insn blt)  (source "RVI-RV32I §1.1.5.2 — signed comparison")
+       (effect (if (lt  (reg rs1) (reg rs2)) (set-pc (add (pc) (sext 32 (imm bimm12)))) (nop))))
+  (sem (insn bge)  (source "RVI-RV32I §1.1.5.2 — signed comparison")
+       (effect (if (ge  (reg rs1) (reg rs2)) (set-pc (add (pc) (sext 32 (imm bimm12)))) (nop))))
+  (sem (insn bltu) (source "RVI-RV32I §1.1.5.2 — unsigned comparison")
+       (effect (if (ltu (reg rs1) (reg rs2)) (set-pc (add (pc) (sext 32 (imm bimm12)))) (nop))))
+  (sem (insn bgeu) (source "RVI-RV32I §1.1.5.2 — unsigned comparison")
+       (effect (if (geu (reg rs1) (reg rs2)) (set-pc (add (pc) (sext 32 (imm bimm12)))) (nop))))
+
+  (sem (insn lb)  (source "RVI-RV32I §1.1.6 — LB is defined analogously to LH for an 8-bit value: sign-extended to 32 bits")
+       (effect (set (reg rd) (sext 32 (load (lit 8)  (lit 1) (add (reg rs1) (sext 32 (imm imm12))))))))
+  (sem (insn lh)  (source "RVI-RV32I §1.1.6 — LH loads a 16-bit value from memory, then sign-extends to 32 bits")
+       (effect (set (reg rd) (sext 32 (load (lit 16) (lit 1) (add (reg rs1) (sext 32 (imm imm12))))))))
+  (sem (insn lw)  (source "RVI-RV32I §1.1.6 — LW loads a 32-bit value from memory into rd; a full XLEN load needs no extension")
+       (effect (set (reg rd) (load (lit 32) (lit 0) (add (reg rs1) (sext 32 (imm imm12)))))))
+  (sem (insn lbu) (source "RVI-RV32I §1.1.6 — LBU is defined analogously to LHU for an 8-bit value: zero-extended")
+       (effect (set (reg rd) (zext 32 (load (lit 8)  (lit 0) (add (reg rs1) (sext 32 (imm imm12))))))))
+  (sem (insn lhu) (source "RVI-RV32I §1.1.6 — LHU loads a 16-bit value from memory but then zero extends to 32 bits")
+       (effect (set (reg rd) (zext 32 (load (lit 16) (lit 0) (add (reg rs1) (sext 32 (imm imm12))))))))
+
+  (sem (insn sb) (source "RVI-RV32I §1.1.6 — SB stores the low 8 bits of rs2")
+       (effect (store (lit 8)  (add (reg rs1) (sext 32 (imm imm12))) (trunc 8  (reg rs2)))))
+  (sem (insn sh) (source "RVI-RV32I §1.1.6 — SH stores the low 16 bits of rs2")
+       (effect (store (lit 16) (add (reg rs1) (sext 32 (imm imm12))) (trunc 16 (reg rs2)))))
+  (sem (insn sw) (source "RVI-RV32I §1.1.6 — SW stores the 32 bits of rs2")
+       (effect (store (lit 32) (add (reg rs1) (sext 32 (imm imm12))) (reg rs2))))
+
+  (sem (insn addi)  (source "RVI-RV32I §1.1.4.1 — the immediate is sign-extended; overflow is ignored, the result is the low XLEN bits")
+       (effect (set (reg rd) (add (reg rs1) (sext 32 (imm imm12))))))
+  (sem (insn slti)  (source "RVI-RV32I §1.1.4.1 — signed comparison, result 0 or 1")
+       (effect (set (reg rd) (slt  (reg rs1) (sext 32 (imm imm12))))))
+  (sem (insn sltiu) (source "RVI-RV32I §1.1.4.1 — the immediate is first sign-extended to XLEN bits, then treated as an unsigned number")
+       (effect (set (reg rd) (sltu (reg rs1) (sext 32 (imm imm12))))))
+  (sem (insn xori)  (source "RVI-RV32I §1.1.4.1") (effect (set (reg rd) (xor (reg rs1) (sext 32 (imm imm12))))))
+  (sem (insn ori)   (source "RVI-RV32I §1.1.4.1") (effect (set (reg rd) (or  (reg rs1) (sext 32 (imm imm12))))))
+  (sem (insn andi)  (source "RVI-RV32I §1.1.4.1") (effect (set (reg rd) (and (reg rs1) (sext 32 (imm imm12))))))
+  (sem (insn slli)  (source "RVI-RV32I §1.1.4.1 — the shift amount is encoded in the lower 5 bits of the I-immediate field")
+       (effect (set (reg rd) (shl (reg rs1) (imm shamt)))))
+  (sem (insn srli)  (source "RVI-RV32I §1.1.4.1 — logical, zeros are shifted into the upper bits; a 5-bit amount")
+       (effect (set (reg rd) (shr (reg rs1) (imm shamt)))))
+  (sem (insn srai)  (source "RVI-RV32I §1.1.4.1 — arithmetic, the original sign bit is copied into the vacated upper bits; a 5-bit amount")
+       (effect (set (reg rd) (sar (reg rs1) (imm shamt)))))
+
+  (sem (insn add)  (source "RVI-RV32I §1.1.4.2 — overflows are ignored and the low XLEN bits are written")
+       (effect (set (reg rd) (add (reg rs1) (reg rs2)))))
+  (sem (insn sub)  (source "RVI-RV32I §1.1.4.2 — SUB performs the subtraction of rs2 from rs1") (effect (set (reg rd) (sub (reg rs1) (reg rs2)))))
+  (sem (insn sll)  (source "RVI-RV32I §1.1.4.2 — by the shift amount held in the lower 5 bits of register rs2")
+       (effect (set (reg rd) (shl (reg rs1) (bits 4 0 (reg rs2))))))
+  (sem (insn slt)  (source "RVI-RV32I §1.1.4.2") (effect (set (reg rd) (slt  (reg rs1) (reg rs2)))))
+  (sem (insn sltu) (source "RVI-RV32I §1.1.4.2") (effect (set (reg rd) (sltu (reg rs1) (reg rs2)))))
+  (sem (insn xor)  (source "RVI-RV32I §1.1.4.2") (effect (set (reg rd) (xor (reg rs1) (reg rs2)))))
+  (sem (insn srl)  (source "RVI-RV32I §1.1.4.2 — logical; the lower 5 bits of rs2")
+       (effect (set (reg rd) (shr (reg rs1) (bits 4 0 (reg rs2))))))
+  (sem (insn sra)  (source "RVI-RV32I §1.1.4.2 — arithmetic; the lower 5 bits of rs2")
+       (effect (set (reg rd) (sar (reg rs1) (bits 4 0 (reg rs2))))))
+  (sem (insn or)   (source "RVI-RV32I §1.1.4.2") (effect (set (reg rd) (or  (reg rs1) (reg rs2)))))
+  (sem (insn and)  (source "RVI-RV32I §1.1.4.2") (effect (set (reg rd) (and (reg rs1) (reg rs2)))))
+
+  (sem (insn fence)  (source "RVI-RV32I §1.1.7 — orders this hart's memory accesses as other harts and devices see them; the model performs every access in program order, so the instruction must not trap and has no effect of its own")
+       (effect (nop)))
+  (sem (insn ecall)  (source "RVI-RV32I §1.1.8 — a precise requested trap to the execution environment")
+       (effect (trap (lit 11) (lit 0))))
+  (sem (insn ebreak) (source "RVI-RV32I §1.1.8 — a precise requested trap; cause 3 is breakpoint")
+       (effect (trap (lit 3) (pc)))))

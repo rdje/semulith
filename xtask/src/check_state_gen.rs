@@ -1,7 +1,7 @@
 //! The `STATE-GEN` doctrine's driver, ported from `scripts/check_state_gen.sh` (`XTASK.6` slice `6x`), which is now a
 //! shim of `cargo xtask check-state-gen`.
 //!
-//! The architectural-state modules (`crates/semulith-core/src/state.rs`, `state_rv64gc.rs`) are GENERATED from the
+//! The architectural-state modules (`crates/semulith-core/src/state.rs`, `state_rv64gc.rs`, `state_e31.rs`) are GENERATED from the
 //! units' state descriptors (`profiles/*/state.sexp`) and the arithmetic module by `scripts/gen_state.py`; this check
 //! regenerates each pair in memory and refuses the day a module stops byte-matching its descriptor, or the day the
 //! generator refuses a descriptor by name (an XLEN disagreement, an unmapped register, a missing census, a shape the
@@ -22,6 +22,8 @@ const ARITH: &str = "crates/semulith-core/src/arith.rs";
 const OUT: &str = "crates/semulith-core/src/state.rs";
 const STATE_GC: &str = "profiles/rv64gc-lab-v0/state.sexp";
 const OUT_GC: &str = "crates/semulith-core/src/state_rv64gc.rs";
+const STATE_E31: &str = "profiles/e31-lab-v0/state.sexp";
+const OUT_E31: &str = "crates/semulith-core/src/state_e31.rs";
 /// The controls' frozen copies (`XTASK.11` slice c, ruling 5, `decision_doctrine-controls-refuse-and-freeze.md`): the rv64i
 /// descriptor, the arithmetic module and the rv64gc pair as they stood on 2026-10-28, never refreshed by a corpus edit, so
 /// a hand-edited live module or census fails by name in the real check instead of making the controls refuse. The frozen
@@ -54,6 +56,35 @@ const GC_STATE: &str = r#"(state (profile_id "rv64gc-lab-v0") (xlen 64) (note "n
     (reset (value "as mstatus") (authority laboratory) (source "s") (statement "x")))
   (hidden_state_census (question "q") (answer "No") (candidates (checked (candidate "c") (present false) (why "w"))) (candidates (checked (candidate "address-translation caches (TLBs)") (present true) (why "w"))) (candidates (checked (candidate "reservation set (LR/SC)") (present true) (why "w"))) (candidates (checked (candidate "hart wait state (ACTIVE/WAITING)") (present true) (why "w"))) (candidates (checked (candidate "floating-point registers f0-f31 and the fcsr behaviour") (present true) (why "w"))) (candidates (checked (candidate "environment state (mtime, interrupt sources, the time register's value)") (present true) (why "w"))) (consequence "c"))
 )
+"#;
+
+/// A 32-bit hart's descriptor in miniature (`MCU-FE310.1`): a 64-bit counter in two halves, a range of registers that read
+/// zero, and a census that says what the hart lacks.
+const HART32_STATE: &str = r#"(state (profile_id "e31-lab-v0") (xlen 32) (note "n")
+  (integer_registers (count 32) (width_bits 32) (ids "x0..x31") (authority architecture) (source "s")
+    (x0 (hardwired_zero true) (authority architecture) (source "s") (statement "x"))
+    (named_by_the_isa_chapter (named-register (reg "x1") (role "r") (authority software-convention) (source "s"))))
+  (special_registers (register (id "pc") (width_bits 32) (holds "h") (authority architecture) (source "s") (reset "r")
+                      (reset_authority laboratory)))
+  (privilege_mode (modes m) (modes u) (authority architecture) (source "s")
+    (reset (value "m") (authority architecture) (source "s") (statement "x")))
+  (csr (id "mcycle") (address 2816) (width_bits 64) (authority architecture) (source "s")
+    (reset (value "0") (authority laboratory) (source "s") (statement "x")))
+  (csr (id "mtvec") (address 773) (width_bits 32) (authority architecture) (source "s")
+    (field (id "mode") (bit_hi 1) (bit_lo 0) (discipline warl) (legalize (one-of 0 1)) (reset "0") (reset_authority laboratory) (authority architecture) (source "s"))
+    (field (id "low") (bit_hi 5) (bit_lo 2) (discipline warl) (legalize (any)) (reset "0") (reset_authority laboratory) (authority architecture) (source "s"))
+    (field (id "base") (bit_hi 31) (bit_lo 6) (discipline warl) (legalize (any)) (reset "0") (reset_authority laboratory) (authority architecture) (source "s"))
+    (reset (value "0x0") (authority laboratory) (source "s") (statement "x")))
+  (hidden_state_census (question "q") (answer "No") (candidates (checked (candidate "address-translation caches (TLBs)") (present false) (why "w"))) (candidates (checked (candidate "reservation set (LR/SC)") (present true) (why "w"))) (candidates (checked (candidate "hart wait state (ACTIVE/WAITING)") (present true) (why "w"))) (candidates (checked (candidate "floating-point registers f0-f31 and the fcsr behaviour") (present false) (why "w"))) (candidates (checked (candidate "environment state (mtime, interrupt sources, the time register's value)") (present true) (why "w"))) (consequence "c"))
+)
+"#;
+
+/// The registers of [`HART32_STATE`]'s hart that hold nothing of their own.
+const HART32_OTHERS: &str = r#"(csr_others (profile_id "e31-lab-v0") (privileged_architecture (version "1.10") (source "s"))
+  (upper_half (id "mcycleh") (address 2944) (of "mcycle") (authority architecture) (source "s") (statement "x"))
+  (zero (ids "mhpmcounter5..mhpmcounter7") (first 2821) (last 2823) (authority laboratory) (source "s") (statement "x"))
+  (cleared (csr "mtvec") (field "low") (while "mode") (is 1) (authority laboratory) (source "s") (statement "x"))
+  (settled (csr "mtvec") (field "mode") (to 0) (to 1) (to 0) (to 1) (authority laboratory) (source "s") (statement "x")))
 "#;
 
 /// `python3 scripts/gen_state.py <args>` from the root, stdout and stderr together as `2>&1` joined them.
@@ -530,6 +561,154 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         captured(&o),
         "csr / privilege_mode declared under rv64i-lab-v0",
     );
+    // The 32-bit hart (MCU-FE310.1): its module, then each rule about registers without storage of their own.
+    let _ = fs::create_dir_all(t.join("hart32"));
+    let hart32 = |from: &str, to: &str| {
+        for (name, text) in [
+            ("state.sexp", HART32_STATE),
+            ("csr-others.sexp", HART32_OTHERS),
+        ] {
+            let _ = fs::write(t.join("hart32").join(name), text.replacen(from, to, 1));
+        }
+    };
+    let (hstate, hout) = (p("hart32/state.sexp"), p("hart32/state.rs"));
+    hart32("", "");
+    let (rc, o) = emit(repo, &hstate, &arith, &hout);
+    tally.arm(
+        "GREEN the 32-bit descriptor emits a module",
+        rc,
+        0,
+        captured(&o),
+        "wrote",
+    );
+    let module = fs::read_to_string(&hout).unwrap_or_default();
+    let says = [
+        "const XLEN: u32 = 32;",
+        "const RETURN_ENDS_MPRV: bool = false;",
+        "CSR_OTHERS: [CsrOther; 4]",
+        "(CSR_MTVEC, 0x3, 0x1, 0x3c)",
+        "Legalize::Settles(&[0, 1, 0, 1])",
+        "high_half_of: Some(\"mcycle\")",
+        "name: \"mhpmcounter7\",\n        address: 0xb07,",
+    ];
+    let absent = says
+        .iter()
+        .find(|line| !module.contains(**line))
+        .copied()
+        .unwrap_or_default();
+    tally.arm(
+        "GREEN it states its width, its version's rule and its registers without storage",
+        0,
+        0,
+        absent,
+        "",
+    );
+    let lacks = ["fregs", "Tlb", "PROTECTS"];
+    let present = lacks
+        .iter()
+        .find(|word| module.contains(**word))
+        .copied()
+        .unwrap_or_default();
+    tally.arm(
+        "GREEN it has no floating point, no translation and no protection, which its descriptor does not name",
+        0,
+        0,
+        present,
+        "",
+    );
+    for (name, from, to, want) in [
+        (
+            "RED the upper half of an undeclared register is refused by name",
+            "(of \"mcycle\")",
+            "(of \"minstret\")",
+            "is the upper half of 'minstret'",
+        ),
+        (
+            "RED a 64-bit register of a 32-bit hart without its upper half is refused",
+            "(upper_half (id \"mcycleh\") (address 2944) (of \"mcycle\") (authority architecture) (source \"s\") (statement \"x\"))",
+            "",
+            "non-32 storage",
+        ),
+        (
+            "RED a field that is zero while an undeclared one holds a value is refused by name",
+            "(while \"mode\")",
+            "(while \"mood\")",
+            "both must be fields of it",
+        ),
+        (
+            "RED a field that is zero while another holds more than it can is refused",
+            "(is 1)",
+            "(is 4)",
+            "cannot hold 4",
+        ),
+        (
+            "RED a field without a list of legal values that is said to settle is refused",
+            "(field \"mode\") (to 0)",
+            "(field \"low\") (to 0)",
+            "with a list of legal values",
+        ),
+        (
+            "RED a field that settles for fewer values than can be written is refused",
+            "(to 0) (to 1) (to 0) (to 1)",
+            "(to 0) (to 1)",
+            "settles for 2 values",
+        ),
+        (
+            "RED a field that settles and does not keep a legal value is refused",
+            "(to 0) (to 1) (to 0) (to 1)",
+            "(to 1) (to 1) (to 0) (to 1)",
+            "must keep each legal value",
+        ),
+        (
+            "RED a range of zero registers with more names than addresses is refused",
+            "(last 2823)",
+            "(last 2822)",
+            "3 names for 2 addresses",
+        ),
+        (
+            "RED a range of zero registers over a declared address is refused",
+            "(first 2821) (last 2823)",
+            "(first 2814) (last 2816)",
+            "duplicate csr address",
+        ),
+        (
+            "RED an upper half at a declared address is refused",
+            "(address 2944)",
+            "(address 2816)",
+            "duplicate csr address",
+        ),
+        (
+            "RED registers of another hart are refused",
+            "(csr_others (profile_id \"e31-lab-v0\")",
+            "(csr_others (profile_id \"e31-lab-v1\")",
+            "must be the csr_others document of e31-lab-v0",
+        ),
+        (
+            "RED a version that is no release of the privileged architecture is refused",
+            "(version \"1.10\")",
+            "(version \"2.0\")",
+            "is not one of the privileged architecture's 1.x releases",
+        ),
+        (
+            "RED a census that does not answer for the translation cache is refused",
+            "(candidate \"address-translation caches (TLBs)\")",
+            "(candidate \"c\")",
+            "translation-cache",
+        ),
+    ] {
+        hart32(from, to);
+        let (rc, o) = check(repo, &hstate, &arith, &hout);
+        tally.arm(name, rc, 2, captured(&o), want);
+    }
+    hart32("(statement \"x\"))\n  (zero", "(statement \"y\"))\n  (zero");
+    let (rc, o) = check(repo, &hstate, &arith, &hout);
+    tally.arm(
+        "RED a change in the document of the registers without storage is drift",
+        rc,
+        1,
+        captured(&o),
+        "csr-others.sexp",
+    );
     let _ = fs::remove_dir_all(&t);
     if verbose {
         println!(
@@ -578,7 +757,7 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
     // Each pair on its own (`XTASK.11` slice c): a descriptor is judged against its module; a generated module whose
     // descriptor is absent fails by name — a deletion must not read as "nothing declared yet"; only when no pair has
     // either half is there no state yet.
-    let pairs = [(STATE, OUT), (STATE_GC, OUT_GC)];
+    let pairs = [(STATE, OUT), (STATE_GC, OUT_GC), (STATE_E31, OUT_E31)];
     if pairs
         .iter()
         .all(|(state, module)| !root.join(state).is_file() && !root.join(module).is_file())

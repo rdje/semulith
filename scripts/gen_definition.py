@@ -60,7 +60,14 @@ clothes:
   semantics checker's `check_fp` refuses (an unresolved rm, a non-literal format, one
   operand in both register files) — re-derived here because this generator emits the
   executable table;
-- fixed-bit fields that overlap or do not fit their range.
+- fixed-bit fields that overlap or do not fit their range;
+- a composed semantics document whose (xlen …) is not the state descriptor's: a rule that says (sext 64 …) means
+  another machine than a hart with 32-bit registers.
+
+THE THIRD PROFILE, e31-lab-v0 (MCU-FE310.1), is a 32-bit hart that the rv64gc evaluator runs (crates/semulith-core/src/
+hart.rs). Its module declares no types of its own: it holds the manifest and the tables, over the types that
+definition_rv64gc.rs declares, so one evaluator can match on both. An operator therefore lowers wherever its fragment
+is composed, under either name: riscv/m or riscv/rv32m.
 
 Usage:
   python3 scripts/gen_definition.py                  # regenerate the committed module
@@ -83,7 +90,9 @@ import check_semantics as SEM                   # noqa: E402
 import check_sexp_schema as SCHEMA              # noqa: E402
 
 PROFILE = "rv64i-lab-v0"
-PROFILES = ("rv64i-lab-v0", "rv64gc-lab-v0")
+SHARING = ("e31-lab-v0",)  # the profiles whose module takes its types from definition_rv64gc.rs
+EXTENDED = ("rv64gc-lab-v0", *SHARING)  # those whose hart has modes and control registers
+PROFILES = ("rv64i-lab-v0", *EXTENDED)
 ENCODING = ROOT / "profiles" / PROFILE / "encoding.sexp"
 STATE = ROOT / "profiles" / PROFILE / "state.sexp"
 OUT = ROOT / "crates" / "semulith-core" / "src" / "definition.rs"
@@ -355,6 +364,25 @@ def load_semantics(root: Path, names: list[str], insns: dict[str, R.Insn],
     return rules, pseudo_rules, expansions
 
 
+def check_width(root: Path, names: list[str], state_path: Path) -> None:
+    """Every composed semantics document states the register width of the hart that composes it."""
+    state = X.read_file(state_path)[0]
+    width = X.children(state, "xlen")
+    if not width:
+        return  # a descriptor without a register width is the state generator's to refuse
+    for name in names:
+        path = root / (name + ".sem.sexp")
+        stated = int(X.field(X.read_file(path)[0], "xlen", str(path)))
+        if stated != int(width[0][1]):
+            raise Refusal(f"{path.name}: its rules are written for registers of {stated} bits, and the state "
+                          f"descriptor of this unit has registers of {width[0][1]}")
+
+
+def composes(names: list[str], extension: str) -> bool:
+    """Whether the composition has this standard extension, at either register width."""
+    return f"riscv/{extension}" in names or f"riscv/rv32{extension}" in names
+
+
 def fixed_mask(name: str, fixed: tuple[tuple[int, int, int], ...]) -> tuple[int, int]:
     """The (mask, value) a decoder matches on, from the fixed-bit triples. Overlapping or
     ill-fitting fixed fields are refused: a decoder built on them would not mean what the
@@ -553,7 +581,7 @@ def load_inputs(encoding_path: Path, state_path: Path):
     if profile not in PROFILES:
         raise Refusal(f"profile {profile!r} — this generator is scoped to {PROFILES!r}; "
                       "another unit is generator work, not a config knob")
-    extended = profile == "rv64gc-lab-v0"
+    extended = profile in EXTENDED
     ilen = int(X.field(enc, "ilen", str(encoding_path)))
     if ilen != SUPPORTED_ILEN:
         raise Refusal(f"ilen {ilen} — this generator emits a 32-bit decode table only; "
@@ -610,6 +638,7 @@ def load_inputs(encoding_path: Path, state_path: Path):
             source_pins[pin_name] = pin_sha
 
     rules, pseudo_rules, expansions = load_semantics(root, names, insns, pseudos)
+    check_width(root, names, state_path)
 
     # The manifest names every canonical input (the state descriptor is fingerprinted
     # here; its executable half is `state.rs`'s own derivation, governed by STATE-GEN).
@@ -623,11 +652,7 @@ def load_inputs(encoding_path: Path, state_path: Path):
     for fname, (hi, lo) in sorted(arg_lut.items()):
         pieces = tuple(layout.get(fname, ()))
         fields.append((fname, hi, lo, pieces))
-    a_variants = "riscv/a" in names
-    f_variants = "riscv/f" in names
-    d_variants = "riscv/d" in names
-    m_variants = "riscv/m" in names
-    c_variants = "riscv/c" in names
+    a_variants, f_variants, d_variants, m_variants, c_variants = (composes(names, x) for x in "afdmc")
     if expansions and not (extended and c_variants):
         raise Refusal("expansions require the rv64gc composition with riscv/c — the binding "
                       "metadata emits WITH the fragment")
@@ -637,6 +662,29 @@ def load_inputs(encoding_path: Path, state_path: Path):
                 a_variants=a_variants, amo_ops=amo_operations(insns), f_variants=f_variants,
                 d_variants=d_variants, m_variants=m_variants,
                 c_variants=c_variants, expansions=expansions)
+
+
+def shared(text: str, profile: str) -> str:
+    """The module of a profile that takes its types from definition_rv64gc.rs: the generated text without its type
+    declarations and without the linear `decode`, which only the first module's own tests use."""
+    lines, out, skip = text.split("\n"), [], False
+    for line in lines:
+        if line.startswith(("pub struct ", "pub enum ", "pub fn ")):
+            while out and out[-1].startswith(("///", "#[")):
+                out.pop()
+            skip = True
+        if not skip:
+            out.append(line)
+        elif line == "}":
+            skip = False
+            if out and out[-1] == "":
+                out.pop()
+    at = next(i for i, line in enumerate(out) if not line.startswith("//!"))
+    use = ["", "use crate::definition_rv64gc::{",
+           "    DefinitionManifest, Expansion, FieldDef, GeneratorPin, InputPin, InsnDef, OperandBinding, Sem,",
+           "    SourcePin,",
+           "};"]
+    return "\n".join(out[:at] + use + out[at:]).rstrip("\n") + "\n"
 
 
 def emit(data: dict, generator_sha: str) -> str:
@@ -651,7 +699,11 @@ def emit(data: dict, generator_sha: str) -> str:
     a("//! drift between this module and the canonical definition it derives from is refused")
     a("//! by the DEF-GEN doctrine (`scripts/check_definition_gen.sh`). These tables are the")
     a("//! executable skeleton of the unit's canonical definition (`docs/ARCHITECTURE.md` §2):")
-    if extended:
+    if data["profile"] in SHARING:
+        a("//! the decode metadata, the operand-field table, and the semantics effect trees,")
+        a(f"//! lowered from {data['profile']}'s composition. The types are `definition_rv64gc`'s, because one evaluator")
+        a("//! runs both (`crate::hart`).")
+    elif extended:
         a("//! the decode metadata, the operand-field table, and the semantics effect trees,")
         a("//! lowered from rv64gc-lab-v0's composition (base riscv/rv64i + the Zicsr, Zicntr")
         a("//! and privileged-system fragments, P4-SYSTEM.2) — including the privileged operator")
@@ -1119,7 +1171,7 @@ def emit(data: dict, generator_sha: str) -> str:
         a("#[cfg(test)]")
         a("mod tests;")
         a("")
-    return "\n".join(w)
+    return shared("\n".join(w), data["profile"]) if data["profile"] in SHARING else "\n".join(w)
 
 
 def main(argv: list[str] | None = None) -> int:

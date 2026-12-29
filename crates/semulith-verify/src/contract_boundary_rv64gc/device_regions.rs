@@ -82,6 +82,7 @@ fn span(request: Request) -> (u64, u64) {
         Request::FetchParcel { addr } => (addr, 2),
         Request::Load { width, addr }
         | Request::AtomicLoad { width, addr }
+        | Request::LoadReserved { width, addr }
         | Request::Store { width, addr, .. }
         | Request::StorePermission { width, addr } => (addr, width.bytes()),
         Request::WalkAccess { addr } => (addr, 8),

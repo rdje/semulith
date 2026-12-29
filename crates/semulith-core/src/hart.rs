@@ -9,14 +9,15 @@
 //! the environment and the events hold plain numbers: an address or a register of a 32-bit hart has zeros above bit 31.
 
 use crate::definition_rv64gc::{FieldDef, InsnDef};
+use crate::env::{AccessWidth, Request};
 use crate::exec_rv64gc::Decoding;
 use crate::privilege::PrivilegedHart;
-use crate::translation::AccessKind;
 
 /// The registers of a hart, and the data that make it the processor it is.
 pub trait Hart: PrivilegedHart + Sized + 'static {
-    /// Whether [`Hart::permits`] has to be asked.
-    const PROTECTS: bool = false;
+    /// Whether a misaligned atomic access is an access fault. If not it is an address-misaligned exception, which software
+    /// can answer by doing the access itself; the architecture allows either (RVI-A §12.1.2, §12.1.4).
+    const MISALIGNED_ATOMIC_IS_ACCESS_FAULT: bool = true;
 
     /// The instruction table, generated from the profile's composition.
     fn insns() -> &'static [InsnDef];
@@ -49,9 +50,12 @@ pub trait Hart: PrivilegedHart + Sized + 'static {
         panic!("f{index} is written, and the hart has no such register")
     }
 
-    /// Whether the hart's protection of physical memory lets an access of `bytes` bytes at `address` through.
-    fn permits(&self, _address: u64, _bytes: u64, _kind: AccessKind) -> bool {
-        true
+    /// What a load-reserved of `width` at the physical address `addr` asks the environment: the read of an atomic, or a
+    /// request of its own kind from a hart whose machine answers the two differently.
+    #[inline]
+    #[must_use]
+    fn load_reserved(width: AccessWidth, addr: u64) -> Request {
+        Request::AtomicLoad { width, addr }
     }
 
     /// `value` as the evaluator holds a value of a register's width.
@@ -114,3 +118,46 @@ impl Hart for crate::state_rv64gc::ArchitecturalState {
         Self::write_f(self, index, value);
     }
 }
+
+/// SiFive's E31 core, as the FE310-G002 has it: RV32IMAC with machine and user mode.
+impl Hart for crate::state_e31::ArchitecturalState {
+    // "Misaligned accesses are not supported in hardware and result in a trap to allow software emulation" (SIFIVE-FE310-G002 §3.4).
+    const MISALIGNED_ATOMIC_IS_ACCESS_FAULT: bool = false;
+
+    // The chip's data memory and its devices take the read of an AMO and refuse a load-reserved (SIFIVE-FE310-G002 §3.5).
+    #[inline]
+    fn load_reserved(width: AccessWidth, addr: u64) -> Request {
+        Request::LoadReserved { width, addr }
+    }
+
+    fn insns() -> &'static [InsnDef] {
+        crate::definition_e31::INSNS
+    }
+    fn fields() -> &'static [FieldDef] {
+        crate::definition_e31::FIELDS
+    }
+    #[inline]
+    fn decoding() -> Decoding {
+        crate::exec_rv64gc::decoding!()
+    }
+
+    #[inline]
+    fn pc(&self) -> u64 {
+        Self::pc(self)
+    }
+    #[inline]
+    fn set_pc(&mut self, value: u64) {
+        Self::set_pc(self, value);
+    }
+    #[inline]
+    fn read_x(&self, index: u8) -> u64 {
+        Self::read_x(self, index)
+    }
+    #[inline]
+    fn write_x(&mut self, index: u8, value: u64) {
+        Self::write_x(self, index, value);
+    }
+}
+
+#[cfg(test)]
+mod tests;

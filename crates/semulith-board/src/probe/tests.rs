@@ -25,6 +25,7 @@ fn made_outside(ram: Region, request: Request) -> bool {
     | Request::WalkAccess { addr }
     | Request::Load { addr, .. }
     | Request::AtomicLoad { addr, .. }
+    | Request::LoadReserved { addr, .. }
     | Request::Store { addr, .. }
     | Request::StorePermission { addr, .. }) = request;
     ram.offset(addr, 1).is_none()

@@ -1,0 +1,76 @@
+;; csr-others.sexp — the registers of `e31-lab-v0` that hold nothing of their own (MCU-FE310.1): the upper halves of the
+;; 64-bit counters, and the registers that exist and read zero. The other registers are rows of state.sexp. At the end, the
+;; rules that a row there cannot have: which bits of mtvec are zero depends on its mode, and what a field becomes when a value
+;; is written that it cannot hold.
+;; Validate with
+;;   python3 scripts/check_sexp_schema.py profiles/e31-lab-v0/csr-others.sexp schema/csr-others.sexp
+;;
+;; scripts/gen_state.py reads both documents into one module, state_e31.rs.
+;;
+;; THE VERSION: the chip's manual refers to version 1.10 of the privileged architecture (RVP-1-10). What of the release of 2026
+;; is newer and does not hold here, D-PRIV-REVISION lists.
+
+(csr_others
+  (profile_id "e31-lab-v0")
+  (privileged_architecture (version "1.10") (source "SIFIVE-FE310-G002 §3.6, §3.7, §3.8, §8.1"))
+
+  (upper_half (id "mcycleh") (address 0xb80) (of "mcycle") (authority architecture)
+              (source "SIFIVE-FE310-G002 §3.8; RVP-MACHINE §2.1.1.10")
+              (statement "Bits 63 to 32 of the counter."))
+  (upper_half (id "minstreth") (address 0xb82) (of "minstret") (authority architecture)
+              (source "SIFIVE-FE310-G002 §3.8; RVP-MACHINE §2.1.1.10")
+              (statement "Bits 63 to 32 of the counter."))
+  (upper_half (id "mhpmcounter3h") (address 0xb83) (of "mhpmcounter3") (authority architecture)
+              (source "SIFIVE-FE310-G002 §3.8")
+              (statement "The 8 most-significant bits of the counter."))
+  (upper_half (id "mhpmcounter4h") (address 0xb84) (of "mhpmcounter4") (authority architecture)
+              (source "SIFIVE-FE310-G002 §3.8")
+              (statement "The 8 most-significant bits of the counter."))
+  (upper_half (id "cycleh") (address 0xc80) (of "cycle") (authority architecture)
+              (source "RVP-MACHINE §2.1.1.11")
+              (statement "Bits 63 to 32 of the counter."))
+  (upper_half (id "instreth") (address 0xc82) (of "instret") (authority architecture)
+              (source "RVP-MACHINE §2.1.1.11")
+              (statement "Bits 63 to 32 of the counter."))
+  (upper_half (id "hpmcounter3h") (address 0xc83) (of "hpmcounter3") (authority architecture)
+              (source "RVP-MACHINE §2.1.1.11")
+              (statement "Bits 63 to 32 of the counter."))
+  (upper_half (id "hpmcounter4h") (address 0xc84) (of "hpmcounter4") (authority architecture)
+              (source "RVP-MACHINE §2.1.1.11")
+              (statement "Bits 63 to 32 of the counter."))
+  (zero (ids "pmpcfg2..pmpcfg3") (first 0x3a2) (last 0x3a3) (authority laboratory)
+        (source "SIFIVE-FE310-G002 §3.7.1")
+        (statement "'pmpcfg2 and pmpcfg3 are implemented but hardwired to zero.'"))
+  (zero (ids "pmpaddr8..pmpaddr15") (first 0x3b8) (last 0x3bf) (authority laboratory)
+        (source "SIFIVE-FE310-G002 §3.7.1")
+        (statement "The core has 8 regions. The manual states that the configuration registers of regions 8 to 15 exist and are zero; their address registers are taken to be likewise."))
+  (zero (ids "mhpmcounter5..mhpmcounter31") (first 0xb05) (last 0xb1f) (authority laboratory)
+        (source "RVP-MACHINE §2.1.1.10")
+        (statement "The manual names two event counters. The architecture lets the others be read-only zero, together with their selectors."))
+  (zero (ids "mhpmcounter5h..mhpmcounter31h") (first 0xb85) (last 0xb9f) (authority laboratory)
+        (source "RVP-MACHINE §2.1.1.10")
+        (statement "The manual names two event counters. The architecture lets the others be read-only zero, together with their selectors."))
+  (zero (ids "mhpmevent5..mhpmevent31") (first 0x325) (last 0x33f) (authority laboratory)
+        (source "RVP-MACHINE §2.1.1.10")
+        (statement "The manual names two event counters. The architecture lets the others be read-only zero, together with their selectors."))
+  (zero (ids "hpmcounter5..hpmcounter31") (first 0xc05) (last 0xc1f) (authority laboratory)
+        (source "RVP-MACHINE §2.1.1.11")
+        (statement "The manual names two event counters. The architecture lets the others be read-only zero, together with their selectors."))
+  (zero (ids "hpmcounter5h..hpmcounter31h") (first 0xc85) (last 0xc9f) (authority laboratory)
+        (source "RVP-MACHINE §2.1.1.11")
+        (statement "The manual names two event counters. The architecture lets the others be read-only zero, together with their selectors."))
+  (cleared (csr "mtvec") (field "BASE_LOW") (while "MODE") (is 1) (authority laboratory)
+           (source "SIFIVE-FE310-G002 §8.3.2")
+           (statement "Table 18 asks for 64 bytes without saying in which mode. The text asks for them 'in vectored interrupt mode'. Programs that were built for boards with this chip put a plain handler at other multiples of 4, so in direct mode the bits stay."))
+  (settled (csr "mstatus") (field "MPP") (to 0) (to 3) (to 0) (to 3) (authority laboratory)
+           (source "RVP-1-10 §3.1.7, §2.3")
+           (statement "'If the machine provides only U and M modes, then only a single hardware storage bit is required to represent either 00 or 11 in MPP.' Which of the two written bits is stored the text does not say; here it is the lower one."))
+  (settled (csr "mtvec") (field "MODE") (to 0) (to 1) (to 0) (to 1) (authority laboratory)
+           (source "RVP-1-10 §2.3; SIFIVE-FE310-G002 Table 19")
+           (statement "Table 19 reserves the modes 2 and 3. They lose their upper bit: 'Implementations must always deterministically return the same legal value after a given illegal value is written.'"))
+  (settled (csr "pmpcfg0") (field "RWX0") (field "RWX1") (field "RWX2") (field "RWX3") (to 0) (to 1) (to 0) (to 3) (to 4) (to 5) (to 4) (to 7) (authority laboratory)
+           (source "RVP-1-10 §2.3, §3.6.1")
+           (statement "The three rights are WARL. Later versions reserve the right to write without the right to read, and 1.10 has it. The laboratory gives no region that right: a write that asks for it loses it, and keeps the right to execute if it asks for that."))
+  (settled (csr "pmpcfg1") (field "RWX4") (field "RWX5") (field "RWX6") (field "RWX7") (to 0) (to 1) (to 0) (to 3) (to 4) (to 5) (to 4) (to 7) (authority laboratory)
+           (source "RVP-1-10 §2.3, §3.6.1")
+           (statement "The three rights are WARL. Later versions reserve the right to write without the right to read, and 1.10 has it. The laboratory gives no region that right: a write that asks for it loses it, and keeps the right to execute if it asks for that.")))

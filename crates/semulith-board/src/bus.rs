@@ -55,6 +55,7 @@ pub(crate) fn target(request: Request) -> Result<(u64, AccessWidth), Failure> {
         Request::WalkAccess { addr } => (addr, AccessWidth::D),
         Request::Load { width, addr }
         | Request::AtomicLoad { width, addr }
+        | Request::LoadReserved { width, addr }
         | Request::Store { width, addr, .. }
         | Request::StorePermission { width, addr } => (addr, width),
     };
@@ -74,7 +75,9 @@ pub(crate) fn memory(ram: &mut Ram, request: Request, at: usize, len: usize) -> 
     match request {
         Request::Fetch { .. } => Response::Fetch(ram.value(at, len) as u32),
         Request::FetchParcel { .. } => Response::FetchParcel(ram.value(at, len) as u16),
-        Request::Load { .. } | Request::AtomicLoad { .. } => Response::Load(ram.value(at, len)),
+        Request::Load { .. } | Request::AtomicLoad { .. } | Request::LoadReserved { .. } => {
+            Response::Load(ram.value(at, len))
+        }
         Request::WalkAccess { .. } => Response::WalkAccess(ram.value(at, len)),
         Request::StorePermission { .. } => Response::StorePermitted,
         Request::Store { data, .. } => {

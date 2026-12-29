@@ -64,13 +64,16 @@ __pycache__/
 /docs/changelog/SHARDS.sha256
 # Generated Rust modules and tables (GEN-UNTRACK.5)
 /crates/semulith-core/src/definition.rs
+/crates/semulith-core/src/definition_e31.rs
 /crates/semulith-core/src/definition_rv64gc.rs
 /crates/semulith-core/src/state.rs
+/crates/semulith-core/src/state_e31.rs
 /crates/semulith-core/src/state_rv64gc.rs
 /crates/semulith-core/src/fp/tests/vectors.rs
 /crates/semulith-core/src/fp/tests/fixtures.txt
 /crates/semulith-verify/src/guests.rs
 /crates/semulith-verify/src/guests_rv64gc.rs
+/crates/semulith-verify/src/guests_e31.rs
 /crates/semulith-verify/src/m_vectors/vectors.txt
 # Board and platform outputs (GEN-UNTRACK.6). They live in generated/profiles/ since GEN-UNTRACK.14 b; the old places stay
 # ignored, so a stale copy cannot be added, and BOARD-GEN names one that is still there.
@@ -86,6 +89,9 @@ __pycache__/
 /definitions/riscv/*.sexp
 !/definitions/riscv/*.sem.sexp
 /profiles/*/retained/*.html
+# What e31-lab-v0's guests must do, derived from the specification by scripts/derive_e31_expectations.py (`make sources`).
+/profiles/e31-lab-v0/guests/*.expected.sexp
+
 # The 42 owned rv64gc expectation records, written by `make sources` from the guests' sources through the pinned
 # spec-side author (GEN-UNTRACK.8 a; scripts/gen_owned_expectations.py --list names the same 42)
 /profiles/rv64gc-lab-v0/guests/a-lrsc-fault.expected.sexp

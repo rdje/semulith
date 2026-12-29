@@ -559,6 +559,7 @@ obligations (goldfish-rtc-lab-v0)\tprofiles/goldfish-rtc-lab-v0/requirements.sex
 obligations (riscv-plic-lab-v0)\tprofiles/riscv-plic-lab-v0/requirements.sexp\tprofiles/riscv-plic-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (virtio-blk-lab-v0)\tprofiles/virtio-blk-lab-v0/requirements.sexp\tprofiles/virtio-blk-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (virtio-net-lab-v0)\tprofiles/virtio-net-lab-v0/requirements.sexp\tprofiles/virtio-net-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
+obligations (e31-lab-v0)\tprofiles/e31-lab-v0/requirements.sexp\tprofiles/e31-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (sifive-test-lab-v0)\tprofiles/sifive-test-lab-v0/requirements.sexp\tprofiles/sifive-test-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (netboard-lab-v0)\tgenerated/profiles/netboard-lab-v0/requirements.sexp\tgenerated/profiles/netboard-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (virtboard-lab-v0)\tgenerated/profiles/virtboard-lab-v0/requirements.sexp\tgenerated/profiles/virtboard-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
@@ -572,7 +573,7 @@ obligations (rv64gc-lab-v0)\tprofiles/rv64gc-lab-v0/requirements.sexp\tprofiles/
         fixture_pairs,
         "GREEN a well-formed registry naming every fixture pair",
         0,
-        "__CHECKED__ 27",
+        "__CHECKED__ 28",
     );
     write("state\tprofiles/rv64i-lab-v0/state.sexp\tprofiles/rv64i-lab-v0/profile.sexp\tNOT-A-DOCTRINE\n");
     tally.arm(
@@ -647,15 +648,16 @@ state (goldfish-rtc-lab-v0)\tprofiles/goldfish-rtc-lab-v0/state.sexp\tprofiles/g
 state (riscv-plic-lab-v0)\tprofiles/riscv-plic-lab-v0/state.sexp\tprofiles/riscv-plic-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
 state (virtio-blk-lab-v0)\tprofiles/virtio-blk-lab-v0/state.sexp\tprofiles/virtio-blk-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
 state (virtio-net-lab-v0)\tprofiles/virtio-net-lab-v0/state.sexp\tprofiles/virtio-net-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
+state (e31-lab-v0)\tprofiles/e31-lab-v0/state.sexp\tprofiles/e31-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
 state (sifive-test-lab-v0)\tprofiles/sifive-test-lab-v0/state.sexp\tprofiles/sifive-test-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
 state (rv64gc-lab-v0)\tprofiles/rv64gc-lab-v0/state.sexp\tprofiles/rv64gc-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n");
     tally.arm(
         root,
         &reg,
         same_unit,
-        "GREEN eleven units, each pair registered — no cross-unit pair invented",
+        "GREEN every unit, each pair registered — no cross-unit pair invented",
         0,
-        "__CHECKED__ 18",
+        "__CHECKED__ 19",
     );
     write("state (rv64i-lab-v0)\tprofiles/rv64i-lab-v0/state.sexp\tprofiles/rv64i-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n");
     tally.arm(

@@ -81,7 +81,7 @@ fn answer_index(request: Request) -> usize {
         Request::Fetch { .. } => 0,
         Request::FetchParcel { .. } => 1,
         // An atomic read is answered as a load is (`rv64gc-lab-env-v4`).
-        Request::Load { .. } | Request::AtomicLoad { .. } => 2,
+        Request::Load { .. } | Request::AtomicLoad { .. } | Request::LoadReserved { .. } => 2,
         Request::Store { .. } => 3,
         Request::WalkAccess { .. } => 4,
         Request::StorePermission { .. } => 5,
@@ -98,6 +98,10 @@ fn every_response_kind_is_paired_with_only_its_request_kind() {
             addr: 0x2003,
         },
         Request::AtomicLoad {
+            width: AccessWidth::W,
+            addr: 0x2004,
+        },
+        Request::LoadReserved {
             width: AccessWidth::W,
             addr: 0x2004,
         },
@@ -180,6 +184,10 @@ fn raw_load_width_edges_are_checked_without_truncating_or_rejecting_full_width()
                 addr: 0x4000,
             },
             Request::AtomicLoad {
+                width,
+                addr: 0x4000,
+            },
+            Request::LoadReserved {
                 width,
                 addr: 0x4000,
             },

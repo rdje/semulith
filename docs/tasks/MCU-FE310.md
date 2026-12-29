@@ -44,6 +44,20 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
   ([`decision_one-engine-for-every-risc-v-hart.md`](../decisions/decision_one-engine-for-every-risc-v-hart.md)). The evaluator in `exec_rv64gc.rs` is generic over the
   new trait `Hart` (`crates/semulith-core/src/hart.rs`): the width of a register, the instruction table, the state, and protection of physical memory. The
   64-bit processor is its first implementation and behaves as before.
+  Slice b (`2026-12-29`, `SEMULITH-FE-0008`; evidence target/rv32/b): **`e31-lab-v0`, the processor as a registered unit**, dossier and book. 95 instructions, machine and user mode,
+  eight protected regions, counters of 64 and 40 bits in two registers each, and three interrupt lines. `semulith run FILE.elf --profile e31-lab-v0` runs a program.
+  What a guest must do comes from a second reading of the specification, `scripts/derive_e31_expectations.py`: its own decoder and its own rules, nothing of the model.
+  30 guests, 1,882 steps; the engine does the same at each, and so do Sail and Spike (`scripts/run_e31_smoke.py`) but for 11 guests whose differences are named.
+  Points that a simple model gets wrong: one handler stands at any multiple of 4 and a table of handlers at a multiple of 64; `mret` keeps `MPRV`, because the chip follows version 1.10;
+  a write to one half of a counter takes the place of that instruction's own tick; an instruction of four bytes may be split over the border of a region, and the fault names its second half.
+  Planting faults in the second reading showed that no guest had ever trapped with its interrupts on, and that offsets of all ones and all zeros hide exchanged fields. Three guests were
+  added for that. A ready-made Zephyr shell for a board with this chip corrected the unit once: its handler stands 16 bytes behind a multiple of 64, and the unit had taken a
+  sentence of the manual's Table 18 for both modes (`D-TRAP-VECTOR`). `make refs` gets this processor's two further tables, or no fresh clone could build it.
+  **A reader who had not written the unit held it against version 1.10 of the privileged architecture**, which the chip follows, and found later rules in it: `mtval` at an `ebreak`, the
+  value of three fields after an illegal write, and the time bit of `mcounteren`. Both readings and both simulators had agreed on them, because all four know later versions. The state
+  can say now which legal value follows each illegal one (`settled`, `D-SETTLED`). The reader also found that a memory could not refuse an `lr.w` and take an `amoadd.w`, as this chip's
+  does: the processor asks for the two in different ways now (`Request::LoadReserved`).
+  Not in it: the event counters keep what is written and count nothing (d); the debugger's triggers; the time of anything.
 
 - ID: `MCU-FE310.2` — **the devices**
   Status: `active` (`2026-12-28`)
@@ -116,7 +130,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-FE310.1` | `active` | slice b: the processor as a registered unit; done: one engine for every RISC-V hart |
+| 1 | `MCU-FE310.1` | `active` | slice c: the public architecture tests as a recorded campaign; done: one engine, and the processor as a registered unit |
 | 2 | `MCU-FE310.2` | `active` | I²C, when its source is here; done: the clock generator, the pins, the always-on domain, pulse-width modulation, the serial interface, the memory that is programmed once |
 
 ## Decisions
@@ -145,6 +159,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | `2026-12-28` | `MCU-FE310.2` e | the tests, checks and planted faults of the serial interface | 281 tests pass; 126 of 126 faults caught |
 | `2026-12-28` | `MCU-FE310.2` f | the tests, checks and planted faults of the memory that is programmed once | 293 tests pass; 70 of 70 faults caught |
 | `2026-12-29` | `MCU-FE310.1` a | the core crate and every other crate; 400,000,000 steps of a Linux start on the engine before and after | 200 and 764 tests pass; console, processor state and 128 MiB of memory the same to the byte; 4.0 % more host instructions a step |
+| `2026-12-29` | `MCU-FE310.1` b | every crate's tests; the guests on the engine, on Sail and on Spike; faults planted in the engine and its data, in the second reading, and in the two tools | 563 and 503 tests pass; 30 guests, 0 findings; 76 of 76, 96 of 96 and 19 of 19 faults caught |
 
 ## Commit Log
 
@@ -157,6 +172,7 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 | `MCU-FE310.2` e | `SEMULITH-FE-0005` | the serial interface |
 | `MCU-FE310.2` f | `SEMULITH-FE-0006` | the memory that is programmed once |
 | `MCU-FE310.1` a | `SEMULITH-FE-0007` | `hart.rs`; the evaluator, the decoder and the trap path over any hart |
+| `MCU-FE310.1` b | `SEMULITH-FE-0008` | `e31-lab-v0`: profile, definition, guests, second reading, book; `run --profile e31-lab-v0`; ELF files of 32 bits |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -216,8 +232,17 @@ the serial port, the timer and the interrupt controller, are kinds that have mod
 - [x] **NO REGRESSION** — `bash target/rv32/cmp.sh 400000000 OLD NEW`: `console: the same`, `processor.sexp: the same`, `ram.bin: the same`; the other crates 764 pass / 0 fail.
 - [x] **LOCKSTEP** — the decision record, the roadmap's row on 32 bits, the tree, live documents. No behaviour changed, so no book page did.
 
+`MCU-FE310.1` slice b (`2026-12-29`, `SEMULITH-FE-0008`):
+
+- [x] **ROOT CAUSE (the issue)** — the project had no 32-bit processor: `cargo run -p semulith-cli -- run hello.elf --profile e31-lab-v0` was refused, `rc=2`.
+- [x] **FIX** — `profiles/e31-lab-v0/`, `docs/models/e31-lab-v0/`, `definitions/riscv/rv32*.sem.sexp`; `pmp.rs` and `state_e31.rs` in the core; the generators read the width from the unit's state; `PROFILE-CONSISTENCY` counts the upper halves in `csr-others.sexp` among a unit's registers.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-core -p semulith-verify` → `test result: ok`, 563 pass / 0 fail; `python3 -B scripts/run_e31_smoke.py` → `30 guest(s), 0 finding(s)`.
+- [x] **NO REGRESSION** — the other crates 503 pass / 0 fail; `bash target/rv32/cmp.sh 400000000 OLD NEW` → `console: the same`, `ram.bin: the same` for the 64-bit processor.
+- [x] **LOCKSTEP** — dossier, book, catalogue of units, the 24 answers, `README.md`, the plan's chapter, the toolbox, live documents.
+
 ## Changelog
 
+- `2026-12-29`: `.1` slice b (`SEMULITH-FE-0008`): the E31 is a registered unit.
 - `2026-12-29`: `.1` slice a (`SEMULITH-FE-0007`): one engine for every RISC-V hart.
 - `2026-12-28`: `.2` slice f done (`SEMULITH-FE-0006`): the memory that is programmed once.
 - `2026-12-28`: `.2` slice e done (`SEMULITH-FE-0005`): the serial interface.

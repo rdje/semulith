@@ -64,6 +64,9 @@ pub enum Legalize {
     /// `(one-of V …)` — the enumerated set; an illegal write retains the old value (the
     /// WARL laboratory choice, recorded in the state document).
     OneOf(&'static [u64]),
+    /// What the field holds after each value that can be written to it: an illegal one always becomes the same legal one, as
+    /// version 1.10 of the privileged architecture asks (`MCU-FE310.1`).
+    Settles(&'static [u64]),
     /// `(computed)` — the engine selects the field value (mstatus.SD, mip.STIP).
     /// Writes retain it except for mip.STIP in the STCE-clear software view.
     Computed,
@@ -111,6 +114,18 @@ pub struct IllegalCsrAccess {
     pub why: &'static str,
 }
 
+/// A register that has an address and no row in the table of registers (`MCU-FE310.1`): the upper half of a 64-bit
+/// register of a 32-bit hart, or a register that is fixed at zero.
+#[derive(Clone, Copy, Debug)]
+pub struct CsrOther {
+    /// The register's name.
+    pub name: &'static str,
+    /// Its address.
+    pub address: u16,
+    /// The register whose bits 63 to 32 it is; `None` for one that is fixed at zero.
+    pub high_half_of: Option<&'static str>,
+}
+
 /// The state surface the machinery needs. The generated state module implements it; the
 /// unit tests exercise the machinery against a fixture hart carrying the same document
 /// facts in miniature.
@@ -119,6 +134,11 @@ pub trait PrivilegedHart {
     const XLEN: u32 = 64;
     /// The bit of xcause that says "interrupt": the highest one (RVP-MACHINE §2.1.1.15).
     const INTERRUPT: u64 = 1 << (Self::XLEN - 1);
+    /// Whether a return to a mode below M clears `mstatus.MPRV`: so since version 1.12 of the privileged architecture
+    /// (RVP-PREFACE, changes since 1.11).
+    const RETURN_ENDS_MPRV: bool = true;
+    /// Whether the hart has regions of protected memory ([`crate::pmp`]).
+    const PROTECTS: bool = false;
 
     /// The current privilege mode.
     fn mode(&self) -> PrivilegeMode;
@@ -135,6 +155,20 @@ pub trait PrivilegedHart {
     fn csr_meta(&self) -> &'static [CsrMeta];
     /// The profile's per-field legalization tables.
     fn csr_fields(&self) -> &'static [FieldMeta];
+    /// The registers that have an address and no row in [`PrivilegedHart::csr_meta`].
+    #[inline]
+    fn csr_others(&self) -> &'static [CsrOther] {
+        &[]
+    }
+    /// The registers that keep fewer bits than their storage has: the storage index and the bits kept.
+    fn csr_kept(&self) -> &'static [(usize, u64)] {
+        &[]
+    }
+    /// Fields that are zero while another field of their register holds a value: the storage index, the bits of the field
+    /// that decides, its value there, and the bits that are zero then.
+    fn csr_cleared(&self) -> &'static [(usize, u64, u64, u64)] {
+        &[]
+    }
 
     /// The hart's translation lookaside buffer (`P4-SYSTEM.3` decision 2) — hart
     /// state like the mode and the CSR file, owned by the generated state module
@@ -389,7 +423,8 @@ pub fn permitted<H: PrivilegedHart>(
     write: bool,
 ) -> Result<(), IllegalCsrAccess> {
     let refuse = |why: &'static str| Err(IllegalCsrAccess { address, why });
-    if meta_by_name_addr(hart, address).is_none() {
+    let named = named(hart, address);
+    if named.is_none() {
         return refuse("an address the profile does not implement");
     }
     // The address-map conventions (RVP-CSR §1.1.1): csr[9:8] is the lowest privilege that
@@ -407,7 +442,24 @@ pub fn permitted<H: PrivilegedHart>(
     if write && (address >> 10) & 0b11 == 0b11 {
         return refuse("a write to a read-only address (csr[11:10] = 0b11)");
     }
-    let name = meta_by_name_addr(hart, address).map(|m| m.name);
+    // The counters as a lower mode reads them, and their upper halves on a 32-bit hart: the enable bit has the number of
+    // the address's low five bits (RVP-MACHINE §2.1.1.11, Figure 17).
+    if address & !0x9F == USER_COUNTERS && hart.mode() < PrivilegeMode::M {
+        let bit = address & 0x1F;
+        if (csr_state_raw(hart, "mcounteren") >> bit) & 1 == 0 {
+            return refuse("the counter is gated off by mcounteren below M");
+        }
+        if hart.mode() == PrivilegeMode::U
+            && index_by_name(hart, "scounteren").is_some()
+            && (csr_state_raw(hart, "scounteren") >> bit) & 1 == 0
+        {
+            return refuse("the counter is gated off by scounteren in U");
+        }
+    }
+    let name = match named {
+        Some(Named::Row(meta)) => Some(meta.name),
+        _ => None,
+    };
     match name {
         // mstatus.FS gates the floating-point CSRs in every mode under the
         // Off-state rule, RVP-MACHINE §2.1.1.6.7.
@@ -415,26 +467,6 @@ pub fn permitted<H: PrivilegedHart>(
         // probe (all six permitted() calls Ok at FS=Off).
         Some("fflags" | "frm" | "fcsr") if !fp_enabled(hart) => {
             return refuse("mstatus.FS is Off: the FP CSRs are inaccessible");
-        }
-        // The counter-enable gates: cycle/time/instret below M need mcounteren's
-        // CY/TM/IR (RVP-MACHINE §2.1.1.11, Figure 17), and in U additionally
-        // scounteren's (RVP-SUPERVISOR §11.1.1.5). The counters keep counting
-        // while gated — these bits control accessibility only.
-        Some(n @ ("cycle" | "time" | "instret")) => {
-            let bit = match n {
-                "cycle" => COUNTEREN_CY,
-                "time" => COUNTEREN_TM,
-                _ => COUNTEREN_IR,
-            };
-            if hart.mode() < PrivilegeMode::M && (csr_state_raw(hart, "mcounteren") >> bit) & 1 == 0
-            {
-                return refuse("the counter is gated off by mcounteren below M");
-            }
-            if hart.mode() == PrivilegeMode::U
-                && (csr_state_raw(hart, "scounteren") >> bit) & 1 == 0
-            {
-                return refuse("the counter is gated off by scounteren in U");
-            }
         }
         // stimecmp: below M, mcounteren.TM gates it and menvcfg.STCE must be set
         // (RVP-SSTC 12.1: "an attempt to access stimecmp in a mode other than M-mode
@@ -467,6 +499,39 @@ fn meta_by_name_addr<H: PrivilegedHart>(hart: &H, address: u16) -> Option<&'stat
     hart.csr_meta().iter().find(|m| m.address == address)
 }
 
+/// What an address names.
+#[derive(Clone, Copy)]
+enum Named {
+    /// A register with a row of its own; a view has one too.
+    Row(&'static CsrMeta),
+    /// The upper half of this register.
+    High(&'static CsrMeta),
+    /// A register that is fixed at zero.
+    Zero,
+}
+
+#[inline]
+fn named<H: PrivilegedHart>(hart: &H, address: u16) -> Option<Named> {
+    if let Some(meta) = meta_by_name_addr(hart, address) {
+        return Some(Named::Row(meta));
+    }
+    let other = hart.csr_others().iter().find(|o| o.address == address)?;
+    match other.high_half_of {
+        Some(name) => meta_by_name(hart, name).map(Named::High),
+        None => Some(Named::Zero),
+    }
+}
+
+/// The low half of a value on a 32-bit hart: what a register of it can hold.
+#[inline]
+const fn low_half<H: PrivilegedHart>(value: u64) -> u64 {
+    if H::XLEN == 64 {
+        value
+    } else {
+        value & 0xFFFF_FFFF
+    }
+}
+
 // ---- reads and writes through the model ------------------------------------------------
 
 /// RVP-MACHINE §2.1.1.9: only delegated interrupts appear in the supervisor
@@ -484,10 +549,19 @@ fn interrupt_view_mask<H: PrivilegedHart>(hart: &H, name: &str) -> u64 {
 /// compute. The address a CSR instruction supplies is 12 bits by construction.
 pub fn csr_read<H: PrivilegedHart>(hart: &H, address: u16) -> Result<u64, IllegalCsrAccess> {
     permitted(hart, address, false)?;
-    let meta = meta_by_name_addr(hart, address).ok_or(IllegalCsrAccess {
-        address,
-        why: "unimplemented",
-    })?;
+    match named(hart, address) {
+        Some(Named::Row(meta)) => read_row(hart, meta).map(low_half::<H>),
+        Some(Named::High(meta)) => read_row(hart, meta).map(|v| v >> 32),
+        Some(Named::Zero) => Ok(0),
+        None => Err(IllegalCsrAccess {
+            address,
+            why: "unimplemented",
+        }),
+    }
+}
+
+/// The whole register of a row, up to 64 bits, whatever the hart's width.
+fn read_row<H: PrivilegedHart>(hart: &H, meta: &'static CsrMeta) -> Result<u64, IllegalCsrAccess> {
     if let Some(list) = meta.view_of {
         if list.contains(',') {
             // The composed view IS the whole register's readable content: the owners'
@@ -559,10 +633,29 @@ pub fn csr_write<H: PrivilegedHart>(
     value: u64,
 ) -> Result<(), IllegalCsrAccess> {
     permitted(hart, address, true)?;
-    let meta = meta_by_name_addr(hart, address).ok_or(IllegalCsrAccess {
+    let refused = IllegalCsrAccess {
         address,
         why: "unimplemented",
-    })?;
+    };
+    let (meta, value) = match named(hart, address).ok_or(refused)? {
+        Named::Zero => return Ok(()),
+        Named::Row(meta) if H::XLEN == 64 => (meta, value),
+        // A write of one half leaves the other as it is (RVP-MACHINE §2.1.1.10).
+        Named::Row(meta) => {
+            let old = csr_state_raw(hart, meta.name);
+            (meta, old & !0xFFFF_FFFF | low_half::<H>(value))
+        }
+        Named::High(meta) => {
+            let old = csr_state_raw(hart, meta.name);
+            (meta, old & 0xFFFF_FFFF | value << 32)
+        }
+    };
+    let value = if H::PROTECTS {
+        let open = crate::pmp::open(hart, meta.address);
+        value & open | csr_state_raw(hart, meta.name) & !open
+    } else {
+        value
+    };
     // RVP-SUPERVISOR 11.1.1.11: unsupported satp.MODE ignores the ENTIRE
     // write, including ASID/PPN. Permission checks still precede this rule.
     // The descriptor owns the supported set; field-by-field legalization alone
@@ -638,7 +731,8 @@ fn write_legalized<H: PrivilegedHart>(hart: &mut H, index: usize, table_name: &s
         .filter(|f| f.csr == table_name)
         .peekable();
     if table.peek().is_none() {
-        hart.csr_write_raw(index, value);
+        let kept = hart.csr_kept().iter().find(|(i, _)| *i == index);
+        hart.csr_write_raw(index, value & kept.map_or(u64::MAX, |(_, bits)| *bits));
         return;
     }
     let mut new = old;
@@ -660,6 +754,7 @@ fn write_legalized<H: PrivilegedHart>(hart: &mut H, index: usize, table_name: &s
                 None | Some(Legalize::Computed) => kept,
                 Some(Legalize::Any) => incoming,
                 Some(Legalize::ReadOnly(_)) => kept,
+                Some(Legalize::Settles(to)) => to[incoming as usize],
                 Some(Legalize::OneOf(set)) => {
                     if set.contains(&incoming) {
                         incoming
@@ -670,6 +765,11 @@ fn write_legalized<H: PrivilegedHart>(hart: &mut H, index: usize, table_name: &s
             },
         };
         new = (new & !mask) | (legal << f.bit_lo);
+    }
+    for (at, decides, held, bits) in hart.csr_cleared() {
+        if *at == index && new & decides == *held {
+            new &= !bits;
+        }
     }
     // Bits no field covers: a complete table accounts for every bit (the generator
     // refuses a holed one); anything uncovered is preserved rather than guessed.
@@ -692,9 +792,9 @@ const TVM: u8 = 20;
 /// menvcfg.STCE is bit 63 (RVP-MACHINE Figure 24; RVP-SSTC §12.1).
 const STCE: u8 = 63;
 /// The counter-enable bit positions (RVP-MACHINE Figure 17).
-const COUNTEREN_CY: u8 = 0;
 const COUNTEREN_TM: u8 = 1;
-const COUNTEREN_IR: u8 = 2;
+/// The counters as the modes below M read them: 0xC00 to 0xC1F, and 0xC80 to 0xC9F for the upper halves.
+const USER_COUNTERS: u16 = 0xC00;
 
 fn take(value: u64, bit: u8) -> u64 {
     (value >> bit) & 1
@@ -776,7 +876,7 @@ pub fn xret<H: PrivilegedHart>(hart: &mut H, x: PrivilegeMode) -> u64 {
     } else {
         PrivilegeMode::U
     };
-    if target != PrivilegeMode::M {
+    if H::RETURN_ENDS_MPRV && target != PrivilegeMode::M {
         mstatus = put(mstatus, MPRV, 0);
     }
     if let Some(index) = index_by_name(hart, "mstatus") {

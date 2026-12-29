@@ -53,11 +53,12 @@ test: vendor sources
 	cargo test --all
 
 # GEN-UNTRACK.7 b: the opcode tables the definition fragments are generated from, fetched from one pinned upstream
-# commit into target/refs/riscv-opcodes and checked against both profiles' ledgers. A table already present is only
+# commit into target/refs/riscv-opcodes and checked against each RISC-V profile's ledger. A table already present is only
 # re-checked, never re-fetched, so after the first run this needs no network. `make sources` refuses without them.
 refs:
 	bash scripts/fetch_references.sh --encoding-only rv64i-lab-v0
 	bash scripts/fetch_references.sh --encoding-only rv64gc-lab-v0
+	bash scripts/fetch_references.sh --encoding-only e31-lab-v0
 
 # GEN-UNTRACK.5, .6, .7: first the definition fragments, from the tables `make refs` acquires; then the generated files
 # the crates compile or read (untracked since .5 slice e2), then each board's artifacts and platform export, which an

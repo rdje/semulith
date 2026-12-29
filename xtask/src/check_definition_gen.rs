@@ -1,7 +1,7 @@
 //! The `DEF-GEN` doctrine's driver, ported from `scripts/check_definition_gen.sh` (`XTASK.6` slice `6an`), which is now a
 //! shim of `cargo xtask check-definition-gen`.
 //!
-//! `crates/semulith-core/src/definition.rs` and `definition_rv64gc.rs` are GENERATED from the units' canonical definitions
+//! `crates/semulith-core/src/definition.rs`, `definition_rv64gc.rs` and `definition_e31.rs` are GENERATED from the units' canonical definitions
 //! by `scripts/gen_definition.py`; the check regenerates each in memory (`--check`) and refuses the day it stops
 //! byte-matching the committed file. The generator, the C-expansion probe (`scripts/probe_c_expansions.py`), the C-engine
 //! probe (`scripts/probe_c_engine.py`) and the controls' four inline Python programs (the fence mutator over the pinned
@@ -26,6 +26,10 @@ const OUT: &str = "crates/semulith-core/src/definition.rs";
 const ENCODING_GC: &str = "profiles/rv64gc-lab-v0/encoding.sexp";
 const STATE_GC: &str = "profiles/rv64gc-lab-v0/state.sexp";
 const OUT_GC: &str = "crates/semulith-core/src/definition_rv64gc.rs";
+// MCU-FE310.1: the 32-bit hart, whose module takes its types from rv64gc's.
+const ENCODING_E31: &str = "profiles/e31-lab-v0/encoding.sexp";
+const STATE_E31: &str = "profiles/e31-lab-v0/state.sexp";
+const OUT_E31: &str = "crates/semulith-core/src/definition_e31.rs";
 /// The controls' frozen copy (ruling 5; `XTASK.13` slice a): both units' encodings and states, the twenty
 /// `definitions/riscv` fragments and the rv64gc module regenerated at its own path (a module records its sources' paths),
 /// laid out as the repository is, so the generator resolves `<encoding's parent^3>/<fragment-root>` the same way. The
@@ -420,6 +424,57 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         captured(&out),
         "no semantics document",
     );
+
+    // ---- a module that shares its types, and the width of the rules (MCU-FE310.1) -----------------
+    let _ = fs::copy(real_riscv.join("rv64i.sem.sexp"), &rv64i_sem);
+    let sharing = |module: &Path| {
+        let _ = fs::copy(fx.join(ENCODING), &enc);
+        sed_first(&enc, &enc, "rv64i-lab-v0", "e31-lab-v0");
+        generator(
+            repo,
+            &[
+                OsStr::new("--encoding"),
+                enc.as_os_str(),
+                OsStr::new("--state"),
+                state,
+                OsStr::new("--out"),
+                module.as_os_str(),
+            ],
+        )
+    };
+    let shared = t.join("shared.rs");
+    let (rc, out) = sharing(&shared);
+    tally.arm(
+        "GREEN a unit that shares rv64gc's types emits its tables",
+        rc,
+        0,
+        captured(&out),
+        "wrote",
+    );
+    let text = fs::read_to_string(&shared).unwrap_or_default();
+    let own = ["pub struct", "pub enum", "pub fn"]
+        .iter()
+        .any(|item| text.contains(item));
+    let whole = ["use crate::definition_rv64gc::{", "INSNS:", "FIELDS:"]
+        .iter()
+        .all(|item| text.contains(item));
+    tally.arm(
+        "GREEN its module holds both tables and declares nothing of its own",
+        i32::from(own || !whole),
+        0,
+        "",
+        "",
+    );
+    sed_first(&rv64i_sem, &rv64i_sem, "(xlen 64)", "(xlen 32)");
+    let (rc, out) = sharing(&shared);
+    tally.arm(
+        "RED rules written for another register width are refused, naming both",
+        rc,
+        2,
+        captured(&out),
+        "registers of 32 bits, and the state descriptor of this unit has registers of 64",
+    );
+    let _ = fs::copy(fx.join(ENCODING), &enc);
 
     // ---- the rv64gc branch (P4-SYSTEM.2 slice d) -------------------------------------------------
     // (the previous arm removed the rv64i sem file; restore it before the rv64gc setup)
@@ -1075,7 +1130,11 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
     // generated module whose encoding or state descriptor is absent is an orphan, failed by name (`XTASK.13` slice a): the
     // controls judge a frozen copy, so a deleted live definition must fail here, never pass as "nothing yet".
     let mut judged = 0;
-    for (encoding, state, module) in [(ENCODING, STATE, OUT), (ENCODING_GC, STATE_GC, OUT_GC)] {
+    for (encoding, state, module) in [
+        (ENCODING, STATE, OUT),
+        (ENCODING_GC, STATE_GC, OUT_GC),
+        (ENCODING_E31, STATE_E31, OUT_E31),
+    ] {
         let missing = [("encoding", encoding), ("state descriptor", state)]
             .into_iter()
             .find(|(_, path)| !root.join(path).is_file());

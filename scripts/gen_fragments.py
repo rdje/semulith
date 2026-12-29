@@ -52,6 +52,12 @@ def sha256(path: Path) -> str:
                           capture_output=True, text=True, check=True).stdout.split()[0]
 
 
+RV32C_REGISTERS = ("rd_p", "rs1_p", "rs2_p", "rd_rs1_p", "rd_rs1_n0", "rd_n0", "rd_n2", "rs1_n0", "c_rs1_n0",
+                   "c_rs2", "c_rs2_n0")
+RV32C_IMMEDIATES = ("c_nzuimm10", "c_uimm7lo", "c_uimm7hi", "c_nzimm6lo", "c_nzimm6hi", "c_imm6lo", "c_imm6hi",
+                    "c_nzimm10hi", "c_nzimm10lo", "c_nzimm18hi", "c_nzimm18lo", "c_imm12", "c_bimm9lo", "c_bimm9hi",
+                    "c_nzuimm5", "c_nzuimm6lo", "c_uimm8splo", "c_uimm8sphi", "c_uimm8sp_s")
+
 FRAGMENTS = (
     # (output, fragment id, kind, tables, requires, fields, scatter, pseudo, note)
     # requires: the fragment ids this one depends on, one (requires "…") form each — an
@@ -60,9 +66,11 @@ FRAGMENTS = (
     #          derived never typed) — a base defines the formats its extensions reuse; an
     #          extension owns the fields its instructions introduce.
     # scatter: emit the scrambled-immediate layouts (the base's B/J formats).
-    # pseudo:  also emit the tables' $pseudo_op rows as (pseudo …) assembler spellings —
+    # pseudo:  True: also emit the tables' $pseudo_op rows as (pseudo …) assembler spellings —
     #          only for a fragment whose selected forms exist upstream ONLY as pseudo-ops
-    #          (Zicntr's counter reads; measured at the P4-SYSTEM.2 re-pin).
+    #          (Zicntr's counter reads; measured at the P4-SYSTEM.2 re-pin). A tuple of names: those
+    #          pseudo rows are INSTRUCTIONS of this fragment, because the instruction they narrow is
+    #          not in its composition (RV32's shifts by a constant, MCU-FE310.1).
     ("definitions/riscv/rv64i.sexp", "riscv/rv64i", "isa-base", ("rv_i", "rv64_i"), (),
      USED_FIELDS, True, False,
      "The RV64I base: the 52 instructions every RV64 profile starts from. Carries the operand "
@@ -147,6 +155,34 @@ FRAGMENTS = (
      "immediate PIECE (lo/hi), its bits mapped by the pinned descriptor table. The six upstream "
      "overlaps are DECLARED specializations (constants.py overlapping_instructions): the special "
      "row decodes first. It REQUIRES riscv/d for Zcd's transfers (P4-SYSTEM.12 slice a)."),
+    # ---- the 32-bit forms (MCU-FE310.1). Their encodings are the same rows; what differs is the width that the semantics
+    #      beside them state, and the few rows upstream keeps in its rv32_* tables.
+    ("definitions/riscv/rv32i.sexp", "riscv/rv32i", "isa-base", ("rv_i", "rv32_i"), (),
+     tuple(f for f in USED_FIELDS if f != "shamtd"), True, ("slli", "srli", "srai"),
+     "The RV32I base: rv_i's instructions and the three shifts by a constant, whose amount has 5 bits here. Upstream "
+     "lists those three only as pseudo rows of RV64I's, because each fixes one bit more; in RV32I they are the "
+     "instructions themselves, so this fragment carries them as such."),
+    ("definitions/riscv/rv32m.sexp", "riscv/rv32m", "isa-extension", ("rv_m",),
+     ("riscv/rv32i",), (), False, False,
+     "The M extension on RV32: the eight forms at the register's width, and none of the *W forms."),
+    ("definitions/riscv/rv32a.sexp", "riscv/rv32a", "isa-extension", ("rv_a",),
+     ("riscv/rv32i",), ("aq", "rl"), False, False,
+     "The A extension on RV32: LR.W, SC.W and the nine AMO*.W. It owns aq and rl, as riscv/a does."),
+    ("definitions/riscv/rv32-zicsr.sexp", "riscv/rv32-zicsr", "isa-extension", ("rv_zicsr",),
+     ("riscv/rv32i",), ("csr", "zimm5"), False, False,
+     "The Zicsr extension over the RV32I base; it owns csr and zimm5, as riscv/zicsr does."),
+    ("definitions/riscv/rv32-system.sexp", "riscv/rv32-system", "isa-extension", ("rv_system",),
+     ("riscv/rv32i",), (), False, False,
+     "The privileged instructions of a hart without supervisor mode: mret and wfi. sret and sfence.vma belong to that "
+     "mode (the table rv_s), so on such a hart their words are illegal instructions."),
+    ("definitions/riscv/rv32-zifencei.sexp", "riscv/rv32-zifencei", "isa-extension", ("rv_zifencei",),
+     ("riscv/rv32i",), (), False, False,
+     "The Zifencei extension over the RV32I base: fence.i."),
+    ("definitions/riscv/rv32c.sexp", "riscv/rv32c", "isa-extension", ("rv_c", "rv32_c"),
+     ("riscv/rv32i",), RV32C_REGISTERS + RV32C_IMMEDIATES, RV32C_IMMEDIATES, ("c.slli", "c.srli", "c.srai"),
+     "The compressed instructions of RV32 without floating point: rv_c's rows and rv32_c's c.jal. The three shifts are "
+     "carried from upstream's pseudo rows, as RV32I's are: bit 12, the sixth bit of the amount, must be zero, and the "
+     "words with that bit set are designated for custom extensions (RVI-C, 27.1.5.2)."),
 )
 
 
@@ -233,8 +269,15 @@ def regenerate(out_root: Path = ROOT) -> int:
     layout = load_immediate_layout(UPSTREAM / "constants.py", arg_lut)
     overlaps = load_overlaps(UPSTREAM / "constants.py")
     for rel, fid, kind, tables, requires, fields, scatter, pseudo, note in FRAGMENTS:
-        insns = load_encodings([UPSTREAM / t for t in tables], allow_empty=pseudo)
+        insns = load_encodings([UPSTREAM / t for t in tables], allow_empty=pseudo is True)
         pseudos = load_pseudo_ops([UPSTREAM / t for t in tables]) if pseudo else {}
+        if pseudo and pseudo is not True:
+            unlisted = [n for n in pseudo if n not in pseudos or n in insns]
+            if unlisted:
+                raise AsmError(f"{rel}: {', '.join(unlisted)}: not a pseudo row of {', '.join(tables)}, "
+                               "or an instruction there already")
+            insns.update({n: pseudos[n] for n in pseudo})
+            pseudos = {}
         if not insns and not pseudos:
             raise AsmError(f"{rel}: the pinned tables yielded neither instructions nor "
                            f"pseudo-ops — an empty fragment is not a valid one")

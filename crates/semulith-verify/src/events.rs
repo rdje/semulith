@@ -65,6 +65,8 @@ pub enum Kind {
     Load,
     /// The read of LR or of an AMO.
     AtomicLoad,
+    /// The read of LR, from a hart that tells it from an AMO's.
+    LoadReserved,
     /// An explicit write.
     Store,
     /// A store-permission check without a data access (a failed SC).
@@ -82,6 +84,7 @@ impl Kind {
             Self::FetchParcel => "fetch-parcel",
             Self::Load => "load",
             Self::AtomicLoad => "atomic-load",
+            Self::LoadReserved => "load-reserved",
             Self::Store => "store",
             Self::StorePermission => "store-permission",
             Self::Walk => "walk",
@@ -184,6 +187,7 @@ pub fn crossing(
         Request::FetchParcel { addr } => (Kind::FetchParcel, addr, 16, None),
         Request::Load { width, addr } => (Kind::Load, addr, width.bits(), None),
         Request::AtomicLoad { width, addr } => (Kind::AtomicLoad, addr, width.bits(), None),
+        Request::LoadReserved { width, addr } => (Kind::LoadReserved, addr, width.bits(), None),
         Request::Store { width, addr, data } => {
             (Kind::Store, addr, width.bits(), Some(masked(data, width)))
         }

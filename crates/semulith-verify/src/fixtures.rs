@@ -147,6 +147,7 @@ impl Environment for FlatMemory {
             Request::FetchParcel { addr } => (addr, AccessWidth::H),
             Request::Load { width, addr }
             | Request::AtomicLoad { width, addr }
+            | Request::LoadReserved { width, addr }
             | Request::Store { width, addr, .. }
             | Request::StorePermission { width, addr } => (addr, width),
             Request::WalkAccess { addr } => (addr, AccessWidth::D),
@@ -179,7 +180,7 @@ impl Environment for FlatMemory {
             }
             // Main memory has no read side effect, so an atomic read is answered exactly
             // as a load is (`rv64gc-lab-env-v4`: only a device region tells them apart).
-            Request::Load { .. } | Request::AtomicLoad { .. } => {
+            Request::Load { .. } | Request::AtomicLoad { .. } | Request::LoadReserved { .. } => {
                 Ok(Response::Load(self.read(addr, width)))
             }
             Request::Store { data, .. } => {

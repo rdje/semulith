@@ -251,10 +251,11 @@
 
 (request
   (id "REQ-RISCV-PRIV-1-10")
-  (status open)
+  (status resolved)
   (wanted "The RISC-V Instruction Set Manual, Volume II: Privileged Architecture, Version 1.10 (2017-05-07); and SiFive's E31 Core Complex Manual, any version for the 2 Series or the E3 Series of 2018 to 2019")
   (why "MCU-FE310.1: the E31 core of the FE310-G002. Its manual (held, v1p7) defers to version 1.10 for its control registers and its memory protection, and the held releases are 1.13: which registers exist, and which only came later, is decided by 1.10. The core's own manual names the identification registers and the instructions that the chip's manual leaves out")
   (doc "riscv-privileged-v1.10.pdf, from the RISC-V foundation or the riscv-isa-manual repository's release archive; the E31 manual from SiFive's documentation archive")
+  (answer "FULFILLED 2026-12-29 by the corpus: both documents are held, the core's manual as v2p0 of 2018; adopted as RVP-1-10 and SIFIVE-E31-V2P0, sha256 verified")
   (updated "2026-12-25"))
 
 (request

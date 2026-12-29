@@ -12,8 +12,10 @@ use std::process::ExitCode;
 /// The generated files, relative to this crate's directory.
 const GENERATED: &[&str] = &[
     "src/definition.rs",
+    "src/definition_e31.rs",
     "src/definition_rv64gc.rs",
     "src/state.rs",
+    "src/state_e31.rs",
     "src/state_rv64gc.rs",
     "src/fp/tests/vectors.rs",
     "src/fp/tests/fixtures.txt",

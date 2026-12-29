@@ -457,7 +457,7 @@ fn address_of<H: Hart>(
     let to = translation::translate(state, env, va, kind);
     if H::PROTECTS {
         if let translation::Translate::Identity(pa) | translation::Translate::Physical(pa) = to {
-            if !state.permits(pa, bytes, kind) {
+            if !crate::pmp::permits(state, pa, bytes, kind) {
                 let cause = translation::access_fault_cause(kind);
                 return translation::Translate::AccessFault { cause, tval: va };
             }
@@ -982,7 +982,7 @@ impl<H: Hart> Frame<'_, H> {
                     // declared policy (decision 6, reference-matched) takes access-fault
                     // over misaligned; judged before translation (the .3 decision-7
                     // hand-off) — and the trap clears nothing (decision 4)
-                    self.deliver(5, a);
+                    self.deliver(4 + u64::from(H::MISALIGNED_ATOMIC_IS_ACCESS_FAULT), a);
                     return (0, 64);
                 }
                 // LR translates under the LOAD rules (RVP-MACHINE's exception table)
@@ -1008,9 +1008,8 @@ impl<H: Hart> Frame<'_, H> {
                 };
                 // LR reads as an ATOMIC read, a boundary kind of its own, so a device
                 // region can refuse it before any side-effecting read
-                // (`rv64gc-lab-env-v4`, `P4-SYSTEM.20` slice e)
-                match crate::env::request_checked(self.env, Request::AtomicLoad { width, addr: pa })
-                {
+                // (`rv64gc-lab-env-v4`, `P4-SYSTEM.20` slice e); a hart can name a kind of its own for it
+                match crate::env::request_checked(self.env, H::load_reserved(width, pa)) {
                     Ok(Response::Load(v)) => {
                         // a COMPLETED LR registers the reservation — any LR replaces
                         // (decision 4); the faulting paths above establish nothing
@@ -1052,7 +1051,7 @@ impl<H: Hart> Frame<'_, H> {
                 };
                 if a % (w / 8) != 0 {
                     // misaligned atomic: cause 7, before translation (decision 6)
-                    self.deliver(7, a);
+                    self.deliver(6 + u64::from(H::MISALIGNED_ATOMIC_IS_ACCESS_FAULT), a);
                     return (0, 64);
                 }
                 // SC translates under the STORE/AMO rules (RVP-MACHINE's exception table)
@@ -1146,7 +1145,7 @@ impl<H: Hart> Frame<'_, H> {
                 };
                 if a % (w / 8) != 0 {
                     // misaligned atomic: cause 7, before translation (decision 6)
-                    self.deliver(7, a);
+                    self.deliver(6 + u64::from(H::MISALIGNED_ATOMIC_IS_ACCESS_FAULT), a);
                     return (0, 64);
                 }
                 // ONE translation under the store/AMO rules (decision 5): R and W

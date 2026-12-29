@@ -148,3 +148,24 @@
   (field (name max_index_eew_exp) (type integer) (optional yes))
   (field (name extension) (type form) (head extension) (repeat yes)
          (optional yes)))
+
+;; ---- the same subject, said another way: only where a unit differs from Sail's defaults --------------------------------
+;; `MCU-FE310.1` (e31-lab-v0): Sail's configuration has some three hundred values. A `sail_settings` document has one (set …)
+;; for each value that must not be the default, and why: the reason names a decision of the unit's profile or a source. Every
+;; extension that no (on …) names is switched off, so that a new release of Sail cannot switch one on unnoticed.
+;; scripts/sail_settings.py reads the document and writes what Sail takes.
+
+(construct (name sail_settings)
+  (field (name profile_id) (type string) (pattern "^[a-z0-9-]+-v[0-9]+\\Z"))
+  (field (name on) (type string) (repeat yes) (min 1) (unique yes))
+  (field (name set) (type form) (head set) (repeat yes) (min 1)))
+
+(construct (name set)
+  (field (name path) (type string) (pattern "^[A-Za-z_]+(/[A-Za-z_]+)+\\Z"))
+  (field (name to) (type form) (head int) (head str) (head true) (head false))
+  (field (name why) (type string) (min-length 1)))
+
+(operator (name int) (fixed 1) (arg integer))
+(operator (name str) (fixed 1) (arg string))
+(operator (name true) (fixed 0))
+(operator (name false) (fixed 0))

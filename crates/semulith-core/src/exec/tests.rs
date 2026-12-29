@@ -108,7 +108,7 @@ impl Environment for TestEnv {
             Request::StorePermission { .. } => {
                 panic!("store permission request crossed the RV64I-only test boundary");
             }
-            Request::AtomicLoad { .. } => {
+            Request::AtomicLoad { .. } | Request::LoadReserved { .. } => {
                 panic!("an atomic read crossed the RV64I-only test boundary — the base profile has no A extension");
             }
             Request::WalkAccess { .. } => {

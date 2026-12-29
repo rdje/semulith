@@ -16,9 +16,9 @@ Then nine files the crates compile or read are written by five generators, in ei
 (the profiles' encoding, state and guest descriptors, the arithmetic module, and the generators' own modules; measured
 2026-11-30, target/gen-untrack/gu0032 and gu0033):
 
-  crates/semulith-core/src/definition.rs, definition_rv64gc.rs     scripts/gen_definition.py
-  crates/semulith-core/src/state.rs, state_rv64gc.rs               scripts/gen_state.py
-  crates/semulith-verify/src/guests.rs, guests_rv64gc.rs           scripts/gen_guests.py
+  crates/semulith-core/src/definition{,_rv64gc,_e31}.rs            scripts/gen_definition.py
+  crates/semulith-core/src/state{,_rv64gc,_e31}.rs                 scripts/gen_state.py
+  crates/semulith-verify/src/guests{,_rv64gc,_e31}.rs              scripts/gen_guests.py
   crates/semulith-core/src/fp/tests/vectors.rs, fixtures.txt       scripts/gen_fp_vectors.py
   crates/semulith-verify/src/m_vectors/vectors.txt                 scripts/gen_m_vectors.py
 
@@ -84,8 +84,10 @@ CORE = "crates/semulith-core/src"
 VERIFY = "crates/semulith-verify/src"
 RV64I = "profiles/rv64i-lab-v0"
 RV64GC = "profiles/rv64gc-lab-v0"
+E31 = "profiles/e31-lab-v0"
 FRAGMENT_GENERATOR = "scripts/gen_fragments.py"
 OWNED_GENERATOR = "scripts/gen_owned_expectations.py"
+E31_AUTHOR = "scripts/derive_e31_expectations.py"  # and every record of e31-lab-v0's guests (MCU-FE310.1)
 BOARD_GENERATOR = "scripts/gen_board.py"
 FROZEN_BOARDS = "generated/frozen-boards"
 PLATFORM_GENERATOR = "scripts/gen_platform.py"
@@ -102,15 +104,22 @@ SOURCES: tuple[tuple[tuple[str, ...], tuple[tuple[str, str], ...]], ...] = (
      (("--out", f"{CORE}/definition.rs"),)),
     (("scripts/gen_definition.py", "--encoding", f"{RV64GC}/encoding.sexp", "--state", f"{RV64GC}/state.sexp"),
      (("--out", f"{CORE}/definition_rv64gc.rs"),)),
+    (("scripts/gen_definition.py", "--encoding", f"{E31}/encoding.sexp", "--state", f"{E31}/state.sexp"),
+     (("--out", f"{CORE}/definition_e31.rs"),)),
     (("scripts/gen_state.py", "--state", f"{RV64I}/state.sexp", "--arith", f"{CORE}/arith.rs"),
      (("--out", f"{CORE}/state.rs"),)),
     (("scripts/gen_state.py", "--state", f"{RV64GC}/state.sexp", "--arith", f"{CORE}/arith.rs"),
      (("--out", f"{CORE}/state_rv64gc.rs"),)),
+    (("scripts/gen_state.py", "--state", f"{E31}/state.sexp", "--arith", f"{CORE}/arith.rs"),
+     (("--out", f"{CORE}/state_e31.rs"),)),
     (("scripts/gen_guests.py", "--encoding", f"{RV64I}/encoding.sexp", "--guests-dir", f"{RV64I}/guests"),
      (("--out", f"{VERIFY}/guests.rs"),)),
     (("scripts/gen_guests.py", "--encoding", f"{RV64GC}/encoding.sexp", "--guests-dir", f"{RV64GC}/guests",
       "--image-format", "bytes"),
      (("--out", f"{VERIFY}/guests_rv64gc.rs"),)),
+    (("scripts/gen_guests.py", "--encoding", f"{E31}/encoding.sexp", "--guests-dir", f"{E31}/guests",
+      "--image-format", "bytes", "--types-from", "crate::guests_rv64gc"),
+     (("--out", f"{VERIFY}/guests_e31.rs"),)),
     (("scripts/gen_fp_vectors.py",),
      (("--out", f"{CORE}/fp/tests/vectors.rs"), ("--fixtures-out", f"{CORE}/fp/tests/fixtures.txt"))),
     (("scripts/gen_m_vectors.py",),
@@ -191,6 +200,12 @@ def frozen_boards() -> dict[str, list[str]]:
     return found
 
 
+def e31_expectations() -> list[str]:
+    """The records of e31-lab-v0's guests: one beside each tracked guest."""
+    return [guest.with_suffix(".expected.sexp").relative_to(ROOT).as_posix()
+            for guest in sorted((ROOT / E31 / "guests").glob("*.s"))]
+
+
 def frozen_owned_records() -> list[str]:
     """GUEST-GEN's frozen owned records, read from their manifest through their writer: the one list of them."""
     scripts = str(ROOT / "scripts")
@@ -231,7 +246,9 @@ def stages(scratch: Path) -> tuple[list[Job], list[Job], list[Job], list[Job], l
                     [(out / path, ROOT / path) for path in history_stubs()]))
     out = scratch / "owned"
     owned = [Job(["python3", "-B", OWNED_GENERATOR], [OWNED_GENERATOR, "--out-dir", str(out)],
-                 [(out / path, ROOT / path) for path in owned_expectations()])]
+                 [(out / path, ROOT / path) for path in owned_expectations()]),
+             Job(["python3", "-B", E31_AUTHOR], [E31_AUTHOR, "--out-dir", str(out)],
+                 [(out / path, ROOT / path) for path in e31_expectations()])]
     first: list[Job] = []
     for index, (command, outputs) in enumerate(SOURCES):
         fresh = [(scratch / f"{index}-{Path(path).name}", ROOT / path) for _, path in outputs]

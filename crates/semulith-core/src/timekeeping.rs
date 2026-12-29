@@ -25,6 +25,10 @@ use crate::privilege::PrivilegedHart;
 pub const MCYCLE_ADDRESS: u16 = 0xB00;
 /// `minstret`'s architectural address — the genuine retirement count.
 pub const MINSTRET_ADDRESS: u16 = 0xB02;
+/// The upper halves of the two on a 32-bit hart. A write of a half is a write of the counter: it replaces the count of
+/// the instruction that writes, whole.
+const MCYCLEH_ADDRESS: u16 = 0xB80;
+const MINSTRETH_ADDRESS: u16 = 0xB82;
 /// `mcounteren`'s architectural address (the counter-ACCESS gates).
 pub const MCOUNTEREN_ADDRESS: u16 = 0x306;
 /// `scounteren`'s architectural address (the U-mode counter-ACCESS gates).
@@ -41,8 +45,8 @@ pub(crate) struct CounterWrites {
 impl CounterWrites {
     pub(crate) fn record(&mut self, address: u16) {
         match address {
-            MCYCLE_ADDRESS => self.cycle = true,
-            MINSTRET_ADDRESS => self.instret = true,
+            MCYCLE_ADDRESS | MCYCLEH_ADDRESS => self.cycle = true,
+            MINSTRET_ADDRESS | MINSTRETH_ADDRESS => self.instret = true,
             _ => {}
         }
     }

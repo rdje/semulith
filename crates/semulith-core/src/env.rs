@@ -112,6 +112,15 @@ pub enum Request {
         /// Physical byte address; must be aligned to `width`.
         addr: u64,
     },
+    /// The read of a load-reserved, from a hart whose machine tells it from an AMO's: a memory can take the one and refuse
+    /// the other (`MCU-FE310.1`). Such a hart says so with [`crate::hart::Hart::load_reserved`]. Every other hart asks with
+    /// [`Request::AtomicLoad`] for both, and its machine never meets this kind. Where it is answered, it is as a `Load`.
+    LoadReserved {
+        /// Width of the access.
+        width: AccessWidth,
+        /// Physical byte address; must be aligned to `width`.
+        addr: u64,
+    },
     /// An explicit write of the low `width` bits of `data` at `addr`.
     Store {
         /// Width of the access.
@@ -289,7 +298,7 @@ pub fn request_checked<E: Environment + ?Sized>(
     let kind_matches = match request {
         Request::Fetch { .. } => matches!(response, Response::Fetch(_)),
         Request::FetchParcel { .. } => matches!(response, Response::FetchParcel(_)),
-        Request::Load { .. } | Request::AtomicLoad { .. } => {
+        Request::Load { .. } | Request::AtomicLoad { .. } | Request::LoadReserved { .. } => {
             matches!(response, Response::Load(_))
         }
         Request::Store { .. } => matches!(response, Response::StoreDone),
@@ -300,7 +309,9 @@ pub fn request_checked<E: Environment + ?Sized>(
         return Err(ContractViolation::WrongResponseKind { request, response }.into());
     }
     if let (
-        Request::Load { width, .. } | Request::AtomicLoad { width, .. },
+        Request::Load { width, .. }
+        | Request::AtomicLoad { width, .. }
+        | Request::LoadReserved { width, .. },
         Response::Load(value),
     ) = (request, response)
     {

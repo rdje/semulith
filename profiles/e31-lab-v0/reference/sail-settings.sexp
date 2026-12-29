@@ -1,0 +1,26 @@
+;; sail-settings.sexp — where the Sail reference model must differ from its defaults to be `e31-lab-v0` (MCU-FE310.1).
+;; Read by scripts/sail_settings.py. Validate with
+;;   python3 scripts/check_sexp_schema.py profiles/e31-lab-v0/reference/sail-settings.sexp schema/override.sexp
+
+(sail_settings (profile_id "e31-lab-v0")
+  (on "A") (on "M") (on "U") (on "Zca") (on "Zicntr") (on "Zicsr") (on "Zifencei") (on "Zihpm")
+  (set (path "base/xlen") (to (int 32)) (why "D-ISA"))
+  (set (path "base/privileged_isa_version") (to (str "Privileged_ISA_1_11")) (why "D-PRIV-REVISION: Sail has no 1.10, and 1.11 is its nearest"))
+  (set (path "base/writable_misa") (to (false)) (why "D-ISA: misa takes no write"))
+  (set (path "base/medeleg/delegatable_bits/value") (to (str "0x0")) (why "D-PRIV-MODES: no supervisor mode"))
+  (set (path "base/mstatus/fs_legal_states") (to (str "ExtContext_Off")) (why "D-ISA: no floating point"))
+  (set (path "base/mstatus/vs_legal_states") (to (str "ExtContext_Off")) (why "D-ISA: no vectors"))
+  (set (path "base/writable_hpm_counters/value") (to (str "0x0000_0018")) (why "D-COUNTERS: the event counters 3 and 4"))
+  (set (path "base/mcounteren_writable_bits/value") (to (str "0x0000_001D")) (why "D-COUNTERS and D-NO-TIME-CSR: the bit for time is fixed at zero"))
+  (set (path "base/xtval_nonzero/software_breakpoint") (to (false)) (why "D-PRIV-REVISION: zero at an ebreak"))
+  (set (path "base/mtvec/vectored/base_alignment") (to (int 6)) (why "D-TRAP-VECTOR: 64 bytes"))
+  (set (path "platform/simple_interrupt_generator/supported") (to (false)) (why "D-PLATFORM: the laboratory drives no interrupt line"))
+  (set (path "platform/wfi_is_nop") (to (true)) (why "D-WFI: the instruction completes, and what waits is the hart"))
+  (set (path "platform/instructions_per_tick") (to (int 1)) (why "D-COUNTERS: one step is one cycle"))
+  (set (path "platform/reservation/reservation_set_size_exp") (to (int 2)) (why "D-RESERVATION: the word that was read"))
+  (set (path "platform/reservation/require_exact_reservation_addr") (to (true)) (why "D-RESERVATION"))
+  (set (path "memory/physaddr_bits") (to (int 32)) (why "D-PMP: the memory map ends at 2^32"))
+  (set (path "memory/pmp/usable_count") (to (int 8)) (why "D-PMP: eight regions; those of the rest read zero"))
+  (set (path "memory/misaligned/exceptions/load_store/Some") (to (str "AlignmentException")) (why "D-MISALIGNED-DATA"))
+  (set (path "memory/misaligned/exceptions/amo/Some") (to (str "AlignmentException")) (why "D-MISALIGNED-DATA"))
+  (set (path "memory/misaligned/exceptions/lrsc/Some") (to (str "AlignmentException")) (why "D-MISALIGNED-DATA")))

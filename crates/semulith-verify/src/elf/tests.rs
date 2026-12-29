@@ -8,8 +8,8 @@ use super::*;
 /// conformance test. This parser reads only the header and segment fields it validates.
 fn write_elf64(entry: u64, payload: &[u8]) -> Vec<u8> {
     let shstrtab = b"\0.text\0.shstrtab\0";
-    let phoff = EHDR;
-    let text_off = phoff + PHDR;
+    let phoff = ELF64.header;
+    let text_off = phoff + ELF64.program_header;
     let shstr_off = text_off + payload.len();
     let shoff = shstr_off + shstrtab.len();
     let mut out = Vec::new();
@@ -28,8 +28,8 @@ fn write_elf64(entry: u64, payload: &[u8]) -> Vec<u8> {
     out.extend_from_slice(&(phoff as u64).to_le_bytes());
     out.extend_from_slice(&(shoff as u64).to_le_bytes());
     out.extend_from_slice(&0u32.to_le_bytes());
-    out.extend_from_slice(&(EHDR as u16).to_le_bytes());
-    out.extend_from_slice(&(PHDR as u16).to_le_bytes());
+    out.extend_from_slice(&(ELF64.header as u16).to_le_bytes());
+    out.extend_from_slice(&(ELF64.program_header as u16).to_le_bytes());
     out.extend_from_slice(&1u16.to_le_bytes());
     out.extend_from_slice(&64u16.to_le_bytes());
     out.extend_from_slice(&3u16.to_le_bytes());
@@ -126,10 +126,72 @@ fn refusals_name_the_field() {
 
     let mut bad = good;
     // filesz (phdr+32) larger than the image allows.
-    let filesz_at = EHDR + 32;
+    let filesz_at = ELF64.header + 32;
     bad[filesz_at] = 0xff;
     assert_eq!(
         parse(&bad, 32).unwrap_err(),
         ElfError("a PT_LOAD segment extends past the image")
+    );
+}
+
+/// The same file for a 32-bit hart, by hand from the format's 32-bit layout: a header of 52 bytes, one program header of 32.
+fn write_elf32(entry: u32, payload: &[u8], memsz: u32) -> Vec<u8> {
+    let mut out = b"\x7fELF\x01\x01\x01".to_vec();
+    out.resize(16, 0);
+    out.extend_from_slice(&ET_EXEC.to_le_bytes());
+    out.extend_from_slice(&EM_RISCV.to_le_bytes());
+    for word in [1, entry, 52, 0, 0] {
+        out.extend_from_slice(&word.to_le_bytes());
+    }
+    for half in [52u16, 32, 1, 40, 0, 0] {
+        out.extend_from_slice(&half.to_le_bytes());
+    }
+    // type, offset, vaddr, paddr, filesz, memsz, flags, align
+    let size = payload.len() as u32;
+    for word in [PT_LOAD, 84, 0x1234_5678, entry, size, memsz, 7, 4] {
+        out.extend_from_slice(&word.to_le_bytes());
+    }
+    assert_eq!(out.len(), 84);
+    out.extend_from_slice(payload);
+    out
+}
+
+#[test]
+fn a_32_bit_file_is_read_by_its_own_layout() {
+    let payload = [0x13, 0, 0, 0, 0x6F, 0];
+    let image = write_elf32(0x8000_0002, &payload, 0x9000_0000);
+    let parsed = parse32(&image, 16).unwrap();
+    assert_eq!(parsed.entry, 0x8000_0002);
+    let expected = Segment {
+        paddr: 0x8000_0002,
+        offset: 84,
+        filesz: 6,
+        memsz: 0x9000_0000,
+    };
+    assert_eq!(parsed.segments, [expected]);
+    assert_eq!(image[84..90], payload);
+}
+
+#[test]
+fn each_class_is_refused_where_the_other_is_wanted() {
+    let narrow = write_elf32(0x8000_0000, &[0; 60], 60);
+    let wide = write_elf64(0x8000_0000, &[0; 4]);
+    let why = |result: Result<Image, ElfError>| result.unwrap_err().0;
+    assert_eq!(why(parse(&narrow, 16)), "not a 64-bit (ELFCLASS64) file");
+    assert_eq!(why(parse32(&wide, 16)), "not a 32-bit (ELFCLASS32) file");
+    assert_eq!(
+        why(parse32(&narrow[..51], 16)),
+        "smaller than the 52-byte ELF header"
+    );
+    let mut sized = narrow.clone();
+    sized[42] = 56;
+    assert_eq!(
+        why(parse32(&sized, 16)),
+        "program-header entry size is not 32 bytes"
+    );
+    let cut = &narrow[..narrow.len() - 1];
+    assert_eq!(
+        why(parse32(cut, 16)),
+        "a PT_LOAD segment extends past the image"
     );
 }

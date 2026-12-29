@@ -19,6 +19,7 @@
 
 use semulith_core::env::{BoundaryError, Environment, Failure, Request, Response};
 use semulith_core::exec_rv64gc::{self, StepRv64gc};
+use semulith_core::hart::Hart;
 use semulith_core::privilege;
 use semulith_core::state_rv64gc::ArchitecturalState;
 
@@ -61,9 +62,9 @@ fn request_span(request: &Request) -> (RefusalKind, u64, u64) {
         Request::FetchParcel { addr } => (RefusalKind::Fetch, addr, 2),
         // An atomic read is an explicit read, so a `load` refusal answers it too — the
         // generated vocabulary's own reading of the kind, as `store` covers StorePermission.
-        Request::Load { width, addr } | Request::AtomicLoad { width, addr } => {
-            (RefusalKind::Load, addr, width.bytes())
-        }
+        Request::Load { width, addr }
+        | Request::AtomicLoad { width, addr }
+        | Request::LoadReserved { width, addr } => (RefusalKind::Load, addr, width.bytes()),
         Request::Store { width, addr, .. } | Request::StorePermission { width, addr } => {
             (RefusalKind::Store, addr, width.bytes())
         }
@@ -184,9 +185,9 @@ pub fn run_from_with_model(
     Ok(run_from_over(env, state, budget, refusals, model.table()?))
 }
 
-fn run_from_over(
+pub(crate) fn run_from_over<H: Hart>(
     env: &mut FlatMemory,
-    state: &mut ArchitecturalState,
+    state: &mut H,
     budget: usize,
     refusals: &[Refusal],
     table: &[InsnDef],
@@ -260,11 +261,11 @@ pub fn run_from_watched(
     run_watched_over(env, state, budget, refusals, INSNS, Some(watch))
 }
 
-/// The one run loop. With a watch, its decorator is the outermost environment, so the watch
+/// The one run loop, for any hart. With a watch, its decorator is the outermost environment, so the watch
 /// sees what the hart saw, refusals included, under the step it belongs to.
-fn run_watched_over(
+fn run_watched_over<H: Hart>(
     env: &mut FlatMemory,
-    state: &mut ArchitecturalState,
+    state: &mut H,
     budget: usize,
     refusals: &[Refusal],
     table: &[InsnDef],
@@ -366,7 +367,13 @@ pub fn guest(name: &str) -> &'static Guest {
 #[cfg(test)]
 pub(crate) fn assert_guest_observations(name: &str) {
     let g = guest(name);
-    let (trace, _env) = run_guest(g);
+    assert_observations(g, &run_guest(g).0);
+}
+
+/// The rule itself: what a run of `g` showed against what the guest's record says.
+#[cfg(test)]
+pub(crate) fn assert_observations(g: &Guest, trace: &Trace) {
+    let name = g.name;
     assert!(
         trace.failed.is_none(),
         "{name}: the run ended on a model error: {:?}",

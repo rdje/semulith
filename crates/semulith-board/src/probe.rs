@@ -722,7 +722,9 @@ impl Witness<'_> {
         match request {
             Request::Fetch { .. } => Response::Fetch(value as u32),
             Request::FetchParcel { .. } => Response::FetchParcel(value as u16),
-            Request::Load { .. } | Request::AtomicLoad { .. } => Response::Load(value),
+            Request::Load { .. } | Request::AtomicLoad { .. } | Request::LoadReserved { .. } => {
+                Response::Load(value)
+            }
             Request::WalkAccess { .. } => Response::WalkAccess(value),
             Request::StorePermission { .. } => Response::StorePermitted,
             Request::Store { data, .. } => {
@@ -741,6 +743,7 @@ impl Witness<'_> {
             Request::WalkAccess { addr } => (addr, AccessWidth::D),
             Request::Load { width, addr }
             | Request::AtomicLoad { width, addr }
+            | Request::LoadReserved { width, addr }
             | Request::Store { width, addr, .. }
             | Request::StorePermission { width, addr } => (addr, width),
         };

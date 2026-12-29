@@ -1,6 +1,6 @@
 //! Refuses to build `semulith-verify` without its generated sources (`GEN-UNTRACK.5`).
 //!
-//! Three files this crate compiles or reads are written by `scripts/regenerate_sources.py` (`make sources`) from the
+//! Four files this crate compiles or reads are written by `scripts/regenerate_sources.py` (`make sources`) from the
 //! profiles' tracked guest corpora and the M-vector generator. Without them rustc would report a missing module and
 //! suggest creating the file by hand, which is exactly what a generated file must never be; this script names the step
 //! instead. It only checks that the files exist: whether each is its generator's current output is GUEST-GEN's and
@@ -12,6 +12,7 @@ use std::process::ExitCode;
 /// The generated files, relative to this crate's directory.
 const GENERATED: &[&str] = &[
     "src/guests.rs",
+    "src/guests_e31.rs",
     "src/guests_rv64gc.rs",
     "src/m_vectors/vectors.txt",
 ];

@@ -23,6 +23,7 @@ fn request_addr(request: Request) -> u64 {
         | Request::FetchParcel { addr }
         | Request::Load { addr, .. }
         | Request::AtomicLoad { addr, .. }
+        | Request::LoadReserved { addr, .. }
         | Request::Store { addr, .. }
         | Request::StorePermission { addr, .. }
         | Request::WalkAccess { addr } => addr,
@@ -69,6 +70,17 @@ fn each_request_kind_maps_to_its_crossing() {
             64,
             None,
             Answer::Value(7),
+        ),
+        (
+            Request::LoadReserved {
+                width: AccessWidth::W,
+                addr: BASE + 20,
+            },
+            Ok(Response::Load(9)),
+            Kind::LoadReserved,
+            32,
+            None,
+            Answer::Value(9),
         ),
         (
             Request::Store {

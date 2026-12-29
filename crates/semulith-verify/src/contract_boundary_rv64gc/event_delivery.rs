@@ -285,6 +285,9 @@ const fn kind_index(request: Request) -> usize {
         Request::Store { .. } => 4,
         Request::WalkAccess { .. } => 5,
         Request::StorePermission { .. } => 6,
+        Request::LoadReserved { .. } => {
+            panic!("rv64gc asks for the read of an LR as an atomic read")
+        }
     }
 }
 

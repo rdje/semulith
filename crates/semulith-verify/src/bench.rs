@@ -491,7 +491,9 @@ impl<E: Environment> Environment for Counting<'_, E> {
         match request {
             Request::Fetch { .. } | Request::FetchParcel { .. } => self.census.fetches += 1,
             Request::Load { .. } => self.census.loads += 1,
-            Request::AtomicLoad { .. } => self.census.atomic_loads += 1,
+            Request::AtomicLoad { .. } | Request::LoadReserved { .. } => {
+                self.census.atomic_loads += 1;
+            }
             Request::Store { .. } => self.census.stores += 1,
             Request::StorePermission { .. } => self.census.store_permissions += 1,
             Request::WalkAccess { .. } => self.census.walks += 1,

@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-FE-0008 (leaf MCU-FE310.1 slice b) — A 32-bit processor: SiFive's E31
+
+`e31-lab-v0` is the processor of the FE310 microcontroller: RV32IMAC, machine and user mode, protection of physical memory. It is a registered unit with a
+dossier and a book, and `semulith run FILE.elf --profile e31-lab-v0` runs a 32-bit program on it. A second reading of the specification says what
+30 guests must do in 1,882 steps. The engine, Sail and Spike do so, and each difference that remains is named with its reason.
+
 ## SEMULITH-ARM-0001 (tree ARM-ALL) — Every Arm processor, all families
 
 The director wants Semulith to support all Arm processors, without exceptions. The new tree `ARM-ALL` has a leaf for each architecture, from the first ARM to
@@ -250,8 +256,4 @@ The project's goal for Linux was one sentence in the roadmap. A report now measu
 ## SEMULITH-P6-0009 (leaf P6-LINUX.4 slice c) — A Linux run can be put on record
 
 One command now takes a commit, boots Linux twice from it, and writes a short record if both boots pass and give the same bytes. The record names everything the run depended on by its hash. If one of these things changes later, the record no longer counts, and the project says so.
-
-## SEMULITH-P5-0056 (leaf P5-BOARD.20 slice b) — The second board, read by others
-
-Two readers who had not written the second board compared it with its sources. The board answered nothing wrong, but some of its records claimed too much. One proof said that the laboratory's programs run on the board as it is, while the test set the timer first. Now 198 of them do run that way, five need the timer set and are named, and every register is compared after every step.
 

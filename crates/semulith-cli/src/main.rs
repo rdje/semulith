@@ -126,6 +126,7 @@ use semulith_verify::elf;
 enum Profile {
     Rv64iLabV0,
     Rv64gcLabV0,
+    E31LabV0,
 }
 
 impl Profile {
@@ -133,6 +134,7 @@ impl Profile {
         match name {
             "rv64i-lab-v0" => Some(Self::Rv64iLabV0),
             "rv64gc-lab-v0" => Some(Self::Rv64gcLabV0),
+            "e31-lab-v0" => Some(Self::E31LabV0),
             _ => None,
         }
     }
@@ -141,6 +143,7 @@ impl Profile {
         match self {
             Self::Rv64iLabV0 => "rv64i-lab-v0",
             Self::Rv64gcLabV0 => "rv64gc-lab-v0",
+            Self::E31LabV0 => "e31-lab-v0",
         }
     }
 
@@ -149,7 +152,7 @@ impl Profile {
     fn ialign_bits(self) -> u64 {
         match self {
             Self::Rv64iLabV0 => 32,
-            Self::Rv64gcLabV0 => 16,
+            Self::Rv64gcLabV0 | Self::E31LabV0 => 16,
         }
     }
 
@@ -157,7 +160,15 @@ impl Profile {
     fn fetch_align(self) -> u64 {
         match self {
             Self::Rv64iLabV0 => 4,
-            Self::Rv64gcLabV0 => 2,
+            Self::Rv64gcLabV0 | Self::E31LabV0 => 2,
+        }
+    }
+
+    /// Read a program for the profile's hart: a 32-bit hart runs 32-bit files.
+    fn parse_elf(self, bytes: &[u8]) -> Result<elf::Image, elf::ElfError> {
+        match self {
+            Self::E31LabV0 => elf::parse32(bytes, self.ialign_bits()),
+            _ => elf::parse(bytes, self.ialign_bits()),
         }
     }
 }
@@ -173,13 +184,20 @@ fn profile_arg(command: &str, args: &[String]) -> Result<(Profile, Vec<String>),
                 Some(p) => p,
                 None => {
                     return Err(usage(&format!(
-                        "{command}: unknown profile '{name}' (one of: rv64i-lab-v0, rv64gc-lab-v0)"
+                        "{command}: unknown profile '{name}' (one of: rv64i-lab-v0, rv64gc-lab-v0, e31-lab-v0)"
                     )));
                 }
             };
         } else {
             rest.push(arg.clone());
         }
+    }
+    if profile == Profile::E31LabV0 && command != "run" {
+        return Err(not_wired(
+            command,
+            profile,
+            "it runs programs: semulith run <elf> --profile e31-lab-v0",
+        ));
     }
     Ok((profile, rest))
 }
@@ -188,7 +206,12 @@ fn profile_arg(command: &str, args: &[String]) -> Result<(Profile, Vec<String>),
 /// (the selection is honest: a command that cannot serve the profile says so, by name,
 /// rather than running the wrong engine).
 fn rv64gc_not_wired(command: &str, why: &str) -> ExitCode {
-    eprintln!("{command}: --profile=rv64gc-lab-v0 is not wired for this command — {why}");
+    not_wired(command, Profile::Rv64gcLabV0, why)
+}
+
+fn not_wired(command: &str, profile: Profile, why: &str) -> ExitCode {
+    let name = profile.name();
+    eprintln!("{command}: --profile={name} is not wired for this command — {why}");
     ExitCode::from(2)
 }
 
@@ -216,7 +239,7 @@ const USAGE: &str = "semulith — the laboratory control surface\n\
                      \x20       semulith reduce --guest NAME --mutate NAME [--profile NAME] [--evaluations N]\n\
                      \x20       semulith bench [--iterations N] [--reps R] [--warmup W]\n\
                      \x20       semulith version\n\
-                     \x20       profiles: rv64i-lab-v0 (default) · rv64gc-lab-v0 (run, demo, snapshot, resume, bundle, replay;\n\
+                     \x20       profiles: rv64i-lab-v0 (default) · e31-lab-v0 (run) · rv64gc-lab-v0 (run, demo, snapshot, resume, bundle, replay;\n\
                      \x20       other commands refuse the rv64gc profile by name; GC snapshots allow up to 64 MiB)\n\
                      \x20       either spelling reads the same: --steps 3 or --steps=3\n";
 
@@ -516,8 +539,10 @@ fn run_guest(args: &[String]) -> ExitCode {
             return usage("run: more than one ELF operand");
         }
     }
-    if events_path.is_some() && profile != Profile::Rv64gcLabV0 {
-        return usage("run: --events follows the rv64gc boundary (--profile rv64gc-lab-v0)");
+    if events_path.is_some() && profile == Profile::Rv64iLabV0 {
+        return usage(
+            "run: --events follows a hart with traps (--profile rv64gc-lab-v0 or e31-lab-v0)",
+        );
     }
     let Some(elf_path) = elf_path else {
         return usage("run: an ELF operand is required");
@@ -529,7 +554,7 @@ fn run_guest(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let image = match elf::parse(&bytes, profile.ialign_bits()) {
+    let image = match profile.parse_elf(&bytes) {
         Ok(image) => image,
         Err(why) => {
             eprintln!("run: {elf_path}: refused — {why}");
@@ -555,9 +580,10 @@ fn run_guest(args: &[String]) -> ExitCode {
             &bytes[seg.offset..seg.offset + seg.filesz],
         );
     }
-    if profile == Profile::Rv64gcLabV0 {
+    if profile != Profile::Rv64iLabV0 {
         let events = events_path.map(|path| EventsOut {
             path,
+            profile: profile.name(),
             guest: elf_path.to_owned(),
             region: semulith_verify::events::Region {
                 name: "memory",
@@ -565,14 +591,14 @@ fn run_guest(args: &[String]) -> ExitCode {
                 size,
             },
         });
-        return run_guest_rv64gc(
-            &mut env,
-            image.entry,
-            steps,
-            trace_stores,
-            trace_walks,
-            events,
-        );
+        let traces = (trace_stores, trace_walks);
+        return if profile == Profile::E31LabV0 {
+            let hart = semulith_core::state_e31::ArchitecturalState::zeroed_at(image.entry);
+            run_hart(hart, &mut env, steps, traces, events)
+        } else {
+            let hart = semulith_core::state_rv64gc::ArchitecturalState::zeroed_at(image.entry);
+            run_hart(hart, &mut env, steps, traces, events)
+        };
     }
     let (trace, crossings) = semulith_verify::run::run(&mut env, image.entry, steps);
     let mut out = format_steps(&trace.steps, 0);
@@ -673,6 +699,7 @@ impl semulith_core::env::Environment for RecordStores<'_> {
 /// Where `run --events` writes the stream, and what its header names.
 struct EventsOut {
     path: String,
+    profile: &'static str,
     guest: String,
     region: semulith_verify::events::Region,
 }
@@ -681,7 +708,7 @@ impl EventsOut {
     /// Write the stream; a write that fails is the command's failure (2), named.
     fn write(&self, events: &[semulith_verify::events::Event]) -> Result<(), ExitCode> {
         let stream =
-            semulith_verify::events::render("rv64gc-lab-v0", &self.guest, &[self.region], events);
+            semulith_verify::events::render(self.profile, &self.guest, &[self.region], events);
         std::fs::write(&self.path, stream).map_err(|e| {
             eprintln!("run: cannot write the event stream to {}: {e}", self.path);
             ExitCode::from(2)
@@ -689,16 +716,14 @@ impl EventsOut {
     }
 }
 
-fn run_guest_rv64gc(
+fn run_hart(
+    mut state: impl semulith_core::hart::Hart,
     env: &mut FlatMemory,
-    entry: u64,
     steps: usize,
-    trace_stores: bool,
-    trace_walks: bool,
+    (trace_stores, trace_walks): (bool, bool),
     events_out: Option<EventsOut>,
 ) -> ExitCode {
     use semulith_verify::run_rv64gc::Watch as _;
-    let mut state = semulith_core::state_rv64gc::ArchitecturalState::zeroed_at(entry);
     let mut recording = RecordStores {
         inner: env,
         stores: Vec::new(),
@@ -1221,7 +1246,7 @@ fn snapshot_cmd(args: &[String]) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let image = match elf::parse(&bytes, profile.ialign_bits()) {
+    let image = match profile.parse_elf(&bytes) {
         Ok(image) => image,
         Err(why) => {
             eprintln!("snapshot: {elf_path}: refused — {why}");

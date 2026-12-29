@@ -232,8 +232,11 @@ import sys, pathlib, re
 sys.path.insert(0, "scripts")
 import dossier_sexp as D
 enc, prof, ledger = (pathlib.Path(a) for a in sys.argv[1:])
-scope = D.load_profile(prof)["scope"]
+profile = D.load_profile(prof)
+scope = profile["scope"]
 declared = {m.lower() for v in scope.values() if isinstance(v, list) for m in v}
+# the tables of this width: rv32_* for a 32-bit unit, rv64_* for a 64-bit one (MCU-FE310.1)
+own = f"rv{profile['profile']['xlen']}_"
 # the ledger pinned instruction tables beyond the base — rv_* AND rv64_* (measured at
 # the P4-SYSTEM.4 slice-a re-pin: an rv64_-only test never collected rv64_a — or rv64_m —
 # so a bound A/M scope would have enumerated 11 rows short; no profile declared an A or M
@@ -242,7 +245,7 @@ extra = []
 for es in D.load_references(ledger).get("encoding_source", []):
     for f in es.get("file", []):
         n = f["name"]
-        if n.startswith(("rv_", "rv64_")) and n not in ("rv_i", "rv64_i"):
+        if n.startswith(("rv_", own)) and n not in ("rv_i", own + "i"):
             extra.append(n)
 # the M tables are pinned for the fragment test case, not the scope — excluded unless the
 # profile declares an M form; the A tables likewise until P4-SYSTEM.4 atomic bind grows
@@ -268,16 +271,18 @@ if not any(m in ("flw", "fsw") for m in declared):
 if not any(m in ("fld", "fsd") for m in declared):
     extra = [n for n in extra if n not in ("rv_d", "rv64_d")]
 names = set()
-for f in ["rv_i", "rv64_i", *extra]:
+for f in ["rv_i", own + "i", *extra]:
     lines = (enc / f).read_text().splitlines()
     real = [l.split("#", 1)[0].strip() for l in lines]
     real = [l for l in real if l and not l.startswith("$")]
     for line in real:
         names.add(line.split()[0])
-    if not real:  # a pseudo-only table (rv_zicntr): its pseudo rows ARE the census
+    # A pseudo-only table (rv_zicntr): its pseudo rows ARE the census. The rv32_ tables write the shifts as pseudo rows of
+    # the 64-bit ones, each a second time under a name that ends in _rv32.
+    if not real or f.startswith("rv32_"):
         for raw in lines:
             line = raw.split("#", 1)[0].strip()
-            if line.startswith("$pseudo_op"):
+            if line.startswith("$pseudo_op") and not line.split()[2].endswith("_rv32"):
                 names.add(line.split()[2])
 diff = sorted(names ^ declared)
 print(f"{len(names)}\t{len(declared)}\t{','.join(diff) if diff else 'NONE'}")

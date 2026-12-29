@@ -237,3 +237,20 @@ platform-environment-parameters (clockboard-lab-v0)	profiles/rv64gc-lab-v0/contr
 board-definition (clockboard-lab-v0)	profiles/clockboard-lab-v0/board.sexp	docs/models/clockboard-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
 internal-contracts (clockboard-lab-v0)	profiles/clockboard-lab-v0/	docs/models/clockboard-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 book index (semulith-book)	docs/book/src/	docs/book/src/index.md	BOOK-INDEX
+configuration (e31-lab-v0)	profiles/e31-lab-v0/profile.sexp	-	-
+state (e31-lab-v0)	profiles/e31-lab-v0/state.sexp	profiles/e31-lab-v0/profile.sexp	PROFILE-CONSISTENCY
+state (e31-lab-v0)	profiles/e31-lab-v0/state.sexp	crates/semulith-core/src/state_e31.rs	STATE-GEN
+state (e31-lab-v0)	profiles/e31-lab-v0/state.sexp	crates/semulith-core/src/definition_e31.rs	DEF-GEN
+further-registers (e31-lab-v0)	profiles/e31-lab-v0/csr-others.sexp	crates/semulith-core/src/state_e31.rs	STATE-GEN
+encodings (e31-lab-v0)	definitions/riscv/	profiles/e31-lab-v0/encoding.sexp	UNIT-COMPOSITION
+encodings (e31-lab-v0)	definitions/riscv/	crates/semulith-core/src/definition_e31.rs	DEF-GEN
+semantics (e31-lab-v0)	definitions/riscv/	crates/semulith-core/src/definition_e31.rs	DEF-GEN
+requirements (e31-lab-v0)	profiles/e31-lab-v0/profile.sexp	profiles/e31-lab-v0/requirements.sexp	RECORD-SCHEMA
+obligations (e31-lab-v0)	profiles/e31-lab-v0/requirements.sexp	profiles/e31-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
+pinned-sources (e31-lab-v0)	profiles/e31-lab-v0/sources.sexp	docs/models/e31-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
+reference-dossier (e31-lab-v0)	profiles/e31-lab-v0/references.sexp	docs/models/e31-lab-v0/src/materials/encoding-tables.md	MATERIALS-BILL
+reference-dossier (e31-lab-v0)	profiles/e31-lab-v0/references.sexp	docs/models/e31-lab-v0/src/materials/reference-models.md	MATERIALS-BILL
+reference-settings (e31-lab-v0)	profiles/e31-lab-v0/reference/sail-settings.sexp	-	-
+guest-programs (e31-lab-v0)	profiles/e31-lab-v0/guests/	crates/semulith-verify/src/guests_e31.rs	GUEST-GEN
+guest-expectations (e31-lab-v0)	profiles/e31-lab-v0/guests/	crates/semulith-verify/src/guests_e31.rs	GUEST-GEN
+internal-contracts (e31-lab-v0)	profiles/e31-lab-v0/	docs/models/e31-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL

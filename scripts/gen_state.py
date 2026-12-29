@@ -9,6 +9,11 @@ the pair is governed by the STATE-GEN doctrine (`scripts/check_state_gen.sh`): d
 descriptor bytes always yield the same module bytes, and the input's sha256 rides in the
 module header so a reviewer can name the exact bytes the code derives from.
 
+THE THIRD PROFILE, e31-lab-v0 (MCU-FE310.1), takes the privileged branch too: a 32-bit hart without floating point and
+without address translation. What it lacks is not emitted. A document beside its descriptor, csr-others.sexp, names the
+registers that hold nothing of their own, the upper half of a 64-bit counter and a range of registers fixed at zero; they
+become the table CSR_OTHERS (state_e31.rs).
+
 The generator REFUSES (exit 2, naming the construct) on any descriptor shape it does not
 know how to emit: a profile id outside its two scoped units, a register family / memory
 space / hardware stack (the `P3-BREADTH.5` constructs), a missing xlen, a non-64 width, a
@@ -39,9 +44,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import dossier_sexp as D                                # noqa: E402
+import sexp as S                                         # noqa: E402
 
 PROFILE = "rv64i-lab-v0"
-PROFILES = ("rv64i-lab-v0", "rv64gc-lab-v0")
+PRIVILEGED = ("rv64gc-lab-v0", "e31-lab-v0")  # the profiles whose hart has modes and control registers
+PROFILES = ("rv64i-lab-v0", *PRIVILEGED)
 STATE = ROOT / "profiles" / PROFILE / "state.sexp"
 ARITH = ROOT / "crates" / "semulith-core" / "src" / "arith.rs"
 OUT = ROOT / "crates" / "semulith-core" / "src" / "state.rs"
@@ -80,6 +87,9 @@ def load_checked(state_path: Path, arith_path: Path) -> tuple[dict, int]:
         raise Refusal("no xlen — this generator binds the descriptor to arith::XLEN, the "
                       "one executable owner (REQ-D-XLEN); a descriptor without xlen is "
                       "generator work (P3-BREADTH.5), never a guessed default")
+    if xlen == 32 and doc["profile_id"] in PRIVILEGED:
+        doc["others"] = csr_others(state_path.with_name("csr-others.sexp"), doc["profile_id"])
+        return doc, xlen  # the module itself states this hart's width (PrivilegedHart::XLEN); arith::XLEN is rv64i's
     if xlen != arith_xlen:
         raise Refusal(f"xlen mismatch: state.sexp declares {xlen}, arith::XLEN is "
                       f"{arith_xlen} — one fact, one owner; resolve the descriptor, do not "
@@ -91,7 +101,7 @@ def validate(doc: dict, arith_xlen: int) -> tuple[list[dict], list[dict], dict]:
     if doc["profile_id"] not in PROFILES:
         raise Refusal(f"profile_id {doc['profile_id']!r} — this generator is scoped to "
                       f"{PROFILES!r}; another profile is generator work, not a config knob")
-    if doc["profile_id"] == "rv64gc-lab-v0":
+    if doc["profile_id"] in PRIVILEGED:
         return validate_gc(doc, arith_xlen)
     # P3-BREADTH.5 slice 1: the schema declares these constructs (the exercised target is
     # dsp56300-lab-v0; the census record names the cases) — emitting them is generator
@@ -397,7 +407,92 @@ def _composed_reset(csr: dict) -> int:
     return declared
 
 
+def csr_others(path: Path, unit: str) -> dict:
+    """The document that names a hart's registers without storage of their own (schema/csr-others.sexp)."""
+    if not path.exists():
+        return {}
+    [form] = S.read_file(path)
+    if S.head(form) != "csr_others" or S.field(form, "profile_id") != unit:
+        raise Refusal(f"{path.name}: it must be the csr_others document of {unit}")
+    return {"version": [S.field(v, "version") for v in S.children(form, "privileged_architecture")],
+            "halves": [tuple(S.field(h, k) for k in ("id", "address", "of")) for h in S.children(form, "upper_half")],
+            "zeros": [tuple(S.field(z, k) for k in ("ids", "first", "last")) for z in S.children(form, "zero")],
+            "cleared": [tuple(S.field(z, k) for k in ("csr", "field", "while", "is")) for z in S.children(form, "cleared")],
+            "settled": [(S.field(z, "csr"), [f[1] for f in S.children(z, "field")], [t[1] for t in S.children(z, "to")])
+                        for z in S.children(form, "settled")]}
+
+
+def settled(doc: dict) -> dict[tuple[str, str], list[int]]:
+    """What a field holds after each value that can be written to it, by register and field."""
+    out: dict[tuple[str, str], list[int]] = {}
+    for csr, names, to in (doc.get("others") or {}).get("settled", []):
+        fields = next((c.get("fields", []) for c in doc["csr"] if c["id"] == csr and "view_of" not in c), [])
+        for name in names:
+            row = next((f for f in fields if f["id"] == name), None)
+            legal = (row or {}).get("legalize", {})
+            if legal.get("kind") != "one-of" or (csr, name) in out:
+                raise Refusal(f"csr {csr!r}: {name!r} is said to settle, and must be one field of it with a list of legal values")
+            if len(to) != 1 << row["bit_hi"] - row["bit_lo"] + 1:
+                raise Refusal(f"csr {csr!r}: {name!r} settles for {len(to)} values, and that is not how many can be written")
+            if set(to) != set(legal["values"]) or any(to[v] != v for v in legal["values"]):
+                raise Refusal(f"csr {csr!r}: {name!r} settles to {to}, and must keep each legal value and give no other")
+            out[csr, name] = to
+    return out
+
+
+def cleared(doc: dict) -> list[tuple[str, int, int, int]]:
+    """Fields that are zero while another field holds a value: (register, the deciding field's bits, its value there, the
+    bits that are zero then)."""
+    out = []
+    for csr, name, decides, value in (doc.get("others") or {}).get("cleared", []):
+        fields = next((c.get("fields", []) for c in doc["csr"] if c["id"] == csr and "view_of" not in c), [])
+        rows = [next((f for f in fields if f["id"] == n), None) for n in (name, decides)]
+        if None in rows or rows[0] is rows[1]:
+            raise Refusal(f"csr {csr!r}: {name!r} is said to be zero while {decides!r} is {value}, and both must be fields of it")
+        bits = [(1 << f["bit_hi"] + 1) - (1 << f["bit_lo"]) for f in rows]
+        held = value << rows[1]["bit_lo"]
+        if value < 0 or held & ~bits[1]:
+            raise Refusal(f"csr {csr!r}: {decides!r} cannot hold {value}")
+        out.append((csr, bits[1], held, bits[0]))
+    return out
+
+
+def _span(ids: str) -> list[str]:
+    """The names of a range: `mhpmcounter5h..mhpmcounter31h` counts up the number in its two ends."""
+    ends = [re.fullmatch(r"([a-z]+)(\d+)([a-z]*)", e) for e in ids.split("..")]
+    if len(ends) != 2 or None in ends or ends[0].group(1, 3) != ends[1].group(1, 3):
+        raise Refusal(f"registers fixed at zero, {ids!r}: the two ends must be one name with two numbers")
+    a, b = (int(e.group(2)) for e in ends)
+    return [f"{ends[0].group(1)}{n}{ends[0].group(3)}" for n in range(a, b + 1)]
+
+
+def others(doc: dict) -> list[tuple[str, int, str]]:
+    """The registers without storage of their own beside the views: (name, address, the 64-bit register whose upper half it
+    is, or an empty string for a register fixed at zero), in the document's order."""
+    rows = doc.get("others") or {"halves": [], "zeros": []}
+    wide = {c["id"] for c in doc["csr"] if c["width_bits"] > 32}
+    for name, _, of in rows["halves"]:
+        if of not in wide or doc["xlen"] != 32:
+            raise Refusal(f"csr {name!r} is the upper half of {of!r}, which must be a register of the state document with "
+                          f"more than 32 bits, on a 32-bit hart")
+    out = list(rows["halves"])
+    for ids, first, last in rows["zeros"]:
+        names = _span(ids)
+        if len(names) != last - first + 1:
+            raise Refusal(f"registers fixed at zero, {ids!r}: {len(names)} names for {last - first + 1} addresses")
+        out += [(n, first + i, "") for i, n in enumerate(names)]
+    return out
+
+
+def carried(doc: dict, label: str) -> bool:
+    """Whether the census declares the optional hart state with this label present."""
+    cand = next(c for c, name, _ in REQUIRED_CENSUS_CANDIDATES if name == label)
+    return any(c["candidate"] == cand and c["present"]
+               for c in doc["hidden_state_census"].get("candidates_checked", []))
+
+
 def validate_gc(doc: dict, arith_xlen: int) -> tuple[list[dict], list[dict], dict]:
+    unit, width = doc["profile_id"], arith_xlen
     # The same construct refusals the rv64i path carries (P4-SYSTEM.3 slice a: the hole
     # the .3 brief's pre-condition 6 names — these constructs were silently IGNORED here,
     # so a descriptor carrying one would have lost data without a word):
@@ -414,48 +509,53 @@ def validate_gc(doc: dict, arith_xlen: int) -> tuple[list[dict], list[dict], dic
                       "work (P3-BREADTH.5; case dsp56300-lab-v0, the census's candidates "
                       "4/6), not silently assumed")
     ir = doc.get("integer_registers")
-    if ir is None or ir["width_bits"] != SUPPORTED_WIDTH or ir["ids"] != "x0..x31":
-        raise Refusal("rv64gc-lab-v0: the integer file must be the RV64I x0..x31 file at "
-                      "64 bits — anything else is generator work")
+    if ir is None or ir["width_bits"] != width or ir["ids"] != "x0..x31":
+        raise Refusal(f"{unit}: the integer file must be the RV{width}I x0..x31 file at "
+                      f"{width} bits — anything else is generator work")
     if not ir["x0"]["hardwired_zero"]:
-        raise Refusal("rv64gc-lab-v0: x0 is not declared hardwired_zero")
+        raise Refusal(f"{unit}: x0 is not declared hardwired_zero")
     regs = doc["special_registers"]
-    if [r["id"] for r in regs] != ["pc"] or regs[0]["width_bits"] != SUPPORTED_WIDTH:
-        raise Refusal("rv64gc-lab-v0: special registers must be exactly pc at 64 bits")
+    if [r["id"] for r in regs] != ["pc"] or regs[0]["width_bits"] != width:
+        raise Refusal(f"{unit}: special registers must be exactly pc at {width} bits")
     pm = doc.get("privilege_mode")
     if pm is None:
-        raise Refusal("rv64gc-lab-v0: no privilege_mode element — the current mode is hart "
+        raise Refusal(f"{unit}: no privilege_mode element — the current mode is hart "
                       "state the mode-matrix corpus observes through; it is not optional")
     if not pm["modes"] or set(pm["modes"]) - set(MODE_CODES):
-        raise Refusal(f"rv64gc-lab-v0: privilege modes {pm['modes']!r} — the generator "
+        raise Refusal(f"{unit}: privilege modes {pm['modes']!r} — the generator "
                       f"emits codes for {sorted(MODE_CODES)} only")
     if pm["reset"]["value"] not in pm["modes"]:
-        raise Refusal(f"rv64gc-lab-v0: mode reset {pm['reset']['value']!r} is not one of "
+        raise Refusal(f"{unit}: mode reset {pm['reset']['value']!r} is not one of "
                       f"the declared modes {pm['modes']!r}")
     fp = doc.get("fp_registers")
-    if fp is None:
+    if fp is None and unit != "rv64gc-lab-v0":
+        if doc.get("hidden_state_census") and carried(doc, "fp-file"):
+            raise Refusal(f"{unit}: the census declares a floating-point file and the document has none")
+    elif fp is None:
         raise Refusal("rv64gc-lab-v0: no fp_registers element — F and D are selected "
                       "(D-FP-DEFER resolved at P4-SYSTEM.7); the f-file is hart state the "
                       "descriptor must declare")
-    if fp["count"] != 32 or fp["width_bits"] != SUPPORTED_WIDTH or fp["ids"] != "f0..f31":
-        raise Refusal(f"rv64gc-lab-v0: the FP file is f0..f31 at FLEN=64 — got count "
+    if fp is not None and (fp["count"] != 32 or fp["width_bits"] != SUPPORTED_WIDTH or fp["ids"] != "f0..f31"):
+        raise Refusal(f"{unit}: the FP file is f0..f31 at FLEN=64 — got count "
                       f"{fp['count']}, width {fp['width_bits']}, ids {fp['ids']!r}; "
                       f"anything else is generator work")
     csrs = doc.get("csr") or []
     if not csrs:
-        raise Refusal("rv64gc-lab-v0: no csr elements — a privileged profile without its "
+        raise Refusal(f"{unit}: no csr elements — a privileged profile without its "
                       "CSR state is not extractable")
-    ids = [c["id"] for c in csrs]
+    rows = others(doc)
+    ids = [c["id"] for c in csrs] + [name for name, _, _ in rows]
     if len(ids) != len(set(ids)):
-        raise Refusal("rv64gc-lab-v0: duplicate csr id in the descriptor")
-    addrs = [c["address"] for c in csrs]
+        raise Refusal(f"{unit}: duplicate csr id in the descriptor")
+    addrs = [c["address"] for c in csrs] + [address for _, address, _ in rows]
     if len(addrs) != len(set(addrs)):
-        raise Refusal("rv64gc-lab-v0: duplicate csr address in the descriptor")
+        raise Refusal(f"{unit}: duplicate csr address in the descriptor")
     if any(not 0 <= a <= 0xFFF for a in addrs):
-        raise Refusal("rv64gc-lab-v0: a csr address lies outside the 12-bit space")
+        raise Refusal(f"{unit}: a csr address lies outside the 12-bit space")
     for c in csrs:
-        if c["width_bits"] != SUPPORTED_WIDTH:
-            raise Refusal(f"csr {c['id']!r} width_bits {c['width_bits']} — non-64 storage "
+        halved = [n for n, _, of in rows if of == c["id"]]
+        if c["width_bits"] != width and not (width == 32 and halved and 32 < c["width_bits"] <= 64):
+            raise Refusal(f"csr {c['id']!r} width_bits {c['width_bits']} — non-{width} storage "
                           f"is generator work, as for the integer file")
         for v in c.get("view_of", "").split(","):
             v = v.strip()
@@ -491,16 +591,18 @@ def validate_gc(doc: dict, arith_xlen: int) -> tuple[list[dict], list[dict], dic
         c["_reset"] = _composed_reset(c)
     census = doc.get("hidden_state_census")
     if census is None:
-        raise Refusal("rv64gc-lab-v0: no hidden_state_census (SEM-08) — the re-earned "
+        raise Refusal(f"{unit}: no hidden_state_census (SEM-08) — the re-earned "
                       "census for the privileged state is the point of the document")
     # The carried hart state the census must ACCOUNT FOR before the generator will emit
     # its storage — a descriptor silent about one is an incomplete census, refused by
     # name (P4-SYSTEM.3 slice d's TLB gate, generalised at P4-SYSTEM.4 slice c).
     for cand, label, why in REQUIRED_CENSUS_CANDIDATES:
+        # rv64gc carries all of them; another hart must answer for each, and carries those it declares present
         found = [c for c in census.get("candidates_checked", [])
-                 if c.get("candidate") == cand and c.get("present")]
+                 if c.get("candidate") == cand and (c.get("present") or (
+                     unit != "rv64gc-lab-v0" and label in ("translation-cache", "fp-file")))]
         if not found:
-            raise Refusal(f"rv64gc-lab-v0: the hidden-state census does not declare a "
+            raise Refusal(f"{unit}: the hidden-state census does not declare a "
                           f"present {label} candidate — {why}")
     named = []
     for n in ir["named_by_the_isa_chapter"]:
@@ -533,14 +635,23 @@ REQUIRED_CENSUS_CANDIDATES = (
 )
 
 
+def emit_gc_heading(a, csrs: list[dict]) -> None:
+    a("//! Architectural state of `rv64gc-lab-v0`: 32 × 64-bit integer registers (x0")
+    a("//! hardwired), the program counter, the current privilege mode, the 32 × 64-bit")
+    a(f"//! floating-point file (FLEN=64 — P4-SYSTEM.7 slice b), and the {len(csrs)} CSRs of")
+    a("//! D-CSR-SET with their per-field WPRI/WARL/WLRL tables as DATA — legalization is")
+    a("//! applied by the engine at lowering (P4-SYSTEM.2 slices c2/d), never by hand here.")
+
+
 def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
-            state_sha: str, state_rel: str) -> str:
+            state_sha: str, state_rel: str, others_sha: str = "") -> str:
     ir = doc["integer_registers"]
     count = ir["count"]
     pm = doc["privilege_mode"]
     csrs = doc["csr"]
     storage = [c for c in csrs if "view_of" not in c]
-    index_of = {c["id"]: i for i, c in enumerate(storage)}
+    fp, tlb, rest = "fp_registers" in doc, carried(doc, "translation-cache"), others(doc)
+    unit, width = doc["profile_id"], doc["xlen"]
 
     w = []
     a = w.append
@@ -548,31 +659,44 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
     a("//! drift between this module and the descriptor it derives from is refused by the")
     a("//! STATE-GEN doctrine (`scripts/check_state_gen.sh`).")
     a(f"//! Source: `{state_rel}` (sha256 `{state_sha}`).")
+    if others_sha:
+        a(f"//! Source: `{Path(state_rel).with_name('csr-others.sexp')}` (sha256 `{others_sha}`).")
     a("//!")
-    a("//! Architectural state of `rv64gc-lab-v0`: 32 × 64-bit integer registers (x0")
-    a("//! hardwired), the program counter, the current privilege mode, the 32 × 64-bit")
-    a(f"//! floating-point file (FLEN=64 — P4-SYSTEM.7 slice b), and the {len(csrs)} CSRs of")
-    a("//! D-CSR-SET with their per-field WPRI/WARL/WLRL tables as DATA — legalization is")
-    a("//! applied by the engine at lowering (P4-SYSTEM.2 slices c2/d), never by hand here.")
+    if not fp:
+        a(f"//! Architectural state of `{unit}`: 32 × {width}-bit integer registers (x0 hardwired), the program")
+        a(f"//! counter, the current privilege mode, and {len(csrs)} control registers with their per-field tables as data;")
+        a(f"//! {len(rest)} further addresses are upper halves of 64-bit registers or registers fixed at zero. A register is held")
+        a("//! as a plain number, with zeros above its width (`crate::hart`).")
+    else:
+        emit_gc_heading(a, csrs)
     a("")
     a("/// Number of integer registers in the architectural register file. — REQ-D-XLEN")
     a(f"pub const INTEGER_COUNT: usize = {count};")
     a("")
-    a("/// Number of floating-point registers (f0–f31) at FLEN=64 — D is selected, the")
-    a("/// LP64D ABI (RVI-D §21.1.2; P4-SYSTEM.7 slice b).")
-    a("pub const FP_COUNT: usize = 32;")
-    a("")
+    if fp:
+        a("/// Number of floating-point registers (f0–f31) at FLEN=64 — D is selected, the")
+        a("/// LP64D ABI (RVI-D §21.1.2; P4-SYSTEM.7 slice b).")
+        a("pub const FP_COUNT: usize = 32;")
+        a("")
     for n in sorted(named, key=lambda d: d["index"]):
         a(f"/// x{n['index']} — alias view, {rust_str(n['role'])} (software convention).")
         a(f"pub const {n['ident']}: u8 = {n['index']};")
         a("")
     a("/// The current privilege mode (hart state, not a CSR): the engine's vocabulary type")
     a("/// — the codes are the architecture's own (the pinned encoding.h's PRV_U/PRV_S/PRV_M).")
-    a("pub use crate::privilege::{CsrMeta, FieldDiscipline, FieldMeta, Legalize, PrivilegeMode};")
+    if rest:
+        a("pub use crate::privilege::{")
+        a("    CsrMeta, CsrOther, FieldDiscipline, FieldMeta, Legalize, PrivilegeMode,")
+        a("};")
+    else:
+        a("pub use crate::privilege::{CsrMeta, FieldDiscipline, FieldMeta, Legalize, PrivilegeMode};")
     a("")
     a(f"/// Number of CSRs with storage ({len(storage)} of {len(csrs)}; the rest are views —")
-    a("/// a view declares no storage: sstatus/sie/sip restrict mstatus/mie/mip, the")
-    a("/// counters shadow their machine registers).")
+    if tlb:
+        a("/// a view declares no storage: sstatus/sie/sip restrict mstatus/mie/mip, the")
+        a("/// counters shadow their machine registers).")
+    else:
+        a("/// a view declares no storage: the counters shadow their machine registers).")
     a(f"pub const CSR_COUNT: usize = {len(storage)};")
     a("")
     for i, c in enumerate(storage):
@@ -590,11 +714,13 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
     # P4-SYSTEM.7 slice (b): the FP register file is hart state, emitted on the
     # TLB/reservation/wait-state discipline (the census's fp-file candidate, the gate at
     # REQUIRED_CENSUS_CANDIDATES) — the descriptor's fp_registers element is its authority.
-    a("    fregs: [u64; FP_COUNT],")
+    if fp:
+        a("    fregs: [u64; FP_COUNT],")
     # P4-SYSTEM.3 decision 2: the TLB is hart state, emitted because the descriptor's
     # SEM-08 census declares it (the translation-cache candidate, present true —
     # validate_gc refuses a descriptor that does not account for it).
-    a("    tlb: crate::translation::Tlb,")
+    if tlb:
+        a("    tlb: crate::translation::Tlb,")
     # P4-SYSTEM.4 decision 2: the LR/SC reservation is hart state, emitted on the same
     # discipline (the census's reservation candidate, the gate at
     # REQUIRED_CENSUS_CANDIDATES).
@@ -623,10 +749,13 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
     # against a formatter's second opinion)
     a("            csrs: [")
     for c in storage:
-        a(f"                {c['_reset']:#x},")
+        # full width on the 32-bit hart: rustfmt packs an array of short numbers, and leaves these one to a line
+        a(f"                {c['_reset']:#x}," if width == 64 else f"                {c['_reset']:#018x},")
     a("            ],")
-    a("            fregs: [0; FP_COUNT],")
-    a("            tlb: crate::translation::Tlb::new(),")
+    if fp:
+        a("            fregs: [0; FP_COUNT],")
+    if tlb:
+        a("            tlb: crate::translation::Tlb::new(),")
     a("            reservation: crate::reservation::Reservation::new(),")
     a("            hart_state: crate::wait::HartState::new(),")
     a("            inputs: crate::inputs::Inputs::default(),")
@@ -669,21 +798,22 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
     a("        }")
     a("    }")
     a("")
-    a("    /// Architectural read of `f(index)` — the raw FLEN bits (NaN-boxing is the")
-    a("    /// instructions' write-side discipline, P4-SYSTEM.7; the file carries raw")
-    a("    /// storage only).")
-    a("    #[must_use]")
-    a("    #[inline]")
-    a("    pub fn read_f(&self, index: u8) -> u64 {")
-    a("        self.fregs[index as usize]")
-    a("    }")
-    a("")
-    a("    /// Architectural write of `f(index)` — no hardwired zero in the FP file.")
-    a("    #[inline]")
-    a("    pub fn write_f(&mut self, index: u8, value: u64) {")
-    a("        self.fregs[index as usize] = value;")
-    a("    }")
-    a("")
+    if fp:
+        a("    /// Architectural read of `f(index)` — the raw FLEN bits (NaN-boxing is the")
+        a("    /// instructions' write-side discipline, P4-SYSTEM.7; the file carries raw")
+        a("    /// storage only).")
+        a("    #[must_use]")
+        a("    #[inline]")
+        a("    pub fn read_f(&self, index: u8) -> u64 {")
+        a("        self.fregs[index as usize]")
+        a("    }")
+        a("")
+        a("    /// Architectural write of `f(index)` — no hardwired zero in the FP file.")
+        a("    #[inline]")
+        a("    pub fn write_f(&mut self, index: u8, value: u64) {")
+        a("        self.fregs[index as usize] = value;")
+        a("    }")
+        a("")
     a("    /// The program counter (RVI-RV32I §1.1.1).")
     a("    #[must_use]")
     a("    #[inline]")
@@ -750,6 +880,37 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
     a("];")
     a("")
 
+    if rest:
+        a("/// The registers that have an address and no row above: the upper halves of 64-bit registers, and the registers that")
+        a("/// are fixed at zero.")
+        a(f"pub const CSR_OTHERS: [CsrOther; {len(rest)}] = [")
+        for name, address, of in rest:
+            a("    CsrOther {")
+            a(f"        name: {rust_str(name)},")
+            a(f"        address: {address:#05x},")
+            a(f"        high_half_of: {'Some(' + rust_str(of) + ')' if of else 'None'},")
+            a("    },")
+        a("];")
+        a("")
+        wide = [c for c in storage if c["width_bits"] not in (width, 64)]
+        a("/// The registers with fewer bits than the 64 that their storage has room for: the storage index and the bits kept.")
+        a(f"pub const CSR_KEPT: [(usize, u64); {len(wide)}] = [")
+        for c in wide:
+            a(f"    (CSR_{c['id'].upper()}, {(1 << c['width_bits']) - 1:#x}),")
+        a("];")
+        a("")
+    if cleared(doc):
+        a("/// Fields that are zero while another field of their register holds a value: the storage index, the bits of the field that")
+        a("/// decides, its value there, and the bits that are zero then.")
+        rows = [f"(CSR_{csr.upper()}, {decides:#x}, {held:#x}, {bits:#x})" for csr, decides, held, bits in cleared(doc)]
+        head = f"pub const CSR_CLEARED: [(usize, u64, u64, u64); {len(rows)}] = ["
+        short = ", ".join(rows)
+        if len(short) < 60:  # rustfmt keeps a short array on one line
+            a(f"{head}{short}];")
+        else:
+            a("\n".join([head, *(f"    {row}," for row in rows), "];"]))
+        a("")
+
     def legalize(lg) -> str:
         if lg["kind"] == "any":
             return "Legalize::Any"
@@ -760,7 +921,7 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
             return f"Legalize::OneOf(&[{vals}])"
         return "Legalize::Computed"
 
-    nfields = sum(len(c.get("fields", [])) for c in csrs)
+    nfields, settles = sum(len(c.get("fields", [])) for c in csrs), settled(doc)
     a(f"/// The per-field tables of the {len(csrs)} CSRs, in descriptor order — the")
     a("/// legalization rules as DATA (`crate::privilege::FieldMeta`); the engine applies")
     a("/// them at lowering, this table never adjudicates.")
@@ -768,6 +929,8 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
     for c in csrs:
         for f in c.get("fields", []):
             legal = f"Some({legalize(f['legalize'])})" if "legalize" in f else "None"
+            if (to := settles.get((c["id"], f["id"]))) is not None:
+                legal = f"Some(Legalize::Settles(&[{', '.join(map(str, to))}]))"
             a("    FieldMeta {")
             a(f"        csr: {rust_str(c['id'])},")
             a(f"        name: {rust_str(f['id'])},")
@@ -783,6 +946,15 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
     a("/// implemented over this module's storage and tables — the trait's rules are the")
     a("/// engine's; the data they read is the descriptor's.")
     a("impl crate::privilege::PrivilegedHart for ArchitecturalState {")
+    if width != 64:
+        a(f"    const XLEN: u32 = {width};")
+    for version in doc.get("others", {}).get("version", []):
+        if not re.fullmatch(r"1[.][0-9]+", version):
+            raise Refusal(f"{unit}: version {version!r} is not one of the privileged architecture's 1.x releases")
+        if int(version[2:]) < 12:  # changed in 1.12: "MRET and SRET … clear mstatus.MPRV when leaving M-mode" (the preface)
+            a("    const RETURN_ENDS_MPRV: bool = false;")
+    if any(c["id"] == "pmpaddr0" for c in storage):
+        a("    const PROTECTS: bool = true;")
     a("    #[inline]")
     a("    fn mode(&self) -> PrivilegeMode {")
     a("        self.mode")
@@ -808,9 +980,22 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
     a("    fn csr_fields(&self) -> &'static [FieldMeta] {")
     a("        &CSR_FIELDS")
     a("    }")
-    a("    fn tlb(&mut self) -> &mut crate::translation::Tlb {")
-    a("        &mut self.tlb")
-    a("    }")
+    if rest:
+        a("    #[inline]")
+        a("    fn csr_others(&self) -> &'static [CsrOther] {")
+        a("        &CSR_OTHERS")
+        a("    }")
+        a("    fn csr_kept(&self) -> &'static [(usize, u64)] {")
+        a("        &CSR_KEPT")
+        a("    }")
+    if cleared(doc):
+        a("    fn csr_cleared(&self) -> &'static [(usize, u64, u64, u64)] {")
+        a("        &CSR_CLEARED")
+        a("    }")
+    if tlb:
+        a("    fn tlb(&mut self) -> &mut crate::translation::Tlb {")
+        a("        &mut self.tlb")
+        a("    }")
     a("    fn reservation(&mut self) -> &mut crate::reservation::Reservation {")
     a("        &mut self.reservation")
     a("    }")
@@ -821,9 +1006,10 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
     a("    fn inputs(&self) -> crate::inputs::Inputs {")
     a("        self.inputs")
     a("    }")
-    a("    fn fregs(&mut self) -> &mut [u64; 32] {")
-    a("        &mut self.fregs")
-    a("    }")
+    if fp:
+        a("    fn fregs(&mut self) -> &mut [u64; 32] {")
+        a("        &mut self.fregs")
+        a("    }")
     a("}")
     a("")
     a("/// SEM-08: the hidden-state census, re-earned for the privileged state — carried as")
@@ -880,9 +1066,11 @@ def main(argv: list[str] | None = None) -> int:
         doc, arith_xlen = load_checked(args.state, args.arith)
         named, regs, census = validate(doc, arith_xlen)
         state_sha = hashlib.sha256(args.state.read_bytes()).hexdigest()
-        if doc["profile_id"] == "rv64gc-lab-v0":
+        beside = args.state.with_name("csr-others.sexp") if doc.get("others") else None
+        others_sha = hashlib.sha256(beside.read_bytes()).hexdigest() if beside else ""
+        if doc["profile_id"] in PRIVILEGED:
             text = emit_gc(doc, named, regs, census, state_sha,
-                           str(args.state))
+                           str(args.state), others_sha)
         else:
             text = emit(doc, named, regs, census, state_sha)
     except (Refusal, D.DossierError) as exc:

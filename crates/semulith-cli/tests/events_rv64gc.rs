@@ -126,7 +126,7 @@ fn events_are_refused_by_name_where_they_cannot_be_kept() {
     let base_profile = cli(&["run", program.to_str().unwrap(), &base, &events]);
     assert_eq!(base_profile.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&base_profile.stderr)
-        .contains("--events follows the rv64gc boundary"));
+        .contains("--events follows a hart with traps"));
     let unwritable = format!("--events={}", work.0.join("absent/dir/e.jsonl").display());
     let failed = cli(&[
         "run",

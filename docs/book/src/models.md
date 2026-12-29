@@ -19,6 +19,8 @@ Registered units:
 - **`dsp56300-lab-v0`** (kind: processor) — `docs/models/dsp56300-lab-v0/`. The
   bounded EXPERIMENTAL DSP subset, compared against its pinned reference; the unit
   that extended the abstraction beyond scalar CPUs (`P3-BREADTH`).
+- **`e31-lab-v0`** (kind: processor) — `docs/models/e31-lab-v0/`. SiFive's E31, the 32-bit processor of the
+  FE310-G002 microcontroller, on the same engine as the 64-bit one (`MCU-FE310.1`).
 - **`netboard-lab-v0`** (kind: board) — `docs/models/netboard-lab-v0/`.
   `rv64gc-lab-v0` composed with the first two devices below, pinning versions; timer
   devices and interrupt controllers are absent (`P5-BOARD`).

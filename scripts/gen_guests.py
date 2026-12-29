@@ -25,7 +25,7 @@ an expectations document it cannot reconcile, a register name outside x0..x31. A
 generator that guesses is a second definition.
 
 usage: gen_guests.py [--check] [--out PATH] [--encoding PATH] [--guests-dir PATH]
-                     [--image-format words|bytes]
+                     [--image-format words|bytes] [--types-from MODULE]
 """
 
 from __future__ import annotations
@@ -151,7 +151,7 @@ def hex32(value: int) -> str:
 
 
 def emit(guests: list[dict], encoding: Path, image_format: str = "words",
-         regeneration: str = "python3 scripts/gen_guests.py") -> str:
+         regeneration: str = "python3 scripts/gen_guests.py", types_from: str = "") -> str:
     if image_format not in ("words", "bytes"):
         raise GenError(f"image format {image_format!r}: wants words or bytes")
     if image_format == "words":
@@ -183,6 +183,7 @@ def emit(guests: list[dict], encoding: Path, image_format: str = "words",
     a.append("//! byte-stable by construction (one entry per line), so regeneration and the")
     a.append("//! GUEST-GEN drift check compare bytes rustfmt never reorders.")
     a.append("")
+    declared = len(a)
     a.append("/// The expected observations for one executed step of a guest: which register")
     a.append("/// writes the pinned specification-derived expectations declare, as")
     a.append("/// `(register index, value)` pairs ascending by index. An empty slice declares")
@@ -194,6 +195,8 @@ def emit(guests: list[dict], encoding: Path, image_format: str = "words",
     a.append("    pub writes: &'static [(u8, u64)],")
     a.append("}")
     a.append("")
+    if types_from:                                            # the types are that module's; only the data is this one's
+        a[declared:] = [f"pub use {types_from}::{{Expectation, Guest, Refusal, RefusalKind}};", ""]
     # Per-guest data arrays, each rustfmt-frozen so the emission stays byte-stable.
     for g in guests:
         name = g["name"].upper().replace("-", "_")
@@ -226,6 +229,7 @@ def emit(guests: list[dict], encoding: Path, image_format: str = "words",
             a.append(f"#[rustfmt::skip]")
             a.append(f"static REFUSALS_{name}: &[Refusal] = &[{inner}];")
         a.append("")
+    declared = len(a)
     a.append("/// The kind of boundary request a refusal region answers with an access fault")
     a.append("/// (P4-SYSTEM.8 slice c — typed fault injection, environment-shaped).")
     a.append("#[derive(Clone, Copy, Debug, PartialEq, Eq)]")
@@ -291,6 +295,8 @@ def emit(guests: list[dict], encoding: Path, image_format: str = "words",
     a.append("    pub cross_model: bool,")
     a.append("}")
     a.append("")
+    if types_from:
+        del a[declared:]
     a.append("/// The tracked guests, in the experiment's run order.")
     a.append("pub static GUESTS: &[Guest] = &[")
     for g in guests:
@@ -342,13 +348,13 @@ def guest_names(guests_dir: Path) -> list[str]:
 
 
 def generate(encoding: Path, guests_dir: Path, image_format: str = "words",
-             regeneration: str = "python3 scripts/gen_guests.py") -> str:
+             regeneration: str = "python3 scripts/gen_guests.py", types_from: str = "") -> str:
     if not encoding.is_file():
         raise GenError(f"{encoding}: encoding composition is missing")
     asm = Assembler(encoding)
     names = guest_names(guests_dir)
     guests = [load_guest(name, guests_dir, asm) for name in names]
-    return emit(guests, encoding, image_format, regeneration)
+    return emit(guests, encoding, image_format, regeneration, types_from)
 
 
 def main(argv: list[str]) -> int:
@@ -360,6 +366,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--guests-dir", type=Path, default=GUESTS_DIR)
     parser.add_argument("--image-format", choices=("words", "bytes"), default="words",
                         help="fixture representation; byte images preserve compressed units")
+    parser.add_argument("--types-from", default="", metavar="MODULE",
+                        help="use the types of this Rust module instead of declaring them")
     args = parser.parse_args(argv)
 
     command = "python3 scripts/gen_guests.py"
@@ -370,12 +378,14 @@ def main(argv: list[str]) -> int:
         canonical_out = {
             "rv64i-lab-v0": OUT,
             "rv64gc-lab-v0": REPO / "crates/semulith-verify/src/guests_rv64gc.rs",
+            "e31-lab-v0": REPO / "crates/semulith-verify/src/guests_e31.rs",
         }.get(args.encoding.parent.name, args.out)
         command += " " + shlex.join(["--encoding", rel(args.encoding), "--guests-dir", rel(args.guests_dir),
-                                     "--out", rel(canonical_out), "--image-format", args.image_format])
+                                     "--out", rel(canonical_out), "--image-format", args.image_format,
+                                     *(["--types-from", args.types_from] if args.types_from else [])])
 
     try:
-        text = generate(args.encoding, args.guests_dir, args.image_format, command)
+        text = generate(args.encoding, args.guests_dir, args.image_format, command, args.types_from)
     except GenError as exc:
         print(f"gen_guests: REFUSED — {exc}", file=sys.stderr)
         return 2
