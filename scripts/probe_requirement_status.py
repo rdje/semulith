@@ -359,6 +359,11 @@ class StatusTests(unittest.TestCase):
         graph(self.root, [req("R1", ["OB-A"], status="implemented")], policy=False)
         self.assertEqual(self.run_root(), [])
         self.assertEqual(self.M.report([])[0], 0)
+        # A project has many of them, one for each device and board: they are passed over up to the bound, and refused beyond it.
+        for n in range(1, self.M.MAX_PROFILES): (self.root / "profiles" / f"device-{n}-v0").mkdir()
+        self.assertEqual((self.run_root(), self.M.MAX_PROFILES >= 1024), ([], True))
+        (self.root / "profiles" / "one-more-v0").mkdir()
+        with self.assertRaisesRegex(self.M.Refused, "more than"): self.run_root()
 
     def test_oversized_or_malformed_receipt_refuses(self):
         graph(self.root, [req("R1", ["OB-A"])])

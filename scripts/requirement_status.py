@@ -56,7 +56,7 @@ import sexp as S  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 POLICY = "EVIDENCE_POLICY.md"
-MAX_PROFILES = 64
+MAX_PROFILES = 1024  # every dossier counts, also the many that derive no status here: a folder is listed and passed over (XTASK.35)
 MAX_REQUIREMENTS = 4096
 MAX_CASES = 64
 MAX_DOCUMENT_BYTES = 65536

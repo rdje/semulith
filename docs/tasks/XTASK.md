@@ -552,6 +552,13 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   (`probe_contract_ancestry.py`), it is found by the processor time that it uses, 3 s, which other programs do not change. A program that really hangs now holds the gate for half an hour instead of seconds or minutes.
   Still on the clock: `scripts/matched_gpr_collector.py`, 30 s. All 42 captured cases pin it, so it goes with `XTASK.32`.
 
+- ID: `XTASK.35` — **more than 64 dossiers**
+  Status: `done` (`2026-12-30`, `SEMULITH-XTASK-0123`; evidence target/xtask/xt0123; maintenance, taken when it refused a commit)
+  Defect: `scripts/requirement_status.py` refused a project with more than 64 folders in `profiles/`. The bound was set on 2026-10-21, when there were few; each device of a chip has a dossier now.
+  **Impact:** the gate refused `SEMULITH-NR-0005`, which brings the 65th, at its last check and after a quarter of an hour. Forty more dossiers are waiting to land.
+  Result: the bound is 1024. It keeps a listing finite and judges no size: only a dossier with an evidence policy is read, two today, and all others are passed over. The probe makes 1023 of
+  those beside its fixture and expects no refusal, and one more is refused. `scripts/change_impact.py` has a bound of 64 of its own for the dossiers that one projection names; those are never all, so it stays.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
@@ -607,6 +614,13 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 - [x] **ROOT CAUSE** — an assertion decided whether a planted change fits: `grep -c '^before .*rc=0' target/xtask/xt0118/spoil.log` = 5, and `probe_statement_trace.py` prints `STATEMENT-TRACE-PROBE: 1 tests / 1 failures / 0 errors` for a change that was never applied.
 - [x] **ADDRESSED** — `grep -c '^after .*RuntimeError' target/xtask/xt0118/spoil.log` = 26: 13 probes, plain and `-O`; `cargo test -p xtask probe_seams` → `test result: ok. 2 passed; 0 failed`.
 - [x] **NO REGRESSION** — `python3 -B target/xtask/xt0118/s/census.py` → every counted target occurs once; the policy probe gains one test and one seam, `DIV-POLICY-PROBE: 1 tests / 1 failures / 0 errors` with `walk-case` planted, plain and `-O`.
+
+## Acceptance Checklist (leaf XTASK.35)
+
+- [x] **ROOT CAUSE** — `python3 -B scripts/requirement_status.py` with 65 dossiers prints `REQUIREMENT-STATUS: REFUSED — more than 64 profiles`, rc=2.
+- [x] **ADDRESSED** — the same command after prints `REQUIREMENT-STATUS: ok (`, rc=0.
+- [x] **NO REGRESSION** — `REQUIREMENT-STATUS-PROBE: 30 tests / 0 failures / 0 errors`, plain and with `-O`; with the old bound planted, on the project with 65, `30 tests / 1 failures / 1 errors`; no capture pins the file (`grep -rl` of its digest over `evidence` prints 0).
+- [x] **LOCKSTEP** — the bound's reason stands beside it; nothing that a user sees changed, so no book page did.
 
 ## Acceptance Checklist (leaf XTASK.34)
 
@@ -731,6 +745,7 @@ Slice q: [retained verbatim](archive/XTASK-15.md#acceptance-rows-13q).
 ## Changelog
 
 - `2026-12-24`: XTASK.20 done — a planted change that does not fit is an error in every probe, never the failure the gate expects; XTASK.22 to .24 moved to the archive, part 16.
+- `2026-12-30`: XTASK.35 done — the derivation of requirement statuses has room for 1024 dossiers.
 - `2026-12-29`: XTASK.34 done — a check waits long for a program that may hang, and finds an endless loop by its processor time.
 - `2026-12-24`: XTASK.31 done — the focused checks that only read the project run side by side.
 - `2026-12-24`: XTASK.30 done — the requirements check walks the project once and stays out of `target/`: 341 s of searching became 0.6 s.

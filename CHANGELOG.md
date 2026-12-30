@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-XTASK-0123 (leaf XTASK.35) — Room for more than 64 dossiers
+
+A check before each commit refused a project with more than 64 dossiers, the folders that say what a model does and where that is written. Each device of a chip has one, so the number was reached. The check takes up to 1024 now.
+
 ## SEMULITH-NR-0004 (leaf MCU-NRF52833.2 slice d) — Lights and buttons of the micro:bit
 
 The micro:bit shows its pictures by switching pins, and its buttons are read by them. The two ports of its microcontroller have a model now, with 42 pins. Each pin can be an output of eight
