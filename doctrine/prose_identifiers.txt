@@ -137,3 +137,7 @@ SplitMix64
 A#
 B#
 T#
+GPREGRET#
+RAM#
+VDDH
+VDD

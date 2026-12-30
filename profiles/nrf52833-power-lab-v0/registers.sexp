@@ -1,0 +1,28 @@
+;; registers.sexp — where the registers of `nrf52833-power-lab-v0` (MCU-NRF52833.2, 2026-12-30) are. A test compares them with the model.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/nrf52833-power-lab-v0/registers.sexp schema/registers.sexp
+
+(registers (profile_id "nrf52833-power-lab-v0")
+  (note "Offsets from the base of the power control, 0x4000_0000. The clock control has its registers in the same 4 KiB, and INTENSET and INTENCLR are the same registers for both, with other bits for each. Every register has 32 bits and is reached by a word.")
+  (register (id "constlat") (at 0x78) (width_bits 32) (access_bits 32) (access write) (requirement "REQ-D-POWER-LATENCY"))
+  (register (id "lowpwr") (at 0x7c) (width_bits 32) (access_bits 32) (access write) (requirement "REQ-D-POWER-LATENCY"))
+  (register (id "pofwarn") (at 0x108) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-POWER-WARNS"))
+  (register (id "sleepenter") (at 0x114) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-POWER-SLEEP"))
+  (register (id "sleepexit") (at 0x118) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-POWER-SLEEP"))
+  (register (id "usbdetected") (at 0x11c) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-POWER-USB"))
+  (register (id "usbremoved") (at 0x120) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-POWER-USB"))
+  (register (id "usbpwrrdy") (at 0x124) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-POWER-USB-READY"))
+  (register (id "intenset") (at 0x304) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-POWER-ENABLE"))
+  (register (id "intenclr") (at 0x308) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-POWER-ENABLE"))
+  (register (id "resetreas") (at 0x400) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-POWER-REASON"))
+  (register (id "ramstatus") (at 0x428) (width_bits 32) (access_bits 32) (access read) (requirement "REQ-D-POWER-RAMSTATUS"))
+  (register (id "usbregstatus") (at 0x438) (width_bits 32) (access_bits 32) (access read) (requirement "REQ-D-POWER-USB"))
+  (register (id "systemoff") (at 0x500) (width_bits 32) (access_bits 32) (access write) (requirement "REQ-D-POWER-OFF"))
+  (register (id "pofcon") (at 0x510) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-POWER-WARNS"))
+  (register (id "gpregret") (at 0x51c) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-POWER-RETAINED"))
+  (register (id "gpregret2") (at 0x520) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-POWER-RETAINED"))
+  (register (id "dcdcen") (at 0x578) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-POWER-CONVERTER"))
+  (register (id "mainregstatus") (at 0x640) (width_bits 32) (access_bits 32) (access read) (requirement "REQ-D-POWER-MAIN"))
+  (register (id "power") (at 0x900) (width_bits 32) (access_bits 32) (access read-write) (each (of "part") (first 0) (apart 0x10) (count 9)) (requirement "REQ-D-POWER-RAM"))
+  (register (id "powerset") (at 0x904) (width_bits 32) (access_bits 32) (access read-write) (each (of "part") (first 0) (apart 0x10) (count 9)) (requirement "REQ-D-POWER-RAM-SET"))
+  (register (id "powerclr") (at 0x908) (width_bits 32) (access_bits 32) (access read-write) (each (of "part") (first 0) (apart 0x10) (count 9)) (requirement "REQ-D-POWER-RAM-SET")))

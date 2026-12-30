@@ -65,6 +65,7 @@ pub mod netboard;
 pub mod nrf52833_egu;
 pub mod nrf52833_gpio;
 pub mod nrf52833_gpiote;
+pub mod nrf52833_power;
 pub mod nrf52833_ppi;
 pub mod nrf52833_rng;
 pub mod nrf52833_rtc;

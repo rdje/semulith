@@ -98,6 +98,11 @@ event can start a task of another device by itself, through an interconnect.
   Choices worth naming. Seventeen registers describe a curve of six straight parts, but the product specification does not say how a result is computed with them. The model keeps what is written there and
   leaves its results alone; the point is open for a board.
   The board says how warm the chip is. The model has no error of its own, although a real chip may be wrong by 5 °C.
+  Slice j (`2026-12-30`, `SEMULITH-NR-0010`; evidence target/nrf/devices/power): **`nrf52833-power-lab-v0`**, the power control, dossier, book and model
+  (`crates/semulith-board/src/nrf52833_power.rs`). 54 rules, of which the product specification leaves 19 open for a board, and 19 expected steps that were derived by hand from it.
+  The table of what each reset reaches (§5.3.6.8) is data of this model, because the pins, the watchdog and the parts for a debugger have to ask it.
+  Two statements of the product specification contradict each other: RAMSTATUS has 0 as its value after a reset, and by its description it shows sections that are on then. The model follows the description.
+  A third one differs from the register description for tools: POWERSET and POWERCLR can be read, says the text. A USB supply that is there after a reset makes no event, so a program that relies on one shows its mistake here.
 
 - ID: `MCU-NRF52833.3` — **the chip, composed**
   Status: `pending`
@@ -118,7 +123,7 @@ event can start a task of another device by itself, through an interconnect.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-NRF52833.2` | `active` | slice j: the power control; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor |
+| 1 | `MCU-NRF52833.2` | `active` | slice k: the clock control; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
 
 ## Decisions
@@ -147,6 +152,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-30` | `MCU-NRF52833.2` g | the tests and checks of the watchdog; every line of the model changed in turn | 980 tests pass; 67 of 67 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` h | the tests and checks of the random number generator; every line of the model changed in turn | 985 tests pass; 41 of 41 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` i | the tests and checks of the temperature sensor; every line of the model changed in turn | 989 tests pass; 47 of 47 changes noticed |
+| `2026-12-30` | `MCU-NRF52833.2` j | the tests and checks of the power control; every line of the model changed in turn | 995 tests pass; 202 of 202 changes noticed |
 
 ## Commit Log
 
@@ -161,6 +167,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.2` g | `SEMULITH-NR-0007` | the watchdog |
 | `MCU-NRF52833.2` h | `SEMULITH-NR-0008` | the random number generator |
 | `MCU-NRF52833.2` i | `SEMULITH-NR-0009` | the temperature sensor |
+| `MCU-NRF52833.2` j | `SEMULITH-NR-0010` | the power control |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -236,8 +243,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 989 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-NRF52833.2` slice j (`2026-12-30`, `SEMULITH-NR-0010`):
+
+- [x] **ROOT CAUSE (the issue)** — the power control of the nRF52833 had no model: `git ls-files crates/semulith-board/src/nrf52833_power.rs` named no file.
+- [x] **FIX** — `profiles/nrf52833-power-lab-v0/`, `docs/models/nrf52833-power-lab-v0/`, `crates/semulith-board/src/nrf52833_power.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 995 passed; 0 failed`, with the 19 expected steps and 108 checks; `python3 -B target/avr/allmut.py 4 nrf52833_power.rs` → 202 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 995 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice j done (`SEMULITH-NR-0010`): the power control.
 - `2026-12-30`: `.2` slice i done (`SEMULITH-NR-0009`): the temperature sensor.
 - `2026-12-30`: `.2` slice h done (`SEMULITH-NR-0008`): the random number generator.
 - `2026-12-30`: `.2` slice g done (`SEMULITH-NR-0007`): the watchdog.

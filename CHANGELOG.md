@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0010 (leaf MCU-NRF52833.2 slice j) — A program for the micro:bit can ask why the chip was reset
+
+The chip of the micro:bit has a power control, and it has a model now. It warns a program before the battery is empty, turns sections of the memory off, and puts the chip into its deepest sleep.
+After a reset it says why it came, and two bytes outlive the reset: with them a program leaves a message for the next start. The contract has 54 rules, and each of 202 changes to single
+lines was noticed by a test.
+
 ## SEMULITH-NR-0009 (leaf MCU-NRF52833.2 slice i) — The micro:bit can measure how warm its chip is
 
 The chip of the micro:bit has a sensor for its own temperature. A program starts a measurement, and 36 microseconds later it reads the result in quarters of a degree. The model of this device takes the
@@ -248,10 +254,4 @@ comparison did not know yet; it does now.
 
 The book also says where the model is known to differ from the real processor: when a more urgent interrupt comes while another one begins, and when an
 interrupt comes within a list of registers.
-
-## SEMULITH-RP-0024 (leaf MCU-RP2040.2 slice s) — A computer can talk to the RP2040's USB controller
-
-The Raspberry Pi Pico is plugged into a computer with a USB cable, and most of its programs speak through that cable. The controller behind the connector has
-a model now, as a device: it answers each packet of a computer with what a program has put in the memory that both share. The contract has 94 rules, a
-book and a model, and 314 mistakes planted on purpose were all caught. The standard of the bus is its second source.
 
