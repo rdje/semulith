@@ -67,6 +67,11 @@ event can start a task of another device by itself, through an interconnect.
   Choices worth naming. The interconnect does not know the devices. It is told the address of an event, and answers one period of the clock later which channels start and which addresses of tasks
   they have; the chip will find the devices behind them.
   Twelve channels have an event and a task for good. Their addresses were typed from Table 65 and compared with the addresses of the devices in the maker's description for tools.
+  Slice d (`2026-12-30`, `SEMULITH-NR-0004`; evidence target/nrf/devices/gpio): **`nrf52833-gpio-lab-v0`**, the pins, dossier, book and model
+  (`crates/semulith-board/src/nrf52833_gpio.rs`). 25 rules, of which the product specification leaves 7 open for a board, and 8 expected steps that were derived by hand from it.
+  Choices worth naming. A port says what each pin does to its wire: it drives it low or high, pulls it, or leaves it alone. Four of the eight strengths leave the wire alone for one of the two
+  levels, which is how several devices share a line. The other differences of strength show on no wire of a simulated board.
+  A device that takes a pin says which of direction, level and input buffer it decides, and the port gives the rest from its registers.
 
 - ID: `MCU-NRF52833.3` — **the chip, composed**
   Status: `pending`
@@ -87,7 +92,7 @@ event can start a task of another device by itself, through an interconnect.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-NRF52833.2` | `active` | slice d: the pins; done: the event generator, the timer, the interconnect |
+| 1 | `MCU-NRF52833.2` | `active` | slice e: the events of pins; done: the event generator, the timer, the interconnect, the pins |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
 
 ## Decisions
@@ -110,6 +115,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-30` | `MCU-NRF52833.2` a | the tests and checks of the event generator; every line of the model changed in turn | 950 tests pass; 74 of 74 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` b | the tests and checks of the timer; every line of the model changed in turn | 955 tests pass; 120 of 120 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` c | the tests and checks of the interconnect; every line of the model changed in turn | 959 tests pass; 65 of 65 changes noticed |
+| `2026-12-30` | `MCU-NRF52833.2` d | the tests and checks of the pins; every line of the model changed in turn | 963 tests pass; 124 of 124 changes noticed |
 
 ## Commit Log
 
@@ -118,6 +124,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.2` a | `SEMULITH-NR-0001` | the event generator |
 | `MCU-NRF52833.2` b | `SEMULITH-NR-0002` | the timer |
 | `MCU-NRF52833.2` c | `SEMULITH-NR-0003` | the interconnect |
+| `MCU-NRF52833.2` d | `SEMULITH-NR-0004` | the pins |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -145,8 +152,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 959 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-NRF52833.2` slice d (`2026-12-30`, `SEMULITH-NR-0004`):
+
+- [x] **ROOT CAUSE (the issue)** — the pins of the nRF52833 had no model: `git ls-files crates/semulith-board/src/nrf52833_gpio.rs` named no file.
+- [x] **FIX** — `profiles/nrf52833-gpio-lab-v0/`, `docs/models/nrf52833-gpio-lab-v0/`, `crates/semulith-board/src/nrf52833_gpio.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 963 passed; 0 failed`, with the 8 expected steps and 50 checks; `python3 -B target/avr/allmut.py 4 nrf52833_gpio.rs` → 124 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 963 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice d done (`SEMULITH-NR-0004`): the pins.
 - `2026-12-30`: `.2` slice c done (`SEMULITH-NR-0003`): the interconnect.
 - `2026-12-30`: `.2` slice b done (`SEMULITH-NR-0002`): the timer.
 - `2026-12-30`: `.2` slice a done (`SEMULITH-NR-0001`): the event generator.

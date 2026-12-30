@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0004 (leaf MCU-NRF52833.2 slice d) — Lights and buttons of the micro:bit
+
+The micro:bit shows its pictures by switching pins, and its buttons are read by them. The two ports of its microcontroller have a model now, with 42 pins. Each pin can be an output of eight
+kinds or an input with a pull, and can wait for a level, which even wakes a chip that sleeps deeply. The contract has 25 rules, and each of 124 changes to single
+lines was noticed by a test. One of my own checks had been too weak to tell two devices apart; the wrong device that belongs to it showed this at the first run.
+
 ## SEMULITH-NR-0003 (leaf MCU-NRF52833.2 slice c) — Devices of the micro:bit start each other
 
 A special part of the micro:bit's microcontroller lets one device start another while the processor sleeps: a button can start a timer, and the timer a measurement. This interconnect has a
@@ -248,14 +254,4 @@ planted on purpose were all caught.
 
 An access to a device that has no model yet is a fault and is counted. Two processors that want the same memory in the same cycle do not wait for each
 other yet; the decision record names this and every other point that the data sheet leaves open.
-
-## SEMULITH-RP-0020 (leaf MCU-RP2040.1 slice b) — Programs for the Arm processor as text
-
-The crate `semulith-armv6m` has an assembler, and its inverse. Both read the instruction table from which the engine is made, so none of the three can know
-an instruction that the others do not. A program can have labels, constants in pools, data and small sums.
-
-The text of each instruction was given to LLVM's assembler: 112,593 are the same and none is different. One mistake was found that way and is
-repaired. 92 mistakes were planted, and the tests noticed all of them.
-
-A processor can also make a step without letting time go on. The chip then says how long it took, because its bus is slower for some devices.
 
