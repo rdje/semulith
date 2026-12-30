@@ -176,6 +176,12 @@ register description as data, and the Raspberry Pi Pico is a board that people h
   Choices worth naming. It is a property of the type of memory, and the one of the HiFive1 Rev B does not have it: nothing at hand says that it does, and a program there would notice at once. The same holds for the second status register.
   Without a command the memory cannot know over how many lines the host sends, so it takes its lines as they are in every clock. Rejected: to refuse frames of another form, as after a command. The boot program's way out of this state is such a frame.
   Found on the way: the select pin of another device ended a command that was under way, though the memory's own pin had not moved. It does not any more, and has a test.
+  Slice s (`2026-12-30`, `SEMULITH-RP-0024`; evidence target/m0/devices/usb): **`rp2040-usb-lab-v0`**, the USB controller, dossier, book and model
+  (`crates/semulith-board/src/rp2040_usb.rs`). 94 rules, of which the data sheet leaves 38 open for a board, and 23 expected steps that were derived by hand from it.
+  Why now: the maker's own programs (`blink` and `hello_world`, as they are offered for download) write to this block at their start, and stopped there with a fault.
+  Choices worth naming. A packet is whole or damaged; its bits have a length in time and no levels. The host is a trait: it says stretch by stretch what it does with the wires, so that a test, a recording or a model of a computer can be at the other end.
+  Both sources look at the kind of data before they look for a buffer. A device that is not ready would then acknowledge new data and lose it. The model looks for the buffer first (`D-USB-ODD-FULL`).
+  The maker's register file found a mistake of mine before a test ran: two bits of `SIE_CTRL` were exchanged in the mask of what can be written.
 
 - ID: `MCU-RP2040.3` — **the chip, composed**
   Status: `active` (`2026-12-30`)
@@ -241,7 +247,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2040.1` | `active` | slice c: the processor as a registered unit with its dossier and its book; done: the engine, programs as text |
-| 2 | `MCU-RP2040.2` | `active` | slice s: the USB controller; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer, the watchdog, the serial port, the interface of the flash memory, the cache of the flash memory, the power-on state machine, the supply and the reset of the chip, the identity and the settings of the chip, the arbiters of the bus, reads of a flash memory without their command |
+| 2 | `MCU-RP2040.2` | `active` | slice t: the DMA controller; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer, the watchdog, the serial port, the interface of the flash memory, the cache of the flash memory, the power-on state machine, the supply and the reset of the chip, the identity and the settings of the chip, the arbiters of the bus, reads of a flash memory without their command, the USB controller |
 | 3 | `MCU-RP2040.3` | `active` | slice c: what the chip is made of, as data, with the rules that judge it; done: the chip, its boot program |
 | 4 | `MCU-RP2040.4` | `active` | slice b: its description, judged by rules; done: the board as a machine, and its command |
 
@@ -287,6 +293,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `2026-12-30` | `MCU-RP2040.3` a | programs on the chip, written with the assembler; planted faults | 642 tests pass, 49 of them the chip's own; 170 of 170 faults caught |
 | `2026-12-30` | `MCU-RP2040.3` b | programs that the boot program starts, and calls of its functions; each instruction changed in turn; its bytes against LLVM's assembler | 658 tests pass, 16 of them for the boot program; 636 of 636 changes noticed, 30 others change nothing and the reason of each is written down; 1,344 bytes the same |
 | `2026-12-30` | `MCU-RP2040.4` a | the board's, the processor's and the command's tests; three programs of Zephyr; planted faults | 678, 75 and 12 tests pass; Zephyr starts, prints, and its shell answers; 141 of 141 faults caught |
+| `2026-12-30` | `MCU-RP2040.2` s | the tests, checks and planted faults of the USB controller | 702 tests pass; 314 of 314 faults caught |
 
 ## Commit Log
 
@@ -315,6 +322,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `MCU-RP2040.3` a | `SEMULITH-RP-0021` | `rp2040.rs`: the chip |
 | `MCU-RP2040.3` b | `SEMULITH-RP-0022` | `rom.s` and `rom.rs`: the boot program |
 | `MCU-RP2040.4` a | `SEMULITH-RP-0023` | `pico-lab-v0`: `pico.rs`, and `semulith board run --board pico-lab-v0` |
+| `MCU-RP2040.2` s | `SEMULITH-RP-0024` | the USB controller |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -502,8 +510,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — the command's tests of the other boards are among these (`cargo test -p semulith-cli --test board`), and those of the HiFive1 Rev B still hold after its check of the options became one for both.
 - [x] **LOCKSTEP** — the book's page "Boards with a microcontroller", `README.md`, the plan's chapter, the toolbox, the live documents. The board has no dossier yet: that is slice b, and the tree says so.
 
+`MCU-RP2040.2` slice s (`2026-12-30`, `SEMULITH-RP-0024`):
+
+- [x] **ROOT CAUSE (the issue)** — the USB controller of the RP2040 had no model: `git ls-files crates/semulith-board/src/rp2040_usb.rs` named no file.
+- [x] **FIX** — `profiles/rp2040-usb-lab-v0/`, `docs/models/rp2040-usb-lab-v0/`, `crates/semulith-board/src/rp2040_usb.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 702 passed; 0 failed`, with the 23 expected steps and 188 checks; `python3 -B target/m0/devices/mutate.py usb rp2040_usb` → 314 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 702 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice s done (`SEMULITH-RP-0024`): the USB controller.
 - `2026-12-30`: `.4` slice a (`SEMULITH-RP-0023`): the Raspberry Pi Pico runs programs from the command.
 - `2026-12-30`: `.3` slice b (`SEMULITH-RP-0022`): the boot program.
 - `2026-12-30`: `.3` slice a (`SEMULITH-RP-0021`): the RP2040 as a machine.

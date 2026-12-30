@@ -67,6 +67,7 @@ pub mod rp2040_ssi;
 pub mod rp2040_sys;
 pub mod rp2040_timer;
 pub mod rp2040_uart;
+pub mod rp2040_usb;
 pub mod rp2040_vreg;
 pub mod rp2040_watchdog;
 pub mod rp2040_xip;

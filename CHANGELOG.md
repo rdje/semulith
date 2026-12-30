@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0024 (leaf MCU-RP2040.2 slice s) — A computer can talk to the RP2040's USB controller
+
+The Raspberry Pi Pico is plugged into a computer with a USB cable, and most of its programs speak through that cable. The controller behind the connector has
+a model now, as a device: it answers each packet of a computer with what a program has put in the memory that both share. The contract has 94 rules, a
+book and a model, and 314 mistakes planted on purpose were all caught. The standard of the bus is its second source.
+
 ## SEMULITH-MP-0002 (leaf MEMORY-POINTER.2) — How the prepared steps land stands in the repository
 
 About forty finished steps wait to be landed: more devices of three microcontrollers, two boards and a second processor family. A script lands one after the other. What it needs, how it
@@ -278,10 +284,4 @@ takes the host 4 % more instructions.
 The user asked that Semulith and NEXSIM, an event-driven simulator, run together. The two agreed on a list of messages and on the text of a first block that each
 builds alone. Semulith leads and owns the time; the simulator runs as a child process and answers. Outputs are sampled just before an edge, and an unknown
 value is an error, never a 0. The new tree `COSIM` plans our side, the comparison, a design on a board, and published RTL as the judge of a model.
-
-## SEMULITH-FE-0006 (leaf MCU-FE310.2 slice f) — A memory that a program can write only once
-
-The sixth device of the FE310-G002 is a memory of 8 KiB whose bits can be turned from 0 to 1 and never back. The model follows the manual's nine
-steps strictly: a pulse that is too short, too early or has a wrong voltage programs nothing, so that a mistake is noticed here and not on a
-chip. The contract has 28 rules, and 70 mistakes planted on purpose were all caught. No board uses it yet.
 

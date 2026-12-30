@@ -92,6 +92,8 @@ Registered units:
   of the RP2040: which chip this is, which interrupts cannot be masked, and switches for pins, debug ports and memories. No board composes it yet.
 - **`rp2040-busctrl-lab-v0`** (kind: device) — `docs/models/rp2040-busctrl-lab-v0/`. The arbiters of the RP2040's bus:
   priorities and turns of four masters at ten ports, and four counters that measure it. No board composes them yet.
+- **`rp2040-usb-lab-v0`** (kind: device) — `docs/models/rp2040-usb-lab-v0/`. The USB controller
+  of the RP2040, as a device: what it answers to each packet of a host, with a memory that it shares with the program. No board composes it yet.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network
   device of VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 - **`computer-lab-v0`** (kind: board) — `docs/models/computer-lab-v0/`. The third board: the second one with
