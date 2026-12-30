@@ -29,6 +29,7 @@ pub mod atmega328p_port;
 pub mod atmega328p_prescaler;
 pub mod atmega328p_timer;
 pub mod atmega328p_timer0;
+pub mod atmega328p_timer1;
 pub mod beside;
 mod bus;
 pub mod clint;

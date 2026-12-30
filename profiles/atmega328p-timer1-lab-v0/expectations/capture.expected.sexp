@@ -1,0 +1,35 @@
+;; expectations/capture.expected.sexp — reads of `atmega328p-timer1-lab-v0`, derived from the data sheet by hand (MCU-AVR.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. After a reset 0x42 is written to TCCR1B: rising edges, and the timer counts with the end of every 8th cycle. The input is low.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/atmega328p-timer1-lab-v0/expectations/capture.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "an input captures the counter")
+  (step (n 1) (insn "16 cycles")
+    (writes (write (reg "tcnt1") (value "0x0002")) (write (reg "icr1") (value "0x0000")) (write (reg "tifr1") (value "0x06")))
+    (derivation "Both compare values are 0, and the counter has left it.")
+    (source "§16.7"))
+  (step (n 2) (insn "the input becomes high, and two cycles pass")
+    (writes (write (reg "icr1") (value "0x0000")) (write (reg "tifr1") (value "0x06")))
+    (derivation "The delay is 2.5 cycles at least.")
+    (source "§16.6.1; §17.3"))
+  (step (n 3) (insn "two cycles")
+    (writes (write (reg "tcnt1") (value "0x0002")) (write (reg "icr1") (value "0x0002")) (write (reg "tifr1") (value "0x26")))
+    (derivation "And 3.5 at most.")
+    (source "§16.6; §17.3"))
+  (step (n 4) (insn "0x20 is written to TIFR1, the input becomes low, and twelve cycles pass")
+    (writes (write (reg "tcnt1") (value "0x0004")) (write (reg "icr1") (value "0x0002")) (write (reg "tifr1") (value "0x06")))
+    (derivation "A falling edge does nothing.")
+    (source "§16.11.2"))
+  (step (n 5) (insn "0xc2 is written to TCCR1B, the input is high for three cycles, and low for five")
+    (writes (write (reg "tcnt1") (value "0x0005")) (write (reg "icr1") (value "0x0002")) (write (reg "tifr1") (value "0x06")))
+    (derivation "The noise canceler wants four equal samples.")
+    (source "§16.6.2"))
+  (step (n 6) (insn "the input becomes high, and six cycles pass")
+    (writes (write (reg "icr1") (value "0x0002")) (write (reg "tifr1") (value "0x06")))
+    (derivation "Four cycles more than without the canceler.")
+    (source "§16.6.2"))
+  (step (n 7) (insn "two cycles")
+    (writes (write (reg "tcnt1") (value "0x0006")) (write (reg "icr1") (value "0x0005")) (write (reg "tifr1") (value "0x26")))
+    (derivation "The counter was at 5 until the last of the eight.")
+    (source "§16.6; §16.6.2")))

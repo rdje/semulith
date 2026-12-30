@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-AV-0007 (leaf MCU-AVR.2 slice e) — The Arduino UNO measures how long a pulse is
+
+Timer 1 of the ATmega328P has a model. It counts to 65,535, makes two pulses whose width a program chooses in steps as fine as that, as a servo motor wants them, and writes down its own count at the moment in which a signal changes. With that a program
+measures how long a pulse was.
+
+The contract has 52 rules, and 10 of them are points that the data sheet leaves open. One test draws whole rounds of the counter for every mode from the sentences of the data sheet, and one looks for the edges of random inputs in a list of all
+samples. Each of 239 changes to single lines of the model, and of the counter that it shares with timer 0, was noticed by a test.
+
 ## SEMULITH-AV-0006 (leaf MCU-AVR.2 slice d) — The Arduino UNO measures time and makes pulses
 
 Timer 0 of the ATmega328P has a model. It counts what the prescaler gives it, interrupts the program at times that the program chooses, and makes pulses of a chosen width at two pins, with which a lamp glows at half its brightness.
@@ -284,9 +292,4 @@ dossier and a book, and `semulith run FILE.elf --profile e31-lab-v0` runs a 32-b
 The director wants Semulith to support all Arm processors, without exceptions. The new tree `ARM-ALL` has a leaf for each architecture, from the first ARM to
 Armv9-A, with the order of the work. The book has a page, "Every Arm processor", that says for each family what is in work, what is planned and which manuals
 are missing. Most of them came on the same day, on six requests of this project.
-
-## SEMULITH-CO-0008 (leaf COSIM.7) — two descriptions of any design are compared, edge by edge
-
-`semulith-compare` starts two simulators that have a design of the same name, gives both the same random inputs, and stops at the first edge at which an output differs. It needs to know nothing of the design. The book's chapter "A design beside a model" shows how it is used.
-18 mistakes planted in a timer were all found with four runs of 20,000 edges. One run found 99 in 100.
 

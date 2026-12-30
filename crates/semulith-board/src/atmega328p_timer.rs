@@ -12,6 +12,8 @@
 pub const OVERFLOW: u8 = 1;
 /// The first of the two matches. The second one follows.
 pub const MATCH: u8 = 1 << 1;
+/// The counter left a TOP that is [`Top::Register`]. No timer has its flag in this place.
+pub const REGISTER: u8 = 1 << 3;
 
 /// The way that a counter goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,6 +42,8 @@ pub enum Top {
     Fixed(u16),
     /// The first compare register.
     Compare,
+    /// What another register has now.
+    Register(u16),
 }
 
 /// How a counter runs.
@@ -161,6 +165,7 @@ impl Counter {
         let is_top = match mode.top {
             Top::Fixed(top) => top == now,
             Top::Compare => matches[0],
+            Top::Register(top) => top == now && !is_blocked,
         };
         let is_up = mode.slope == Slope::Single || !is_top && (now == 0 || !self.is_down);
         self.is_down = !is_up;
@@ -177,6 +182,9 @@ impl Counter {
             (Moment::Bottom, Slope::Dual) => now == 0,
         };
         let mut flags = if is_now(mode.overflow) { OVERFLOW } else { 0 };
+        if is_top && matches!(mode.top, Top::Register(_)) {
+            flags |= REGISTER;
+        }
         if mode.update.is_some_and(is_now) {
             self.compared = self.written;
         }

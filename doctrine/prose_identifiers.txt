@@ -89,3 +89,7 @@ Counter1
 OC0A
 OC0B
 OC0x
+OC1A
+OC1B
+OC1x
+ICP1

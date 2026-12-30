@@ -96,6 +96,10 @@ manual of the instructions 166. Both are public.
   Choices worth naming. The counter is a module of its own, `atmega328p_timer.rs`: a mode is a row of values, and one function does what one clock does. The timers 1 and 2 will use the same one. Everything that a clock does comes from the value that the counter
   had before it, which is how the figures of the chapter draw it.
   The data sheet says of the overflow in the modes with two slopes only that it comes at 0. The next chapter draws it for timer 1 when the counter leaves 0, and the model does the same. The point is open.
+  Slice e (`2026-12-30`, `SEMULITH-AV-0007`; evidence target/avr/devices/timer1): **`atmega328p-timer1-lab-v0`**, timer 1, of 16 bits, dossier, book and model
+  (`crates/semulith-board/src/atmega328p_timer1.rs`). 52 rules, of which the data sheet leaves 10 open for a board, and 23 expected steps that were derived by hand from it.
+  Choices worth naming. The counter is the one of timer 0, and `ICR1` as TOP is one more value of its `Top`. A store reaches the registers when its cycle ends, so the byte that the registers of sixteen bits share is written there too.
+  The input goes through the same samples as the pin T1, and the noise canceler looks at the last four of them. The data sheet does not say whether a change of the edge captures by itself. The model says no, and the point is open.
 
 - ID: `MCU-AVR.3` — **the chip, composed**
   Status: `pending`
@@ -117,7 +121,7 @@ manual of the instructions 166. Both are public.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-AVR.1` | `active` | slice c: the processor as a registered unit; done: the engine, programs as text |
-| 2 | `MCU-AVR.2` | `active` | slice e: timer 1, of 16 bits; done: the ports, the external interrupts, the prescaler of two timers, timer 0 |
+| 2 | `MCU-AVR.2` | `active` | slice f: timer 2; done: the ports, the external interrupts, the prescaler of two timers, timer 0, timer 1, of 16 bits |
 
 ## Decisions
 
@@ -143,6 +147,7 @@ manual of the instructions 166. Both are public.
 | `2026-12-30` | `MCU-AVR.2` b | the tests and checks of the external interrupts; every line of the model changed in turn | 725 tests pass; 75 of 75 changes noticed |
 | `2026-12-30` | `MCU-AVR.2` c | the tests and checks of the prescaler of two timers; every line of the model changed in turn | 734 tests pass; 74 of 74 changes noticed |
 | `2026-12-30` | `MCU-AVR.2` d | the tests and checks of timer 0; every line of the model changed in turn | 742 tests pass; 168 of 168 changes noticed |
+| `2026-12-30` | `MCU-AVR.2` e | the tests and checks of timer 1, of 16 bits; every line of the model changed in turn | 751 tests pass; 239 of 239 changes noticed |
 
 ## Commit Log
 
@@ -154,6 +159,7 @@ manual of the instructions 166. Both are public.
 | `MCU-AVR.2` b | `SEMULITH-AV-0004` | the external interrupts |
 | `MCU-AVR.2` c | `SEMULITH-AV-0005` | the prescaler of two timers |
 | `MCU-AVR.2` d | `SEMULITH-AV-0006` | timer 0 |
+| `MCU-AVR.2` e | `SEMULITH-AV-0007` | timer 1, of 16 bits |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -205,8 +211,17 @@ manual of the instructions 166. Both are public.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 742 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-AVR.2` slice e (`2026-12-30`, `SEMULITH-AV-0007`):
+
+- [x] **ROOT CAUSE (the issue)** — timer 1, of 16 bits of the ATmega328P had no model: `git ls-files crates/semulith-board/src/atmega328p_timer1.rs` named no file.
+- [x] **FIX** — `profiles/atmega328p-timer1-lab-v0/`, `docs/models/atmega328p-timer1-lab-v0/`, `crates/semulith-board/src/atmega328p_timer1.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`, and `atmega328p_timer.rs`, whose TOP can come from a third register now.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 751 passed; 0 failed`, with the 23 expected steps and 104 checks; `python3 -B target/avr/devices/lines.py timer1 atmega328p_timer1` → 239 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 751 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice e done (`SEMULITH-AV-0007`): timer 1, of 16 bits.
 - `2026-12-30`: `.2` slice d done (`SEMULITH-AV-0006`): timer 0.
 - `2026-12-30`: `.2` slice c done (`SEMULITH-AV-0005`): the prescaler of two timers.
 - `2026-12-30`: `.2` slice b done (`SEMULITH-AV-0004`): the external interrupts.
