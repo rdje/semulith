@@ -69,11 +69,17 @@ manual of the instructions 166. Both are public.
   in debug builds: a language that gives another length than it said is refused in each build now, because every label behind it would be wrong.
 
 - ID: `MCU-AVR.2` — **the devices**
-  Status: `pending`
+  Status: `active` (`2026-12-30`)
   Goal: the devices of the chip: ports, external interrupts, three timers, serial port, SPI, two-wire interface, converter, comparator, watchdog,
   EEPROM, the program memory that writes itself, and the clock with its ways to sleep.
   Acceptance: each device has its rules, steps that were derived by hand from the data sheet, a positive and a negative check for each rule, and
   planted faults that are all caught.
+  Slice a (`2026-12-30`, `SEMULITH-AV-0003`; evidence target/avr/devices/port): **`atmega328p-port-lab-v0`**, the ports, dossier, book and model
+  (`crates/semulith-board/src/atmega328p_port.rs`). 23 rules, of which the data sheet leaves 4 open for a board, and 16 expected steps that were derived by hand from it.
+  Choices worth naming. A store comes with the bits that it writes, all eight or the one of SBI and CBI. Rejected: that these two read the register and write it back, as on other AVRs. They
+  would toggle every pin that is high, and later clear every flag of a register.
+  A port does not know which device decides for which pin. It takes what is decided, and the chip will say it by the tables of the data sheet.
+  Each device is changed line by line from here on, in a small crate with nothing else in it. This takes less than a minute, so no list of mistakes has to be chosen by hand.
 
 - ID: `MCU-AVR.3` — **the chip, composed**
   Status: `pending`
@@ -95,7 +101,7 @@ manual of the instructions 166. Both are public.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-AVR.1` | `active` | slice c: the processor as a registered unit; done: the engine, programs as text |
-| 2 | `MCU-AVR.2` | `pending` | the devices, the ones of the shortest program first |
+| 2 | `MCU-AVR.2` | `active` | slice b: the external interrupts; done: the ports |
 
 ## Decisions
 
@@ -117,6 +123,7 @@ manual of the instructions 166. Both are public.
 | --- | --- | --- | --- |
 | `2026-12-30` | `MCU-AVR.1` a | the crate's tests; random programs against QEMU; every line changed in turn | 41 tests pass; 150 programs, 254,301 states, 0 differences; 2,940 of 2,940 changes noticed |
 | `2026-12-30` | `MCU-AVR.1` b | the tests of the three crates; the text of every instruction to LLVM's assembler; every line changed in turn | 6 + 48 + 81 tests pass; 67,034 AVR and 112,593 Thumb instructions the same, 0 different; 649 of 649 changes noticed |
+| `2026-12-30` | `MCU-AVR.2` a | the tests and checks of the ports; every line of the model changed in turn | 715 tests pass; 59 of 59 changes noticed |
 
 ## Commit Log
 
@@ -124,6 +131,7 @@ manual of the instructions 166. Both are public.
 | --- | --- | --- |
 | `MCU-AVR.1` a | `SEMULITH-AV-0001` | the crate `semulith-avr`, its definition, its generator and the comparison |
 | `MCU-AVR.1` b | `SEMULITH-AV-0002` | the crate `semulith-asm`, the AVR's assembler, and the Thumb assembler on the same base |
+| `MCU-AVR.2` a | `SEMULITH-AV-0003` | the ports |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -143,8 +151,17 @@ manual of the instructions 166. Both are public.
 - [x] **NO REGRESSION** — `cargo test -p semulith-armv6m` → `test result: ok. 81 passed; 0 failed`; `ARMV6M-TEXT --self-test: 11 pass / 0 fail`; 112,593 Thumb instructions the same as LLVM's, as many as before the move.
 - [x] **LOCKSTEP** — the tree and its row, the map of the crates, the tool table, the plan's chapter, live documents.
 
+`MCU-AVR.2` slice a (`2026-12-30`, `SEMULITH-AV-0003`):
+
+- [x] **ROOT CAUSE (the issue)** — the ports of the ATmega328P had no model: `git ls-files crates/semulith-board/src/atmega328p_port.rs` named no file.
+- [x] **FIX** — `profiles/atmega328p-port-lab-v0/`, `docs/models/atmega328p-port-lab-v0/`, `crates/semulith-board/src/atmega328p_port.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`, `atmega328p_bus.rs` with the rules that all devices of the chip share.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 715 passed; 0 failed`, with the 16 expected steps and 46 checks; `python3 -B target/avr/devices/lines.py port atmega328p_port` → 59 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 715 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice a done (`SEMULITH-AV-0003`): the ports.
 - `2026-12-30`: `.1` slice b (`SEMULITH-AV-0002`): programs as text, on a base that both assemblers share.
 - `2026-12-30`: `.1` slice a (`SEMULITH-AV-0001`): the engine of the AVR.
 - `2026-12-30`: opened, from the user's word of `2026-12-25`.
