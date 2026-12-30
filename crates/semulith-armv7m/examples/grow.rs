@@ -308,6 +308,20 @@ impl Grower {
             self.planned
                 .push_back(0xF380_8000 | a << 16 | mask << 10 | number);
             self.planned.push_back(0xF3EF_8000 | b << 8 | number);
+        } else if random.one_in(8) {
+            // All flags from a register, because nothing else clears Q; and a number at the edge of a half or a byte, where a sum stops.
+            let edges = [
+                0x7FFF_FFFF,
+                0x8000_0000,
+                0x8000_7FFF,
+                0x7FFF_8000,
+                0x807F_FF01,
+                0x8000_8000,
+            ];
+            self.planned
+                .extend(constant(a, random.word() & 0xF80F_0000));
+            self.planned.push_back(0xF380_8C00 | a << 16);
+            self.planned.extend(constant(b, edges[random.below(6)]));
         } else if random.one_in(6) {
             // An address in the first kilobyte of data, now and then one where nothing is.
             let mut value = RAM + 0x200 + random.word() % 0x200;

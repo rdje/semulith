@@ -5,7 +5,7 @@
 //! cycles from table 3-1 of the Cortex-M4 manual. The same person wrote both, so a sentence that was misunderstood twice is not found
 //! here: that is what `scripts/compare_armv7m.py` is for, which asks QEMU.
 
-use crate::definition::PATTERNS;
+use crate::definition::{Pattern, PATTERNS};
 use crate::processor::{Fault, Options, Processor, Sleep, Stop};
 use semulith_core::env::{BoundaryError, Environment, Failure, Request, Response};
 
@@ -1179,8 +1179,7 @@ impl Reading {
         Ok(())
     }
 
-    /// Table A5-24, and of table A5-27 what every processor of the architecture has. What only the DSP extension has is undefined, until
-    /// the engine has it (`ARM-ALL.2`).
+    /// Tables A5-24 to A5-27.
     fn register_only(&mut self, first: u32, second: u32) -> Done {
         let (n, d, m) = (register(first, 0), register(second, 8), register(second, 0));
         let (kind, op) = (part(second, 4, 4), part(first, 4, 4));
@@ -1196,17 +1195,28 @@ impl Reading {
                 let (value, carry) = self.shifted(op / 2, x, y % 256);
                 self.s.r[d] = self.logic(op % 2 == 1, value, carry);
             }
-            (0 | 1 | 4 | 5, 8..=15) if n == PC => {
-                if bad(&[d, m]) || kind >= 12 {
+            (0..=5, 8..=15) => {
+                if bad(&[d, m]) || n == SP || kind >= 12 {
                     return MEANINGLESS;
                 }
                 let turned = y.rotate_right(8 * (kind % 4));
-                let bits = if op < 4 { 16 } else { 8 };
-                let field = part(turned, 0, bits);
-                self.s.r[d] = if op % 2 == 0 {
-                    signed(field, bits)
-                } else {
-                    field
+                let field = |at, bits| {
+                    let field = part(turned, at, bits);
+                    if op % 2 == 0 {
+                        signed(field, bits)
+                    } else {
+                        field
+                    }
+                };
+                // Register 15 says that there is nothing to add to.
+                let base = if n == PC { 0 } else { x };
+                self.s.r[d] = match op / 2 {
+                    0 => base.wrapping_add(field(0, 16)),
+                    2 => base.wrapping_add(field(0, 8)),
+                    _ => [0, 16]
+                        .map(|at| part((base >> at).wrapping_add(field(at, 8)), 0, 16) << at)
+                        .iter()
+                        .sum(),
                 };
             }
             (9, 8..=11) | (11, 8) => {
@@ -1222,12 +1232,88 @@ impl Reading {
                     _ => (0..32).rev().take_while(|&i| part(y, i, 1) == 0).count() as u32,
                 };
             }
+            (8 | 9 | 10 | 12 | 13 | 14, 0..=2 | 4..=6) => {
+                if bad(&[d, n, m]) {
+                    return MEANINGLESS;
+                }
+                self.s.r[d] = self.side_by_side(op - 8, kind, x, y);
+            }
+            (8, 8..=11) => {
+                if bad(&[d, n, m]) {
+                    return MEANINGLESS;
+                }
+                let mut limited = |value: i64| {
+                    let near = value.clamp(i32::MIN.into(), i32::MAX.into());
+                    self.s.q |= near != value;
+                    near
+                };
+                let other = limited(i64::from(x as i32) * if kind % 2 == 1 { 2 } else { 1 });
+                let whole = i64::from(y as i32) + if kind < 10 { other } else { -other };
+                self.s.r[d] = limited(whole) as u32;
+            }
+            (10, 8) => {
+                if bad(&[d, n, m]) {
+                    return MEANINGLESS;
+                }
+                let mut bytes = y.to_le_bytes();
+                for (i, byte) in bytes.iter_mut().enumerate() {
+                    if self.s.greater >> i & 1 == 1 {
+                        *byte = x.to_le_bytes()[i];
+                    }
+                }
+                self.s.r[d] = u32::from_le_bytes(bytes);
+            }
             _ => return UNDEFINED,
         }
         Ok(())
     }
 
-    /// Of table A5-28 what every processor of the architecture has.
+    /// Tables A5-25 and A5-26: halves or bytes are added or subtracted each for itself.
+    fn side_by_side(&mut self, op: u32, kind: u32, x: u32, y: u32) -> u32 {
+        let has_sign = kind < 4;
+        let bits = if op.is_multiple_of(4) { 8 } else { 16 };
+        let is_crossed = op % 4 == 2;
+        let (least, most) = if has_sign {
+            (-(1 << (bits - 1)), (1 << (bits - 1)) - 1)
+        } else {
+            (0, (1 << bits) - 1)
+        };
+        let (mut result, mut marks) = (0, 0);
+        for i in 0..32 / bits {
+            let number = |whole, i: u32| {
+                let field = part(whole, i * bits, bits);
+                if has_sign {
+                    signed(field, bits) as i32
+                } else {
+                    field as i32
+                }
+            };
+            let (a, b) = (number(x, i), number(y, if is_crossed { 1 - i } else { i }));
+            // "Add, Subtract" (2) names the upper half first.
+            let subtracts = if is_crossed {
+                (op == 2) == (i == 0)
+            } else {
+                op >= 4
+            };
+            let sum = if subtracts { a - b } else { a + b };
+            let field = match kind % 4 {
+                0 => sum,
+                1 => sum.clamp(least, most),
+                _ => sum.div_euclid(2),
+            };
+            result += part(field as u32, 0, bits) << (i * bits);
+            if has_sign && sum >= 0 || !has_sign && (if subtracts { sum >= 0 } else { sum > most })
+            {
+                marks += ((1 << (bits / 8)) - 1) << (i * bits / 8);
+            }
+        }
+        if kind.is_multiple_of(4) {
+            self.s.greater = marks;
+        }
+        result
+    }
+
+    /// Table A5-28.
     fn multiply(&mut self, first: u32, second: u32) -> Done {
         let [n, a, d, m] = [
             register(first, 0),
@@ -1235,27 +1321,49 @@ impl Reading {
             register(second, 8),
             register(second, 0),
         ];
-        let is_minus = match (part(first, 4, 3), part(second, 4, 4)) {
-            (0, 0) => false,
-            (0, 1) => true,
-            _ => return UNDEFINED,
+        let (op, kind) = (part(first, 4, 3), part(second, 4, 4));
+        let kinds = match op {
+            1 => 4,
+            7 => 1,
+            _ => 2,
         };
+        if kind >= kinds {
+            return UNDEFINED;
+        }
+        let is_minus = op == 6 || (op, kind) == (0, 1);
         if bad(&[d, n, m]) || a == SP || is_minus && a == PC {
             return MEANINGLESS;
         }
-        let product = u64::from(self.s.r[n]) * u64::from(self.s.r[m]);
-        let with = i128::from(self.s.r[a]);
-        self.s.r[d] = if is_minus {
-            (with - i128::from(product)) as u32
-        } else if a == PC {
-            product as u32
-        } else {
-            (with + i128::from(product)) as u32
+        let (x, y) = (self.s.r[n], self.s.r[m]);
+        let whole = |x: u32| i128::from(x as i32);
+        let half = |x: u32, i: u32| whole(signed(part(x, 16 * i, 16), 16));
+        let other = if a == PC { 0 } else { whole(self.s.r[a]) };
+        let exchanged = y.rotate_right(16 * kind);
+        let result = match op {
+            0 if is_minus => other - whole(x) * whole(y),
+            0 => other + whole(x) * whole(y),
+            1 => other + half(x, kind / 2) * half(y, kind % 2),
+            2 => other + half(x, 0) * half(exchanged, 0) + half(x, 1) * half(exchanged, 1),
+            3 => other + (whole(x) * half(y, kind)).div_euclid(0x1_0000),
+            4 => other + half(x, 0) * half(exchanged, 0) - half(x, 1) * half(exchanged, 1),
+            7 => {
+                let distance = |(a, b): (u8, u8)| i128::from(a) - i128::from(b);
+                let pairs = x.to_le_bytes().into_iter().zip(y.to_le_bytes());
+                other + pairs.map(|pair| distance(pair).abs()).sum::<i128>()
+            }
+            _ => {
+                let product = whole(x) * whole(y);
+                let long = (other << 32) + if is_minus { -product } else { product };
+                (long + (i128::from(kind) << 31)).div_euclid(1 << 32)
+            }
         };
+        self.s.r[d] = result as u32;
+        // The products of whole words and the distances never set it.
+        self.s.q |= matches!(op, 1..=4) && result != whole(result as u32);
         Ok(())
     }
 
-    /// Of table A5-29 what every processor of the architecture has.
+    /// Table A5-29.
     fn multiply_long(&mut self, first: u32, second: u32) -> Done {
         let [n, low, high, m] = [
             register(first, 0),
@@ -1264,7 +1372,7 @@ impl Reading {
             register(second, 0),
         ];
         let (x, y) = (self.s.r[n], self.s.r[m]);
-        let op = part(first, 4, 3);
+        let (op, kind) = (part(first, 4, 3), part(second, 4, 4));
         let has_sign = op % 4 < 2;
         let number = |x: u32| {
             if has_sign {
@@ -1273,30 +1381,41 @@ impl Reading {
                 i128::from(x)
             }
         };
-        match (op, part(second, 4, 4)) {
-            (1 | 3, 15) => {
-                if low != 15 || bad(&[high, n, m]) {
-                    return MEANINGLESS;
-                }
-                if y == 0 && self.s.traps[0] {
-                    return Err(fault(Fault::DivideByZero));
-                }
-                // Rust divides towards zero, as the manual asks for.
-                let quotient = number(x).checked_div(number(y)).unwrap_or(0);
-                let digits = 128 - quotient.unsigned_abs().leading_zeros();
-                self.cycles = 2 + digits.div_ceil(3).min(10);
-                self.s.r[high] = quotient as u32;
+        if matches!((op, kind), (1 | 3, 15)) {
+            if low != 15 || bad(&[high, n, m]) {
+                return MEANINGLESS;
             }
-            (0 | 2 | 4 | 6, 0) => {
-                if bad(&[low, high, n, m]) || low == high {
-                    return MEANINGLESS;
-                }
-                let before = u64::from(self.s.r[high]) << 32 | u64::from(self.s.r[low]);
-                let sum = number(x) * number(y) + if op >= 4 { i128::from(before) } else { 0 };
-                (self.s.r[low], self.s.r[high]) = (sum as u32, (sum >> 32) as u32);
+            if y == 0 && self.s.traps[0] {
+                return Err(fault(Fault::DivideByZero));
             }
-            _ => return UNDEFINED,
+            // Rust divides towards zero, as the manual asks for.
+            let quotient = number(x).checked_div(number(y)).unwrap_or(0);
+            let digits = 128 - quotient.unsigned_abs().leading_zeros();
+            self.cycles = 2 + digits.div_ceil(3).min(10);
+            self.s.r[high] = quotient as u32;
+            return Ok(());
         }
+        let half = |x: u32, i: u32| i128::from(signed(part(x, 16 * i, 16), 16) as i32);
+        let exchanged = y.rotate_right(16 * (kind % 2));
+        let (one, two) = (
+            half(x, 0) * half(exchanged, 0),
+            half(x, 1) * half(exchanged, 1),
+        );
+        let (above, below) = (self.s.r[high], self.s.r[low]);
+        let before = i128::from(u64::from(above) << 32 | u64::from(below));
+        let sum = match (op, kind) {
+            (0 | 2, 0) => number(x) * number(y),
+            (4 | 6, 0) => number(x) * number(y) + before,
+            (4, 8..=11) => half(x, kind / 2 % 2) * half(y, kind % 2) + before,
+            (4, 12 | 13) => one + two + before,
+            (5, 12 | 13) => one - two + before,
+            (6, 6) => number(x) * number(y) + i128::from(above) + i128::from(below),
+            _ => return UNDEFINED,
+        };
+        if bad(&[low, high, n, m]) || low == high {
+            return MEANINGLESS;
+        }
+        (self.s.r[low], self.s.r[high]) = (sum as u32, (sum >> 32) as u32);
         Ok(())
     }
 
@@ -1673,4 +1792,41 @@ fn whatever_32_bits_are_they_mean_what_a_second_reading_says() {
             compare(first, second, &mut chance);
         }
     }
+}
+
+/// What only the DSP extension has (the column "Variant" of tables A5-13 and A5-24 to A5-29): undefined in a Cortex-M3, whatever its registers.
+#[test]
+fn a_processor_without_the_dsp_extension_does_not_have_its_instructions() {
+    let mut chance = Chance(0x0246_8ACE_1357_9BDF);
+    let mut only = 0;
+    // MSR is there. With GE among what it writes, it has no meaning without the extension (§B5.2.3).
+    let is_asked = |pattern: &&Pattern| pattern.wide && pattern.name != "msr";
+    for pattern in PATTERNS.iter().filter(is_asked) {
+        let differs = (0..50).any(|_| {
+            let op = as_shown(
+                pattern.diagram,
+                pattern.value | chance.next() & !pattern.mask,
+            );
+            let fits = |other: &&Pattern| other.wide && op & other.mask == other.value;
+            if PATTERNS.iter().find(fits).map(|first| first.name) != Some(pattern.name) {
+                return false; // a narrower row's: SSAT with a shift of 0 to the right is SSAT16
+            }
+            let (pc, before) = chance.state();
+            let mut memory = Endless {
+                code: [(op >> 16) as u16, op as u16],
+                pc,
+                stores: Vec::new(),
+            };
+            let [with, without] = [true, false].map(|dsp| {
+                let mut cpu = into_processor(pc, &before, 1);
+                (cpu.it, cpu.options.dsp) = (0, dsp);
+                cpu.instruction(&mut memory)
+            });
+            assert!(with == without || without == UNDEFINED, "{}", pattern.name);
+            with != without
+        });
+        only += u32::from(differs);
+    }
+    // 36 side by side, 4 that stop at the limits, SEL, 8 that extend, 13 products, 4 long ones, PKH, SSAT16 and USAT16
+    assert_eq!(only, 69);
 }

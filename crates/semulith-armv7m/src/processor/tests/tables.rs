@@ -245,3 +245,181 @@ fn a_gap_among_the_coprocessor_instructions_is_undefined() {
         }
     }
 }
+
+/// The instructions for signals at the last number that still fits, and one behind it: Q, GE and the upper word tell both apart.
+#[test]
+fn signals_reach_their_last_number() {
+    // The words; R0 to R3 before; R0, R3, Q and GE after.
+    type Case = (&'static str, [u16; 2], [u32; 4], [u32; 2], bool, u8);
+    const TOP_WORD: u32 = 0x7FFF_FFFF;
+    let cases: [Case; 20] = [
+        (
+            "QADD",
+            [0xFA82, 0xF081],
+            [0, TOP_WORD - 1, 1, 0],
+            [TOP_WORD, 0],
+            false,
+            0,
+        ),
+        (
+            "QADD",
+            [0xFA82, 0xF081],
+            [0, TOP_WORD, 1, 0],
+            [TOP_WORD, 0],
+            true,
+            0,
+        ),
+        (
+            "QDADD",
+            [0xFA82, 0xF091],
+            [0, 1, 0x3FFF_FFFF, 0],
+            [TOP_WORD, 0],
+            false,
+            0,
+        ),
+        (
+            "QDSUB",
+            [0xFA82, 0xF0B1],
+            [0, 0xFFFF_FFFE, 0x3FFF_FFFF, 0],
+            [1 << 31, 0],
+            false,
+            0,
+        ),
+        (
+            "QSUB",
+            [0xFA82, 0xF0A1],
+            [0, 0x8000_0001, 1, 0],
+            [1 << 31, 0],
+            false,
+            0,
+        ),
+        (
+            "QSUB",
+            [0xFA82, 0xF0A1],
+            [0, 0x8000_0000, 1, 0],
+            [1 << 31, 0],
+            true,
+            0,
+        ),
+        (
+            "UADD16",
+            [0xFA91, 0xF042],
+            [0, 0xFFFF_0001, 0x0000_FFFF, 0],
+            [0xFFFF_0000, 0],
+            false,
+            0b0011,
+        ),
+        (
+            "UADD16",
+            [0xFA91, 0xF042],
+            [0, 0xFFFF_0000, 0x0001_FFFF, 0],
+            [0x0000_FFFF, 0],
+            false,
+            0b1100,
+        ),
+        (
+            "SMMUL",
+            [0xFB51, 0xF002],
+            [0, 1, u32::MAX, 0],
+            [u32::MAX, 0],
+            false,
+            0,
+        ),
+        (
+            "SMMULR",
+            [0xFB51, 0xF012],
+            [0, 1, u32::MAX, 0],
+            [0, 0],
+            false,
+            0,
+        ),
+        (
+            "SMMLA",
+            [0xFB51, 0x3002],
+            [0, 1, u32::MAX, 5],
+            [4, 5],
+            false,
+            0,
+        ),
+        (
+            "SMUAD",
+            [0xFB21, 0xF002],
+            [0, 0x8000_8000, 0x8000_8000, 0],
+            [1 << 31, 0],
+            true,
+            0,
+        ),
+        (
+            "SMUAD",
+            [0xFB21, 0xF002],
+            [0, 0x8000_7FFF, 0x8000_7FFF, 0],
+            [0x7FFF_0001, 0],
+            false,
+            0,
+        ),
+        (
+            "UMAAL",
+            [0xFBE1, 0x0362],
+            [0xFFFF_FFFE, 1, 1, 0],
+            [u32::MAX, 0],
+            false,
+            0,
+        ),
+        (
+            "UMAAL",
+            [0xFBE1, 0x0362],
+            [0, 1, 1, 0xFFFF_FFFE],
+            [u32::MAX, 0],
+            false,
+            0,
+        ),
+        (
+            "SMLALD",
+            [0xFBC1, 0x03C2],
+            [0, 0x8000, 0x8000, 0],
+            [0x4000_0000, 0],
+            false,
+            0,
+        ),
+        (
+            "SMLALD",
+            [0xFBC1, 0x03C2],
+            [0, 0x8000_0000, 0x8000_0000, 0],
+            [0x4000_0000, 0],
+            false,
+            0,
+        ),
+        (
+            "SMLALD",
+            [0xFBC1, 0x03C2],
+            [0xFFFF_FFFE, 1, 1, 0],
+            [u32::MAX, 0],
+            false,
+            0,
+        ),
+        (
+            "SMLSLD",
+            [0xFBD1, 0x03C2],
+            [0xFFFF_FFFE, 1, 1, 0],
+            [u32::MAX, 0],
+            false,
+            0,
+        ),
+        (
+            "SMLALBB",
+            [0xFBC1, 0x0382],
+            [0, 0x8000, 0x8000, 0],
+            [0x4000_0000, 0],
+            false,
+            0,
+        ),
+    ];
+    for (name, code, before, after, q, ge) in cases {
+        let mut m = Machine::new(M4, &code);
+        m.cpu.low[..4].copy_from_slice(&before);
+        m.run(1);
+        let seen = ([m.cpu.low[0], m.cpu.low[3]], m.cpu.q, m.cpu.ge);
+        assert_eq!(seen, (after, q, ge), "{name} {before:x?}");
+        assert_eq!(m.cpu.apsr() >> 28, 0, "{name}");
+    }
+}

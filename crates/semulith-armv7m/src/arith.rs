@@ -163,5 +163,88 @@ pub fn divide_signed_cycles(a: u32, b: u32) -> u32 {
     divide_cycles((a as i32).unsigned_abs(), (b as i32).unsigned_abs())
 }
 
+// ---- the DSP extension: halves and bytes ---------------------------------------------------------------------------------------
+
+/// The byte with this number, 0 to 3, the lowest first.
+#[inline]
+#[must_use]
+pub fn byte(number: u32, value: u32) -> u32 {
+    value >> (8 * number) & 0xFF
+}
+
+/// The same byte as a signed number.
+#[inline]
+#[must_use]
+pub fn signed_byte(number: u32, value: u32) -> u32 {
+    sext(8, byte(number, value))
+}
+
+/// The lower half (0) or the upper one (1).
+#[inline]
+#[must_use]
+pub fn half(number: u32, value: u32) -> u32 {
+    value >> (16 * number) & 0xFFFF
+}
+
+/// The same half as a signed number.
+#[inline]
+#[must_use]
+pub fn signed_half(number: u32, value: u32) -> u32 {
+    sext(16, half(number, value))
+}
+
+/// Four bytes in one word, the lowest first: of each value the lowest byte.
+#[inline]
+#[must_use]
+pub fn bytes(first: u32, second: u32, third: u32, fourth: u32) -> u32 {
+    u32::from_le_bytes([first as u8, second as u8, third as u8, fourth as u8])
+}
+
+/// The sum of two signed numbers, or the nearest number that there is.
+#[inline]
+#[must_use]
+pub fn saturating_add(a: u32, b: u32) -> u32 {
+    (a as i32).saturating_add(b as i32) as u32
+}
+
+/// The difference of two signed numbers, or the nearest number that there is.
+#[inline]
+#[must_use]
+pub fn saturating_sub(a: u32, b: u32) -> u32 {
+    (a as i32).saturating_sub(b as i32) as u32
+}
+
+/// Whether a signed number is 0 or more.
+#[inline]
+#[must_use]
+pub fn not_negative(value: u32) -> bool {
+    value >> 31 == 0
+}
+
+/// Whether the sum of three signed numbers does not have room in 32 bits.
+#[inline]
+#[must_use]
+pub fn no_room(a: u32, b: u32, c: u32) -> bool {
+    let sum = i64::from(a as i32) + i64::from(b as i32) + i64::from(c as i32);
+    sum != i64::from(sum as i32)
+}
+
+/// Each byte of `a` whose bit in `marks` is 1, and the others from `b` (SEL).
+#[inline]
+#[must_use]
+pub fn select(marks: u8, a: u32, b: u32) -> u32 {
+    let mask = (0..4)
+        .filter(|i| marks >> i & 1 != 0)
+        .fold(0, |mask, i| mask | 0xFF << (8 * i));
+    a & mask | b & !mask
+}
+
+/// The sum of the four distances between the bytes of `a` and those of `b`.
+#[inline]
+#[must_use]
+pub fn byte_differences(a: u32, b: u32) -> u32 {
+    (0..4).map(|i| byte(i, a).abs_diff(byte(i, b))).sum()
+}
+
 #[cfg(test)]
 mod tests;

@@ -78,6 +78,14 @@ A program built for any Arm processor runs here on a model of that processor, an
   Not here yet: the other instructions for signal processing (b), floating point (c), programs as text (d), the unit with its dossier and book (e). The registers for
   tracing, among them the cycle counter, read as zero.
 
+  Slice b (`2026-12-30`, `SEMULITH-ARM-0003`; evidence target/cm4/b): **the instructions for signal processing**. 66 encodings came to `definitions/arm/v7m/`, so
+  that all 69 of the DSP extension are there. Two registers are added or subtracted by halves or bytes in 36 ways, products of halves are added up, sums
+  stop at the largest number, and the flags GE choose bytes. A processor without the extension, like the Cortex-M3, finds each of them undefined.
+
+  The second reading of the manual has them too, written from its decoding tables with whole numbers, and it agreed with the definition at once. All
+  encodings were compared with the manual's diagrams. The random programs for QEMU now clear the flag Q often: once set it stays, and before that
+  change a wrong Q could have been hidden by an earlier one.
+
 - ID: `ARM-ALL.3` — **Armv8-M: Cortex-M23, M33, M35P, M52, M55 and M85**
   Status: `pending`
   Goal: first the M23 and the M33 without, then with the Security Extension; then the vector instructions (Helium) of the M52, M55 and M85.
@@ -121,7 +129,7 @@ A program built for any Arm processor runs here on a model of that processor, an
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `ARM-ALL.1` | `active` | built and tested; it lands with the steps of `MCU-RP2040` |
-| 2 | `ARM-ALL.2` | `active` | slice b: the instructions for signal processing; done: the engine for whole numbers |
+| 2 | `ARM-ALL.2` | `active` | slice c: the floating-point unit; done: whole numbers and signal processing |
 | 3 | `ARM-ALL.3` | `pending` | completes the Cortex-M family |
 
 ## Decisions
@@ -144,6 +152,7 @@ A program built for any Arm processor runs here on a model of that processor, an
 | --- | --- | --- | --- |
 | `2026-12-29` | `ARM-ALL` | `python3 scripts/find_docs.py --vendor arm` in the corpus; `qemu-system-aarch64 -cpu help` | the manuals and the judges named above |
 | `2026-12-30` | `ARM-ALL.2` a | the crate's tests; random programs against QEMU; lines changed in turn | 96 tests pass; 3,000 programs, 11,810,129 states, 0 differences; 8,798 of 8,798 changes noticed |
+| `2026-12-30` | `ARM-ALL.2` b | the crate's tests; random programs against QEMU; the new lines changed in turn | 101 tests pass; 2,000 programs, 10,380,639 states, 0 differences; 2,496 of 2,496 changes noticed |
 
 ## Commit Log
 
@@ -151,6 +160,7 @@ A program built for any Arm processor runs here on a model of that processor, an
 | --- | --- | --- |
 | `ARM-ALL` | `SEMULITH-ARM-0001` | the tree, its decision, the page in the book, six requests |
 | `ARM-ALL.2` a | `SEMULITH-ARM-0002` | the crate `semulith-armv7m`, its definition, its generator and the comparison |
+| `ARM-ALL.2` b | `SEMULITH-ARM-0003` | the DSP extension of Armv7-M |
 
 `ARM-ALL.2` slice a (`2026-12-30`, `SEMULITH-ARM-0002`):
 
@@ -160,7 +170,16 @@ A program built for any Arm processor runs here on a model of that processor, an
 - [x] **NO REGRESSION** — `python3 scripts/gen_thumb.py --check` and `scripts/gen_avr.py --check` rc=0: both modules are byte for byte what they were; `GEN-THUMB --self-test: 28 pass / 0 fail`, `GEN-AVR --self-test: 24 pass / 0 fail`; `check-definition-gen --self-test` keeps every arm it had and has one more, `0 fail`.
 - [x] **LOCKSTEP** — the tree and its row, the decision, the ownership map, the tool and doctrine tables, the book's page of the Arm processors and the reference of the crates, live documents.
 
+`ARM-ALL.2` slice b (`2026-12-30`, `SEMULITH-ARM-0003`):
+
+- [x] **ROOT CAUSE (the issue)** — `rg -c "extension dsp" definitions/arm/v7m/` gave 3 of the 69 encodings of the extension; the others were undefined.
+- [x] **FIX** — 66 rows and 9 rules in `definitions/arm/v7m/`, their words in `schema/instructions-armv7m.sexp` and `scripts/gen_thumb2.py`, eleven functions in `crates/semulith-armv7m/src/arith.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-armv7m` → `test result: ok. 101 passed; 0 failed`; `GEN-THUMB2 --self-test: 24 pass / 0 fail`; 2,000 programs compared, 0 differences.
+- [x] **NO REGRESSION** — every test of slice a passes unchanged; `python3 scripts/gen_thumb.py --check` rc=0.
+- [x] **LOCKSTEP** — the tree and its row, the book's page of the Arm processors, live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice b (`SEMULITH-ARM-0003`): the instructions for signal processing.
 - `2026-12-30`: `.2` slice a (`SEMULITH-ARM-0002`): the engine of Armv7-M for whole numbers.
 - `2026-12-29`: tree created (`SEMULITH-ARM-0001`).

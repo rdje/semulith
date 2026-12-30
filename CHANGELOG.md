@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-ARM-0003 (leaf ARM-ALL.2 slice b) — The Cortex-M4 learns signal processing
+
+A Cortex-M4 can add two pairs of halves or four pairs of bytes at once, multiply halves and add the products up, and stop a sum at the largest number.
+Compilers and Arm's own library for signals use these instructions. The engine now has all 69 of them. On a Cortex-M3 they are undefined, as they should be.
+
+A second reading of the manual, written on its own, agrees on every one. Random programs gave the same registers and flags as QEMU's Cortex-M4 at each of
+10,380,639 states. 2,731 changes were made to the new lines one at a time, and the tests noticed each one that changes what the processor does.
+
 ## SEMULITH-ARM-0002 (leaf ARM-ALL.2 slice a) — The processor of the micro:bit: an engine for the Cortex-M3 and M4
 
 Arm's Cortex-M4 is the processor of the micro:bit V2 and of many other boards. Its engine is a new crate, `semulith-armv7m`. The 266 encodings for whole
@@ -250,16 +258,4 @@ decides. It has a model now, with the priorities that a program can set and the 
 A program asks the microcontroller of the Raspberry Pi Pico which revision it is, to know which of its errors it has to work around. That register has a model
 now, with two other small blocks: they choose the interrupts that cannot be masked, and switch off memories that are not needed. The contract has 25
 rules, a book and a model, and 51 mistakes planted on purpose were all caught.
-
-## SEMULITH-RP-0016 (leaf MCU-RP2040.2 slice o) — The supply of the RP2040, and why it was reset
-
-The microcontroller of the Raspberry Pi Pico makes the voltage for its own core, and holds itself in reset until that voltage is good. This part has a model
-now: the voltages a program can select, the detection of a supply that breaks down, the reset pin, and the register that says why the chip has started. The
-contract has 40 rules, a book and a model, and 82 mistakes planted on purpose were all caught.
-
-## SEMULITH-RP-0015 (leaf MCU-RP2040.2 slice n) — The sequence that wakes the RP2040
-
-When the microcontroller of the Raspberry Pi Pico gets its power, its parts wake in a fixed order: first an oscillator, then the clocks, the memories, the
-bus, and last both processors. This sequence has a model now. A program can hold a part in reset with it, as it does to start the second processor again,
-and it chooses what the watchdog resets. The contract has 28 rules, a book and a model, and 51 mistakes planted on purpose were all caught.
 

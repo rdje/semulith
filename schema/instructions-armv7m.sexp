@@ -37,7 +37,7 @@
          (head let) (head seq) (head if) (head when) (head nothing) (head set) (head set-special) (head store) (head store-user) (head branch) (head branch-exchange)
          (head mask-interrupts) (head start-it) (head clear-exclusive) (head breakpoint) (head undefined) (head supervisor-call) (head coprocessor)
          (head wait-for-event) (head wait-for-interrupt) (head send-event)
-         (head set-nz) (head sum-flags) (head narrow-sum) (head narrow-logic) (head narrow-shift) (head wide-sum) (head wide-logic) (head test)))
+         (head set-nz) (head sum-flags) (head narrow-sum) (head narrow-logic) (head narrow-shift) (head wide-sum) (head wide-logic) (head test) (head add-long)))
 
 ;; ---- values -------------------------------------------------------------------------------------------------------------------
 (operator (name r) (fixed 1))                 ; the register with this number
@@ -73,6 +73,15 @@
 (operator (name shift) (fixed 3))             ; (shift type number value): a number of 0 means 32, or a rotation through C
 (operator (name shift-carry) (fixed 3))
 (operator (name halves) (fixed 2))            ; (halves low high): the lower half of each
+(operator (name bytes) (fixed 4))             ; the lowest byte of each, the lowest first
+(operator (name byte) (fixed 2))              ; (byte number value), and as a signed number
+(operator (name signed-byte) (fixed 2))
+(operator (name half) (fixed 2))
+(operator (name signed-half) (fixed 2))
+(operator (name saturating-add) (fixed 2))    ; of signed numbers of 32 bits
+(operator (name saturating-sub) (fixed 2))
+(operator (name select) (fixed 2))            ; (select a b): a byte of a where GE has a 1, else that of b
+(operator (name byte-differences) (fixed 2))  ; the sum of the four distances
 (operator (name reverse-bytes) (fixed 1))
 (operator (name reverse-bits) (fixed 1))
 (operator (name leading-zeros) (fixed 1))
@@ -100,6 +109,8 @@
 (operator (name bad) (variadic) (min 1))      ; whether one of these register numbers is 13 or 15
 (operator (name no-constant) (fixed 1))
 (operator (name no-dsp) (fixed 0))
+(operator (name not-negative) (fixed 1))
+(operator (name no-room) (fixed 3))           ; whether the sum of three signed numbers needs more than 32 bits
 (operator (name signed-overflow) (fixed 2))   ; whether saturation changes the value
 (operator (name unsigned-overflow) (fixed 2))
 
@@ -121,6 +132,7 @@
 (operator (name start-it) (fixed 1))
 (operator (name clear-exclusive) (fixed 0))
 (operator (name set-q) (fixed 0))
+(operator (name set-ge) (fixed 1))
 (operator (name store-aligned) (fixed 3))
 (operator (name store-user) (fixed 3))
 (operator (name coprocessor) (fixed 1))       ; stands alone: the instruction ends here
@@ -141,3 +153,12 @@
 (operator (name wide-logic) (fixed 4))
 (operator (name test) (fixed 2))
 (operator (name load-word) (fixed 2))
+(operator (name marked-halves) (fixed 5))
+(operator (name marked-bytes) (fixed 9))
+(operator (name saturated-halves) (fixed 3))
+(operator (name saturated-bytes) (fixed 5))
+(operator (name unsigned-saturated-halves) (fixed 3))
+(operator (name unsigned-saturated-bytes) (fixed 5))
+(operator (name halved-halves) (fixed 3))
+(operator (name halved-bytes) (fixed 5))
+(operator (name add-long) (fixed 4))

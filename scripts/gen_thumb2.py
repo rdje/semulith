@@ -46,6 +46,15 @@ class Code(Thumb.Code):
         "shift": "arith::shift({}, {}, {}, cpu.c)",
         "shift-carry": "arith::shift_carry({}, {}, {}, cpu.c)",
         "halves": "arith::halves({}, {})",
+        "bytes": "arith::bytes({}, {}, {}, {})",
+        "byte": "arith::byte({}, {})",
+        "signed-byte": "arith::signed_byte({}, {})",
+        "half": "arith::half({}, {})",
+        "signed-half": "arith::signed_half({}, {})",
+        "saturating-add": "arith::saturating_add({}, {})",
+        "saturating-sub": "arith::saturating_sub({}, {})",
+        "select": "arith::select(cpu.ge, {}, {})",
+        "byte-differences": "arith::byte_differences({}, {})",
         "reverse-bytes": "arith::reverse_bytes({})",
         "reverse-bits": "arith::reverse_bits({})",
         "leading-zeros": "arith::leading_zeros({})",
@@ -64,6 +73,8 @@ class Code(Thumb.Code):
         "mid-it": "cpu.mid_it()",
         "no-constant": "arith::no_constant({})",
         "no-dsp": "!cpu.options.dsp",
+        "not-negative": "arith::not_negative({})",
+        "no-room": "arith::no_room({}, {}, {})",
         "signed-overflow": "arith::signed_overflow({}, {})",
         "unsigned-overflow": "arith::unsigned_overflow({}, {})",
         "bad": "?",  # of any number of registers: see `truth`
@@ -75,6 +86,7 @@ class Code(Thumb.Code):
         "start-it": "cpu.start_it({});",
         "clear-exclusive": "cpu.clear_exclusive();",
         "set-q": "cpu.q = true;",
+        "set-ge": "cpu.ge = ({}) as u8;",
     }
     # Values that can fail, like a load: their Rust text, and how many operands they have besides the size.
     FAILING = {
@@ -145,6 +157,9 @@ SAMPLE = """(instructions (id "sample") (source MANUAL) (cycles-source MANUAL)
   (instruction (name join) (page "A1.1.3") (encoding "111010101100 Rn:4 / 0000 Rd:4 0000 Rm:4") (syntax "JOIN") (cycles 1) (extension dsp)
     (unpredictable (bad Rn Rm))
     (effect (set Rd (halves (r Rn) (r Rm)))))
+  (instruction (name choose) (page "A1.1.9") (encoding "111110101010 Rn:4 / 1111 Rd:4 1000 Rm:4") (syntax "CHOOSE") (cycles 1) (extension dsp)
+    (effect (let sum (add (signed-half 1 (r Rn)) (byte 2 (r Rm)))
+      (set Rd (select sum (r Rm))) (when (no-room sum 1 2) (set-q)) (set-ge (concat (not-negative sum) (not-negative (r Rm)))))))
   (instruction (name reserve) (page "A1.1.4") (encoding "111010000101 Rn:4 / Rt:4 (1)(1)(1)(1) imm8:8") (syntax "RESERVE") (cycles 2)
     (effect (set Rt (load-exclusive 4 (add (r Rn) (mul imm8 4))))))
   (instruction (name write) (page "A1.1.5") (encoding "111010000100 Rn:4 / Rt:4 (1)(1)(1)(1) imm8:8") (syntax "WRITE") (cycles 2)
@@ -166,7 +181,7 @@ REFUSALS = (
     ("a register that changes before a load", "(set Rt (load-exclusive 4 (add (r Rn) (mul imm8 4))))",
      "(seq (set Rn 0) (set Rt (load-exclusive 4 (add (r Rn) (mul imm8 4)))))", "could not be repeated"),
     ("an access of three bytes", "(load-exclusive 4 ", "(load-exclusive 3 ", "1, 2 or 4 bytes"),
-    ("an extension that is none", "(extension dsp)", "(extension fpu)", "extension"),
+    ("an extension that is none", "(syntax \"JOIN\") (cycles 1) (extension dsp)", "(syntax \"JOIN\") (cycles 1) (extension fpu)", "extension"),
     ("an effect as a value", "(set Rd a)", "(set Rd (start-it a))", "is no value"),
 )
 
@@ -195,6 +210,8 @@ def self_test() -> int:
         ("an extension that is not there is asked for first", ("if !cpu.options.dsp {\n        return Err(Stop::Undefined);",)),
         ("the accesses of Armv7-M have functions of their own", ("cpu.load_exclusive(env, 4, ", "cpu.store_aligned(env, 4, ")),
         ("the state of the IT block is a condition", ("if !cpu.inside_it() {",)),
+        ("halves, bytes and the flags GE have functions and words of their own", ("arith::signed_half(1, cpu.r(f_rn)).wrapping_add(arith::byte(2, cpu.r(f_rm)))",
+            "arith::select(cpu.ge, ", "if arith::no_room(sum_1, 1, 2) {", "cpu.ge = ((u32::from(arith::not_negative(sum_1)) << 1)", "| u32::from(arith::not_negative(")),
         ("a coprocessor ends the instruction", ("Err(cpu.coprocessor(f_number))",)),
         ("there are more rows than a byte can number", ("row: u16",)),
     ):

@@ -226,3 +226,90 @@ fn a_division_takes_two_to_twelve_cycles() {
         assert_eq!(divide_signed_cycles(a, b), cycles, "{a:#x} {b:#x}");
     }
 }
+
+/// Values at the edges of halves and bytes, and others.
+fn mixed() -> Vec<u32> {
+    let edges = [
+        0,
+        1,
+        0x7F,
+        0x80,
+        0xFF,
+        0x7FFF,
+        0x8000,
+        0xFFFF,
+        0x7FFF_FFFF,
+        0x8000_0000,
+        0x8000_8000,
+        0x7FFF_7FFF,
+        0x8080_8080,
+        0x7F7F_7F7F,
+        u32::MAX,
+    ];
+    let others = (0..60_u32).map(|i| i.wrapping_mul(0x9E37_79B9).rotate_left(i));
+    edges.into_iter().chain(others).collect()
+}
+
+#[test]
+fn a_register_has_four_bytes_and_two_halves() {
+    for value in mixed() {
+        let ours = value.to_le_bytes();
+        for (i, number) in (0..).zip(ours) {
+            assert_eq!(byte(i, value), u32::from(number));
+            assert_eq!(signed_byte(i, value) as i32, i32::from(number as i8));
+        }
+        for i in [0, 1] {
+            let number = u16::from_le_bytes([ours[2 * i], ours[2 * i + 1]]);
+            assert_eq!(half(i as u32, value), u32::from(number));
+            assert_eq!(
+                signed_half(i as u32, value) as i32,
+                i32::from(number as i16)
+            );
+        }
+        let of = |i| 0xABCD_EF00 | byte(i, value); // only the lowest byte counts
+        assert_eq!(bytes(of(0), of(1), of(2), of(3)), value);
+        assert_eq!(not_negative(value), value < 0x8000_0000);
+    }
+}
+
+#[test]
+fn sums_that_stop_at_the_limits_and_sums_without_room() {
+    let limited = |value: i64| value.clamp(i32::MIN.into(), i32::MAX.into()) as u32;
+    let number = |value: u32| i64::from(value as i32);
+    let values = mixed();
+    for &a in &values {
+        for &b in &values {
+            assert_eq!(saturating_add(a, b), limited(number(a) + number(b)));
+            assert_eq!(saturating_sub(a, b), limited(number(a) - number(b)));
+            for &c in &values[..15] {
+                let sum = number(a) + number(b) + number(c);
+                assert_eq!(
+                    no_room(a, b, c),
+                    i32::try_from(sum).is_err(),
+                    "{a:#x} {b:#x} {c:#x}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn bytes_are_chosen_and_compared_one_by_one() {
+    let values = mixed();
+    for &a in &values {
+        for &b in &values {
+            let pairs = || a.to_le_bytes().into_iter().zip(b.to_le_bytes());
+            let distance: i32 = pairs()
+                .map(|(a, b)| (i32::from(a) - i32::from(b)).abs())
+                .sum();
+            assert_eq!(byte_differences(a, b), distance as u32);
+            for marks in 0..16_u8 {
+                let chosen: Vec<u8> = pairs()
+                    .enumerate()
+                    .map(|(i, (a, b))| if marks >> i & 1 == 1 { a } else { b })
+                    .collect();
+                assert_eq!(select(marks, a, b).to_le_bytes(), chosen[..]);
+            }
+        }
+    }
+}
