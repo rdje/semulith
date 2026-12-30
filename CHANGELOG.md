@@ -1,5 +1,15 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0022 (leaf MCU-RP2040.3 slice b) — The RP2040 starts programs from its flash memory
+
+The chip has a boot program now, 1,344 bytes, written from the data sheet. It reads the start of the flash memory, checks it, and starts it. It lets the second processor
+wait until the first one launches it, and it offers the functions for bits, for memory and for writing the flash memory that programs look up there.
+
+It is not the program of the real chip: a part of that one may be used on a real RP2040 only. Who has a chip can put its ROM in. With the project's own there is no USB
+and no arithmetic for numbers with a fraction.
+
+Each instruction was changed in turn. The tests noticed 636 of 636 changes that matter. Two mistakes came to light, one here and one in the chip, and both are repaired.
+
 ## SEMULITH-RP-0021 (leaf MCU-RP2040.3 slice a) — The Raspberry Pi Pico's chip runs programs
 
 The RP2040 runs as a whole: two Arm processors, their shared block, clocks, resets, timer, watchdog, pins, serial ports, and the flash memory behind its
@@ -274,16 +284,4 @@ project when each frame is over, to the cycle. The model was compared with a sec
 The fourth device of the FE310-G002 switches an output on and off so fast that a lamp looks dimmed. The chip has three of them. The contract
 has 24 rules, a test draws every waveform that the manual prints, and 69 mistakes planted on purpose were all caught. No board uses
 it yet.
-
-## SEMULITH-FE-0003 (leaf MCU-FE310.2 slice c) — The part of the microcontroller that never sleeps
-
-The third device of the FE310-G002 is the part that stays on when the rest is switched off: a watchdog, a counter for the time, sixteen words
-of memory, and a small unit that puts the chip to sleep and wakes it. The contract has 48 rules. The manual disagrees with itself in five
-places, and the contract names each. 96 mistakes planted on purpose were all caught. No board uses it yet.
-
-## SEMULITH-FE-0002 (leaf MCU-FE310.2 slice b) — The pins of the microcontroller
-
-The second device of the FE310-G002: 32 pins with which a program switches lights, reads buttons and is interrupted, and which it can give to
-the chip's other devices. The contract has 25 rules, some of them read from the manual's drawing of the circuit. The model was compared
-with a second account that has this circuit gate by gate, and 56 mistakes planted on purpose were all caught. No board uses it yet.
 

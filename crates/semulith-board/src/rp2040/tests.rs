@@ -10,6 +10,7 @@ mod clocks;
 mod memory;
 mod outside;
 mod power;
+mod rom;
 
 /// A millisecond, in picoseconds.
 const MS: u64 = 1_000_000_000;

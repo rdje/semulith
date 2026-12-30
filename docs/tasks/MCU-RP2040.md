@@ -195,6 +195,16 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 
   Slices: a the chip; b its boot program; c what it is made of as data, with the rules that judge it.
 
+  Slice b (`2026-12-30`, `SEMULITH-RP-0022`; evidence target/m0/rom): **the boot program** (`crates/semulith-board/src/rp2040/rom.s`, 1,344 bytes). The chip starts a program from its flash
+  memory now: the second stage is read, its checksum is looked at, and it goes on there. The second processor waits for its launch, the watchdog's registers can name a
+  program, the button is asked, and other programs find the functions for bits, for memory and for the flash memory in the table that the data sheet describes.
+
+  It is the project's own and written from the data sheet. The real one has a part that may be used on a real chip only, and who has a chip can put its ROM in the place of this one:
+  [`decision_the-rp2040-boots-with-an-own-program.md`](../decisions/decision_the-rp2040-boots-with-an-own-program.md).
+
+  Every instruction of the text was left out once, every condition turned round and every small number moved. Two mistakes were found that way. The program could write to the flash memory
+  for ever when a piece did not end where a page does. And the chip of slice a brought the memory's data in through a pin that had another function; that is repaired there.
+
 - ID: `MCU-RP2040.4` — **the board**
   Status: `pending`
   Goal: the Raspberry Pi Pico: the chip, its crystal, its flash memory, its light and its button.
@@ -211,18 +221,18 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2040.1` | `active` | slice c: the processor as a registered unit with its dossier and its book; done: the engine, programs as text |
 | 2 | `MCU-RP2040.2` | `active` | slice s: the USB controller; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer, the watchdog, the serial port, the interface of the flash memory, the cache of the flash memory, the power-on state machine, the supply and the reset of the chip, the identity and the settings of the chip, the arbiters of the bus, reads of a flash memory without their command |
-| 3 | `MCU-RP2040.3` | `active` | slice b: the boot program; done: the chip |
+| 3 | `MCU-RP2040.3` | `active` | slice c: what the chip is made of, as data, with the rules that judge it; done: the chip, its boot program |
 
 ## Decisions
 
 - `2026-12-30`: [an Arm instruction is one row of data, and a function is made of it](../decisions/decision_an-armv6m-instruction-is-one-row.md).
 - `2026-12-30`: [what the manual calls UNPREDICTABLE is treated as UNDEFINED](../decisions/decision_v6m-unpredictable-is-undefined.md).
 - `2026-12-30`: [what the architecture leaves to a processor, and what this one does](../decisions/decision_v6m-what-the-architecture-leaves-open.md).
+- `2026-12-30`: [the boot program is the project's own, and an owner can put in the real one](../decisions/decision_the-rp2040-boots-with-an-own-program.md).
 
 ## Open Questions
 
-- Whether the chip's boot program may be used. It is Raspberry Pi's, it stands in the chip, and a program calls functions in it. Its licence has to
-  be read first; otherwise its functions are written from the data sheet.
+- None.
 
 ## Blockers
 
@@ -253,6 +263,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `2026-12-30` | `MCU-RP2040.2` r | the tests, checks and planted faults of the flash memory | 593 tests pass; 100 of 100 faults caught |
 | `2026-12-30` | `MCU-RP2040.1` b | the crate's tests; the text of every instruction to LLVM's assembler; planted mistakes | 73 tests pass; 112,593 instructions the same, 0 different; 92 of 92 mistakes noticed |
 | `2026-12-30` | `MCU-RP2040.3` a | programs on the chip, written with the assembler; planted faults | 642 tests pass, 49 of them the chip's own; 170 of 170 faults caught |
+| `2026-12-30` | `MCU-RP2040.3` b | programs that the boot program starts, and calls of its functions; each instruction changed in turn; its bytes against LLVM's assembler | 658 tests pass, 16 of them for the boot program; 636 of 636 changes noticed, 30 others change nothing and the reason of each is written down; 1,344 bytes the same |
 
 ## Commit Log
 
@@ -279,6 +290,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `MCU-RP2040.2` r | `SEMULITH-RP-0019` | reads of a flash memory without their command |
 | `MCU-RP2040.1` b | `SEMULITH-RP-0020` | the assembler, its comparison, and a step whose time the chip decides |
 | `MCU-RP2040.3` a | `SEMULITH-RP-0021` | `rp2040.rs`: the chip |
+| `MCU-RP2040.3` b | `SEMULITH-RP-0022` | `rom.s` and `rom.rs`: the boot program |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -450,8 +462,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — the tests of the boards, of the other chip and of the flash memory are among these (`cargo test -p semulith-board`). The one change that they share is the flash memory's: FFh is not counted as an unknown command any more, because hosts send it to end a mode.
 - [x] **LOCKSTEP** — a decision record on what the data sheet leaves open, the architecture's table, the plan's chapter, the live documents. The chip has no dossier yet: that is slice c.
 
+`MCU-RP2040.3` slice b (`2026-12-30`, `SEMULITH-RP-0022`):
+
+- [x] **ROOT CAUSE (the issue)** — the chip had an empty ROM, so no program could start from its flash memory: `git ls-files crates/semulith-board/src/rp2040/rom.s` named no file.
+- [x] **FIX** — `crates/semulith-board/src/rp2040/rom.s`, `rom.rs` with `own()`, and its tests.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board --lib` → `test result: ok. 658 passed; 0 failed`; 636 of 636 changes of single instructions noticed; `python3 scripts/compare_thumb_text.py rom.s` → rc=0, 1,344 bytes, the same as LLVM's.
+- [x] **NO REGRESSION** — the chip's own tests put short programs into the ROM as before and are among those (`cargo test -p semulith-board`).
+- [x] **LOCKSTEP** — a decision record that answers the tree's open question, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.3` slice b (`SEMULITH-RP-0022`): the boot program.
 - `2026-12-30`: `.3` slice a (`SEMULITH-RP-0021`): the RP2040 as a machine.
 - `2026-12-30`: `.1` slice b (`SEMULITH-RP-0020`): programs as text.
 - `2026-12-30`: `.2` slice r done (`SEMULITH-RP-0019`): reads of a flash memory without their command.

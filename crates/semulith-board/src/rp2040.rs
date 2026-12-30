@@ -15,6 +15,7 @@
 pub mod bus;
 pub mod flash;
 pub mod pins;
+pub mod rom;
 
 use crate::ram::Ram;
 use crate::rp2040_busctrl::Fabric;
@@ -98,7 +99,7 @@ const HELD: [Part; 13] = [
 /// What the chip's owner knows and the data sheet leaves open.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Made {
-    /// What the boot ROM holds: up to 16 KiB from address 0 on.
+    /// What the boot ROM holds: up to 16 KiB from address 0 on. [`rom::own`] is a boot program for it.
     pub rom: Vec<u8>,
     /// How fast the ring oscillator swings with eight stages of the lowest drive, in Hz.
     pub ring: u64,
