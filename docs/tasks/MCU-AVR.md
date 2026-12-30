@@ -142,9 +142,22 @@ manual of the instructions 166. Both are public.
   With this slice each device that the leaf names has its rules, its steps, two checks for each rule, and all changed lines noticed. The leaf is done.
 
 - ID: `MCU-AVR.3` — **the chip, composed**
-  Status: `pending`
+  Status: `active` (`2026-12-30`)
   Goal: the processor and the devices on the chip's own address map, with its fuses, its clock and its interrupt vectors.
   Acceptance: programs run from the reset on, and each interrupt comes at its own vector, in the order of the data sheet.
+
+  Slice a (`2026-12-30`, `SEMULITH-AV-0018`; evidence target/avr/chip): **the ATmega328P as a machine** (`crates/semulith-board/src/atmega328p.rs`): the processor and the fifteen devices on the address map of the data
+  sheet, its 25 interrupts in their order, its pins, its fuses, its six ways to sleep, and the way from the supply to the first instruction.
+
+  Programs of the tests blink, count, send and receive characters, talk over two wires and over three to a second chip, measure voltages, sleep until something wakes them, and write the program memory
+  from a boot loader. All 87 registers are read before, after a write of ones, and after a reset, and compared with the table at the end of the data sheet.
+
+  **Found on the way** and repaired, each with a test now: the watchdog counted during the start-up time, so that a chip with the fuses of the Arduino UNO began again and again; the crystal of timer 2 went on in the deepest sleeps;
+  pins that a reset lets go gave timer 1 an edge; a page whose supply was lost came to its end after all.
+
+  What the data sheet leaves open for the whole is in [`decision_atmega328p-what-the-chip-adds.md`](../decisions/decision_atmega328p-what-the-chip-adds.md).
+
+  Slices: a the chip; b what it is made of as data, with the rules that judge it.
 
 - ID: `MCU-AVR.4` — **the board**
   Status: `pending`
@@ -161,7 +174,7 @@ manual of the instructions 166. Both are public.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-AVR.1` | `active` | slice c: the processor as a registered unit; done: the engine, programs as text |
-| 2 | `MCU-AVR.3` | `pending` | all devices have a model; the chip puts them on one bus with the processor |
+| 2 | `MCU-AVR.3` | `active` | slice b: the chip as data; done: the chip runs programs |
 
 ## Decisions
 
@@ -198,6 +211,7 @@ manual of the instructions 166. Both are public.
 | `2026-12-30` | `MCU-AVR.2` m | the tests and checks of the comparator; every line of the model changed in turn | 826 tests pass; 59 of 59 changes noticed |
 | `2026-12-30` | `MCU-AVR.2` n | the tests and checks of the converter; every line of the model changed in turn | 834 tests pass; 164 of 164 changes noticed |
 | `2026-12-30` | `MCU-AVR.2` o | the tests and checks of the program memory that writes itself; every line of the model changed in turn | 843 tests pass; 228 of 228 changes noticed |
+| `2026-12-30` | `MCU-AVR.3` a | programs on the chip, written with the assembler; every line of it changed in turn | 918 tests pass, 75 of them the chip's own; 684 of 685 changes noticed, and the last one showed a needless value |
 
 ## Commit Log
 
@@ -220,6 +234,7 @@ manual of the instructions 166. Both are public.
 | `MCU-AVR.2` m | `SEMULITH-AV-0015` | the comparator |
 | `MCU-AVR.2` n | `SEMULITH-AV-0016` | the converter |
 | `MCU-AVR.2` o | `SEMULITH-AV-0017` | the program memory that writes itself |
+| `MCU-AVR.3` a | `SEMULITH-AV-0018` | `atmega328p.rs`: the chip |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -359,8 +374,17 @@ manual of the instructions 166. Both are public.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 843 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-AVR.3` slice a (`2026-12-30`, `SEMULITH-AV-0018`):
+
+- [x] **ROOT CAUSE (the issue)** — a processor and fifteen devices had models, and nothing put them together: `git ls-files crates/semulith-board/src/atmega328p.rs` named no file.
+- [x] **FIX** — `crates/semulith-board/src/atmega328p.rs` with `bus.rs`, `pins.rs` and its tests; the engine says how many cycles pass before an access, and an owner can wake it; the crate depends on `semulith-avr`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board --lib` → `test result: ok. 918 passed; 0 failed`; `python3 -B target/avr/devices/lines.py ../chip atmega328p` → 715 changes of single lines, 29 refused by the compiler, 1 that change nothing, 684 noticed and 1 not: it changed a value that a reset need not set. That value is gone, and its line was changed again: 2 of 2 noticed, rc=0.
+- [x] **NO REGRESSION** — the tests of the boards, the other chips and every device are among these (`cargo test -p semulith-board`), and `cargo test -p semulith-avr` → `test result: ok`.
+- [x] **LOCKSTEP** — a decision record on what the data sheet leaves open, the architecture's table, the plan's chapter, the live documents. The chip has no dossier of its own yet: that is slice b.
+
 ## Changelog
 
+- `2026-12-30`: `.3` slice a (`SEMULITH-AV-0018`): the ATmega328P as a machine.
 - `2026-12-30`: `.2` slice o done (`SEMULITH-AV-0017`): the program memory that writes itself.
 - `2026-12-30`: `.2` slice n done (`SEMULITH-AV-0016`): the converter.
 - `2026-12-30`: `.2` slice m done (`SEMULITH-AV-0015`): the comparator.

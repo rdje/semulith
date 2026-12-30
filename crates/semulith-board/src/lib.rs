@@ -23,6 +23,7 @@
 pub mod carry;
 pub mod aon;
 pub mod assembled;
+pub mod atmega328p;
 pub mod atmega328p_bus;
 pub mod atmega328p_clock;
 pub mod atmega328p_comparator;

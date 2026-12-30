@@ -64,7 +64,7 @@ const TRIGGER_DELAY: u8 = 3;
 const HIGHEST: u16 = 0x3FF;
 
 /// What a cycle brings: voltages in microvolts, and the flags of other devices.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Inputs {
     /// The pins ADC0 to ADC7.
     pub pins: [u32; 8],

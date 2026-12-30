@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-AV-0018 (leaf MCU-AVR.3 slice a) — The Arduino UNO's chip runs programs
+
+The ATmega328P runs as a whole: its processor, its ports, three timers, serial port, the three-wire and the two-wire interface, converter, comparator, watchdog, EEPROM and program memory. It starts as its fuses say, takes its 25
+interrupts in the order of the data sheet, and sleeps and wakes in all six ways. 75 tests run programs on it.
+
+685 changes to single lines of the chip were made on purpose. A test noticed each of them but one, and that one showed a value that nobody needs; it is gone. The first such run left 241 unnoticed, and most of the tests were written for those. On the way four real
+mistakes came to light, among them a watchdog that kept a chip with the Arduino's fuses in an endless restart.
+
 ## SEMULITH-AV-0017 (leaf MCU-AVR.2 slice o) — The Arduino UNO can write its own program
 
 The program memory of the ATmega328P has a model. A program at its end, the boot loader, can erase and write it page by page, which is how an Arduino gets a new sketch over its USB cable. The model has the buffer for a page, the four cycles in which the instruction
@@ -259,12 +267,4 @@ The watchdog of the Raspberry Pi Pico restarts the chip when a program hangs. Th
 has a model now: 32 rules, a book, and 56 mistakes planted on purpose, all of them caught. No board uses it yet.
 
 The chip counts two instead of one, which is a known error in it. The model does the same, because programs are written for it.
-
-## SEMULITH-RP-0010 (leaf MCU-RP2040.2 slice i) — The timer of the RP2040
-
-Programs on the Raspberry Pi Pico take the time from one counter of microseconds, and let four alarms wake them. This timer has a model now:
-32 rules, a book, and 64 mistakes planted on purpose, all of them caught. No board uses it yet.
-
-An alarm fires when its time is equal to that of the counter. So a program that asks for a time which has just passed waits for 72 minutes, on
-the chip and in the model.
 

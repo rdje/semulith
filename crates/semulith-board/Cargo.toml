@@ -15,6 +15,7 @@ workspace = true
 [dependencies]
 semulith-core = { version = "0.1.0", path = "../semulith-core" }
 semulith-armv6m = { version = "0.1.0", path = "../semulith-armv6m" }
+semulith-avr = { version = "0.1.0", path = "../semulith-avr" }
 
 [dev-dependencies]
 semulith-verify = { version = "0.1.0", path = "../semulith-verify" }

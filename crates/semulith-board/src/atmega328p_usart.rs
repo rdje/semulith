@@ -546,6 +546,12 @@ impl Usart {
             | flag(self.buffer.is_none(), EMPTY)
     }
 
+    /// Something is left to send: a character on its way, or one that waits.
+    #[must_use]
+    pub fn is_sending(&self) -> bool {
+        self.buffer.is_some() || self.frame.is_some()
+    }
+
     /// The interrupts that are asked for, with the bits of the flags.
     #[must_use]
     pub fn requests(&self) -> u8 {

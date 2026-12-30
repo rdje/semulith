@@ -217,7 +217,8 @@ impl Twi {
     }
 
     /// Whether the interface is a master, or becomes one.
-    const fn leads(&self) -> bool {
+    #[must_use]
+    pub const fn leads(&self) -> bool {
         match self.work {
             Work::Rest => false,
             Work::Byte(frame) => matches!(frame.kind, Kind::Call | Kind::Send | Kind::Receive),

@@ -42,6 +42,7 @@ name = "semulith-board"
 version = "0.1.0"
 dependencies = [
  "semulith-armv6m",
+ "semulith-avr",
  "semulith-core",
  "semulith-verify",
 ]

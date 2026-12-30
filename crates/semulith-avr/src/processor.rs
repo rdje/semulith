@@ -26,6 +26,10 @@ pub trait Bus {
     /// The word of the program at this address, counted in words.
     fn fetch(&mut self, word: u16) -> u16;
 
+    /// So many cycles of the instruction pass before its access to the data, which comes in the last one. It is told before each access,
+    /// and the count is 0 if all of them have passed. What is left of the instruction passes after its step.
+    fn pass(&mut self, _cycles: u32) {}
+
     /// The byte of the data at this address. The addresses of the registers, of the stack pointer and of the status register never come here.
     fn load(&mut self, address: u16) -> u8;
 
@@ -99,8 +103,9 @@ pub struct Processor {
     hold: bool,
     asleep: bool,
     stopped: bool,
-    /// The cycles of this step.
+    /// The cycles of this step, and those that have passed before its accesses to the data.
     pub(crate) cost: u32,
+    passed: u32,
     cycles: u64,
     /// How often an instruction had operands with which the manual calls its result undefined, as LD R26, X+ has.
     pub(crate) undefined_results: u64,
@@ -132,6 +137,7 @@ impl Processor {
             asleep: false,
             stopped: false,
             cost: 0,
+            passed: 0,
             cycles: 0,
             undefined_results: 0,
         }
@@ -151,7 +157,7 @@ impl Processor {
 
     /// One step: an instruction, the beginning of an interrupt, or a cycle in which nothing runs.
     pub fn step<B: Bus>(&mut self, bus: &mut B) -> Step {
-        self.cost = 1;
+        (self.cost, self.passed) = (1, 0);
         let step = self.act(bus);
         self.cycles += u64::from(self.cost);
         step
@@ -254,6 +260,11 @@ impl Processor {
         self.asleep
     }
 
+    /// Let a processor go on that sleeps, without an interrupt.
+    pub fn wake(&mut self) {
+        self.asleep = false;
+    }
+
     /// Let a processor go on that a debugger has.
     pub fn go_on(&mut self) {
         self.stopped = false;
@@ -263,6 +274,12 @@ impl Processor {
     #[must_use]
     pub fn cost(&self) -> u32 {
         self.cost
+    }
+
+    /// Those of them that had passed before the accesses to the data, as [`Bus::pass`] was told.
+    #[must_use]
+    pub fn passed(&self) -> u32 {
+        self.passed
     }
 
     /// All cycles so far.
@@ -331,6 +348,12 @@ impl Processor {
         } = value;
     }
 
+    /// An access to the data comes in the last cycle of its instruction (data sheet of the ATmega328P, §8.3.1).
+    fn reach<B: Bus>(&mut self, bus: &mut B) {
+        bus.pass(self.cost - 1 - self.passed);
+        self.passed = self.cost - 1;
+    }
+
     pub(crate) fn load<B: Bus>(&mut self, bus: &mut B, address: u32) -> u32 {
         let address = address as u16;
         u32::from(match address {
@@ -338,7 +361,10 @@ impl Processor {
             SPL => self.sp.to_le_bytes()[0],
             SPH => self.sp.to_le_bytes()[1],
             SREG => self.sreg(),
-            _ => bus.load(address),
+            _ => {
+                self.reach(bus);
+                bus.load(address)
+            }
         })
     }
 
@@ -349,11 +375,15 @@ impl Processor {
             SPL => self.sp = self.sp & 0xFF00 | u16::from(value),
             SPH => self.sp = self.sp & 0x00FF | u16::from(value) << 8,
             SREG => self.set_sreg(value),
-            _ => bus.store(address, value),
+            _ => {
+                self.reach(bus);
+                bus.store(address, value);
+            }
         }
     }
 
     pub(crate) fn set_io_bit<B: Bus>(&mut self, bus: &mut B, register: u32, bit: u32, value: u32) {
+        self.reach(bus);
         bus.set_bit(DEVICES + register as u16, bit as u8, value != 0);
     }
 
