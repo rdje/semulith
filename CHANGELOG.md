@@ -1,5 +1,16 @@
 # CHANGELOG.md
 
+## SEMULITH-AV-0020 (leaf MCU-AVR.1 slice c) — The processor of the Arduino UNO is a unit
+
+`avre-plus-lab-v0` is Microchip's AVR processor as it stands in the ATmega328P. The engine was there, and a chip and a board run on it; now it has a dossier and a book. 47 rules say what it does, and where: 12 of them
+answer something that Microchip's manuals leave open.
+
+21 small programs hold it to that. What each of their 373 steps changes was worked out by hand before the program ran, with every register, flag, byte and cycle, and the engine agreed in all of them. 45 mistakes were planted in
+these tests, and all were caught. Of 490 changes in the engine, one in six of all that were made for its first step, the
+21 programs alone noticed 288; the other tests of the crate notice all of them. 600 new random programs, 1,117,670 steps, do the same on QEMU.
+
+The book has a page for trying single instructions: a short program that you can change and run.
+
 ## SEMULITH-AV-0019 (leaf MCU-AVR.4 slice a) — A program for the Arduino UNO runs
 
 A program that was built for the Arduino UNO R3 runs with `semulith board run program.hex --board uno-r3-lab-v0`. The file is the one that the Arduino program or `avr-gcc` writes. What the program prints comes over a serial line
@@ -247,16 +258,4 @@ model now: which words it has, how long the bus waits for the others, and what a
 contract has 68 rules, a book and a model, and 115 mistakes planted on purpose were all caught.
 
 An example of the data sheet reads one word four times and says what two counters show each time. The model shows the same. No board uses it yet.
-
-## SEMULITH-RP-0013 (leaf MCU-RP2040.2 slice l) — The interface of the RP2040 to its flash memory
-
-The Raspberry Pi Pico has no program memory of its own: every program comes over a few wires from a chip beside it. The block that speaks over
-them has a model now. A program can send commands by hand through two queues, as the boot ROM of the chip does, or simply read an address, and the
-block makes the whole transfer. The contract has 82 rules, a book and a model, and 195 mistakes planted on purpose were all caught.
-
-The flash memory that was written for the FE310 answers it without a change: it is read in six ways, erased, and written. No board uses the block yet.
-
-## SEMULITH-P7-0017 (leaf P7-COMPUTER.5 slice a) — Linux restarts, and only the disk remembers
-
-Linux on the third board can now restart the whole machine while it is busy with its disk and its network. We compared each start with a fresh one from power-on, and they are the same to the byte. The only thing that outlives a restart is the disk, as it should be.
 

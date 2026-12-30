@@ -1,0 +1,25 @@
+;; interactions.sexp — where the parts of `avre-plus-lab-v0` (MCU-AVR.1, 2026-12-29) meet. Each cell names the guests whose records hold it.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/avre-plus-lab-v0/interactions.sexp schema/interactions.sexp
+
+(interactions (profile "avre-plus-lab-v0")
+  (axis (id "instructions") (covers "moves, arithmetic, shifts, loads, stores, jumps and skips"))
+  (axis (id "flags") (covers "the status register, and what writes it"))
+  (axis (id "stack") (covers "calls, returns and the stack pointer"))
+  (axis (id "events") (covers "interrupts, the sleep and the watchdog"))
+  (axis (id "time") (covers "the cycles of each step, and the cycle of an access"))
+  (cell (axis "instructions") (axis "instructions") (guest "moves") (guest "memory") (guest "jumps") (guest "skips") (guest "tables") (guest "rewrite") (guest "wrap") (guest "nothing"))
+  (cell (axis "instructions") (axis "flags") (guest "sums") (guest "differences") (guest "logic") (guest "shifts") (guest "products") (guest "branches"))
+  (cell (axis "instructions") (axis "stack") (guest "stack") (guest "inside"))
+  (cell (axis "instructions") (axis "events") (guest "interrupts") (guest "asleep"))
+  (cell (axis "instructions") (axis "time") (guest "skips") (guest "branches") (guest "memory") (guest "own"))
+  (cell (axis "flags") (axis "flags") (guest "flags") (guest "inside"))
+  (cell (axis "flags") (axis "stack") (guest "interrupts"))
+  (cell (axis "flags") (axis "events") (guest "interrupts") (guest "asleep"))
+  (cell (axis "flags") (axis "time") (guest "branches"))
+  (cell (axis "stack") (axis "stack") (guest "stack"))
+  (cell (axis "stack") (axis "events") (guest "interrupts") (guest "asleep"))
+  (cell (axis "stack") (axis "time") (guest "stack") (guest "interrupts"))
+  (cell (axis "events") (axis "events") (guest "interrupts"))
+  (cell (axis "events") (axis "time") (guest "interrupts") (guest "asleep"))
+  (cell (axis "time") (axis "time") (guest "bits") (guest "skips")))

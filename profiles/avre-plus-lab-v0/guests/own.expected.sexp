@@ -1,0 +1,37 @@
+;; own.expected.sexp — A pointer that is loaded or stored through itself.
+;; Worked out by hand from Microchip's manuals, before the program ran (MCU-AVR.1, 2026-12-29). `writes` has everything that a step changes.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/avre-plus-lab-v0/guests/own.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "guests/own.s")
+  (entry "0x0")
+  (instructions 7)
+  (step (n 1) (insn "ldi r16, 0x5a")
+    (writes (write (reg "r16") (value "0x5a")) (write (reg "cycles") (value "1")))
+    (derivation "A byte.")
+    (source "§6.69"))
+  (step (n 2) (insn "sts 0x0100, r16")
+    (writes (write (reg "data 0x0100") (value "0x5a")) (write (reg "access") (value "2")) (write (reg "cycles") (value "2")))
+    (derivation "It goes to where X will point.")
+    (source "§6.117"))
+  (step (n 3) (insn "ldi r27, 1")
+    (writes (write (reg "r27") (value "0x01")) (write (reg "cycles") (value "1")))
+    (derivation "X is 0x0100.")
+    (source "§6.69"))
+  (step (n 4) (insn "ld r26, X+")
+    (writes (write (reg "r26") (value "0x01")) (write (reg "r27") (value "0x01")) (write (reg "undefined") (value "1")) (write (reg "access") (value "2")) (write (reg "cycles") (value "2")))
+    (derivation "The manual calls the result undefined. In the order of its operation the byte goes to r26 first, and then X becomes 0x0100 + 1.")
+    (source "§6.66"))
+  (step (n 5) (insn "st X+, r26")
+    (writes (write (reg "data 0x0101") (value "0x01")) (write (reg "r26") (value "0x02")) (write (reg "r27") (value "0x01")) (write (reg "undefined") (value "2")) (write (reg "access") (value "2")) (write (reg "cycles") (value "2")))
+    (derivation "Undefined again. The store takes r26 as it is, 1, and then X moves.")
+    (source "§6.114"))
+  (step (n 6) (insn "st -X, r26")
+    (writes (write (reg "data 0x0101") (value "0x02")) (write (reg "r26") (value "0x01")) (write (reg "r27") (value "0x01")) (write (reg "undefined") (value "3")) (write (reg "access") (value "2")) (write (reg "cycles") (value "2")))
+    (derivation "X moves first, but the store has the r26 from before: 2.")
+    (source "§6.114"))
+  (step (n 7) (insn "ld r27, -X")
+    (writes (write (reg "r26") (value "0x00")) (write (reg "r27") (value "0x5a")) (write (reg "undefined") (value "4")) (write (reg "access") (value "2")) (write (reg "cycles") (value "2")))
+    (derivation "X moves to 0x0100, and the byte from there becomes its upper half.")
+    (source "§6.66")))

@@ -68,6 +68,17 @@ manual of the instructions 166. Both are public.
   The new crate's lines were changed in turn. That showed a condition that no text could tell apart, which is gone, and a check that was only made
   in debug builds: a language that gives another length than it said is refused in each build now, because every label behind it would be wrong.
 
+  Slice c (`2026-12-30`, `SEMULITH-AV-0020`; evidence target/avr/unit): **the processor is a unit**, `avre-plus-lab-v0`: Microchip's AVR of 8 bits with the sizes of the ATmega328P.
+  Its dossier has 47 rules, of which the manuals leave 12 open, and 8 things that the processor expects of its surroundings. 21 programs with 373 steps are its
+  guests. The record of each was worked out by hand from Microchip's two manuals before the program ran, and names everything that a step changes, also the cycle in which it reached the data.
+  All 86 encodings run, and each of the 111 names that a program can write.
+
+  At the first run the engine and the records agreed in every step. The engine had been compared with QEMU before, and the chip runs on it.
+
+  The gates needed nothing new: a unit with a crate of its own is known since `MCU-RP2040.1` slice c.
+
+  The unit's book has a page that shows how a few instructions are run as text, with a whole program that stands in the crate as an example. A test holds both to each other.
+
 - ID: `MCU-AVR.2` — **the devices**
   Status: `done` (`2026-12-30`)
   Goal: the devices of the chip: ports, external interrupts, three timers, serial port, SPI, two-wire interface, converter, comparator, watchdog,
@@ -188,7 +199,7 @@ manual of the instructions 166. Both are public.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-AVR.1` | `active` | slice c: the processor as a registered unit; done: the engine, programs as text |
+| 1 | `MCU-AVR.1` | `active` | slice d: the gate's report; done: the engine, programs as text, the unit with its dossier and its book |
 | 2 | `MCU-AVR.3` | `active` | slice b: the chip as data; done: the chip runs programs |
 | 3 | `MCU-AVR.4` | `active` | slice b: its description, judged by rules; done: the board as a machine, and its command |
 
@@ -229,6 +240,7 @@ manual of the instructions 166. Both are public.
 | `2026-12-30` | `MCU-AVR.2` o | the tests and checks of the program memory that writes itself; every line of the model changed in turn | 843 tests pass; 228 of 228 changes noticed |
 | `2026-12-30` | `MCU-AVR.3` a | programs on the chip, written with the assembler; every line of it changed in turn | 918 tests pass, 75 of them the chip's own; 684 of 685 changes noticed, and the last one showed a needless value |
 | `2026-12-30` | `MCU-AVR.4` a | the board's, the command's and the file readers' tests; the book's example; changed lines and planted faults | 942, 112 and 332 tests pass; the C program of the book greets, answers and ends; 54 of 54 changed lines and 63 of 63 faults caught |
+| `2026-12-30` | `MCU-AVR.1` c | the guests against their records; mistakes planted in the tests, the records and the page; changes of the engine that only the guests judge; new random programs against QEMU | 61 + 2 tests pass; 45 of 45 mistakes caught; 288 of 490 changes of the engine noticed by the guests alone; 600 programs and 1,117,670 states, 0 differences |
 
 ## Commit Log
 
@@ -253,6 +265,7 @@ manual of the instructions 166. Both are public.
 | `MCU-AVR.2` o | `SEMULITH-AV-0017` | the program memory that writes itself |
 | `MCU-AVR.3` a | `SEMULITH-AV-0018` | `atmega328p.rs`: the chip |
 | `MCU-AVR.4` a | `SEMULITH-AV-0019` | `uno-r3-lab-v0`: `uno.rs`, and `semulith board run --board uno-r3-lab-v0` |
+| `MCU-AVR.1` c | `SEMULITH-AV-0020` | `profiles/avre-plus-lab-v0/`, `docs/models/avre-plus-lab-v0/`, and the guests' test |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -408,8 +421,17 @@ manual of the instructions 166. Both are public.
 - [x] **NO REGRESSION** — the command's tests of the other boards are among these (`cargo test -p semulith-cli --test board`), and the Pico's hold after its terminal and light moved to modules of their own.
 - [x] **LOCKSTEP** — the book's page "Boards with a microcontroller" with an example that was built and run, `README.md`, the plan's chapter, the toolbox, a decision record, the live documents. The board has no dossier yet: that is slice b.
 
+`MCU-AVR.1` slice c (`2026-12-30`, `SEMULITH-AV-0020`):
+
+- [x] **ROOT CAUSE (the issue)** — the processor had an engine and no dossier: `git ls-files profiles/avre-plus-lab-v0 docs/models/avre-plus-lab-v0` named no file.
+- [x] **FIX** — `profiles/avre-plus-lab-v0/`, `docs/models/avre-plus-lab-v0/`, `crates/semulith-avr/src/guests.rs` with `guests/checks.rs`, `examples/avr_first_steps.rs` with `tests/page.rs`; the instruction set manual in the materials catalogue; the rows of the unit in the registers.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-avr` → `test result: ok. 61 passed; 0 failed`, with 373 steps and 110 checks; `python3 -B target/avr/unit/faults.py` → 45 planted mistakes, 45 caught.
+- [x] **NO REGRESSION** — the engine is not changed: `git diff --stat` names no file of it but `lib.rs`, which has the test's module; 600 random programs do the same on QEMU, 0 differences, rc=0.
+- [x] **LOCKSTEP** — the tree and its row, README, the architecture's table, the tool table, the list of models, the plan's chapter, the page "Boards with a microcontroller", live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.1` slice c (`SEMULITH-AV-0020`): the processor as a unit.
 - `2026-12-30`: `.4` slice a (`SEMULITH-AV-0019`): the Arduino UNO R3 runs programs from the command.
 - `2026-12-30`: `.3` slice a (`SEMULITH-AV-0018`): the ATmega328P as a machine.
 - `2026-12-30`: `.2` slice o done (`SEMULITH-AV-0017`): the program memory that writes itself.

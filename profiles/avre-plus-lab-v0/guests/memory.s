@@ -1,0 +1,34 @@
+; memory.s: Loads and stores with each of the three pointers (MCU-AVR.1, 2026-12-29).
+; What each step does is in memory.expected.sexp. The program begins at address 0.
+  ldi r27, 1
+  ldi r16, 0x11
+  st X+, r16
+  ldi r17, 0x22
+  st X, r17
+  ld r18, -X
+  ld r19, X+
+  ld r20, X
+  st -X, r17
+  ldi r28, 0x10
+  ldi r29, 1
+  std Y+2, r16
+  st Y+, r17
+  st -Y, r16
+  st Y, r17
+  ldd r21, Y+2
+  ld r22, Y
+  ld r23, Y+
+  ld r24, -Y
+  ldi r30, 0x20
+  ldi r31, 1
+  std Z+63, r16
+  st Z+, r17
+  st -Z, r16
+  st Z, r17
+  ldd r0, Z+63
+  ld r1, Z
+  ld r2, Z+
+  ld r3, -Z
+  sts 0x0180, r16
+  lds r4, 0x0180
+done: rjmp done

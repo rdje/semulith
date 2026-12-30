@@ -162,3 +162,13 @@ semulith board run hello.hex --board uno-r3-lab-v0 --serial-script typed.script
 - **What the command tells you:** how often the light went on, how often the chip started, and what a real board would not show: accesses to an address where nothing is, or to a device that the program had shut off to save power.
 - **The fuses are those of the board,** also if your file has some: a crystal of 16 MHz, and a reset below 2.7 volts.
 - **Not there yet:** options for the button and for voltages at A0 to A5, which a program reads as the level of the pin; keeping the EEPROM after a run; `--save`, snapshots, `semulith board hardware` and `semulith board probe`. The board starts again by itself, so there is no `--restarts`.
+
+## Trying single instructions
+
+You need no board for that. The book of the AVR processor, in `docs/models/avre-plus-lab-v0/`, has a page "Running a program on it" with a short program that you can change:
+
+```sh
+cargo run -p semulith-avr --example avr_first_steps
+```
+
+It writes a few instructions as text, runs them one by one, and prints the registers and the flags after each.
