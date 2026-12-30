@@ -63,6 +63,7 @@ pub mod rp2040_ssi;
 pub mod rp2040_timer;
 pub mod rp2040_uart;
 pub mod rp2040_watchdog;
+pub mod rp2040_xip;
 pub mod rp2040_xosc;
 pub mod spi;
 pub mod tl16c550c;

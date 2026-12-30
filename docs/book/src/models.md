@@ -82,6 +82,8 @@ Registered units:
   of the RP2040, Arm's PL011: characters on two wires, bit by bit, with a queue in each direction. No board composes it yet.
 - **`rp2040-ssi-lab-v0`** (kind: device) — `docs/models/rp2040-ssi-lab-v0/`. The interface
   of the RP2040 to its flash memory: frames over one, two or four lines, by a program or by a read of the window. No board composes it yet.
+- **`rp2040-xip-lab-v0`** (kind: device) — `docs/models/rp2040-xip-lab-v0/`. The cache of the
+  RP2040's flash memory: four windows with and without it, its use as a memory, two counters, and a stream in the background. No board composes it yet.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network
   device of VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 - **`computer-lab-v0`** (kind: board) — `docs/models/computer-lab-v0/`. The third board: the second one with

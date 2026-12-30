@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0014 (leaf MCU-RP2040.2 slice m) — The cache of the RP2040's flash memory
+
+A program of the Raspberry Pi Pico runs from a memory that sends a few bits at a time. Between it and the processors is a cache of 16 KiB, and that has a
+model now: which words it has, how long the bus waits for the others, and what a program sees that forgets to empty it after writing the flash memory. The
+contract has 68 rules, a book and a model, and 115 mistakes planted on purpose were all caught.
+
+An example of the data sheet reads one word four times and says what two counters show each time. The model shows the same. No board uses it yet.
+
 ## SEMULITH-RP-0013 (leaf MCU-RP2040.2 slice l) — The interface of the RP2040 to its flash memory
 
 The Raspberry Pi Pico has no program memory of its own: every program comes over a few wires from a chip beside it. The block that speaks over
@@ -277,16 +285,4 @@ Two independent readers compared the third board with the documents it is built 
 ## SEMULITH-P7-0021 (leaf P7-COMPUTER.7 slice a) — The third board has a gate report
 
 The third board, the one with a disk and a network card, now has a report that says what is proven about it and what is still open. Three of its five questions are answered. The other two wait for release decisions, first of the processor and then of the board.
-
-## SEMULITH-BC-0002 (leaf BOARD-COMPOSE.2 slice a) — The registers of the parts are data, and boards are judged by them
-
-Each of the eight devices has a file with its registers: place, size, widths and direction of access. A board is refused
-now if a device's region is too small, begins at a wrong address or answers widths that no register has. A test loads
-from and stores to every device and compares the models with these files.
-
-## SEMULITH-BC-0001 (leaf BOARD-COMPOSE.1 slice a) — A list of rules that every board keeps
-
-`python3 scripts/board_rules.py FILE` says which rules a board's description breaks, and why each rule is there. The list
-has 35 rules with their sources; 29 are kept, each with a proof, and 6 are open, each with an owner. Four kinds of
-broken board that passed before are refused now, among them two devices of one name.
 
