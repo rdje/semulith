@@ -29,6 +29,7 @@ pub mod atmega328p_comparator;
 pub mod atmega328p_converter;
 pub mod atmega328p_eeprom;
 pub mod atmega328p_exint;
+pub mod atmega328p_flash;
 pub mod atmega328p_port;
 pub mod atmega328p_prescaler;
 pub mod atmega328p_reset;

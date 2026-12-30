@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-AV-0017 (leaf MCU-AVR.2 slice o) — The Arduino UNO can write its own program
+
+The program memory of the ATmega328P has a model. A program at its end, the boot loader, can erase and write it page by page, which is how an Arduino gets a new sketch over its USB cable. The model has the buffer for a page, the four cycles in which the instruction
+has to follow its command, the time that a page takes, the section that cannot be read meanwhile, the lock bits, the fuses and the signature.
+
+The contract has 40 rules, and 11 of them are points that the data sheet leaves open. The tests run random boot loaders beside a separate list of all words. Each of 228 changes to single lines of the model was noticed by a test. All devices of the chip have a
+model now. Next they are put together with the processor.
+
 ## SEMULITH-AV-0016 (leaf MCU-AVR.2 slice n) — The Arduino UNO measures a voltage
 
 The converter of the ATmega328P has a model. It makes a number between 0 and 1023 of the voltage at one of eight pins, which is what Arduino's `analogRead` does. The model has the converter's clock with its seven rates, the times of the first and of every other
@@ -259,20 +267,4 @@ Programs on the Raspberry Pi Pico take the time from one counter of microseconds
 
 An alarm fires when its time is equal to that of the counter. So a program that asks for a time which has just passed waits for 72 minutes, on
 the chip and in the model.
-
-## SEMULITH-RP-0009 (leaf MCU-RP2040.2 slice h) — The pads of the RP2040
-
-Between a pin's function and the wire outside stands a pad. A program sets there whether a button needs a resistor, and whether the chip drives
-the wire at all. The pads of the chip in the Raspberry Pi Pico have a model now: 23 rules, a book, and 48 mistakes planted on purpose,
-all of them caught. Every setting of a pad was tried with everything that can be connected to it.
-
-The model also tells when a wire floats, or when two parts drive it against each other. No board uses it yet.
-
-## SEMULITH-RP-0008 (leaf MCU-RP2040.2 slice g) — The functions of the pins of the RP2040
-
-A device in the chip of the Raspberry Pi Pico has no pin of its own: a program gives it one. The block that does so has a model now. It knows
-what each of the 30 pins can be, turns a signal round or forces it if a program asks, and interrupts a processor when a pin changes. The
-contract has 30 rules, a book and a model, and 80 mistakes planted on purpose were all caught. No board uses it yet.
-
-The maker's own register data names the same function in every cell of the data sheet's table, and 15 more where the table is empty.
 

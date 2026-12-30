@@ -69,7 +69,7 @@ manual of the instructions 166. Both are public.
   in debug builds: a language that gives another length than it said is refused in each build now, because every label behind it would be wrong.
 
 - ID: `MCU-AVR.2` — **the devices**
-  Status: `active` (`2026-12-30`)
+  Status: `done` (`2026-12-30`)
   Goal: the devices of the chip: ports, external interrupts, three timers, serial port, SPI, two-wire interface, converter, comparator, watchdog,
   EEPROM, the program memory that writes itself, and the clock with its ways to sleep.
   Acceptance: each device has its rules, steps that were derived by hand from the data sheet, a positive and a negative check for each rule, and
@@ -135,6 +135,11 @@ manual of the instructions 166. Both are public.
   (`crates/semulith-board/src/atmega328p_converter.rs`). 37 rules, of which the data sheet leaves 10 open for a board, and 15 expected steps that were derived by hand from it.
   Choices worth naming. The data sheet does not say when the first edge of the converter's clock comes. Half a period fits all the times that it prints, so the point is open with this answer.
   The tests found a mistake of the model: a trigger that went back to 0 was not noted, so a second one would have been missed. It is repaired.
+  Slice o (`2026-12-30`, `SEMULITH-AV-0017`; evidence target/avr/devices/flash): **`atmega328p-flash-lab-v0`**, the program memory that writes itself, dossier, book and model
+  (`crates/semulith-board/src/atmega328p_flash.rs`). 40 rules, of which the data sheet leaves 11 open for a board, and 16 expected steps that were derived by hand from it.
+  Choices worth naming. A write takes its time, and the first section is blocked meanwhile, as on the chip. A program that does not wait for it reads ones and goes astray, which is what the data sheet warns of.
+  Addresses come in two kinds here, words for instructions and bytes for LPM and SPM, and each function says which it takes.
+  With this slice each device that the leaf names has its rules, its steps, two checks for each rule, and all changed lines noticed. The leaf is done.
 
 - ID: `MCU-AVR.3` — **the chip, composed**
   Status: `pending`
@@ -156,7 +161,7 @@ manual of the instructions 166. Both are public.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-AVR.1` | `active` | slice c: the processor as a registered unit; done: the engine, programs as text |
-| 2 | `MCU-AVR.2` | `active` | slice o: the program memory that writes itself; done: the ports, the external interrupts, the prescaler of two timers, timer 0, timer 1, of 16 bits, timer 2, the serial port, the clock and the ways to sleep, the resets and the watchdog, the EEPROM, the SPI port, the two-wire interface, the comparator, the converter |
+| 2 | `MCU-AVR.3` | `pending` | all devices have a model; the chip puts them on one bus with the processor |
 
 ## Decisions
 
@@ -192,6 +197,7 @@ manual of the instructions 166. Both are public.
 | `2026-12-30` | `MCU-AVR.2` l | the tests and checks of the two-wire interface; every line of the model changed in turn | 820 tests pass; 235 of 235 changes noticed |
 | `2026-12-30` | `MCU-AVR.2` m | the tests and checks of the comparator; every line of the model changed in turn | 826 tests pass; 59 of 59 changes noticed |
 | `2026-12-30` | `MCU-AVR.2` n | the tests and checks of the converter; every line of the model changed in turn | 834 tests pass; 164 of 164 changes noticed |
+| `2026-12-30` | `MCU-AVR.2` o | the tests and checks of the program memory that writes itself; every line of the model changed in turn | 843 tests pass; 228 of 228 changes noticed |
 
 ## Commit Log
 
@@ -213,6 +219,7 @@ manual of the instructions 166. Both are public.
 | `MCU-AVR.2` l | `SEMULITH-AV-0014` | the two-wire interface |
 | `MCU-AVR.2` m | `SEMULITH-AV-0015` | the comparator |
 | `MCU-AVR.2` n | `SEMULITH-AV-0016` | the converter |
+| `MCU-AVR.2` o | `SEMULITH-AV-0017` | the program memory that writes itself |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -344,8 +351,17 @@ manual of the instructions 166. Both are public.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 834 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-AVR.2` slice o (`2026-12-30`, `SEMULITH-AV-0017`):
+
+- [x] **ROOT CAUSE (the issue)** — the program memory that writes itself of the ATmega328P had no model: `git ls-files crates/semulith-board/src/atmega328p_flash.rs` named no file.
+- [x] **FIX** — `profiles/atmega328p-flash-lab-v0/`, `docs/models/atmega328p-flash-lab-v0/`, `crates/semulith-board/src/atmega328p_flash.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 843 passed; 0 failed`, with the 16 expected steps and 80 checks; `python3 -B target/avr/devices/lines.py flash atmega328p_flash` → 228 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 843 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice o done (`SEMULITH-AV-0017`): the program memory that writes itself.
 - `2026-12-30`: `.2` slice n done (`SEMULITH-AV-0016`): the converter.
 - `2026-12-30`: `.2` slice m done (`SEMULITH-AV-0015`): the comparator.
 - `2026-12-30`: `.2` slice l done (`SEMULITH-AV-0014`): the two-wire interface.
