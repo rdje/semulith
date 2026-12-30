@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0009 (leaf MCU-RP2040.2 slice h) — The pads of the RP2040
+
+Between a pin's function and the wire outside stands a pad. A program sets there whether a button needs a resistor, and whether the chip drives
+the wire at all. The pads of the chip in the Raspberry Pi Pico have a model now: 23 rules, a book, and 48 mistakes planted on purpose,
+all of them caught. Every setting of a pad was tried with everything that can be connected to it.
+
+The model also tells when a wire floats, or when two parts drive it against each other. No board uses it yet.
+
 ## SEMULITH-RP-0008 (leaf MCU-RP2040.2 slice g) — The functions of the pins of the RP2040
 
 A device in the chip of the Raspberry Pi Pico has no pin of its own: a program gives it one. The block that does so has a model now. It knows
@@ -274,12 +282,4 @@ A new test program uses the network card the way a first driver would. Everythin
 ## SEMULITH-P7-0014 (leaf P7-COMPUTER.4 slice d) — Any program can be the machine at the other end
 
 You can now connect our third machine to a program of your own, in any language, which plays the computer at the other end of the network cable. The conversation can be recorded and played again exactly, even without that program.
-
-## SEMULITH-P7-0013 (leaf P7-COMPUTER.4 slice c) — Our third machine has a network card
-
-The third machine can now send and receive packets. Who answers at the other end is decided outside the model, and every packet has an exact moment, so a run can be repeated to the last detail. Every fault that we planted in it was caught.
-
-## SEMULITH-P7-0012 (leaf P7-COMPUTER.4 slice b) — A network card has a model
-
-We modelled the kind of network card that Linux finds on most virtual machines. Its rules come from the published specification, each with a check that our model keeps it and a check that a wrong card would be caught. The next step puts it into our third machine.
 
