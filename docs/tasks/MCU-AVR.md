@@ -80,6 +80,12 @@ manual of the instructions 166. Both are public.
   would toggle every pin that is high, and later clear every flag of a register.
   A port does not know which device decides for which pin. It takes what is decided, and the chip will say it by the tables of the data sheet.
   Each device is changed line by line from here on, in a small crate with nothing else in it. This takes less than a minute, so no list of mistakes has to be chosen by hand.
+  Slice b (`2026-12-30`, `SEMULITH-AV-0004`; evidence target/avr/devices/exint): **`atmega328p-exint-lab-v0`**, the external interrupts, dossier, book and model
+  (`crates/semulith-board/src/atmega328p_exint.rs`). 27 rules, of which the data sheet leaves 6 open for a board, and 23 expected steps that were derived by hand from it.
+  Choices worth naming. The data sheet contradicts itself on whether an edge on INT0 or INT1 wakes the chip from a deep sleep: §13 says that it is noticed without a clock, and §10.4, §10.5 and
+  note 3 of Table 10-1 name the low level only. The model follows §13, the block's own chapter, and the point is open for a board.
+  The flag of a pin that changes comes with the third edge of the clock, as Figure 13-1 draws it. For the two lines the data sheet gives no time, and the model sets their flags at once.
+  A chip that sleeps has no clock for the block, so what wakes it is a question of its own (`wakes`) beside what interrupts it (`requests`).
 
 - ID: `MCU-AVR.3` — **the chip, composed**
   Status: `pending`
@@ -101,7 +107,7 @@ manual of the instructions 166. Both are public.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-AVR.1` | `active` | slice c: the processor as a registered unit; done: the engine, programs as text |
-| 2 | `MCU-AVR.2` | `active` | slice b: the external interrupts; done: the ports |
+| 2 | `MCU-AVR.2` | `active` | slice c: the prescaler of two timers; done: the ports, the external interrupts |
 
 ## Decisions
 
@@ -124,6 +130,7 @@ manual of the instructions 166. Both are public.
 | `2026-12-30` | `MCU-AVR.1` a | the crate's tests; random programs against QEMU; every line changed in turn | 41 tests pass; 150 programs, 254,301 states, 0 differences; 2,940 of 2,940 changes noticed |
 | `2026-12-30` | `MCU-AVR.1` b | the tests of the three crates; the text of every instruction to LLVM's assembler; every line changed in turn | 6 + 48 + 81 tests pass; 67,034 AVR and 112,593 Thumb instructions the same, 0 different; 649 of 649 changes noticed |
 | `2026-12-30` | `MCU-AVR.2` a | the tests and checks of the ports; every line of the model changed in turn | 715 tests pass; 59 of 59 changes noticed |
+| `2026-12-30` | `MCU-AVR.2` b | the tests and checks of the external interrupts; every line of the model changed in turn | 725 tests pass; 75 of 75 changes noticed |
 
 ## Commit Log
 
@@ -132,6 +139,7 @@ manual of the instructions 166. Both are public.
 | `MCU-AVR.1` a | `SEMULITH-AV-0001` | the crate `semulith-avr`, its definition, its generator and the comparison |
 | `MCU-AVR.1` b | `SEMULITH-AV-0002` | the crate `semulith-asm`, the AVR's assembler, and the Thumb assembler on the same base |
 | `MCU-AVR.2` a | `SEMULITH-AV-0003` | the ports |
+| `MCU-AVR.2` b | `SEMULITH-AV-0004` | the external interrupts |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -159,8 +167,17 @@ manual of the instructions 166. Both are public.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 715 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-AVR.2` slice b (`2026-12-30`, `SEMULITH-AV-0004`):
+
+- [x] **ROOT CAUSE (the issue)** — the external interrupts of the ATmega328P had no model: `git ls-files crates/semulith-board/src/atmega328p_exint.rs` named no file.
+- [x] **FIX** — `profiles/atmega328p-exint-lab-v0/`, `docs/models/atmega328p-exint-lab-v0/`, `crates/semulith-board/src/atmega328p_exint.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 725 passed; 0 failed`, with the 23 expected steps and 54 checks; `python3 -B target/avr/devices/lines.py exint atmega328p_exint` → 75 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 725 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice b done (`SEMULITH-AV-0004`): the external interrupts.
 - `2026-12-30`: `.2` slice a done (`SEMULITH-AV-0003`): the ports.
 - `2026-12-30`: `.1` slice b (`SEMULITH-AV-0002`): programs as text, on a base that both assemblers share.
 - `2026-12-30`: `.1` slice a (`SEMULITH-AV-0001`): the engine of the AVR.

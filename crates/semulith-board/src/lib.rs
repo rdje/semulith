@@ -24,6 +24,7 @@ pub mod carry;
 pub mod aon;
 pub mod assembled;
 pub mod atmega328p_bus;
+pub mod atmega328p_exint;
 pub mod atmega328p_port;
 pub mod beside;
 mod bus;

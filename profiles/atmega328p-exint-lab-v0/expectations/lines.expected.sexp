@@ -1,0 +1,35 @@
+;; expectations/lines.expected.sexp — reads of `atmega328p-exint-lab-v0`, derived from the data sheet by hand (MCU-AVR.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. After a reset, with both lines high.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/atmega328p-exint-lab-v0/expectations/lines.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "both lines, watched for each thing in turn")
+  (step (n 1) (insn "0x0e is written to EICRA, and 0x03 to EIMSK")
+    (writes (write (reg "eicra") (value "0x0e")) (write (reg "eimsk") (value "0x03")) (write (reg "eifr") (value "0x00")) (write (reg "requests") (value "0x00")))
+    (derivation "INT1 is watched for a rising edge, INT0 for a falling one.")
+    (source "§13.2.1, Tables 13-1 and 13-2"))
+  (step (n 2) (insn "both lines go low, and two cycles pass")
+    (writes (write (reg "eifr") (value "0x01")) (write (reg "requests") (value "0x01")))
+    (derivation "Only INT0 waits for a falling edge.")
+    (source "§13.2.1, Tables 13-1 and 13-2"))
+  (step (n 3) (insn "INT0 is taken; both lines go high, and two cycles pass")
+    (writes (write (reg "eifr") (value "0x02")) (write (reg "requests") (value "0x02")))
+    (derivation "Taking the interrupt clears its flag. Now INT1 has its edge.")
+    (source "§13.2.3"))
+  (step (n 4) (insn "0x01 is written to EICRA")
+    (writes (write (reg "eicra") (value "0x01")) (write (reg "eifr") (value "0x00")) (write (reg "requests") (value "0x00")))
+    (derivation "INT1 is watched for its level now, so its flag is clear, and the line is high.")
+    (source "§13.2.3"))
+  (step (n 5) (insn "both lines go low, and two cycles pass")
+    (writes (write (reg "eifr") (value "0x01")) (write (reg "requests") (value "0x03")))
+    (derivation "INT0 has changed. INT1 asks because it is low, and has no flag.")
+    (source "§13.2.1, Tables 13-1 and 13-2; §13.2.3"))
+  (step (n 6) (insn "INT0 and INT1 are taken")
+    (writes (write (reg "eifr") (value "0x00")) (write (reg "requests") (value "0x02")))
+    (derivation "The low line goes on asking.")
+    (source "§13"))
+  (step (n 7) (insn "INT1 goes high")
+    (writes (write (reg "requests") (value "0x00")))
+    (derivation "It asks only while it is low.")
+    (source "§13")))
