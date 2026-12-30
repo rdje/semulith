@@ -1,0 +1,35 @@
+;; expectations/blink.expected.sexp — reads of `nrf52833-gpiote-lab-v0`, derived from the product specification by hand (MCU-NRF52833.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. `level` is what the channel 2 gives to its pin 21 of the port P0: 0 or 1, and 2 if it does not have the pin.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/nrf52833-gpiote-lab-v0/expectations/blink.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "a light that a task toggles")
+  (step (n 1) (insn "a reset")
+    (writes (write (reg "config2") (value "0x00000000")) (write (reg "level") (value "2")))
+    (derivation "No channel has a pin.")
+    (source "§6.9.4.8"))
+  (step (n 2) (insn "CONFIG 2 is 0x00131503")
+    (writes (write (reg "config2") (value "0x00131503")) (write (reg "level") (value "1")))
+    (derivation "The task mode, pin 21, toggle, and the first level is high.")
+    (source "§6.9.4.8; §6.9.1"))
+  (step (n 3) (insn "the task OUT 2")
+    (writes (write (reg "level") (value "0")))
+    (derivation "It toggles the pin.")
+    (source "§6.9.1"))
+  (step (n 4) (insn "a cycle and the task OUT 2")
+    (writes (write (reg "level") (value "1")))
+    (derivation "And once more.")
+    (source "§6.9.1"))
+  (step (n 5) (insn "a cycle and the task CLR 2, then a cycle and the task SET 2")
+    (writes (write (reg "level") (value "1")))
+    (derivation "Two tasks in two cycles.")
+    (source "§6.9.1"))
+  (step (n 6) (insn "a cycle and the tasks SET 2, CLR 2 and OUT 2")
+    (writes (write (reg "level") (value "0")))
+    (derivation "All three at the same time: OUT counts, and toggles the level from before.")
+    (source "§6.9.1, Table 44"))
+  (step (n 7) (insn "CONFIG 2 is 0")
+    (writes (write (reg "level") (value "2")))
+    (derivation "The port of pins decides again.")
+    (source "§6.9.3")))

@@ -1,0 +1,28 @@
+[book]
+title = "nrf52833-gpiote-lab-v0 — the model book"
+description = "The tasks and events of pins of the nRF52833: the materials bill of its dossier, and the way from product specification to device contract."
+authors = ["Semulith maintainers"]
+language = "en"
+src = "src"
+
+[output.html]
+# The book's path under the shared `docs` root the book says to serve, so its 404 page finds its own assets (D80).
+site-url = "/models/nrf52833-gpiote-lab-v0/book/"
+default-theme = "rust"
+git-repository-url = ""
+no-section-label = false
+
+[preprocessor.project-record-links]
+command = "python3 ../../../scripts/book_navigation.py"
+renderers = ["html"]
+after = ["links"]
+
+[preprocessor.source-check]
+command = "python3 ../../../scripts/book_includes.py"
+renderers = ["html"]
+before = ["links"]
+optional = false
+
+[build]
+# GEN-UNTRACK.4 a1: a page the summary lists and nobody wrote fails the build, never renders empty; `make generated` writes them.
+create-missing = false

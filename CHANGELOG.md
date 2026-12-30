@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0005 (leaf MCU-NRF52833.2 slice e) — A pin of the micro:bit that moves by itself
+
+Together with the interconnect, this device moves pins without the processor: a timer can switch a light at an exact moment, and an edge at a pin can start a measurement. Each of its eight
+channels is an event for an edge, or three tasks that set, clear or toggle a pin. The contract has 34 rules, and each of 93 changes to single lines was noticed by a test.
+
 ## SEMULITH-XTASK-0123 (leaf XTASK.35) — Room for more than 64 dossiers
 
 A check before each commit refused a project with more than 64 dossiers, the folders that say what a model does and where that is written. Each device of a chip has one, so the number was reached. The check takes up to 1024 now.
@@ -249,13 +254,4 @@ It is not the program of the real chip: a part of that one may be used on a real
 and no arithmetic for numbers with a fraction.
 
 Each instruction was changed in turn. The tests noticed 636 of 636 changes that matter. Two mistakes came to light, one here and one in the chip, and both are repaired.
-
-## SEMULITH-RP-0021 (leaf MCU-RP2040.3 slice a) — The Raspberry Pi Pico's chip runs programs
-
-The RP2040 runs as a whole: two Arm processors, their shared block, clocks, resets, timer, watchdog, pins, serial ports, and the flash memory behind its
-cache. It starts the way the real one does, from the supply over the ring oscillator to the first instruction. 49 tests run programs on it, and 170 mistakes
-planted on purpose were all caught.
-
-An access to a device that has no model yet is a fault and is counted. Two processors that want the same memory in the same cycle do not wait for each
-other yet; the decision record names this and every other point that the data sheet leaves open.
 
