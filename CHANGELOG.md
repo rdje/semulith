@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0013 (leaf MCU-NRF52833.2 slice m) — The micro:bit's chip can talk over a serial line
+
+A serial line is how a micro:bit writes text to the computer that it is plugged into. Its chip sends and receives without the processor: a program names a place in memory and a length, and
+the port moves the bytes by itself. This port has a model now, with its speeds, its parity bit, its one or two stop bits, the two wires that say "wait", and what it reports when a line is
+broken or a byte comes too soon. The contract has 72 rules, and each of 373 changes to single lines was noticed by a test.
+
 ## SEMULITH-ARM-0006 (leaf ARM-ALL.2 slice e) — The Cortex-M4 of the micro:bit V2 is a unit
 
 `cortex-m4-lab-v0` is Arm's Cortex-M4 as it stands in the nRF52833, the chip of the micro:bit V2. The engine was there; now it has a dossier and a book. 82 rules say what it does,
@@ -246,11 +252,4 @@ model clock by clock. Each of 168 changes to single lines of the model was notic
 At 16 MHz a timer of eight bits that counted every cycle would be full after 16 microseconds. So two timers of the ATmega328P share a prescaler: they count every
 8th, 64th, 256th or 1024th cycle, or the edges of a pin. It has a model now, with the register that sets it back and can hold it, so that a program
 starts both timers together. The contract has 18 rules, and each of 74 changes to single lines of the model was noticed by a test.
-
-## SEMULITH-AV-0004 (leaf MCU-AVR.2 slice b) — A button interrupts the Arduino UNO
-
-A button at a pin can now interrupt a program of the ATmega328P, or wake the chip from its sleep. Two of its pins have an interrupt of their own, for an edge or a low
-level, and 23 pins share three that come with any change. The model sets each flag in the clock cycle that the data sheet's timing diagram shows.
-The contract has 27 rules, and each of 75 changes to single lines of the model was noticed by a test. The data sheet contradicts itself on one point:
-one chapter says that an edge wakes the chip from a deep sleep, and another that only a low level does.
 

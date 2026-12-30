@@ -113,6 +113,13 @@ event can start a task of another device by itself, through an interconnect.
   The block owns the memory as well as its controller: 128 pages of 4 KiB, and the settings of the user behind them. A store to the flash is a command that takes 42.5 microseconds.
   The model always takes the greatest time that the product specification names. A program that polls READY works with every time, and one that does not is found out.
   The size and the shape of the cache are not in the product specification. The model's choice is 128 lines of 16 bytes, and only the two counters show it.
+  Slice m (`2026-12-30`, `SEMULITH-NR-0013`; evidence target/nrf/devices/uarte): **`nrf52833-uarte-lab-v0`**, the serial port, dossier, book and model
+  (`crates/semulith-board/src/nrf52833_uarte.rs`). 72 rules, of which the product specification leaves 35 open for a board, and 20 expected steps that were derived by hand from it.
+  This is the chip's first block that reads and writes the memory by itself. What such blocks share, a buffer with its address, its size and the number of bytes moved, stands in `nrf52_dma.rs`, and the next ones use it. How a byte stands on a line stands in `nrf52_line.rs`: the older port at the same address does it in the same way.
+  The product specification does not say when a byte of a buffer is read. The model reads the first one when the start begins, and every other one when its first bit goes on the line, so a program that changes the buffer too early is found out.
+  The first one had to be read that early. The runtime of MicroPython for the micro:bit sends single characters from its stack and goes on at once. On the chip as a whole, tried before this step landed, such a character stayed in its place for 11 cycles, and a start takes 16. The board shows these characters, so its chip reads them in time.
+  The older port without a buffer has the same address and is a unit of its own.
+  With this unit, the 74th, `profiles/` crosses its bound. The new one is for 128 units ([decision](../decisions/decision_profiles-family-bounded-for-128-units.md)).
 
 - ID: `MCU-NRF52833.3` — **the chip, composed**
   Status: `pending`
@@ -133,7 +140,7 @@ event can start a task of another device by itself, through an interconnect.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-NRF52833.2` | `active` | slice m: the serial port; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller |
+| 1 | `MCU-NRF52833.2` | `active` | slice n: the access lists; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
 
 ## Decisions
@@ -165,6 +172,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-30` | `MCU-NRF52833.2` j | the tests and checks of the power control; every line of the model changed in turn | 995 tests pass; 202 of 202 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` k | the tests and checks of the clock control; every line of the model changed in turn | 1001 tests pass; 160 of 160 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` l | the tests and checks of the flash controller; every line of the model changed in turn | 1007 tests pass; 142 of 142 changes noticed |
+| `2026-12-30` | `MCU-NRF52833.2` m | the tests and checks of the serial port; every line of the model changed in turn | 1013 tests pass; 373 of 373 changes noticed |
 
 ## Commit Log
 
@@ -182,6 +190,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.2` j | `SEMULITH-NR-0010` | the power control |
 | `MCU-NRF52833.2` k | `SEMULITH-NR-0011` | the clock control |
 | `MCU-NRF52833.2` l | `SEMULITH-NR-0012` | the flash controller |
+| `MCU-NRF52833.2` m | `SEMULITH-NR-0013` | the serial port |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -281,8 +290,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1007 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-NRF52833.2` slice m (`2026-12-30`, `SEMULITH-NR-0013`):
+
+- [x] **ROOT CAUSE (the issue)** — the serial port of the nRF52833 had no model: `git ls-files crates/semulith-board/src/nrf52833_uarte.rs` named no file.
+- [x] **FIX** — `profiles/nrf52833-uarte-lab-v0/`, `docs/models/nrf52833-uarte-lab-v0/`, `crates/semulith-board/src/nrf52833_uarte.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1013 passed; 0 failed`, with the 20 expected steps and 144 checks; `python3 -B target/avr/allmut.py 4 nrf52833_uarte.rs` → 373 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1013 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice m done (`SEMULITH-NR-0013`): the serial port.
 - `2026-12-30`: `.2` slice l done (`SEMULITH-NR-0012`): the flash controller.
 - `2026-12-30`: `.2` slice k done (`SEMULITH-NR-0011`): the clock control.
 - `2026-12-30`: `.2` slice j done (`SEMULITH-NR-0010`): the power control.

@@ -154,6 +154,8 @@ Registered units:
   the nRF52833, the chip of the micro:bit: its crystals, its slow clock, and the calibration. No board composes it yet.
 - **`nrf52833-nvmc-lab-v0`** (kind: device) — `docs/models/nrf52833-nvmc-lab-v0/`. The flash of
   the nRF52833, the chip of the micro:bit, and what writes and erases it. No board composes it yet.
+- **`nrf52833-uarte-lab-v0`** (kind: device) — `docs/models/nrf52833-uarte-lab-v0/`. A serial port
+  of the nRF52833, the chip of the micro:bit, that works on the memory by itself. No board composes it yet.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network
   device of VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 - **`computer-lab-v0`** (kind: board) — `docs/models/computer-lab-v0/`. The third board: the second one with

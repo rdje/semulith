@@ -1,0 +1,35 @@
+;; expectations/receive.expected.sexp — reads of `nrf52833-uarte-lab-v0`, derived from the product specification by hand (MCU-NRF52833.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. `word` is the word at 0x20000010, and `next` the one at 0x20000020; both are 0 at first. A bit takes 64 cycles, and a byte 640.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/nrf52833-uarte-lab-v0/expectations/receive.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "three bytes arrive")
+  (step (n 1) (insn "0x20000010 is written to RXD.PTR, 2 to RXD.MAXCNT, 0 to PSEL.RXD, 8 to ENABLE and 1 to TASKS_STARTRX; 16 cycles")
+    (writes (write (reg "rxstarted") (value "0x00000001")) (write (reg "rxdrdy") (value "0x00000000")) (write (reg "pselrxd") (value "0x00000000")))
+    (derivation "The receiver listens.")
+    (source "§6.32.3; §6.32.10.1"))
+  (step (n 2) (insn "the byte 0xa5 arrives")
+    (writes (write (reg "rxdrdy") (value "0x00000001")) (write (reg "endrx") (value "0x00000000")) (write (reg "word") (value "0x000000a5")))
+    (derivation "It is in the memory.")
+    (source "§6.32.3"))
+  (step (n 3) (insn "the byte 0x3c arrives")
+    (writes (write (reg "endrx") (value "0x00000001")) (write (reg "rxdamount") (value "0x00000002")) (write (reg "word") (value "0x00003ca5")))
+    (derivation "The buffer is full.")
+    (source "§6.32.3"))
+  (step (n 4) (insn "0x20000020 is written to RXD.PTR; the byte 0x77 arrives")
+    (writes (write (reg "word") (value "0x00003ca5")) (write (reg "next") (value "0x00000000")))
+    (derivation "It waits in the queue.")
+    (source "§6.32.3, Figure 180"))
+  (step (n 5) (insn "1 is written to TASKS_STARTRX; 16 cycles")
+    (writes (write (reg "next") (value "0x00000077")) (write (reg "rxdamount") (value "0x00000002")))
+    (derivation "The second buffer gets it. It is not full.")
+    (source "§6.32.3, Figure 180"))
+  (step (n 6) (insn "0 is written to EVENTS_ENDRX and 1 to TASKS_STOPRX; 2,559 cycles")
+    (writes (write (reg "rxto") (value "0x00000000")) (write (reg "endrx") (value "0x00000000")))
+    (derivation "Four bytes take 2,560 cycles.")
+    (source "§6.32.3"))
+  (step (n 7) (insn "a cycle")
+    (writes (write (reg "endrx") (value "0x00000001")) (write (reg "rxdamount") (value "0x00000001")) (write (reg "rxto") (value "0x00000001")))
+    (derivation "The buffer has one byte.")
+    (source "§6.32.3")))
