@@ -1,0 +1,35 @@
+;; expectations/causes.expected.sexp — reads of `rp2040-ssi-lab-v0`, derived from the data sheet by hand (MCU-RP2040.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. The memory is not selected, so that nothing leaves the transmit queue. `interrupt` is 1 while the block requests its interrupt.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/rp2040-ssi-lab-v0/expectations/causes.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "the queues at their ends")
+  (step (n 1) (insn "2 is written to BAUDR, 1 to SSIENR and 0x3f to IMR")
+    (writes (write (reg "risr") (value "0x00000001")) (write (reg "isr") (value "0x00000001")) (write (reg "interrupt") (value "1")))
+    (derivation "The transmit queue is empty.")
+    (source "Tables 594 to 596"))
+  (step (n 2) (insn "16 words are written to DR0")
+    (writes (write (reg "txflr") (value "0x00000010")) (write (reg "sr") (value "0x00000000")) (write (reg "risr") (value "0x00000000")) (write (reg "interrupt") (value "0")))
+    (derivation "The queue is full: neither TFNF nor TFE is set.")
+    (source "§4.10.5; Table 593"))
+  (step (n 3) (insn "another one")
+    (writes (write (reg "txflr") (value "0x00000010")) (write (reg "risr") (value "0x00000002")) (write (reg "interrupt") (value "1")))
+    (derivation "It is lost.")
+    (source "§4.10.7"))
+  (step (n 4) (insn "nothing")
+    (writes (write (reg "dr") (value "0x00000000")) (write (reg "risr") (value "0x00000006")))
+    (derivation "The receive queue is empty. The read gives 0, and is a cause too.")
+    (source "§4.10.7"))
+  (step (n 5) (insn "TXOICR is read")
+    (writes (write (reg "risr") (value "0x00000004")) (write (reg "interrupt") (value "1")))
+    (derivation "One of the two is cleared.")
+    (source "Table 597"))
+  (step (n 6) (insn "ICR is read")
+    (writes (write (reg "risr") (value "0x00000000")) (write (reg "interrupt") (value "0")))
+    (derivation "And so is the other.")
+    (source "Table 601"))
+  (step (n 7) (insn "0 is written to SSIENR")
+    (writes (write (reg "txflr") (value "0x00000000")) (write (reg "sr") (value "0x00000006")) (write (reg "risr") (value "0x00000000")))
+    (derivation "The queue is empty again. That it does not interrupt while the block is off is the choice of the laboratory (REQ-D-SSI-EMPTY-OFF).")
+    (source "§4.10.5")))

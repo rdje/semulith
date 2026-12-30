@@ -1,0 +1,35 @@
+;; expectations/command.expected.sexp — reads of `rp2040-ssi-lab-v0`, derived from the data sheet by hand (MCU-RP2040.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. `selected` is 1 while the select pin is low. The memory has the bytes 0x11, 0x22, 0x33 and 0x44 there. A clock takes 4 cycles.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/rp2040-ssi-lab-v0/expectations/command.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "a program reads four bytes of the memory at 0x000100 with the command 03h")
+  (step (n 1) (insn "a reset")
+    (writes (write (reg "selected") (value "0")) (write (reg "sr") (value "0x00000006")) (write (reg "dmardlr") (value "0x00000004")) (write (reg "spi_ctrlr0") (value "0x03000000")))
+    (derivation "Both queues are empty. That the flags say so after a reset is the choice of the laboratory (REQ-D-SSI-STATUS-RESET).")
+    (source "§4.10.3; Tables 593 and 609"))
+  (step (n 2) (insn "0x70300 is written to CTRLR0, 3 to CTRLR1, 4 to BAUDR, 1 to SER and 1 to SSIENR")
+    (writes (write (reg "sr") (value "0x00000006")) (write (reg "risr") (value "0x00000001")) (write (reg "selected") (value "0")))
+    (derivation "Frames of 8 bits, in the fourth transfer mode. The transmit queue is at its level of 0, which is a cause of an interrupt. Without a word nothing begins.")
+    (source "§4.10.9.1.2; Tables 577 and 583"))
+  (step (n 3) (insn "3, 0, 1 and 0 are written to DR0")
+    (writes (write (reg "txflr") (value "0x00000004")) (write (reg "sr") (value "0x00000002")) (write (reg "risr") (value "0x00000000")) (write (reg "selected") (value "0")))
+    (derivation "The command and the address wait. BUSY is not set yet.")
+    (source "§4.10.9.1.2"))
+  (step (n 4) (insn "4 cycles")
+    (writes (write (reg "txflr") (value "0x00000003")) (write (reg "sr") (value "0x00000003")) (write (reg "selected") (value "1")))
+    (derivation "The transfer has begun: the pin is low, and the command is on its way.")
+    (source "§4.10.9.1.2"))
+  (step (n 5) (insn "128 cycles")
+    (writes (write (reg "txflr") (value "0x00000000")) (write (reg "rxflr") (value "0x00000000")) (write (reg "sr") (value "0x00000007")) (write (reg "selected") (value "1")))
+    (derivation "32 clocks later all four bytes are out, and nothing was kept of what came in meanwhile.")
+    (source "§4.10.8.4"))
+  (step (n 6) (insn "128 cycles")
+    (writes (write (reg "rxflr") (value "0x00000004")) (write (reg "sr") (value "0x0000000e")) (write (reg "risr") (value "0x00000011")) (write (reg "selected") (value "0")))
+    (derivation "Four frames have come, one more than CTRLR1 says. The transfer is over.")
+    (source "§4.10.8.4; Table 578"))
+  (step (n 7) (insn "nothing")
+    (writes (write (reg "dr") (value "0x00000011")))
+    (derivation "The first byte. A read of the queue does not turn round what came.")
+    (source "§4.10.3; §4.10.12.2")))

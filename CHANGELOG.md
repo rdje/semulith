@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0013 (leaf MCU-RP2040.2 slice l) — The interface of the RP2040 to its flash memory
+
+The Raspberry Pi Pico has no program memory of its own: every program comes over a few wires from a chip beside it. The block that speaks over
+them has a model now. A program can send commands by hand through two queues, as the boot ROM of the chip does, or simply read an address, and the
+block makes the whole transfer. The contract has 82 rules, a book and a model, and 195 mistakes planted on purpose were all caught.
+
+The flash memory that was written for the FE310 answers it without a change: it is read in six ways, erased, and written. No board uses the block yet.
+
 ## SEMULITH-P7-0017 (leaf P7-COMPUTER.5 slice a) — Linux restarts, and only the disk remembers
 
 Linux on the third board can now restart the whole machine while it is busy with its disk and its network. We compared each start with a fresh one from power-on, and they are the same to the byte. The only thing that outlives a restart is the disk, as it should be.
@@ -281,12 +289,4 @@ from and stores to every device and compares the models with these files.
 `python3 scripts/board_rules.py FILE` says which rules a board's description breaks, and why each rule is there. The list
 has 35 rules with their sources; 29 are kept, each with a proof, and 6 are open, each with an owner. Four kinds of
 broken board that passed before are refused now, among them two devices of one name.
-
-## SEMULITH-P7-0019 (leaf P7-COMPUTER.6 slice b) — A run can stop and go on later
-
-You can now stop a run at any step, save it to a file, and go on later as if nothing had happened. That makes it easy to start Linux once and try many things from the same point. Files that are damaged or belong to something else are refused, with the reason.
-
-## SEMULITH-P7-0018 (leaf P7-COMPUTER.6 slice a) — The whole state of a machine can be saved and put back
-
-Everything our second and third machines are doing at a given moment can now be saved and put back. We tested it by stopping each firmware probe after every single step, moving it to another machine, and going on. Nothing changed.
 

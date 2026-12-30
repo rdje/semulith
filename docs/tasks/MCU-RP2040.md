@@ -124,6 +124,14 @@ register description as data, and the Raspberry Pi Pico is a board that people h
   clears the errors, and that the time-out needs its mask. Thirteen rules name it.
   Two open points matter to a driver. Taken by the word, the first character without the queues would never interrupt; and the text about the DMA controller asks for a burst above the level, while its own table
   and example only work at the level. The model answers both in the way in which a program can work.
+  Slice l (`2026-12-30`, `SEMULITH-RP-0013`; evidence target/m0/devices/ssi): **`rp2040-ssi-lab-v0`**, the interface of the flash memory, dossier, book and model
+  (`crates/semulith-board/src/rp2040_ssi.rs`). 82 rules, of which the data sheet leaves 33 open for a board, and 16 expected steps that were derived by hand from it.
+  Choices worth naming. The block puts frames on the same lines as the serial interface of the FE310 (`crates/semulith-board/src/spi.rs`), so the flash memory that was written for that chip answers this one
+  without a change: six commands read it through the queues and through the window, and it is erased, written and read back. Rejected: a block that reads the bytes of the memory itself. A program that sends a
+  command in the wrong shape would then still get its data.
+  Two paths share one engine of stretches: a transfer from the queues passes clock by clock, and `Ssi::fetch` makes the whole transfer of one bus access at once and says how many cycles the bus waits.
+  Three points where the data sheet contradicts itself are open rules: the flags after a reset (the table of the registers says 0, their text says that an empty queue sets them), the level at which a burst is
+  asked for, and whether the window works over one line. `DMARDLR` is 4 after a reset by the text and 0 by its table; the text names the change, so it is a rule and not open.
 
 - ID: `MCU-RP2040.3` — **the chip, composed**
   Status: `pending`
@@ -145,7 +153,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2040.1` | `active` | slice b: the processor as a registered unit with its dossier and its book; done: the engine |
-| 2 | `MCU-RP2040.2` | `active` | slice l: the interface of the flash memory; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer, the watchdog, the serial port |
+| 2 | `MCU-RP2040.2` | `active` | slice m: the cache of the flash memory; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer, the watchdog, the serial port, the interface of the flash memory |
 
 ## Decisions
 
@@ -178,6 +186,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `2026-12-30` | `MCU-RP2040.2` i | the tests, checks and planted faults of the timer | 491 tests pass; 64 of 64 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` j | the tests, checks and planted faults of the watchdog | 500 tests pass; 56 of 56 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` k | the tests, checks and planted faults of the serial port | 518 tests pass; 206 of 206 faults caught |
+| `2026-12-30` | `MCU-RP2040.2` l | the tests, checks and planted faults of the interface of the flash memory | 536 tests pass; 195 of 195 faults caught |
 
 ## Commit Log
 
@@ -195,6 +204,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `MCU-RP2040.2` i | `SEMULITH-RP-0010` | the timer |
 | `MCU-RP2040.2` j | `SEMULITH-RP-0011` | the watchdog |
 | `MCU-RP2040.2` k | `SEMULITH-RP-0012` | the serial port |
+| `MCU-RP2040.2` l | `SEMULITH-RP-0013` | the interface of the flash memory |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -294,8 +304,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — the board crate's other tests are among these 518 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2040.2` slice l (`2026-12-30`, `SEMULITH-RP-0013`):
+
+- [x] **ROOT CAUSE (the issue)** — the interface of the flash memory of the RP2040 had no model: `git ls-files crates/semulith-board/src/rp2040_ssi.rs` named no file.
+- [x] **FIX** — `profiles/rp2040-ssi-lab-v0/`, `docs/models/rp2040-ssi-lab-v0/`, `crates/semulith-board/src/rp2040_ssi.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 536 passed; 0 failed`, with the 16 expected steps and 164 checks; `python3 -B target/m0/devices/mutate.py ssi rp2040_ssi` → 195 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 536 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice l done (`SEMULITH-RP-0013`): the interface of the flash memory.
 - `2026-12-30`: `.2` slice k done (`SEMULITH-RP-0012`): the serial port.
 - `2026-12-30`: `.2` slice j done (`SEMULITH-RP-0011`): the watchdog.
 - `2026-12-30`: `.2` slice i done (`SEMULITH-RP-0010`): the timer.
