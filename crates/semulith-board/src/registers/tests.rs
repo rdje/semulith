@@ -188,7 +188,7 @@ fn the_third_board_answers_where_its_registers_are() {
 }
 
 /// The registers in a part's own file, for a part that no board has yet. Each has 32 bits and is reached by a
-/// word, and an array has a fixed number of them, the next one right behind the last.
+/// word, and an array has a fixed number of them.
 pub(crate) fn of_part(text: &str) -> Vec<Register> {
     let number = |text: &str| match text.strip_prefix("0x") {
         Some(digits) => u64::from_str_radix(digits, 16).unwrap(),
@@ -201,9 +201,11 @@ pub(crate) fn of_part(text: &str) -> Vec<Register> {
             .split_once(") (width_bits 32) (access_bits 32) (access ")
             .unwrap();
         let (access, row) = row.split_once(')').unwrap();
-        let count = row.split_once("(apart 0x4) (count ").map(|(_, rest)| {
+        let count = row.split_once("(apart ").map(|(_, rest)| {
+            let (apart, rest) = rest.split_once(") (count ").unwrap();
             let count = number(rest.split(')').next().unwrap());
-            Each { apart: 4, count }
+            let apart = number(apart);
+            Each { apart, count }
         });
         registers.push(Register {
             name: name.to_owned().leak(),

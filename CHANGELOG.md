@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0003 (leaf MCU-NRF52833.2 slice c) — Devices of the micro:bit start each other
+
+A special part of the micro:bit's microcontroller lets one device start another while the processor sleeps: a button can start a timer, and the timer a measurement. This interconnect has a
+model. It has 32 channels, twelve of which are wired for good, and six groups that a task switches on and off together. The contract has 21 rules, and each of 65 changes to
+single lines was noticed by a test.
+
 ## SEMULITH-NR-0002 (leaf MCU-NRF52833.2 slice b) — A timer for the micro:bit
 
 The timers of the micro:bit's microcontroller have a model. One counts the periods of a clock of 16 MHz or the calls of a task, in 8, 16, 24 or 32 bits. It tells when it has reached one of
@@ -252,10 +258,4 @@ The text of each instruction was given to LLVM's assembler: 112,593 are the same
 repaired. 92 mistakes were planted, and the tests noticed all of them.
 
 A processor can also make a step without letting time go on. The chip then says how long it took, because its bus is slower for some devices.
-
-## SEMULITH-RP-0019 (leaf MCU-RP2040.2 slice r) — A flash memory that is read without being told to
-
-A microcontroller that runs its program from a serial flash memory sends a command and an address for each read. The Raspberry Pi Pico leaves the command
-out: one read tells the memory that the next one is a read too. The model of such a memory can do that now, if the type of memory can, and it leaves that
-state in the way the Pico's boot program asks for. 100 mistakes planted on purpose were all caught. The data sheet of the very memory on a Pico is asked for.
 

@@ -1,0 +1,35 @@
+;; expectations/channel.expected.sexp — reads of `nrf52833-ppi-lab-v0`, derived from the product specification by hand (MCU-NRF52833.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. `starts` is a bit for each channel that starts its tasks with this cycle of the clock.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/nrf52833-ppi-lab-v0/expectations/channel.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "a timer that starts two tasks of an event generator")
+  (step (n 1) (insn "a reset and a cycle")
+    (writes (write (reg "chen") (value "0x00000000")) (write (reg "eep0") (value "0x00000000")) (write (reg "starts") (value "0x00000000")))
+    (derivation "The values of the tables.")
+    (source "§6.15.2.3; §6.15.2.6"))
+  (step (n 2) (insn "EEP 0x4000a140, TEP 0x40014000 and FORK 0x40014004 of channel 3; the event 0x4000a140 and a cycle")
+    (writes (write (reg "starts") (value "0x00000000")) (write (reg "tep3") (value "0x40014000")) (write (reg "fork3") (value "0x40014004")))
+    (derivation "The channel is not enabled.")
+    (source "§6.15.2.3"))
+  (step (n 3) (insn "0x8 is written to CHENSET; the event 0x4000a140")
+    (writes (write (reg "chen") (value "0x00000008")) (write (reg "chenclr") (value "0x00000008")))
+    (derivation "The event waits for the clock.")
+    (source "§6.15"))
+  (step (n 4) (insn "a cycle")
+    (writes (write (reg "starts") (value "0x00000008")))
+    (derivation "One period later both tasks start.")
+    (source "§6.15"))
+  (step (n 5) (insn "a cycle")
+    (writes (write (reg "starts") (value "0x00000000")))
+    (derivation "One event is one start.")
+    (source "§6.15"))
+  (step (n 6) (insn "CHG of group 1 is 0x00100008, the task DIS of group 1, the event 0x4000a140 and a cycle")
+    (writes (write (reg "chen") (value "0x00000000")) (write (reg "starts") (value "0x00000000")))
+    (derivation "The group has disabled the channel.")
+    (source "§6.15; §6.15.2.2"))
+  (step (n 7) (insn "the task EN of group 1, the events 0x4000a140 and 0x40008140, and a cycle")
+    (writes (write (reg "chen") (value "0x00100008")) (write (reg "starts") (value "0x00100008")))
+    (derivation "Channel 20 belongs to the compare 0 of the timer 0.")
+    (source "§6.15.1, Table 65")))

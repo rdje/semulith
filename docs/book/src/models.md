@@ -132,6 +132,8 @@ Registered units:
   of the nRF52833, the chip of the micro:bit: sixteen tasks that make an event each. No board composes it yet.
 - **`nrf52833-timer-lab-v0`** (kind: device) — `docs/models/nrf52833-timer-lab-v0/`. A timer
   of the nRF52833, the chip of the micro:bit: a counter with up to six registers that take its value or wait for it. No board composes it yet.
+- **`nrf52833-ppi-lab-v0`** (kind: device) — `docs/models/nrf52833-ppi-lab-v0/`. The interconnect
+  of the nRF52833, the chip of the micro:bit: 32 channels that start a task when an event happens. No board composes it yet.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network
   device of VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 - **`computer-lab-v0`** (kind: board) — `docs/models/computer-lab-v0/`. The third board: the second one with

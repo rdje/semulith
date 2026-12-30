@@ -63,6 +63,7 @@ pub mod lan9118;
 pub mod light;
 pub mod netboard;
 pub mod nrf52833_egu;
+pub mod nrf52833_ppi;
 pub mod nrf52833_timer;
 pub mod nrf52_bus;
 pub mod oddboard;
