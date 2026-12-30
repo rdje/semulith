@@ -509,6 +509,13 @@ requirements (nrf52833-power-lab-v0)	profiles/nrf52833-power-lab-v0/profile.sexp
 obligations (nrf52833-power-lab-v0)	profiles/nrf52833-power-lab-v0/requirements.sexp	profiles/nrf52833-power-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 expected-results (nrf52833-power-lab-v0)	profiles/nrf52833-power-lab-v0/expectations/	-	-
 internal-contracts (nrf52833-power-lab-v0)	profiles/nrf52833-power-lab-v0/	docs/models/nrf52833-power-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
+configuration (nrf52833-clock-lab-v0)	profiles/nrf52833-clock-lab-v0/profile.sexp	-	-
+state (nrf52833-clock-lab-v0)	profiles/nrf52833-clock-lab-v0/state.sexp	profiles/nrf52833-clock-lab-v0/profile.sexp	PROFILE-CONSISTENCY
+pinned-sources (nrf52833-clock-lab-v0)	profiles/nrf52833-clock-lab-v0/sources.sexp	docs/models/nrf52833-clock-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
+requirements (nrf52833-clock-lab-v0)	profiles/nrf52833-clock-lab-v0/profile.sexp	profiles/nrf52833-clock-lab-v0/requirements.sexp	RECORD-SCHEMA
+obligations (nrf52833-clock-lab-v0)	profiles/nrf52833-clock-lab-v0/requirements.sexp	profiles/nrf52833-clock-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
+expected-results (nrf52833-clock-lab-v0)	profiles/nrf52833-clock-lab-v0/expectations/	-	-
+internal-contracts (nrf52833-clock-lab-v0)	profiles/nrf52833-clock-lab-v0/	docs/models/nrf52833-clock-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 configuration (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/profile.sexp	-	-
 state (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/state.sexp	profiles/virtio-net-lab-v0/profile.sexp	PROFILE-CONSISTENCY
 pinned-sources (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/sources.sexp	docs/models/virtio-net-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL

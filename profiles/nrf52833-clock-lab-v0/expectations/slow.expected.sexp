@@ -1,0 +1,35 @@
+;; expectations/slow.expected.sexp — reads of `nrf52833-clock-lab-v0`, derived from the product specification by hand (MCU-NRF52833.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. `rises` is how many periods of the slow clock have begun in the step. Times are in microseconds.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/nrf52833-clock-lab-v0/expectations/slow.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "the slow clock")
+  (step (n 1) (insn "INTENSET 2 and the task LFCLKSTART; 999 microseconds")
+    (writes (write (reg "lfclkrun") (value "0x00000001")) (write (reg "lfclkstat") (value "0x00000000")) (write (reg "lfclkstarted") (value "0x00000000")) (write (reg "rises") (value "0")))
+    (derivation "The RC oscillator needs 1000.")
+    (source "§5.4.2; §5.4.4.4"))
+  (step (n 2) (insn "a microsecond")
+    (writes (write (reg "lfclkstarted") (value "0x00000001")) (write (reg "lfclkstat") (value "0x00010000")) (write (reg "lfclksrccopy") (value "0x00000000")) (write (reg "line") (value "1")))
+    (derivation "The source is 0, and the clock runs.")
+    (source "§5.4.3.19"))
+  (step (n 3) (insn "15,625 microseconds")
+    (writes (write (reg "rises") (value "512")))
+    (derivation "32,768 * 0.015625 = 512.")
+    (source "§5.4.4.4"))
+  (step (n 4) (insn "0 is written to EVENTS_LFCLKSTARTED; the task LFCLKSTOP; 15,625 microseconds")
+    (writes (write (reg "lfclkrun") (value "0x00000000")) (write (reg "lfclkstat") (value "0x00000000")) (write (reg "rises") (value "0")))
+    (derivation "The clock stands.")
+    (source "§5.4.2"))
+  (step (n 5) (insn "1 is written to LFCLKSRC; the task LFCLKSTART; 1000 microseconds")
+    (writes (write (reg "lfclkstat") (value "0x00010000")) (write (reg "lfclksrccopy") (value "0x00000001")) (write (reg "lfclkstarted") (value "0x00000000")))
+    (derivation "The RC oscillator gives the clock until the crystal runs.")
+    (source "§5.4.2"))
+  (step (n 6) (insn "248,999 microseconds")
+    (writes (write (reg "lfclkstat") (value "0x00010000")) (write (reg "lfclkstarted") (value "0x00000000")))
+    (derivation "8192 periods are 250,000 microseconds, and one is missing.")
+    (source "§5.4.3.23"))
+  (step (n 7) (insn "a microsecond")
+    (writes (write (reg "lfclkstat") (value "0x00010001")) (write (reg "lfclkstarted") (value "0x00000001")))
+    (derivation "The crystal gives it: the source is 1.")
+    (source "§5.4.2; §5.4.3.19")))

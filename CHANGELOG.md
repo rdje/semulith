@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0011 (leaf MCU-NRF52833.2 slice k) — The micro:bit's slow clock keeps exact time
+
+The chip of the micro:bit has two clocks, and the part that controls them has a model now. A program starts a crystal before it uses the radio, and the slow clock of 32,768 Hz before it counts
+seconds. The model gives that clock edge by edge, without a rounding error. It also has the calibration of the oscillator inside the chip and the timer for the next one.
+The contract has 61 rules, and each of 160 changes to single lines was noticed by a test.
+
 ## SEMULITH-NR-0010 (leaf MCU-NRF52833.2 slice j) — A program for the micro:bit can ask why the chip was reset
 
 The chip of the micro:bit has a power control, and it has a model now. It warns a program before the battery is empty, turns sections of the memory off, and puts the chip into its deepest sleep.
@@ -237,21 +243,4 @@ row. It shares its base with the generator for Arm's instructions.
 41 tests pass. Each arithmetic instruction runs with every pair of values, and each instruction with every register that it can name. Random
 programs gave the same registers and flags as QEMU's Arduino UNO at each of 254,301 states. 3,019 changes were made to the crate one at a time,
 and the tests noticed each one that changes what the processor does. The engine is not yet part of a board, and has no dossier yet.
-
-## SEMULITH-RP-0037 (leaf MCU-RP2040.1 slice c) — The first Arm processor is a unit
-
-`cortex-m0plus-lab-v0` is Arm's Cortex-M0+ as it stands in the RP2040. The engine was there; now it has a dossier and a book. 50 rules say what it does, and
-where: 17 of them answer something that Arm's manuals leave open.
-
-16 small programs hold it to that. What each of their 494 steps changes was worked out by hand from the manuals before the program ran, with every
-register, flag, word of memory and cycle. At the first run four steps differed, and each time the record was wrong and not the engine.
-
-Each rule names the step that shows it, and what a processor without the rule would have done there. 41 mistakes were planted in these tests, in
-the gate and in the comparison with QEMU, and all were caught. Of 420 changes in the engine, the 16 programs alone noticed 310; the other tests of the crate notice the rest.
-
-3,000 new random programs, 3,414,494 steps, do the same on QEMU. Two of them met something that QEMU has beyond this processor and that the
-comparison did not know yet; it does now.
-
-The book also says where the model is known to differ from the real processor: when a more urgent interrupt comes while another one begins, and when an
-interrupt comes within a list of registers.
 

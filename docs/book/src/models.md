@@ -148,6 +148,8 @@ Registered units:
   sensor of the nRF52833, the chip of the micro:bit: one measurement for each start. No board composes it yet.
 - **`nrf52833-power-lab-v0`** (kind: device) — `docs/models/nrf52833-power-lab-v0/`. The power control of
   the nRF52833, the chip of the micro:bit: its supply, its memory in sections, and why it was reset. No board composes it yet.
+- **`nrf52833-clock-lab-v0`** (kind: device) — `docs/models/nrf52833-clock-lab-v0/`. The clock control of
+  the nRF52833, the chip of the micro:bit: its crystals, its slow clock, and the calibration. No board composes it yet.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network
   device of VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 - **`computer-lab-v0`** (kind: board) — `docs/models/computer-lab-v0/`. The third board: the second one with
