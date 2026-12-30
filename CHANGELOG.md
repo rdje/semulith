@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-AV-0015 (leaf MCU-AVR.2 slice m) — The Arduino UNO compares two voltages
+
+The comparator of the ATmega328P has a model. It says at each moment which of two voltages is the higher one, which is how a program notices that a battery runs low, or takes the time of an edge with timer 1.
+
+The contract has 20 rules, and 7 of them are points that the data sheet leaves open. Each of 59 changes to single lines of the model was noticed by a test.
+
 ## SEMULITH-AV-0014 (leaf MCU-AVR.2 slice l) — The Arduino UNO speaks I2C
 
 The two-wire interface of the ATmega328P has a model. Clocks, sensors, small displays and memories are connected this way: two wires for all of them, and each has an address. Arduino's library `Wire` uses it. The model sends and receives as a master and as a

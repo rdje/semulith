@@ -128,6 +128,9 @@ manual of the instructions 166. Both are public.
   (`crates/semulith-board/src/atmega328p_twi.rs`). 54 rules, of which the data sheet leaves 14 open for a board, and 31 expected steps that were derived by hand from it.
   Choices worth naming. The model has only the two wires, and every master counts from their edges. So two masters agree on one clock, and the one that finds a zero where it let a one go has lost, without either knowing of the other.
   The tables have no row for a master that goes on after a no to an address that it wanted to read. The point is open.
+  Slice m (`2026-12-30`, `SEMULITH-AV-0015`; evidence target/avr/devices/comparator): **`atmega328p-comparator-lab-v0`**, the comparator, dossier, book and model
+  (`crates/semulith-board/src/atmega328p_comparator.rs`). 20 rules, of which the data sheet leaves 7 open for a board, and 10 expected steps that were derived by hand from it.
+  Choices worth naming. A voltage is a whole number of microvolts, so a comparison has one answer. The pins of the comparator come from outside, and the chip will say when the converter lends it one of its own.
 
 - ID: `MCU-AVR.3` — **the chip, composed**
   Status: `pending`
@@ -149,7 +152,7 @@ manual of the instructions 166. Both are public.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-AVR.1` | `active` | slice c: the processor as a registered unit; done: the engine, programs as text |
-| 2 | `MCU-AVR.2` | `active` | slice m: the comparator; done: the ports, the external interrupts, the prescaler of two timers, timer 0, timer 1, of 16 bits, timer 2, the serial port, the clock and the ways to sleep, the resets and the watchdog, the EEPROM, the SPI port, the two-wire interface |
+| 2 | `MCU-AVR.2` | `active` | slice n: the converter; done: the ports, the external interrupts, the prescaler of two timers, timer 0, timer 1, of 16 bits, timer 2, the serial port, the clock and the ways to sleep, the resets and the watchdog, the EEPROM, the SPI port, the two-wire interface, the comparator |
 
 ## Decisions
 
@@ -183,6 +186,7 @@ manual of the instructions 166. Both are public.
 | `2026-12-30` | `MCU-AVR.2` j | the tests and checks of the EEPROM; every line of the model changed in turn | 802 tests pass; 104 of 104 changes noticed |
 | `2026-12-30` | `MCU-AVR.2` k | the tests and checks of the SPI port; every line of the model changed in turn | 810 tests pass; 153 of 153 changes noticed |
 | `2026-12-30` | `MCU-AVR.2` l | the tests and checks of the two-wire interface; every line of the model changed in turn | 820 tests pass; 235 of 235 changes noticed |
+| `2026-12-30` | `MCU-AVR.2` m | the tests and checks of the comparator; every line of the model changed in turn | 826 tests pass; 59 of 59 changes noticed |
 
 ## Commit Log
 
@@ -202,6 +206,7 @@ manual of the instructions 166. Both are public.
 | `MCU-AVR.2` j | `SEMULITH-AV-0012` | the EEPROM |
 | `MCU-AVR.2` k | `SEMULITH-AV-0013` | the SPI port |
 | `MCU-AVR.2` l | `SEMULITH-AV-0014` | the two-wire interface |
+| `MCU-AVR.2` m | `SEMULITH-AV-0015` | the comparator |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -317,8 +322,17 @@ manual of the instructions 166. Both are public.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 820 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-AVR.2` slice m (`2026-12-30`, `SEMULITH-AV-0015`):
+
+- [x] **ROOT CAUSE (the issue)** — the comparator of the ATmega328P had no model: `git ls-files crates/semulith-board/src/atmega328p_comparator.rs` named no file.
+- [x] **FIX** — `profiles/atmega328p-comparator-lab-v0/`, `docs/models/atmega328p-comparator-lab-v0/`, `crates/semulith-board/src/atmega328p_comparator.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 826 passed; 0 failed`, with the 10 expected steps and 40 checks; `python3 -B target/avr/devices/lines.py comparator atmega328p_comparator` → 59 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 826 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice m done (`SEMULITH-AV-0015`): the comparator.
 - `2026-12-30`: `.2` slice l done (`SEMULITH-AV-0014`): the two-wire interface.
 - `2026-12-30`: `.2` slice k done (`SEMULITH-AV-0013`): the SPI port.
 - `2026-12-30`: `.2` slice j done (`SEMULITH-AV-0012`): the EEPROM.
