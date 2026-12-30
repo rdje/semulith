@@ -1,0 +1,40 @@
+;; references.sexp — the other models that `cortex-m4-lab-v0` (ARM-ALL.2, 2026-12-30) can be compared with.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/cortex-m4-lab-v0/references.sexp schema/references.sexp
+
+(references
+  (profile "cortex-m4-lab-v0")
+  (retrieved "2026-12-30")
+  (work_dir "target/refs")
+  (host (os "macOS 27.2.1") (kernel "Darwin 27.2.0") (arch "arm64") (cxx "not used: the candidate was installed as a program")
+        (note "The program came from the package manager of the host. Nothing was built for this unit."))
+  (candidate
+    (id "qemu-system-arm")
+    (role "a second model of the architecture, step by step on random programs")
+    (status "obtained")
+    (kind "installed program")
+    (origin "https://www.qemu.org")
+    (version "11.1.1")
+    (binary "qemu-system-arm, as the package manager installed it")
+    (binary_sha256 "9cf6706396f03e3b75196da642cfb2d0c0f94968f468c6a9aa7927cfd39f236b")
+    (invocation "python3 scripts/compare_armv7m.py plain|system|float|float-system")
+    (matched_scope "The machine `mps2-an386`, a Cortex-M4 with its floating-point unit. What the manuals leave open and QEMU answers otherwise is counted by name and is not a difference. Not compared: cycles, the count of the timer, sleep, and the lockup, at which QEMU stops.")
+    (trace_granularity "every register and the status before every instruction")
+    (injection "-gdb <device> (a debugger over the network: registers, memory, single steps), with -S to begin only when it says so. This unit's runs use neither: each gives a whole program with -kernel.")
+    (terms "GPL-2.0. Run as a program of its own; nothing of it is copied or linked.")
+    (lineage "Written by others, from the same architecture. Its arithmetic for floating-point numbers is Berkeley SoftFloat."))
+  (candidate
+    (id "llvm-mc")
+    (role "a second assembler: the encoding of every instruction that a guest can write")
+    (status "obtained")
+    (kind "installed program")
+    (origin "https://llvm.org")
+    (version "21.1.8")
+    (binary "llvm-mc, as the package manager installed it")
+    (binary_sha256 "a133617f95179ee3d103c4b99b10d8bf3292b0c5a2f0f0fee9de15bcd4d2f854")
+    (invocation "python3 scripts/compare_thumb2_text.py")
+    (matched_scope "The text and the encoding of about 176,000 instructions, both ways. Nothing is run.")
+    (trace_granularity "one instruction")
+    (injection "The text or the bytes of the instructions, from a file or from the standard input; it holds no state.")
+    (terms "Apache-2.0 with LLVM exceptions. Run as a program of its own; nothing of it is copied or linked.")
+    (lineage "Written by others, from the same architecture.")))

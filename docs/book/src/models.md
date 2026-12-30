@@ -23,6 +23,8 @@ Registered units:
   FE310-G002 microcontroller, on the same engine as the 64-bit one (`MCU-FE310.1`).
 - **`cortex-m0plus-lab-v0`** (kind: processor) — `docs/models/cortex-m0plus-lab-v0/`. Arm's Cortex-M0+
   as it stands in the RP2040 microcontroller: Armv6-M, with an engine of its own (`MCU-RP2040.1`).
+- **`cortex-m4-lab-v0`** (kind: processor) — `docs/models/cortex-m4-lab-v0/`. Arm's Cortex-M4
+  with its floating-point unit, as it stands in the nRF52833 microcontroller: Armv7-M, with an engine of its own (`ARM-ALL.2`).
 - **`avre-plus-lab-v0`** (kind: processor) — `docs/models/avre-plus-lab-v0/`. Microchip's AVR of 8 bits
   as it stands in the ATmega328P, the chip of the Arduino UNO: the core AVRe+, with an engine of its own (`MCU-AVR.1`).
 - **`netboard-lab-v0`** (kind: board) — `docs/models/netboard-lab-v0/`.

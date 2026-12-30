@@ -585,6 +585,15 @@ reference-dossier (cortex-m0plus-lab-v0)	profiles/cortex-m0plus-lab-v0/reference
 reference-dossier (cortex-m0plus-lab-v0)	profiles/cortex-m0plus-lab-v0/references.sexp	docs/models/cortex-m0plus-lab-v0/src/materials/reference-models.md	MATERIALS-BILL
 guest-programs (cortex-m0plus-lab-v0)	profiles/cortex-m0plus-lab-v0/guests/	-	-
 internal-contracts (cortex-m0plus-lab-v0)	profiles/cortex-m0plus-lab-v0/	docs/models/cortex-m0plus-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
+configuration (cortex-m4-lab-v0)	profiles/cortex-m4-lab-v0/profile.sexp	-	-
+state (cortex-m4-lab-v0)	profiles/cortex-m4-lab-v0/state.sexp	profiles/cortex-m4-lab-v0/profile.sexp	PROFILE-CONSISTENCY
+requirements (cortex-m4-lab-v0)	profiles/cortex-m4-lab-v0/profile.sexp	profiles/cortex-m4-lab-v0/requirements.sexp	RECORD-SCHEMA
+obligations (cortex-m4-lab-v0)	profiles/cortex-m4-lab-v0/requirements.sexp	profiles/cortex-m4-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
+pinned-sources (cortex-m4-lab-v0)	profiles/cortex-m4-lab-v0/sources.sexp	docs/models/cortex-m4-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
+reference-dossier (cortex-m4-lab-v0)	profiles/cortex-m4-lab-v0/references.sexp	docs/models/cortex-m4-lab-v0/src/materials/encoding-tables.md	MATERIALS-BILL
+reference-dossier (cortex-m4-lab-v0)	profiles/cortex-m4-lab-v0/references.sexp	docs/models/cortex-m4-lab-v0/src/materials/reference-models.md	MATERIALS-BILL
+guest-programs (cortex-m4-lab-v0)	profiles/cortex-m4-lab-v0/guests/	-	-
+internal-contracts (cortex-m4-lab-v0)	profiles/cortex-m4-lab-v0/	docs/models/cortex-m4-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 configuration (avre-plus-lab-v0)	profiles/avre-plus-lab-v0/profile.sexp	-	-
 state (avre-plus-lab-v0)	profiles/avre-plus-lab-v0/state.sexp	profiles/avre-plus-lab-v0/profile.sexp	PROFILE-CONSISTENCY
 requirements (avre-plus-lab-v0)	profiles/avre-plus-lab-v0/profile.sexp	profiles/avre-plus-lab-v0/requirements.sexp	RECORD-SCHEMA

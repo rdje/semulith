@@ -113,6 +113,18 @@ A program built for any Arm processor runs here on a model of that processor, an
   and conditions for which it has no text. None is different. Two mistakes came out this way: `TBH` has its shift in the manual, and a product takes the short form
   with its operands the other way round too.
 
+  Slice e (`2026-12-30`, `SEMULITH-ARM-0006`; evidence target/cm4/e): **the processor is a unit**, `cortex-m4-lab-v0`: Arm's Cortex-M4 with its floating-point unit and the options that the
+  nRF52833 has. Its dossier has 82 rules, of which the manuals leave 21 open, and 6 things that the processor expects of its surroundings. 27 programs with
+  1,272 steps are its guests. The record of each was worked out by hand from Arm's manuals before the program ran, and names everything that a step changes.
+  All 385 encodings run, and each of the 293 names that a program can write.
+
+  Where the engine and a record differed, the record was wrong each time. The unit's book names the four kinds of mistake.
+
+  Mistakes were planted in the tests as well. Three were not noticed at first: no guest reached for the addresses of single bits, which this chip does not have,
+  and the test that names idle instructions looked neither behind an IT nor at an instruction that only ever faults. A step and a stricter test closed that.
+
+  Known to differ from the chip, and in the book: an interrupt does not break off a list of registers or a division, nor does it overtake the beginning of another one.
+
 - ID: `ARM-ALL.3` — **Armv8-M: Cortex-M23, M33, M35P, M52, M55 and M85**
   Status: `pending`
   Goal: first the M23 and the M33 without, then with the Security Extension; then the vector instructions (Helium) of the M52, M55 and M85.
@@ -156,7 +168,7 @@ A program built for any Arm processor runs here on a model of that processor, an
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `ARM-ALL.1` | `active` | built and tested; it lands with the steps of `MCU-RP2040` |
-| 2 | `ARM-ALL.2` | `active` | slice e: the unit of the Cortex-M4 with its dossier and book; done: its whole engine, programs as text |
+| 2 | `ARM-ALL.2` | `active` | slice f: the M3 and the M7, which adds double precision, caches and close memory; done: the engine of the Cortex-M4, programs as text, its unit with a book |
 | 3 | `ARM-ALL.3` | `pending` | completes the Cortex-M family |
 
 ## Decisions
@@ -182,6 +194,7 @@ A program built for any Arm processor runs here on a model of that processor, an
 | `2026-12-30` | `ARM-ALL.2` b | the crate's tests; random programs against QEMU; the new lines changed in turn | 101 tests pass; 2,000 programs, 10,380,639 states, 0 differences; 2,496 of 2,496 changes noticed |
 | `2026-12-30` | `ARM-ALL.2` c | the crate's tests; the arithmetic beside a real processor; random programs against QEMU; the new lines changed in turn | 134 tests pass; 25 million cases and 3,600 programs with 17,401,498 states, 0 differences; 2,979 of 2,979 changes noticed |
 | `2026-12-30` | `ARM-ALL.2` d | the tests of the four crates; the text of the instructions to LLVM's assembler; every line of the assembler changed in turn | 146 tests pass; 175,735 instructions the same as LLVM's, 0 different; 804 of 804 changes noticed |
+| `2026-12-30` | `ARM-ALL.2` e | the guests against their records; mistakes planted in the tests and the records; changes of the engine that only the guests judge; new random programs against QEMU | 154 tests pass; 39 of 39 mistakes caught; 1,477 of 2,311 changes of the engine noticed by the guests alone; 2,000 programs and 10,197,745 states, 0 differences |
 
 ## Commit Log
 
@@ -192,6 +205,7 @@ A program built for any Arm processor runs here on a model of that processor, an
 | `ARM-ALL.2` b | `SEMULITH-ARM-0003` | the DSP extension of Armv7-M |
 | `ARM-ALL.2` c | `SEMULITH-ARM-0004` | the floating-point unit of the Cortex-M4 and the judge of its arithmetic |
 | `ARM-ALL.2` d | `SEMULITH-ARM-0005` | the assembler for Armv7-M, its inverse and its comparison |
+| `ARM-ALL.2` e | `SEMULITH-ARM-0006` | `profiles/cortex-m4-lab-v0/`, `docs/models/cortex-m4-lab-v0/`, and the guests' test |
 
 `ARM-ALL.2` slice a (`2026-12-30`, `SEMULITH-ARM-0002`):
 
@@ -225,8 +239,17 @@ A program built for any Arm processor runs here on a model of that processor, an
 - [x] **NO REGRESSION** — `cargo test -p semulith-asm -p semulith-avr -p semulith-armv6m` → `test result: ok. 6 passed; 0 failed`, `test result: ok. 48 passed; 0 failed` and `test result: ok. 81 passed; 0 failed`; 67,034 instructions of the AVR and 112,593 of Armv6-M the same as LLVM's, as many as before.
 - [x] **LOCKSTEP** — the tree and its row, the crate table, the tool table, the book's page of the Arm processors and the reference of the crates, live documents.
 
+`ARM-ALL.2` slice e (`2026-12-30`, `SEMULITH-ARM-0006`):
+
+- [x] **ROOT CAUSE (the issue)** — the processor had an engine and no dossier: `git ls-files profiles/cortex-m4-lab-v0 docs/models/cortex-m4-lab-v0` named no file.
+- [x] **FIX** — `profiles/cortex-m4-lab-v0/`, `docs/models/cortex-m4-lab-v0/`, `crates/semulith-armv7m/src/guests.rs` with `guests/checks.rs`; three manuals adopted in the materials catalogue; the rows of the unit in the registers.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-armv7m` → `test result: ok. 154 passed; 0 failed`, with 1,272 steps and 176 checks; `python3 -B target/cm4/e/faults.py` → 39 planted mistakes, 39 caught.
+- [x] **NO REGRESSION** — 293 of 293 forms of the new unit are exercised; the engine is not changed, and 2,000 random programs do the same on QEMU, 0 differences, rc=0.
+- [x] **LOCKSTEP** — the tree and its row, README, the architecture's table, the tool table, the list of models, the book's page about Arm, live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice e (`SEMULITH-ARM-0006`): the Cortex-M4 as a unit.
 - `2026-12-30`: `.2` slice d (`SEMULITH-ARM-0005`): programs for the Cortex-M4 as text.
 - `2026-12-30`: `.2` slice c (`SEMULITH-ARM-0004`): the floating-point unit of the Cortex-M4.
 - `2026-12-30`: `.2` slice b (`SEMULITH-ARM-0003`): the instructions for signal processing.

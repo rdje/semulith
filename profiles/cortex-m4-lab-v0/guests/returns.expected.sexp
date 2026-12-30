@@ -1,0 +1,42 @@
+;; returns.expected.sexp — A handler returns with a value that means nothing.
+;; Worked out from Arm's manuals, before the program ran (ARM-ALL.2, 2026-12-30). `writes` has everything that a step changes.
+;; An instruction stands here without `.w`, and with its condition behind it.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/cortex-m4-lab-v0/guests/returns.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "guests/returns.s")
+  (entry "0x100")
+  (instructions 8)
+  (step (n 1) (insn "movs r0, #5")
+    (writes (write (reg "r0") (value "0x00000005")) (write (reg "cycles") (value "1")))
+    (derivation "Something for the frame.")
+    (source "§A7.7.76"))
+  (step (n 2) (insn "svc #1")
+    (writes (write (reg "mem 0x20003fe0") (value "0x00000005")) (write (reg "mem 0x20003ff4") (value "0xffffffff")) (write (reg "mem 0x20003ff8") (value "0x00000104")) (write (reg "mem 0x20003ffc") (value "0x01000000")) (write (reg "msp") (value "0x20003fe0")) (write (reg "lr") (value "0xfffffff9")) (write (reg "ipsr") (value "11")) (write (reg "pc") (value "0x00000108")))
+    (derivation "A call of the system.")
+    (source "§A7.7.178, §B1.5.6"))
+  (step (n 3) (insn "ldr r1, =0xfffffff5")
+    (writes (write (reg "r1") (value "0xfffffff5")) (write (reg "cycles") (value "2")))
+    (derivation "It looks like a return, and table B1-8 does not have it.")
+    (source "§B1.5.8"))
+  (step (n 4) (insn "bx r1")
+    (writes (write (reg "lr") (value "0xfffffff5")) (write (reg "ipsr") (value "3")) (write (reg "pc") (value "0x0000010c")) (write (reg "cycles") (value "8")))
+    (derivation "A UsageFault begins in place of the return, with the value in LR; the frame stays. Its handler is switched off, so it is a HardFault.")
+    (source "§B1.5.8"))
+  (step (n 5) (insn "mov r2, lr")
+    (writes (write (reg "r2") (value "0xfffffff5")) (write (reg "cycles") (value "1")))
+    (derivation "The handler can see it.")
+    (source "§A7.7.77"))
+  (step (n 6) (insn "ldr r1, =0xfffffff9")
+    (writes (write (reg "r1") (value "0xfffffff9")) (write (reg "cycles") (value "2")))
+    (derivation "Back to a program on the main stack.")
+    (source "§B1.5.8"))
+  (step (n 7) (insn "bx r1")
+    (writes (write (reg "r1") (value "0x00000000")) (write (reg "r2") (value "0x00000000")) (write (reg "lr") (value "0xffffffff")) (write (reg "ipsr") (value "0")) (write (reg "msp") (value "0x20004000")) (write (reg "pc") (value "0x00000104")) (write (reg "cycles") (value "12")))
+    (derivation "The frame is still that of the call.")
+    (source "§B1.5.8"))
+  (step (n 8) (insn "mov r3, r0")
+    (writes (write (reg "r3") (value "0x00000005")) (write (reg "cycles") (value "1")))
+    (derivation "The program goes on.")
+    (source "§A7.7.77")))

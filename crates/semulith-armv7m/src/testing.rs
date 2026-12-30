@@ -55,6 +55,12 @@ impl Memory {
         u32::from_le_bytes([p[0], p[1], p[2], p[3]])
     }
 
+    /// The halfword at `addr`, and 0 where nothing is.
+    pub fn half(&mut self, addr: u32) -> u32 {
+        let place = self.place(u64::from(addr), 2);
+        place.map_or(0, |p| u32::from(u16::from_le_bytes([p[0], p[1]])))
+    }
+
     pub fn set_word(&mut self, addr: u32, value: u32) {
         self.place(u64::from(addr), 4)
             .expect("memory")
@@ -119,6 +125,19 @@ impl Machine {
         cpu.reset(&mut memory).expect("the contract");
         memory.accesses.clear();
         Self { cpu, memory }
+    }
+
+    /// A processor after its reset, with a whole program from address 0 on and nothing else in memory.
+    pub fn with_image(options: Options, image: &[u16]) -> Self {
+        let mut machine = Self::new(options, &[]);
+        machine.memory.low.fill(0);
+        machine.memory.put(0, image);
+        machine
+            .cpu
+            .reset(&mut machine.memory)
+            .expect("the contract");
+        machine.memory.accesses.clear();
+        machine
     }
 
     pub fn step(&mut self) -> Step {

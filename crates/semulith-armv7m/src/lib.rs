@@ -22,6 +22,8 @@ pub mod definition;
 pub mod exceptions;
 pub mod float;
 mod fpu;
+#[cfg(test)]
+mod guests;
 pub mod numbers;
 pub mod processor;
 pub mod protection;

@@ -1,5 +1,16 @@
 # CHANGELOG.md
 
+## SEMULITH-ARM-0006 (leaf ARM-ALL.2 slice e) — The Cortex-M4 of the micro:bit V2 is a unit
+
+`cortex-m4-lab-v0` is Arm's Cortex-M4 as it stands in the nRF52833, the chip of the micro:bit V2. The engine was there; now it has a dossier and a book. 82 rules say what it does,
+and where: 21 of them answer something that Arm's manuals leave open.
+
+27 small programs hold it to that. What each of their 1,272 steps changes was worked out by hand before the program ran, with every register, flag, word of memory and
+cycle. Where engine and record differed, the record was wrong. All 385 encodings run, and all 293 names of instructions.
+
+39 mistakes were planted in these tests, and all are caught; three were not at first, and the tests became stricter. Of 2,311 changes in the engine, the 27 programs alone
+noticed 1,477; the other tests of the crate notice all of them. 2,000 new random programs, 10,197,745 steps, do the same on QEMU. The devices of the chip come next.
+
 ## SEMULITH-ARM-0005 (leaf ARM-ALL.2 slice d) — Programs for the Cortex-M4 as text
 
 The crate `semulith-armv7m` has an assembler, and its inverse. Both read the instruction table from which the engine is made, so they know what the processor
@@ -242,10 +253,4 @@ A button at a pin can now interrupt a program of the ATmega328P, or wake the chi
 level, and 23 pins share three that come with any change. The model sets each flag in the clock cycle that the data sheet's timing diagram shows.
 The contract has 27 rules, and each of 75 changes to single lines of the model was noticed by a test. The data sheet contradicts itself on one point:
 one chapter says that an edge wakes the chip from a deep sleep, and another that only a low level does.
-
-## SEMULITH-AV-0003 (leaf MCU-AVR.2 slice a) — The pins of the Arduino UNO
-
-Everything that an Arduino board does to the world goes through the pins of its microcontroller, and so does its lamp. The ports of the ATmega328P have a
-model now. A program makes a pin an output or an input, toggles it with a single write, and reads it back one cycle later, as the data sheet draws it.
-The contract has 23 rules, a book and a model, and each of 59 changes to single lines of it was noticed by a test.
 

@@ -10,7 +10,7 @@ architecture, and a processor is that engine with options.
 | Architecture | Processors | State | Manuals that are missing | Judge |
 | --- | --- | --- | --- | --- |
 | Armv6-M | Cortex-M0, M0+, M1 | in work: the M0+ first, for the Raspberry Pi Pico | none | QEMU: M0 |
-| Armv7-M | Cortex-M3, M4, M7 | in work: the M4 first, for the micro:bit V2; its engine is here | none | QEMU: M3, M4, M7 |
+| Armv7-M | Cortex-M3, M4, M7 | in work: the M4 first, for the micro:bit V2; the M4 is a unit, `cortex-m4-lab-v0` | none | QEMU: M3, M4, M7 |
 | Armv8-M | Cortex-M23, M33, M35P, M52, M55, M85 | planned | the M35P's | QEMU: M33, M55 |
 | Armv8-A and Armv9-A, 64-bit | Cortex-A34 to A78, A510 and later, Cortex-X, Neoverse | planned: the A76 first | those of the A34, the A65, the Neoverse V2 and the newest ones | QEMU: twelve of them, the A76 among them |
 | Armv7-A, and 32-bit Armv8-A | Cortex-A5, A7, A8, A9, A12, A15, A17, A32 | planned: the A8 first | the A12's | QEMU: A7, A8, A9, A15 |
@@ -54,6 +54,14 @@ you can repeat this with other cases; the two numbers are a seed and how many th
 
 ```sh
 cargo run --release -p semulith-armv7m --example judge_float 7 100
+```
+
+The processor has a book of its own, in `docs/models/cortex-m4-lab-v0/`. 82 rules say what it does and where the manual says so, and 27 small programs hold it to them. What each
+of their 1,272 steps changes was worked out by hand from Arm's manuals before the program ran. The programs are in `profiles/cortex-m4-lab-v0/guests/`, as text that you can read,
+change and assemble. To see all of them run:
+
+```sh
+cargo test -p semulith-armv7m guests
 ```
 
 What the engine does where Arm's manual leaves a choice is written in the decision record `docs/decisions/decision_v7m-what-the-architecture-leaves-open.md`. These

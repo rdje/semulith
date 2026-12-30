@@ -132,6 +132,13 @@ static BY_WORD: LazyLock<BTreeMap<&str, Vec<&Spelling>>> = LazyLock::new(|| {
     found
 });
 
+/// The words that name the instruction of a row.
+#[cfg(test)]
+pub(crate) fn words(row: usize) -> impl Iterator<Item = &'static str> {
+    let of_row = SPELLINGS.iter().filter(move |s| s.row == row);
+    of_row.map(|s| s.word.as_str())
+}
+
 /// A word and the fields that it says.
 type Said = (String, Vec<(&'static str, u32)>);
 

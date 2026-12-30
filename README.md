@@ -7,7 +7,7 @@ with reproducible evidence.
 
 | Kind | Today |
 | --- | --- |
-| CPU | RISC-V, 64 and 32 bits; Arm Cortex-M0+; AVR: [the list](docs/book/src/models.md) |
+| CPU | RISC-V, 64 and 32 bits; Arm Cortex-M0+ and M4; AVR: [the list](docs/book/src/models.md) |
 | DSP | `dsp56300-lab-v0`, a subset |
 | Device | serial ports, Ethernet, timer, interrupt controller, disk, test device |
 | Board | `netboard-`, `virtboard-`, `computer-`, `oddboard-`, `hifive1b-`, `pico-`, `uno-r3-lab-v0`: `semulith board run` |
