@@ -65,6 +65,7 @@ pub mod netboard;
 pub mod nrf52833_acl;
 pub mod nrf52833_clock;
 pub mod nrf52833_egu;
+pub mod nrf52833_ficr;
 pub mod nrf52833_gpio;
 pub mod nrf52833_gpiote;
 pub mod nrf52833_nvmc;

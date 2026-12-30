@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0015 (leaf MCU-NRF52833.2 slice o) — The micro:bit's chip knows its own name
+
+Every chip that leaves the factory carries some words that no program can change: which part it is, how much memory it has, a number that no other chip has, and an address for its radio.
+A micro:bit makes its own name out of that number, and the start-up code asks for the version of the chip. These registers have a model now, and the one who builds the chip says what stands
+there. The contract has 21 rules, and each of 50 changes to single lines was noticed by a test.
+
 ## SEMULITH-NR-0014 (leaf MCU-NRF52833.2 slice n) — A micro:bit program can lock parts of the flash memory
 
 A small program that starts first, a loader, must not be damaged by the programs that run after it. The micro:bit's chip lets it name up to eight regions of the flash memory that nobody
@@ -245,11 +251,4 @@ measures how long a pulse was.
 
 The contract has 52 rules, and 10 of them are points that the data sheet leaves open. One test draws whole rounds of the counter for every mode from the sentences of the data sheet, and one looks for the edges of random inputs in a list of all
 samples. Each of 239 changes to single lines of the model, and of the counter that it shares with timer 0, was noticed by a test.
-
-## SEMULITH-AV-0006 (leaf MCU-AVR.2 slice d) — The Arduino UNO measures time and makes pulses
-
-Timer 0 of the ATmega328P has a model. It counts what the prescaler gives it, interrupts the program at times that the program chooses, and makes pulses of a chosen width at two pins, with which a lamp glows at half its brightness.
-
-The contract has 38 rules, and 8 of them are points that the data sheet leaves open. A test draws whole rounds of the counter for every mode from the sentences of the data sheet, and compares the counter, both outputs and the flags with the
-model clock by clock. Each of 168 changes to single lines of the model was noticed by a test.
 
