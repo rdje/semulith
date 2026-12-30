@@ -1,0 +1,28 @@
+;; registers.sexp — where the registers of `rp2040-uart-lab-v0` (MCU-RP2040.2, 2026-12-30) are. A test compares them with the model.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/rp2040-uart-lab-v0/registers.sexp schema/registers.sexp
+
+(registers (profile_id "rp2040-uart-lab-v0")
+  (note "The 22 words that Table 425 names. Each is there four times (REQ-D-UART0-ALIAS), and is reached by 8, 16 and 32 bits (REQ-D-UART0-NARROW-WRITE, REQ-D-UART0-NARROW-READ).")
+  (register (id "uartdr") (at 0x0) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-UART-MAP"))
+  (register (id "uartrsr") (at 0x4) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-UART-MAP"))
+  (register (id "uartfr") (at 0x18) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read) (requirement "REQ-D-UART-MAP"))
+  (register (id "uartilpr") (at 0x20) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-UART-MAP"))
+  (register (id "uartibrd") (at 0x24) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-UART-MAP"))
+  (register (id "uartfbrd") (at 0x28) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-UART-MAP"))
+  (register (id "uartlcr_h") (at 0x2c) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-UART-MAP"))
+  (register (id "uartcr") (at 0x30) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-UART-MAP"))
+  (register (id "uartifls") (at 0x34) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-UART-MAP"))
+  (register (id "uartimsc") (at 0x38) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-UART-MAP"))
+  (register (id "uartris") (at 0x3c) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read) (requirement "REQ-D-UART-MAP"))
+  (register (id "uartmis") (at 0x40) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read) (requirement "REQ-D-UART-MAP"))
+  (register (id "uarticr") (at 0x44) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-UART-MAP"))
+  (register (id "uartdmacr") (at 0x48) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-UART-MAP"))
+  (register (id "uartperiphid0") (at 0xfe0) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read) (requirement "REQ-D-UART-IDENTITY"))
+  (register (id "uartperiphid1") (at 0xfe4) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read) (requirement "REQ-D-UART-IDENTITY"))
+  (register (id "uartperiphid2") (at 0xfe8) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read) (requirement "REQ-D-UART-IDENTITY"))
+  (register (id "uartperiphid3") (at 0xfec) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read) (requirement "REQ-D-UART-IDENTITY"))
+  (register (id "uartpcellid0") (at 0xff0) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read) (requirement "REQ-D-UART-IDENTITY"))
+  (register (id "uartpcellid1") (at 0xff4) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read) (requirement "REQ-D-UART-IDENTITY"))
+  (register (id "uartpcellid2") (at 0xff8) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read) (requirement "REQ-D-UART-IDENTITY"))
+  (register (id "uartpcellid3") (at 0xffc) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read) (requirement "REQ-D-UART-IDENTITY")))

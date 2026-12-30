@@ -60,6 +60,7 @@ pub mod rp2040_resets;
 pub mod rp2040_rosc;
 pub mod rp2040_sio;
 pub mod rp2040_timer;
+pub mod rp2040_uart;
 pub mod rp2040_watchdog;
 pub mod rp2040_xosc;
 pub mod spi;

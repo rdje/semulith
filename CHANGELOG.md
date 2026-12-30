@@ -1,5 +1,14 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0012 (leaf MCU-RP2040.2 slice k) — The serial port of the RP2040
+
+The Raspberry Pi Pico says its first word through a serial port, and that port has a model now. It works bit by bit: it puts each level on the
+wire at the right moment, and reads each bit that comes in from three samples, as the chip does. So it also hears a character that is sent a
+little too fast, sees a wrong parity bit, and knows a break. The contract has 79 rules, a book and a model, and 206 mistakes planted on
+purpose were all caught. No board uses it yet.
+
+Many chips have this port, for it is Arm's. Its original manual is a source of the project from now on.
+
 ## SEMULITH-RP-0011 (leaf MCU-RP2040.2 slice j) — The watchdog of the RP2040
 
 The watchdog of the Raspberry Pi Pico restarts the chip when a program hangs. The same block makes the microsecond that the timer counts. It
@@ -276,13 +285,4 @@ You can now stop a run at any step, save it to a file, and go on later as if not
 ## SEMULITH-P7-0018 (leaf P7-COMPUTER.6 slice a) — The whole state of a machine can be saved and put back
 
 Everything our second and third machines are doing at a given moment can now be saved and put back. We tested it by stopping each firmware probe after every single step, moving it to another machine, and going on. Nothing changed.
-
-## SEMULITH-MC-0001 (leaf MC-MULTICORE.1 slice a) — how several processor cores will run together
-
-Semulith's processor has one core. We decided how several of them will work side by side on one memory: they take turns, and a run can always be repeated exactly. A trial with up to four cores showed that no work gets lost, and it showed that very short turns can leave one core waiting for ever, so turns are longer than that.
-
-## SEMULITH-P5-0057 (leaf P5-BOARD.15 slice k) — A program by others runs on the second board
-
-archogen is a sibling project that generates operating systems. Its first program, written for QEMU, now runs on our second board without a change and ends as it should.
-On the way there the board showed two mistakes in it that QEMU cannot show, because in QEMU a character needs no time and a serial port no settings. Both are repaired at archogen.
 

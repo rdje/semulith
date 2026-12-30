@@ -115,6 +115,15 @@ register description as data, and the Raspberry Pi Pico is a board that people h
   reset it, which is what REASON is for. A board that knows more can answer it otherwise.
   The counter loses two in each tick. That is an error of the chip, and the model has it, because programs load twice the number.
   The longest time comes out as 8,388,608 ticks, or 8.39 seconds at a microsecond each. The erratum says about 8.3.
+  Slice k (`2026-12-30`, `SEMULITH-RP-0012`; evidence target/m0/devices/uart): **`rp2040-uart-lab-v0`**, the serial port, dossier, book and model
+  (`crates/semulith-board/src/rp2040_uart.rs`). 79 rules, of which the data sheet leaves 31 open for a board, and 26 expected steps that were derived by hand from the two manuals.
+  Choices worth naming. The model works bit by bit, with the levels of its pins, and not character by character as the serial port of the FE310 does. On this chip a pin belongs to a device only through the
+  block of the functions, which can turn a signal round, and a program can listen to its own line with another device; a character that never was on a wire could do neither. The price is a pulse for every 16th
+  of a bit, and `Uart::advance` skips those that would change nothing. Rejected: characters on the wire, as in the other chip.
+  Arm's manual is a source of its own. The section of the data sheet is an excerpt of it, and four points stand only in the original: when a new divisor counts, how the transmit queue is emptied, that any write
+  clears the errors, and that the time-out needs its mask. Thirteen rules name it.
+  Two open points matter to a driver. Taken by the word, the first character without the queues would never interrupt; and the text about the DMA controller asks for a burst above the level, while its own table
+  and example only work at the level. The model answers both in the way in which a program can work.
 
 - ID: `MCU-RP2040.3` — **the chip, composed**
   Status: `pending`
@@ -136,7 +145,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2040.1` | `active` | slice b: the processor as a registered unit with its dossier and its book; done: the engine |
-| 2 | `MCU-RP2040.2` | `active` | slice k: the serial port; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer, the watchdog |
+| 2 | `MCU-RP2040.2` | `active` | slice l: the interface of the flash memory; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer, the watchdog, the serial port |
 
 ## Decisions
 
@@ -168,6 +177,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `2026-12-30` | `MCU-RP2040.2` h | the tests, checks and planted faults of the pads | 481 tests pass; 48 of 48 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` i | the tests, checks and planted faults of the timer | 491 tests pass; 64 of 64 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` j | the tests, checks and planted faults of the watchdog | 500 tests pass; 56 of 56 faults caught |
+| `2026-12-30` | `MCU-RP2040.2` k | the tests, checks and planted faults of the serial port | 518 tests pass; 206 of 206 faults caught |
 
 ## Commit Log
 
@@ -184,6 +194,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `MCU-RP2040.2` h | `SEMULITH-RP-0009` | the pads |
 | `MCU-RP2040.2` i | `SEMULITH-RP-0010` | the timer |
 | `MCU-RP2040.2` j | `SEMULITH-RP-0011` | the watchdog |
+| `MCU-RP2040.2` k | `SEMULITH-RP-0012` | the serial port |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -275,8 +286,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — the board crate's other tests are among these 500 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2040.2` slice k (`2026-12-30`, `SEMULITH-RP-0012`):
+
+- [x] **ROOT CAUSE (the issue)** — the serial port of the RP2040 had no model: `git ls-files crates/semulith-board/src/rp2040_uart.rs` named no file.
+- [x] **FIX** — `profiles/rp2040-uart-lab-v0/`, `docs/models/rp2040-uart-lab-v0/`, `crates/semulith-board/src/rp2040_uart.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`, and Arm's manual of the block in `materials/catalog.sexp`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 518 passed; 0 failed`, with the 26 expected steps and 158 checks; `python3 -B target/m0/devices/mutate.py uart rp2040_uart` → 206 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 518 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice k done (`SEMULITH-RP-0012`): the serial port.
 - `2026-12-30`: `.2` slice j done (`SEMULITH-RP-0011`): the watchdog.
 - `2026-12-30`: `.2` slice i done (`SEMULITH-RP-0010`): the timer.
 - `2026-12-30`: `.2` slice h done (`SEMULITH-RP-0009`): the pads.
