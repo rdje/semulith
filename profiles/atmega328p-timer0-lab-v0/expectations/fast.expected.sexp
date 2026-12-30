@@ -1,0 +1,35 @@
+;; expectations/fast.expected.sexp — reads of `atmega328p-timer0-lab-v0`, derived from the data sheet by hand (MCU-AVR.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. After a reset 0x04 is written to OCR0A and 0x01 to OCR0B, then 0x23 to TCCR0A and 0x08 to TCCR0B: mode 7 with rounds of five clocks, and OC0B with 2.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/atmega328p-timer0-lab-v0/expectations/fast.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "pulses in mode 7")
+  (step (n 1) (insn "one clock")
+    (writes (write (reg "tcnt0") (value "0x01")) (write (reg "oc0b") (value "0x00")))
+    (derivation "The output was 0 after the reset.")
+    (source "§15.6"))
+  (step (n 2) (insn "one clock")
+    (writes (write (reg "tcnt0") (value "0x02")) (write (reg "tifr0") (value "0x04")) (write (reg "oc0b") (value "0x00")))
+    (derivation "The match of OCR0B clears it.")
+    (source "§15.7.3"))
+  (step (n 3) (insn "three clocks")
+    (writes (write (reg "tcnt0") (value "0x00")) (write (reg "tifr0") (value "0x07")) (write (reg "oc0b") (value "0x01")))
+    (derivation "The counter went from 4 to 0. That sets the output, TOV0 and OCF0A.")
+    (source "§15.7.3"))
+  (step (n 4) (insn "two clocks")
+    (writes (write (reg "tcnt0") (value "0x02")) (write (reg "oc0b") (value "0x00")))
+    (derivation "High for OCR0B + 1 clocks.")
+    (source "§15.7.3"))
+  (step (n 5) (insn "0x03 is written to OCR0B, and three clocks come")
+    (writes (write (reg "ocr0b") (value "0x03")) (write (reg "tcnt0") (value "0x00")) (write (reg "oc0b") (value "0x01")))
+    (derivation "The new value waited for the end of the round.")
+    (source "§15.5; Table 15-8"))
+  (step (n 6) (insn "three clocks")
+    (writes (write (reg "tcnt0") (value "0x03")) (write (reg "oc0b") (value "0x01")))
+    (derivation "Now it counts.")
+    (source "§15.5"))
+  (step (n 7) (insn "one clock")
+    (writes (write (reg "tcnt0") (value "0x04")) (write (reg "oc0b") (value "0x00")))
+    (derivation "High for four clocks.")
+    (source "§15.7.3")))

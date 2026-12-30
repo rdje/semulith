@@ -334,6 +334,13 @@ requirements (rp2040-usb-lab-v0)	profiles/rp2040-usb-lab-v0/profile.sexp	profile
 obligations (rp2040-usb-lab-v0)	profiles/rp2040-usb-lab-v0/requirements.sexp	profiles/rp2040-usb-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 expected-results (rp2040-usb-lab-v0)	profiles/rp2040-usb-lab-v0/expectations/	-	-
 internal-contracts (rp2040-usb-lab-v0)	profiles/rp2040-usb-lab-v0/	docs/models/rp2040-usb-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
+configuration (atmega328p-timer0-lab-v0)	profiles/atmega328p-timer0-lab-v0/profile.sexp	-	-
+state (atmega328p-timer0-lab-v0)	profiles/atmega328p-timer0-lab-v0/state.sexp	profiles/atmega328p-timer0-lab-v0/profile.sexp	PROFILE-CONSISTENCY
+pinned-sources (atmega328p-timer0-lab-v0)	profiles/atmega328p-timer0-lab-v0/sources.sexp	docs/models/atmega328p-timer0-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
+requirements (atmega328p-timer0-lab-v0)	profiles/atmega328p-timer0-lab-v0/profile.sexp	profiles/atmega328p-timer0-lab-v0/requirements.sexp	RECORD-SCHEMA
+obligations (atmega328p-timer0-lab-v0)	profiles/atmega328p-timer0-lab-v0/requirements.sexp	profiles/atmega328p-timer0-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
+expected-results (atmega328p-timer0-lab-v0)	profiles/atmega328p-timer0-lab-v0/expectations/	-	-
+internal-contracts (atmega328p-timer0-lab-v0)	profiles/atmega328p-timer0-lab-v0/	docs/models/atmega328p-timer0-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 configuration (atmega328p-prescaler-lab-v0)	profiles/atmega328p-prescaler-lab-v0/profile.sexp	-	-
 state (atmega328p-prescaler-lab-v0)	profiles/atmega328p-prescaler-lab-v0/state.sexp	profiles/atmega328p-prescaler-lab-v0/profile.sexp	PROFILE-CONSISTENCY
 pinned-sources (atmega328p-prescaler-lab-v0)	profiles/atmega328p-prescaler-lab-v0/sources.sexp	docs/models/atmega328p-prescaler-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL

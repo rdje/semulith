@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## SEMULITH-AV-0006 (leaf MCU-AVR.2 slice d) — The Arduino UNO measures time and makes pulses
+
+Timer 0 of the ATmega328P has a model. It counts what the prescaler gives it, interrupts the program at times that the program chooses, and makes pulses of a chosen width at two pins, with which a lamp glows at half its brightness.
+
+The contract has 38 rules, and 8 of them are points that the data sheet leaves open. A test draws whole rounds of the counter for every mode from the sentences of the data sheet, and compares the counter, both outputs and the flags with the
+model clock by clock. Each of 168 changes to single lines of the model was noticed by a test.
+
 ## SEMULITH-AV-0005 (leaf MCU-AVR.2 slice c) — What the timers of the Arduino UNO count
 
 At 16 MHz a timer of eight bits that counted every cycle would be full after 16 microseconds. So two timers of the ATmega328P share a prescaler: they count every
@@ -282,9 +289,4 @@ are missing. Most of them came on the same day, on six requests of this project.
 
 `semulith-compare` starts two simulators that have a design of the same name, gives both the same random inputs, and stops at the first edge at which an output differs. It needs to know nothing of the design. The book's chapter "A design beside a model" shows how it is used.
 18 mistakes planted in a timer were all found with four runs of 20,000 edges. One run found 99 in 100.
-
-## SEMULITH-BA-0003 (leaf BOOK-APPARATUS.3) — the book says how Semulith is used
-
-The book has a new part, "Using Semulith": the way from a fresh copy of the project to a program on a board and to Linux, and every command with every option. Tests refuse a commit in which the book and the program differ.
-The steps were followed in a fresh clone, which showed that the co-simulation chapter's first step did not build there; that is repaired, and so is an introduction that knew one board of five.
 

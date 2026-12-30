@@ -86,3 +86,6 @@ T1
 CSn#
 Counter0
 Counter1
+OC0A
+OC0B
+OC0x
