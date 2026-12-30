@@ -1,0 +1,35 @@
+;; expectations/page.expected.sexp — reads of `nrf52833-nvmc-lab-v0`, derived from the product specification by hand (MCU-NRF52833.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. `word` is the word at 0x7f000, the first one of the last page. `store` is 0 if the last store was taken, 1 if nothing happened, 2 if the processor has to wait and 3 for a hard fault. Times are in cycles of 16 MHz.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/nrf52833-nvmc-lab-v0/expectations/page.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "a page is erased and written")
+  (step (n 1) (insn "a reset; the word is 0x12345678")
+    (writes (write (reg "ready") (value "0x00000001")) (write (reg "readynext") (value "0x00000001")) (write (reg "config") (value "0x00000000")) (write (reg "erasepagepartialcfg") (value "0x0000000a")) (write (reg "icachecnf") (value "0x00000000")) (write (reg "word") (value "0x12345678")))
+    (derivation "The values of the tables.")
+    (source "§4.3.10.1 to §4.3.10.13"))
+  (step (n 2) (insn "2 is written to CONFIG and 0x7f000 to ERASEPAGE; 1,399,999 cycles")
+    (writes (write (reg "ready") (value "0x00000000")) (write (reg "readynext") (value "0x00000000")))
+    (derivation "87.5 ms are 1,400,000 cycles.")
+    (source "§4.3.2; §4.3.11.1"))
+  (step (n 3) (insn "a cycle")
+    (writes (write (reg "ready") (value "0x00000001")) (write (reg "word") (value "0xffffffff")))
+    (derivation "Every bit is 1.")
+    (source "§4.3.2"))
+  (step (n 4) (insn "1 is written to CONFIG; 0xffff00ff is stored; 679 cycles")
+    (writes (write (reg "store") (value "0")) (write (reg "ready") (value "0x00000000")) (write (reg "readynext") (value "0x00000001")))
+    (derivation "42.5 microseconds are 680 cycles.")
+    (source "§4.3.1; §4.3.11.1"))
+  (step (n 5) (insn "0x0ffffff0 is stored; a cycle")
+    (writes (write (reg "store") (value "0")) (write (reg "ready") (value "0x00000000")) (write (reg "word") (value "0xffff00ff")))
+    (derivation "The first word is written, and the second one has begun.")
+    (source "§4.3.1"))
+  (step (n 6) (insn "680 cycles")
+    (writes (write (reg "ready") (value "0x00000001")) (write (reg "word") (value "0x0fff00f0")))
+    (derivation "Each zero of both words is there: 0xffff00ff and 0x0ffffff0.")
+    (source "§4.3.1"))
+  (step (n 7) (insn "0 is written to CONFIG; 0 is stored; 680 cycles")
+    (writes (write (reg "word") (value "0x0fff00f0")))
+    (derivation "Writing is not enabled any more.")
+    (source "§4.3.1; §4.3.10.3")))
