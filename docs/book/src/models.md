@@ -96,6 +96,8 @@ Registered units:
   priorities and turns of four masters at ten ports, and four counters that measure it. No board composes them yet.
 - **`rp2040-usb-lab-v0`** (kind: device) — `docs/models/rp2040-usb-lab-v0/`. The USB controller
   of the RP2040, as a device: what it answers to each packet of a host, with a memory that it shares with the program. No board composes it yet.
+- **`atmega328p-converter-lab-v0`** (kind: device) — `docs/models/atmega328p-converter-lab-v0/`. The analog-to-digital converter of the ATmega328P: a
+  voltage at one of eight pins becomes a number of ten bits, on demand or at the pace of a timer. No board composes it yet.
 - **`atmega328p-comparator-lab-v0`** (kind: device) — `docs/models/atmega328p-comparator-lab-v0/`. The analog comparator of the ATmega328P: which of two
   voltages is the higher one, with an interrupt when that changes. No board composes it yet.
 - **`atmega328p-twi-lab-v0`** (kind: device) — `docs/models/atmega328p-twi-lab-v0/`. The two-wire serial interface (I2C) of the ATmega328P:
