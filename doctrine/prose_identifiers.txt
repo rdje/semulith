@@ -132,3 +132,4 @@ PCLK16M
 CHG#
 CH#
 RTC#
+RR#

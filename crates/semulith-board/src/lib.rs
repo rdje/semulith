@@ -68,6 +68,7 @@ pub mod nrf52833_gpiote;
 pub mod nrf52833_ppi;
 pub mod nrf52833_rtc;
 pub mod nrf52833_timer;
+pub mod nrf52833_wdt;
 pub mod nrf52_bus;
 pub mod oddboard;
 pub mod otp;

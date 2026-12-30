@@ -83,6 +83,11 @@ event can start a task of another device by itself, through an interconnect.
   a period to one and a half comes out by itself.
   A value for a compare that is only one step ahead may be missed on the chip. In the model it always is, so a program that relies on it fails at once and not once in a week.
   The text and Figure 124 do not agree about the first step after a start. The point is open for a board, and the model follows the text.
+  Slice g (`2026-12-30`, `SEMULITH-NR-0007`; evidence target/nrf/devices/wdt): **`nrf52833-wdt-lab-v0`**, the watchdog, dossier, book and model
+  (`crates/semulith-board/src/nrf52833_wdt.rs`). 39 rules, of which the product specification leaves 14 open for a board, and 8 expected steps that were derived by hand from it.
+  Choices worth naming. Without an enabled register for requests the model never reloads the counter. The other reading, that every request is then enough, would let a wrong setting pass without a sign.
+  The two steps between the event and the reset go on during a pause, because the product specification says that nothing prevents the reset any more.
+  A request before the start is forgotten.
 
 - ID: `MCU-NRF52833.3` — **the chip, composed**
   Status: `pending`
@@ -103,7 +108,7 @@ event can start a task of another device by itself, through an interconnect.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-NRF52833.2` | `active` | slice g: the watchdog; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter |
+| 1 | `MCU-NRF52833.2` | `active` | slice h: the random number generator; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
 
 ## Decisions
@@ -129,6 +134,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-30` | `MCU-NRF52833.2` d | the tests and checks of the pins; every line of the model changed in turn | 963 tests pass; 124 of 124 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` e | the tests and checks of the events of pins; every line of the model changed in turn | 968 tests pass; 93 of 93 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` f | the tests and checks of the real-time counter; every line of the model changed in turn | 974 tests pass; 105 of 105 changes noticed |
+| `2026-12-30` | `MCU-NRF52833.2` g | the tests and checks of the watchdog; every line of the model changed in turn | 980 tests pass; 67 of 67 changes noticed |
 
 ## Commit Log
 
@@ -140,6 +146,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.2` d | `SEMULITH-NR-0004` | the pins |
 | `MCU-NRF52833.2` e | `SEMULITH-NR-0005` | the events of pins |
 | `MCU-NRF52833.2` f | `SEMULITH-NR-0006` | the real-time counter |
+| `MCU-NRF52833.2` g | `SEMULITH-NR-0007` | the watchdog |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -191,8 +198,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 974 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-NRF52833.2` slice g (`2026-12-30`, `SEMULITH-NR-0007`):
+
+- [x] **ROOT CAUSE (the issue)** — the watchdog of the nRF52833 had no model: `git ls-files crates/semulith-board/src/nrf52833_wdt.rs` named no file.
+- [x] **FIX** — `profiles/nrf52833-wdt-lab-v0/`, `docs/models/nrf52833-wdt-lab-v0/`, `crates/semulith-board/src/nrf52833_wdt.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 980 passed; 0 failed`, with the 8 expected steps and 78 checks; `python3 -B target/avr/allmut.py 4 nrf52833_wdt.rs` → 67 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 980 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice g done (`SEMULITH-NR-0007`): the watchdog.
 - `2026-12-30`: `.2` slice f done (`SEMULITH-NR-0006`): the real-time counter.
 - `2026-12-30`: `.2` slice e done (`SEMULITH-NR-0005`): the events of pins.
 - `2026-12-30`: `.2` slice d done (`SEMULITH-NR-0004`): the pins.
