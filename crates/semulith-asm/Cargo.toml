@@ -1,0 +1,11 @@
+# semulith-asm: what the project's assemblers share. semulith-armv6m and semulith-avr put their instructions into it.
+# Dependency rule: nothing of the project.
+[package]
+name = "semulith-asm"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Programs as text for Semulith's processors: statements, labels, values, directives and pools; the instructions come from a processor's own crate"
+
+[lints]
+workspace = true

@@ -221,6 +221,13 @@ fn what_is_refused_and_where() {
             "-4 is not one of the multiples of 4 up to 124",
         ),
         ("ldr r0, r1, #4", 1, "`ldr` does not take `r0,r1,#4`"),
+        ("ldr r0, r1, #4]", 1, "`ldr` does not take `r0,r1,#4]`"),
+        ("ldr r0, [r1, #4", 1, "`ldr` does not take `r0,[r1,#4`"),
+        (
+            "udf.w #0x10000",
+            1,
+            "65536 is not one of the multiples of 1 up to 65535",
+        ),
         (
             "ldr r0, 0x100",
             1,
@@ -355,6 +362,10 @@ fn the_long_ones_come_back() {
         0xF3BE_8F4F,
         0xF800_0000,
         0xE800_0000,
+        // The first half is a short instruction.
+        0x0001_0002,
+        0x0001_BF00,
+        0xBF00_BF00,
     ] {
         assert_eq!(text_of(op, 0), None, "{op:#x}");
     }

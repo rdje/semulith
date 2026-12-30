@@ -9,6 +9,7 @@
 //! owner, who answers the questions of [`Bus`].
 
 pub mod arith;
+pub mod asm;
 pub mod decode;
 #[allow(clippy::nonminimal_bool)] // the formulas of the flags stand as the manual prints them
 pub mod definition;

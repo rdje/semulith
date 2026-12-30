@@ -4,18 +4,20 @@
 //! syntax a line has, and puts what stands at the places of the names into the diagram's fields. [`text_of`] goes the other way. So neither
 //! knows an instruction that the processor does not have, and a new row is known to both.
 //!
-//! The text is that of the usual assemblers, in the unified syntax, so that one of them can check this one. What it can have:
+//! The text is that of the usual assemblers, in the unified syntax, so that one of them can check this one. The crate `semulith-asm` says what a
+//! text can have, and does everything that is the same for all processors. What this one adds:
 //!
-//! - a label, `name:`, before an instruction or alone; a comment after `@` or `//`; several statements in a line, with `;` between them;
-//! - `ldr r0, =value`, which puts the value into a pool. The pool comes at `.ltorg`, and at the end;
-//! - `.word`, `.hword` and `.byte` with values, `.ascii` and `.asciz` with a text, `.space` with a number of zeros, `.balign` and `.org`, which
-//!   fill with zeros, and `.equ name, value`;
-//! - values made of numbers, characters, names and labels with `+`, `-` and `<<`. The address of a function is `name+1`, as a branch wants it.
+//! - a comment begins with `@` or `//`, and `;` stands between two statements of a line;
+//! - `.word` has four bytes and `.hword` two;
+//! - `ldr r0, =value` puts the value into a pool. The pool comes at `.ltorg`, and at the end;
+//! - the address of a function is `name+1`, as a branch wants it.
 
 use crate::decode::{self, NONE, WIDE};
 use crate::definition::PATTERNS;
+use semulith_asm::{Language, Line, Outcome};
 use std::collections::BTreeMap;
-use std::fmt;
+
+pub use semulith_asm::{Program, Refused};
 
 /// The conditions, by their number (§A6.3), and other names for two of them.
 pub(crate) const CONDITIONS: [&str; 14] = [
@@ -46,47 +48,46 @@ const FROM_LABEL: &str = "Rt,PC+imm8*4";
 /// A shift to the right by 32 has the number 0 (§A6.7.8, §A6.7.37). One by 0 has no form.
 const BY_32: [&str; 2] = ["LSRS", "ASRS"];
 
-/// Why a text is no program.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Refused {
-    /// The line, from 1 on.
-    pub line: usize,
-    /// What is wrong with it.
-    pub why: String,
-}
+/// The instructions of this processor for the shared assembler.
+#[derive(Debug)]
+struct Thumb;
 
-impl fmt::Display for Refused {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "line {}: {}", self.line, self.why)
-    }
-}
+impl Language for Thumb {
+    const COMMENTS: &'static [&'static str] = &["@", "//"];
+    const SEPARATOR: char = ';';
+    const VALUES: &'static [(&'static str, usize)] = &[("word", 4), ("hword", 2)];
+    const HAS_POOLS: bool = true;
 
-impl std::error::Error for Refused {}
-
-/// An assembled program.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Program {
-    /// Where it belongs.
-    pub base: u32,
-    /// Its bytes.
-    pub bytes: Vec<u8>,
-    names: BTreeMap<String, u32>,
-}
-
-impl Program {
-    /// The address of a label, or the value of a name.
-    #[must_use]
-    pub fn value(&self, name: &str) -> Option<u32> {
-        self.names.get(name).copied()
+    fn is_register(&self, name: &str) -> bool {
+        register(name).is_some()
     }
 
-    /// The program in halfwords.
-    #[must_use]
-    pub fn halfwords(&self) -> Vec<u16> {
-        let pairs = self.bytes.chunks(2);
-        pairs
-            .map(|pair| u16::from_le_bytes([pair[0], *pair.get(1).unwrap_or(&0)]))
-            .collect()
+    fn length(&self, word: &str, _operands: &str) -> Outcome<usize> {
+        let row = rows(word).next();
+        row.map(length_of)
+            .ok_or_else(|| format!("no instruction `{word}`"))
+    }
+
+    fn encode(&self, line: &Line<'_>) -> Outcome<Vec<u8>> {
+        let (word, operands) = (line.word, line.operands);
+        let mut why = String::new();
+        for row in rows(word) {
+            let mut fields = Fields::new(line);
+            match fields.take(row, word, operands) {
+                Ok(()) => {
+                    let op = fields.place(row).to_le_bytes();
+                    let high = &op[2..][..length_of(row) - 2];
+                    return Ok([high, &op[..2]].concat());
+                }
+                // A form that does not fit gives no reason of its own. A value that does not fit gives one.
+                Err(reason) if why.is_empty() => why = reason,
+                Err(_) => {}
+            }
+        }
+        if why.is_empty() {
+            why = format!("`{word}` does not take `{operands}`");
+        }
+        Err(why)
     }
 }
 
@@ -95,287 +96,19 @@ impl Program {
 /// # Errors
 /// The first line that is not understood, or that asks for what an instruction cannot do.
 pub fn assemble(base: u32, text: &str) -> Result<Program, Refused> {
-    let mut made = Assembler {
-        base,
-        ..Assembler::default()
-    };
-    for (line, content) in (1..).zip(text.lines()) {
-        made.line = line;
-        for statement in statements(content) {
-            made.read(statement.trim())
-                .map_err(|why| Refused { line, why })?;
-        }
-    }
-    made.pool();
-    let mut bytes = Vec::new();
-    for (number, part) in made.parts.iter().enumerate() {
-        let line = part.line;
-        let emitted = made.emit(number, part, &mut bytes);
-        emitted.map_err(|why| Refused { line, why })?;
-    }
-    Ok(Program {
-        base,
-        bytes,
-        names: made.names,
-    })
-}
-
-/// What a statement is once its length is known.
-#[derive(Clone, Debug)]
-enum What {
-    /// The rows that its mnemonic has, with its operands.
-    Instruction(String, String),
-    /// Values of so many bytes.
-    Values(usize, Vec<String>),
-    /// These bytes.
-    Bytes(Vec<u8>),
-}
-
-#[derive(Clone, Debug)]
-struct Part {
-    line: usize,
-    what: What,
-}
-
-#[derive(Default)]
-struct Assembler {
-    base: u32,
-    line: usize,
-    length: u32,
-    parts: Vec<Part>,
-    names: BTreeMap<String, u32>,
-    /// The values that wait for the next pool, and for each value and pool the place.
-    waiting: Vec<String>,
-    pools: u32,
-    places: BTreeMap<(u32, String), u32>,
-    /// The pool that an instruction uses, by the number of its part.
-    uses: BTreeMap<usize, (u32, String)>,
-}
-
-type Outcome<T> = Result<T, String>;
-
-impl Assembler {
-    fn put(&mut self, what: What, length: usize) {
-        self.length += length as u32;
-        self.parts.push(Part {
-            line: self.line,
-            what,
-        });
-    }
-
-    fn fill(&mut self, length: u32) {
-        self.put(What::Bytes(vec![0; length as usize]), length as usize);
-    }
-
-    fn name(&mut self, name: &str, value: u32) -> Outcome<()> {
-        if !is_name(name) {
-            return Err(format!("`{name}` is no name"));
-        }
-        match self.names.insert(name.into(), value) {
-            None => Ok(()),
-            Some(_) => Err(format!("`{name}` is there twice")),
-        }
-    }
-
-    /// Put the values that wait into the program.
-    fn pool(&mut self) {
-        let values = std::mem::take(&mut self.waiting);
-        if !values.is_empty() {
-            self.fill(self.length.wrapping_neg() % 4);
-            for value in values {
-                let place = self.base + self.length;
-                self.places.insert((self.pools, value.clone()), place);
-                self.put(What::Values(4, vec![value]), 4);
-            }
-        }
-        self.pools += 1;
-    }
-
-    /// The first pass: how long is each statement, and where is each label?
-    fn read(&mut self, statement: &str) -> Outcome<()> {
-        if let Some((label, rest)) = statement.split_once(':') {
-            if is_name(label.trim()) {
-                self.name(label.trim(), self.base + self.length)?;
-                return self.read(rest.trim());
-            }
-        }
-        let (word, rest) = statement
-            .split_once(char::is_whitespace)
-            .unwrap_or((statement, ""));
-        let rest = rest.trim();
-        if word.is_empty() {
-            return Ok(());
-        }
-        let Some(directive) = word.strip_prefix('.') else {
-            let word = word.to_lowercase();
-            let row = rows(&word).next();
-            let row = row.ok_or_else(|| format!("no instruction `{word}`"))?;
-            let operands = compact(rest);
-            if let Some((_, value)) = operands.split_once('=') {
-                if !self.waiting.iter().any(|v| v == value) {
-                    self.waiting.push(value.into());
-                }
-                let place = (self.pools, value.into());
-                self.uses.insert(self.parts.len(), place);
-            }
-            self.put(What::Instruction(word, operands), length_of(row));
-            return Ok(());
-        };
-        let size = match directive {
-            "word" => 4,
-            "hword" => 2,
-            "byte" => 1,
-            "ltorg" => {
-                self.pool();
-                return Ok(());
-            }
-            "ascii" | "asciz" => {
-                let text = rest.strip_prefix('"').and_then(|t| t.strip_suffix('"'));
-                let text = text.ok_or("a text stands between two quotation marks")?;
-                let mut bytes = characters(text)?;
-                bytes.extend((directive == "asciz").then_some(0));
-                let length = bytes.len();
-                self.put(What::Bytes(bytes), length);
-                return Ok(());
-            }
-            "equ" => {
-                let (name, value) = rest.split_once(',').ok_or("`.equ name, value`")?;
-                let value = self.value(&compact(value))?;
-                return self.name(name.trim(), value);
-            }
-            "space" | "balign" | "org" => {
-                // Zeros are what other assemblers fill with if they are told to.
-                let rest = compact(rest);
-                let value = self.value(rest.strip_suffix(",0").unwrap_or(&rest))?;
-                let missing = match directive {
-                    "space" => value,
-                    "balign" if value.is_power_of_two() => self.length.wrapping_neg() % value,
-                    "org" if value >= self.length => value - self.length,
-                    _ => return Err(format!("`{statement}` is not possible here")),
-                };
-                self.fill(missing);
-                return Ok(());
-            }
-            _ => return Err(format!("no directive `{word}`")),
-        };
-        let values: Vec<_> = compact(rest).split(',').map(String::from).collect();
-        let length = size * values.len();
-        self.put(What::Values(size, values), length);
-        Ok(())
-    }
-
-    /// The second pass, in which every label has its address.
-    fn emit(&self, number: usize, part: &Part, bytes: &mut Vec<u8>) -> Outcome<()> {
-        match &part.what {
-            What::Bytes(these) => bytes.extend(these),
-            What::Values(size, values) => {
-                for value in values {
-                    let value = self.value(value)?;
-                    let bits = 8 * *size as u32;
-                    if bits < 32 && value >> bits != 0 && !value >> (bits - 1) != 0 {
-                        return Err(format!("{value:#x} has more than {bits} bits"));
-                    }
-                    bytes.extend(&value.to_le_bytes()[..*size]);
-                }
-            }
-            What::Instruction(word, operands) => {
-                let at = self.base + bytes.len() as u32;
-                let place = self.uses.get(&number).map(|place| self.places[place]);
-                let mut why = String::new();
-                for row in rows(word) {
-                    let mut fields = Fields::new(self, at, place);
-                    match fields.take(row, word, operands) {
-                        Ok(()) => {
-                            let op = fields.place(row);
-                            if length_of(row) == 4 {
-                                bytes.extend(&(op >> 16).to_le_bytes()[..2]);
-                            }
-                            bytes.extend(&op.to_le_bytes()[..2]);
-                            return Ok(());
-                        }
-                        // The reason that came furthest is the most useful one, and a value's is better than a form's.
-                        Err(reason) if why.is_empty() || !reason.is_empty() => why = reason,
-                        Err(_) => {}
-                    }
-                }
-                if why.is_empty() {
-                    why = format!("`{word}` does not take `{operands}`");
-                }
-                return Err(why);
-            }
-        }
-        Ok(())
-    }
-
-    /// A sum of numbers, characters and names.
-    fn value(&self, text: &str) -> Outcome<u32> {
-        let mut sum = 0_u32;
-        let mut rest = text;
-        let mut is_minus = false;
-        if let Some(positive) = rest.strip_prefix('-') {
-            (rest, is_minus) = (positive, true);
-        }
-        loop {
-            let end = rest
-                .char_indices()
-                .skip(1)
-                .find(|(at, c)| matches!(c, '+' | '-') && !(rest.starts_with('\'') && *at < 3));
-            let (term, next) = end.map_or((rest, None), |(at, c)| (&rest[..at], Some((at, c))));
-            let mut product = 0;
-            for (n, atom) in term.split("<<").enumerate() {
-                let atom = self.atom(atom)?;
-                product = if n == 0 {
-                    atom
-                } else {
-                    product.checked_shl(atom).unwrap_or(0)
-                };
-            }
-            sum = if is_minus {
-                sum.wrapping_sub(product)
-            } else {
-                sum.wrapping_add(product)
-            };
-            let Some((at, sign)) = next else {
-                return Ok(sum);
-            };
-            (rest, is_minus) = (&rest[at + 1..], sign == '-');
-        }
-    }
-
-    fn atom(&self, text: &str) -> Outcome<u32> {
-        if let Some(value) = self.names.get(text) {
-            return Ok(*value);
-        }
-        let digits = text.replace('_', "");
-        let number = digits
-            .strip_prefix("0x")
-            .map(|hex| u32::from_str_radix(hex, 16))
-            .or_else(|| digits.strip_prefix("0b").map(|b| u32::from_str_radix(b, 2)))
-            .unwrap_or_else(|| digits.parse());
-        let letter = text.strip_prefix('\'').and_then(|t| t.strip_suffix('\''));
-        match (number, letter.map(characters)) {
-            (Ok(number), _) => Ok(number),
-            (_, Some(Ok(letter))) if letter.len() == 1 => Ok(letter[0].into()),
-            _ => Err(format!("`{text}` is no value")),
-        }
-    }
+    semulith_asm::assemble(Thumb, base, text)
 }
 
 /// What the operands of an instruction say, for each field of its diagram.
 struct Fields<'a> {
-    program: &'a Assembler,
-    at: u32,
-    /// Where the pool has the value that the instruction loads.
-    place: Option<u32>,
+    line: &'a Line<'a>,
     values: BTreeMap<&'static str, u32>,
 }
 
 impl<'a> Fields<'a> {
-    fn new(program: &'a Assembler, at: u32, place: Option<u32>) -> Self {
+    fn new(line: &'a Line<'a>) -> Self {
         Self {
-            program,
-            at,
-            place,
+            line,
             values: BTreeMap::new(),
         }
     }
@@ -386,8 +119,8 @@ impl<'a> Fields<'a> {
         if mnemonic == "Bcond" {
             let name = &word[1..];
             let name = SAME.iter().find(|(n, _)| *n == name).map_or(name, |s| s.1);
-            let number = CONDITIONS.iter().position(|c| *c == name);
-            self.values.insert("cond", number.unwrap_or(0) as u32);
+            let before = CONDITIONS.iter().take_while(|c| **c != name);
+            self.values.insert("cond", before.count() as u32);
         }
         if mnemonic == "CPSIE/CPSID" {
             self.values.insert("im", (word == "cpsid").into());
@@ -502,20 +235,20 @@ impl<'a> Fields<'a> {
     /// A number that a field holds as it is, or a multiple of 2 or 4 of it.
     fn number(&mut self, row: usize, this: &str, wanted: &'static str) -> Outcome<()> {
         if wanted == "0" {
-            return match self.program.value(this)? {
+            return match self.line.value(this)? {
                 0 => Ok(()),
                 _ => Err("only 0 can stand here".into()),
             };
         }
-        let value = self.program.value(this)?;
-        let (field, step) = wanted.split_once('*').unwrap_or((wanted, "1"));
-        let step: u32 = step.parse().unwrap_or(1);
+        let value = self.line.value(this)?;
+        let (field, step) = multiple(wanted);
         // The number of UDF.W is in two fields.
         if field == "imm5" && BY_32.contains(&syntax_of(row).0) {
             if !(1..=32).contains(&value) {
                 return Err(format!("{} is not between 1 and 32", value as i32));
             }
-            self.values.insert("imm5", value % 32);
+            // In five bits 32 is 0.
+            self.values.insert("imm5", value);
             return Ok(());
         }
         let bits = if field == "imm16" {
@@ -541,11 +274,11 @@ impl<'a> Fields<'a> {
 
     /// Where a branch goes, or what is loaded from near the program.
     fn label(&mut self, row: usize, this: &str, wanted: &'static str) -> Outcome<()> {
-        let target = match self.place {
+        let target = match self.line.place {
             Some(place) if this.starts_with('=') => place,
-            _ => self.program.value(this)?,
+            _ => self.line.value(this)?,
         };
-        let pc = self.at.wrapping_add(4);
+        let pc = self.line.at.wrapping_add(4);
         if wanted != "label" {
             let offset = target.wrapping_sub(pc & !3);
             if offset % 4 != 0 || offset > 1020 {
@@ -592,7 +325,7 @@ impl<'a> Fields<'a> {
             let value = match (name, high) {
                 ("", _) => value,
                 (name, Some((high, register))) if name == high => self.values[register] >> 3,
-                (name, _) => self.values.get(name).copied().unwrap_or(0),
+                (name, _) => self.values[name],
             };
             op = op << bits | value & ((1 << bits) - 1);
         }
@@ -604,13 +337,17 @@ impl<'a> Fields<'a> {
 /// no such instruction, or if a bit is not what the manual says it should be.
 #[must_use]
 pub fn text_of(op: u32, at: u32) -> Option<String> {
-    let first = if op >> 16 == 0 { op } else { op >> 16 };
-    let row = match decode::table()[first as usize & 0xFFFF] {
+    let is_long = op >> 16 != 0;
+    let first = if is_long { op >> 16 } else { op };
+    let row = match decode::table()[first as usize] {
         NONE => return None,
         WIDE => decode::wide(op),
         row => row,
     };
     let row = (row != NONE).then_some(usize::from(row))?;
+    if (length_of(row) == 4) != is_long {
+        return None;
+    }
     let mut fields = BTreeMap::new();
     let mut left = 8 * length_of(row) as u32;
     for (name, bits, value) in diagram(row) {
@@ -654,8 +391,8 @@ pub fn text_of(op: u32, at: u32) -> Option<String> {
             _ if inner.starts_with('{') => list_text(&fields)?,
             "#imm5" if BY_32.contains(&mnemonic) && fields["imm5"] == 0 => "#32".into(),
             _ if inner.starts_with('#') => {
-                let (field, step) = inner[1..].split_once('*').unwrap_or((&inner[1..], "1"));
-                format!("#{}", fields[field] * step.parse::<u32>().unwrap_or(1))
+                let (field, step) = multiple(&inner[1..]);
+                format!("#{}", fields[field] * step)
             }
             field => name_of(fields[field]),
         };
@@ -666,6 +403,15 @@ pub fn text_of(op: u32, at: u32) -> Option<String> {
         said.push(piece);
     }
     Some(format!("{word} {}", said.join(", ")).trim_end().into())
+}
+
+/// The field of an operand such as `imm5*4`, and what its value is multiplied by.
+fn multiple(wanted: &str) -> (&str, u32) {
+    match wanted.split_once('*') {
+        Some((field, "2")) => (field, 2),
+        Some((field, _)) => (field, 4),
+        None => (wanted, 1),
+    }
 }
 
 /// How far a branch goes from what R15 reads as.
@@ -701,8 +447,7 @@ fn name_of(register: u32) -> String {
 /// The number of a register, by its name in small letters.
 fn register(name: &str) -> Option<u32> {
     let named = NAMED.iter().find(|(n, _)| *n == name).map(|(_, n)| *n);
-    let numbered = || name.strip_prefix('r')?.parse().ok().filter(|n| *n < 16);
-    named.or_else(numbered)
+    named.or_else(|| semulith_asm::numbered(name, 'r', 16))
 }
 
 /// The rows of the table that have this mnemonic, the narrower ones first.
@@ -736,7 +481,7 @@ fn diagram(row: usize) -> impl Iterator<Item = (&'static str, u32, u32)> {
     let parts = PATTERNS[row].diagram.split_whitespace();
     parts.filter(|part| *part != "/").map(|part| {
         if let Some((name, bits)) = part.split_once(':') {
-            return (name, bits.parse().unwrap_or(0), 0);
+            return (name, bits.parse().unwrap_or_default(), 0);
         }
         let bits = part.bytes().filter(|c| matches!(c, b'0' | b'1'));
         let (length, value) = bits.fold((0, 0), |(n, value), c| {
@@ -761,20 +506,7 @@ fn high_bit(row: usize) -> Option<(&'static str, &'static str)> {
 
 /// The operands, between the commas that are not within a list. `[r0]` is `[r0,#0]`.
 fn pieces(operands: &str) -> Vec<&str> {
-    let mut found = Vec::new();
-    let (mut start, mut depth) = (0, 0);
-    for (at, c) in operands.char_indices() {
-        match c {
-            '{' => depth += 1,
-            '}' => depth -= 1,
-            ',' if depth == 0 => {
-                found.push(&operands[start..at]);
-                start = at + 1;
-            }
-            _ => {}
-        }
-    }
-    found.extend((!operands.is_empty()).then(|| &operands[start..]));
+    let mut found = semulith_asm::pieces(operands, ',');
     if let Some(alone) = found.last().copied().filter(|_| !operands.contains('{')) {
         if let Some(base) = alone.strip_suffix(']').filter(|t| t.starts_with('[')) {
             let last = found.len() - 1;
@@ -782,86 +514,6 @@ fn pieces(operands: &str) -> Vec<&str> {
             found.push("#0]");
         }
     }
-    found
-}
-
-/// Without the spaces, and with the names of registers in small letters.
-fn compact(text: &str) -> String {
-    let mut made = String::new();
-    let mut quoted = false;
-    for c in text.chars() {
-        quoted ^= c == '\'';
-        if quoted || !c.is_whitespace() {
-            made.push(c);
-        }
-    }
-    let is_register = |word: &str| register(&word.to_lowercase()).is_some();
-    let words = made.split_inclusive(|c: char| !c.is_ascii_alphanumeric() && c != '_');
-    words
-        .map(|word| {
-            let name = word.trim_end_matches(|c: char| !c.is_ascii_alphanumeric());
-            if is_register(name) {
-                word.to_lowercase()
-            } else {
-                word.into()
-            }
-        })
-        .collect()
-}
-
-fn is_name(text: &str) -> bool {
-    let is_part = |c: char| c.is_ascii_alphanumeric() || c == '_';
-    text.chars().all(is_part)
-        && text.starts_with(|c: char| !c.is_ascii_digit())
-        && register(text).is_none()
-}
-
-/// The bytes of a text between quotation marks.
-fn characters(text: &str) -> Outcome<Vec<u8>> {
-    let mut made = Vec::new();
-    let mut bytes = text.bytes();
-    while let Some(byte) = bytes.next() {
-        made.push(match byte {
-            b'\\' => match bytes.next() {
-                Some(b'n') => b'\n',
-                Some(b'r') => b'\r',
-                Some(b't') => b'\t',
-                Some(b'0') => 0,
-                Some(byte @ (b'\\' | b'"' | b'\'')) => byte,
-                _ => return Err("no such character after `\\`".into()),
-            },
-            byte => byte,
-        });
-    }
-    Ok(made)
-}
-
-/// The statements of a line, without its comment.
-fn statements(line: &str) -> Vec<&str> {
-    let mut found = Vec::new();
-    let (mut start, mut end, mut quote) = (0, line.len(), None);
-    let mut before = ' ';
-    for (at, c) in line.char_indices() {
-        match (quote, c) {
-            (None, '"' | '\'') => quote = Some(c),
-            (Some(mark), _) if c == mark && before != '\\' => quote = None,
-            (None, ';') => {
-                found.push(&line[start..at]);
-                start = at + 1;
-            }
-            (None, '@') => {
-                end = at;
-                break;
-            }
-            (None, '/') if before == '/' => {
-                end = at - 1;
-                break;
-            }
-            _ => {}
-        }
-        before = if before == '\\' { ' ' } else { c };
-    }
-    found.push(&line[start..end]);
     found
 }
 

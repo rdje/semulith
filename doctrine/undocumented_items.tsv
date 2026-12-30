@@ -10,6 +10,7 @@
 #
 # crate	undocumented
 semulith-armv6m	0
+semulith-asm	0
 semulith-avr	0
 semulith-board	0
 semulith-cli	0

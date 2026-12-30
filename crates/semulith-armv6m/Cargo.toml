@@ -1,7 +1,7 @@
 # semulith-armv6m: the Armv6-M processor (unit `cortex-m0plus-lab-v0`).
 # A crate of its own, like semulith-dsp56300: another architecture, with its own registers, exceptions and instruction table.
 # It asks its environment with semulith-core's requests, so that a board can hold it as it holds a RISC-V hart.
-# Dependency rule: semulith-core only; never semulith-verify, semulith-board or semulith-cli.
+# Dependency rule: semulith-core, and semulith-asm for programs as text; never semulith-verify, semulith-board or semulith-cli.
 [package]
 name = "semulith-armv6m"
 version = "0.1.0"
@@ -11,6 +11,7 @@ description = "The Armv6-M architecture: instructions generated from their defin
 
 [dependencies]
 semulith-core = { path = "../semulith-core" }
+semulith-asm = { path = "../semulith-asm" }
 
 [lints]
 workspace = true

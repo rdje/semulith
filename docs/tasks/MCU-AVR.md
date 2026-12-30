@@ -55,6 +55,19 @@ manual of the instructions 166. Both are public.
   That last run showed what the tests had not looked at: at first they used few registers, and a mistake in the number of one could have passed. The
   comparison found no mistake in the engine. It found six things that QEMU 11.1.1 does otherwise, which the tool's own text names.
 
+  Slice b (`2026-12-30`, `SEMULITH-AV-0002`; evidence target/avr/1b): **programs as text**. What every assembler does is a crate now, `semulith-asm`: statements,
+  labels, values, directives, pools and the two passes. A processor's crate adds a `Language`, which says how long an instruction is and which bytes
+  it has. `semulith_avr::asm` is the second one. It reads the syntax and the diagram of a row, and has an inverse, `text_of`. The assembler for Arm of
+  `MCU-RP2040.1` is the first one, moved to the same base.
+
+  The addresses in an AVR text are those of bytes, as in the manual's assembler listings of LLVM and GNU; `pm`, `pm_lo8` and `pm_hi8` give an address in words.
+
+  `scripts/compare_text.py` is what the comparisons with LLVM share. An AVR branch is a number that LLVM's listing leaves open, so the tool reads the
+  finished object there.
+
+  The new crate's lines were changed in turn. That showed a condition that no text could tell apart, which is gone, and a check that was only made
+  in debug builds: a language that gives another length than it said is refused in each build now, because every label behind it would be wrong.
+
 - ID: `MCU-AVR.2` — **the devices**
   Status: `pending`
   Goal: the devices of the chip: ports, external interrupts, three timers, serial port, SPI, two-wire interface, converter, comparator, watchdog,
@@ -81,7 +94,7 @@ manual of the instructions 166. Both are public.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-AVR.1` | `active` | slice b: programs as text; done: the engine |
+| 1 | `MCU-AVR.1` | `active` | slice c: the processor as a registered unit; done: the engine, programs as text |
 | 2 | `MCU-AVR.2` | `pending` | the devices, the ones of the shortest program first |
 
 ## Decisions
@@ -103,12 +116,14 @@ manual of the instructions 166. Both are public.
 | Date | Leaf | What ran | Result |
 | --- | --- | --- | --- |
 | `2026-12-30` | `MCU-AVR.1` a | the crate's tests; random programs against QEMU; every line changed in turn | 41 tests pass; 150 programs, 254,301 states, 0 differences; 2,940 of 2,940 changes noticed |
+| `2026-12-30` | `MCU-AVR.1` b | the tests of the three crates; the text of every instruction to LLVM's assembler; every line changed in turn | 6 + 48 + 81 tests pass; 67,034 AVR and 112,593 Thumb instructions the same, 0 different; 649 of 649 changes noticed |
 
 ## Commit Log
 
 | Leaf | Commit | What it carries |
 | --- | --- | --- |
 | `MCU-AVR.1` a | `SEMULITH-AV-0001` | the crate `semulith-avr`, its definition, its generator and the comparison |
+| `MCU-AVR.1` b | `SEMULITH-AV-0002` | the crate `semulith-asm`, the AVR's assembler, and the Thumb assembler on the same base |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -120,7 +135,16 @@ manual of the instructions 166. Both are public.
 - [x] **NO REGRESSION** — `python3 scripts/gen_thumb.py --check` rc=0: the Armv6-M module is unchanged by the shared base; `GEN-THUMB --self-test: 28 pass / 0 fail`; `check-definition-gen --self-test` keeps every arm it had and has one more, `0 fail`.
 - [x] **LOCKSTEP** — the tree and its row, two decisions, the ownership map, the tool and doctrine tables, the plan's chapter, live documents.
 
+`MCU-AVR.1` slice b (`2026-12-30`, `SEMULITH-AV-0002`):
+
+- [x] **ROOT CAUSE (the issue)** — no program for the AVR could be written without a compiler from outside, and the only assembler was within the crate for Arm: `git ls-files crates/semulith-avr/src/asm.rs crates/semulith-asm` named no file.
+- [x] **FIX** — `crates/semulith-asm/`, `crates/semulith-avr/src/asm.rs` with `examples/avr_text.rs`, `crates/semulith-armv6m/src/asm.rs` on the shared base; `scripts/compare_text.py`, `scripts/compare_avr_text.py`, `scripts/compare_thumb_text.py`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-asm -p semulith-avr` → `test result: ok. 6 passed; 0 failed` and `test result: ok. 48 passed; 0 failed`; `AVR-TEXT --self-test: 8 pass / 0 fail`; 67,034 instructions and the sample program the same as LLVM's.
+- [x] **NO REGRESSION** — `cargo test -p semulith-armv6m` → `test result: ok. 81 passed; 0 failed`; `ARMV6M-TEXT --self-test: 11 pass / 0 fail`; 112,593 Thumb instructions the same as LLVM's, as many as before the move.
+- [x] **LOCKSTEP** — the tree and its row, the map of the crates, the tool table, the plan's chapter, live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.1` slice b (`SEMULITH-AV-0002`): programs as text, on a base that both assemblers share.
 - `2026-12-30`: `.1` slice a (`SEMULITH-AV-0001`): the engine of the AVR.
 - `2026-12-30`: opened, from the user's word of `2026-12-25`.

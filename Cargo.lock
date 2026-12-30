@@ -22,12 +22,20 @@ dependencies = [
 name = "semulith-armv6m"
 version = "0.1.0"
 dependencies = [
+ "semulith-asm",
  "semulith-core",
 ]
 
 [[package]]
+name = "semulith-asm"
+version = "0.1.0"
+
+[[package]]
 name = "semulith-avr"
 version = "0.1.0"
+dependencies = [
+ "semulith-asm",
+]
 
 [[package]]
 name = "semulith-board"

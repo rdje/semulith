@@ -10,8 +10,8 @@
   graph and schema checks, bench, mutation, the wasm bench exports), `semulith-cli` (the
   `semulith` binary: run, replay, snapshot, resume, reduce, bundle, bench, demo,
   check-examples), `semulith-board` (two serial ports, a timer, an interrupt controller, a disk, a network card, a device that ends a run, the network chip and the boards),
-  `semulith-dsp56300` (the DSP slice), `semulith-armv6m` (the engine of Arm's Cortex-M0 and M0+) and
-  `semulith-avr` (the engine of the AVR in the Arduino UNO).
+  `semulith-dsp56300` (the DSP slice), `semulith-armv6m` (the engine of Arm's Cortex-M0 and M0+),
+  `semulith-avr` (the engine of the AVR in the Arduino UNO) and `semulith-asm` (what their assemblers share).
   `semulith-cosim` runs a design in an event-driven simulator beside a model (the messages, the clock, a stand-in).
 - `definitions/riscv/` — the canonical definition FRAGMENTS (`<ext>.sexp`, generated from
   the pinned riscv-opcodes tables) beside their hand-written, cited semantics

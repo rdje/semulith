@@ -1,5 +1,5 @@
 # Workspace root: every crate under crates/* is a member (semulith-core, semulith-verify,
-# semulith-cli, semulith-board, semulith-cosim, semulith-dsp56300, semulith-armv6m, semulith-avr — docs/ARCHITECTURE.md §4 owns their boundaries), and so is
+# semulith-cli, semulith-board, semulith-cosim, semulith-dsp56300, semulith-armv6m, semulith-avr, semulith-asm — docs/ARCHITECTURE.md §4 owns their boundaries), and so is
 # xtask/, the `cargo xtask` automation front door (XTASK.1; development only, no product behaviour).
 [workspace]
 resolver = "2"
