@@ -1,5 +1,9 @@
 # CHANGELOG.md
 
+## SEMULITH-P7-0017 (leaf P7-COMPUTER.5 slice a) — Linux restarts, and only the disk remembers
+
+Linux on the third board can now restart the whole machine while it is busy with its disk and its network. We compared each start with a fresh one from power-on, and they are the same to the byte. The only thing that outlives a restart is the disk, as it should be.
+
 ## SEMULITH-RP-0012 (leaf MCU-RP2040.2 slice k) — The serial port of the RP2040
 
 The Raspberry Pi Pico says its first word through a serial port, and that port has a model now. It works bit by bit: it puts each level on the

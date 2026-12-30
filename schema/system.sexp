@@ -113,6 +113,8 @@
 
 ;; `line`: text the console must show, each at least once and in this order. `never`: text it must not show. `shared_least`: how often, at least, the timer must take the processor
 ;; from a program so that another goes on. The board's command counts that on the processor itself. `disk_access read-only`: this time the machine has a disk that nothing can write.
+;; `cold same`: afterwards each of the starts is made again on its own, from power-on, with the disk as the start before left it. One after another, they have to print what this run printed, and to
+;; exchange the same packets at the same ticks. So a restart leaves nothing of the life before but the disk (P7-COMPUTER.5).
 ;; `power cut`: the power fails at `step_bound`, whatever the machine is doing, and the disk keeps what was flushed.
 (construct (name expect)
   (field (name line) (type string) (repeat yes) (min-length 1))
@@ -121,5 +123,6 @@
   (field (name restarts) (type integer) (optional yes))
   (field (name shared_least) (type integer) (optional yes))
   (field (name disk_access) (type symbol) (values read-only) (optional yes))
+  (field (name cold) (type symbol) (values same) (optional yes))
   (field (name power) (type symbol) (values cut) (optional yes))
   (field (name step_bound) (type integer)))

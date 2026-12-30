@@ -159,9 +159,20 @@ preserves the relevant CPU, device and event state.
   Rejected: this computer's own network. A run would depend on it, and nobody could repeat one. And a recording kept in the repository: the same command makes it again, and its hash goes into the record of a run.
 
 - ID: `P7-COMPUTER.5` — **reset and reboot at system scope**
-  Status: `pending`
+  Status: `done` (`2026-12-30`; slice a)
   Goal: full-system reset and reboot with devices returning to their specified reset state.
   Acceptance: retained state that must survive reset is identified, not discovered.
+  Slices: a, a Linux that restarts the machine twice while its disk and its network are busy, against three starts from power-on (`W-RESTART`).
+  Slice a (`2026-12-30`, `SEMULITH-P7-0017`; evidence target/p7/s): **after a restart nothing is left but the disk.** `systems/alpine-restart-on-computer/` restarts itself twice, each time in the middle of writing one file and fetching
+  another. The third time it finds both files that were confirmed before a restart, fetches its file whole, and serves files. 18,031,242,736 steps; the restarts come after 5,538,989,522 and 11,276,438,624.
+  **Three starts from power-on are the comparison.** Each gets a copy of the disk as the start before left it. One after another they print what the run with restarts printed, to the byte, exchange the same packets at the same ticks, and leave the
+  same disk. So whatever a device kept over a restart by mistake would show, whether or not somebody thought of it. What has to survive is named, and it is one thing: the bytes on the disk, flushed or not, since the power stayed on.
+  That is what the goal asks for, that the retained state is identified and not discovered: the decision about resets in the board's definition (`D-COMP-RESET`) says it, and the comparison allows nothing else.
+  **The first two scripts proved less than they said, and both runs passed.** The first learned the size of a file by sending all of it through a pipe, and wrote others the same way, which costs billions of steps; so the download was long over when it
+  restarted. The second waited until the file had 500,000 bytes, and at the second restart the half file of the life before had them already: it restarted before anything was fetched. Each time the console said that the network was busy, and the
+  recorded packets said that it was not. The script removes now what the life before left, and asks whether the program that fetches is still there. The records of this slice are written only if the packets agree: the last one came
+  6,355,815 steps before the first restart and 7,372,117 before the second, and 1,724,283 and 2,290,754 bytes had arrived, of 2.7 million.
+  12 faults were planted in the comparison, and each is caught.
 
 - ID: `P7-COMPUTER.6` — **system snapshots**
   Status: `active` (`2026-12-28`)
@@ -218,8 +229,7 @@ preserves the relevant CPU, device and event state.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `P7-COMPUTER.6` | `active` | slice c: a Linux run in more than a hundred processes (`W-SNAPSHOT`) |
-| 2 | `P7-COMPUTER.5` | `pending` | the whole system restarts while its disk and its network are busy; the first test of it left the network idle and is being repaired |
-| 3 | `P7-COMPUTER.7` | `active` | slice c: the report of the gate `SYSTEM` |
+| 2 | `P7-COMPUTER.7` | `active` | slice c: the report of the gate `SYSTEM` |
 
 ## Decisions
 
@@ -242,6 +252,14 @@ preserves the relevant CPU, device and event state.
 - `P6-LINUX` gate `LINUX`: it blocks the claim, not the work.
 
 ## Acceptance Checklist (filled per leaf at execution time)
+
+`P7-COMPUTER.5` slice a (`2026-12-30`, `SEMULITH-P7-0017`):
+
+- [x] **ROOT CAUSE (the issue)** — `git grep -c 'W-RESTART' -- systems/alpine-net-on-computer` found no line: a restart was tested with small programs, never with a disk and a network that were busy.
+- [x] **FIX** — `systems/alpine-restart-on-computer/`; `cold same` in `schema/system.sexp`; `one_by_one` in `scripts/linux_system.py`, which makes each start again from power-on.
+- [x] **ADDRESSED (verified)** — `python3 scripts/linux_system.py --run alpine-restart-on-computer` → `LINUX-SYSTEM alpine-restart-on-computer: ok`, `rc=0` (`target/p7/s/ran/run.log`). 12 of 12 planted defects caught (`target/p7/s/mutations.log`).
+- [x] **NO REGRESSION** — the four older systems have no such comparison, and their documents are unchanged; the quick checks: `rc=0` for each (`target/p7/s/pre.log`).
+- [x] **LOCKSTEP** — the toolbox, the P7 chapter, live documents. No recorded run yet: that needs a landed commit (`linux_system.py --record`).
 
 `P7-COMPUTER.7` slice b (`2026-12-28`, `SEMULITH-P7-0022`):
 
@@ -437,6 +455,7 @@ preserves the relevant CPU, device and event state.
 | `2026-12-28` | `P7-COMPUTER.6` b | runs whole and in pieces; snapshots that do not fit; planted faults | 52 tests pass; 44 of 44 faults caught |
 | `2026-12-28` | `P7-COMPUTER.7` a | the third board's gate report; planted faults | three axes green, two open with an owner; 15 of 15 faults caught |
 | `2026-12-28` | `P7-COMPUTER.7` b | two readers; repairs, each with a test; planted faults | six faults of behaviour and six records repaired; 24 of 24 faults caught |
+| `2026-12-30` | `P7-COMPUTER.5` a | `linux_system.py --run alpine-restart-on-computer` | passes, 18,031,242,736 steps; each of three starts is the one from power-on; 12 of 12 faults caught |
 
 ## Commit Log
 
@@ -462,6 +481,7 @@ preserves the relevant CPU, device and event state.
 | `P7-COMPUTER.6` b | `SEMULITH-P7-0019` | the command stops a run and goes on |
 | `P7-COMPUTER.7` a | `SEMULITH-P7-0021` | the third board's own gate report |
 | `P7-COMPUTER.7` b | `SEMULITH-P7-0022` | what two readers found on the third board is repaired |
+| `P7-COMPUTER.5` a | `SEMULITH-P7-0017` | the whole system restarts, and nothing but the disk is left |
 
 ## Changelog
 
@@ -486,3 +506,4 @@ preserves the relevant CPU, device and event state.
 - `2026-12-28`: `.6` slice b done (`SEMULITH-P7-0019`): the command stops a run, saves it and goes on in another process, and refuses each snapshot that does not fit; slice c, Linux in a hundred pieces, is next.
 - `2026-12-28`: `.7` slice a done (`SEMULITH-P7-0021`): the third board has a gate report, with two axes open and an owner for each; slice b, what two readers found, is next.
 - `2026-12-28`: `.7` slice b done (`SEMULITH-P7-0022`): two readers compared the third board with its sources, and the six faults and six records that they found are repaired; slice c, the report of the gate `SYSTEM`, is next.
+- `2026-12-30`: `.5` done (`SEMULITH-P7-0017`): Linux restarts the machine twice while its disk and its network are busy, and each start is the same as one from power-on with that disk.

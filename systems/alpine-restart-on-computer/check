@@ -1,0 +1,54 @@
+#!/bin/sh
+# The first program that starts from this disk. The first two times it restarts the whole machine while files are written to the disk and one comes from the network; the third time it looks at what is left.
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin LC_ALL=C
+# Nothing here goes through a pipe character by character: that takes a billion steps, and the restart has to come while the file is still on its way.
+lines() { # 20,480 times the line $1
+	text="$1
+"
+	for k in 1 2 3 4 5 6 7 8 9 10; do text="$text$text"; done
+	for k in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do printf %s "$text"; done
+}
+size() { stat -c %s "$1" 2> /dev/null || echo 0; }
+echo one >> /starts
+sync
+time=$(wc -l < /starts)
+echo "=== from the disk, start $time: process 1 is $(cat /proc/1/comm) ==="
+[ "$time" -gt 1 ] && dmesg | grep -q 'EXT4-fs (vda): recovery complete' && echo "the file system was in use when the machine restarted"
+for file in /kept/*; do [ -f "$file" ] && echo "confirmed before a restart: $file $(sha256sum < "$file" | cut -d ' ' -f 1)"; done
+
+ip link set lo up
+ip link set eth0 up
+udhcpc -i eth0 -n -q 2>&1 | grep -o 'lease of .* obtained'
+mkdir -p /kept /fetched
+
+if [ "$time" -lt 3 ]; then
+	# What the life before left must not answer for this one: its half file is long enough already, and its mark is there.
+	rm -f /fetched/large /writing
+	lines "confirmed in life $time" > "/kept/life$time"
+	sync "/kept/life$time"
+	echo "life $time: a file is confirmed"
+	lines "never confirmed" > /never
+	# The writer says once that it writes. Its file is empty again and again, so a look at that file would tell nothing.
+	while :; do cat /never /never > /busy; [ -e /writing ] || : > /writing; done &
+	until [ -e /writing ]; do usleep 50000; done
+	wget -q -O /fetched/large http://10.0.2.2/large &
+	fetch=$!
+	until [ "$(size /fetched/large)" -gt 500000 ]; do usleep 50000; done
+	came=$(size /fetched/large)
+	[ "$came" -lt 2000000 ] && kill -0 "$fetch" 2> /dev/null && echo "life $time: the disk and the network are busy, and the machine restarts"
+	reboot -n -f
+	sleep 1000
+fi
+
+rm -f /busy /never
+wget -q -O /fetched/large http://10.0.2.2/large 2>&1
+echo "the file that came: $(sha256sum < /fetched/large | cut -d ' ' -f 1)"
+busybox-extras httpd -p 80 -h /srv 2>&1
+until netstat -ltn | grep -q ':80 '; do sleep 1; done
+echo "the other machine says: $(wget -q -O - http://10.0.2.2/serving 2>&1)"
+echo "files that hold the bytes they were built with: $(sha256sum -c /sums 2> /dev/null | grep -c ': OK$') of $(wc -l < /sums)"
+[ "$(dmesg | grep -ci 'oops\|bug:\|warning:\|i/o error\|ext4-fs error')" = 0 ] && echo "the kernel reports no fault"
+sync
+mount -o remount,ro / && echo "the disk is at rest"
+echo "=== powering off ==="
+poweroff -f

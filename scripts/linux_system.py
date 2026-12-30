@@ -87,7 +87,7 @@ def read(system: str, root: Path = ROOT) -> dict:
 
 def expected(expect) -> dict:
     """What one run must show."""
-    return dict(lines=[str(f[1]) for f in forms(expect, "line")], never=[str(f[1]) for f in forms(expect, "never")], read_only=str(one(expect, "disk_access", "")) == "read-only", cut=str(one(expect, "power", "")) == "cut",
+    return dict(lines=[str(f[1]) for f in forms(expect, "line")], never=[str(f[1]) for f in forms(expect, "never")], read_only=str(one(expect, "disk_access", "")) == "read-only", cut=str(one(expect, "power", "")) == "cut", cold=str(one(expect, "cold", "")) == "same",
                 status=int(one(expect, "exit_status")), bound=int(one(expect, "step_bound")), restarts=int(one(expect, "restarts", 0)), shared=int(one(expect, "shared_least", 0)))
 
 
@@ -239,6 +239,11 @@ def check(root: Path = ROOT) -> list[str]:
                     faults.append(f"{folder.name}: it has a network, and its board {system['board']} has none")
                 faults += [f"{folder.name}: no run has to show that {f['name']} came whole, with SHA-256 {f['sha256']}" for f in system["network"]["gives"]
                            if not any(f["sha256"] in line for run in system["runs"] for line in run["lines"])]
+            for number, run in enumerate(system["runs"], 1):
+                if run["cold"] and not run["restarts"]:
+                    faults.append(f"{folder.name}: run {number} is to be compared with cold starts, and it never restarts")
+                if run["cold"] and system["session"]:
+                    faults.append(f"{folder.name}: run {number} is to be compared with cold starts, and what is typed belongs to all of its starts together")
             if len(system["runs"]) < 2 and not system["work"] and not system["network"]:
                 faults.append(f"{folder.name}: it is switched on once, so nothing shows that its disk keeps a file")
             for number, run in enumerate(system["runs"][1:] if disk["left"] else [], 2):
@@ -506,6 +511,44 @@ def recording(folder: Path, number: int) -> Path:
     return folder / f"network{f'-{number}' if number > 1 else ''}.txt"
 
 
+def switched_on(system: dict, part: dict, tool: Path, image: Path, disk: Path | None, folder: Path, number: int, play: Path | None, root: Path, restarts: int) -> tuple[bytes, str, int]:
+    """One run of the command: its console, its last words and its exit status. The first two are kept in `folder`."""
+    console_at, report_at = kept(folder, number)
+    typed = ["--serial-script", str(system["session"])] if system["session"] else []
+    stored_on = ["--disk-read-only" if part["read_only"] else "--disk", str(disk)] if disk else []
+    with open(console_at, "wb") as console, open(report_at, "wb") as errors:
+        done = subprocess.run([str(tool), "board", "run", str(image), "--board", system["board"], "--steps", str(part["bound"]), "--restarts", str(restarts), *typed, *stored_on, *wired(system, folder, number, play, root)],
+                              stdout=console, stderr=errors, stdin=subprocess.DEVNULL, check=False)
+    return console_at.read_bytes(), report_at.read_text(errors="replace").strip(), done.returncode
+
+
+def one_by_one(system: dict, part: dict, tool: Path, image: Path, disk: Path, folder: Path, number: int, root: Path, start=switched_on) -> list[str]:
+    """The starts of the run `number` again, each from power-on with the disk that the one before left; `disk`: a copy of what the first found. Returns where they differ from the run that restarted."""
+    if not ENDED.search(kept(folder, number)[1].read_text(errors="replace")):
+        return ["the machine never ran, so there is nothing to compare its starts with"]
+    said, passed, status = [], [], 0
+    for life in range(1, 2 + part["restarts"]):
+        alone = folder / f"cold-{life}"
+        alone.mkdir(exist_ok=True)
+        console, _, status = start(system, part, tool, image, disk, alone, number, None, root, 0)
+        said.append(console)
+        if system["network"]:
+            passed.append(recording(alone, number).read_text().replace("start 1\n", f"start {life}\n", 1))
+    faults, together = [], kept(folder, number)[0].read_bytes()
+    if b"".join(said) != together:
+        at = next((k for k, (a, b) in enumerate(zip(b"".join(said), together)) if a != b), min(len(together), sum(map(len, said))))
+        line = together[together.rfind(b"\n", 0, at) + 1:].split(b"\n", 1)[0].decode(errors="replace")
+        life = next((k for k in range(1, len(said) + 1) if sum(map(len, said[:k])) > at), len(said))
+        faults.append(f"start {life} is another one than from power-on with the same disk; they part in the line {line!r}")
+    if system["network"] and "".join(passed) != recording(folder, number).read_text():
+        faults.append("the packets are not those of starts from power-on with the same disk")
+    if status != part["status"]:
+        faults.append(f"the last start from power-on ended with {status}, and the document says {part['status']}")
+    if disk.read_bytes() != (folder / "disk-used.img").read_bytes():
+        faults.append("the disk is not the one that starts from power-on leave")
+    return faults
+
+
 def run(system: dict, tool: Path, root: Path = ROOT, name: str = "", play: Path | None = None) -> tuple[list[str], str]:
     image = root / BUILD / system["id"] / "system.elf"
     folder = image.parent / name
@@ -518,16 +561,14 @@ def run(system: dict, tool: Path, root: Path = ROOT, name: str = "", play: Path 
         require(made.is_file() and sha(made.read_bytes()) == disk["image"], f"no disk of this document here; `python3 scripts/linux_system.py --build {system['id']}` makes it")
         shutil.copyfile(made, used)
     for number, part in enumerate(system["runs"], 1):
-        console_at, report_at = kept(folder, number)
-        with open(console_at, "wb") as console, open(report_at, "wb") as errors:
-            typed = ["--serial-script", str(system["session"])] if system["session"] else []
-            stored_on = ["--disk-read-only" if part["read_only"] else "--disk", str(used)] if disk else []
-            done = subprocess.run([str(tool), "board", "run", str(image), "--board", system["board"], "--steps", str(part["bound"]), "--restarts", str(part["restarts"]), *typed, *stored_on, *wired(system, folder, number, play, root)],
-                                  stdout=console, stderr=errors, stdin=subprocess.DEVNULL, check=False)
-        said = console_at.read_bytes()
-        report = report_at.read_text(errors="replace").strip()
+        alone = folder / "disk-alone.img"
+        if part["cold"]:
+            shutil.copyfile(used, alone)
+        said, report, status = switched_on(system, part, tool, image, used if disk else None, folder, number, play, root, part["restarts"])
         time = f"time {number}: " if len(system["runs"]) > 1 else ""
-        faults += [time + fault for fault in judge(system | part, said.decode(errors="replace"), done.returncode, report)]
+        faults += [time + fault for fault in judge(system | part, said.decode(errors="replace"), status, report)]
+        if part["cold"]:
+            faults += [time + fault for fault in one_by_one(system, part, tool, image, alone, folder, number, root)]
         for w in system["work"]:
             if w["kind"] == "database" and w["run"] == number:
                 told, confirmed = W.cut_off(said.decode(errors="replace"), w)
@@ -887,6 +928,38 @@ def self_test() -> int:
             return there
         arm("GREEN a second run makes room for its recording, and a replay keeps the one it plays", None, lambda: require([second_time(False), second_time(True)] == [False, True], "the wrong recording is gone"))
         arm("RED a checkout whose path has a space", "one of these has a space in it", lambda: wired(ends, base, 1, None, Path("/a b")))
+        def with_restarts(old: str = "", new: str = "") -> None:
+            with_disk('(exit_status 0) (step_bound 9)', "(exit_status 0) (restarts 2) (cold same) (step_bound 9)".replace(old, new, 1))
+        arm("GREEN a run that restarts and is compared with cold starts", None, with_restarts)
+        arm("RED a comparison with cold starts that has no restart", "run 1 is to be compared with cold starts, and it never restarts", lambda: with_restarts("(restarts 2) ", ""))
+
+        def lives(printed: bytes, packets: str, kept_disk: bytes, wanted_status: int = 0, report: str = "board run: passed, as the program says, after 9 steps") -> None:
+            """Two starts from power-on, `ab` and `c`, against a run that restarted once."""
+            folder = base / "lives"
+            folder.mkdir(exist_ok=True)
+            kept(folder, 1)[0].write_bytes(printed)
+            kept(folder, 1)[1].write_text(report)
+            recording(folder, 1).write_text(packets)
+            (folder / "disk-used.img").write_bytes(kept_disk)
+            (folder / "alone").write_bytes(b"0")
+
+            def start(system, part, tool, image, disk, alone, number, play, root, restarts):
+                require(restarts == 0 and play is None, "a start from power-on that restarts")
+                life = disk.read_bytes()
+                disk.write_bytes(str(int(life) + 1).encode())
+                recording(alone, number).write_text(f"start 1\nsent {int(life)} ab\n")
+                return [b"a\nb\n", b"c\n"][int(life)], "", 1 - int(life)
+            faults = one_by_one(dict(network=dict(x=1)), dict(restarts=1, status=wanted_status), base, base, folder / "alone", folder, 1, base, start)
+            require(not faults, "; ".join(faults))
+        alike = (b"a\nb\nc\n", "start 1\nsent 0 ab\nstart 2\nsent 1 ab\n", b"2")
+        arm("GREEN a restart that leaves nothing but the disk", None, lambda: lives(*alike))
+        arm("RED a second life that says something else", "start 2 is another one than from power-on with the same disk; they part in the line 'd'", lambda: lives(b"a\nb\nd\n", *alike[1:]))
+        arm("RED a first life that says something else", "start 1 is another one than from power-on with the same disk; they part in the line 'x'", lambda: lives(b"a\nx\nc\n", *alike[1:]))
+        arm("RED a run that goes on longer", "start 2 is another one", lambda: lives(alike[0] + b"d\n", *alike[1:]))
+        arm("RED other packets after a restart", "the packets are not those of starts from power-on", lambda: lives(alike[0], alike[1].replace("sent 1", "sent 2"), alike[2]))
+        arm("RED another disk after a restart", "the disk is not the one that starts from power-on leave", lambda: lives(*alike[:2], b"3"))
+        arm("RED another end", "the last start from power-on ended with 0", lambda: lives(*alike, 5))
+        arm("RED a command that never ran the machine", "the machine never ran", lambda: lives(*alike, report="board run: network.txt: File exists (os error 17)"))
         program = base / "a.c"
         program.write_text('#include <stdio.h>\nint main(void) { puts("one"); return 7; }\n')
         arm("GREEN the host prints what the document names", None, lambda: require(by_host(dict(id="W-A", kind="program", file=program, output=sha(b"one\n"))) == (b"one\n", 7), "misread"))
