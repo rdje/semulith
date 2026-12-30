@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0018 (leaf MCU-RP2040.2 slice q) — Who comes first on the bus of the RP2040
+
+In the microcontroller of the Raspberry Pi Pico two processors and a DMA controller share the memories. When two of them want the same one, an arbiter
+decides. It has a model now, with the priorities that a program can set and the four counters that tell how often somebody had to wait. The contract has
+24 rules, a book and a model, and 47 mistakes planted on purpose were all caught.
+
 ## SEMULITH-RP-0017 (leaf MCU-RP2040.2 slice p) — What an RP2040 says of itself, and its last switches
 
 A program asks the microcontroller of the Raspberry Pi Pico which revision it is, to know which of its errors it has to work around. That register has a model
@@ -278,9 +284,4 @@ purpose were all caught. No board uses it yet.
 
 `semulith board hardware --board NAME` writes a board's hardware description, from the same definition as the machine, so another project can
 check its own against it. `semulith version` names the build. **A run whose steps are spent has exit status 3 now, where it had 1.**
-
-## SEMULITH-BC-0004 (leaf BOARD-COMPOSE.3 slice b) — The odd board has a book
-
-`oddboard-lab-v0` is a registered unit, and its book, `docs/models/oddboard-lab-v0/`, has a program that runs on it and a list of what goes
-wrong first for a program written for QEMU's `virt` machine. `scripts/run_on_board.py` starts a program where the board's own RAM begins.
 

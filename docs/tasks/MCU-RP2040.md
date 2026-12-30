@@ -154,6 +154,11 @@ register description as data, and the Raspberry Pi Pico is a board that people h
   Choices worth naming. Three small blocks are one unit, since none of them has more than a few rules: `SYSINFO`, `SYSCFG` and `TBMAN`. The unit's table has their offsets from `0x4000_0000`, as the units of the pins have theirs.
   The data sheet prints no value for `CHIP_ID`. The model has the one of the maker's register description, revision 2, and it is an open point: a program reads it to know which errors of the chip it has to work around.
   The data sheet contradicts itself about `PLATFORM` of `SYSINFO`: the overview says that it always reads 1, and by the table a 1 means that the chip is still in an FPGA. The model reads 1. The register of the same name in `TBMAN` is clear.
+  Slice q (`2026-12-30`, `SEMULITH-RP-0018`; evidence target/m0/devices/busctrl): **`rp2040-busctrl-lab-v0`**, the arbiters of the bus, dossier, book and model
+  (`crates/semulith-board/src/rp2040_busctrl.rs`). 24 rules, of which the data sheet leaves 9 open for a board, and 10 expected steps that were derived by hand from it.
+  Choices worth naming. The registers alone would be a block that holds a priority and does nothing with it. So the unit has the arbiters too: whoever drives the bus says which masters want a port, and hears which one is let through.
+  The order of the turns is an open point. The data sheet says that masters of the same priority have a port in turn, and does not say who begins.
+  A counter is cleared by any value, as the text says, though its type in the table would clear only the bits that are written as 1. The counters of the cache have the same contradiction, and the same answer.
 
 - ID: `MCU-RP2040.3` — **the chip, composed**
   Status: `pending`
@@ -175,7 +180,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2040.1` | `active` | slice b: the processor as a registered unit with its dossier and its book; done: the engine |
-| 2 | `MCU-RP2040.2` | `active` | slice q: the arbiters of the bus; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer, the watchdog, the serial port, the interface of the flash memory, the cache of the flash memory, the power-on state machine, the supply and the reset of the chip, the identity and the settings of the chip |
+| 2 | `MCU-RP2040.2` | `active` | slice r: reads of a flash memory without their command; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer, the watchdog, the serial port, the interface of the flash memory, the cache of the flash memory, the power-on state machine, the supply and the reset of the chip, the identity and the settings of the chip, the arbiters of the bus |
 
 ## Decisions
 
@@ -213,6 +218,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `2026-12-30` | `MCU-RP2040.2` n | the tests, checks and planted faults of the power-on state machine | 555 tests pass; 51 of 51 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` o | the tests, checks and planted faults of the supply and the reset of the chip | 567 tests pass; 82 of 82 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` p | the tests, checks and planted faults of the identity and the settings of the chip | 575 tests pass; 51 of 51 faults caught |
+| `2026-12-30` | `MCU-RP2040.2` q | the tests, checks and planted faults of the arbiters of the bus | 585 tests pass; 47 of 47 faults caught |
 
 ## Commit Log
 
@@ -235,6 +241,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `MCU-RP2040.2` n | `SEMULITH-RP-0015` | the power-on state machine |
 | `MCU-RP2040.2` o | `SEMULITH-RP-0016` | the supply and the reset of the chip |
 | `MCU-RP2040.2` p | `SEMULITH-RP-0017` | the identity and the settings of the chip |
+| `MCU-RP2040.2` q | `SEMULITH-RP-0018` | the arbiters of the bus |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -374,8 +381,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — the board crate's other tests are among these 575 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2040.2` slice q (`2026-12-30`, `SEMULITH-RP-0018`):
+
+- [x] **ROOT CAUSE (the issue)** — the arbiters of the bus of the RP2040 had no model: `git ls-files crates/semulith-board/src/rp2040_busctrl.rs` named no file.
+- [x] **FIX** — `profiles/rp2040-busctrl-lab-v0/`, `docs/models/rp2040-busctrl-lab-v0/`, `crates/semulith-board/src/rp2040_busctrl.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 585 passed; 0 failed`, with the 10 expected steps and 48 checks; `python3 -B target/m0/devices/mutate.py busctrl rp2040_busctrl` → 47 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 585 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice q done (`SEMULITH-RP-0018`): the arbiters of the bus.
 - `2026-12-30`: `.2` slice p done (`SEMULITH-RP-0017`): the identity and the settings of the chip.
 - `2026-12-30`: `.2` slice o done (`SEMULITH-RP-0016`): the supply and the reset of the chip.
 - `2026-12-30`: `.2` slice n done (`SEMULITH-RP-0015`): the power-on state machine.
