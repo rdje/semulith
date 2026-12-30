@@ -558,6 +558,13 @@ requirements (nrf52833-twim-lab-v0)	profiles/nrf52833-twim-lab-v0/profile.sexp	p
 obligations (nrf52833-twim-lab-v0)	profiles/nrf52833-twim-lab-v0/requirements.sexp	profiles/nrf52833-twim-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 expected-results (nrf52833-twim-lab-v0)	profiles/nrf52833-twim-lab-v0/expectations/	-	-
 internal-contracts (nrf52833-twim-lab-v0)	profiles/nrf52833-twim-lab-v0/	docs/models/nrf52833-twim-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
+configuration (lsm303agr-lab-v0)	profiles/lsm303agr-lab-v0/profile.sexp	-	-
+state (lsm303agr-lab-v0)	profiles/lsm303agr-lab-v0/state.sexp	profiles/lsm303agr-lab-v0/profile.sexp	PROFILE-CONSISTENCY
+pinned-sources (lsm303agr-lab-v0)	profiles/lsm303agr-lab-v0/sources.sexp	docs/models/lsm303agr-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
+requirements (lsm303agr-lab-v0)	profiles/lsm303agr-lab-v0/profile.sexp	profiles/lsm303agr-lab-v0/requirements.sexp	RECORD-SCHEMA
+obligations (lsm303agr-lab-v0)	profiles/lsm303agr-lab-v0/requirements.sexp	profiles/lsm303agr-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
+expected-results (lsm303agr-lab-v0)	profiles/lsm303agr-lab-v0/expectations/	-	-
+internal-contracts (lsm303agr-lab-v0)	profiles/lsm303agr-lab-v0/	docs/models/lsm303agr-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 configuration (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/profile.sexp	-	-
 state (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/state.sexp	profiles/virtio-net-lab-v0/profile.sexp	PROFILE-CONSISTENCY
 pinned-sources (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/sources.sexp	docs/models/virtio-net-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL

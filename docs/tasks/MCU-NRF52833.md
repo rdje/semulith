@@ -145,9 +145,20 @@ event can start a task of another device by itself, through an interconnect.
   Acceptance: each pair of devices that the interconnect joins works together at the exact period of the clock that the product specification gives.
 
 - ID: `MCU-NRF52833.4` — **the board**
-  Status: `pending`
+  Status: `active` (`2026-12-30`)
   Goal: the micro:bit V2: the chip, its lights, buttons, loudspeaker, microphone and sensors.
   Acceptance: the board's circuit diagram gives every connection, and its definition keeps the rules.
+
+  Slice a (`2026-12-30`, `SEMULITH-NR-0018`; evidence target/nrf/sensor): **`lsm303agr-lab-v0`**, the motion sensor, dossier, book and model (`crates/semulith-board/src/lsm303agr.rs`).
+  85 rules, of which the data sheet leaves 30 open for a board, and 26 expected steps that were derived by hand from it.
+  The micro:bit V2's circuit diagram has places for two sensors of different makers and says that only this one is fitted.
+  The sensor is two devices with two addresses on the same wires: one for acceleration and temperature, one for the magnetic field. What a device on two wires does with START, its address, bytes and
+  STOP stands in `two_wire.rs`, and the next such device uses it.
+  Choices worth naming. A value is the measured quantity in steps of the chosen range, and one formula gives all twelve scales of the data sheet's table. A field in steps of 1.5 thousandths of a gauss has 16 bits.
+  Three things are not modelled, and each reads as if nothing happened: clicks, the filter's frequencies, and the noise of a real sensor.
+  Every examination talks to the sensor over the wires, bit by bit, as a program does.
+
+  Slices: a the motion sensor; b the board as a machine and its command; c its description, judged by rules, with a dossier and a book.
 
 - ID: `MCU-NRF52833.5` — **software on it**
   Status: `pending`
@@ -160,6 +171,7 @@ event can start a task of another device by itself, through an interconnect.
 | --- | --- | --- | --- |
 | 1 | `MCU-NRF52833.2` | `active` | slice r: the memory watch unit; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists, the factory registers, the older serial port, the two-wire master |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
+| 3 | `MCU-NRF52833.4` | `active` | slice b: the board as a machine, after the chip; done: the motion sensor |
 
 ## Decisions
 
@@ -195,6 +207,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-30` | `MCU-NRF52833.2` o | the tests and checks of the factory registers; every line of the model changed in turn | 1022 tests pass; 50 of 50 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` p | the tests and checks of the older serial port; every line of the model changed in turn | 1028 tests pass; 177 of 177 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` q | the tests and checks of the two-wire master; every line of the model changed in turn | 1034 tests pass; 251 of 251 changes noticed |
+| `2026-12-30` | `MCU-NRF52833.4` a | the tests and checks of the motion sensor; every line of the model changed in turn | 1043 tests pass; 675 of 675 changes noticed |
 
 ## Commit Log
 
@@ -217,6 +230,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.2` o | `SEMULITH-NR-0015` | the factory registers |
 | `MCU-NRF52833.2` p | `SEMULITH-NR-0016` | the older serial port |
 | `MCU-NRF52833.2` q | `SEMULITH-NR-0017` | the two-wire master |
+| `MCU-NRF52833.4` a | `SEMULITH-NR-0018` | the motion sensor |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -356,8 +370,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1034 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-NRF52833.4` slice a (`2026-12-30`, `SEMULITH-NR-0018`):
+
+- [x] **ROOT CAUSE (the issue)** — the board's sensor had no model: `git ls-files crates/semulith-board/src/lsm303agr.rs` named no file.
+- [x] **FIX** — `profiles/lsm303agr-lab-v0/`, `docs/models/lsm303agr-lab-v0/`, `crates/semulith-board/src/lsm303agr.rs` with its parts, `tests.rs`, `checks.rs` and `checks/wrong.rs`; `two_wire.rs`; the data sheet in `materials/catalog.sexp`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1043 passed; 0 failed`, with the 26 expected steps and 170 checks; `python3 -B target/avr/allmut.py 3 lsm303agr.rs` and its parts → 675 changes caught, 0 survived.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1043 (`cargo test -p semulith-board`); the reader of register tables takes registers of eight bits now, and every table with 32 is read as before.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.4` slice a (`SEMULITH-NR-0018`): the motion sensor.
 - `2026-12-30`: `.2` slice q done (`SEMULITH-NR-0017`): the two-wire master.
 - `2026-12-30`: `.2` slice p done (`SEMULITH-NR-0016`): the older serial port.
 - `2026-12-30`: `.2` slice o done (`SEMULITH-NR-0015`): the factory registers.

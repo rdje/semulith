@@ -187,8 +187,8 @@ fn the_third_board_answers_where_its_registers_are() {
     });
 }
 
-/// The registers in a part's own file, for a part that no board has yet. Each has 32 bits and is reached by a
-/// word, and an array has a fixed number of them.
+/// The registers in a part's own file, for a part that no board has yet. Each is reached by an access of
+/// its own width, and an array has a fixed number of them.
 pub(crate) fn of_part(text: &str) -> Vec<Register> {
     let number = |text: &str| match text.strip_prefix("0x") {
         Some(digits) => u64::from_str_radix(digits, 16).unwrap(),
@@ -197,9 +197,10 @@ pub(crate) fn of_part(text: &str) -> Vec<Register> {
     let mut registers = Vec::new();
     for row in text.split("(register (id \"").skip(1) {
         let (name, row) = row.split_once("\") (at ").unwrap();
-        let (at, row) = row
-            .split_once(") (width_bits 32) (access_bits 32) (access ")
-            .unwrap();
+        let (at, row) = row.split_once(") (width_bits ").unwrap();
+        let (bits, row) = row.split_once(") (access_bits ").unwrap();
+        let (same, row) = row.split_once(") (access ").unwrap();
+        assert_eq!(bits, same, "{name}");
         let (access, row) = row.split_once(')').unwrap();
         let count = row.split_once("(apart ").map(|(_, rest)| {
             let (apart, rest) = rest.split_once(") (count ").unwrap();
@@ -210,8 +211,8 @@ pub(crate) fn of_part(text: &str) -> Vec<Register> {
         registers.push(Register {
             name: name.to_owned().leak(),
             at: number(at),
-            bytes: 4,
-            widths: &[32],
+            bytes: number(bits) / 8,
+            widths: vec![number(bits) as u32].leak(),
             access: match access {
                 "read" => Access::Read,
                 "write" => Access::Write,
