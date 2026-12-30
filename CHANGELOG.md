@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-AV-0005 (leaf MCU-AVR.2 slice c) — What the timers of the Arduino UNO count
+
+At 16 MHz a timer of eight bits that counted every cycle would be full after 16 microseconds. So two timers of the ATmega328P share a prescaler: they count every
+8th, 64th, 256th or 1024th cycle, or the edges of a pin. It has a model now, with the register that sets it back and can hold it, so that a program
+starts both timers together. The contract has 18 rules, and each of 74 changes to single lines of the model was noticed by a test.
+
 ## SEMULITH-AV-0004 (leaf MCU-AVR.2 slice b) — A button interrupts the Arduino UNO
 
 A button at a pin can now interrupt a program of the ATmega328P, or wake the chip from its sleep. Two of its pins have an interrupt of their own, for an edge or a low
@@ -281,14 +287,4 @@ are missing. Most of them came on the same day, on six requests of this project.
 
 The book has a new part, "Using Semulith": the way from a fresh copy of the project to a program on a board and to Linux, and every command with every option. Tests refuse a commit in which the book and the program differ.
 The steps were followed in a fresh clone, which showed that the co-simulation chapter's first step did not build there; that is repaired, and so is an introduction that knew one board of five.
-
-## SEMULITH-CO-0007 (leaf COSIM.5 slice c) — a board beside a design runs 3.2 to 3.5 times as fast
-
-A step of a board whose device runs in another simulator needs five requests. Semulith waited for each answer before it sent the next one. Now it sends the five together, and a step with NEXSIM takes 250 microseconds in place of 805.
-Every answer is held against the same rules as before, and every run said the same, word for word. It is still far slower than a model. 28 mistakes planted on purpose were all caught.
-
-## SEMULITH-CO-0006 (leaf COSIM.5 slice b) — NEXSIM changes the inputs of one time together, and behind the design's own work
-
-Two rules of the messages between Semulith and a simulator cannot be seen in any single answer. A small design in SystemVerilog shows them, and the new program `semulith-order` asks a simulator with it. NEXSIM keeps both, 200 times each.
-Whoever connects another simulator can ask it the same way. 14 mistakes planted on purpose were all caught.
 

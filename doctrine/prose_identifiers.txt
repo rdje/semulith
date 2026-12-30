@@ -81,3 +81,8 @@ PCINT#
 PCI0
 PCI1
 PCI2
+T0
+T1
+CSn#
+Counter0
+Counter1

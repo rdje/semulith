@@ -26,6 +26,7 @@ pub mod assembled;
 pub mod atmega328p_bus;
 pub mod atmega328p_exint;
 pub mod atmega328p_port;
+pub mod atmega328p_prescaler;
 pub mod beside;
 mod bus;
 pub mod clint;

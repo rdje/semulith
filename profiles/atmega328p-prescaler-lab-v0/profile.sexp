@@ -1,0 +1,37 @@
+;; profile.sexp — the decisions of `atmega328p-prescaler-lab-v0` (MCU-AVR.2, 2026-12-30), what clocks timers 0 and 1.
+;; Each statement is its requirement's and its obligation's, word for word (RECORD-SCHEMA rules 4 and 9).
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/atmega328p-prescaler-lab-v0/profile.sexp schema/profile.sexp
+
+(profile (id "atmega328p-prescaler-lab-v0") (chapter_version "ATmega328P data sheet DS40002061A of 2018") (spec_revision "DS40002061A")
+  (comment "No architecture, harts or fetch width: the block belongs to a chip, not to a processor. EXPERIMENTAL."
+           "No board composes it yet.")
+  (sources "MICROCHIP-ATMEGA328P-DS40002061A")
+  (state (authority architecture) (source "ATmega328P data sheet DS40002061A §17.4")
+         (comment "One register, a counter of ten bits, and three samples of two pins."))
+  (vehicle (route device-model) (comparison register-expectations) (authority laboratory)
+           (source "docs/tasks/MCU-AVR.md, leaf MCU-AVR.2; decision_device-applicability-by-declared-vehicle: the evidence is register reads derived from the data sheet (expectations/), not a trace of instructions"))
+  (scope (count_base 4) (count_total 4) (authority architecture) (source "ATmega328P data sheet DS40002061A §17.4")
+    (comment "The prescaler of timers 0 and 1, the edges of T0 and T1, and the register that sets it and that of timer 2 back. Out of scope: the timers with the bits that choose, the prescaler of timer 2, and which pins of the chip T0 and T1 are.")
+    (mmio_registers "GTCCR")
+    (mmio_registers "TSM")
+    (mmio_registers "PSRSYNC")
+    (mmio_registers "PSRASY"))
+  (decision (id "D-PRESCALER-MAP") (authority architecture) (statement "The block has one register of 8 bits, GTCCR, at 0x43 among the data.") (source "ATmega328P data sheet DS40002061A §17.4.1"))
+  (decision (id "D-PRESCALER-ABSENT-BITS") (authority architecture) (statement "Bits 6 to 2 of GTCCR are not there. They read 0, and a write does not change them.") (source "ATmega328P data sheet DS40002061A §17.4.1"))
+  (decision (id "D-PRESCALER-SELECT") (authority architecture) (statement "The three bits CSn2 to CSn0 of a timer choose its clock: 0 none, 1 every cycle, 2 to 5 the prescaler, 6 the falling and 7 the rising edges of its pin.") (source "ATmega328P data sheet DS40002061A Table 15-9"))
+  (decision (id "D-PRESCALER-STOP") (authority architecture) (statement "With 0 the timer has no clock.") (source "ATmega328P data sheet DS40002061A §15.4; Table 15-9"))
+  (decision (id "D-PRESCALER-DIVIDE") (authority architecture) (statement "The choices 2, 3, 4 and 5 give one clock of the timer in every 8, 64, 256 and 1024 cycles.") (source "ATmega328P data sheet DS40002061A §17.1; Table 15-9"))
+  (decision (id "D-PRESCALER-FREE") (authority architecture) (statement "The prescaler runs all the time, whatever the timers have chosen, and they share it. So the first clock of a timer comes 1 to N+1 cycles after it was chosen.") (source "ATmega328P data sheet DS40002061A §17.2"))
+  (decision (id "D-PRESCALER-PHASE") (authority architecture) (statement "How long after a reset of the chip or of the prescaler the first clock comes is not specified.") (source "ATmega328P data sheet DS40002061A §17.2; §17.4.1"))
+  (decision (id "D-PRESCALER-SET-BACK") (authority architecture) (statement "A one that is written to PSRSYNC sets the prescaler of both timers back.") (source "ATmega328P data sheet DS40002061A §17.4.1"))
+  (decision (id "D-PRESCALER-CLEARS-ITSELF") (authority architecture) (statement "PSRSYNC and PSRASY read 0 again at once, unless TSM is set.") (source "ATmega328P data sheet DS40002061A §17.4.1"))
+  (decision (id "D-PRESCALER-HOLD") (authority architecture) (statement "While TSM is set, PSRSYNC and PSRASY keep what was written with it or after it, and a prescaler whose bit is set stands still.") (source "ATmega328P data sheet DS40002061A §17.4.1"))
+  (decision (id "D-PRESCALER-RELEASE") (authority architecture) (statement "When TSM is cleared, both bits are 0, and the timers begin to count together.") (source "ATmega328P data sheet DS40002061A §17.4.1"))
+  (decision (id "D-PRESCALER-HOLD-DIRECT") (authority architecture) (statement "Whether a timer stands still too that takes every cycle, or the edges of its pin, is not clear.") (source "ATmega328P data sheet DS40002061A §17.4.1; Figure 17-2"))
+  (decision (id "D-PRESCALER-EXTERNAL") (authority architecture) (statement "With 6 the timer gets one clock for each falling edge of its pin, and with 7 for each rising one.") (source "ATmega328P data sheet DS40002061A §17.3"))
+  (decision (id "D-PRESCALER-EXTERNAL-TIME") (authority architecture) (statement "The timer counts 2.5 to 3.5 cycles after the edge. For an edge at the beginning of a cycle this is the end of the third.") (source "ATmega328P data sheet DS40002061A §17.3"))
+  (decision (id "D-PRESCALER-SHORT-PULSE") (authority architecture) (statement "What a pulse does that is shorter than a cycle is not specified.") (source "ATmega328P data sheet DS40002061A §17.3"))
+  (decision (id "D-PRESCALER-TIMER-2") (authority architecture) (statement "A one that is written to PSRASY sets the prescaler of timer 2 back.") (source "ATmega328P data sheet DS40002061A §18.10; §18.11.9"))
+  (decision (id "D-PRESCALER-TIMER-2-APART") (authority architecture) (statement "While timer 2 has a clock of its own, PSRASY reads 1 until its prescaler has been set back.") (source "ATmega328P data sheet DS40002061A §18.11.9"))
+  (decision (id "D-PRESCALER-RESET") (authority architecture) (statement "After a reset GTCCR is 0.") (source "ATmega328P data sheet DS40002061A §17.4.1")))

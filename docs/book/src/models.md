@@ -96,6 +96,8 @@ Registered units:
   priorities and turns of four masters at ten ports, and four counters that measure it. No board composes them yet.
 - **`rp2040-usb-lab-v0`** (kind: device) — `docs/models/rp2040-usb-lab-v0/`. The USB controller
   of the RP2040, as a device: what it answers to each packet of a host, with a memory that it shares with the program. No board composes it yet.
+- **`atmega328p-prescaler-lab-v0`** (kind: device) — `docs/models/atmega328p-prescaler-lab-v0/`. The prescaler of timers 0 and 1 of the
+  ATmega328P, and the pins that can clock them from outside. No board composes it yet.
 - **`atmega328p-exint-lab-v0`** (kind: device) — `docs/models/atmega328p-exint-lab-v0/`. The external interrupts of the ATmega328P: two
   lines with an edge or a level, and 23 pins that interrupt when they change. No board composes it yet.
 - **`atmega328p-port-lab-v0`** (kind: device) — `docs/models/atmega328p-port-lab-v0/`. A port of the ATmega328P: up to eight
