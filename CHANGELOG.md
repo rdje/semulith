@@ -1,5 +1,17 @@
 # CHANGELOG.md
 
+## SEMULITH-ARM-0002 (leaf ARM-ALL.2 slice a) — The processor of the micro:bit: an engine for the Cortex-M3 and M4
+
+Arm's Cortex-M4 is the processor of the micro:bit V2 and of many other boards. Its engine is a new crate, `semulith-armv7m`. The 266 encodings for whole
+numbers stand in `definitions/arm/v7m/`, and a generator makes a function of each. Exceptions with priorities and faults, two stacks, privilege, the
+protection of memory and the addresses of single bits are there too.
+
+96 tests pass, and one of them holds a second reading of the manual against the engine. Random programs gave the same registers as QEMU's Cortex-M4 at
+each of 11,810,129 states. 9,236 changes were made to the crate one at a time, and the tests noticed each one that changes what the processor does.
+
+One mistake that this work found was in the engine of the Cortex-M0+ as well, and is repaired there: without a reference clock, a bit of the timer's control
+register has to read 1 from the reset on. No board has the new processor yet. The instructions for signal processing and floating point follow.
+
 ## SEMULITH-AV-0020 (leaf MCU-AVR.1 slice c) — The processor of the Arduino UNO is a unit
 
 `avre-plus-lab-v0` is Microchip's AVR processor as it stands in the ATmega328P. The engine was there, and a chip and a board run on it; now it has a dossier and a book. 47 rules say what it does, and where: 12 of them
@@ -250,12 +262,4 @@ contract has 40 rules, a book and a model, and 82 mistakes planted on purpose we
 When the microcontroller of the Raspberry Pi Pico gets its power, its parts wake in a fixed order: first an oscillator, then the clocks, the memories, the
 bus, and last both processors. This sequence has a model now. A program can hold a part in reset with it, as it does to start the second processor again,
 and it chooses what the watchdog resets. The contract has 28 rules, a book and a model, and 51 mistakes planted on purpose were all caught.
-
-## SEMULITH-RP-0014 (leaf MCU-RP2040.2 slice m) — The cache of the RP2040's flash memory
-
-A program of the Raspberry Pi Pico runs from a memory that sends a few bits at a time. Between it and the processors is a cache of 16 KiB, and that has a
-model now: which words it has, how long the bus waits for the others, and what a program sees that forgets to empty it after writing the flash memory. The
-contract has 68 rules, a book and a model, and 115 mistakes planted on purpose were all caught.
-
-An example of the data sheet reads one word four times and says what two counters show each time. The model shows the same. No board uses it yet.
 

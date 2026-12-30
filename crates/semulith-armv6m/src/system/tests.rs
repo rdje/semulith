@@ -228,8 +228,9 @@ fn the_timer_counts_many_ticks_as_one_by_one() {
                     flag: false,
                     asked: 0,
                 };
+                let interrupts = ticks % 2 == 1;
                 let mut fast = SysTick {
-                    control: 1,
+                    control: 1 | u32::from(interrupts) << 1,
                     reached: false,
                     reload,
                     current,
@@ -247,7 +248,7 @@ fn the_timer_counts_many_ticks_as_one_by_one() {
                 }
                 assert_eq!(
                     (fast.current, fast.reached, reached),
-                    (slow.current, slow.flag, slow.flag),
+                    (slow.current, slow.flag, slow.flag && interrupts),
                     "reload {reload}, current {current}, {ticks} ticks"
                 );
                 assert!(zero.is_some() || slow.asked == 0);
@@ -315,6 +316,7 @@ fn the_timer_asks_when_it_reaches_zero() {
 fn a_timer_without_a_reference_clock_or_without_a_timer() {
     for (calibration, only) in [(0xC000_0000, 4), (0x8000_0000, 4), (0x4000_0000, 0)] {
         let mut m = Machine::new(Options { calibration, ..M0P }, &[]);
+        assert_eq!(m.read(CSR), only); // from the reset on
         m.write(CSR, 0);
         assert_eq!((m.read(CSR), m.read(CALIB)), (only, calibration));
     }

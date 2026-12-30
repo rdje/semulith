@@ -203,7 +203,7 @@ DOCTRINE_ENFORCEMENT.md	reader_navigation	normative	human-readable mirror of the
 #   REGISTRY-MIRROR judges the families' union as a project-scoped mirror.
 docs/doctrines/	both	partitioned	one file per doctrine family; DOCTRINE_ENFORCEMENT.md is the bounded index; REGISTRY-MIRROR judges the union	8	49152	16	98304	24576
 CHANGELOG.md	author_overflow	append_history	git history is canonical; shard when the ceiling fires	0	49152	0	65536	0
-definitions/	reader_navigation	partitioned	reusable definition fragments; one file per fragment, composed by units	12	131072	30	262144	65536
+definitions/	reader_navigation	partitioned	reusable definition fragments and whole architectures; one file or one folder each; bounds re-derived by decision_definitions-family-rederivation.md (2026-12-30)	42	458752	48	524288	65536
 # Re-derivation, SEMULITH-PS-0068 (2026-09-30), when the ACT4 campaign record gained its
 #   family: schema/ 16 -> 17 files / 47,347 B (act4.sexp — one schema per construct family,
 #   the SOT-FORMAT.4 shape). Health 16 -> 18 files; bytes and ceilings unchanged.

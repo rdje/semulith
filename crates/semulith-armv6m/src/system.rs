@@ -17,8 +17,46 @@ pub struct SysTick {
 }
 
 impl SysTick {
-    /// Count `ticks` ticks of the clock that it uses; whether it reached 0 (§B3.3.1).
-    fn count(&mut self, mut ticks: u64) -> bool {
+    /// Whether it counts the processor's cycles.
+    #[inline]
+    #[must_use]
+    pub fn counts_cycles(&self) -> bool {
+        self.control & 5 == 5
+    }
+
+    /// Whether it counts the ticks of the reference clock.
+    #[inline]
+    #[must_use]
+    pub fn counts_references(&self) -> bool {
+        self.control & 5 == 1
+    }
+
+    /// The register at `offset` in the page `0xE000_E000`, from 0x10 to 0x1C. Reading the first one clears its flag. Without a reference
+    /// clock, its bit 2 is always 1.
+    pub fn register(&mut self, offset: u32, calibration: u32) -> u32 {
+        match offset {
+            0x010 => {
+                let reached = std::mem::take(&mut self.reached);
+                self.control | u32::from(reached) << 16 | calibration >> 29 & 4
+            }
+            0x014 => self.reload,
+            0x018 => self.current,
+            _ => calibration,
+        }
+    }
+
+    /// A write there. Without a reference clock, it always counts the processor's cycles.
+    pub fn set_register(&mut self, offset: u32, value: u32, calibration: u32) {
+        match offset {
+            0x010 => self.control = value & 7 | calibration >> 29 & 4,
+            0x014 => self.reload = value & 0xFF_FFFF,
+            0x018 => (self.current, self.reached) = (0, false),
+            _ => {}
+        }
+    }
+
+    /// Count `ticks` ticks of the clock that it uses; whether it reached 0 (§B3.3.1) and that is to interrupt.
+    pub fn count(&mut self, mut ticks: u64) -> bool {
         let mut reached = false;
         while ticks > 0 {
             if self.current == 0 {
@@ -39,7 +77,7 @@ impl SysTick {
             }
         }
         self.reached |= reached;
-        reached
+        reached && self.control & 2 != 0
     }
 
     /// Whether it counts and will interrupt.
@@ -70,20 +108,20 @@ impl Processor {
     #[inline]
     pub fn pass(&mut self, cycles: u64) {
         self.cycles += cycles;
-        if self.timer.control & 5 == 5 {
+        if self.timer.counts_cycles() {
             self.count(cycles);
         }
     }
 
     /// The reference clock of the timer has ticked (§B3.3.1).
     pub fn reference_ticks(&mut self, ticks: u64) {
-        if self.timer.control & 5 == 1 {
+        if self.timer.counts_references() {
             self.count(ticks);
         }
     }
 
     fn count(&mut self, ticks: u64) {
-        if self.timer.count(ticks) && self.timer.control & 2 != 0 {
+        if self.timer.count(ticks) {
             self.pend(1 << SYS_TICK);
         }
     }
@@ -144,12 +182,7 @@ impl Processor {
         let timer = self.options.timer;
         let regions = self.options.regions;
         match offset {
-            0x010 if timer => {
-                self.timer.control | u32::from(std::mem::take(&mut self.timer.reached)) << 16
-            }
-            0x014 if timer => self.timer.reload,
-            0x018 if timer => self.timer.current,
-            0x01C if timer => self.options.calibration,
+            0x010..=0x01C if timer => self.timer.register(offset, self.options.calibration),
             0x100 | 0x180 => self.enabled,
             0x200 | 0x280 => self.external_pending(),
             0x400..=0x41C => {
@@ -184,16 +217,10 @@ impl Processor {
     fn set_register(&mut self, offset: u32, value: u32) {
         let regions = self.options.regions;
         match offset {
-            0x010 if self.options.timer => {
-                let forced = if self.options.calibration >> 31 != 0 {
-                    4
-                } else {
-                    0
-                };
-                self.timer.control = value & 7 | forced;
+            0x010..=0x01C if self.options.timer => {
+                self.timer
+                    .set_register(offset, value, self.options.calibration);
             }
-            0x014 if self.options.timer => self.timer.reload = value & 0xFF_FFFF,
-            0x018 if self.options.timer => (self.timer.current, self.timer.reached) = (0, false),
             0x100 => self.enabled |= value & self.there(),
             0x180 => self.enabled &= !value,
             0x200 => self.pend(u64::from(value & self.there()) << EXTERNAL),

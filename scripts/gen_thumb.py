@@ -20,6 +20,7 @@ import argparse
 import re
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -112,12 +113,20 @@ class Code(Rows.Code):
         "wait-for-event": "cpu.wait_for_event();",
         "wait-for-interrupt": "cpu.wait_for_interrupt();",
     }
+    ENDS = ENDS
     FLAGS = ("n", "z", "c", "v")
     SCOPE = {"pc": "cpu.pc.wrapping_add(4)"}
 
     def __init__(self, row: Row, rules: dict[str, tuple[list[str], S.Sexp]]) -> None:
         super().__init__(row, rules)
         self.lists: set[str] = set()  # the Rust names that hold the words of a `load-list`
+
+    def refusals(self) -> list[tuple[str, str]]:
+        """What is asked before the instruction does anything: a condition, and how the instruction ends if it holds."""
+        unpredictable, should = first(self.row.form, "unpredictable"), (self.row.diagram.should_mask, self.row.diagram.should_value)
+        conditions = [f"op & {should[0]:#x} != {should[1]:#x}"] if should[0] else []
+        conditions += [bare(self.truth(unpredictable))] if unpredictable is not None else []
+        return [(condition, "Unpredictable") for condition in conditions]
 
     def access(self) -> None:
         need(self.changed is None, f"{self.row.name}: a memory access after `{self.changed}`: an instruction that fails could not be repeated")
@@ -173,17 +182,14 @@ class Code(Rows.Code):
         return True
 
 
-def function(row: Row, rules: dict[str, tuple[list[str], S.Sexp]]) -> str:
-    code = Code(row, rules)
+def function(row: Row, rules: dict[str, tuple[list[str], S.Sexp]], language: type[Code] = Code) -> str:
+    code = language(row, rules)
     end, effect = "Ok(())", row.effect
-    if str(effect[0]) in ENDS:
-        end, effect = ENDS[str(effect[0])].format(*(code.value(x) for x in effect[1:])), [S.Symbol("nothing")]
-    unpredictable, should = first(row.form, "unpredictable"), (row.diagram.should_mask, row.diagram.should_value)
-    refusals = [f"op & {should[0]:#x} != {should[1]:#x}"] if should[0] else []
-    refusals += [bare(code.truth(unpredictable))] if unpredictable is not None else []
-    for condition in refusals:
+    if str(effect[0]) in code.ENDS:
+        end, effect = code.ENDS[str(effect[0])].format(*(code.value(x) for x in effect[1:])), [S.Symbol("nothing")]
+    for condition, stop in code.refusals():
         code.out(f"if {condition} {{")
-        code.out("    return Err(Stop::Unpredictable);")
+        code.out(f"    return Err(Stop::{stop});")
         code.out("}")
     if (cycles := bare(code.value(row.cycles))) != "1":  # which every step begins with
         code.out(f"cpu.cost = {cycles};")
@@ -220,11 +226,11 @@ pub fn execute<E: Environment>(cpu: &mut Processor, env: &mut E, row: u8, op: u3
     match row {"""
 
 
-def generate(definition: Definition) -> str:
+def generate(definition: Definition, head: str = HEAD, language: type[Code] = Code) -> str:
     rows = definition.rows
-    functions = [function(r, definition.rules) for r in rows]
+    functions = [function(r, definition.rules, language) for r in rows]
     return "\n".join([
-        HEAD + Rows.PATTERN,
+        head + Rows.PATTERN,
         *Rows.patterns(rows),
         *functions,
         EXECUTE,
@@ -314,34 +320,36 @@ def self_test() -> int:
     return 1 if failed else 0
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--out", type=Path, default=OUT)
+def main(name: str = "gen_thumb", about: str = __doc__, source: Path = SOURCE, out: Path = OUT, load: Callable[[str, str], Definition] = load,
+         generate: Callable[[Definition], str] = generate, self_test: Callable[[], int] = self_test) -> int:
+    """The command; `scripts/gen_thumb2.py` gives its own names and functions."""
+    parser = argparse.ArgumentParser(description=about.split("\n")[0])
+    parser.add_argument("--out", type=Path, default=out)
     what = parser.add_mutually_exclusive_group()
-    for name in ("--check", "--census", "--self-test"):
-        what.add_argument(name, action="store_true")
+    for option in ("--check", "--census", "--self-test"):
+        what.add_argument(option, action="store_true")
     args = parser.parse_args()
     try:
         if args.self_test:
             return self_test()
-        definition = load(SOURCE.read_text(encoding="utf-8"), str(SOURCE.relative_to(ROOT)))
+        definition = load(Rows.read(source), str(source.relative_to(ROOT)))
         if args.census:
             count, long, none = census(definition)
-            for name, n in count.items():
-                print(f"{n:6} {name}")
+            for row, n in count.items():
+                print(f"{n:6} {row}")
             print(f"{long:6} first halfword of a 32-bit instruction\n{none:6} undefined")
             return 0
         made = formatted(generate(definition))
         same = current(args.out, made)
         if args.check:
-            print(f"gen_thumb: {args.out} " + ("is what the definition gives" if same else "is NOT what the definition gives: `make sources`"))
+            print(f"{name}: {args.out} " + ("is what the definition gives" if same else "is NOT what the definition gives: `make sources`"))
             return 0 if same else 1
         if not same:
             args.out.write_text(made, encoding="utf-8")
-        print(f"gen_thumb: wrote {args.out}, {len(definition.rows)} encodings")
+        print(f"{name}: wrote {args.out}, {len(definition.rows)} encodings")
         return 0
     except (Refused, S.SexpError, Schema.SchemaError, OSError) as error:
-        print(f"gen_thumb: REFUSED: {error}", file=sys.stderr)
+        print(f"{name}: REFUSED: {error}", file=sys.stderr)
         return 2
 
 

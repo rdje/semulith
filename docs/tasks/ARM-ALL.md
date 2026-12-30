@@ -55,8 +55,28 @@ A program built for any Arm processor runs here on a model of that processor, an
 - ID: `ARM-ALL.2` — **Armv7-M: Cortex-M3, M4 and M7**
   Status: `active`
   Goal: the engine `semulith-armv7m`. Slices: a, the whole-number instructions, exceptions, protection; b, the instructions for signal processing; c, the
-  floating-point unit of the M4; d, the unit of the Cortex-M4; e, the M3 and the M7, which adds double precision, caches and close memory.
+  floating-point unit of the M4; d, programs as text; e, the unit of the Cortex-M4; f, the M3 and the M7, which adds double precision, caches and close memory.
   Acceptance: the comparison with QEMU for each of the three, and a unit with its own book for the M4.
+
+  Slice a (`2026-12-30`, `SEMULITH-ARM-0002`; evidence target/cm4/a): **the engine for whole numbers**, the crate `semulith-armv7m`. `definitions/arm/v7m/` has
+  266 encodings, each with its diagram, effect and cycles, and `scripts/gen_thumb2.py` makes the decoder and one function of each. It takes its base from
+  the generator of Armv6-M. Written by hand are the arithmetic, both stacks and both levels of privilege, the exceptions with their priorities and
+  faults, the protection of memory, the addresses of single bits, and the system registers. The timer is that of Armv6-M.
+
+  Four things hold it. The tests have 96 functions, and one of them runs the instructions against a second reading of the manual, which was written
+  from its decoding tables and not from the diagrams. `scripts/compare_armv7m.py` runs random programs state by state on the engine and on QEMU's
+  Cortex-M4, exceptions, faults and privilege included. All encodings were compared bit by bit with the manual's diagrams. And the lines
+  of the crate were changed one at a time, to see whether the tests notice.
+
+  What these found: one wrong bit in an encoding, stores relative to the program counter that the manual calls undefined, the order in which a generated
+  function reads and writes, two halves that were exchanged, a missing bit of the exception's number, a bit of the timer after a reset (wrong in the
+  engine of Armv6-M too), `FAULTMASK`, which `MSR` could not clear, and two gaps in the table of coprocessor instructions (A5-30): the manual calls them
+  undefined, and the engine reported a missing coprocessor. The programs of slice c showed that one, before this slice was in the repository. The later manual of the processor corrected its time for `MLA` and `MLS`.
+
+  The definition is a folder of three files, for one file of it may have 64 KiB: `decision_definitions-family-rederivation`.
+
+  Not here yet: the other instructions for signal processing (b), floating point (c), programs as text (d), the unit with its dossier and book (e). The registers for
+  tracing, among them the cycle counter, read as zero.
 
 - ID: `ARM-ALL.3` — **Armv8-M: Cortex-M23, M33, M35P, M52, M55 and M85**
   Status: `pending`
@@ -101,7 +121,7 @@ A program built for any Arm processor runs here on a model of that processor, an
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `ARM-ALL.1` | `active` | built and tested; it lands with the steps of `MCU-RP2040` |
-| 2 | `ARM-ALL.2` | `active` | the Cortex-M4 is in work, and the micro:bit needs it |
+| 2 | `ARM-ALL.2` | `active` | slice b: the instructions for signal processing; done: the engine for whole numbers |
 | 3 | `ARM-ALL.3` | `pending` | completes the Cortex-M family |
 
 ## Decisions
@@ -123,13 +143,24 @@ A program built for any Arm processor runs here on a model of that processor, an
 | Date | Leaf | Command | Result |
 | --- | --- | --- | --- |
 | `2026-12-29` | `ARM-ALL` | `python3 scripts/find_docs.py --vendor arm` in the corpus; `qemu-system-aarch64 -cpu help` | the manuals and the judges named above |
+| `2026-12-30` | `ARM-ALL.2` a | the crate's tests; random programs against QEMU; lines changed in turn | 96 tests pass; 3,000 programs, 11,810,129 states, 0 differences; 8,798 of 8,798 changes noticed |
 
 ## Commit Log
 
 | Leaf | Commit | Carries |
 | --- | --- | --- |
 | `ARM-ALL` | `SEMULITH-ARM-0001` | the tree, its decision, the page in the book, six requests |
+| `ARM-ALL.2` a | `SEMULITH-ARM-0002` | the crate `semulith-armv7m`, its definition, its generator and the comparison |
+
+`ARM-ALL.2` slice a (`2026-12-30`, `SEMULITH-ARM-0002`):
+
+- [x] **ROOT CAUSE (the issue)** — no processor of Armv7-M had a model: `git ls-files crates/semulith-armv7m` named no file.
+- [x] **FIX** — `definitions/arm/v7m/`, `schema/instructions-armv7m.sexp`, `scripts/gen_thumb2.py`, `crates/semulith-armv7m/`, `scripts/compare_armv7m.py`; `DEF-GEN` judges the generated module. The new crate uses the timer of `semulith-armv6m`; bit 2 of its control register now reads 1 from the reset on where there is no reference clock.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-armv7m` → `test result: ok. 96 passed; 0 failed`; `GEN-THUMB2 --self-test: 23 pass / 0 fail`; `ARMV7M-COMPARE --self-test: 8 pass / 0 fail`; 3,000 programs compared, 0 differences.
+- [x] **NO REGRESSION** — `python3 scripts/gen_thumb.py --check` and `scripts/gen_avr.py --check` rc=0: both modules are byte for byte what they were; `GEN-THUMB --self-test: 28 pass / 0 fail`, `GEN-AVR --self-test: 24 pass / 0 fail`; `check-definition-gen --self-test` keeps every arm it had and has one more, `0 fail`.
+- [x] **LOCKSTEP** — the tree and its row, the decision, the ownership map, the tool and doctrine tables, the book's page of the Arm processors and the reference of the crates, live documents.
 
 ## Changelog
 
+- `2026-12-30`: `.2` slice a (`SEMULITH-ARM-0002`): the engine of Armv7-M for whole numbers.
 - `2026-12-29`: tree created (`SEMULITH-ARM-0001`).

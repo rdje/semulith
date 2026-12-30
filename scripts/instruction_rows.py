@@ -75,7 +75,7 @@ class Row:
 class Definition:
     rows: list[Row]
     rules: dict[str, tuple[list[str], S.Sexp]]  # name -> what it takes, and its effect
-    form: S.Sexp  # the whole file
+    forms: list[S.Sexp]  # its files
 
 
 def need(condition: bool, text: str) -> None:
@@ -116,22 +116,48 @@ def row(form: S.Sexp, diagram: Callable[[str, str], Diagram]) -> Row:
                every(form, "ignored"), cycles[0], first(form, "effect"), form)
 
 
+def read(source: Path) -> str:
+    """A definition is one file, or all files of one folder."""
+    files = sorted(source.glob("*.sexp")) if source.is_dir() else [source]
+    return "\n".join(file.read_text(encoding="utf-8") for file in files)
+
+
 def load(text: str, where: str, schema: Path, diagram: Callable[[str, str], Diagram]) -> Definition:
     faults = Schema.validate_text(text, *Schema.load_schema(schema), where)
     need(not faults, "; ".join(faults[:3]))
     forms = S.parse(text, where)
-    need(len(forms) == 1 and S.head(forms[0]) == "instructions", f"{where}: one (instructions ...)")
-    rules = {str(first(f, "name")): (list(every(f, "takes")), first(f, "effect")) for f in S.children(forms[0], "rule")}
-    need(len(rules) == len(S.children(forms[0], "rule")), "two rules have one name")
-    rows = [row(form, diagram) for form in S.children(forms[0], "instruction")]
+    need(bool(forms) and all(S.head(form) == "instructions" for form in forms), f"{where}: (instructions ...), once for each file")
+    need(len({str(first(form, "id")) for form in forms}) == 1, f"{where}: the files have more than one id")
+    of_all = [form for whole in forms for form in S.children(whole, "rule")]
+    rules = {str(first(f, "name")): (list(every(f, "takes")), first(f, "effect")) for f in of_all}
+    need(len(rules) == len(of_all), "two rules have one name")
+    rows = [row(form, diagram) for whole in forms for form in S.children(whole, "instruction")]
     names = [r.name for r in rows]
     need(len(set(names)) == len(names), "two rows have one name")
     for r in rows:
         for other in r.see:
             need(other in names, f"{r.name}: see {other}, which is no row")
     disjoint(rows)
-    # The narrower row first: the decoder takes the first one that fits.
-    return Definition(sorted(rows, key=lambda r: (-r.diagram.length, -bin(r.diagram.mask).count("1"), r.name)), rules, forms[0])
+    # The decoder takes the first row that fits: the one with more fixed bits, and before it every row that it names in `see`.
+    return Definition(in_order(sorted(rows, key=lambda r: (-r.diagram.length, -bin(r.diagram.mask).count("1"), r.name))), rules, forms)
+
+
+def in_order(rows: list[Row]) -> list[Row]:
+    """The rows in this order, but none before a row that it names in `see`: two that share an encoding may each have a bit that the other one leaves open."""
+    names, placed, waiting = {r.name: r for r in rows}, {}, set()
+
+    def place(row: Row) -> None:
+        if row.name in placed:
+            return
+        need(row.name not in waiting, f"{row.name}: its `see` leads back to itself")
+        waiting.add(row.name)
+        for other in row.see:
+            place(names[other])
+        placed[row.name] = row
+
+    for row in rows:
+        place(row)
+    return list(placed.values())
 
 
 def disjoint(rows: list[Row]) -> None:

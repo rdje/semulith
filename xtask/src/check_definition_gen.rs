@@ -4,7 +4,8 @@
 //! `crates/semulith-core/src/definition.rs`, `definition_rv64gc.rs` and `definition_e31.rs` are GENERATED from the units' canonical definitions
 //! by `scripts/gen_definition.py`; the check regenerates each in memory (`--check`) and refuses the day it stops
 //! byte-matching the committed file. `crates/semulith-armv6m/src/definition.rs` is judged the same way, by the generator that writes it from
-//! `definitions/arm/v6m.sexp` (`scripts/gen_thumb.py`, `MCU-RP2040.1`), and so is `crates/semulith-avr/src/definition.rs` with
+//! `definitions/arm/v6m.sexp` (`scripts/gen_thumb.py`, `MCU-RP2040.1`), and so are `crates/semulith-armv7m/src/definition.rs` with
+//! `definitions/arm/v7m/` (`scripts/gen_thumb2.py`, `ARM-ALL.2`) and `crates/semulith-avr/src/definition.rs` with
 //! `definitions/avr/avre-plus.sexp` (`scripts/gen_avr.py`, `MCU-AVR.1`). The own controls of each are one arm here. The generator, the C-expansion probe (`scripts/probe_c_expansions.py`), the C-engine
 //! probe (`scripts/probe_c_engine.py`) and the controls' four inline Python programs (the fence mutator over the pinned
 //! `sexp`/`records_sexp`, the ghost instruction, the fieldless operand, the reversed decode rows) are spawned as the
@@ -32,7 +33,7 @@ const OUT_GC: &str = "crates/semulith-core/src/definition_rv64gc.rs";
 const ENCODING_E31: &str = "profiles/e31-lab-v0/encoding.sexp";
 const STATE_E31: &str = "profiles/e31-lab-v0/state.sexp";
 const OUT_E31: &str = "crates/semulith-core/src/definition_e31.rs";
-/// The instructions of a processor that is no RISC-V: one file and a generator of its own, whose controls read a small definition that it holds.
+/// The instructions of a processor that is no RISC-V: one file, or a folder of files, and a generator of its own, whose controls read a small definition that it holds.
 struct Rows {
     generator: &'static str,
     definition: &'static str,
@@ -42,6 +43,11 @@ const V6M: Rows = Rows {
     generator: "scripts/gen_thumb.py", // MCU-RP2040.1
     definition: "definitions/arm/v6m.sexp",
     out: "crates/semulith-armv6m/src/definition.rs",
+};
+const V7M: Rows = Rows {
+    generator: "scripts/gen_thumb2.py", // ARM-ALL.2
+    definition: "definitions/arm/v7m",
+    out: "crates/semulith-armv7m/src/definition.rs",
 };
 const AVR: Rows = Rows {
     generator: "scripts/gen_avr.py", // MCU-AVR.1
@@ -451,6 +457,16 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         0,
         captured(&out),
         "GEN-THUMB --self-test: ",
+    );
+
+    // ---- the Armv7-M generator (ARM-ALL.2) ------------------------------------------------------------
+    let (rc, out) = generated_rows(repo, &V7M, "--self-test");
+    tally.arm(
+        "GREEN gen_thumb2.py's own controls",
+        rc,
+        0,
+        captured(&out),
+        "GEN-THUMB2 --self-test: ",
     );
 
     // ---- the AVR generator (MCU-AVR.1) ----------------------------------------------------------------
@@ -1160,7 +1176,7 @@ fn judge_rows(root: &Path, rows: &Rows) -> Result<bool, ExitCode> {
         definition,
         out: module,
     } = rows;
-    if !root.join(definition).is_file() {
+    if !root.join(definition).exists() {
         if root.join(module).is_file() {
             eprintln!(
                 "DEF-GEN: {module} is generated, but {definition} is absent — an orphaned module."
@@ -1232,7 +1248,7 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
         }
         judged += 1;
     }
-    for rows in [&V6M, &AVR] {
+    for rows in [&V6M, &V7M, &AVR] {
         match judge_rows(root, rows) {
             Ok(true) => judged += 1,
             Ok(false) => {}

@@ -65,7 +65,7 @@ def name_of(syntax: str) -> str:
 def aliases(definition: Definition) -> list[tuple[str, str, str]]:
     """Section, syntax and meaning of each other name."""
     names = {name_of(r.syntax) for r in definition.rows}
-    found = [(first(f, "page"), first(f, "syntax"), first(f, "is")) for f in S.children(definition.form, "alias")]
+    found = [(first(f, "page"), first(f, "syntax"), first(f, "is")) for whole in definition.forms for f in S.children(whole, "alias")]
     for _, syntax, meaning in found:
         need(name_of(meaning) in names, f"alias {syntax}: no row is called {name_of(meaning)}")
         need(syntax not in {r.syntax for r in definition.rows}, f"alias {syntax}: a row is written like that")

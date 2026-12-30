@@ -1,0 +1,17 @@
+# semulith-armv7m: the Armv7-M processor (Cortex-M3 and Cortex-M4).
+# A crate of its own, like semulith-armv6m: an architecture with its own registers, exceptions and instruction table.
+# It asks its environment with semulith-core's requests, so that a board can hold it as it holds a RISC-V hart.
+# Dependency rule: semulith-core and semulith-armv6m only; never semulith-verify, semulith-board or semulith-cli.
+[package]
+name = "semulith-armv7m"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "The Armv7-M architecture: instructions generated from their definition, exceptions, NVIC, SysTick and MPU, as in Arm's Cortex-M4"
+
+[dependencies]
+semulith-core = { path = "../semulith-core" }
+semulith-armv6m = { path = "../semulith-armv6m" }
+
+[lints]
+workspace = true

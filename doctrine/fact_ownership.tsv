@@ -511,4 +511,5 @@ reference-dossier (avre-plus-lab-v0)	profiles/avre-plus-lab-v0/references.sexp	d
 guest-programs (avre-plus-lab-v0)	profiles/avre-plus-lab-v0/guests/	-	-
 internal-contracts (avre-plus-lab-v0)	profiles/avre-plus-lab-v0/	docs/models/avre-plus-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 instructions (armv6-m)	definitions/arm/v6m.sexp	crates/semulith-armv6m/src/definition.rs	DEF-GEN
+instructions (armv7-m)	definitions/arm/v7m/	crates/semulith-armv7m/src/definition.rs	DEF-GEN
 instructions (avre-plus)	definitions/avr/avre-plus.sexp	crates/semulith-avr/src/definition.rs	DEF-GEN

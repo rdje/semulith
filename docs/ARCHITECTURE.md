@@ -164,6 +164,7 @@ LAB and BOARD are alternative providers. The laboratory supplies controlled memo
 | Profiles, typed values, generated state, decode/semantics | `semulith-core` | No dependency on CLI or verification harness |
 | Environment request/response contract types | `semulith-core` | Describes boundary, does not implement board devices |
 | Arm's Armv6-M processors (Cortex-M0, Cortex-M0+): instructions, exceptions, interrupt controller, timer, memory protection | `semulith-armv6m` | Asks for memory with the core's request types; depends on the core and on `semulith-asm`. Its unit is `cortex-m0plus-lab-v0`. `semulith-board` puts two of them into the RP2040 |
+| Arm's Armv7-M processors (Cortex-M3, Cortex-M4): instructions for whole numbers, exceptions and faults, interrupt controller, memory protection, addresses of single bits | `semulith-armv7m` | Asks for memory with the core's request types; takes the timer from `semulith-armv6m` |
 | The AVR processor of eight bits (AVRe+, as in the ATmega328P): instructions, status register, stack, interrupts, sleep | `semulith-avr` | Asks the chip around it through its own trait `Bus`; depends on `semulith-asm` only; the unit `avre-plus-lab-v0`. `semulith-board` puts it into the ATmega328P |
 | Programs as text: statements, labels, values, directives, pools | `semulith-asm` | A processor's crate adds its instructions as a `Language`; depends on nothing of the project |
 | Execution control, progress and stop types | `semulith-core` | Guest time and event ordering are explicit |

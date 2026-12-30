@@ -27,6 +27,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "semulith-armv7m"
+version = "0.1.0"
+dependencies = [
+ "semulith-armv6m",
+ "semulith-core",
+]
+
+[[package]]
 name = "semulith-asm"
 version = "0.1.0"
 

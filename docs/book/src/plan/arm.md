@@ -10,7 +10,7 @@ architecture, and a processor is that engine with options.
 | Architecture | Processors | State | Manuals that are missing | Judge |
 | --- | --- | --- | --- | --- |
 | Armv6-M | Cortex-M0, M0+, M1 | in work: the M0+ first, for the Raspberry Pi Pico | none | QEMU: M0 |
-| Armv7-M | Cortex-M3, M4, M7 | in work: the M4 first, for the micro:bit V2 | none | QEMU: M3, M4, M7 |
+| Armv7-M | Cortex-M3, M4, M7 | in work: the M4 first, for the micro:bit V2; its engine for whole numbers is here | none | QEMU: M3, M4, M7 |
 | Armv8-M | Cortex-M23, M33, M35P, M52, M55, M85 | planned | the M35P's | QEMU: M33, M55 |
 | Armv8-A and Armv9-A, 64-bit | Cortex-A34 to A78, A510 and later, Cortex-X, Neoverse | planned: the A76 first | those of the A34, the A65, the Neoverse V2 and the newest ones | QEMU: twelve of them, the A76 among them |
 | Armv7-A, and 32-bit Armv8-A | Cortex-A5, A7, A8, A9, A12, A15, A17, A32 | planned: the A8 first | the A12's | QEMU: A7, A8, A9, A15 |
@@ -20,6 +20,18 @@ architecture, and a processor is that engine with options.
 | before Armv4 | ARM1 to ARM6, ARM7DI, ARM710a | planned | all but those of the ARM7DI and the ARM710a | none yet |
 
 "Planned" means that nothing runs yet. A processor counts as supported when it has its row in [the collection of models](../models.md), and not before.
+
+## The Cortex-M4 so far
+
+The engine runs the 266 encodings for whole numbers, with exceptions, faults, both stacks, privilege, the protection of memory and the addresses of single bits.
+3,000 random programs gave the same registers as QEMU's Cortex-M4 at each of 11,810,129 states.
+
+You cannot run a program of your own on it yet, because no board has it. The board to come is the micro:bit V2. Before that come the instructions for signal
+processing, the floating-point unit, and the devices of the chip.
+
+What the engine does where Arm's manual leaves a choice is written in the decision record `docs/decisions/decision_v7m-what-the-architecture-leaves-open.md`. Three
+things a program can notice are not modelled: an interrupt that breaks off an `LDM`, `STM` or division, an interrupt that overtakes the beginning of another, and
+the registers for tracing with their cycle counter.
 
 ## What a model of a processor is, and what it is not
 

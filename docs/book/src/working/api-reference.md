@@ -12,6 +12,7 @@ next to these pages (`decision_rust-native-tooling.md`, tree `RUSTDOC`):
 - [`semulith_cosim`](../api/semulith_cosim/index.html) — a design in an event-driven simulator, beside a model or in its place.
 - [`semulith_dsp56300`](../api/semulith_dsp56300/index.html) — the DSP56300 slice.
 - [`semulith_armv6m`](../api/semulith_armv6m/index.html) — the engine of Arm's smallest processors, the Cortex-M0 and M0+.
+- [`semulith_armv7m`](../api/semulith_armv7m/index.html) — the engine of Arm's Cortex-M3 and M4, for whole numbers.
 - [`semulith_avr`](../api/semulith_avr/index.html) — the engine of the AVR, the processor of eight bits in the Arduino UNO.
 - [`semulith_asm`](../api/semulith_asm/index.html) — what the assemblers for Arm and for the AVR share: labels, values and directives.
 - [`semulith_board`](../api/semulith_board/index.html) — the devices, and the boards that hold them with a processor.
