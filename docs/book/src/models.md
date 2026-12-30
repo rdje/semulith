@@ -96,6 +96,8 @@ Registered units:
   priorities and turns of four masters at ten ports, and four counters that measure it. No board composes them yet.
 - **`rp2040-usb-lab-v0`** (kind: device) — `docs/models/rp2040-usb-lab-v0/`. The USB controller
   of the RP2040, as a device: what it answers to each packet of a host, with a memory that it shares with the program. No board composes it yet.
+- **`atmega328p-eeprom-lab-v0`** (kind: device) — `docs/models/atmega328p-eeprom-lab-v0/`. The EEPROM of the ATmega328P: 1024 bytes that stay
+  without a supply, with the sequence that writes one, and three registers for general use. No board composes it yet.
 - **`atmega328p-reset-lab-v0`** (kind: device) — `docs/models/atmega328p-reset-lab-v0/`. What resets the ATmega328P: the supply, the pin and
   the watchdog, each with its flag, and the watchdog with its interrupt. No board composes it yet.
 - **`atmega328p-clock-lab-v0`** (kind: device) — `docs/models/atmega328p-clock-lab-v0/`. The clock of the ATmega328P with its sources and

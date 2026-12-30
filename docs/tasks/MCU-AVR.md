@@ -116,6 +116,10 @@ manual of the instructions 166. Both are public.
   (`crates/semulith-board/src/atmega328p_reset.rs`). 36 rules, of which the data sheet leaves 10 open for a board, and 21 expected steps that were derived by hand from it.
   Choices worth naming. The unit says when the chip is held and which source did it, and the clock says how long the chip needs afterwards, because the fuses for the clock choose that time. The sequence of two stores uses the same four cycles as the one of the clock.
   A chip whose supply comes while the pin RESET is low may have one flag or two: the data sheet does not say it. The model sets both, and the point is open.
+  Slice j (`2026-12-30`, `SEMULITH-AV-0012`; evidence target/avr/devices/eeprom): **`atmega328p-eeprom-lab-v0`**, the EEPROM, dossier, book and model
+  (`crates/semulith-board/src/atmega328p_eeprom.rs`). 37 rules, of which the data sheet leaves 14 open for a board, and 14 expected steps that were derived by hand from it.
+  Choices worth naming. The three registers for general use are in this unit, because chapter 8 has them. The time of a write is in cycles of the calibrated oscillator, and not in those of the processor, so a board has to give the unit both.
+  The data sheet does not say what a byte is that was being written when the supply went. The model erases it, and the point is open: a program that needs to know must keep a sum or two copies.
 
 - ID: `MCU-AVR.3` — **the chip, composed**
   Status: `pending`
@@ -137,7 +141,7 @@ manual of the instructions 166. Both are public.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-AVR.1` | `active` | slice c: the processor as a registered unit; done: the engine, programs as text |
-| 2 | `MCU-AVR.2` | `active` | slice j: the EEPROM; done: the ports, the external interrupts, the prescaler of two timers, timer 0, timer 1, of 16 bits, timer 2, the serial port, the clock and the ways to sleep, the resets and the watchdog |
+| 2 | `MCU-AVR.2` | `active` | slice k: the SPI port; done: the ports, the external interrupts, the prescaler of two timers, timer 0, timer 1, of 16 bits, timer 2, the serial port, the clock and the ways to sleep, the resets and the watchdog, the EEPROM |
 
 ## Decisions
 
@@ -168,6 +172,7 @@ manual of the instructions 166. Both are public.
 | `2026-12-30` | `MCU-AVR.2` g | the tests and checks of the serial port; every line of the model changed in turn | 775 tests pass; 375 of 375 changes noticed |
 | `2026-12-30` | `MCU-AVR.2` h | the tests and checks of the clock and the ways to sleep; every line of the model changed in turn | 786 tests pass; 225 of 225 changes noticed |
 | `2026-12-30` | `MCU-AVR.2` i | the tests and checks of the resets and the watchdog; every line of the model changed in turn | 795 tests pass; 161 of 161 changes noticed |
+| `2026-12-30` | `MCU-AVR.2` j | the tests and checks of the EEPROM; every line of the model changed in turn | 802 tests pass; 104 of 104 changes noticed |
 
 ## Commit Log
 
@@ -184,6 +189,7 @@ manual of the instructions 166. Both are public.
 | `MCU-AVR.2` g | `SEMULITH-AV-0009` | the serial port |
 | `MCU-AVR.2` h | `SEMULITH-AV-0010` | the clock and the ways to sleep |
 | `MCU-AVR.2` i | `SEMULITH-AV-0011` | the resets and the watchdog |
+| `MCU-AVR.2` j | `SEMULITH-AV-0012` | the EEPROM |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -275,8 +281,17 @@ manual of the instructions 166. Both are public.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 795 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-AVR.2` slice j (`2026-12-30`, `SEMULITH-AV-0012`):
+
+- [x] **ROOT CAUSE (the issue)** — the EEPROM of the ATmega328P had no model: `git ls-files crates/semulith-board/src/atmega328p_eeprom.rs` named no file.
+- [x] **FIX** — `profiles/atmega328p-eeprom-lab-v0/`, `docs/models/atmega328p-eeprom-lab-v0/`, `crates/semulith-board/src/atmega328p_eeprom.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 802 passed; 0 failed`, with the 14 expected steps and 74 checks; `python3 -B target/avr/devices/lines.py eeprom atmega328p_eeprom` → 104 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 802 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice j done (`SEMULITH-AV-0012`): the EEPROM.
 - `2026-12-30`: `.2` slice i done (`SEMULITH-AV-0011`): the resets and the watchdog.
 - `2026-12-30`: `.2` slice h done (`SEMULITH-AV-0010`): the clock and the ways to sleep.
 - `2026-12-30`: `.2` slice g done (`SEMULITH-AV-0009`): the serial port.

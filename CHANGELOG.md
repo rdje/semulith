@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-AV-0012 (leaf MCU-AVR.2 slice j) — The Arduino UNO remembers without a supply
+
+The EEPROM of the ATmega328P has a model: 1024 bytes that stay when the supply goes, where a program keeps its settings. To read a byte stops the processor for four cycles. To write one takes 3.3 milliseconds, in which the program goes on, and a sequence of
+two stores within four cycles protects the bytes from a program that has lost its way.
+
+The contract has 37 rules, and 14 of them are points that the data sheet leaves open. In the tests random programs with 120,000 steps in all read, write and reset beside a list of bytes that is kept apart.
+Each of 104 changes to single lines of the model was noticed by a test.
+
 ## SEMULITH-AV-0011 (leaf MCU-AVR.2 slice i) — The Arduino UNO starts anew when a program hangs
 
 What resets the ATmega328P has a model: the supply when it comes, a supply that falls too low, the button at the pin RESET, and the watchdog. Each leaves a flag, so that a program can see why it starts. The watchdog is a timer with a clock of its own that a
@@ -274,10 +282,4 @@ that make it faster, its divider, its pause and its random bits, which are the s
 The exact clock of the Raspberry Pi Pico's chip comes from a crystal of 12 MHz. Its oscillator has a model now: a program starts it, waits until it
 is stable, and can pause it until an interrupt wakes it. The contract has 33 rules, a book and a model, and 76 mistakes planted on
 purpose were all caught. No board uses it yet.
-
-## SEMULITH-RP-0002 (leaf MCU-RP2040.2 slice a) — The first device of the RP2040: its reset controller
-
-The microcontroller of the Raspberry Pi Pico gets its first device. The reset controller holds 25 parts of the chip after a power-up, and a
-program lets go what it needs. What all devices of the chip share came with it: each register can be written, toggled, set and cleared bit by
-bit. The contract has 17 rules, a book and a model, and 60 mistakes planted on purpose were all caught. No board uses it yet.
 
