@@ -75,6 +75,7 @@ pub mod nrf52833_rng;
 pub mod nrf52833_rtc;
 pub mod nrf52833_temp;
 pub mod nrf52833_timer;
+pub mod nrf52833_uart;
 pub mod nrf52833_uarte;
 pub mod nrf52833_wdt;
 pub mod nrf52_bus;

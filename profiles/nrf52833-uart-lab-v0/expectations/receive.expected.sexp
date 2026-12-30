@@ -1,0 +1,35 @@
+;; expectations/receive.expected.sexp — reads of `nrf52833-uart-lab-v0`, derived from the product specification by hand (MCU-NRF52833.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. A bit takes 64 cycles, and a byte 640. Each step reads its registers in this order.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/nrf52833-uart-lab-v0/expectations/receive.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "three bytes arrive")
+  (step (n 1) (insn "0 is written to PSEL.RXD, 4 to ENABLE and 1 to TASKS_STARTRX; 16 cycles")
+    (writes (write (reg "rxdrdy") (value "0x00000000")) (write (reg "pselrxd") (value "0x00000000")))
+    (derivation "The receiver listens.")
+    (source "§6.31.5; §6.31.11.1"))
+  (step (n 2) (insn "the bytes 0xa5, 0x3c and 0x77 arrive")
+    (writes (write (reg "rxdrdy") (value "0x00000001")))
+    (derivation "The first one is in RXD.")
+    (source "§6.31.5"))
+  (step (n 3) (insn "0 is written to EVENTS_RXDRDY")
+    (writes (write (reg "rxdrdy") (value "0x00000000")) (write (reg "rxd") (value "0x000000a5")))
+    (derivation "The event is cleared before the byte is read.")
+    (source "§6.31.5"))
+  (step (n 4) (insn "nothing")
+    (writes (write (reg "rxdrdy") (value "0x00000001")) (write (reg "rxd") (value "0x0000003c")))
+    (derivation "The read has brought the second byte, with its event.")
+    (source "§6.31.5, Figure 177"))
+  (step (n 5) (insn "0 is written to EVENTS_RXDRDY")
+    (writes (write (reg "rxdrdy") (value "0x00000000")) (write (reg "rxd") (value "0x00000077")))
+    (derivation "The third one.")
+    (source "§6.31.5"))
+  (step (n 6) (insn "1 is written to TASKS_STOPRX; 2,559 cycles")
+    (writes (write (reg "rxdrdy") (value "0x00000000")) (write (reg "rxto") (value "0x00000000")))
+    (derivation "Four bytes take 2,560 cycles. No byte waits any more.")
+    (source "§6.31.5"))
+  (step (n 7) (insn "a cycle")
+    (writes (write (reg "rxto") (value "0x00000001")))
+    (derivation "The time is over.")
+    (source "§6.31.5")))

@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0016 (leaf MCU-NRF52833.2 slice p) — The serial port that most programs for the micro:bit print through
+
+The micro:bit's chip has two serial ports at one address. The newer one takes its bytes from the memory. The older one takes them from the program, one at a time, and a great many
+programs use it for their messages. It has a model now too: a byte is sent when the program writes it, an event says when the next one can follow, and up to six bytes wait until the
+program reads them. The contract has 73 rules, and each of 177 changes to single lines was noticed by a test.
+
 ## SEMULITH-NR-0015 (leaf MCU-NRF52833.2 slice o) — The micro:bit's chip knows its own name
 
 Every chip that leaves the factory carries some words that no program can change: which part it is, how much memory it has, a number that no other chip has, and an address for its radio.
@@ -243,12 +249,4 @@ program can keep the time on very little power.
 
 The contract has 29 rules, and 7 of them are points that the data sheet leaves open. One test lets this timer and timer 0 run the same random programs and compares them cycle by cycle. Another one runs random programs on the crystal, with
 sleep between them, and has a list of when each store and each flag is due. Each of 136 changes to single lines of the models was noticed by a test.
-
-## SEMULITH-AV-0007 (leaf MCU-AVR.2 slice e) — The Arduino UNO measures how long a pulse is
-
-Timer 1 of the ATmega328P has a model. It counts to 65,535, makes two pulses whose width a program chooses in steps as fine as that, as a servo motor wants them, and writes down its own count at the moment in which a signal changes. With that a program
-measures how long a pulse was.
-
-The contract has 52 rules, and 10 of them are points that the data sheet leaves open. One test draws whole rounds of the counter for every mode from the sentences of the data sheet, and one looks for the edges of random inputs in a list of all
-samples. Each of 239 changes to single lines of the model, and of the counter that it shares with timer 0, was noticed by a test.
 

@@ -128,6 +128,11 @@ event can start a task of another device by itself, through an interconnect.
   (`crates/semulith-board/src/nrf52833_ficr.rs`). 21 rules, of which the product specification leaves 6 open for a board, and 3 expected steps that were derived by hand from it.
   What belongs to one chip alone, its number above all, comes from the one who builds the chip. The sizes and the name of the part come from the product specification.
   The product specification prints the names of some registers one line too low in its overview. The offsets in the sections of the registers and the maker's description for tools agree with each other, and the dossier follows them.
+  Slice p (`2026-12-30`, `SEMULITH-NR-0016`; evidence target/nrf/devices/uart): **`nrf52833-uart-lab-v0`**, the older serial port, dossier, book and model
+  (`crates/semulith-board/src/nrf52833_uart.rs`). 73 rules, of which the product specification leaves 41 open for a board, and 21 expected steps that were derived by hand from it.
+  Nordic calls this port deprecated, and still the first programs from outside that ran on the model of the micro:bit print through it: the system Zephyr uses it for its console. They showed that the newer port alone is not enough.
+  How a byte stands on the line, and how a receiver finds it there, is the same in both ports and stands in `nrf52_line.rs` once.
+  The next byte comes to its register with the read of the one before it, and so does its event. A program that clears the event after the read, and not before it as the document says, misses a byte in the model.
 
 - ID: `MCU-NRF52833.3` — **the chip, composed**
   Status: `pending`
@@ -148,7 +153,7 @@ event can start a task of another device by itself, through an interconnect.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-NRF52833.2` | `active` | slice p: the older serial port; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists, the factory registers |
+| 1 | `MCU-NRF52833.2` | `active` | slice q: the two-wire master; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists, the factory registers, the older serial port |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
 
 ## Decisions
@@ -183,6 +188,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-30` | `MCU-NRF52833.2` m | the tests and checks of the serial port; every line of the model changed in turn | 1013 tests pass; 373 of 373 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` n | the tests and checks of the access lists; every line of the model changed in turn | 1018 tests pass; 52 of 52 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` o | the tests and checks of the factory registers; every line of the model changed in turn | 1022 tests pass; 50 of 50 changes noticed |
+| `2026-12-30` | `MCU-NRF52833.2` p | the tests and checks of the older serial port; every line of the model changed in turn | 1028 tests pass; 177 of 177 changes noticed |
 
 ## Commit Log
 
@@ -203,6 +209,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.2` m | `SEMULITH-NR-0013` | the serial port |
 | `MCU-NRF52833.2` n | `SEMULITH-NR-0014` | the access lists |
 | `MCU-NRF52833.2` o | `SEMULITH-NR-0015` | the factory registers |
+| `MCU-NRF52833.2` p | `SEMULITH-NR-0016` | the older serial port |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -326,8 +333,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1022 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-NRF52833.2` slice p (`2026-12-30`, `SEMULITH-NR-0016`):
+
+- [x] **ROOT CAUSE (the issue)** — the older serial port of the nRF52833 had no model: `git ls-files crates/semulith-board/src/nrf52833_uart.rs` named no file.
+- [x] **FIX** — `profiles/nrf52833-uart-lab-v0/`, `docs/models/nrf52833-uart-lab-v0/`, `crates/semulith-board/src/nrf52833_uart.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1028 passed; 0 failed`, with the 21 expected steps and 146 checks; `python3 -B target/avr/allmut.py 4 nrf52833_uart.rs` → 177 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1028 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice p done (`SEMULITH-NR-0016`): the older serial port.
 - `2026-12-30`: `.2` slice o done (`SEMULITH-NR-0015`): the factory registers.
 - `2026-12-30`: `.2` slice n done (`SEMULITH-NR-0014`): the access lists.
 - `2026-12-30`: `.2` slice m done (`SEMULITH-NR-0013`): the serial port.
