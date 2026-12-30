@@ -162,6 +162,8 @@ Registered units:
   registers of the nRF52833, the chip of the micro:bit: its name, its number, its sizes and its address for the radio. No board composes them yet.
 - **`nrf52833-uart-lab-v0`** (kind: device) — `docs/models/nrf52833-uart-lab-v0/`. The older serial port
   of the nRF52833, the chip of the micro:bit, whose bytes go through a register one at a time. No board composes it yet.
+- **`nrf52833-twim-lab-v0`** (kind: device) — `docs/models/nrf52833-twim-lab-v0/`. The two-wire master
+  of the nRF52833, the chip of the micro:bit, which talks to sensors on an I2C bus. No board composes it yet.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network
   device of VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 - **`computer-lab-v0`** (kind: board) — `docs/models/computer-lab-v0/`. The third board: the second one with

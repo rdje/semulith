@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0017 (leaf MCU-NRF52833.2 slice q) — The micro:bit's chip talks to sensors over two wires
+
+Sensors on a board often share two wires with the chip, the bus that is called I2C. The master of that bus has a model now, line by line: it sends an address, a device answers or does
+not, and bytes go one way or the other between the wires and the memory. A device may hold the clock back while it thinks. The contract has 76 rules, and each of 251 changes
+to single lines was noticed by a test.
+
 ## SEMULITH-NR-0016 (leaf MCU-NRF52833.2 slice p) — The serial port that most programs for the micro:bit print through
 
 The micro:bit's chip has two serial ports at one address. The newer one takes its bytes from the memory. The older one takes them from the program, one at a time, and a great many
@@ -241,12 +247,4 @@ says when a character was lost because nobody read it. It can share a clock with
 
 The contract has 48 rules, and 11 of them are points that the data sheet leaves open. One test plays lines to the receiver that are as slow and as fast as the tables of the data sheet allow, at each moment within a sample, and others that are beyond.
 Two ports with a common clock talk to each other, and a slave that the test writes itself listens in all four SPI modes. Each of 375 changes to single lines of the model was noticed by a test.
-
-## SEMULITH-AV-0008 (leaf MCU-AVR.2 slice f) — A clock that goes on while the Arduino UNO sleeps
-
-Timer 2 of the ATmega328P has a model. It counts like timer 0, and it can take its beat from a watch crystal in place of the clock of the chip. Then it goes on while the rest of the chip sleeps, and wakes it once in a second, so that a
-program can keep the time on very little power.
-
-The contract has 29 rules, and 7 of them are points that the data sheet leaves open. One test lets this timer and timer 0 run the same random programs and compares them cycle by cycle. Another one runs random programs on the crystal, with
-sleep between them, and has a list of when each store and each flag is due. Each of 136 changes to single lines of the models was noticed by a test.
 

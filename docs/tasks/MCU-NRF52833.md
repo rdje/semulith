@@ -133,6 +133,11 @@ event can start a task of another device by itself, through an interconnect.
   Nordic calls this port deprecated, and still the first programs from outside that ran on the model of the micro:bit print through it: the system Zephyr uses it for its console. They showed that the newer port alone is not enough.
   How a byte stands on the line, and how a receiver finds it there, is the same in both ports and stands in `nrf52_line.rs` once.
   The next byte comes to its register with the read of the one before it, and so does its event. A program that clears the event after the read, and not before it as the document says, misses a byte in the model.
+  Slice q (`2026-12-30`, `SEMULITH-NR-0017`; evidence target/nrf/devices/twim): **`nrf52833-twim-lab-v0`**, the two-wire master, dossier, book and model
+  (`crates/semulith-board/src/nrf52833_twim.rs`). 76 rules, of which the product specification leaves 47 open for a board, and 31 expected steps that were derived by hand from it.
+  The master stands on two wires that others share: it makes a line 0 or lets it go, and it looks at what the line does. So a device that holds SCL back delays it, and one that gives no answer ends the transfer with an error.
+  The tests put a second device on the wires that writes a diary of what it saw: the START, each byte with its answer, the STOP. The checks of the contract compare such diaries.
+  `nrf52_dma.rs` has the lists of buffers now: with LIST on, the next buffer begins where the last one ended.
 
 - ID: `MCU-NRF52833.3` — **the chip, composed**
   Status: `pending`
@@ -153,7 +158,7 @@ event can start a task of another device by itself, through an interconnect.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-NRF52833.2` | `active` | slice q: the two-wire master; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists, the factory registers, the older serial port |
+| 1 | `MCU-NRF52833.2` | `active` | slice r: the memory watch unit; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists, the factory registers, the older serial port, the two-wire master |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
 
 ## Decisions
@@ -189,6 +194,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-30` | `MCU-NRF52833.2` n | the tests and checks of the access lists; every line of the model changed in turn | 1018 tests pass; 52 of 52 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` o | the tests and checks of the factory registers; every line of the model changed in turn | 1022 tests pass; 50 of 50 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` p | the tests and checks of the older serial port; every line of the model changed in turn | 1028 tests pass; 177 of 177 changes noticed |
+| `2026-12-30` | `MCU-NRF52833.2` q | the tests and checks of the two-wire master; every line of the model changed in turn | 1034 tests pass; 251 of 251 changes noticed |
 
 ## Commit Log
 
@@ -210,6 +216,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.2` n | `SEMULITH-NR-0014` | the access lists |
 | `MCU-NRF52833.2` o | `SEMULITH-NR-0015` | the factory registers |
 | `MCU-NRF52833.2` p | `SEMULITH-NR-0016` | the older serial port |
+| `MCU-NRF52833.2` q | `SEMULITH-NR-0017` | the two-wire master |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -341,8 +348,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1028 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-NRF52833.2` slice q (`2026-12-30`, `SEMULITH-NR-0017`):
+
+- [x] **ROOT CAUSE (the issue)** — the two-wire master of the nRF52833 had no model: `git ls-files crates/semulith-board/src/nrf52833_twim.rs` named no file.
+- [x] **FIX** — `profiles/nrf52833-twim-lab-v0/`, `docs/models/nrf52833-twim-lab-v0/`, `crates/semulith-board/src/nrf52833_twim.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`, and the lists of buffers in `nrf52_dma.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1034 passed; 0 failed`, with the 31 expected steps and 152 checks; `python3 -B target/avr/allmut.py 4 nrf52833_twim.rs` → 251 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1034 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice q done (`SEMULITH-NR-0017`): the two-wire master.
 - `2026-12-30`: `.2` slice p done (`SEMULITH-NR-0016`): the older serial port.
 - `2026-12-30`: `.2` slice o done (`SEMULITH-NR-0015`): the factory registers.
 - `2026-12-30`: `.2` slice n done (`SEMULITH-NR-0014`): the access lists.

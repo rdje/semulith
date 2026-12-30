@@ -5,6 +5,9 @@
 //! bytes the last one has taken. The device takes over the first two when it begins with a buffer, so a program can prepare
 //! the next one in the meantime.
 //!
+//! Some devices have a fourth, `LIST`. With a 1 there `PTR` goes on by `MAXCNT` whenever the device takes the two over. So the
+//! buffers follow one another in the memory, and a program does not write `PTR` for each.
+//!
 //! The specification says of a buffer outside the data RAM only that it "may result in a HardFault or RAM corruption". Here a
 //! byte that goes there is lost, one that comes from there is 0, and [`Buffer::strays`] counts both.
 
@@ -14,6 +17,9 @@ pub const PTR: u64 = 0;
 pub const MAXCNT: u64 = 4;
 /// Of the number of bytes that the last one has taken.
 pub const AMOUNT: u64 = 8;
+
+/// Of the switch for buffers that follow one another.
+pub const LIST: u64 = 12;
 
 /// The memory as a device sees it.
 pub trait Ram {
@@ -38,6 +44,7 @@ pub struct Buffer {
     pointer: u32,
     size: u16,
     amount: u16,
+    list: u32,
     open: Option<Open>,
     strays: u64,
 }
@@ -50,6 +57,7 @@ impl Buffer {
             pointer: 0,
             size: 0,
             amount: 0,
+            list: 0,
             open: None,
             strays: 0,
         }
@@ -62,6 +70,7 @@ impl Buffer {
             PTR => Some(self.pointer),
             MAXCNT => Some(self.size.into()),
             AMOUNT => Some(self.amount.into()),
+            LIST => Some(self.list),
             _ => None,
         }
     }
@@ -71,6 +80,7 @@ impl Buffer {
         match offset {
             PTR => self.pointer = data,
             MAXCNT => self.size = data as u16,
+            LIST => self.list = data & 7,
             _ => return None,
         }
         Some(())
@@ -83,6 +93,9 @@ impl Buffer {
             size: self.size,
             done: 0,
         });
+        if self.list == 1 {
+            self.pointer = self.pointer.wrapping_add(self.size.into());
+        }
     }
 
     /// Whether a buffer is in use.
@@ -95,6 +108,12 @@ impl Buffer {
     #[must_use]
     pub fn is_done(&self) -> bool {
         self.open.is_some_and(|open| open.done == open.size)
+    }
+
+    /// Whether it has room for one byte more, or has one more.
+    #[must_use]
+    pub fn is_last(&self) -> bool {
+        self.open.is_some_and(|open| open.size - open.done == 1)
     }
 
     /// Its next byte. Asked only while there is one.
