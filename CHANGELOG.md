@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0002 (leaf MCU-NRF52833.2 slice b) — A timer for the micro:bit
+
+The timers of the micro:bit's microcontroller have a model. One counts the periods of a clock of 16 MHz or the calls of a task, in 8, 16, 24 or 32 bits. It tells when it has reached one of
+up to six values, can stop or start again by itself then, and keeps its value for a program on request. The contract has 37 rules, and each of 120 changes to
+single lines was noticed by a test.
+
 ## SEMULITH-NR-0001 (leaf MCU-NRF52833.2 slice a) — The first part of the micro:bit
 
 The micro:bit V2 is the next board, and its microcontroller, Nordic's nRF52833, gets its devices one by one. All of them work alike: a program starts a task, and the
@@ -252,10 +258,4 @@ A processor can also make a step without letting time go on. The chip then says 
 A microcontroller that runs its program from a serial flash memory sends a command and an address for each read. The Raspberry Pi Pico leaves the command
 out: one read tells the memory that the next one is a read too. The model of such a memory can do that now, if the type of memory can, and it leaves that
 state in the way the Pico's boot program asks for. 100 mistakes planted on purpose were all caught. The data sheet of the very memory on a Pico is asked for.
-
-## SEMULITH-RP-0018 (leaf MCU-RP2040.2 slice q) — Who comes first on the bus of the RP2040
-
-In the microcontroller of the Raspberry Pi Pico two processors and a DMA controller share the memories. When two of them want the same one, an arbiter
-decides. It has a model now, with the priorities that a program can set and the four counters that tell how often somebody had to wait. The contract has
-24 rules, a book and a model, and 47 mistakes planted on purpose were all caught.
 

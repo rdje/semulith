@@ -57,6 +57,11 @@ event can start a task of another device by itself, through an interconnect.
   The names, places, reset values and shortcuts of every register are compared with the maker's description for tools and with the overview in the product specification, by a program.
   A change of a line gets a copy of its function, and one test program holds the copies of some hundred changes. This makes a run over a device a matter of minutes. The new way
   gave the same result as one compilation for each change for all of 186 changes.
+  Slice b (`2026-12-30`, `SEMULITH-NR-0002`; evidence target/nrf/devices/timer): **`nrf52833-timer-lab-v0`**, the timer, dossier, book and model
+  (`crates/semulith-board/src/nrf52833_timer.rs`). 37 rules, of which the product specification leaves 13 open for a board, and 10 expected steps that were derived by hand from it.
+  Choices worth naming. The chip has five timers of two kinds: three with four registers for compares and two with six. The maker's description for tools gives six to all of them, and the product
+  specification four to the first three. The model follows the specification, and one test holds both kinds.
+  Tasks that come in the same period of the clock are taken together, and a stop wins over a start, as the specification says of the shortcuts.
 
 - ID: `MCU-NRF52833.3` — **the chip, composed**
   Status: `pending`
@@ -77,7 +82,7 @@ event can start a task of another device by itself, through an interconnect.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-NRF52833.2` | `active` | slice b: the timer; done: the event generator |
+| 1 | `MCU-NRF52833.2` | `active` | slice c: the interconnect; done: the event generator, the timer |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
 
 ## Decisions
@@ -98,12 +103,14 @@ event can start a task of another device by itself, through an interconnect.
 | Date | Leaf | What ran | Result |
 | --- | --- | --- | --- |
 | `2026-12-30` | `MCU-NRF52833.2` a | the tests and checks of the event generator; every line of the model changed in turn | 950 tests pass; 74 of 74 changes noticed |
+| `2026-12-30` | `MCU-NRF52833.2` b | the tests and checks of the timer; every line of the model changed in turn | 955 tests pass; 120 of 120 changes noticed |
 
 ## Commit Log
 
 | Leaf | Commit | What it carries |
 | --- | --- | --- |
 | `MCU-NRF52833.2` a | `SEMULITH-NR-0001` | the event generator |
+| `MCU-NRF52833.2` b | `SEMULITH-NR-0002` | the timer |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -115,7 +122,16 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 950 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-NRF52833.2` slice b (`2026-12-30`, `SEMULITH-NR-0002`):
+
+- [x] **ROOT CAUSE (the issue)** — the timer of the nRF52833 had no model: `git ls-files crates/semulith-board/src/nrf52833_timer.rs` named no file.
+- [x] **FIX** — `profiles/nrf52833-timer-lab-v0/`, `docs/models/nrf52833-timer-lab-v0/`, `crates/semulith-board/src/nrf52833_timer.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 955 passed; 0 failed`, with the 10 expected steps and 74 checks; `python3 -B target/avr/allmut.py 4 nrf52833_timer.rs` → 120 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 955 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice b done (`SEMULITH-NR-0002`): the timer.
 - `2026-12-30`: `.2` slice a done (`SEMULITH-NR-0001`): the event generator.
 - `2026-12-30`: opened, from the user's word of `2026-12-25`.
