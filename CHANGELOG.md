@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0004 (leaf MCU-RP2040.2 slice c) — The ring oscillator of the RP2040
+
+The chip of the Raspberry Pi Pico starts with a clock that needs no crystal, a ring of up to eight stages. It has a model now, with the settings
+that make it faster, its divider, its pause and its random bits, which are the same in each run so that a run can be repeated. The contract has
+43 rules, a book and a model, and 101 mistakes planted on purpose were all caught. No board uses it yet.
+
 ## SEMULITH-RP-0003 (leaf MCU-RP2040.2 slice b) — The crystal oscillator of the RP2040
 
 The exact clock of the Raspberry Pi Pico's chip comes from a crystal of 12 MHz. Its oscillator has a model now: a program starts it, waits until it
@@ -268,8 +274,4 @@ On the third board Linux now starts from a disk instead of from memory. We switc
 ## SEMULITH-P7-0007 (leaf P7-COMPUTER.2 slice f) — The third board has its handbook
 
 The computer with a disk has a book now: what it was built from, what those documents leave open, how a program uses the disk and the interrupts, and what was tested. It is also registered as a unit, so the checks that hold the other models to their sources hold this board too.
-
-## SEMULITH-P7-0006 (leaf P7-COMPUTER.2 slice e) — When the disk writes a wrong byte, we know whose fault it is
-
-The third board has its own small test programs: one drives the disk, one follows an interrupt from the serial port to the processor, and one asks for everything that must be refused. The disk writes memory by itself, so the judge now also checks each byte it writes, each interrupt line, and what is left on the disk when the power goes. If something is wrong, it names the board, the device or the processor.
 

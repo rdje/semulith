@@ -62,6 +62,8 @@ Registered units:
   controller of the RP2040: 25 parts of the chip that a program lets go. No board composes it yet.
 - **`rp2040-xosc-lab-v0`** (kind: device) — `docs/models/rp2040-xosc-lab-v0/`. The crystal
   oscillator of the RP2040, with its delay after a start. No board composes it yet.
+- **`rp2040-rosc-lab-v0`** (kind: device) — `docs/models/rp2040-rosc-lab-v0/`. The ring
+  oscillator of the RP2040, its first clock after a power-up. No board composes it yet.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network
   device of VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 - **`computer-lab-v0`** (kind: board) — `docs/models/computer-lab-v0/`. The third board: the second one with

@@ -222,6 +222,13 @@ requirements (rp2040-xosc-lab-v0)	profiles/rp2040-xosc-lab-v0/profile.sexp	profi
 obligations (rp2040-xosc-lab-v0)	profiles/rp2040-xosc-lab-v0/requirements.sexp	profiles/rp2040-xosc-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
 expected-results (rp2040-xosc-lab-v0)	profiles/rp2040-xosc-lab-v0/expectations/	-	-
 internal-contracts (rp2040-xosc-lab-v0)	profiles/rp2040-xosc-lab-v0/	docs/models/rp2040-xosc-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
+configuration (rp2040-rosc-lab-v0)	profiles/rp2040-rosc-lab-v0/profile.sexp	-	-
+state (rp2040-rosc-lab-v0)	profiles/rp2040-rosc-lab-v0/state.sexp	profiles/rp2040-rosc-lab-v0/profile.sexp	PROFILE-CONSISTENCY
+pinned-sources (rp2040-rosc-lab-v0)	profiles/rp2040-rosc-lab-v0/sources.sexp	docs/models/rp2040-rosc-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL
+requirements (rp2040-rosc-lab-v0)	profiles/rp2040-rosc-lab-v0/profile.sexp	profiles/rp2040-rosc-lab-v0/requirements.sexp	RECORD-SCHEMA
+obligations (rp2040-rosc-lab-v0)	profiles/rp2040-rosc-lab-v0/requirements.sexp	profiles/rp2040-rosc-lab-v0/contract-obligations.sexp	RECORD-SCHEMA
+expected-results (rp2040-rosc-lab-v0)	profiles/rp2040-rosc-lab-v0/expectations/	-	-
+internal-contracts (rp2040-rosc-lab-v0)	profiles/rp2040-rosc-lab-v0/	docs/models/rp2040-rosc-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 configuration (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/profile.sexp	-	-
 state (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/state.sexp	profiles/virtio-net-lab-v0/profile.sexp	PROFILE-CONSISTENCY
 pinned-sources (virtio-net-lab-v0)	profiles/virtio-net-lab-v0/sources.sexp	docs/models/virtio-net-lab-v0/src/materials/pinned-specifications.md	MATERIALS-BILL

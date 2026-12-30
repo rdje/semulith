@@ -67,6 +67,14 @@ register description as data, and the Raspberry Pi Pico is a board that people h
   (`crates/semulith-board/src/rp2040_xosc.rs`). 33 rules, of which the data sheet leaves 14 open for a board, and 18 expected steps that were derived by hand from it.
   Choice worth naming: there is no output until the oscillator is stable. The data sheet says only that the output can be used from then on. A program that switches its clock over too early stands still here.
   Rejected: a clock from the first swing on, with which such a program would run.
+  Slice c (`2026-12-30`, `SEMULITH-RP-0004`; evidence target/m0/devices/rosc): **`rp2040-rosc-lab-v0`**, the ring oscillator, dossier, book and model
+  (`crates/semulith-board/src/rp2040_rosc.rs`). 43 rules, of which the data sheet leaves 19 open for a board, and 15 expected steps that were derived by hand from it.
+  Choice worth naming: the random bits are a fixed sequence, one step for each read, so that a run can be repeated bit for bit. Rejected: bits from the computer that runs the model, which are better random
+  numbers and would make every run another one.
+  The first reading of this block took 0xAA0, the range after a reset, for an invalid value, because the table names only four others. A program that is not ours showed that this cannot be so: the clock
+  driver of Zephyr, an operating system that runs on this chip, writes 0xAA0 back and gives up when BADWRITE is set after it, and then its serial port stays dead. So this point is open in the contract
+  now, and the laboratory's choice is that 0xAA0 may be written.
+  How much faster a stage is with more drive is the laboratory's curve. It has the shape that the data sheet describes: the second bit does less than the first, and the third less than the second.
 
 - ID: `MCU-RP2040.3` — **the chip, composed**
   Status: `pending`
@@ -88,7 +96,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2040.1` | `active` | slice b: the processor as a registered unit with its dossier and its book; done: the engine |
-| 2 | `MCU-RP2040.2` | `active` | slice c: the ring oscillator; done: the reset controller, the crystal oscillator |
+| 2 | `MCU-RP2040.2` | `active` | slice d: the PLL; done: the reset controller, the crystal oscillator, the ring oscillator |
 
 ## Decisions
 
@@ -112,6 +120,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `2026-12-30` | `MCU-RP2040.1` a | the crate's tests; random programs against QEMU; every line changed in turn | 65 tests pass; 13,500 programs, 15,393,049 states, 0 differences; 2,520 of 2,520 changes noticed |
 | `2026-12-30` | `MCU-RP2040.2` a | the tests, checks and planted faults of the reset controller | 418 tests pass; 60 of 60 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` b | the tests, checks and planted faults of the crystal oscillator | 425 tests pass; 76 of 76 faults caught |
+| `2026-12-30` | `MCU-RP2040.2` c | the tests, checks and planted faults of the ring oscillator | 434 tests pass; 101 of 101 faults caught |
 
 ## Commit Log
 
@@ -120,6 +129,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `MCU-RP2040.1` a | `SEMULITH-RP-0001` | the crate `semulith-armv6m`, its definition, its generator and the comparison |
 | `MCU-RP2040.2` a | `SEMULITH-RP-0002` | the reset controller |
 | `MCU-RP2040.2` b | `SEMULITH-RP-0003` | the crystal oscillator |
+| `MCU-RP2040.2` c | `SEMULITH-RP-0004` | the ring oscillator |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -147,8 +157,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — the board crate's other tests are among these 425 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2040.2` slice c (`2026-12-30`, `SEMULITH-RP-0004`):
+
+- [x] **ROOT CAUSE (the issue)** — the ring oscillator of the RP2040 had no model: `git ls-files crates/semulith-board/src/rp2040_rosc.rs` named no file.
+- [x] **FIX** — `profiles/rp2040-rosc-lab-v0/`, `docs/models/rp2040-rosc-lab-v0/`, `crates/semulith-board/src/rp2040_rosc.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 434 passed; 0 failed`, with the 15 expected steps and 86 checks; `python3 -B target/m0/devices/mutate.py rosc rp2040_rosc` → 101 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 434 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice c done (`SEMULITH-RP-0004`): the ring oscillator.
 - `2026-12-30`: `.2` slice b done (`SEMULITH-RP-0003`): the crystal oscillator.
 - `2026-12-30`: `.2` slice a done (`SEMULITH-RP-0002`): the reset controller.
 - `2026-12-30`: `.1` slice a (`SEMULITH-RP-0001`): the engine of the Cortex-M0+.

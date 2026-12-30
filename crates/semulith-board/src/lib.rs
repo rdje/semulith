@@ -53,6 +53,7 @@ mod ram;
 pub mod registers;
 pub mod rp2040_bus;
 pub mod rp2040_resets;
+pub mod rp2040_rosc;
 pub mod rp2040_xosc;
 pub mod spi;
 pub mod tl16c550c;

@@ -1,0 +1,40 @@
+;; expectations/speed.expected.sexp — reads of `rp2040-rosc-lab-v0`, derived from the data sheet by hand (MCU-RP2040.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. The ring has 104 MHz. Each step stores one word.
+;; `output` is the frequency of the clock in Hz, and 0 where it stands.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/rp2040-rosc-lab-v0/expectations/speed.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "from the first clock to a fast one")
+  (step (n 1) (insn "a power-up")
+    (writes (write (reg "ctrl") (value "0x00fabaa0")) (write (reg "freqa") (value "0x00000000")) (write (reg "freqb") (value "0x00000000")) (write (reg "dormant") (value "0x77616b65")) (write (reg "div") (value "0x00000ab0")) (write (reg "phase") (value "0x00000008")) (write (reg "status") (value "0x80011000")) (write (reg "count") (value "0x00000000")) (write (reg "output") (value "6500000")))
+    (derivation "104 MHz by 16. It runs: bits 31, 16 and 12. 0xAA0 + 16 is 0xAB0, by the choice of the laboratory (REQ-D-ROSC-DIV-READ).")
+    (source "§2.17.1; §2.17.4; Tables 265 to 273"))
+  (step (n 2) (insn "0xAA8 is written to DIV")
+    (writes (write (reg "div") (value "0x00000aa8")) (write (reg "output") (value "13000000")))
+    (derivation "By 8.")
+    (source "Table 269"))
+  (step (n 3) (insn "0x00FABFA5 is written to CTRL")
+    (writes (write (reg "ctrl") (value "0x00fabfa5")) (write (reg "output") (value "17333333")))
+    (derivation "MEDIUM: six stages instead of eight, so eight sixths of 13 MHz.")
+    (source "§2.17.3; Table 265"))
+  (step (n 4) (insn "0x96963300 is written to FREQA")
+    (writes (write (reg "freqa") (value "0x96963300")) (write (reg "output") (value "19500000")))
+    (derivation "Two bits of drive for the stages 2 and 3. By the choice of the laboratory each takes 16 parts instead of 24: 128 instead of 144 (REQ-D-ROSC-DRIVE-CURVE). 13 MHz times 192 by 128.")
+    (source "§2.17.3; Tables 266 and 267"))
+  (step (n 5) (insn "0x96960077 is written to FREQB")
+    (writes (write (reg "freqb") (value "0x96960077")) (write (reg "output") (value "22690909")))
+    (derivation "Three bits for the stages 4 and 5, 15 parts each: 110 in all.")
+    (source "§2.17.3; Tables 266 and 267"))
+  (step (n 6) (insn "0x00000077 is written to FREQB")
+    (writes (write (reg "freqb") (value "0x00000077")) (write (reg "status") (value "0x81011000")) (write (reg "output") (value "19500000")))
+    (derivation "Without the word 0x9696 the drives are 0, and the write was a bad one.")
+    (source "Tables 266 and 267 and 271"))
+  (step (n 7) (insn "0x01000000 is written to STATUS at + 0x3000")
+    (writes (write (reg "status") (value "0x80011000")))
+    (derivation "The flag is cleared, at this place by the choice of the laboratory (REQ-D-ROSC-FLAG-PLACE).")
+    (source "Table 271"))
+  (step (n 8) (insn "0 is written to DIV")
+    (writes (write (reg "div") (value "0x00000000")) (write (reg "status") (value "0x81011000")) (write (reg "output") (value "5032258")))
+    (derivation "No valid divider: by 31, and a bad write. 156 MHz by 31.")
+    (source "Tables 269 and 271")))
