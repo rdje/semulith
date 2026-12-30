@@ -120,6 +120,10 @@ event can start a task of another device by itself, through an interconnect.
   The first one had to be read that early. The runtime of MicroPython for the micro:bit sends single characters from its stack and goes on at once. On the chip as a whole, tried before this step landed, such a character stayed in its place for 11 cycles, and a start takes 16. The board shows these characters, so its chip reads them in time.
   The older port without a buffer has the same address and is a unit of its own.
   With this unit, the 74th, `profiles/` crosses its bound. The new one is for 128 units ([decision](../decisions/decision_profiles-family-bounded-for-128-units.md)).
+  Slice n (`2026-12-30`, `SEMULITH-NR-0014`; evidence target/nrf/devices/acl): **`nrf52833-acl-lab-v0`**, the access lists, dossier, book and model
+  (`crates/semulith-board/src/nrf52833_acl.rs`). 29 rules, of which the product specification leaves 11 open for a board, and 8 expected steps that were derived by hand from it.
+  The lists stand in the same 4 KiB as the controller of the flash, so the chip has to join the two at one place. The model is asked before each access to the flash, and says what comes in its place if it is not allowed.
+  A region without a written address protects nothing, although its register reads 0 like the address of the first page. The state of the unit therefore has one bit more than its registers show.
 
 - ID: `MCU-NRF52833.3` — **the chip, composed**
   Status: `pending`
@@ -140,7 +144,7 @@ event can start a task of another device by itself, through an interconnect.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-NRF52833.2` | `active` | slice n: the access lists; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port |
+| 1 | `MCU-NRF52833.2` | `active` | slice o: the factory registers; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
 
 ## Decisions
@@ -173,6 +177,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-30` | `MCU-NRF52833.2` k | the tests and checks of the clock control; every line of the model changed in turn | 1001 tests pass; 160 of 160 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` l | the tests and checks of the flash controller; every line of the model changed in turn | 1007 tests pass; 142 of 142 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` m | the tests and checks of the serial port; every line of the model changed in turn | 1013 tests pass; 373 of 373 changes noticed |
+| `2026-12-30` | `MCU-NRF52833.2` n | the tests and checks of the access lists; every line of the model changed in turn | 1018 tests pass; 52 of 52 changes noticed |
 
 ## Commit Log
 
@@ -191,6 +196,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.2` k | `SEMULITH-NR-0011` | the clock control |
 | `MCU-NRF52833.2` l | `SEMULITH-NR-0012` | the flash controller |
 | `MCU-NRF52833.2` m | `SEMULITH-NR-0013` | the serial port |
+| `MCU-NRF52833.2` n | `SEMULITH-NR-0014` | the access lists |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -298,8 +304,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1013 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-NRF52833.2` slice n (`2026-12-30`, `SEMULITH-NR-0014`):
+
+- [x] **ROOT CAUSE (the issue)** — the access lists of the nRF52833 had no model: `git ls-files crates/semulith-board/src/nrf52833_acl.rs` named no file.
+- [x] **FIX** — `profiles/nrf52833-acl-lab-v0/`, `docs/models/nrf52833-acl-lab-v0/`, `crates/semulith-board/src/nrf52833_acl.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1018 passed; 0 failed`, with the 8 expected steps and 58 checks; `python3 -B target/avr/allmut.py 4 nrf52833_acl.rs` → 52 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1018 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice n done (`SEMULITH-NR-0014`): the access lists.
 - `2026-12-30`: `.2` slice m done (`SEMULITH-NR-0013`): the serial port.
 - `2026-12-30`: `.2` slice l done (`SEMULITH-NR-0012`): the flash controller.
 - `2026-12-30`: `.2` slice k done (`SEMULITH-NR-0011`): the clock control.

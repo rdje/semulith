@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0014 (leaf MCU-NRF52833.2 slice n) — A micro:bit program can lock parts of the flash memory
+
+A small program that starts first, a loader, must not be damaged by the programs that run after it. The micro:bit's chip lets it name up to eight regions of the flash memory that nobody
+can write, or read, until the next reset. These lists have a model now: a processor that touches a locked page gets a bus fault, and a debugger reads zeros there.
+The contract has 29 rules, and each of 52 changes to single lines was noticed by a test.
+
 ## SEMULITH-NR-0013 (leaf MCU-NRF52833.2 slice m) — The micro:bit's chip can talk over a serial line
 
 A serial line is how a micro:bit writes text to the computer that it is plugged into. Its chip sends and receives without the processor: a program names a place in memory and a length, and
@@ -246,10 +252,4 @@ Timer 0 of the ATmega328P has a model. It counts what the prescaler gives it, in
 
 The contract has 38 rules, and 8 of them are points that the data sheet leaves open. A test draws whole rounds of the counter for every mode from the sentences of the data sheet, and compares the counter, both outputs and the flags with the
 model clock by clock. Each of 168 changes to single lines of the model was noticed by a test.
-
-## SEMULITH-AV-0005 (leaf MCU-AVR.2 slice c) — What the timers of the Arduino UNO count
-
-At 16 MHz a timer of eight bits that counted every cycle would be full after 16 microseconds. So two timers of the ATmega328P share a prescaler: they count every
-8th, 64th, 256th or 1024th cycle, or the edges of a pin. It has a model now, with the register that sets it back and can hold it, so that a program
-starts both timers together. The contract has 18 rules, and each of 74 changes to single lines of the model was noticed by a test.
 
