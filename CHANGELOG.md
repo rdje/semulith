@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0003 (leaf MCU-RP2040.2 slice b) — The crystal oscillator of the RP2040
+
+The exact clock of the Raspberry Pi Pico's chip comes from a crystal of 12 MHz. Its oscillator has a model now: a program starts it, waits until it
+is stable, and can pause it until an interrupt wakes it. The contract has 33 rules, a book and a model, and 76 mistakes planted on
+purpose were all caught. No board uses it yet.
+
 ## SEMULITH-RP-0002 (leaf MCU-RP2040.2 slice a) — The first device of the RP2040: its reset controller
 
 The microcontroller of the Raspberry Pi Pico gets its first device. The reset controller holds 25 parts of the chip after a power-up, and a

@@ -63,6 +63,10 @@ register description as data, and the Raspberry Pi Pico is a board that people h
   With it comes what every block of the chip has: its registers stand there four times, for writing, toggling, setting and clearing bits, and a narrow store writes the whole word (data sheet §2.1.2 and
   §2.1.4). The rules of the bus are examined by one set of checks for all devices.
   Choice worth naming: a part that the watchdog resets stays held until a program lets it go, as after a power-up. The data sheet does not say it. Rejected: a pulse, which would leave no trace in RESET.
+  Slice b (`2026-12-30`, `SEMULITH-RP-0003`; evidence target/m0/devices/xosc): **`rp2040-xosc-lab-v0`**, the crystal oscillator, dossier, book and model
+  (`crates/semulith-board/src/rp2040_xosc.rs`). 33 rules, of which the data sheet leaves 14 open for a board, and 18 expected steps that were derived by hand from it.
+  Choice worth naming: there is no output until the oscillator is stable. The data sheet says only that the output can be used from then on. A program that switches its clock over too early stands still here.
+  Rejected: a clock from the first swing on, with which such a program would run.
 
 - ID: `MCU-RP2040.3` — **the chip, composed**
   Status: `pending`
@@ -84,7 +88,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2040.1` | `active` | slice b: the processor as a registered unit with its dossier and its book; done: the engine |
-| 2 | `MCU-RP2040.2` | `active` | slice b: the crystal oscillator; done: the reset controller |
+| 2 | `MCU-RP2040.2` | `active` | slice c: the ring oscillator; done: the reset controller, the crystal oscillator |
 
 ## Decisions
 
@@ -107,6 +111,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | --- | --- | --- | --- |
 | `2026-12-30` | `MCU-RP2040.1` a | the crate's tests; random programs against QEMU; every line changed in turn | 65 tests pass; 13,500 programs, 15,393,049 states, 0 differences; 2,520 of 2,520 changes noticed |
 | `2026-12-30` | `MCU-RP2040.2` a | the tests, checks and planted faults of the reset controller | 418 tests pass; 60 of 60 faults caught |
+| `2026-12-30` | `MCU-RP2040.2` b | the tests, checks and planted faults of the crystal oscillator | 425 tests pass; 76 of 76 faults caught |
 
 ## Commit Log
 
@@ -114,6 +119,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | --- | --- | --- |
 | `MCU-RP2040.1` a | `SEMULITH-RP-0001` | the crate `semulith-armv6m`, its definition, its generator and the comparison |
 | `MCU-RP2040.2` a | `SEMULITH-RP-0002` | the reset controller |
+| `MCU-RP2040.2` b | `SEMULITH-RP-0003` | the crystal oscillator |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -133,8 +139,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — the board crate's other tests are among these 418 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2040.2` slice b (`2026-12-30`, `SEMULITH-RP-0003`):
+
+- [x] **ROOT CAUSE (the issue)** — the crystal oscillator of the RP2040 had no model: `git ls-files crates/semulith-board/src/rp2040_xosc.rs` named no file.
+- [x] **FIX** — `profiles/rp2040-xosc-lab-v0/`, `docs/models/rp2040-xosc-lab-v0/`, `crates/semulith-board/src/rp2040_xosc.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 425 passed; 0 failed`, with the 18 expected steps and 66 checks; `python3 -B target/m0/devices/mutate.py xosc rp2040_xosc` → 76 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 425 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice b done (`SEMULITH-RP-0003`): the crystal oscillator.
 - `2026-12-30`: `.2` slice a done (`SEMULITH-RP-0002`): the reset controller.
 - `2026-12-30`: `.1` slice a (`SEMULITH-RP-0001`): the engine of the Cortex-M0+.
 - `2026-12-30`: opened, from the user's word of that day.
