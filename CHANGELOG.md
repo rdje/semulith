@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0017 (leaf MCU-RP2040.2 slice p) — What an RP2040 says of itself, and its last switches
+
+A program asks the microcontroller of the Raspberry Pi Pico which revision it is, to know which of its errors it has to work around. That register has a model
+now, with two other small blocks: they choose the interrupts that cannot be masked, and switch off memories that are not needed. The contract has 25
+rules, a book and a model, and 51 mistakes planted on purpose were all caught.
+
 ## SEMULITH-RP-0016 (leaf MCU-RP2040.2 slice o) — The supply of the RP2040, and why it was reset
 
 The microcontroller of the Raspberry Pi Pico makes the voltage for its own core, and holds itself in reset until that voltage is good. This part has a model
@@ -277,10 +283,4 @@ check its own against it. `semulith version` names the build. **A run whose step
 
 `oddboard-lab-v0` is a registered unit, and its book, `docs/models/oddboard-lab-v0/`, has a program that runs on it and a list of what goes
 wrong first for a program written for QEMU's `virt` machine. `scripts/run_on_board.py` starts a program where the board's own RAM begins.
-
-## SEMULITH-BC-0003 (leaf BOARD-COMPOSE.3 slice a) — A machine from a board's description
-
-If all parts of a board are known, its description is enough to run programs on it: `semulith board run --assembled`. The two
-boards that were written by hand judge that machine: probes, random requests and three billion steps of Linux leave the same to
-the byte. The first board that exists only as a description is `oddboard-lab-v0`, unlike QEMU's `virt` machine on purpose.
 

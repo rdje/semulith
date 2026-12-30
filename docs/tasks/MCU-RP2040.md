@@ -149,6 +149,11 @@ register description as data, and the Raspberry Pi Pico is a board that people h
   The typical length of each delay is taken from the tables, which print a greatest one too. A program that relies on less than the greatest one may work in the model and fail on a chip, and the open point says so.
   One threshold of the brown-out detection lies above the voltage at which the chip starts. With such a setting the chip is reset at 0.988 V, starts again three microseconds later, and has the old threshold then. A check of the author had
   overlooked it, and the model was right.
+  Slice p (`2026-12-30`, `SEMULITH-RP-0017`; evidence target/m0/devices/sys): **`rp2040-sys-lab-v0`**, the identity and the settings of the chip, dossier, book and model
+  (`crates/semulith-board/src/rp2040_sys.rs`). 25 rules, of which the data sheet leaves 10 open for a board, and 8 expected steps that were derived by hand from it.
+  Choices worth naming. Three small blocks are one unit, since none of them has more than a few rules: `SYSINFO`, `SYSCFG` and `TBMAN`. The unit's table has their offsets from `0x4000_0000`, as the units of the pins have theirs.
+  The data sheet prints no value for `CHIP_ID`. The model has the one of the maker's register description, revision 2, and it is an open point: a program reads it to know which errors of the chip it has to work around.
+  The data sheet contradicts itself about `PLATFORM` of `SYSINFO`: the overview says that it always reads 1, and by the table a 1 means that the chip is still in an FPGA. The model reads 1. The register of the same name in `TBMAN` is clear.
 
 - ID: `MCU-RP2040.3` — **the chip, composed**
   Status: `pending`
@@ -170,7 +175,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2040.1` | `active` | slice b: the processor as a registered unit with its dossier and its book; done: the engine |
-| 2 | `MCU-RP2040.2` | `active` | slice p: the identity and the settings of the chip; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer, the watchdog, the serial port, the interface of the flash memory, the cache of the flash memory, the power-on state machine, the supply and the reset of the chip |
+| 2 | `MCU-RP2040.2` | `active` | slice q: the arbiters of the bus; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer, the watchdog, the serial port, the interface of the flash memory, the cache of the flash memory, the power-on state machine, the supply and the reset of the chip, the identity and the settings of the chip |
 
 ## Decisions
 
@@ -207,6 +212,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `2026-12-30` | `MCU-RP2040.2` m | the tests, checks and planted faults of the cache of the flash memory | 548 tests pass; 115 of 115 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` n | the tests, checks and planted faults of the power-on state machine | 555 tests pass; 51 of 51 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` o | the tests, checks and planted faults of the supply and the reset of the chip | 567 tests pass; 82 of 82 faults caught |
+| `2026-12-30` | `MCU-RP2040.2` p | the tests, checks and planted faults of the identity and the settings of the chip | 575 tests pass; 51 of 51 faults caught |
 
 ## Commit Log
 
@@ -228,6 +234,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `MCU-RP2040.2` m | `SEMULITH-RP-0014` | the cache of the flash memory |
 | `MCU-RP2040.2` n | `SEMULITH-RP-0015` | the power-on state machine |
 | `MCU-RP2040.2` o | `SEMULITH-RP-0016` | the supply and the reset of the chip |
+| `MCU-RP2040.2` p | `SEMULITH-RP-0017` | the identity and the settings of the chip |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -359,8 +366,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — the board crate's other tests are among these 567 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2040.2` slice p (`2026-12-30`, `SEMULITH-RP-0017`):
+
+- [x] **ROOT CAUSE (the issue)** — the identity and the settings of the chip of the RP2040 had no model: `git ls-files crates/semulith-board/src/rp2040_sys.rs` named no file.
+- [x] **FIX** — `profiles/rp2040-sys-lab-v0/`, `docs/models/rp2040-sys-lab-v0/`, `crates/semulith-board/src/rp2040_sys.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 575 passed; 0 failed`, with the 8 expected steps and 50 checks; `python3 -B target/m0/devices/mutate.py sys rp2040_sys` → 51 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 575 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice p done (`SEMULITH-RP-0017`): the identity and the settings of the chip.
 - `2026-12-30`: `.2` slice o done (`SEMULITH-RP-0016`): the supply and the reset of the chip.
 - `2026-12-30`: `.2` slice n done (`SEMULITH-RP-0015`): the power-on state machine.
 - `2026-12-30`: `.2` slice m done (`SEMULITH-RP-0014`): the cache of the flash memory.

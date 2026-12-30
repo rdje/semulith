@@ -1,0 +1,35 @@
+;; expectations/settings.expected.sexp — reads of `rp2040-sys-lab-v0`, derived from the data sheet by hand (MCU-RP2040.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. `nmi0` and `nmi1` are 1 while the interrupt is requested that the processor cannot mask. `down` is the memories that are powered down, as a decimal number.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/rp2040-sys-lab-v0/expectations/settings.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "the switches, one after another")
+  (step (n 1) (insn "a reset, with the interrupt 0 active")
+    (writes (write (reg "proc_config") (value "0x10000000")) (write (reg "dbgforce") (value "0x00000066")) (write (reg "nmi0") (value "0")) (write (reg "nmi1") (value "0")))
+    (derivation "No interrupt is one that cannot be masked.")
+    (source "Table 356; Table 359; Tables 354 and 355"))
+  (step (n 2) (insn "1 is written to PROC0_NMI_MASK")
+    (writes (write (reg "proc0_nmi_mask") (value "0x00000001")) (write (reg "nmi0") (value "1")) (write (reg "nmi1") (value "0")))
+    (derivation "The interrupt of the timer cannot be masked at processor 0.")
+    (source "§2.3.2; Tables 354 and 355"))
+  (step (n 3) (insn "0x20 is written to PROC1_NMI_MASK")
+    (writes (write (reg "proc1_nmi_mask") (value "0x00000020")) (write (reg "nmi1") (value "0")))
+    (derivation "Another interrupt is not active.")
+    (source "§2.3.2"))
+  (step (n 4) (insn "the interrupt 5 is active too")
+    (writes (write (reg "nmi0") (value "1")) (write (reg "nmi1") (value "1")))
+    (derivation "Now both are requested.")
+    (source "§2.3.2"))
+  (step (n 5) (insn "processor 1 is halted")
+    (writes (write (reg "proc_config") (value "0x10000002")))
+    (derivation "A bit shows it.")
+    (source "Table 356"))
+  (step (n 6) (insn "0x41 is written to MEMPOWERDOWN")
+    (writes (write (reg "mempowerdown") (value "0x00000041")) (write (reg "down") (value "65")))
+    (derivation "The first memory and that of the USB controller.")
+    (source "§2.11.4; Table 360"))
+  (step (n 7) (insn "0x8 is written to DBGFORCE at + 0x2000")
+    (writes (write (reg "dbgforce") (value "0x0000006e")))
+    (derivation "A program has the port of processor 0. It drives both lines high, as after a reset.")
+    (source "§2.3.4.1; Table 359")))
