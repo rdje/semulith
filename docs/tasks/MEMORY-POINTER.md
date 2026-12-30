@@ -38,7 +38,7 @@ to its durable layer first, and record the ruling durably.
 - ID: `MEMORY-POINTER`
   Status: `done`
   Goal: the resume pointer points at the next action, nothing more
-  Children: `MEMORY-POINTER.1`
+  Children: `MEMORY-POINTER.1`, `MEMORY-POINTER.2`
 
 - ID: `MEMORY-POINTER.1` — **the slim, the audit, and the ruling recorded**
   Status: `done` (`2026-10-02`)
@@ -49,11 +49,17 @@ to its durable layer first, and record the ruling durably.
   Verification: `2026-10-02` — all in the Verification Log below.
   Commit: `pending`
 
+- ID: `MEMORY-POINTER.2` — **the pointer names the queue of prepared steps**
+  Status: `done` (`2026-12-30`, `SEMULITH-MP-0002`; evidence target/handoff)
+  Goal: whoever continues, in any harness, finds the finished steps that wait and lands them. Until now only the notes of one session said how.
+  Acceptance: a decision record says what a recipe is, how the queue starts, stops and is repaired; `MEMORY.md` names it first and stays within its bound.
+  Commit: `SEMULITH-MP-0002`
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| — | — | — | `.1` done (`2026-10-02`); the pointer is the §6 template — upkeep is the overwrite discipline, not a leaf |
+| — | — | — | `.1` done (`2026-10-02`); the pointer is the §6 template — upkeep is the overwrite discipline, not a leaf; `.2` done (`2026-12-30`): it names the queue of prepared steps |
 
 ## Decisions
 
@@ -124,20 +130,32 @@ to its durable layer first, and record the ruling durably.
 - [x] **LOCKSTEP** — tree (leaf + checklist + logs), `docs/TASK_TREE.md` row, `CHANGELOG.md`
   entry, `MEMORY.md` itself; `LIVE_STATUS.md` unchanged (no project-area row moved).
 
+`MEMORY-POINTER.2` (`2026-12-30`, `SEMULITH-MP-0002`, evidence target/handoff):
+
+- [x] **REPRODUCE / ISSUE** — `git grep -c 'target/queue' HEAD -- MEMORY.md docs/decisions` = 0 lines, while `target/queue/steps.txt` had about forty steps that wait.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `MEMORY.md`'s `next_action` named the next leaves and not the finished work before them: `git show HEAD:MEMORY.md | grep -c 'queue'` = 0.
+- [x] **FIX** — `docs/decisions/decision_prepared-steps-land-from-a-queue.md`, its row in the index, and the first words of `next_action`.
+- [x] **ADDRESSED (verified)** — `git grep -c 'prepared-steps-land-from-a-queue' -- MEMORY.md` = 1, and every path that the record names exists: `ls target/queue/run.sh target/queue/steps.txt target/queue/HANDOFF.md` rc=0.
+- [x] **NO REGRESSION** — documents only; `bash scripts/check_memory_architecture.sh` rc=0 and `bash scripts/check_tree_claims.sh` rc=0.
+- [x] **LOCKSTEP** — this tree, `docs/TASK_TREE_CLOSED.md`, the decisions' index, CHANGELOG, MEMORY.
+
 ## Verification Log
 
 | Date | Leaf | Checks | Result |
 | --- | --- | --- | --- |
 | `2026-10-02` | `.1` | `check_tree_claims.sh` + `check_memory_architecture.sh` green; `wc` 29 lines / 1,867 B (was 34 / 7,031); RED observed first (`MISSING ACTIVE` on the wrapped line) | the pointer is the §6 template; one dangling ruling backfilled; the per-physical-line scan lesson recorded in Decisions |
+| `2026-12-30` | `.2` | `check_memory_architecture.sh` and `check_tree_claims.sh` rc=0; the paths of the record exist | the pointer names the queue of prepared steps |
 
 ## Commit Log
 
 | Leaf | Commit subject or reference | Notes |
 | --- | --- | --- |
 | `.1` | `SEMULITH-MP-0001 (leaf MEMORY-POINTER.1): MEMORY.md slimmed to the §6 next-action pointer — the director's ruling recorded, one dangling ruling backfilled, 34/7031 → 29/1867` | the audit table names every dropped line's home; TREE-CLAIMS fired RED on the first draft (line wrap) |
+| `.2` | `SEMULITH-MP-0002 (leaf MEMORY-POINTER.2)`: how the prepared steps land stands in the repository | documents only |
 
 ## Changelog
 
+- `2026-12-30`: `.2` done: the pointer names the queue of prepared steps, and a decision record says how it works.
 - `2026-10-02`: Created from the director's `2026-10-02` rulings (next-action-only;
   overwrite-only per `MEMORY_ARCHITECTURE.md`).
 - `2026-10-02`: `.1` done: the slim landed (34/7,031 → 29/1,867), the audit verified every

@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## SEMULITH-MP-0002 (leaf MEMORY-POINTER.2) — How the prepared steps land stands in the repository
+
+About forty finished steps wait to be landed: more devices of three microcontrollers, two boards and a second processor family. A script lands one after the other. What it needs, how it
+is started and stopped, and what to do after a failure stood only in the notes of one session. A decision record has it now, and `MEMORY.md` names it first. So the work can go on in any harness.
+
 ## SEMULITH-RP-0023 (leaf MCU-RP2040.4 slice a) — A program for the Raspberry Pi Pico runs
 
 A program that was built for the Raspberry Pi Pico runs with `semulith board run program.elf --board pico-lab-v0`. The board starts it as the real one does: from its flash memory,
@@ -279,11 +284,4 @@ value is an error, never a 0. The new tree `COSIM` plans our side, the compariso
 The sixth device of the FE310-G002 is a memory of 8 KiB whose bits can be turned from 0 to 1 and never back. The model follows the manual's nine
 steps strictly: a pulse that is too short, too early or has a wrong voltage programs nothing, so that a mistake is noticed here and not on a
 chip. The contract has 28 rules, and 70 mistakes planted on purpose were all caught. No board uses it yet.
-
-## SEMULITH-FE-0005 (leaf MCU-FE310.2 slice e) — The interface behind which the microcontroller has its programs
-
-The fifth device of the FE310-G002 exchanges short frames with other chips. The first of its three instances also shows a flash memory as if it
-were ordinary memory, and that is where the chip finds its programs. The contract has 54 rules, and it says for the first time in this
-project when each frame is over, to the cycle. The model was compared with a second account that writes a calendar of clock edges, and
-126 mistakes planted on purpose were all caught. No board uses it yet.
 
