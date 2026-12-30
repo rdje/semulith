@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0015 (leaf MCU-RP2040.2 slice n) — The sequence that wakes the RP2040
+
+When the microcontroller of the Raspberry Pi Pico gets its power, its parts wake in a fixed order: first an oscillator, then the clocks, the memories, the
+bus, and last both processors. This sequence has a model now. A program can hold a part in reset with it, as it does to start the second processor again,
+and it chooses what the watchdog resets. The contract has 28 rules, a book and a model, and 51 mistakes planted on purpose were all caught.
+
 ## SEMULITH-RP-0014 (leaf MCU-RP2040.2 slice m) — The cache of the RP2040's flash memory
 
 A program of the Raspberry Pi Pico runs from a memory that sends a few bits at a time. Between it and the processors is a cache of 16 KiB, and that has a
@@ -281,8 +287,4 @@ changes. It begins after the gates for the board, for Linux and for the whole sy
 ## SEMULITH-P7-0022 (leaf P7-COMPUTER.7 slice b) — Two readers checked the third board, and what they found is repaired
 
 Two independent readers compared the third board with the documents it is built from. They found six mistakes in how the disk and the network card behave in unusual cases, and six places where our own records were wrong or out of date. All are repaired, and each repair has a test that fails without it.
-
-## SEMULITH-P7-0021 (leaf P7-COMPUTER.7 slice a) — The third board has a gate report
-
-The third board, the one with a disk and a network card, now has a report that says what is proven about it and what is still open. Three of its five questions are answered. The other two wait for release decisions, first of the processor and then of the board.
 
