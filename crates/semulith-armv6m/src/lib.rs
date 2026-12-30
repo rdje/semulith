@@ -18,6 +18,8 @@ pub mod asm;
 pub mod decode;
 pub mod definition;
 pub mod exceptions;
+#[cfg(test)]
+mod guests;
 pub mod processor;
 pub mod protection;
 pub mod special;

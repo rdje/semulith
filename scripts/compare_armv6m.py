@@ -84,6 +84,11 @@ def wide_branch(op: int) -> bool:
     return op >> 27 == 0b11110 and (op & 0xD000 == 0x9000 or op & 0xD000 == 0x8000 and op >> 23 & 7 != 7)
 
 
+def wide_store(op: int) -> bool:
+    """`STM.W`, `STRD`, `STR.W` and their like, which Armv6-M does not have."""
+    return (op >> 25 == 0b1110100 or op >> 24 == 0xF8) and not op >> 20 & 1
+
+
 RUNNING: set[subprocess.Popen] = set()
 
 
@@ -153,7 +158,7 @@ class Comparison:
             return "has nine bits of an exception number"
         if m3 and a[13] % 8 == 0 and b == [*a[:13], a[13] + 4, *a[14:]] and a[16] & 63 not in (0, before[16] & 63):
             return "has a switch for the alignment of a frame"
-        if m3 and frame & IT_BITS and b == [*before[:16], before[16] | frame & IT_BITS]:
+        if frame & IT_BITS and b == [*before[:16], before[16] | frame & IT_BITS]:
             return "keeps the IT bits of a frame's status word"
         if a[16] & 63 != 3:
             return None
@@ -237,8 +242,8 @@ class Comparison:
             if self.machine == "m3" and fine_priority(a, now):
                 count["QEMU has more bits of a priority"] += 1
                 break
-            if self.machine == "m3" and wide_branch(now) and self.definition.meaning(now) == "none":
-                count["QEMU has 32-bit instructions"] += 1  # it faults at the target, which only the frame shows
+            if self.machine == "m3" and (wide_branch(now) or wide_store(now)) and self.definition.meaning(now) == "none":
+                count["QEMU has 32-bit instructions"] += 1  # a fault at the target shows only in the frame, and what is stored much later
                 break
             last, before, op = b, a, now
             steps += 1
@@ -273,6 +278,21 @@ def self_test(states: Path) -> int:
                 passed, failed = passed + (bad == expected), failed + (bad != expected)
                 if bad != expected:
                     print(f"ARMV6M-COMPARE self-test MISS: {kind}, spoiled {spoil}: {bad} difference(s)")
+        # Stores of the Cortex-M3 with 32 bits, and loads and a branch beside them.
+        for op, expected in ((0xE9033EF2, True), (0xF8C10000, True), (0xE9133EF2, False), (0xF8D10000, False), (0xF000B800, False)):
+            passed, failed = passed + (wide_store(op) == expected), failed + (wide_store(op) != expected)
+            if wide_store(op) != expected:
+                print(f"ARMV6M-COMPARE self-test MISS: {op:08x} is taken for {'no' if expected else 'a'} store")
+        # A return to a frame whose status word has IT bits and no T bit: QEMU shows the bits once, and then the same HardFault.
+        before, fault = [*range(16), 0xE0000000], [*range(14), 0xFFFFFFFD, 0x2612, 0xE1000003]
+        for kind in ("m0", "m3"):
+            for frame, theirs, expected in ((0xE000E200, 0xE000E000, True), (0xE0000200, 0xE000E000, False), (0xE000E200, 0xE000C000, False),
+                                            (0xE0000200, 0xE0000000, False)):
+                name = Comparison(kind, 0, states).name_of(before, 0, fault, [*before[:16], theirs], frame, set())
+                good = (name == "keeps the IT bits of a frame's status word") == expected
+                passed, failed = passed + good, failed + (not good)
+                if not good:
+                    print(f"ARMV6M-COMPARE self-test MISS: {kind}, frame {frame:08x}, shown {theirs:08x}: {name}")
     print(f"ARMV6M-COMPARE --self-test: {passed} pass / {failed} fail")
     return 1 if failed else 0
 

@@ -106,6 +106,15 @@ def _load(loader, path: Path) -> dict:
         raise GenError(f"{rel(path)}: does not map — {exc}") from exc
 
 
+def _own_table(profile_dir: Path) -> str | None:
+    """Where the instructions of a unit are, if they are data of a crate of its own and its guests have a record of every step: the text of
+    its vehicle. None for every other unit."""
+    path = profile_dir / "profile.sexp"
+    vehicle = _load(D.load_profile, path).get("vehicle", {}) if path.is_file() else {}
+    own = vehicle.get("route") == "sibling-crate" and vehicle.get("comparison") == "per-step-trace"
+    return vehicle["source"] if own else None
+
+
 def _vehicle_route(profile_dir: Path) -> str | None:
     """The unit's declared vehicle route (P3-BREADTH.7): applicability derives from the
     declaration (`decision_gate-applicability-by-declared-vehicle`), never from a guess."""
@@ -218,6 +227,10 @@ def emit_encoding(profile_dir: Path) -> str:
         # fragment says so honestly; without the declaration the refusal stands.
         if not encs and _vehicle_route(profile_dir) == "sibling-crate":
             a = _header([references_path, profile_dir / "profile.sexp"])
+            if own := _own_table(profile_dir):
+                a.append("This unit composes no shared encoding table, so it has no `encoding.sexp` and no `encoding_source` record. " + own)
+                a.append("")
+                return "\n".join(a)
             a.append("This unit declares its vehicle as `(route sibling-crate)`: the "
                      "encoding space has no `encoding_source` record because it lives in "
                      "the sibling crate's hand-written decoder — every mask is cited per "
@@ -464,13 +477,18 @@ def _emit_contracts_processor(profile_dir: Path) -> str:
         spaces = len(state.get("memory_spaces", []))
         stack = ("the hardware stack declared" if state.get("hardware_stack")
                  else "no hardware stack")
+        singles = len(state.get("special_registers", []))
+        held = (f"a family of registers and {singles} further ones" if _own_table(profile_dir)
+                else f"{families} register families (masked widths, per-part readouts), {spaces} memory spaces, {stack}")
         a.append(f"| `state.sexp` | the architectural-state census, including the hidden-state "
-                 f"census | {families} register families (masked widths, per-part readouts), "
-                 f"{spaces} memory spaces, {stack}, hidden state: {hidden} |")
+                 f"census | {held}, hidden state: {hidden} |")
     if enc_path.is_file():
         a.append(f"| `encoding.sexp` | the composed encoding space (fragments resolved, "
                  f"collision-free, gated by UNIT-COMPOSITION) | composes "
                  f"{', '.join(f'`{c}`' for c in composed)} |")
+    elif _own_table(profile_dir):
+        a.append("| `encoding.sexp` | not here: the encodings are data of the unit's own crate, and a test there holds the "
+                 "declared scope against them | no document |")
     else:
         a.append("| `encoding.sexp` | DEFERRED — the encoding/definition generalization was "
                  "measured a lane, not an extension (`P3-BREADTH.5` slice 3); the sibling "

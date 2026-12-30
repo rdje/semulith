@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 /// The conditions, by their number (§A6.3), and other names for two of them.
-const CONDITIONS: [&str; 14] = [
+pub(crate) const CONDITIONS: [&str; 14] = [
     "eq", "ne", "cs", "cc", "mi", "pl", "vs", "vc", "hi", "ls", "ge", "lt", "gt", "le",
 ];
 const SAME: [(&str, &str); 2] = [("hs", "cs"), ("lo", "cc")];

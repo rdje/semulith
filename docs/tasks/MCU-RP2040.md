@@ -63,6 +63,25 @@ register description as data, and the Raspberry Pi Pico is a board that people h
   A processor can also make a step without letting time go on (`act`), and its owner says how long it took (`pass`). The RP2040 needs that: its bus makes a
   processor wait for some devices, and one block answers a cycle earlier than a memory.
 
+  Slice c (`2026-12-30`, `SEMULITH-RP-0037`; evidence target/m0/unit; `decision_a-processor-with-its-own-engine-is-held-by-records`): **the processor is a unit**,
+  `cortex-m0plus-lab-v0`: Arm's Cortex-M0+ with the options that the RP2040 has. Its dossier has 50 rules, of which the manuals leave 17 open, and 6 things that the
+  processor expects of its surroundings. 16 programs with 494 steps are its guests. The record of each was worked out by hand from Arm's manuals before the
+  program ran, and names everything that a step changes. All 86 encodings run.
+
+  At the first run the engine and the records differed in four steps. In all four the record was wrong: two lines of the manual's pseudocode, by which an
+  exception takes a program off the stack of the process and gives it back, and the moment at which the Thumb bit is lost.
+
+  Two gates learned of such a unit. `EXERCISE-COVERAGE` judges it by its records, and the generator of the materials bill has words for a unit whose
+  instructions are data of its own crate. The manuals DDI 0419E and DDI 0484C are adopted materials now.
+
+  `scripts/compare_armv6m.py` ran 3,000 programs with new seeds and found two differences, both of QEMU. A frame that is returned from may have bits
+  that this processor does not know; QEMU shows five of them for one step, on a Cortex-M0 too, and the tool knew that of the Cortex-M3 alone. And the
+  Cortex-M3 ran a store of 32 bits, which Armv6-M does not have, into the registers of its own protection unit; what that did showed only
+  later, in a frame. The tool ends a program at such a store now, as it did at a branch of 32 bits. Its self-test has 13 arms more.
+
+  Known to differ from the chip, and in the book: the real processor turns to a more urgent interrupt while another one begins, and gives up a list of
+  registers for an interrupt. The time of a return is in neither manual.
+
 - ID: `MCU-RP2040.2` — **the devices**
   Status: `active` (`2026-12-30`)
   Goal: the devices of the chip: resets, clocks, oscillators, PLLs, pins, the block that both cores share, UART, SPI, I²C, timers, PWM, DMA, the
@@ -246,7 +265,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-RP2040.1` | `active` | slice c: the processor as a registered unit with its dossier and its book; done: the engine, programs as text |
+| 1 | `MCU-RP2040.1` | `active` | slice d: the gate's report; done: the engine, programs as text, the unit with its dossier and its book |
 | 2 | `MCU-RP2040.2` | `active` | slice t: the DMA controller; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer, the watchdog, the serial port, the interface of the flash memory, the cache of the flash memory, the power-on state machine, the supply and the reset of the chip, the identity and the settings of the chip, the arbiters of the bus, reads of a flash memory without their command, the USB controller |
 | 3 | `MCU-RP2040.3` | `active` | slice c: what the chip is made of, as data, with the rules that judge it; done: the chip, its boot program |
 | 4 | `MCU-RP2040.4` | `active` | slice b: its description, judged by rules; done: the board as a machine, and its command |
@@ -294,6 +313,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `2026-12-30` | `MCU-RP2040.3` b | programs that the boot program starts, and calls of its functions; each instruction changed in turn; its bytes against LLVM's assembler | 658 tests pass, 16 of them for the boot program; 636 of 636 changes noticed, 30 others change nothing and the reason of each is written down; 1,344 bytes the same |
 | `2026-12-30` | `MCU-RP2040.4` a | the board's, the processor's and the command's tests; three programs of Zephyr; planted faults | 678, 75 and 12 tests pass; Zephyr starts, prints, and its shell answers; 141 of 141 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` s | the tests, checks and planted faults of the USB controller | 702 tests pass; 314 of 314 faults caught |
+| `2026-12-30` | `MCU-RP2040.1` c | the guests against their records; mistakes planted in the tests, the gate and the comparison; changes of the engine that only the guests judge; random programs against QEMU | 81 tests pass; 41 of 41 mistakes caught; 310 of 420 changes noticed; 3,000 programs and 3,414,494 states, 0 differences |
 
 ## Commit Log
 
@@ -323,6 +343,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `MCU-RP2040.3` b | `SEMULITH-RP-0022` | `rom.s` and `rom.rs`: the boot program |
 | `MCU-RP2040.4` a | `SEMULITH-RP-0023` | `pico-lab-v0`: `pico.rs`, and `semulith board run --board pico-lab-v0` |
 | `MCU-RP2040.2` s | `SEMULITH-RP-0024` | the USB controller |
+| `MCU-RP2040.1` c | `SEMULITH-RP-0037` | `profiles/cortex-m0plus-lab-v0/`, `docs/models/cortex-m0plus-lab-v0/`, the guests' test, and the gate that knows such a unit |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -518,8 +539,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — the board crate's other tests are among these 702 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2040.1` slice c (`2026-12-30`, `SEMULITH-RP-0037`):
+
+- [x] **ROOT CAUSE (the issue)** — the processor had an engine and no dossier: `git ls-files profiles | grep -c cortex` counted 0. The coverage gate asked such a unit for a table that it does not have, and answered `NO COMPOSITION`.
+- [x] **FIX** — `profiles/cortex-m0plus-lab-v0/`, `docs/models/cortex-m0plus-lab-v0/`, `crates/semulith-armv6m/src/guests.rs` with `guests/checks.rs`; a branch in `xtask/src/check_exercise_coverage.rs` with three arms; `_own_table` in `scripts/gen_model_book.py`; what QEMU has beyond Armv6-M in `scripts/compare_armv6m.py`; the rows of the unit in the registers.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-armv6m` → `test result: ok. 81 passed; 0 failed`, with 494 steps and 112 checks; `python3 -B target/m0/unit/faults.py` → 41 planted mistakes, 41 caught.
+- [x] **NO REGRESSION** — `EXERCISE-COVERAGE --self-test: 26 pass / 0 fail`, and 77 of 77 forms of the new unit are exercised; the engine is not changed, and 3,000 random programs do the same on QEMU with 0 differences.
+- [x] **LOCKSTEP** — the tree and its row, the decision and its index, README, the architecture's table, the tool table, the list of models, the plan's chapter, live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.1` slice c (`SEMULITH-RP-0037`): the processor as a unit.
 - `2026-12-30`: `.2` slice s done (`SEMULITH-RP-0024`): the USB controller.
 - `2026-12-30`: `.4` slice a (`SEMULITH-RP-0023`): the Raspberry Pi Pico runs programs from the command.
 - `2026-12-30`: `.3` slice b (`SEMULITH-RP-0022`): the boot program.

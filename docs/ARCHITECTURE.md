@@ -163,7 +163,7 @@ LAB and BOARD are alternative providers. The laboratory supplies controlled memo
 |---|---|---|
 | Profiles, typed values, generated state, decode/semantics | `semulith-core` | No dependency on CLI or verification harness |
 | Environment request/response contract types | `semulith-core` | Describes boundary, does not implement board devices |
-| Arm's Armv6-M processors (Cortex-M0, Cortex-M0+): instructions, exceptions, interrupt controller, timer, memory protection | `semulith-armv6m` | Asks for memory with the core's request types; depends on nothing else of the project. `semulith-board` puts two of them into the RP2040 |
+| Arm's Armv6-M processors (Cortex-M0, Cortex-M0+): instructions, exceptions, interrupt controller, timer, memory protection | `semulith-armv6m` | Asks for memory with the core's request types; depends on nothing else of the project. Its unit is `cortex-m0plus-lab-v0`. `semulith-board` puts two of them into the RP2040 |
 | Execution control, progress and stop types | `semulith-core` | Guest time and event ordering are explicit |
 | Controlled memory and event fixtures | `semulith-verify` | Implements core boundary for tests |
 | Source/evidence graph, adapters, comparators, reducer | `semulith-verify` | Does not supply production instruction semantics |

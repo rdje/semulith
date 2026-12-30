@@ -1,5 +1,22 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0037 (leaf MCU-RP2040.1 slice c) — The first Arm processor is a unit
+
+`cortex-m0plus-lab-v0` is Arm's Cortex-M0+ as it stands in the RP2040. The engine was there; now it has a dossier and a book. 50 rules say what it does, and
+where: 17 of them answer something that Arm's manuals leave open.
+
+16 small programs hold it to that. What each of their 494 steps changes was worked out by hand from the manuals before the program ran, with every
+register, flag, word of memory and cycle. At the first run four steps differed, and each time the record was wrong and not the engine.
+
+Each rule names the step that shows it, and what a processor without the rule would have done there. 41 mistakes were planted in these tests, in
+the gate and in the comparison with QEMU, and all were caught. Of 420 changes in the engine, the 16 programs alone noticed 310; the other tests of the crate notice the rest.
+
+3,000 new random programs, 3,414,494 steps, do the same on QEMU. Two of them met something that QEMU has beyond this processor and that the
+comparison did not know yet; it does now.
+
+The book also says where the model is known to differ from the real processor: when a more urgent interrupt comes while another one begins, and when an
+interrupt comes within a list of registers.
+
 ## SEMULITH-RP-0024 (leaf MCU-RP2040.2 slice s) — A computer can talk to the RP2040's USB controller
 
 The Raspberry Pi Pico is plugged into a computer with a USB cable, and most of its programs speak through that cable. The controller behind the connector has
@@ -266,22 +283,4 @@ answers word for word. Next, the timer becomes a part of a board, and a processo
 The timer that Semulith and NEXSIM each build from one text exists here twice: as a model, and as a design with registers and a clock. The new program
 `semulith-timer` runs both in two processes and compares every output behind every clock edge. They agree over 20,000 random steps, 43,108 edges, and a second run gives the
 same answers word for word. 66 mistakes planted in the model, the design and the comparison were all caught. The same program will compare NEXSIM's timer.
-
-## SEMULITH-CO-0002 (leaf COSIM.2) — Semulith can speak to an event-driven simulator
-
-The crate `semulith-cosim` starts a simulator as a child process, makes the clock for its design, samples the outputs just before each edge, and does bus
-accesses. Every answer is held against 13 rules, and an unknown bit is an error where it is sampled. A small stand-in for the simulator, for designs written
-in Rust, breaks each rule once in the tests. 106 mistakes planted on purpose were all caught.
-
-## SEMULITH-FE-0007 (leaf MCU-FE310.1 slice a) — One engine for every RISC-V hart
-
-The engine that runs the 64-bit processor runs any RISC-V hart from its data now: width, instruction table, registers, protection of memory. The first
-other one is the 32-bit processor of SiFive's FE310 microcontroller, in the next slice. A Linux start of 400,000,000 steps is the same to the byte, and
-takes the host 4 % more instructions.
-
-## SEMULITH-CO-0001 (leaf COSIM.1) — A design in an event-driven simulator, beside a model or in its place
-
-The user asked that Semulith and NEXSIM, an event-driven simulator, run together. The two agreed on a list of messages and on the text of a first block that each
-builds alone. Semulith leads and owns the time; the simulator runs as a child process and answers. Outputs are sampled just before an edge, and an unknown
-value is an error, never a 0. The new tree `COSIM` plans our side, the comparison, a design on a board, and published RTL as the judge of a model.
 

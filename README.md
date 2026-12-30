@@ -7,15 +7,15 @@ with reproducible evidence.
 
 | Kind | Today |
 | --- | --- |
-| CPU | `rv64gc-lab-v0`, a RISC-V processor for Linux; `e31-lab-v0`, 32 bits; `rv64i-lab-v0` |
-| DSP | `dsp56300-lab-v0`, a bounded subset |
+| CPU | RISC-V: `rv64gc-` for Linux, `e31-`, `rv64i-lab-v0`; Arm: `cortex-m0plus-lab-v0` |
+| DSP | `dsp56300-lab-v0`, a subset |
 | Device | serial ports, Ethernet, timer, interrupt controller, disk, test device |
 | Board | `netboard-`, `virtboard-`, `computer-`, `oddboard-`, `hifive1b-`, `pico-lab-v0`: `semulith board run` |
-| MCU, GPU, NPU | goals; no model yet |
+| MCU | the FE310-G002 and the RP2040, on the last two boards |
+| GPU, NPU | goals; no model yet |
 
-Semulith also has a concrete consumer: **archogen**, which generates specific-purpose
-operating systems from its eADL source of truth and needs explicit platform contracts to
-execute and validate them against.
+Its first consumer is **archogen**, which generates specific-purpose operating systems from
+its eADL source of truth and needs platform contracts to run them against.
 
 > **Claim scope.** No conformance result is claimed. One processor profile, `rv64gc-lab-v0`
 > version 2, was accepted by its own gate at `ea249325` within declared limits, on the host with its
@@ -29,7 +29,7 @@ execute and validate them against.
 | Read | For |
 | --- | --- |
 | [`ROADMAP.md`](ROADMAP.md) | direction, decisions, milestones P0–P7, dependency graph, acceptance gates |
-| [`RULES.md`](RULES.md) | the short normative engineering rules, with stable IDs |
+| [`RULES.md`](RULES.md) | the normative engineering rules, with stable IDs |
 | [`docs/`](docs/) | the detailed contracts — architecture, evidence and gates, CPU/environment, archogen |
 | [`CLAUDE.md`](CLAUDE.md) · [`AGENTS.md`](AGENTS.md) | how agents track, prove and commit their work |
 | [`docs/book/`](docs/book/) | the mdBook |

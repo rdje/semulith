@@ -232,6 +232,8 @@ fn check_coverage(root: &Path, mode: Mode) -> Verdict {
         if !enc_path.is_file() {
             if checkpoint {
                 closure = "n/a (checkpoint-end-state declared; no encoding.sexp — measured against the guest corpus)".to_owned();
+            } else if routes.first().map(String::as_str) == Some("sibling-crate") {
+                closure = "n/a (sibling-crate declared with a record of every step; a test of the crate holds the scope against its own instruction table)".to_owned();
             } else if device {
                 closure = "n/a (device-model declared; no encoding.sexp — a device composes no instruction encoding)".to_owned();
             } else if resolution {
@@ -675,6 +677,35 @@ fn self_test(root: &Path, verbose: bool) -> bool {
         0,
         "checkpoint-end-state declared",
     );
+
+    let profile_steps = |route: &str| {
+        write(
+            &p.join("profile.sexp"),
+            &format!("(profile (id \"p\") (vehicle (route {route}) (comparison per-step-trace) (authority laboratory) (source \"s\")) (scope (count_total 2) (authority architecture) (source \"s\") (moves \"movs\") (flow \"bx\")))\n"),
+        )
+    };
+    let _ = fs::remove_file(p.join("guests/g1.a56"));
+    profile_steps("sibling-crate");
+    guest("g1", "movs bx");
+    tally.arm(
+        "GREEN a crate of its own with a record of every step: each form is run, and the composition is n/a",
+        0,
+        "holds the scope against its own instruction table",
+    );
+    guest("g1", "movs");
+    tally.arm(
+        "RED   a form that no record of such a unit has, named",
+        1,
+        "UNEXERCISED",
+    );
+    guest("g1", "movs bx");
+    profile_steps("generated-definition");
+    tally.arm(
+        "RED   the same documents without a crate of its own",
+        1,
+        "NO COMPOSITION",
+    );
+    let _ = fs::remove_file(p.join("guests/g1.expected.sexp"));
 
     let profile_dev = |scope: &str| {
         write(
