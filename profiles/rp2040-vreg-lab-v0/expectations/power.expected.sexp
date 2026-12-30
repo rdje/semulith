@@ -1,0 +1,35 @@
+;; expectations/power.expected.sexp — reads of `rp2040-vreg-lab-v0`, derived from the data sheet by hand (MCU-RP2040.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. `held` is 1 while the chip is held in reset. The voltage of the core is that at the output of the regulator.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/rp2040-vreg-lab-v0/expectations/power.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "a power-up, a brown-out, and a chip that switches its own supply off")
+  (step (n 1) (insn "a supply without a voltage yet, for 1 ms")
+    (writes (write (reg "held") (value "1")))
+    (derivation "The chip waits.")
+    (source "§2.12.2"))
+  (step (n 2) (insn "1.1 V, for 3 µs")
+    (writes (write (reg "held") (value "1")) (write (reg "vreg") (value "0x000010b1")))
+    (derivation "The voltage is good, but not for longer than the delay. ROK is set: 1.1 V are 100% of what is selected.")
+    (source "§2.12.2; §2.10.4"))
+  (step (n 3) (insn "a nanosecond more")
+    (writes (write (reg "held") (value "0")) (write (reg "chip_reset") (value "0x00000100")) (write (reg "bod") (value "0x00000091")))
+    (derivation "The chip starts, and knows that the supply was the reason. That the delay has its typical length is the choice of the laboratory (REQ-D-VREG-DELAYS).")
+    (source "§2.12.2.1, Table 193; §2.12.7"))
+  (step (n 4) (insn "100 µs, and then 0.85 V for 3 µs")
+    (writes (write (reg "held") (value "0")))
+    (derivation "The detection is active, and the brown-out is not longer than its delay.")
+    (source "§2.12.3; §2.12.3.3, Table 194"))
+  (step (n 5) (insn "a nanosecond more")
+    (writes (write (reg "held") (value "1")))
+    (derivation "Now it is.")
+    (source "§2.12.3; §2.12.3.3, Table 194"))
+  (step (n 6) (insn "1.1 V for 4 µs, and 0x90 is written to BOD")
+    (writes (write (reg "held") (value "0")) (write (reg "bod") (value "0x00000090")) (write (reg "chip_reset") (value "0x00000100")))
+    (derivation "It has started again. The detection is off.")
+    (source "§2.12.3; §2.12.3.1"))
+  (step (n 7) (insn "0.8 V for 1 s")
+    (writes (write (reg "held") (value "0")) (write (reg "vreg") (value "0x000000b1")))
+    (derivation "Nobody looks. ROK is clear: 0.8 V are less than 87% of 1.1 V.")
+    (source "§2.12.3.1; §2.10.4")))

@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0016 (leaf MCU-RP2040.2 slice o) — The supply of the RP2040, and why it was reset
+
+The microcontroller of the Raspberry Pi Pico makes the voltage for its own core, and holds itself in reset until that voltage is good. This part has a model
+now: the voltages a program can select, the detection of a supply that breaks down, the reset pin, and the register that says why the chip has started. The
+contract has 40 rules, a book and a model, and 82 mistakes planted on purpose were all caught.
+
 ## SEMULITH-RP-0015 (leaf MCU-RP2040.2 slice n) — The sequence that wakes the RP2040
 
 When the microcontroller of the Raspberry Pi Pico gets its power, its parts wake in a fixed order: first an oscillator, then the clocks, the memories, the
@@ -277,14 +283,4 @@ wrong first for a program written for QEMU's `virt` machine. `scripts/run_on_boa
 If all parts of a board are known, its description is enough to run programs on it: `semulith board run --assembled`. The two
 boards that were written by hand judge that machine: probes, random requests and three billion steps of Linux leave the same to
 the byte. The first board that exists only as a description is `oddboard-lab-v0`, unlike QEMU's `virt` machine on purpose.
-
-## SEMULITH-SP-0001 (tree SPEED) — Correct first, then as fast as a real computer
-
-The director asked that Semulith run as fast as it can once its functions are locked, so that working with it feels like working with a real PC. The new
-tree `SPEED` plans that: what is measured, a clock that keeps pace, a translator generated from the same definitions, and the proof that no result
-changes. It begins after the gates for the board, for Linux and for the whole system.
-
-## SEMULITH-P7-0022 (leaf P7-COMPUTER.7 slice b) — Two readers checked the third board, and what they found is repaired
-
-Two independent readers compared the third board with the documents it is built from. They found six mistakes in how the disk and the network card behave in unusual cases, and six places where our own records were wrong or out of date. All are repaired, and each repair has a test that fails without it.
 
