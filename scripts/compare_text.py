@@ -1,4 +1,5 @@
-"""One of Semulith's assemblers against LLVM's: every instruction, and whole programs. `compare_thumb_text.py` and `compare_avr_text.py` use it.
+"""One of Semulith's assemblers against LLVM's: every instruction, and whole programs. `compare_thumb_text.py`, `compare_thumb2_text.py`
+and `compare_avr_text.py` use it.
 
 An example program of a processor's crate writes each instruction as text. LLVM's assembler reads that text, and must make the same instruction of
 it. Then a sample program and each FILE is assembled by both, and the bytes must be the same. What a processor adds is a `Language`: its names for
@@ -32,6 +33,7 @@ class Language:
     sample: str
     self_test: tuple[tuple[str, str, str, bool], ...]  # (what, instruction, text, whether it is to be taken as right)
     at_least: int  # so many texts have to be the same
+    added: str = ""  # an instruction that LLVM puts before another one of its own accord
 
     @property
     def work(self) -> Path:
@@ -39,25 +41,26 @@ class Language:
 
 
 def assembled(language: Language, mc: Path, texts: list[str]) -> list[str]:
-    """What LLVM makes of each text: digits, or nothing if it refuses."""
-    source = language.before + "".join(f"{language.relative(t)}\n" for t in texts)
+    """What LLVM makes of each text: digits, or nothing if it refuses. Each text gets a label, so that the listing says which text an answer is for."""
+    source = language.before + "".join(f"text_{i}: {language.relative(t)}\n" for i, t in enumerate(texts))
     done = subprocess.run([str(mc), *language.target, "--show-encoding"], input=source, capture_output=True, text=True, check=False)
     first = language.before.count("\n") + 1
     refused = {int(line) - first for line in re.findall(r"^<stdin>:(\d+):\d+: error", done.stderr, re.M)}
-    codes = [[part.strip() for part in code.split(",")] for code in re.findall(r"encoding: \[([^\]]*)\]", done.stdout)]
-    answers, following, open_ones = [], iter(codes), []
-    for i in range(len(texts)):
-        if i in refused:
+    listed = re.split(r"^text_\d+:.*\n", done.stdout, flags=re.M)[1:]
+    if done.returncode < 0 or len(listed) != len(texts):
+        raise SystemExit(f"{language.name}: LLVM answered {len(listed)} of {len(texts)} texts, exit status {done.returncode}")
+    answers, open_ones = [], []
+    for i, (text, answer) in enumerate(zip(texts, listed)):
+        made = [(word, code.split(",")) for word, code in re.findall(r"^\s*(\S+).*encoding: \[([^\]]*)\]", answer, re.M)]
+        if i in refused or not made:
             answers.append("")
             continue
-        code = next(following)
-        if all(re.fullmatch("0x[0-9a-f]{2}", part) for part in code):
+        code = next(code for word, code in made if word != language.added or text.startswith(word))
+        if all(re.fullmatch("0x[0-9a-f]{2}", part.strip()) for part in code):
             answers.append(digits([int(part, 16) for part in code]))
         else:  # the listing leaves a place open
             open_ones.append((i, len(code)))
             answers.append("")
-    if next(following, None) is not None:
-        raise SystemExit(f"{language.name}: LLVM gave more answers than there were texts")
     if open_ones:
         code = in_object(language, mc, "".join(f"{language.relative(texts[i])}\n" for i, _ in open_ones))
         if len(code) != sum(length for _, length in open_ones):

@@ -101,6 +101,18 @@ A program built for any Arm processor runs here on a model of that processor, an
 
   What QEMU does otherwise than the manual with the unit is named in `scripts/compare_armv7m.py`, and the programs keep away from them.
 
+  Slice d (`2026-12-30`, `SEMULITH-ARM-0005`; evidence target/cm4/d): **programs as text**. `src/asm.rs` is an assembler for the Cortex-M3 and M4, on the base that the ones
+  for the Cortex-M0+ and the AVR share, and `text_of` is its inverse. Both read the syntax and the diagram of a row, so they know the instructions that the
+  processor has and no other. It follows an IT block: each instruction there carries its condition, and the assembler refuses a wrong one. It takes the short
+  form where there is one, as the usual assemblers do.
+
+  The shared base asks a language for the length of an instruction together with its address and with what is known so far, because here that decides
+  which form is taken.
+
+  LLVM's assembler read 175,735 of the texts and made the same instruction of each. It refuses 15,997 others: what the manual calls unpredictable,
+  and conditions for which it has no text. None is different. Two mistakes came out this way: `TBH` has its shift in the manual, and a product takes the short form
+  with its operands the other way round too.
+
 - ID: `ARM-ALL.3` — **Armv8-M: Cortex-M23, M33, M35P, M52, M55 and M85**
   Status: `pending`
   Goal: first the M23 and the M33 without, then with the Security Extension; then the vector instructions (Helium) of the M52, M55 and M85.
@@ -144,7 +156,7 @@ A program built for any Arm processor runs here on a model of that processor, an
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `ARM-ALL.1` | `active` | built and tested; it lands with the steps of `MCU-RP2040` |
-| 2 | `ARM-ALL.2` | `active` | slice d: programs as text, then the unit of the Cortex-M4 with its dossier and book; done: its whole engine |
+| 2 | `ARM-ALL.2` | `active` | slice e: the unit of the Cortex-M4 with its dossier and book; done: its whole engine, programs as text |
 | 3 | `ARM-ALL.3` | `pending` | completes the Cortex-M family |
 
 ## Decisions
@@ -169,6 +181,7 @@ A program built for any Arm processor runs here on a model of that processor, an
 | `2026-12-30` | `ARM-ALL.2` a | the crate's tests; random programs against QEMU; lines changed in turn | 96 tests pass; 3,000 programs, 11,810,129 states, 0 differences; 8,798 of 8,798 changes noticed |
 | `2026-12-30` | `ARM-ALL.2` b | the crate's tests; random programs against QEMU; the new lines changed in turn | 101 tests pass; 2,000 programs, 10,380,639 states, 0 differences; 2,496 of 2,496 changes noticed |
 | `2026-12-30` | `ARM-ALL.2` c | the crate's tests; the arithmetic beside a real processor; random programs against QEMU; the new lines changed in turn | 134 tests pass; 25 million cases and 3,600 programs with 17,401,498 states, 0 differences; 2,979 of 2,979 changes noticed |
+| `2026-12-30` | `ARM-ALL.2` d | the tests of the four crates; the text of the instructions to LLVM's assembler; every line of the assembler changed in turn | 146 tests pass; 175,735 instructions the same as LLVM's, 0 different; 804 of 804 changes noticed |
 
 ## Commit Log
 
@@ -178,6 +191,7 @@ A program built for any Arm processor runs here on a model of that processor, an
 | `ARM-ALL.2` a | `SEMULITH-ARM-0002` | the crate `semulith-armv7m`, its definition, its generator and the comparison |
 | `ARM-ALL.2` b | `SEMULITH-ARM-0003` | the DSP extension of Armv7-M |
 | `ARM-ALL.2` c | `SEMULITH-ARM-0004` | the floating-point unit of the Cortex-M4 and the judge of its arithmetic |
+| `ARM-ALL.2` d | `SEMULITH-ARM-0005` | the assembler for Armv7-M, its inverse and its comparison |
 
 `ARM-ALL.2` slice a (`2026-12-30`, `SEMULITH-ARM-0002`):
 
@@ -203,8 +217,17 @@ A program built for any Arm processor runs here on a model of that processor, an
 - [x] **NO REGRESSION** — every test of slices a and b passes; `python3 scripts/gen_thumb.py --check` rc=0: the Cortex-M0+ is byte for byte what it was; `GEN-THUMB --self-test: 28 pass / 0 fail`, `GEN-THUMB2 --self-test: 24 pass / 0 fail`.
 - [x] **LOCKSTEP** — the tree and its row, the decision, the crate table, the tool table, the book's page of the Arm processors and the reference of the crates, live documents.
 
+`ARM-ALL.2` slice d (`2026-12-30`, `SEMULITH-ARM-0005`):
+
+- [x] **ROOT CAUSE (the issue)** — no program for the Cortex-M4 could be written without a compiler from outside: `git ls-files crates/semulith-armv7m/src/asm.rs` named no file.
+- [x] **FIX** — `crates/semulith-armv7m/src/asm.rs` with `examples/thumb2_text.rs`; `Language::length_at` in `crates/semulith-asm/src/lib.rs`; `scripts/compare_thumb2_text.py`, and in `scripts/compare_text.py` a label for each text, so that an answer cannot belong to another one.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-armv7m` → `test result: ok. 146 passed; 0 failed`; `ARMV7M-TEXT --self-test: 22 pass / 0 fail`; 175,735 instructions and four programs the same as LLVM's.
+- [x] **NO REGRESSION** — `cargo test -p semulith-asm -p semulith-avr -p semulith-armv6m` → `test result: ok. 6 passed; 0 failed`, `test result: ok. 48 passed; 0 failed` and `test result: ok. 81 passed; 0 failed`; 67,034 instructions of the AVR and 112,593 of Armv6-M the same as LLVM's, as many as before.
+- [x] **LOCKSTEP** — the tree and its row, the crate table, the tool table, the book's page of the Arm processors and the reference of the crates, live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice d (`SEMULITH-ARM-0005`): programs for the Cortex-M4 as text.
 - `2026-12-30`: `.2` slice c (`SEMULITH-ARM-0004`): the floating-point unit of the Cortex-M4.
 - `2026-12-30`: `.2` slice b (`SEMULITH-ARM-0003`): the instructions for signal processing.
 - `2026-12-30`: `.2` slice a (`SEMULITH-ARM-0002`): the engine of Armv7-M for whole numbers.

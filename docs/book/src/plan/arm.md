@@ -29,6 +29,26 @@ The engine runs all 385 encodings of the Cortex-M4, for whole numbers, signals a
 You cannot run a program of your own on it yet, because no board has it. The board to come is the micro:bit V2. Before that come the devices
 of the chip.
 
+You can write a program for it as text, and see its bytes. Put this into a file `add.s`:
+
+```text
+        movs  r0, #40
+        ldr   r1, =two          @ the address comes from a pool behind the program
+        ldr   r1, [r1]
+        cmp   r1, #10
+        it    lt
+        addlt r0, r0, r1
+        bkpt  #0
+        .ltorg
+two:    .word 2
+```
+
+```sh
+cargo run --release -p semulith-armv7m --example thumb2_text add.s
+```
+
+The text is that of the usual assemblers, and LLVM's makes the same bytes. Without a file the program lists the instructions of the processor.
+
 The floating-point unit gives the same results and flags as a real Arm processor in 25 million cases. If your computer has such a processor, as an Apple Mac does,
 you can repeat this with other cases; the two numbers are a seed and how many thousand cases each operation gets:
 

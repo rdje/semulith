@@ -16,6 +16,7 @@
 //! Not in it yet: the registers for tracing and debugging.
 
 pub mod arith;
+pub mod asm;
 pub mod decode;
 pub mod definition;
 pub mod exceptions;

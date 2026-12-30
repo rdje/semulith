@@ -35,6 +35,15 @@ pub trait Language {
     /// Why there is no such instruction.
     fn length(&self, word: &str, operands: &str) -> Outcome<usize>;
 
+    /// The same for a processor on which that depends on more than the text: on the address, on the values that are known already, or on the
+    /// instruction before. The first pass asks this once for each instruction, in their order.
+    ///
+    /// # Errors
+    /// Why there is no such instruction.
+    fn length_at(&self, line: &Line<'_>) -> Outcome<usize> {
+        self.length(line.word, line.operands)
+    }
+
     /// The bytes of an instruction, as many as [`Language::length`] said.
     ///
     /// # Errors
@@ -286,7 +295,13 @@ impl<L: Language + fmt::Debug> Assembler<L> {
             return self.directive(directive, rest.trim());
         }
         let (word, operands) = (word.to_lowercase(), self.compact(rest));
-        let length = self.language.length(&word, &operands)?;
+        let length = self.language.length_at(&Line {
+            word: &word,
+            operands: &operands,
+            at: self.base + self.length,
+            place: None,
+            values: self,
+        })?;
         if let Some((_, value)) = operands.split_once('=').filter(|_| L::HAS_POOLS) {
             if !self.waiting.iter().any(|v| v == value) {
                 self.waiting.push(value.into());

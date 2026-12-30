@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-ARM-0005 (leaf ARM-ALL.2 slice d) — Programs for the Cortex-M4 as text
+
+The crate `semulith-armv7m` has an assembler, and its inverse. Both read the instruction table from which the engine is made, so they know what the processor
+knows. It has labels, values, pools and IT blocks, and takes the short form of an instruction where there is one.
+
+LLVM's assembler made the same instruction of 175,735 texts, and none is different. 877 changes were made to the assembler one at a time, and the tests noticed
+all that change what it does. The other two assemblers use the same base, and their comparisons gave what they gave before. The unit of the Cortex-M4 comes next.
+
 ## SEMULITH-ARM-0004 (leaf ARM-ALL.2 slice c) — The Cortex-M4 calculates with floating point
 
 The Cortex-M4 of the micro:bit has a unit for numbers of single precision, and most programs in C use it. Its 53 encodings complete the engine: all 385 of the
@@ -240,12 +248,4 @@ one chapter says that an edge wakes the chip from a deep sleep, and another that
 Everything that an Arduino board does to the world goes through the pins of its microcontroller, and so does its lamp. The ports of the ATmega328P have a
 model now. A program makes a pin an output or an input, toggles it with a single write, and reads it back one cycle later, as the data sheet draws it.
 The contract has 23 rules, a book and a model, and each of 59 changes to single lines of it was noticed by a test.
-
-## SEMULITH-AV-0002 (leaf MCU-AVR.1 slice b) — Programs for the AVR as text, and one base for both assemblers
-
-The crate `semulith-avr` has an assembler, and its inverse. Both read the instruction table from which the engine is made. What it has in common with the
-assembler for Arm is a crate of its own now, `semulith-asm`: labels, values, directives and pools. A further processor adds only its instructions.
-
-The text of each instruction was given to LLVM's assembler. For the AVR 67,034 are the same and none is different, and for Arm 112,593, as many as before
-the move. 649 changes were made to the three assemblers one at a time, and the tests noticed all that change what they do.
 
