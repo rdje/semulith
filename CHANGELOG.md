@@ -1,5 +1,14 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0006 (leaf MCU-RP2040.2 slice e) — The clock generators of the RP2040
+
+Every program for the chip of the Raspberry Pi Pico first sets its clocks. The block that makes them has a model now: ten clocks from two PLLs,
+two oscillators and two pins, each with a divider. It revives a system clock that has stopped, and it can measure how fast a clock is. The
+contract has 51 rules, a book and a model, and 145 mistakes planted on purpose were all caught. No board uses it yet.
+
+The data sheet contradicts itself in one place: its tables say that a divisor of 0 divides by 65,536, and the maker's own library counts with
+16,777,216. The model follows the tables, and the dossier says so.
+
 ## SEMULITH-RP-0005 (leaf MCU-RP2040.2 slice d) — The PLL of the RP2040
 
 The chip of the Raspberry Pi Pico makes its 125 MHz out of the 12 MHz of a crystal. The PLL that does this has a model now. A program that asks
@@ -268,12 +277,4 @@ Linux on the third board now runs a real database. We cut the power in the middl
 ## SEMULITH-P4-0456 (leaf P4-SYSTEM.26 slice g) — the engine works a third less for each instruction
 
 Every instruction costs the host about 32% less work. The engine now remembers what an instruction word means instead of working it out each time, and it stopped copying the whole register file at every step. Nothing else changed: Linux starts from its disk three times as before, with the same consoles, the same step counts and the same disk, to the byte.
-
-## SEMULITH-P7-0009 (leaf P7-COMPUTER.3 slice a) — Linux works on files and compiles a program
-
-The third board now does useful work. Linux unpacks 1,020 files, searches and sorts them, and builds a C program from source with a compiler that runs on the machine. Your own computer does the same work with its own tools, and both must print the same lines.
-
-## SEMULITH-P7-0008 (leaf P7-COMPUTER.2 slice g) — Linux starts from a disk and keeps its files
-
-On the third board Linux now starts from a disk instead of from memory. We switch the machine on three times with the same disk: it writes files, finds them again after the power was off, fills the disk, and copes with a disk that can only be read. The host then checks the disk without our model, and finds the file system sound and every byte as computed beforehand.
 

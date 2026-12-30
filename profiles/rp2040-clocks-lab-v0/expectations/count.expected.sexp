@@ -1,0 +1,35 @@
+;; expectations/count.expected.sexp — reads of `rp2040-clocks-lab-v0`, derived from the data sheet by hand (MCU-RP2040.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. It begins with the reference clock at 12 MHz from the crystal. The PLLs have 125 and 48 MHz.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/rp2040-clocks-lab-v0/expectations/count.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "a clock is measured, as the maker's library does it")
+  (step (n 1) (insn "12000 is written to FC0_REF_KHZ, 10 to FC0_INTERVAL and 1 to FC0_SRC")
+    (writes (write (reg "fc0_status") (value "0x00001100")) (write (reg "fc0_result") (value "0x00000000")))
+    (derivation "It runs, and waits for the delay of one cycle, which is the value after a reset. When the two bits are set is the choice of the laboratory (REQ-D-CLOCKS-COUNT-WAITING).")
+    (source "§2.15.6.2; Tables 242 to 245"))
+  (step (n 2) (insn "1 cycle of the reference clock passes")
+    (writes (write (reg "fc0_status") (value "0x00000100")))
+    (derivation "The delay is over.")
+    (source "Tables 242 and 245"))
+  (step (n 3) (insn "11999 cycles pass")
+    (writes (write (reg "fc0_status") (value "0x00000100")))
+    (derivation "2 to the power of 10 times 1/1024 ms is 1 ms, which is 12,000 cycles.")
+    (source "§2.15.4; Table 243"))
+  (step (n 4) (insn "1 cycle passes")
+    (writes (write (reg "fc0_status") (value "0x00000011")) (write (reg "fc0_result") (value "0x003d0900")))
+    (derivation "DONE and PASS. 125,000 kHz times 32 is 0x3D0900.")
+    (source "§2.15.6.2; Tables 245 and 246"))
+  (step (n 5) (insn "130000 is written to FC0_MIN_KHZ and 1 to FC0_SRC, and the time passes")
+    (writes (write (reg "fc0_status") (value "0x00110010")) (write (reg "fc0_result") (value "0x003d0900")))
+    (derivation "DONE, SLOW and FAIL.")
+    (source "§2.15.6.2; Tables 240 and 245"))
+  (step (n 6) (insn "0 is written to FC0_MIN_KHZ, 47999 to FC0_MAX_KHZ, 8 to FC0_INTERVAL and 2 to FC0_SRC, and the time passes")
+    (writes (write (reg "fc0_status") (value "0x01010010")) (write (reg "fc0_result") (value "0x00177000")))
+    (derivation "DONE, FAST and FAIL, after 3,000 cycles. 48,000 kHz times 32 is 0x177000.")
+    (source "§2.15.6.2; Tables 241, 243 and 245"))
+  (step (n 7) (insn "the PLL of the system stops, 1 is written to FC0_SRC, and the time passes")
+    (writes (write (reg "fc0_status") (value "0x10010010")) (write (reg "fc0_result") (value "0x00000000")))
+    (derivation "DIED and FAIL. DONE comes at the end of the time, by the choice of the laboratory (REQ-D-CLOCKS-COUNT-DIED).")
+    (source "§2.15.6.2; Table 245")))

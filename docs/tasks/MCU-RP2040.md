@@ -79,6 +79,11 @@ register description as data, and the Raspberry Pi Pico is a board that people h
   (`crates/semulith-board/src/rp2040_pll.rs`). 23 rules, of which the data sheet leaves 10 open for a board, and 11 expected steps that were derived by hand from it.
   Choice worth naming: a PLL whose settings are outside of the limits of the data sheet never locks, so that a program waits for ever and the mistake shows. Rejected: a PLL that runs anyway, which a real
   one may do a little outside of its limits. A program that relies on it would work here and fail on another chip.
+  Slice e (`2026-12-30`, `SEMULITH-RP-0006`; evidence target/m0/devices/clocks): **`rp2040-clocks-lab-v0`**, the clock generators, dossier, book and model
+  (`crates/semulith-board/src/rp2040_clocks.rs`). 51 rules, of which the data sheet leaves 24 open for a board, and 24 expected steps that were derived by hand from it.
+  Choices worth naming. A switch between two sources takes two cycles of the reference clock, and `SELECTED` reads 0 until then: a program that does not wait goes on with the old clock, and the mistake
+  shows. Rejected: a switch at once, which would hide it. A source that is changed under a running clock does no harm here, but the model counts it, because the data sheet says that such a glitch may
+  corrupt the logic behind the clock. Rejected: stopping the run, which would make a model of the generators the judge of the program.
 
 - ID: `MCU-RP2040.3` — **the chip, composed**
   Status: `pending`
@@ -100,7 +105,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2040.1` | `active` | slice b: the processor as a registered unit with its dossier and its book; done: the engine |
-| 2 | `MCU-RP2040.2` | `active` | slice e: the clock generators; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL |
+| 2 | `MCU-RP2040.2` | `active` | slice f: the block that both processors share; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators |
 
 ## Decisions
 
@@ -126,6 +131,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `2026-12-30` | `MCU-RP2040.2` b | the tests, checks and planted faults of the crystal oscillator | 425 tests pass; 76 of 76 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` c | the tests, checks and planted faults of the ring oscillator | 434 tests pass; 101 of 101 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` d | the tests, checks and planted faults of the PLL | 441 tests pass; 61 of 61 faults caught |
+| `2026-12-30` | `MCU-RP2040.2` e | the tests, checks and planted faults of the clock generators | 452 tests pass; 145 of 145 faults caught |
 
 ## Commit Log
 
@@ -136,6 +142,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `MCU-RP2040.2` b | `SEMULITH-RP-0003` | the crystal oscillator |
 | `MCU-RP2040.2` c | `SEMULITH-RP-0004` | the ring oscillator |
 | `MCU-RP2040.2` d | `SEMULITH-RP-0005` | the PLL |
+| `MCU-RP2040.2` e | `SEMULITH-RP-0006` | the clock generators |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -179,8 +186,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — the board crate's other tests are among these 441 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2040.2` slice e (`2026-12-30`, `SEMULITH-RP-0006`):
+
+- [x] **ROOT CAUSE (the issue)** — the clock generators of the RP2040 had no model: `git ls-files crates/semulith-board/src/rp2040_clocks.rs` named no file.
+- [x] **FIX** — `profiles/rp2040-clocks-lab-v0/`, `docs/models/rp2040-clocks-lab-v0/`, `crates/semulith-board/src/rp2040_clocks.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 452 passed; 0 failed`, with the 24 expected steps and 102 checks; `python3 -B target/m0/devices/mutate.py clocks rp2040_clocks` → 145 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 452 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice e done (`SEMULITH-RP-0006`): the clock generators.
 - `2026-12-30`: `.2` slice d done (`SEMULITH-RP-0005`): the PLL.
 - `2026-12-30`: `.2` slice c done (`SEMULITH-RP-0004`): the ring oscillator.
 - `2026-12-30`: `.2` slice b done (`SEMULITH-RP-0003`): the crystal oscillator.
