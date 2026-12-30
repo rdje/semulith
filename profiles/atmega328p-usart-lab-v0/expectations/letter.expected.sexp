@@ -1,0 +1,35 @@
+;; expectations/letter.expected.sexp — reads of `atmega328p-usart-lab-v0`, derived from the data sheet by hand (MCU-AVR.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. With a clock of 16 MHz: after a reset 0x67 is written to UBRR0L and 0x08 to UCSR0B. A bit takes 1664 cycles. The letter is 0x48, whose bits from the lowest on are 0, 0, 0, 1, 0, 0, 1 and 0.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/atmega328p-usart-lab-v0/expectations/letter.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "a letter leaves at 9600 baud")
+  (step (n 1) (insn "0x48 is written to UDR0. TXD goes low, and half a bit passes")
+    (writes (write (reg "txd") (value "0x0")) (write (reg "ucsr0a") (value "0x20")))
+    (derivation "The start bit. The buffer is empty again.")
+    (source "§20.4; §20.6.3"))
+  (step (n 2) (insn "three bits later")
+    (writes (write (reg "txd") (value "0x0")))
+    (derivation "Bit 2 of the letter.")
+    (source "Figure 20-4"))
+  (step (n 3) (insn "one bit later")
+    (writes (write (reg "txd") (value "0x1")))
+    (derivation "Bit 3.")
+    (source "Figure 20-4"))
+  (step (n 4) (insn "three bits later")
+    (writes (write (reg "txd") (value "0x1")))
+    (derivation "Bit 6.")
+    (source "Figure 20-4"))
+  (step (n 5) (insn "one bit later")
+    (writes (write (reg "txd") (value "0x0")))
+    (derivation "Bit 7.")
+    (source "Figure 20-4"))
+  (step (n 6) (insn "one bit later")
+    (writes (write (reg "txd") (value "0x1")) (write (reg "ucsr0a") (value "0x20")))
+    (derivation "The stop bit. The frame is not over yet.")
+    (source "§20.6.3"))
+  (step (n 7) (insn "half a bit later")
+    (writes (write (reg "txd") (value "0x1")) (write (reg "ucsr0a") (value "0x60")))
+    (derivation "TXC0 is set.")
+    (source "§20.6.3")))

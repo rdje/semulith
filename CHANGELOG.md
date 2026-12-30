@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-AV-0009 (leaf MCU-AVR.2 slice g) — The Arduino UNO can speak
+
+The serial port of the ATmega328P has a model. It is the way on which an Arduino UNO writes its messages to a computer and gets its programs from it. It sends and receives characters of 5 to 9 bits, finds the bits in a noisy line by a vote of three samples, and
+says when a character was lost because nobody read it. It can share a clock with the other side, or lead an SPI bus.
+
+The contract has 48 rules, and 11 of them are points that the data sheet leaves open. One test plays lines to the receiver that are as slow and as fast as the tables of the data sheet allow, at each moment within a sample, and others that are beyond.
+Two ports with a common clock talk to each other, and a slave that the test writes itself listens in all four SPI modes. Each of 375 changes to single lines of the model was noticed by a test.
+
 ## SEMULITH-AV-0008 (leaf MCU-AVR.2 slice f) — A clock that goes on while the Arduino UNO sleeps
 
 Timer 2 of the ATmega328P has a model. It counts like timer 0, and it can take its beat from a watch crystal in place of the clock of the chip. Then it goes on while the rest of the chip sleeps, and wakes it once in a second, so that a
@@ -278,14 +286,4 @@ rate. 82 mistakes planted on purpose were all caught. The board's own dossier co
 The FE310-G002, SiFive's 32-bit microcontroller, runs as a whole: processor, clocks, pins, timers, serial ports, serial interfaces, modulators and
 its always-on domain, started the way the real one starts. A program can change its clock, let the chip sleep and be woken by an alarm. 129 mistakes
 planted on purpose were all caught. The next slice puts it on its board.
-
-## SEMULITH-FE-0009 (leaf MCU-FE310.3 slice a) — The memory beside the chip that holds its programs
-
-A microcontroller takes its programs from a small memory beside it, over a serial interface. That memory has a model now, with 39 rules from the
-data sheet of a part of its kind. Writes take their real time, and a program that does not wait for them gets nothing. 72 mistakes planted on
-purpose were all caught. The data sheet of the very part on the HiFive1 Rev B is asked for.
-
-## SEMULITH-XTASK-0122 (leaf XTASK.34) — A busy computer no longer looks like an endless loop
-
-The checks before a commit end a program that never finishes. They judged that by the clock, after seconds, so on a very busy computer they ended good programs too and refused a good commit. They wait half an hour now. Where a check looks for an endless loop on purpose, it counts the processor time that the loop uses.
 
