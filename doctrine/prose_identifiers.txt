@@ -134,3 +134,6 @@ CH#
 RTC#
 RR#
 SplitMix64
+A#
+B#
+T#
