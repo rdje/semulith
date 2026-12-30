@@ -44,6 +44,7 @@ pub struct Image {
 }
 
 const EM_ARM: u16 = 40;
+const EM_AVR: u16 = 83;
 const EM_RISCV: u16 = 0xF3;
 const ET_EXEC: u16 = 2;
 const PT_LOAD: u32 = 1;
@@ -125,21 +126,31 @@ fn read_u64(b: &[u8], at: usize) -> u64 {
 /// assembler's old line-486 assumption). Refuses, naming the field, anything that is not
 /// a 64-bit little-endian RISC-V executable with program headers this loader can walk.
 pub fn parse(image: &[u8], ialign: u64) -> Result<Image, ElfError> {
-    parse_as(&ELF64, image, Some(ialign))
+    parse_as(&ELF64, image, EM_RISCV, Some(ialign))
 }
 
 /// [`parse`] for a 32-bit hart: a 32-bit file, whose addresses all lie below 2^32.
 pub fn parse32(image: &[u8], ialign: u64) -> Result<Image, ElfError> {
-    parse_as(&ELF32, image, Some(ialign))
+    parse_as(&ELF32, image, EM_RISCV, Some(ialign))
 }
 
 /// The same for a 32-bit Arm processor. The entry is not judged: a board that starts from its memory does not see it.
 pub fn parse_arm(image: &[u8]) -> Result<Image, ElfError> {
-    parse_as(&ELF32, image, None)
+    parse_as(&ELF32, image, EM_ARM, None)
 }
 
-/// Without an instruction alignment it is a file for an Arm processor.
-fn parse_as(layout: &Layout, image: &[u8], ialign: Option<u64>) -> Result<Image, ElfError> {
+/// The same for an AVR processor. What is not for the program memory has an address from 0x800000 on.
+pub fn parse_avr(image: &[u8]) -> Result<Image, ElfError> {
+    parse_as(&ELF32, image, EM_AVR, None)
+}
+
+/// Without an instruction alignment the entry is not judged.
+fn parse_as(
+    layout: &Layout,
+    image: &[u8],
+    machine: u16,
+    ialign: Option<u64>,
+) -> Result<Image, ElfError> {
     if image.len() < layout.header {
         return Err(layout.too_small.clone());
     }
@@ -155,12 +166,12 @@ fn parse_as(layout: &Layout, image: &[u8], ialign: Option<u64>) -> Result<Image,
     if read_u16(image, 16) != ET_EXEC {
         return Err(ElfError("not an executable (ET_EXEC) file"));
     }
-    let machine = read_u16(image, 18);
-    if ialign.is_some() && machine != EM_RISCV {
-        return Err(ElfError("not a RISC-V (EM_RISCV) file"));
-    }
-    if ialign.is_none() && machine != EM_ARM {
-        return Err(ElfError("not an Arm (EM_ARM) file"));
+    if read_u16(image, 18) != machine {
+        return Err(ElfError(match machine {
+            EM_ARM => "not an Arm (EM_ARM) file",
+            EM_AVR => "not an AVR (EM_AVR) file",
+            _ => "not a RISC-V (EM_RISCV) file",
+        }));
     }
     let entry = layout.word(image, 24);
     let quantum = match ialign {

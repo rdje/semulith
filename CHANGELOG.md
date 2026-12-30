@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-AV-0019 (leaf MCU-AVR.4 slice a) — A program for the Arduino UNO runs
+
+A program that was built for the Arduino UNO R3 runs with `semulith board run program.hex --board uno-r3-lab-v0`. The file is the one that the Arduino program or `avr-gcc` writes. What the program prints comes over a serial line
+that a terminal reads level by level, so a wrong rate gives rubbish here too, and the command says so.
+
+The book's page "Boards with a microcontroller" has a first program in C and shows its run. 54 changes to single lines and 63 mistakes planted on purpose were all caught. The maker's boot loader is not here: a program begins at
+once. Options for the button and for voltages at the analog pins come later, and so does the board's own dossier.
+
 ## SEMULITH-AV-0018 (leaf MCU-AVR.3 slice a) — The Arduino UNO's chip runs programs
 
 The ATmega328P runs as a whole: its processor, its ports, three timers, serial port, the three-wire and the two-wire interface, converter, comparator, watchdog, EEPROM and program memory. It starts as its fuses say, takes its 25
@@ -251,20 +259,4 @@ The flash memory that was written for the FE310 answers it without a change: it 
 ## SEMULITH-P7-0017 (leaf P7-COMPUTER.5 slice a) — Linux restarts, and only the disk remembers
 
 Linux on the third board can now restart the whole machine while it is busy with its disk and its network. We compared each start with a fresh one from power-on, and they are the same to the byte. The only thing that outlives a restart is the disk, as it should be.
-
-## SEMULITH-RP-0012 (leaf MCU-RP2040.2 slice k) — The serial port of the RP2040
-
-The Raspberry Pi Pico says its first word through a serial port, and that port has a model now. It works bit by bit: it puts each level on the
-wire at the right moment, and reads each bit that comes in from three samples, as the chip does. So it also hears a character that is sent a
-little too fast, sees a wrong parity bit, and knows a break. The contract has 79 rules, a book and a model, and 206 mistakes planted on
-purpose were all caught. No board uses it yet.
-
-Many chips have this port, for it is Arm's. Its original manual is a source of the project from now on.
-
-## SEMULITH-RP-0011 (leaf MCU-RP2040.2 slice j) — The watchdog of the RP2040
-
-The watchdog of the Raspberry Pi Pico restarts the chip when a program hangs. The same block makes the microsecond that the timer counts. It
-has a model now: 32 rules, a book, and 56 mistakes planted on purpose, all of them caught. No board uses it yet.
-
-The chip counts two instead of one, which is a known error in it. The model does the same, because programs are written for it.
 

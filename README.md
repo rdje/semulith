@@ -10,8 +10,8 @@ with reproducible evidence.
 | CPU | RISC-V: `rv64gc-` for Linux, `e31-`, `rv64i-lab-v0`; Arm: `cortex-m0plus-lab-v0` |
 | DSP | `dsp56300-lab-v0`, a subset |
 | Device | serial ports, Ethernet, timer, interrupt controller, disk, test device |
-| Board | `netboard-`, `virtboard-`, `computer-`, `oddboard-`, `hifive1b-`, `pico-lab-v0`: `semulith board run` |
-| MCU | the FE310-G002 and the RP2040, on the last two boards |
+| Board | `netboard-`, `virtboard-`, `computer-`, `oddboard-`, `hifive1b-`, `pico-`, `uno-r3-lab-v0`: `semulith board run` |
+| MCU | FE310-G002, RP2040, ATmega328P, on the last three boards |
 | GPU, NPU | goals; no model yet |
 
 Its first consumer is **archogen**, which generates specific-purpose operating systems from
@@ -52,11 +52,11 @@ its eADL source of truth and needs platform contracts to run them against.
 
 | Command | Does |
 | --- | --- |
-| `make vendor` | fill the dependency store that `.cargo/config.toml` names |
+| `make vendor` | fill the store that `.cargo/config.toml` names |
 | `make gate` | doctrine enforcer + synthetic handoff tests |
 | `make check` | `cargo fmt --check` + `clippy -D warnings` + `cargo test --all` |
 | `make book` | generated pages, then the mdBook and API reference |
-| `make hooks` | activate the git hooks once per clone (`core.hooksPath=.githooks`) |
+| `make hooks` | activate git hooks once per clone (`core.hooksPath=.githooks`) |
 | `cargo xtask <target>` | the same target through the Rust front door |
 | `cargo xtask focused` | the checks every unit runs before its commit; never commits |
 | `cargo xtask commit-unit <dir>` | land a unit: that set, then the gated commit |

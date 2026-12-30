@@ -214,3 +214,21 @@ fn a_file_for_an_arm_processor() {
         ElfError("not a RISC-V (EM_RISCV) file")
     );
 }
+
+/// A file for an AVR processor is one for no other, and what is not for the program memory keeps its high address.
+#[test]
+fn a_file_for_an_avr_processor() {
+    let mut image = write_elf32(0x81_0000, &[1, 2], 2);
+    let why = |image: &[u8]| parse_avr(image).unwrap_err();
+    assert_eq!(why(&image), ElfError("not an AVR (EM_AVR) file"));
+    image[18..20].copy_from_slice(&EM_ARM.to_le_bytes());
+    assert_eq!(why(&image), ElfError("not an AVR (EM_AVR) file"));
+    image[18..20].copy_from_slice(&83_u16.to_le_bytes());
+    let parsed = parse_avr(&image).unwrap();
+    assert_eq!(
+        (parsed.segments.len(), parsed.segments[0].paddr),
+        (1, 0x81_0000)
+    );
+    let why = parse_arm(&image).unwrap_err();
+    assert_eq!(why, ElfError("not an Arm (EM_ARM) file"));
+}

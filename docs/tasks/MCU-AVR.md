@@ -160,9 +160,24 @@ manual of the instructions 166. Both are public.
   Slices: a the chip; b what it is made of as data, with the rules that judge it.
 
 - ID: `MCU-AVR.4` — **the board**
-  Status: `pending`
+  Status: `active` (`2026-12-30`)
   Goal: the Arduino UNO R3: the chip, its clock of 16 MHz, its lights, its reset button and its serial port.
   Acceptance: the board's schematics give every connection, and its definition keeps the rules.
+
+  Slice a (`2026-12-30`, `SEMULITH-AV-0019`; evidence target/avr/uno): **a program for the Arduino UNO runs from the command**: `semulith board run program.hex --board uno-r3-lab-v0`.
+  The board's circuit diagram gives what is around the chip: a resonator of 16 MHz, 5 V, a light behind an amplifier at pin 13, a button at RESET, and a second chip that makes a USB port of the pins 0 and 1.
+  A terminal stands in the place of that second chip and reads the levels of the line, at 9,600 bits a second or at `--serial-rate`.
+
+  A program comes as an ELF file or as lines of hexadecimal digits, the two forms in which the Arduino program and `avr-gcc` write it. What it has for the EEPROM goes there. What the board is set up with (fuses, lock bits), and what stands
+  in place of the maker's boot loader, is in [`decision_the-laboratorys-arduino-uno.md`](../decisions/decision_the-laboratorys-arduino-uno.md).
+
+  **When has a program ended?** When nothing but the button can move the chip: its interrupts are off, it jumps to where it is or sleeps, the watchdog stands, and no character is on its way. That is how a C program ends after `main`. The command then
+  ends with status 0; with 1 if the processor comes to erased memory or to a word that is no instruction; and with 3 if the steps are spent, as for most Arduino programs, which never end.
+
+  The terminal that the Raspberry Pi Pico has is used here too (`serial_line.rs`), and the light has a module of its own (`light.rs`).
+  Not in it: options for the button and for voltages, an EEPROM that is kept, and snapshots.
+
+  Slices: a the board as a machine and its command; b its description, judged by rules, with a dossier and a book.
 
 - ID: `MCU-AVR.5` — **software on it**
   Status: `pending`
@@ -175,6 +190,7 @@ manual of the instructions 166. Both are public.
 | --- | --- | --- | --- |
 | 1 | `MCU-AVR.1` | `active` | slice c: the processor as a registered unit; done: the engine, programs as text |
 | 2 | `MCU-AVR.3` | `active` | slice b: the chip as data; done: the chip runs programs |
+| 3 | `MCU-AVR.4` | `active` | slice b: its description, judged by rules; done: the board as a machine, and its command |
 
 ## Decisions
 
@@ -212,6 +228,7 @@ manual of the instructions 166. Both are public.
 | `2026-12-30` | `MCU-AVR.2` n | the tests and checks of the converter; every line of the model changed in turn | 834 tests pass; 164 of 164 changes noticed |
 | `2026-12-30` | `MCU-AVR.2` o | the tests and checks of the program memory that writes itself; every line of the model changed in turn | 843 tests pass; 228 of 228 changes noticed |
 | `2026-12-30` | `MCU-AVR.3` a | programs on the chip, written with the assembler; every line of it changed in turn | 918 tests pass, 75 of them the chip's own; 684 of 685 changes noticed, and the last one showed a needless value |
+| `2026-12-30` | `MCU-AVR.4` a | the board's, the command's and the file readers' tests; the book's example; changed lines and planted faults | 942, 112 and 332 tests pass; the C program of the book greets, answers and ends; 54 of 54 changed lines and 63 of 63 faults caught |
 
 ## Commit Log
 
@@ -235,6 +252,7 @@ manual of the instructions 166. Both are public.
 | `MCU-AVR.2` n | `SEMULITH-AV-0016` | the converter |
 | `MCU-AVR.2` o | `SEMULITH-AV-0017` | the program memory that writes itself |
 | `MCU-AVR.3` a | `SEMULITH-AV-0018` | `atmega328p.rs`: the chip |
+| `MCU-AVR.4` a | `SEMULITH-AV-0019` | `uno-r3-lab-v0`: `uno.rs`, and `semulith board run --board uno-r3-lab-v0` |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -382,8 +400,17 @@ manual of the instructions 166. Both are public.
 - [x] **NO REGRESSION** — the tests of the boards, the other chips and every device are among these (`cargo test -p semulith-board`), and `cargo test -p semulith-avr` → `test result: ok`.
 - [x] **LOCKSTEP** — a decision record on what the data sheet leaves open, the architecture's table, the plan's chapter, the live documents. The chip has no dossier of its own yet: that is slice b.
 
+`MCU-AVR.4` slice a (`2026-12-30`, `SEMULITH-AV-0019`):
+
+- [x] **ROOT CAUSE (the issue)** — no board had an AVR: `git ls-files crates/semulith-board/src/uno.rs` named no file, and the command refused the name, `rc=2`.
+- [x] **FIX** — `crates/semulith-board/src/uno.rs` and `light.rs`; `crates/semulith-verify/src/hex.rs` and `elf::parse_avr`; `crates/semulith-cli/src/board/uno.rs`, `--serial-rate`; `examples/uno/`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-cli --test board` → `test result: ok. 112 passed; 0 failed`; `cargo test -p semulith-board --lib` → `942 passed; 0 failed`; `cargo test -p semulith-verify --lib` → `332 passed; 0 failed`; 54 changed lines and 63 planted faults, all caught.
+- [x] **NO REGRESSION** — the command's tests of the other boards are among these (`cargo test -p semulith-cli --test board`), and the Pico's hold after its terminal and light moved to modules of their own.
+- [x] **LOCKSTEP** — the book's page "Boards with a microcontroller" with an example that was built and run, `README.md`, the plan's chapter, the toolbox, a decision record, the live documents. The board has no dossier yet: that is slice b.
+
 ## Changelog
 
+- `2026-12-30`: `.4` slice a (`SEMULITH-AV-0019`): the Arduino UNO R3 runs programs from the command.
 - `2026-12-30`: `.3` slice a (`SEMULITH-AV-0018`): the ATmega328P as a machine.
 - `2026-12-30`: `.2` slice o done (`SEMULITH-AV-0017`): the program memory that writes itself.
 - `2026-12-30`: `.2` slice n done (`SEMULITH-AV-0016`): the converter.

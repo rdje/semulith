@@ -39,6 +39,7 @@ pub mod graph;
 pub mod guests;
 pub mod guests_e31;
 pub mod guests_rv64gc;
+pub mod hex;
 pub mod json;
 pub mod m_vectors;
 pub mod model_rv64gc;

@@ -6,14 +6,13 @@
 //!
 //! There is no USB and no converter, so what the board does with them is not here.
 
-pub mod line;
-
 use crate::flash::{self, Flash};
+use crate::light::Light;
 use crate::rp2040::pins::Levels;
 use crate::rp2040::{rom, Around, Made, Rp2040};
 use crate::rp2040_pads::Outside as Hangs;
+use crate::serial_line::{Line, Time};
 use crate::spi::Wires;
-use line::{Line, Time};
 use semulith_armv6m::Step;
 use semulith_core::env::ContractViolation;
 
@@ -50,18 +49,6 @@ const FIXED: Levels = Levels {
     high: 1 << TO_TERMINAL | 1 << HAS_USB_POWER,
 };
 
-/// The light, as a run leaves it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Light {
-    /// It is on.
-    pub is_on: bool,
-    /// How often it has gone on.
-    pub times: u64,
-    /// For how many picoseconds it has been on.
-    pub lasted: u64,
-    since: u64,
-}
-
 /// What is around the chip on this board.
 #[derive(Clone, Debug)]
 struct Outside {
@@ -92,13 +79,8 @@ impl Around for Outside {
         // While the chip does not drive the line, the terminal keeps it high.
         let is_high = (ours.high | !ours.driven) >> TO_TERMINAL & 1 != 0;
         self.terminal.has(now, is_high);
-        let light = &mut self.light;
         let is_on = (ours.driven & ours.high) >> LIGHT & 1 != 0;
-        if light.is_on {
-            light.lasted += now - light.since;
-        }
-        light.times += u64::from(is_on && !light.is_on);
-        (light.is_on, light.since) = (is_on, now);
+        self.light.shows(now, is_on);
         let gives = self.terminal.gives(now, self.listens);
         Levels {
             high: FIXED.high | u32::from(gives) << FROM_TERMINAL,

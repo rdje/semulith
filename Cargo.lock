@@ -52,6 +52,7 @@ name = "semulith-cli"
 version = "0.1.0"
 dependencies = [
  "semulith-armv6m",
+ "semulith-avr",
  "semulith-board",
  "semulith-core",
  "semulith-cosim",

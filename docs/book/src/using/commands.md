@@ -24,6 +24,7 @@ An option that takes a value can be written `--steps 3` or `--steps=3`. A comman
 | `--serial-input TEXT` | a text that arrives at the serial port from the start |
 | `--serial-script FILE` | what is typed there, and when |
 | `--serial-live FILE` | you type; the new file gets a script that gives the same run again |
+| `--serial-rate N` | the bits a second at which the terminal of `uno-r3-lab-v0` sends and reads; 9600 if you say nothing |
 | `--frames FILE` | what arrives at the Ethernet chip of `netboard-lab-v0`: a frame in each line, in hexadecimal |
 | `--disk FILE` | the disk of `computer-lab-v0`; the file has the changes when the run has ended |
 | `--disk-read-only FILE` | the same, and no program can write it |

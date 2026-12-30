@@ -98,3 +98,67 @@ With `--serial-script FILE` or `--serial-live FILE` you can talk to a program. Z
   is, or to a block of the chip that has no model yet.
 - **Blocks of the chip that have no model yet:** USB; the DMA controller, PWM and SPI; the real-time clock, the analog converter and I²C; the programmable blocks (PIO). A program that needs one of them stops at its first access.
 - **Not there yet:** `--save`, snapshots, `semulith board hardware` and `semulith board probe`. The board starts again by itself, so there is no `--restarts`.
+
+## The Arduino UNO
+
+`uno-r3-lab-v0` is the Arduino UNO R3 with the chip ATmega328P: a processor of eight bits at 16 MHz, 2 KiB of RAM, 32 KiB of program memory, 1 KiB that keeps its contents (EEPROM), a light at pin 13, a reset button, and
+a serial port at the pins 0 and 1, where a terminal listens at 9,600 bits a second.
+
+### Run a program that was built for the board
+
+Take the file that your tools write: the ELF file of `avr-gcc`, or the `.hex` file that the Arduino program makes when you choose *Export compiled Binary*. `examples/uno/` has a C program that greets, repeats what
+you type, and ends after Enter:
+
+```c
+{{#include ../../../../examples/uno/hello.c}}
+```
+
+With `avr-gcc`, which brings its own start and link file:
+
+```sh
+avr-gcc -mmcu=atmega328p -Os examples/uno/hello.c -o hello.elf
+```
+
+`clang` and `ld.lld` do it too, with the two small files beside the program:
+
+```sh
+cd examples/uno
+clang --target=avr -mmcu=atmega328p -c start.s -o start.o
+clang --target=avr -mmcu=atmega328p -Os -ffreestanding -c hello.c -o hello.o
+ld.lld -T link.ld start.o hello.o -o hello.elf
+```
+
+`typed.script` is the one of the HiFive1 above: it waits for the question and types `hi`.
+
+```sh
+semulith board run hello.elf --board uno-r3-lab-v0 --serial-script typed.script
+```
+
+```text
+Hello from the Arduino UNO
+> hi
+bye
+board run: ended after 1478833 steps; pc = 0x38, r24 = 0x0
+the board was on for 0.107 s
+the light went on 1 times, and is off
+```
+
+The chip waits 65 milliseconds after the power comes on, as its fuses say, and these are more than a million of the steps. If you build the program with other tools, the numbers of steps and of the last address are a little
+different. A `.hex` file of the same program gives the same run:
+
+```sh
+llvm-objcopy -O ihex hello.elf hello.hex
+semulith board run hello.hex --board uno-r3-lab-v0 --serial-script typed.script
+```
+
+### What to know
+
+- **The rate.** The terminal reads 9,600 bits a second, as most examples for the board do. A program that says `Serial.begin(115200)` needs `--serial-rate 115200`. With the wrong rate you get rubbish, as in the serial monitor of a real
+  board, and the command says at which rate the shortest level would have been a bit.
+- **Most programs for this board never end.** An Arduino program calls its `loop` for ever, so the run ends when its steps are spent, with exit status 3. That is no mistake; `--steps N` sets how many there are. One step is an instruction, and most of
+  them take one or two of the 16 million cycles in a second.
+- **A program that ends** switches the interrupts off and stays where it is, as every C program does after `main`. The exit status is 0 then. It has crashed, with status 1, when the processor comes to a place where nothing was written, or to a word that is no instruction.
+- **The boot loader of the maker is not there.** The program begins at once, and nobody can send a new one over the serial port. If your file has a boot loader in its last 512 bytes, the chip begins with it.
+- **What the command tells you:** how often the light went on, how often the chip started, and what a real board would not show: accesses to an address where nothing is, or to a device that the program had shut off to save power.
+- **The fuses are those of the board,** also if your file has some: a crystal of 16 MHz, and a reset below 2.7 volts.
+- **Not there yet:** options for the button and for voltages at A0 to A5, which a program reads as the level of the pin; keeping the EEPROM after a run; `--save`, snapshots, `semulith board hardware` and `semulith board probe`. The board starts again by itself, so there is no `--restarts`.

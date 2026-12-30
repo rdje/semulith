@@ -7,7 +7,7 @@
 //! has finished or failed (`P5-BOARD.15`), or `computer-lab-v0`, which has a disk as well
 //! (`P7-COMPUTER.2`), or `hifive1b-lab-v0`, a board with a microcontroller, which takes a 32-bit file and starts it as
 //! the real one does ([`hifive1`], `MCU-FE310.4`), or `pico-lab-v0`, the Raspberry Pi Pico, which does the same with a file for its Arm
-//! processors ([`pico`], `MCU-RP2040.4`). On each, a program ends when nothing more can happen: it
+//! processors ([`pico`], `MCU-RP2040.4`), or `uno-r3-lab-v0`, the Arduino UNO R3, whose programs are ELF or `.hex` files ([`uno`], `MCU-AVR.4`). On each, a program ends when nothing more can happen: it
 //! jumps to itself, or waits, and no interrupt can come. It has crashed when a trap leads to a
 //! handler whose first instruction traps to itself for ever, as when no handler was ever set. The
 //! program's console text goes to standard output and nothing else does, so it can be redirected;
@@ -86,6 +86,7 @@ mod save;
 mod script;
 mod share;
 mod snapshot;
+mod uno;
 use disk::DiskFile;
 use live::{Live, Look};
 use network::Network;
@@ -102,9 +103,16 @@ const VIRTBOARD: &str = "virtboard-lab-v0";
 const COMPUTER: &str = "computer-lab-v0";
 /// The boards with a model that was written for them. The machine of any other is always put together from its
 /// description.
-const WRITTEN: [&str; 5] = [NETBOARD, VIRTBOARD, COMPUTER, hifive1::NAME, pico::NAME];
+const WRITTEN: [&str; 6] = [
+    NETBOARD,
+    VIRTBOARD,
+    COMPUTER,
+    hifive1::NAME,
+    pico::NAME,
+    uno::NAME,
+];
 /// The boards with a microcontroller. They start a program as the real ones do, and have no description yet.
-const MICROCONTROLLERS: [&str; 2] = [hifive1::NAME, pico::NAME];
+const MICROCONTROLLERS: [&str; 3] = [hifive1::NAME, pico::NAME, uno::NAME];
 /// The processor has the C extension, so an instruction starts at any even address.
 const IALIGN_BITS: u64 = 16;
 /// Steps between two looks at the console: some milliseconds. Keys arrive at a look.
@@ -132,6 +140,7 @@ pub fn command(args: &[String]) -> ExitCode {
             }
             Ok(request) if request.board == hifive1::NAME => hifive1::run(&request),
             Ok(request) if request.board == pico::NAME => pico::run(&request),
+            Ok(request) if request.board == uno::NAME => uno::run(&request),
             Ok(request) if request.board == VIRTBOARD => {
                 run(&request, |serial, _, _| Virtboard::new(serial))
             }
@@ -189,6 +198,8 @@ struct Request {
     restarts: u64,
     /// What the boot ROM of a microcontroller holds.
     boot_rom: Option<String>,
+    /// The bits a second at which the terminal of the UNO sends and reads.
+    serial_rate: Option<u64>,
     stop_at: Option<u64>,
     save: Option<String>,
     /// The steps after which the run stops, and the new file it goes into.
@@ -216,6 +227,7 @@ impl Request {
             network_record: None,
             restarts: 0,
             boot_rom: None,
+            serial_rate: None,
             stop_at: None,
             save: None,
             snapshot: None,
@@ -231,6 +243,13 @@ impl Request {
                 request.restarts = times.parse().map_err(|_| "--restarts wants an integer")?;
             } else if let Some(path) = arg.strip_prefix("--boot-rom=") {
                 request.boot_rom = Some(path.to_owned());
+            } else if let Some(rate) = arg.strip_prefix("--serial-rate=") {
+                let rate = rate
+                    .parse()
+                    .ok()
+                    .filter(|rate| (1..=2_000_000).contains(rate));
+                request.serial_rate =
+                    Some(rate.ok_or("--serial-rate wants bits a second, up to 2000000")?);
             } else if let Some(address) = arg.strip_prefix("--stop-at=") {
                 let digits = address.strip_prefix("0x").unwrap_or("none");
                 let address = u64::from_str_radix(digits, 16);
@@ -347,6 +366,12 @@ impl Request {
         let board = self.board.as_str();
         if self.boot_rom.is_some() && board != pico::NAME {
             return Err(format!("--boot-rom: only {} takes one", pico::NAME));
+        }
+        if self.serial_rate.is_some() && board != uno::NAME {
+            return Err(format!(
+                "--serial-rate: only {} has a terminal with other rates",
+                uno::NAME
+            ));
         }
         if !MICROCONTROLLERS.contains(&board) {
             return Ok(());
