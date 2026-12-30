@@ -1,5 +1,15 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0020 (leaf MCU-RP2040.1 slice b) — Programs for the Arm processor as text
+
+The crate `semulith-armv6m` has an assembler, and its inverse. Both read the instruction table from which the engine is made, so none of the three can know
+an instruction that the others do not. A program can have labels, constants in pools, data and small sums.
+
+The text of each instruction was given to LLVM's assembler: 112,593 are the same and none is different. One mistake was found that way and is
+repaired. 92 mistakes were planted, and the tests noticed all of them.
+
+A processor can also make a step without letting time go on. The chip then says how long it took, because its bus is slower for some devices.
+
 ## SEMULITH-RP-0019 (leaf MCU-RP2040.2 slice r) — A flash memory that is read without being told to
 
 A microcontroller that runs its program from a serial flash memory sends a command and an address for each read. The Raspberry Pi Pico leaves the command
@@ -273,16 +283,4 @@ with a second account that has this circuit gate by gate, and 56 mistakes plante
 SiFive's FE310-G002, on the HiFive1 Rev B, is the first microcontroller that this project models. Its clock generator comes first: two
 oscillators, a PLL that multiplies one of them, and the choice of what drives the processor. It has a written contract of 25 rules, a book
 and a model, and 52 mistakes planted on purpose were all caught. No board uses it yet; the other devices and the processor follow.
-
-## SEMULITH-BC-0007 (leaf BOARD-COMPOSE.7 slice b) — A board that knows the date
-
-`clockboard-lab-v0` has the serial port, the timers, the interrupt controller and the real-time clock of QEMU's `virt` machine, at the same addresses. It is put together from its
-description. The board states the date on which it is switched on, so every run sees the same times, and the date lies 4 milliseconds before the low half of the clock runs over: the moment that
-a program which reads the halves in the wrong order gets wrong. A reset leaves the clock going. `semulith board run program.elf --board clockboard-lab-v0` runs a program on it.
-
-## SEMULITH-BC-0006 (leaf BOARD-COMPOSE.7 slice a) — A clock that knows the date
-
-The real-time clock of QEMU's RISC-V machine has a dossier, a book and a model, `goldfish-rtc-lab-v0`. It counts nanoseconds since 1970 and has an alarm. The model never asks
-the computer for the time: the board says at which date it is switched on, so a run can be repeated. The contract has 29 rules, and 51 mistakes planted on
-purpose were all caught. No board uses it yet.
 

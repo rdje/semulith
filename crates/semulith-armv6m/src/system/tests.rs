@@ -296,17 +296,17 @@ fn the_timer_asks_when_it_reaches_zero() {
     m.write(RVR, 9);
     m.write(CSR, 3);
     m.run(20);
-    m.cpu.sleep_on(100);
+    m.cpu.pass(100);
     assert_eq!(m.read(CVR), 0);
     m.cpu.reference_ticks(4);
     assert_eq!(m.read(CVR), 6);
     m.write(CSR, 7);
     m.cpu.reference_ticks(4);
     assert_eq!(m.read(CVR), 6);
-    m.cpu.sleep_on(5);
+    m.cpu.pass(5);
     assert_eq!((m.read(CVR), m.cpu.cycles()), (1, 125));
     m.write(CSR, 6);
-    m.cpu.sleep_on(5);
+    m.cpu.pass(5);
     m.cpu.reference_ticks(5);
     assert_eq!(m.read(CVR), 1);
 }

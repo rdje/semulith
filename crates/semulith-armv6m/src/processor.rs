@@ -413,10 +413,19 @@ impl Processor {
     /// # Errors
     /// The environment broke its contract. The processor's state then has no meaning.
     pub fn step<E: Environment>(&mut self, env: &mut E) -> Result<Step, ContractViolation> {
-        self.cost = 1;
-        let step = self.one(env)?;
-        self.pass(self.cost);
+        let step = self.act(env)?;
+        self.pass(self.cost.into());
         Ok(step)
+    }
+
+    /// The same step, but no time goes on. A chip on which some accesses take longer than others, or shorter, says with
+    /// [`Processor::pass`] how long it took.
+    ///
+    /// # Errors
+    /// As [`Processor::step`].
+    pub fn act<E: Environment>(&mut self, env: &mut E) -> Result<Step, ContractViolation> {
+        self.cost = 1;
+        self.one(env)
     }
 
     fn one<E: Environment>(&mut self, env: &mut E) -> Result<Step, ContractViolation> {
@@ -497,7 +506,7 @@ impl Processor {
         self.sleep
     }
 
-    /// The cycles of the last step.
+    /// The cycles of the last step, if no memory makes it wait.
     #[must_use]
     pub fn cost(&self) -> u32 {
         self.cost

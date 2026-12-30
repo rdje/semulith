@@ -62,15 +62,7 @@ const CONFIGURATION: u32 = 1 << 9 | 1 << 3;
 impl Processor {
     /// `cycles` cycles of the processor's clock have passed.
     #[inline]
-    pub(crate) fn pass(&mut self, cycles: u32) {
-        self.cycles += u64::from(cycles);
-        if self.timer.control & 5 == 5 {
-            self.count(u64::from(cycles));
-        }
-    }
-
-    /// Time goes on while the processor sleeps: `cycles` cycles without a step.
-    pub fn sleep_on(&mut self, cycles: u64) {
+    pub fn pass(&mut self, cycles: u64) {
         self.cycles += cycles;
         if self.timer.control & 5 == 5 {
             self.count(cycles);

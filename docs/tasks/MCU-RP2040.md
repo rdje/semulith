@@ -37,7 +37,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
   Status: `active` (`2026-12-30`)
   Goal: the Cortex-M0+: the Armv6-M instructions, exceptions, the interrupt controller, the timer and the protection of memory.
   Acceptance: the processor has an engine whose instructions are data, a dossier, a book, and a comparison with a second model.
-  Slices: a the engine; b the processor as a registered unit with its dossier and its book; c the gate's report.
+  Slices: a the engine; b programs as text; c the processor as a registered unit with its dossier and its book; d the gate's report.
 
   Slice a (`2026-12-30`, `SEMULITH-RP-0001`; evidence target/m0/a): **the engine**, the crate `semulith-armv6m`. `definitions/arm/v6m.sexp` has the 86 encodings
   of the architecture, each with its diagram, effect and cycles; `scripts/gen_thumb.py` makes the decoder and one function of each. Written by hand
@@ -51,6 +51,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
   The comparison found four mistakes, the second reading none, and the changes about 30 places that no test had looked at. Three decisions
   say what the engine does where the manual leaves it open. The Cortex-M0+ differs from it in two of these places: a late arrival, and a load
   of several registers that an interrupt breaks off.
+
+  Slice b (`2026-12-30`, `SEMULITH-RP-0020`; evidence target/m0/asm): **programs as text**. `semulith_armv6m::asm` is an assembler and its inverse, and both
+  read the instruction table of slice a: a line is looked up by the syntax of a row, and its values go into the fields of the row's diagram. The
+  generator puts the diagram into the table for that. A program has labels, pools for constants, data and small sums. The tests of the chip and its
+  boot program need this, since the project has no other assembler for Arm without a compiler from outside.
+
+  `scripts/compare_thumb_text.py` gives the text of each instruction to LLVM's assembler and compares the bytes. This found one mistake: a shift to the right by
+  32 was written with the number 0, which is how the instruction holds it.
+
+  A processor can also make a step without letting time go on (`act`), and its owner says how long it took (`pass`). The RP2040 needs that: its bus makes a
+  processor wait for some devices, and one block answers a cycle earlier than a memory.
 
 - ID: `MCU-RP2040.2` — **the devices**
   Status: `active` (`2026-12-30`)
@@ -185,7 +196,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-RP2040.1` | `active` | slice b: the processor as a registered unit with its dossier and its book; done: the engine |
+| 1 | `MCU-RP2040.1` | `active` | slice c: the processor as a registered unit with its dossier and its book; done: the engine, programs as text |
 | 2 | `MCU-RP2040.2` | `active` | slice s: the USB controller; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer, the watchdog, the serial port, the interface of the flash memory, the cache of the flash memory, the power-on state machine, the supply and the reset of the chip, the identity and the settings of the chip, the arbiters of the bus, reads of a flash memory without their command |
 
 ## Decisions
@@ -226,6 +237,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `2026-12-30` | `MCU-RP2040.2` p | the tests, checks and planted faults of the identity and the settings of the chip | 575 tests pass; 51 of 51 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` q | the tests, checks and planted faults of the arbiters of the bus | 585 tests pass; 47 of 47 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` r | the tests, checks and planted faults of the flash memory | 593 tests pass; 100 of 100 faults caught |
+| `2026-12-30` | `MCU-RP2040.1` b | the crate's tests; the text of every instruction to LLVM's assembler; planted mistakes | 73 tests pass; 112,593 instructions the same, 0 different; 92 of 92 mistakes noticed |
 
 ## Commit Log
 
@@ -250,6 +262,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `MCU-RP2040.2` p | `SEMULITH-RP-0017` | the identity and the settings of the chip |
 | `MCU-RP2040.2` q | `SEMULITH-RP-0018` | the arbiters of the bus |
 | `MCU-RP2040.2` r | `SEMULITH-RP-0019` | reads of a flash memory without their command |
+| `MCU-RP2040.1` b | `SEMULITH-RP-0020` | the assembler, its comparison, and a step whose time the chip decides |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -405,8 +418,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — the memory of the HiFive1 Rev B behaves as before: its tests and those of its board are among these (`cargo test -p semulith-board`), and none of them had to change.
 - [x] **LOCKSTEP** — the unit's dossier and book, the plan's chapter, the request for the missing data sheet, the live documents.
 
+`MCU-RP2040.1` slice b (`2026-12-30`, `SEMULITH-RP-0020`):
+
+- [x] **ROOT CAUSE (the issue)** — a test of the chip would have needed a compiler from outside for each program: `git ls-files crates/semulith-armv6m/src` named no assembler.
+- [x] **FIX** — `crates/semulith-armv6m/src/asm.rs`, `examples/text.rs`, `scripts/compare_thumb_text.py`; the diagram in `PATTERNS` by `scripts/gen_thumb.py`; `Processor::act` and `Processor::pass`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-armv6m` → `test result: ok. 73 passed; 0 failed`; `ARMV6M-TEXT --self-test: 11 pass / 0 fail`; 112,593 instructions the same as LLVM's and 0 different; 92 of 92 planted mistakes noticed.
+- [x] **NO REGRESSION** — `GEN-THUMB --self-test: 28 pass / 0 fail`; a step does what it did, as the crate's tests and the second reading of the manual in them say.
+- [x] **LOCKSTEP** — the tree and its row, the tool table, the plan's chapter, live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.1` slice b (`SEMULITH-RP-0020`): programs as text.
 - `2026-12-30`: `.2` slice r done (`SEMULITH-RP-0019`): reads of a flash memory without their command.
 - `2026-12-30`: `.2` slice q done (`SEMULITH-RP-0018`): the arbiters of the bus.
 - `2026-12-30`: `.2` slice p done (`SEMULITH-RP-0017`): the identity and the settings of the chip.

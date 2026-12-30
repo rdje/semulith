@@ -10,8 +10,11 @@
 //!
 //! The processor asks for memory with [`semulith_core::env::Request`] and nothing else, so a board holds it as it holds a RISC-V
 //! hart. Interrupts and time come from outside: [`Processor::drive`] and [`Processor::reference_ticks`].
+//!
+//! [`asm`] makes programs from text, and text from instructions, with the same table.
 
 pub mod arith;
+pub mod asm;
 pub mod decode;
 pub mod definition;
 pub mod exceptions;

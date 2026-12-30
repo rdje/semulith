@@ -26,6 +26,8 @@ const LOCKUP_ADDRESS: u32 = 0xFFFF_FFFE;
 const SEV_ON_PEND: u32 = 1 << 4;
 /// SCR.SLEEPONEXIT.
 const SLEEP_ON_EXIT: u32 = 1 << 1;
+/// SCR.SLEEPDEEP.
+const SLEEP_DEEP: u32 = 1 << 2;
 /// The cycles from an interrupt to its program's first instruction, with memory that never waits (Cortex-M0+ manual, §3.6.1).
 const ENTRY_CYCLES: u32 = 15;
 /// The words of a frame. The manuals do not say how long a return takes, nor a beginning that writes no frame: here, reading and writing
@@ -166,6 +168,12 @@ impl Processor {
             self.sleep = Sleep::Awake;
         }
         awake
+    }
+
+    /// Whether it sleeps with SCR.SLEEPDEEP, so that a chip can stop its clocks.
+    #[must_use]
+    pub fn sleeps_deeply(&self) -> bool {
+        self.sleep != Sleep::Awake && self.scr & SLEEP_DEEP != 0
     }
 
     // ---- the instructions that wait -------------------------------------------------------------------------------------------

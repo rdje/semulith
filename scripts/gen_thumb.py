@@ -99,6 +99,7 @@ class Row:
     name: str
     page: str
     syntax: str
+    encoding: str
     length: int  # 16 or 32
     mask: int  # the bits that decide
     value: int
@@ -188,7 +189,7 @@ def row(form: S.Sexp) -> Row:
     name = str(first(form, "name"))
     cycles = [c for c in (first(form, "cycles"), first(form, "cycles-by")) if c is not None]
     need(len(cycles) == 1, f"{name}: a row has (cycles ...) or (cycles-by ...)")
-    return Row(name, first(form, "page"), first(form, "syntax"), *diagram(first(form, "encoding"), name), every(form, "see"),
+    return Row(name, first(form, "page"), first(form, "syntax"), first(form, "encoding"), *diagram(first(form, "encoding"), name), every(form, "see"),
                every(form, "ignored"), first(form, "unpredictable"), cycles[0], first(form, "effect"))
 
 
@@ -474,6 +475,8 @@ pub struct Pattern {
     pub page: &'static str,
     /// How an assembler writes it.
     pub syntax: &'static str,
+    /// The manual's diagram, from the highest bit down.
+    pub diagram: &'static str,
     /// Whether it has two halfwords; the first one is then the upper half of `mask` and `value`.
     pub wide: bool,
     /// The bits that decide.
@@ -494,7 +497,7 @@ pub fn execute<E: Environment>(cpu: &mut Processor, env: &mut E, row: u8, op: u3
 def generate(definition: Definition) -> str:
     rows = definition.rows
     functions = [function(r, definition.rules) for r in rows]
-    patterns = [f'    Pattern {{ name: "{r.name}", page: "{r.page}", syntax: "{r.syntax}", wide: {str(r.length == 32).lower()}, '
+    patterns = [f'    Pattern {{ name: "{r.name}", page: "{r.page}", syntax: "{r.syntax}", diagram: "{r.encoding}", wide: {str(r.length == 32).lower()}, '
                 f"mask: {r.mask:#010x}, value: {r.value:#010x} }}," for r in rows]
     return "\n".join([
         HEAD,
