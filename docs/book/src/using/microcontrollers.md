@@ -61,3 +61,40 @@ no model, and when the flash memory ignored a command because it was busy or not
 - **A program ends** when it stays where it is and nothing can come any more: no interrupt, no watchdog, no waking, no character. The exit status is 0 then. With a trap and no handler it has crashed, and the status is 1.
 - **The board starts again by itself** when the watchdog bites or the program asks for it, so there is no `--restarts`.
 - **Not there yet:** the radio module, the I²C block, `--save`, snapshots, `semulith board hardware` and `semulith board probe`.
+
+## The Raspberry Pi Pico
+
+`pico-lab-v0` is the board with the chip RP2040: two Arm processors of the kind Cortex-M0+, 264 KiB of RAM, 2 MiB of flash memory, a light at pin 25, the button BOOTSEL, and a serial port at the pins 0 and 1,
+where a terminal listens at 115,200 bits a second.
+
+### Run a program that was built for the board
+
+Take the ELF file that your tools write. A program of Zephyr greets like this:
+
+```sh
+semulith board run hello_world.elf --board pico-lab-v0 --steps 3000000
+```
+
+```text
+*** Booting Zephyr OS build 475e36234317 ***
+Hello World! rpi_pico/rp2040
+board run: still running after 3000000 steps; the last exception: PendSV of processor 0 at 0x100025ae; pc = 0x1000347c, r0 = 0x20000270
+the board was on for 0.033 s; the clock of the processors runs at 125000000 Hz now
+```
+
+Zephyr goes on for ever after its greeting, so the run ends when its steps are spent, with exit status 3. That is no mistake. A step is what one of the two processors does next.
+
+With `--serial-script FILE` or `--serial-live FILE` you can talk to a program. Zephyr's shell answers `kernel version` and the like.
+
+### What to know
+
+- **The file is written into the flash memory,** from `0x1000_0000`. Its first 256 bytes have to be the second stage with its checksum, as the tools for the board put it there. Without it the boot program finds
+  nothing to start, and the command says so.
+- **The terminal reads levels, not characters.** It looks at the line in the middle of each bit. A program that sets another rate gives rubbish here too, and the command says at which rate the shortest level would
+  have been a bit.
+- **The boot program is the project's own.** The one in the real chip may not be passed on as a whole. If you have it from a chip of yours, 16,384 bytes, `--boot-rom FILE` takes it.
+- **A program ends** when both processors stay where they are and nothing can come any more. It has crashed when a processor is locked up or stays in its handler for faults: exit status 1.
+- **What the command tells you:** how often the light went on, how often the chip started, and what a real board would not show: accesses to a block that is still in its reset, to an address where nothing
+  is, or to a block of the chip that has no model yet.
+- **Blocks of the chip that have no model yet:** USB; the DMA controller, PWM and SPI; the real-time clock, the analog converter and I²C; the programmable blocks (PIO). A program that needs one of them stops at its first access.
+- **Not there yet:** `--save`, snapshots, `semulith board hardware` and `semulith board probe`. The board starts again by itself, so there is no `--restarts`.

@@ -45,6 +45,7 @@ pub mod lan9118;
 pub mod netboard;
 pub mod oddboard;
 pub mod otp;
+pub mod pico;
 pub mod plic;
 pub mod prci;
 pub mod probe;

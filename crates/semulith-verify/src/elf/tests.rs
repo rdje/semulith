@@ -195,3 +195,22 @@ fn each_class_is_refused_where_the_other_is_wanted() {
         "a PT_LOAD segment extends past the image"
     );
 }
+
+/// A file for an Arm processor is one for no other, and its entry may have the bit that says Thumb.
+#[test]
+fn a_file_for_an_arm_processor() {
+    let mut image = write_elf32(0x1000_0100, &[0, 0xBF], 2);
+    assert_eq!(
+        parse_arm(&image).unwrap_err(),
+        ElfError("not an Arm (EM_ARM) file")
+    );
+    image[18..20].copy_from_slice(&EM_ARM.to_le_bytes());
+    image[24] |= 1;
+    let parsed = parse_arm(&image).unwrap();
+    assert_eq!(parsed.entry & 1, 1);
+    assert_eq!(parsed.segments.len(), 1);
+    assert_eq!(
+        parse32(&image, 16).unwrap_err(),
+        ElfError("not a RISC-V (EM_RISCV) file")
+    );
+}

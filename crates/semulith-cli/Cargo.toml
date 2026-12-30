@@ -16,6 +16,7 @@ name = "semulith"
 path = "src/main.rs"
 
 [dependencies]
+semulith-armv6m = { version = "0.1.0", path = "../semulith-armv6m" }
 semulith-board = { version = "0.1.0", path = "../semulith-board" }
 semulith-cosim = { version = "0.1.0", path = "../semulith-cosim" }
 semulith-core = { version = "0.1.0", path = "../semulith-core" }

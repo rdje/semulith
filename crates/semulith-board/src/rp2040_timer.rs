@@ -125,6 +125,12 @@ impl Timer {
         self.requested() >> alarm & 1 != 0
     }
 
+    /// The alarms that will come and interrupt, a bit each.
+    #[must_use]
+    pub const fn awaited(&self) -> u32 {
+        self.armed & self.enabled
+    }
+
     /// The time in ticks.
     #[must_use]
     pub const fn time(&self) -> u64 {

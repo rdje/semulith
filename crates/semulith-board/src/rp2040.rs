@@ -39,6 +39,7 @@ use crate::spi::Wires;
 use bus::OnBus;
 use flash::Behind;
 use pins::Levels;
+use semulith_armv6m::exceptions::{EXTERNAL, NMI, SYS_TICK};
 use semulith_armv6m::{Options, Processor, Step};
 use semulith_core::env::ContractViolation;
 
@@ -171,6 +172,8 @@ struct Core {
     is_out: bool,
     /// The cycles until its next step.
     left: u64,
+    /// Its last step left it where it was: it sleeps, or it jumped to where it is.
+    stays: bool,
     /// The word that it has fetched last, and what follows in it: a program that goes straight on does not fetch it twice.
     held: Option<(u32, u32)>,
 }
@@ -181,6 +184,7 @@ impl Core {
             cpu: Processor::new(CORTEX_M0P),
             is_out: false,
             left: 0,
+            stays: false,
             held: None,
         }
     }
@@ -336,6 +340,61 @@ impl Rp2040 {
         self.rest.wiring.ours()
     }
 
+    /// Whether a serial port takes characters at this pin.
+    #[must_use]
+    pub fn hears(&self, pin: usize) -> bool {
+        match self.rest.banks[0].signal(pin) {
+            Some(Signal::UartRx(n)) => self.rest.uarts[usize::from(n)].listens(),
+            _ => false,
+        }
+    }
+
+    /// Nothing but the outside can move a processor any more. Each one that is out of reset sleeps or jumps to where it is, or their clock
+    /// stands; and nothing will come: no alarm, no tick of a processor's timer that interrupts, no bite of the watchdog, no clock that is about
+    /// to begin, and no character that is still leaving.
+    #[must_use]
+    pub fn rests(&self) -> bool {
+        if self.cores.iter().any(|core| core.is_out && !core.stays) && !self.rest.is_still {
+            return false;
+        }
+        let rest = &self.rest;
+        let begins = rest.xosc.is_running() && !rest.xosc.is_stable();
+        if begins
+            || rest.watchdog.is_on()
+            || rest.clocks.next_event().is_some()
+            || !self.cores.iter().any(|core| core.is_out)
+        {
+            return false;
+        }
+        if rest.is_still {
+            return true;
+        }
+        if rest.uarts.iter().any(Uart::is_sending) {
+            return false;
+        }
+        let mut awaited = rest.timer.awaited();
+        for (n, uart) in (0..).zip(&rest.uarts) {
+            awaited |= u32::from(uart.will_remind()) << (IRQ_UART + n);
+        }
+        self.cores.iter().enumerate().all(|(which, core)| {
+            let moves = |number| core.cpu.would_go_on(number);
+            let ticks = core.cpu.timer().will_interrupt() && moves(SYS_TICK);
+            let lines = rest.interrupts(which) | awaited;
+            let calls = (0..32).any(|n| lines >> n & 1 != 0 && moves(EXTERNAL + n));
+            let is_nmi = rest.settings.is_nmi(which, lines) && moves(NMI);
+            let goes_on = core.cpu.is_called() || ticks || calls || is_nmi;
+            !core.is_out || core.stays && !goes_on
+        })
+    }
+
+    /// Whether a processor would go on if the interrupt `line` came.
+    #[must_use]
+    pub fn listens_to(&self, line: u32) -> bool {
+        let number = EXTERNAL + line as u8;
+        let would = |core: &Core| core.is_out && core.cpu.would_go_on(number);
+        self.cores.iter().any(would)
+    }
+
     /// Write `image` to the memories from `addr` on, before the run. The addresses are those of the first range, where words go from one
     /// memory to the next.
     ///
@@ -408,9 +467,15 @@ impl Rp2040 {
         let lines = self.rest.interrupts(which);
         cpu.drive(lines, self.rest.settings.is_nmi(which, lines));
         let mut bus = OnBus::new(&mut self.rest, around, which, held);
+        let from = (cpu.pc(), cpu.r(13));
         let step = cpu.act(&mut bus)?;
         let cycles = bus.cycles(cpu.cost().into());
         self.cores[which].left = cycles;
+        self.cores[which].stays = match step {
+            Step::Instruction => (self.cores[which].cpu.pc(), self.cores[which].cpu.r(13)) == from,
+            Step::Exception(_) => false,
+            Step::Asleep | Step::LockedUp | Step::Halted(_) => true,
+        };
         let cpu = &mut self.cores[which].cpu;
         // Without its clock the timer of the processor stands too.
         if !cpu.sleeps_deeply() {
@@ -429,7 +494,7 @@ impl Rp2040 {
     /// A processor comes out of its reset, and reads where its program begins.
     fn start<A: Around>(&mut self, which: usize, around: &mut A) -> Result<(), ContractViolation> {
         let core = &mut self.cores[which];
-        (core.is_out, core.held) = (true, None);
+        (core.is_out, core.stays, core.held) = (true, false, None);
         let mut bus = OnBus::new(&mut self.rest, around, which, &mut core.held);
         core.cpu.reset(&mut bus)
     }

@@ -652,3 +652,62 @@ fn an_exception_makes_the_main_stack_the_one_in_use() {
     m.run(2);
     assert_eq!((m.cpu.r(1), m.cpu.privileged()), (2, true));
 }
+
+/// What a chip asks before it says that nothing can come. The answers are what the next step does, in every state.
+#[test]
+fn whether_it_would_go_on() {
+    const HERE: u16 = 0xE7FE; // B to itself
+    let mut found = [[0; 2]; 2];
+    let states = (0..3 * 2 * 2 * 2 * 2 * 3 * 5 * 3).map(|mut n| {
+        std::array::from_fn::<usize, 8, _>(|i| {
+            let of = [3, 2, 2, 2, 2, 3, 5, 3][i];
+            let digit = n % of;
+            n /= of;
+            digit
+        })
+    });
+    for [sleep, masked, enabled, sends, event, lockup, active, waits] in states {
+        let state = |more: u64| {
+            let mut m = machine(&[HERE]);
+            let cpu = &mut m.cpu;
+            cpu.sleep = [Sleep::Awake, Sleep::Event, Sleep::Interrupt][sleep];
+            cpu.primask = masked == 1;
+            cpu.enabled = [0, 1 << 4][enabled];
+            cpu.scr = [0, SEV_ON_PEND][sends];
+            cpu.event = event == 1;
+            // One that is locked up does not sleep.
+            cpu.lockup = [None, Some(-1), Some(-2)][if sleep == 0 { lockup } else { 0 }];
+            cpu.active = [0, 1 << NMI, 1 << HARD_FAULT, 1 << 21, 1 << PEND_SV][active];
+            cpu.priority[21] = 2;
+            cpu.priority[20] = 1;
+            cpu.priority[usize::from(SYS_TICK)] = 3;
+            cpu.priority[usize::from(PEND_SV)] = 1;
+            cpu.pending = [0, 1 << SYS_TICK, 1 << 20][waits];
+            cpu.pend(more);
+            m
+        };
+        let goes_on = |more: u64| {
+            let mut m = state(more);
+            let slept = m.cpu.sleep != Sleep::Awake;
+            match m.step() {
+                Step::Exception(_) => true,
+                Step::Instruction => slept,
+                _ => false,
+            }
+        };
+        let m = state(0);
+        let is_called = goes_on(0);
+        let why = [sleep, masked, enabled, sends, event, lockup, active, waits];
+        assert_eq!(m.cpu.is_called(), is_called, "{why:?}");
+        for number in [NMI, PEND_SV, SYS_TICK, 20, 21] {
+            // One that is pending already comes no second time.
+            if m.cpu.pending >> number & 1 != 0 {
+                continue;
+            }
+            let would = m.cpu.would_go_on(number);
+            assert_eq!(is_called || would, goes_on(1 << number), "{number} {why:?}");
+            found[usize::from(is_called)][usize::from(would)] += 1;
+        }
+    }
+    assert!(found.as_flattened().iter().all(|n| *n > 500), "{found:?}");
+}

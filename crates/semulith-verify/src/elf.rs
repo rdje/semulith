@@ -3,7 +3,7 @@
 //! The tracked guests are written by `scripts/riscv_asm.py`'s `write_elf64`: one `PT_LOAD`
 //! program header carrying the payload at the entry address, plus a section header table
 //! the references' loader strictness requires. This loader validates the ELF header fields
-//! that establish it IS that kind of file (the hart's width, little-endian, RISC-V, executable) and
+//! that establish it IS that kind of file (the processor and its width, little-endian, executable) and
 //! surfaces every `PT_LOAD` segment; placement into a fixture region is the caller's act,
 //! with its own knowledge of the platform's memory map.
 //!
@@ -43,6 +43,7 @@ pub struct Image {
     pub segments: Vec<Segment>,
 }
 
+const EM_ARM: u16 = 40;
 const EM_RISCV: u16 = 0xF3;
 const ET_EXEC: u16 = 2;
 const PT_LOAD: u32 = 1;
@@ -124,15 +125,21 @@ fn read_u64(b: &[u8], at: usize) -> u64 {
 /// assembler's old line-486 assumption). Refuses, naming the field, anything that is not
 /// a 64-bit little-endian RISC-V executable with program headers this loader can walk.
 pub fn parse(image: &[u8], ialign: u64) -> Result<Image, ElfError> {
-    parse_as(&ELF64, image, ialign)
+    parse_as(&ELF64, image, Some(ialign))
 }
 
 /// [`parse`] for a 32-bit hart: a 32-bit file, whose addresses all lie below 2^32.
 pub fn parse32(image: &[u8], ialign: u64) -> Result<Image, ElfError> {
-    parse_as(&ELF32, image, ialign)
+    parse_as(&ELF32, image, Some(ialign))
 }
 
-fn parse_as(layout: &Layout, image: &[u8], ialign: u64) -> Result<Image, ElfError> {
+/// The same for a 32-bit Arm processor. The entry is not judged: a board that starts from its memory does not see it.
+pub fn parse_arm(image: &[u8]) -> Result<Image, ElfError> {
+    parse_as(&ELF32, image, None)
+}
+
+/// Without an instruction alignment it is a file for an Arm processor.
+fn parse_as(layout: &Layout, image: &[u8], ialign: Option<u64>) -> Result<Image, ElfError> {
     if image.len() < layout.header {
         return Err(layout.too_small.clone());
     }
@@ -148,17 +155,22 @@ fn parse_as(layout: &Layout, image: &[u8], ialign: u64) -> Result<Image, ElfErro
     if read_u16(image, 16) != ET_EXEC {
         return Err(ElfError("not an executable (ET_EXEC) file"));
     }
-    if read_u16(image, 18) != EM_RISCV {
+    let machine = read_u16(image, 18);
+    if ialign.is_some() && machine != EM_RISCV {
         return Err(ElfError("not a RISC-V (EM_RISCV) file"));
+    }
+    if ialign.is_none() && machine != EM_ARM {
+        return Err(ElfError("not an Arm (EM_ARM) file"));
     }
     let entry = layout.word(image, 24);
     let quantum = match ialign {
-        32 => 4,
-        16 => 2,
+        Some(32) => 4,
+        Some(16) => 2,
+        None => 1,
         _ => return Err(ElfError("an IALIGN this loader does not know how to state")),
     };
     if !entry.is_multiple_of(quantum) {
-        return Err(ElfError(if ialign == 32 {
+        return Err(ElfError(if ialign == Some(32) {
             "the entry address is not 4-byte aligned (IALIGN=32)"
         } else {
             "the entry address is not 2-byte aligned (IALIGN=16)"

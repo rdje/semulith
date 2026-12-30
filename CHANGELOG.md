@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0023 (leaf MCU-RP2040.4 slice a) — A program for the Raspberry Pi Pico runs
+
+A program that was built for the Raspberry Pi Pico runs with `semulith board run program.elf --board pico-lab-v0`. The board starts it as the real one does: from its flash memory,
+over the chip's boot program. What it prints comes over a serial line that a terminal reads level by level, so a wrong rate gives rubbish here too, and the command says so.
+
+Three programs of Zephyr, an operating system for small machines, run on it as its project built them for the real board: a greeting, the dining philosophers, and a
+shell that answers what one types. 141 mistakes planted on purpose were all caught. USB is not there yet, and the board's own dossier comes next.
+
 ## SEMULITH-RP-0022 (leaf MCU-RP2040.3 slice b) — The RP2040 starts programs from its flash memory
 
 The chip has a boot program now, 1,344 bytes, written from the data sheet. It reads the start of the flash memory, checks it, and starts it. It lets the second processor
@@ -278,10 +286,4 @@ The fifth device of the FE310-G002 exchanges short frames with other chips. The 
 were ordinary memory, and that is where the chip finds its programs. The contract has 54 rules, and it says for the first time in this
 project when each frame is over, to the cycle. The model was compared with a second account that writes a calendar of clock edges, and
 126 mistakes planted on purpose were all caught. No board uses it yet.
-
-## SEMULITH-FE-0004 (leaf MCU-FE310.2 slice d) — The part of the microcontroller that dims a light
-
-The fourth device of the FE310-G002 switches an output on and off so fast that a lamp looks dimmed. The chip has three of them. The contract
-has 24 rules, a test draws every waveform that the manual prints, and 69 mistakes planted on purpose were all caught. No board uses
-it yet.
 

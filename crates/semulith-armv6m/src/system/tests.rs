@@ -333,3 +333,19 @@ fn a_timer_without_a_reference_clock_or_without_a_timer() {
     m.write(0xE000_ED20, u32::MAX);
     assert_eq!(m.read(0xE000_ED20), 0x00C0_0000);
 }
+
+/// The answer to whether the timer will ask for its exception is what happens when enough time passes.
+#[test]
+fn whether_the_timer_will_interrupt() {
+    for control in 0..8 {
+        for (current, reload) in [(0, 0), (0, 5), (5, 0), (3, 5)] {
+            let mut m = Machine::new(M0P, &[]);
+            let timer = &mut m.cpu.timer;
+            (timer.control, timer.current, timer.reload) = (control, current, reload);
+            let will = m.cpu.timer().will_interrupt();
+            m.cpu.pass(100);
+            m.cpu.reference_ticks(100);
+            assert_eq!(will, m.cpu.pending != 0, "{control} {current} {reload}");
+        }
+    }
+}

@@ -339,6 +339,24 @@ impl Uart {
         }
     }
 
+    /// Whether it takes the characters that come.
+    #[must_use]
+    pub const fn listens(&self) -> bool {
+        self.may_hear()
+    }
+
+    /// Whether a character leaves, or will.
+    #[must_use]
+    pub fn is_sending(&self) -> bool {
+        self.sending.is_some() || self.may_send() && !self.given.is_empty()
+    }
+
+    /// Whether a character that has come stays there, and the port has not said so yet.
+    #[must_use]
+    pub fn will_remind(&self) -> bool {
+        !self.taken.is_empty() && self.silence < SILENCE
+    }
+
     /// Whether the port requests its interrupt.
     #[must_use]
     pub const fn is_requested(&self) -> bool {

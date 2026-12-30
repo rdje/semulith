@@ -6,7 +6,8 @@
 //! `netboard-lab-v0` when nothing is said, or `virtboard-lab-v0`, on which a program can say that it
 //! has finished or failed (`P5-BOARD.15`), or `computer-lab-v0`, which has a disk as well
 //! (`P7-COMPUTER.2`), or `hifive1b-lab-v0`, a board with a microcontroller, which takes a 32-bit file and starts it as
-//! the real one does ([`hifive1`], `MCU-FE310.4`). On each, a program ends when nothing more can happen: it
+//! the real one does ([`hifive1`], `MCU-FE310.4`), or `pico-lab-v0`, the Raspberry Pi Pico, which does the same with a file for its Arm
+//! processors ([`pico`], `MCU-RP2040.4`). On each, a program ends when nothing more can happen: it
 //! jumps to itself, or waits, and no interrupt can come. It has crashed when a trap leads to a
 //! handler whose first instruction traps to itself for ever, as when no handler was ever set. The
 //! program's console text goes to standard output and nothing else does, so it can be redirected;
@@ -80,6 +81,7 @@ mod disk;
 mod hifive1;
 mod live;
 mod network;
+mod pico;
 mod save;
 mod script;
 mod share;
@@ -100,7 +102,9 @@ const VIRTBOARD: &str = "virtboard-lab-v0";
 const COMPUTER: &str = "computer-lab-v0";
 /// The boards with a model that was written for them. The machine of any other is always put together from its
 /// description.
-const WRITTEN: [&str; 4] = [NETBOARD, VIRTBOARD, COMPUTER, hifive1::NAME];
+const WRITTEN: [&str; 5] = [NETBOARD, VIRTBOARD, COMPUTER, hifive1::NAME, pico::NAME];
+/// The boards with a microcontroller. They start a program as the real ones do, and have no description yet.
+const MICROCONTROLLERS: [&str; 2] = [hifive1::NAME, pico::NAME];
 /// The processor has the C extension, so an instruction starts at any even address.
 const IALIGN_BITS: u64 = 16;
 /// Steps between two looks at the console: some milliseconds. Keys arrive at a look.
@@ -127,6 +131,7 @@ pub fn command(args: &[String]) -> ExitCode {
                 })
             }
             Ok(request) if request.board == hifive1::NAME => hifive1::run(&request),
+            Ok(request) if request.board == pico::NAME => pico::run(&request),
             Ok(request) if request.board == VIRTBOARD => {
                 run(&request, |serial, _, _| Virtboard::new(serial))
             }
@@ -182,6 +187,8 @@ struct Request {
     network_replay: Option<String>,
     network_record: Option<String>,
     restarts: u64,
+    /// What the boot ROM of a microcontroller holds.
+    boot_rom: Option<String>,
     stop_at: Option<u64>,
     save: Option<String>,
     /// The steps after which the run stops, and the new file it goes into.
@@ -208,6 +215,7 @@ impl Request {
             network_replay: None,
             network_record: None,
             restarts: 0,
+            boot_rom: None,
             stop_at: None,
             save: None,
             snapshot: None,
@@ -221,6 +229,8 @@ impl Request {
                 request.steps = steps.parse().map_err(|_| "--steps wants an integer")?;
             } else if let Some(times) = arg.strip_prefix("--restarts=") {
                 request.restarts = times.parse().map_err(|_| "--restarts wants an integer")?;
+            } else if let Some(path) = arg.strip_prefix("--boot-rom=") {
+                request.boot_rom = Some(path.to_owned());
             } else if let Some(address) = arg.strip_prefix("--stop-at=") {
                 let digits = address.strip_prefix("0x").unwrap_or("none");
                 let address = u64::from_str_radix(digits, 16);
@@ -235,7 +245,7 @@ impl Request {
             } else if let Some(path) = arg.strip_prefix("--resume=") {
                 request.resume = Some(path.to_owned());
             } else if let Some(name) = arg.strip_prefix("--board=") {
-                if name != hifive1::NAME && hardware::description(name).is_none() {
+                if !MICROCONTROLLERS.contains(&name) && hardware::description(name).is_none() {
                     return Err(no_board(name));
                 }
                 request.board = name.to_owned();
@@ -319,9 +329,7 @@ impl Request {
             (Some(after), Some(file)) => Some((after, file)),
             _ => return Err("--snapshot and --snapshot-after belong together".to_owned()),
         };
-        if request.board == hifive1::NAME {
-            hifive1::fits(&request)?;
-        }
+        request.fits_a_microcontroller()?;
         request.fits_a_snapshot()?;
         request.program = program.ok_or("a program is required, as an ELF file")?;
         Ok(request)
@@ -332,6 +340,29 @@ impl Request {
     fn machine(&self) -> String {
         let how = if self.assembled { ", assembled" } else { "" };
         self.board.clone() + how
+    }
+
+    /// Whether the options are for a board with a microcontroller, if it is one.
+    fn fits_a_microcontroller(&self) -> Result<(), String> {
+        let board = self.board.as_str();
+        if self.boot_rom.is_some() && board != pico::NAME {
+            return Err(format!("--boot-rom: only {} takes one", pico::NAME));
+        }
+        if !MICROCONTROLLERS.contains(&board) {
+            return Ok(());
+        }
+        let has_none = format!("{board} has none yet");
+        let again = format!("{board} starts again by itself");
+        let options = [
+            ("--save", self.save.is_some(), has_none.as_str()),
+            ("--snapshot", self.snapshot.is_some(), &has_none),
+            ("--resume", self.resume.is_some(), &has_none),
+            ("--restarts", self.restarts > 0, &again),
+        ];
+        match options.iter().find(|(_, is_given, _)| *is_given) {
+            Some((option, _, why)) => Err(format!("{option}: {why}")),
+            None => Ok(()),
+        }
     }
 
     /// Whether the options go with `--snapshot` and `--resume`, if one of them is there.
@@ -371,7 +402,7 @@ impl Request {
 
 /// Why a board that has no `what` has none.
 fn has_none(board: &str, what: &str) -> String {
-    if board == hifive1::NAME || hardware::description(board).is_some() {
+    if MICROCONTROLLERS.contains(&board) || hardware::description(board).is_some() {
         format!("{board} has no {what} yet")
     } else {
         no_board(board)
@@ -380,7 +411,7 @@ fn has_none(board: &str, what: &str) -> String {
 
 fn no_board(name: &str) -> String {
     let boards = hardware::DESCRIPTIONS.iter().map(|(board, _)| *board);
-    let boards: Vec<&str> = boards.chain([hifive1::NAME]).collect();
+    let boards: Vec<&str> = boards.chain(MICROCONTROLLERS).collect();
     let (last, others) = boards.split_last().expect("there are boards");
     format!("no board {name}: {} or {last}", others.join(", "))
 }

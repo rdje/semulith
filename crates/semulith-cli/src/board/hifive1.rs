@@ -23,26 +23,6 @@ use std::process::ExitCode;
 /// The board's name.
 pub const NAME: &str = "hifive1b-lab-v0";
 
-/// Whether the options of `request` are for this board.
-pub fn fits(request: &Request) -> Result<(), String> {
-    let has_none = format!("{NAME} has none yet");
-    for (option, is_given, why) in [
-        ("--save", request.save.is_some(), &has_none),
-        ("--snapshot", request.snapshot.is_some(), &has_none),
-        ("--resume", request.resume.is_some(), &has_none),
-        (
-            "--restarts",
-            request.restarts > 0,
-            &format!("{NAME} starts again by itself"),
-        ),
-    ] {
-        if is_given {
-            return Err(format!("{option}: {why}"));
-        }
-    }
-    Ok(())
-}
-
 /// Write what `image` loads into the board's flash memory.
 fn load(board: &mut Hifive1, image: &elf::Image, bytes: &[u8]) -> Result<(), String> {
     let end = BOOT_PROGRAM + flash::SIZE as u64;

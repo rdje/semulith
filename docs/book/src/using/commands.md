@@ -31,6 +31,7 @@ An option that takes a value can be written `--steps 3` or `--steps=3`. A comman
 | `--network-record FILE` | write down each packet that passes there |
 | `--network-replay FILE` | play such a recording again, without the other program |
 | `--restarts N` | how often a program may ask for a reset and start again; never if there is none |
+| `--boot-rom FILE` | the boot program of a real chip for `pico-lab-v0`, 16,384 bytes, instead of the project's own |
 | `--stop-at ADDRESS` | end the run before the instruction at this address, as `0x80000014` |
 | `--save DIRECTORY` | when the run ends, write the registers and the memory into this new directory |
 | `--snapshot-after N` | stop after so many instructions; goes with `--snapshot` |

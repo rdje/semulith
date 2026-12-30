@@ -42,6 +42,12 @@ impl SysTick {
         reached
     }
 
+    /// Whether it counts and will interrupt.
+    #[must_use]
+    pub fn will_interrupt(&self) -> bool {
+        self.control & 2 != 0 && self.until_zero().is_some()
+    }
+
     /// The ticks until it reaches 0 the next time, if it ever does.
     #[must_use]
     pub fn until_zero(&self) -> Option<u64> {
