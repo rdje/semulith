@@ -62,6 +62,7 @@ mod laboratory;
 pub mod lan9118;
 pub mod light;
 pub mod lsm303agr;
+pub mod microbit;
 pub mod netboard;
 pub mod nrf52833;
 pub mod nrf52833_acl;

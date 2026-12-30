@@ -1,0 +1,455 @@
+//! `semulith board run --board=microbit-v2-lab-v0` from the outside (`MCU-NRF52833.4`): programs for the micro:bit V2, written with the
+//! project's assembler, in both kinds of files.
+use super::{scratch, semulith};
+use semulith_armv7m::asm::{assemble, Program};
+use std::fmt::Write;
+use std::path::{Path, PathBuf};
+
+const NAME: &str = "--board=microbit-v2-lab-v0";
+
+/// The vectors, and the serial port at 115,200 bits a second, on the pins to the terminal. R2 has its address, and R8 the text's.
+const BEGIN: &str = "
+        ldr r0, =0x50000000; movs r1, #0x40; str.w r1, [r0, #0x508]; str.w r1, [r0, #0x518]
+        ldr r2, =0x40002000; ldr r1, =0x01d7e000; str.w r1, [r2, #0x524]
+        movs r1, #6; str.w r1, [r2, #0x50c]; movs r1, #40; str.w r1, [r2, #0x514]; movs r1, #8; str.w r1, [r2, #0x500]
+";
+
+/// `text` goes to the serial port, from the RAM, where the port reads it.
+const SAYS: &str = "
+        adr r3, text; ldr r4, =0x20000100; str.w r4, [r2, #0x544]; ldmia r3, {r5, r6}; stmia r4, {r5, r6}
+        movs r1, #4; str.w r1, [r2, #0x548]; movs r1, #1; str r1, [r2, #8]
+sends:  ldr.w r3, [r2, #0x120]; cmp r3, #0; beq sends
+        b said
+        .balign 4, 0
+text:   .asciz \"Hi!\\n\"
+        .balign 4, 0
+        .word 0
+";
+
+/// A program that begins at `main`. What it does not have stays where it is: `fault` for all faults, `irq` for all interrupts.
+fn program(body: &str) -> Program {
+    let vectors = "irq+1,".repeat(47);
+    let mut text = format!(
+        "
+        .word 0x20020000, main+1, fault+1, fault+1, fault+1, fault+1, fault+1, 0, 0, 0, 0, fault+1, 0, 0, fault+1, fault+1
+        .word {vectors} irq+1
+        {body}
+        "
+    );
+    for name in ["fault", "irq"] {
+        if !body.contains(&format!("{name}:")) {
+            text += &format!("{name}: b {name}\n");
+        }
+    }
+    assemble(0, &(text + ".ltorg")).unwrap_or_else(|why| panic!("{why}"))
+}
+
+/// A 32-bit file for the machine of this number with these parts, each at its address.
+fn file_for(machine: u8, name: &str, parts: &[(u32, &[u8])]) -> PathBuf {
+    let mut out = b"\x7fELF\x01\x01\x01".to_vec();
+    out.resize(16, 0);
+    let mut at = 52 + 32 * parts.len() as u32;
+    out.extend([2, 0, machine, 0, 1, 0, 0, 0]);
+    for word in [0xC1, 52, 0, 0] {
+        out.extend(u32::to_le_bytes(word));
+    }
+    for half in [52, 32, parts.len() as u16, 0, 0, 0] {
+        out.extend(half.to_le_bytes());
+    }
+    for (address, bytes) in parts {
+        let size = bytes.len() as u32;
+        for word in [1, at, *address, *address, size, size, 7, 4] {
+            out.extend(word.to_le_bytes());
+        }
+        at += size;
+    }
+    parts.iter().for_each(|(_, bytes)| out.extend(*bytes));
+    let path = scratch(name);
+    std::fs::write(&path, out).unwrap();
+    path
+}
+
+fn file(name: &str, parts: &[(u32, &[u8])]) -> PathBuf {
+    file_for(40, name, parts)
+}
+
+fn run(program: &Path, how: &[&str]) -> (i32, String, String) {
+    let mut args = vec!["board", "run", program.to_str().unwrap(), NAME];
+    // So many steps are enough for all but the ones that say how many they need.
+    args.push("--steps=300000");
+    args.extend(how);
+    semulith(&args)
+}
+
+fn run_of(name: &str, body: &str, how: &[&str]) -> (i32, String, String) {
+    run(&file(name, &[(0, &program(body).bytes)]), how)
+}
+
+#[test]
+fn a_program_says_something_and_ends() {
+    for (name, last) in [
+        ("microbit-stays", "said: b said"),
+        ("microbit-sleeps", "said: wfi; b said"),
+    ] {
+        let (code, out, err) = run_of(name, &format!("main: {BEGIN} {SAYS} {last}"), &[]);
+        assert_eq!((code, out.as_str()), (0, "Hi!\n"), "{err}");
+        assert!(err.contains("the board was on for 0.000 s"), "{err}");
+        // The report and the time, and nothing else to say.
+        assert_eq!(err.lines().count(), 2, "{err}");
+        // So many steps are enough for it, and one less is not.
+        let steps = err.split_once("ended after ").unwrap().1;
+        let steps: u64 = steps.split(' ').next().unwrap().parse().unwrap();
+        let program = scratch(name);
+        assert_eq!(run(&program, &[&format!("--steps={steps}")]).0, 0);
+        let (code, _, err) = run(&program, &[&format!("--steps={}", steps - 1)]);
+        assert_eq!(code, 3, "{err}");
+        let why = format!("still running after {} steps; pc", steps - 1);
+        assert!(err.contains(&why), "{err}");
+    }
+}
+
+/// The lines of a `.hex` file for `parts`.
+fn hex(parts: &[(u32, &[u8])]) -> String {
+    let mut text = String::new();
+    let mut line = |kind: u8, at: u16, bytes: &[u8]| {
+        let [high, low] = at.to_be_bytes();
+        let all = [&[bytes.len() as u8, high, low, kind], bytes].concat();
+        let sum = all
+            .iter()
+            .fold(0_u8, |sum, byte| sum.wrapping_add(*byte))
+            .wrapping_neg();
+        text.push(':');
+        all.iter()
+            .chain([&sum])
+            .for_each(|byte| write!(text, "{byte:02X}").unwrap());
+        text.push('\n');
+    };
+    for (from, bytes) in parts {
+        for (n, part) in (0..).zip(bytes.chunks(16)) {
+            let at = from + 16 * n;
+            line(4, 0, &((at >> 16) as u16).to_be_bytes());
+            line(0, at as u16, part);
+        }
+    }
+    line(1, 0, &[]);
+    text
+}
+
+/// The other kind of file. It may have the user's settings too, which the program finds.
+#[test]
+fn a_file_of_hexadecimal_digits() {
+    let body = format!(
+        "main: {BEGIN} ldr r0, =0x10001080; ldr r7, [r0]; ldr r0, =0x7fffc; ldr r0, [r0]; add r7, r0; ldr r0, =12345; cmp r7, r0; bne no {SAYS} said: b said; no: b no"
+    );
+    let program = program(&body);
+    let parts: [(u32, &[u8]); 3] = [
+        (0, &program.bytes),
+        (0x7_FFFC, &12_000_u32.to_le_bytes()),
+        (0x1000_1080, &345_u32.to_le_bytes()),
+    ];
+    let path = scratch("microbit-hex");
+    std::fs::write(&path, hex(&parts)).unwrap();
+    let (code, out, err) = run(&path, &[]);
+    assert_eq!((code, out.as_str()), (0, "Hi!\n"), "{err}");
+    std::fs::write(&path, hex(&parts).replace(":00000001FF", "")).unwrap();
+    let (code, _, err) = run(&path, &[]);
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("the file ends without its last line"), "{err}");
+}
+
+#[test]
+fn a_program_that_fails() {
+    // Every kind of fault that the program has switched on, and HardFault for the others.
+    for (name, does, on) in [
+        ("HardFault", "bad: udf #0", 0),
+        ("UsageFault", "bad: udf #0", 1 << 18),
+        (
+            "BusFault",
+            "ldr r0, =0x60000000; bad: ldr r1, [r0]",
+            1 << 17,
+        ),
+        ("MemManage", "ldr r0, =0xe0000001; bad: bx r0", 1 << 16),
+    ] {
+        let body = format!("main: ldr r0, ={on}; ldr r1, =0xe000ed24; str r0, [r1]; {does}");
+        let program = program(&body);
+        let (code, _, err) = run_of("microbit-fault", &body, &[]);
+        assert_eq!(code, 1, "{err}");
+        let bad = program.value("bad").unwrap();
+        let bad = if name == "MemManage" {
+            0xE000_0000
+        } else {
+            bad
+        };
+        let handler = program.value("fault").unwrap();
+        let why = format!("steps: {name} at {bad:#x}, and its handler stays at {handler:#x}");
+        assert!(err.contains(&why), "{err}");
+    }
+    // A handler that comes back is no failure, and one for something else that stays is none.
+    for (name, body) in [
+        ("microbit-handled", "main: udf #0; done: b done; fault: ldr r0, =done; str r0, [sp, #24]; bx lr"),
+        ("microbit-svc", "main: ldr r0, =0xe000e100; movs r1, #1; str r1, [r0]; udf #0; ldr r0, =0xe000e200; str r1, [r0]; done: b done; fault: ldr r0, [sp, #24]; adds r0, #2; str r0, [sp, #24]; bx lr"),
+    ] {
+        let (code, _, err) = run_of(name, body, &[]);
+        assert_eq!(code, 0, "{err}");
+    }
+}
+
+/// A processor that is locked up starts this chip again.
+#[test]
+fn a_program_that_starts_again() {
+    let body =
+        "main: ldr r0, =0x4000051c; ldr r1, [r0]; adds r1, #1; str r1, [r0]; cmp r1, #4; beq done
+        cmp r1, #1; beq asks; bad: udf #0; fault: udf #1
+        asks: ldr r0, =0xe000ed0c; ldr r1, =0x05fa0004; str r1, [r0]; wait: b wait; done: b done";
+    let program = program(body);
+    let [bad, fault] = ["bad", "fault"].map(|name| program.value(name).unwrap());
+    let (code, _, err) = run_of("microbit-lockup", body, &[]);
+    assert_eq!(code, 0, "{err}");
+    assert!(err.contains("the chip started 4 times"), "{err}");
+    let why = format!("locked up 2 times, which starts the chip again; the last time: HardFault at {bad:#x}, and then locked up at {fault:#x}");
+    assert!(err.contains(&why), "{err}");
+}
+
+/// A processor can be locked up without a fault before: at a priority where none can come. What was before the last start does not count.
+#[test]
+fn a_lockup_without_a_fault() {
+    let body =
+        "main: ldr r0, =0x4000051c; ldr r1, [r0]; adds r1, #1; str r1, [r0]; cmp r1, #3; beq done
+        cmp r1, #1; beq bad; cpsid f; last: udf #0; bad: udf #0; fault: udf #1; done: b done";
+    let last = program(body).value("last").unwrap();
+    let (code, _, err) = run_of("microbit-lockup-alone", body, &[]);
+    assert_eq!(code, 0, "{err}");
+    let why = format!(
+        "locked up 2 times, which starts the chip again; the last time: locked up at {last:#x}"
+    );
+    assert!(err.contains(&why), "{err}");
+}
+
+/// The first two words are enough for the chip to begin, and a part without bytes needs no place: a linker writes one for the variables.
+#[test]
+fn a_file_with_little_in_it() {
+    let begin = [0x2002_0000_u32.to_le_bytes(), 0x101_u32.to_le_bytes()].concat();
+    let (code, _, err) = run(&file("microbit-little", &[(0, &begin)]), &["--steps=1000"]);
+    assert_eq!(code, 3, "{err}");
+    let bytes = program("main: b main").bytes;
+    let (code, _, err) = run(
+        &file("microbit-variables", &[(0, &bytes), (0x2000_0000, &[])]),
+        &[],
+    );
+    assert_eq!(code, 0, "{err}");
+}
+
+#[test]
+fn a_file_that_does_not_fit_is_refused() {
+    let one: &[u8] = &[0; 8];
+    for (parts, why) in [
+        (vec![(0, one), (0x2000_0000, one)], "8 bytes at 0x20000000 lie outside the flash memory, 0x0 to 0x80000, and the user's settings, 0x10001000 to 0x10001308"),
+        (vec![(0x7_FFFC, one)], "8 bytes at 0x7fffc lie outside"),
+        (vec![(0x1000_1304, one)], "8 bytes at 0x10001304 lie outside"),
+        (vec![(0, &one[..4])], "nothing for address 0, where the chip begins"),
+        (vec![(0x1_9000, one)], "nothing for address 0"),
+        (vec![], "no PT_LOAD segment"),
+    ] {
+        let (code, out, err) = run(&file("microbit-refused", &parts), &[]);
+        assert_eq!((code, out.as_str()), (2, ""), "{err}");
+        assert!(err.contains(why), "{err}");
+    }
+    let (code, _, err) = run(&file_for(243, "microbit-refused", &[(0, one)]), &[]);
+    assert_eq!(code, 2);
+    assert!(err.contains("not an Arm (EM_ARM) file"), "{err}");
+    let (code, _, err) = run(Path::new("no-program"), &[]);
+    assert_eq!(code, 2);
+    assert!(err.contains("no-program: "), "{err}");
+    for option in ["--serial-script=no-script", "--serial-live=no/such"] {
+        let (code, _, err) = run_of("microbit-no-script", "main: b main", &[option]);
+        assert_eq!(code, 2, "{err}");
+        let name = option.split_once('=').unwrap().1;
+        assert!(err.contains(&format!("{name}: ")), "{err}");
+    }
+}
+
+#[test]
+fn an_option_of_another_board_is_refused() {
+    let program = file("microbit-options", &[(0, &program("main: b main").bytes)]);
+    for (option, why) in [
+        ("--save=x", "--save: microbit-v2-lab-v0 has none yet"),
+        ("--resume=x", "--resume: microbit-v2-lab-v0 has none yet"),
+        (
+            "--restarts=1",
+            "--restarts: microbit-v2-lab-v0 starts again by itself",
+        ),
+        ("--boot-rom=x", "--boot-rom: only pico-lab-v0 takes one"),
+        ("--serial-rate=9600", "--serial-rate: only uno-r3-lab-v0"),
+        ("--assembled", "not all parts of microbit-v2-lab-v0"),
+    ] {
+        let (code, _, err) = run(&program, &[option]);
+        assert_eq!(code, 2, "{option}");
+        assert!(err.contains(why), "{err}");
+    }
+    for (what, why) in [
+        ("probe", "has no probes yet"),
+        ("hardware", "has no description yet"),
+    ] {
+        let (code, _, err) = semulith(&["board", what, NAME]);
+        assert_eq!(code, 2);
+        assert!(err.contains(&format!("microbit-v2-lab-v0 {why}")), "{err}");
+    }
+}
+
+/// Sends back what arrives, a character at a time, with an interrupt for each, and stays where it is meanwhile.
+const ECHO: &str = "
+        ldr r0, =0x20000100; str.w r0, [r2, #0x534]; str.w r0, [r2, #0x544]; movs r1, #1; str.w r1, [r2, #0x538]; str.w r1, [r2, #0x548]
+        movs r1, #0x10; str.w r1, [r2, #0x304]; movs r1, #1 << 5; str.w r1, [r2, #0x200]
+        ldr r0, =0xe000e100; movs r1, #4; str r1, [r0]; movs r7, #0; movs r1, #1; str r1, [r2]
+asleep: b asleep
+irq:    cbz r7, free; busy: ldr.w r3, [r2, #0x120]; cmp r3, #0; beq busy
+free:   movs r7, #1; movs r3, #0; str.w r3, [r2, #0x110]; str.w r3, [r2, #0x120]; movs r1, #1; str r1, [r2, #8]; ldr.w r3, [r2, #0x110]; bx lr";
+
+#[test]
+fn a_person_or_a_script_types() {
+    let body = format!("main: {BEGIN} {ECHO}");
+    let (code, out, err) = run_of("microbit-echo", &body, &["--serial-input=abc"]);
+    assert_eq!((code, out.as_str()), (0, "abc"), "{err}");
+    // What the script still has to say keeps the board going, although its processor stays where it is.
+    let script = scratch("microbit-script");
+    std::fs::write(
+        &script,
+        "wait abc\ntype de\nat 100000\ntype g\nwait never\ntype f\n",
+    )
+    .unwrap();
+    let script = format!("--serial-script={}", script.to_str().unwrap());
+    let (code, out, err) = run(
+        &scratch("microbit-echo"),
+        &["--serial-input=abc", &script, "--steps=200000"],
+    );
+    assert_eq!((code, out.as_str()), (3, "abcde\rg\r"), "{err}");
+    assert!(
+        err.contains("; the last exception: interrupt 2 at "),
+        "{err}"
+    );
+    assert!(err.contains("never"), "{err}");
+    // Nobody can wake this one, whatever the script has.
+    let deaf = "main: wfi; b main";
+    let (code, _, err) = run_of("microbit-deaf", deaf, &[&script, "--serial-input=abc"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(
+        err.contains("characters of the serial input that never left: 3"),
+        "{err}"
+    );
+}
+
+/// A light that went off a tenth of a second ago is not in the picture any more.
+#[test]
+fn an_old_light_is_gone() {
+    let body = "main: ldr r0, =0x50000000; ldr r1, =0x10200000; str.w r1, [r0, #0x518]; ldr r1, =1<<21; str.w r1, [r0, #0x508]; nop; nop; nop; nop; str.w r1, [r0, #0x50c]
+        ldr r0, =0x40008000; movs r1, #1; ldr r2, =3200; str.w r2, [r0, #0x540]; movs r2, #3; str.w r2, [r0, #0x508]; movs r2, #9; str.w r2, [r0, #0x510]
+        str.w r1, [r0, #0x200]; ldr r2, =1<<16; str.w r2, [r0, #0x304]; ldr r2, =0xe000e100; ldr r3, =1<<8; str r3, [r2]; str r1, [r0]
+        asleep: wfi; b asleep
+        irq: movs r2, #0; str.w r2, [r0, #0x140]; str r1, [r0, #4]; bx lr";
+    let (code, _, err) = run_of("microbit-old-light", body, &[]);
+    assert_eq!(code, 0, "{err}");
+    let dark = " . . . . .\n".repeat(5);
+    assert!(
+        err.contains(&format!(
+            "the board was on for 0.102 s\nwhat the lights showed last:\n{dark}"
+        )),
+        "{err}"
+    );
+}
+
+/// Three rows one after the other, as every program for this board shows a picture, and the light of the microphone.
+#[test]
+fn what_the_lights_show_is_told() {
+    let body = "main:
+        ldr r0, =0x50000000; ldr r1, =0x90708800; str.w r1, [r0, #0x518]; ldr r1, =0x90000800; str.w r1, [r0, #0x508]
+        ldr r1, =1<<21; ldr r2, =1<<28; bl shows; ldr r1, =1<<22; ldr r2, =1<<11; bl shows; ldr r1, =1<<15; ldr r2, =1<<31; bl shows
+        ldr r1, =1<<20; str.w r1, [r0, #0x508]; done: b done
+shows:  str.w r2, [r0, #0x50c]; str.w r1, [r0, #0x508]; movs r3, #100; waits: subs r3, #1; bne waits
+        str.w r1, [r0, #0x50c]; str.w r2, [r0, #0x508]; bx lr";
+    let (code, _, err) = run_of("microbit-lights", body, &[]);
+    assert_eq!(code, 0, "{err}");
+    let rows = " # . . . .\n . # . . .\n . . # . .\n . . . . .\n . . . . .\n";
+    assert!(
+        err.contains(&format!("what the lights showed last:\n{rows}")),
+        "{err}"
+    );
+    assert!(
+        err.contains("the light of the microphone went on 1 times, and is on"),
+        "{err}"
+    );
+    let (_, _, err) = run_of("microbit-no-light", "main: b main", &[]);
+    assert!(!err.contains("light"), "{err}");
+}
+
+/// What a person would not see at the real board is told, a line each.
+#[test]
+fn what_went_wrong_is_told() {
+    let goes_on = "fault: ldr r5, [sp, #24]; adds r5, #2; str r5, [sp, #24]; bx lr";
+    let body = format!("main: ldr r0, =0x40013000; ldr r1, [r0]; ldr r0, =0x60000000; ldr r1, [r0]; ldr r0, =0x40008444; ldr r1, [r0]
+        ldr r0, =0x100; str r0, [r0]
+        ldr r0, =0x40000908; movs r1, #2; str r1, [r0]; ldr r0, =0x20001000; ldr r1, [r0]
+        ldr r0, =0x50000300; ldr r1, =0x100; str.w r1, [r0, #0x518]; movs r2, #3; pulls: subs r2, #1; bne pulls; str.w r1, [r0, #0x51c]; done: b done; {goes_on}");
+    let (code, _, err) = run_of("microbit-nothing", &body, &["--serial-input=a"]);
+    assert_eq!(code, 0, "{err}");
+    for what in [
+        "characters of the serial input that never left: 1",
+        "a block of the chip that has no model: 1",
+        "an address where nothing is: 1",
+        "a device of the chip where it has no such register: 1",
+        "that has no power: 1",
+        "that did nothing: 1",
+        "drove a pin to different levels: ",
+    ] {
+        assert!(err.contains(what), "{what}: {err}");
+    }
+    // A quarter of the rate. The terminal finds no end where one must be.
+    let says = SAYS.replace(".asciz \"Hi!\\n\"", ".word 0");
+    let slow =
+        format!("main: {BEGIN} ldr r1, =0x0075c000; str.w r1, [r2, #0x524] {says} said: b said");
+    let (_, out, err) = run_of("microbit-rate", &slow, &[]);
+    assert_eq!(out, "");
+    assert!(
+        err.contains(
+            "characters that the terminal could not read (the shortest level was a bit at "
+        ),
+        "{err}"
+    );
+}
+
+/// How long the board was on, where a run can stop, and the deepest sleep.
+#[test]
+fn a_run_can_stop_in_several_ways() {
+    let body = "main: ldr r0, =0x40008000; movs r1, #1; ldr r2, =2345; str.w r2, [r0, #0x540]; movs r2, #3; str.w r2, [r0, #0x508]; movs r2, #4; str.w r2, [r0, #0x510]
+        str.w r1, [r0, #0x200]; ldr r2, =1<<16; str.w r2, [r0, #0x304]; ldr r2, =0xe000e100; ldr r3, =1<<8; str r3, [r2]; str r1, [r0]
+        asleep: wfi; b asleep
+        irq: movs r2, #0; str.w r2, [r0, #0x140]; str r1, [r0, #4]; here: ldr r0, =0x40000500; str r1, [r0]; bx lr";
+    let (code, _, err) = run_of("microbit-time", body, &[]);
+    assert_eq!(code, 0, "{err}");
+    assert!(
+        err.contains("steps: the chip is in its deepest sleep; pc = "),
+        "{err}"
+    );
+    assert!(err.contains("the board was on for 0.002 s"), "{err}");
+    let here = program(body).value("here").unwrap();
+    let stop = format!("--stop-at={here:#x}");
+    let (code, _, err) = run(&scratch("microbit-time"), &[&stop]);
+    assert_eq!(code, 0, "{err}");
+    assert!(
+        err.contains(&format!("stopped at {here:#x}, after ")),
+        "{err}"
+    );
+    assert!(
+        err.contains(&format!("pc = {here:#x}, r0 = 0x40008000")),
+        "{err}"
+    );
+    let steps = err.split_once(", after ").unwrap().1;
+    let steps: u64 = steps.split(' ').next().unwrap().parse().unwrap();
+    for (steps, is_there) in [(steps, true), (steps - 1, false)] {
+        let (_, _, err) = run(&scratch("microbit-time"), &[&format!("--steps={steps}")]);
+        assert_eq!(
+            err.contains(&format!("pc = {here:#x}, ")),
+            is_there,
+            "{err}"
+        );
+    }
+}

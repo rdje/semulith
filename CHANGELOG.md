@@ -1,5 +1,15 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0020 (leaf MCU-NRF52833.4 slice b) — A program for the micro:bit V2 runs
+
+A program that was built for the micro:bit V2 runs with `semulith board run program.hex --board microbit-v2-lab-v0`. At the end the command shows the 25 lights, and what the program printed came over
+a serial line that a terminal reads level by level.
+
+The book's page "Boards with a microcontroller" has a first program in C that draws a heart, and shows its run. Three programs that others built with Zephyr run too, one of them with a command line that answers.
+182 changes to single lines and 50 mistakes planted on purpose were all caught.
+
+MakeCode and MicroPython programs have not been tried. The loudspeaker, the microphone and the radio have no model yet, and an access to one of these devices is a fault that the command names.
+
 ## SEMULITH-NR-0019 (leaf MCU-NRF52833.3 slice a) — The micro:bit's chip runs programs
 
 The nRF52833 runs as a whole: an Arm Cortex-M4 with its floating-point unit, the flash with its cache, timers, counters, the watchdog, both kinds of serial port, the master of two wires, and the pins. Its
@@ -245,12 +255,4 @@ program has to restart now and then. If it does not, the watchdog warns it with 
 
 The contract has 36 rules, and 10 of them are points that the data sheet leaves open. In the tests 400 random programs run beside a list of the times at which each restarted its watchdog, and 200 chips get random supplies and levels at the pin.
 Each of 161 changes to single lines of the model was noticed by a test.
-
-## SEMULITH-AV-0010 (leaf MCU-AVR.2 slice h) — The Arduino UNO can sleep
-
-The clock of the ATmega328P has a model, with everything that stops it. Fuses choose where the clock comes from and how long it needs to start. A program can divide it by up to 256, switch single modules off, or put the chip to sleep in six ways, from a short
-pause of the processor to a state in which only a pin, the two wires or the watchdog can wake it. That is how a thermometer with a small battery runs for years.
-
-The contract has 45 rules, and 12 of them are points that the data sheet leaves open. The tests have the tables of the data sheet a second time, row by row, and go through all 256 values of the fuse byte and every way to sleep with every cause to wake up.
-Each of 225 changes to single lines of the model was noticed by a test.
 

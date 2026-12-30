@@ -12,6 +12,8 @@ mod assembled;
 mod design;
 #[path = "board/hifive1.rs"]
 mod hifive1;
+#[path = "board/microbit.rs"]
+mod microbit;
 #[path = "board/pico.rs"]
 mod pico;
 #[path = "board/snapshot.rs"]
@@ -628,7 +630,7 @@ fn the_probes_pass_and_say_so() {
     }
     let (code, out, err) = semulith(&["board", "probe", "--board", "x"]);
     assert_eq!((code, out.as_str()), (2, ""), "{err}");
-    let why = "board probe: no board x: netboard-lab-v0, virtboard-lab-v0, computer-lab-v0, oddboard-lab-v0, clockboard-lab-v0, hifive1b-lab-v0, pico-lab-v0 or uno-r3-lab-v0";
+    let why = "board probe: no board x: netboard-lab-v0, virtboard-lab-v0, computer-lab-v0, oddboard-lab-v0, clockboard-lab-v0, hifive1b-lab-v0, pico-lab-v0, uno-r3-lab-v0 or microbit-v2-lab-v0";
     assert!(err.contains(why), "{err}");
 }
 

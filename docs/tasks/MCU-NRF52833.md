@@ -172,6 +172,20 @@ event can start a task of another device by itself, through an interconnect.
 
   Slices: a the motion sensor; b the board as a machine and its command; c its description, judged by rules, with a dossier and a book.
 
+  Slice b (`2026-12-31`, `SEMULITH-NR-0020`; evidence target/nrf/board): **a program for the micro:bit V2 runs from the command**: `semulith board run program.hex --board microbit-v2-lab-v0`.
+  The board's circuit diagram gives what is around the chip: 25 lights in five rows and five columns, two buttons, the logo and three rings that feel a finger, a light beside the microphone, the motion sensor
+  on its two wires, and a second microcontroller that carries a serial line to USB. A terminal stands in the place of that one.
+
+  A program comes as an ELF file or as lines of hexadecimal digits. What it has for the user's settings goes there. At the end the command shows the 25 lights as a picture of the last 50 to 100 milliseconds, because a program
+  lights one row after the other, and it says what a person would not see at the real board: accesses to devices without a model, writes that did nothing, lock-ups.
+
+  Three programs that others wrote and built, all with Zephyr, run without a fault: one that greets, one with six threads, and one with a command line that answers what is typed.
+
+  How the board lies, which facts about its chip are invented, and when a program has ended is in [`decision_the-laboratorys-microbit.md`](../decisions/decision_the-laboratorys-microbit.md).
+  Not in it: options for fingers and for how the board is held, the loudspeaker, the microphone, the radio, and `.hex` files with a part for each version of the board.
+
+  Slices: a the motion sensor; b the board as a machine and its command; c its description, judged by rules, with a dossier and a book.
+
 - ID: `MCU-NRF52833.5` — **software on it**
   Status: `pending`
   Goal: programs that were made for the board.
@@ -184,7 +198,7 @@ event can start a task of another device by itself, through an interconnect.
 | 1 | `MCU-NRF52833.2` | `active` | slice r: the memory watch unit; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists, the factory registers, the older serial port, the two-wire master |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
 | 3 | `MCU-NRF52833.3` | `active` | slice b: more devices; done: the chip |
-| 4 | `MCU-NRF52833.4` | `active` | slice b: the board as a machine, after the chip; done: the motion sensor |
+| 4 | `MCU-NRF52833.4` | `active` | slice c: its description, judged by rules; done: the motion sensor, the board as a machine and its command |
 
 ## Decisions
 
@@ -222,6 +236,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-30` | `MCU-NRF52833.2` q | the tests and checks of the two-wire master; every line of the model changed in turn | 1034 tests pass; 251 of 251 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.4` a | the tests and checks of the motion sensor; every line of the model changed in turn | 1043 tests pass; 675 of 675 changes noticed |
 | `2026-12-31` | `MCU-NRF52833.3` a | programs on the chip, written with the assembler; every line of the chip changed in turn | 1114 tests pass, 71 of them the chip's own; 537 of 537 changes noticed |
+| `2026-12-31` | `MCU-NRF52833.4` b | the board's and the command's tests; the book's example and a program of Zephyr; changed lines and planted faults | 1127 and 125 tests pass; the C program of the book greets, draws, answers and ends; 182 of 182 changed lines and 50 of 50 faults caught |
 
 ## Commit Log
 
@@ -246,6 +261,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.2` q | `SEMULITH-NR-0017` | the two-wire master |
 | `MCU-NRF52833.4` a | `SEMULITH-NR-0018` | the motion sensor |
 | `MCU-NRF52833.3` a | `SEMULITH-NR-0019` | `nrf52833.rs`: the chip |
+| `MCU-NRF52833.4` b | `SEMULITH-NR-0020` | `microbit-v2-lab-v0`: `microbit.rs`, and `semulith board run --board microbit-v2-lab-v0` |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -401,8 +417,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the tests of the devices, of the other chips and of the boards are among these (`cargo test -p semulith-board`), and `cargo test -p semulith-armv7m` passes as before.
 - [x] **LOCKSTEP** — a decision record on what the specification leaves open, the architecture's table, the plan's chapter, the live documents. The chip has no dossier yet: that is slice c.
 
+`MCU-NRF52833.4` slice b (`2026-12-31`, `SEMULITH-NR-0020`):
+
+- [x] **ROOT CAUSE (the issue)** — no board had the nRF52833: `git ls-files crates/semulith-board/src/microbit.rs` named no file, and the command refused the name, `rc=2`.
+- [x] **FIX** — `crates/semulith-board/src/microbit.rs` with its tests; `crates/semulith-cli/src/board/microbit.rs`; `examples/microbit/`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-cli --test board` → `test result: ok. 125 passed; 0 failed`; `cargo test -p semulith-board --lib` → `1127 passed; 0 failed`, 13 of them the board's own; 182 changed lines and 50 planted faults, all caught.
+- [x] **NO REGRESSION** — the command's tests of the other boards are among these (`cargo test -p semulith-cli --test board`), and those of the chip and its devices too.
+- [x] **LOCKSTEP** — the book's page "Boards with a microcontroller" with an example that was built and run, `README.md`, the plan's chapter, the toolbox, a decision record, the live documents. The board has no dossier yet: that is slice c.
+
 ## Changelog
 
+- `2026-12-31`: `.4` slice b (`SEMULITH-NR-0020`): the micro:bit V2 runs programs from the command.
 - `2026-12-31`: `.3` slice a (`SEMULITH-NR-0019`): the nRF52833 as a machine.
 - `2026-12-30`: `.4` slice a (`SEMULITH-NR-0018`): the motion sensor.
 - `2026-12-30`: `.2` slice q done (`SEMULITH-NR-0017`): the two-wire master.

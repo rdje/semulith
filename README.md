@@ -10,8 +10,8 @@ with reproducible evidence.
 | CPU | RISC-V, 64 and 32 bits; Arm Cortex-M0+ and M4; AVR: [the list](docs/book/src/models.md) |
 | DSP | `dsp56300-lab-v0`, a subset |
 | Device | serial ports, Ethernet, timer, interrupt controller, disk, test device |
-| Board | `netboard-`, `virtboard-`, `computer-`, `oddboard-`, `hifive1b-`, `pico-`, `uno-r3-lab-v0`: `semulith board run` |
-| MCU | FE310-G002, RP2040, ATmega328P, on the last three boards |
+| Board | `netboard-`, `virtboard-`, `computer-`, `oddboard-`, `hifive1b-`, `pico-`, `uno-r3-`, `microbit-v2-lab-v0`: `semulith board run` |
+| MCU | FE310-G002, RP2040, ATmega328P, nRF52833: the last four boards |
 | GPU, NPU | goals; no model yet |
 
 Its first consumer is **archogen**, which generates specific-purpose operating systems from
@@ -22,7 +22,7 @@ its eADL source of truth and needs platform contracts to run them against.
 > captures; a clone checks their records. Versions 1 (`88a438c7`, qualified) and 0 (`194437d6`)
 > came before; 3 is open. The other units are experimental. `schemas/` and `examples/` are data-contract starters whose evidence records
 > are deliberately `planned`. *Semulith* is a proposed name.
-> See [`LIVE_STATUS.md`](LIVE_STATUS.md) for what is actually built.
+> See [`LIVE_STATUS.md`](LIVE_STATUS.md) for what is built.
 
 ## Start here
 
@@ -41,7 +41,7 @@ its eADL source of truth and needs platform contracts to run them against.
 | `crates/` · `xtask/` | the Rust workspace and its `cargo xtask` front door |
 | `profiles/` · `systems/` | one directory per model; per Linux system |
 | `evidence/` | case declarations and outcome records; captures stay local; [index](evidence/README.md) |
-| `schemas/` · `examples/` | starter data contracts and their synthetic, planned fixtures |
+| `schemas/` · `examples/` | starter data contracts and their planned fixtures |
 | `docs/tasks/` · [`docs/TASK_TREE.md`](docs/TASK_TREE.md) | the task-trees that own every change |
 | [`docs/decisions/`](docs/decisions/) | durable decisions and facts |
 | [`docs/models/`](docs/models/) | one book per model: its sources, and the route from them to the model |

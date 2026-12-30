@@ -163,6 +163,89 @@ semulith board run hello.hex --board uno-r3-lab-v0 --serial-script typed.script
 - **The fuses are those of the board,** also if your file has some: a crystal of 16 MHz, and a reset below 2.7 volts.
 - **Not there yet:** options for the button and for voltages at A0 to A5, which a program reads as the level of the pin; keeping the EEPROM after a run; `--save`, snapshots, `semulith board hardware` and `semulith board probe`. The board starts again by itself, so there is no `--restarts`.
 
+## The micro:bit V2
+
+`microbit-v2-lab-v0` is the micro:bit V2 with the chip nRF52833: an Arm processor of the kind Cortex-M4 at 64 MHz with a unit for fractions, 128 KiB of RAM, 512 KiB of flash memory, 25 lights, two buttons, a logo that feels a
+finger, a sensor for movement and direction, and a serial line to the USB socket, where a terminal listens at 115,200 bits a second.
+
+### A first program
+
+`examples/microbit/` has a C program that greets, shows a heart, repeats what you type, and ends after Enter:
+
+```c
+{{#include ../../../../examples/microbit/hello.c}}
+```
+
+`start.s` beside it is what runs before `main`, and `link.ld` says what goes where. With `clang` and `ld.lld`:
+
+```sh
+cd examples/microbit
+FOR="--target=thumbv7em-none-eabi -mcpu=cortex-m4"
+clang $FOR -c start.s -o start.o
+clang $FOR -Os -ffreestanding -c hello.c -o hello.o
+ld.lld -T link.ld start.o hello.o -o hello.elf
+```
+
+`typed.script` is the one of the HiFive1 above: it waits for the question and types `hi`.
+
+```sh
+semulith board run hello.elf --board microbit-v2-lab-v0 --serial-script typed.script
+```
+
+```text
+Hello from the micro:bit
+> hi
+bye
+board run: ended after 80669 steps; pc = 0x12a, r0 = 0x0
+the board was on for 0.004 s
+what the lights showed last:
+ . # . # .
+ # # # # #
+ # # # # #
+ . # # # .
+ . . # . .
+```
+
+The program lights one row after the other, two thousand times a second. The picture in the report has every light that was on in the last 50 to 100 milliseconds of the board's time, so you see what a person would see. A `.hex` file
+of the same program gives the same run:
+
+```sh
+llvm-objcopy -O ihex hello.elf hello.hex
+semulith board run hello.hex --board microbit-v2-lab-v0 --serial-script typed.script
+```
+
+### Run a program that was built for the board
+
+Take the ELF file that your tools write. A program of Zephyr greets like this:
+
+```sh
+semulith board run hello_world.elf --board microbit-v2-lab-v0 --steps 1000000
+```
+
+```text
+*** Booting Zephyr OS build 475e36234317 ***
+Hello World! bbc_microbit_v2/nrf52833
+board run: still running after 1000000 steps; the last exception: PendSV at 0x3b7e; pc = 0x5316, r0 = 0x20000580
+the board was on for 2.639 s
+```
+
+Zephyr goes on for ever after its greeting, so the run ends when its steps are spent, with exit status 3. That is no mistake. A step is what the processor does next, or a while in which it sleeps: four microseconds at most.
+With `--serial-script FILE` or `--serial-live FILE` you can talk to a program. Zephyr's shell answers `kernel version` and the like.
+
+### What to know
+
+- **The file is written into the flash memory,** from address 0, where the chip begins, and into the settings beside it that a user can make. A file with nothing for address 0 is refused: it was built to stand behind another
+  program, which the file would have to bring along.
+- **A program ends** when the processor stays where it is and nothing can come any more but a finger: no timer, no character, no other device at work. The exit status is 0 then. It has crashed, with status 1, when it stays in its
+  handler for faults.
+- **The chip starts again by itself** when the watchdog bites, when the program asks for it, and when a fault comes in the handler for faults. The report says how often, and where the last such fault was. So there is no `--restarts`.
+- **What the command tells you:** the lights, how often the chip started, and what a real board would not show: characters at a rate that the terminal does not read, accesses to an address where nothing is, to a memory that was
+  switched off, or to a block of the chip that has no model yet, and a pin that the chip and the board drove to different levels.
+- **The board lies still on a table,** its lights up, at 25 degrees, in the magnetic field of the middle of Europe. That is what the sensor measures.
+- **Blocks of the chip that have no model yet:** the radio with what encrypts for it; SPI, the analog converter, PWM, sound and USB. A program that needs one of them gets a fault at its first access.
+- **Programs of MakeCode and MicroPython** have not been tried here yet, and a `.hex` file that is for both versions of the board at once is refused.
+- **Not there yet:** options for the buttons, the logo, and how the board is held; the loudspeaker and the microphone; `--save`, snapshots, `semulith board hardware` and `semulith board probe`.
+
 ## Trying single instructions
 
 You need no board for that. The book of the AVR processor, in `docs/models/avre-plus-lab-v0/`, has a page "Running a program on it" with a short program that you can change:
