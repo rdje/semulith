@@ -76,6 +76,8 @@ Registered units:
   of the RP2040: outputs, inputs, pulls, and a mode that keeps a level. No board composes them yet.
 - **`rp2040-timer-lab-v0`** (kind: device) — `docs/models/rp2040-timer-lab-v0/`. The timer
   of the RP2040: microseconds in 64 bits, two ways to read them, and four alarms. No board composes it yet.
+- **`rp2040-watchdog-lab-v0`** (kind: device) — `docs/models/rp2040-watchdog-lab-v0/`. The watchdog
+  of the RP2040: a reset unless a program comes back in time, and the tick that is the chip's microsecond. No board composes it yet.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network
   device of VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 - **`computer-lab-v0`** (kind: board) — `docs/models/computer-lab-v0/`. The third board: the second one with

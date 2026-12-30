@@ -108,6 +108,13 @@ register description as data, and the Raspberry Pi Pico is a board that people h
   half to come round, which takes 72 minutes and would hang a program that is one microsecond late.
   The program of the data sheet clears an interrupt at + 0x3000, where other registers lose the bits that are written. So for a flag that place does what the first one does, and this is a rule.
   Ten thousand random steps ran beside a second account of the rules, in which an alarm counts down the ticks that it has left.
+  Slice j (`2026-12-30`, `SEMULITH-RP-0011`; evidence target/m0/devices/watchdog): **`rp2040-watchdog-lab-v0`**, the watchdog, dossier, book and model
+  (`crates/semulith-board/src/rp2040_watchdog.rs`). 32 rules, of which the data sheet leaves 11 open for a board, and 12 expected steps that were derived by hand from it.
+  Choice worth naming: after its own reset the watchdog is off. The data sheet says that the block is not reset when it resets the chip. Taken by the word, its counter would then be 0 with ENABLE still set, and
+  the chip would be reset for ever. It also says that the scratch registers persist, as if the others did not. Rejected: the reading by the word, because no program could then find out that the watchdog had
+  reset it, which is what REASON is for. A board that knows more can answer it otherwise.
+  The counter loses two in each tick. That is an error of the chip, and the model has it, because programs load twice the number.
+  The longest time comes out as 8,388,608 ticks, or 8.39 seconds at a microsecond each. The erratum says about 8.3.
 
 - ID: `MCU-RP2040.3` — **the chip, composed**
   Status: `pending`
@@ -129,7 +136,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2040.1` | `active` | slice b: the processor as a registered unit with its dossier and its book; done: the engine |
-| 2 | `MCU-RP2040.2` | `active` | slice j: the watchdog; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer |
+| 2 | `MCU-RP2040.2` | `active` | slice k: the serial port; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer, the watchdog |
 
 ## Decisions
 
@@ -160,6 +167,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `2026-12-30` | `MCU-RP2040.2` g | the tests, checks and planted faults of the functions of the pins | 472 tests pass; 80 of 80 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` h | the tests, checks and planted faults of the pads | 481 tests pass; 48 of 48 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` i | the tests, checks and planted faults of the timer | 491 tests pass; 64 of 64 faults caught |
+| `2026-12-30` | `MCU-RP2040.2` j | the tests, checks and planted faults of the watchdog | 500 tests pass; 56 of 56 faults caught |
 
 ## Commit Log
 
@@ -175,6 +183,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `MCU-RP2040.2` g | `SEMULITH-RP-0008` | the functions of the pins |
 | `MCU-RP2040.2` h | `SEMULITH-RP-0009` | the pads |
 | `MCU-RP2040.2` i | `SEMULITH-RP-0010` | the timer |
+| `MCU-RP2040.2` j | `SEMULITH-RP-0011` | the watchdog |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -258,8 +267,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — the board crate's other tests are among these 491 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2040.2` slice j (`2026-12-30`, `SEMULITH-RP-0011`):
+
+- [x] **ROOT CAUSE (the issue)** — the watchdog of the RP2040 had no model: `git ls-files crates/semulith-board/src/rp2040_watchdog.rs` named no file.
+- [x] **FIX** — `profiles/rp2040-watchdog-lab-v0/`, `docs/models/rp2040-watchdog-lab-v0/`, `crates/semulith-board/src/rp2040_watchdog.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 500 passed; 0 failed`, with the 12 expected steps and 64 checks; `python3 -B target/m0/devices/mutate.py watchdog rp2040_watchdog` → 56 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 500 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice j done (`SEMULITH-RP-0011`): the watchdog.
 - `2026-12-30`: `.2` slice i done (`SEMULITH-RP-0010`): the timer.
 - `2026-12-30`: `.2` slice h done (`SEMULITH-RP-0009`): the pads.
 - `2026-12-30`: `.2` slice g done (`SEMULITH-RP-0008`): the functions of the pins.
