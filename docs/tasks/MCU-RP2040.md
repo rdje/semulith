@@ -159,6 +159,12 @@ register description as data, and the Raspberry Pi Pico is a board that people h
   Choices worth naming. The registers alone would be a block that holds a priority and does nothing with it. So the unit has the arbiters too: whoever drives the bus says which masters want a port, and hears which one is let through.
   The order of the turns is an open point. The data sheet says that masters of the same priority have a port in turn, and does not say who begins.
   A counter is cleared by any value, as the text says, though its type in the table would clear only the bits that are written as 1. The counters of the cache have the same contradiction, and the same answer.
+  Slice r (`2026-12-30`, `SEMULITH-RP-0019`; evidence target/m0/devices/nor): **`spi-nor-lab-v0`**, reads of a flash memory without their command. The unit has 44 rules now, 16 of them open, and 17 expected steps.
+  A microcontroller that runs its program from such a memory saves eight clocks at each read when it leaves out the command. The mode bits of one read say so for the next, and the second boot stage of a Pico relies on it.
+  The data sheet at hand, that of the W25Q128JV, asks for the mode bits Fxh and does not say why. So the rules come from the data sheet of the RP2040: which value goes on, and with which clocks its boot program ends it.
+  Choices worth naming. It is a property of the type of memory, and the one of the HiFive1 Rev B does not have it: nothing at hand says that it does, and a program there would notice at once. The same holds for the second status register.
+  Without a command the memory cannot know over how many lines the host sends, so it takes its lines as they are in every clock. Rejected: to refuse frames of another form, as after a command. The boot program's way out of this state is such a frame.
+  Found on the way: the select pin of another device ended a command that was under way, though the memory's own pin had not moved. It does not any more, and has a test.
 
 - ID: `MCU-RP2040.3` — **the chip, composed**
   Status: `pending`
@@ -180,7 +186,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2040.1` | `active` | slice b: the processor as a registered unit with its dossier and its book; done: the engine |
-| 2 | `MCU-RP2040.2` | `active` | slice r: reads of a flash memory without their command; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer, the watchdog, the serial port, the interface of the flash memory, the cache of the flash memory, the power-on state machine, the supply and the reset of the chip, the identity and the settings of the chip, the arbiters of the bus |
+| 2 | `MCU-RP2040.2` | `active` | slice s: the USB controller; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer, the watchdog, the serial port, the interface of the flash memory, the cache of the flash memory, the power-on state machine, the supply and the reset of the chip, the identity and the settings of the chip, the arbiters of the bus, reads of a flash memory without their command |
 
 ## Decisions
 
@@ -219,6 +225,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `2026-12-30` | `MCU-RP2040.2` o | the tests, checks and planted faults of the supply and the reset of the chip | 567 tests pass; 82 of 82 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` p | the tests, checks and planted faults of the identity and the settings of the chip | 575 tests pass; 51 of 51 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` q | the tests, checks and planted faults of the arbiters of the bus | 585 tests pass; 47 of 47 faults caught |
+| `2026-12-30` | `MCU-RP2040.2` r | the tests, checks and planted faults of the flash memory | 593 tests pass; 100 of 100 faults caught |
 
 ## Commit Log
 
@@ -242,6 +249,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `MCU-RP2040.2` o | `SEMULITH-RP-0016` | the supply and the reset of the chip |
 | `MCU-RP2040.2` p | `SEMULITH-RP-0017` | the identity and the settings of the chip |
 | `MCU-RP2040.2` q | `SEMULITH-RP-0018` | the arbiters of the bus |
+| `MCU-RP2040.2` r | `SEMULITH-RP-0019` | reads of a flash memory without their command |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -389,8 +397,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — the board crate's other tests are among these 585 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2040.2` slice r (`2026-12-30`, `SEMULITH-RP-0019`):
+
+- [x] **ROOT CAUSE (the issue)** — the flash memory knew no read without its command: `git show HEAD:crates/semulith-board/src/flash.rs | grep -c goes_on` printed `0` (`rc=1`), and its notes said that continuous reading is not modelled.
+- [x] **FIX** — `crates/semulith-board/src/flash.rs` with its tests, checks and wrong devices; `profiles/spi-nor-lab-v0/` with five new rules, two changed ones and a second source; its book; `materials/requests.sexp`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 593 passed; 0 failed`, with 40,000 random reads beside a second account; `python3 -B target/m0/devices/mutate.py nor flash` → 100 planted faults, all caught.
+- [x] **NO REGRESSION** — the memory of the HiFive1 Rev B behaves as before: its tests and those of its board are among these (`cargo test -p semulith-board`), and none of them had to change.
+- [x] **LOCKSTEP** — the unit's dossier and book, the plan's chapter, the request for the missing data sheet, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice r done (`SEMULITH-RP-0019`): reads of a flash memory without their command.
 - `2026-12-30`: `.2` slice q done (`SEMULITH-RP-0018`): the arbiters of the bus.
 - `2026-12-30`: `.2` slice p done (`SEMULITH-RP-0017`): the identity and the settings of the chip.
 - `2026-12-30`: `.2` slice o done (`SEMULITH-RP-0016`): the supply and the reset of the chip.

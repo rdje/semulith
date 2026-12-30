@@ -6,6 +6,8 @@ const READING: &str =
     include_str!("../../../../profiles/spi-nor-lab-v0/expectations/reading.expected.sexp");
 const WRITING: &str =
     include_str!("../../../../profiles/spi-nor-lab-v0/expectations/writing.expected.sexp");
+const GOING_ON: &str =
+    include_str!("../../../../profiles/spi-nor-lab-v0/expectations/going-on.expected.sexp");
 const RESET_FILE: &str =
     include_str!("../../../../profiles/spi-nor-lab-v0/expectations/reset.expected.sexp");
 
@@ -557,4 +559,259 @@ fn a_frame_in_another_form_ends_the_command() {
         ..one(byte)
     });
     assert_eq!(say(&mut flash, &frames)[4], 9);
+}
+
+// ---- reads without their command -------------------------------------------------------------------------------------------
+
+/// The type of memory that has all of it.
+const GOING: Part = Part {
+    size: 2 << 20,
+    goes_on: true,
+    has_second_status: true,
+};
+
+/// The clocks between the mode bits and the data of `EBh`.
+fn four_clocks() -> Vec<Frame> {
+    let frame = Frame {
+        bits: 4,
+        ..over(4, None)
+    };
+    vec![frame; 4]
+}
+
+fn driven(lanes: u32, bytes: &[u8]) -> Vec<Frame> {
+    bytes.iter().map(|byte| over(lanes, Some(*byte))).collect()
+}
+
+#[test]
+fn a_read_without_its_command() {
+    let mut flash = Flash::of(GOING);
+    assert!(flash.put(0x1000, &[0x10, 0x32, 0x54, 0x76]));
+    let released = |count| vec![over(4, None); count];
+    let stimulus = [
+        (
+            vec![
+                [driven(1, &[0xEB]), driven(4, &[0, 0x10, 0, 0xA0])].concat(),
+                four_clocks(),
+                released(1),
+            ],
+            1,
+        ),
+        (
+            vec![driven(4, &[0, 0x10, 2, 0xA0]), four_clocks(), released(2)],
+            2,
+        ),
+    ];
+    let steps = steps(GOING_ON);
+    assert_eq!(steps.len(), 3);
+    for (number, (frames, count)) in stimulus.into_iter().enumerate() {
+        let mut answers = say(&mut flash, &frames.concat());
+        let came = answers.split_off(answers.len() - count);
+        observe(&mut flash, &came, number + 1, &steps[number]);
+    }
+    say(&mut flash, &released(16));
+    send(&mut flash, &[0xFF, 0xFF]);
+    let came = send(&mut flash, &[0x03, 0, 0x10, 1, 0]).split_off(4);
+    observe(&mut flash, &came, 3, &steps[2]);
+}
+
+/// A second account, clock by clock: what comes back, and whether the next read has no command.
+fn account(bytes: &[u8], lines: u32, frames: &[Frame]) -> (Vec<u8>, bool) {
+    let (mut heard, mut clock, mut is_lost) = (Vec::new(), 0, false);
+    let data_begin = 32 / lines + if lines == 4 { 4 } else { 0 };
+    let mut answers = Vec::new();
+    let number = |levels: &[bool]| {
+        levels
+            .iter()
+            .fold(0_usize, |sum, level| 2 * sum + usize::from(*level))
+    };
+    let mut count = 0;
+    for frame in frames {
+        let mut answer = 0xFF;
+        if clock < data_begin {
+            for at in 0..frame.bits.div_ceil(frame.lanes) {
+                for line in (0..lines).rev() {
+                    let bit = 7 - (at * frame.lanes + frame.lanes - 1 - line.min(frame.lanes - 1));
+                    let is_driven = line < frame.lanes && frame.sent.is_some();
+                    heard.push(!is_driven || frame.sent.unwrap() >> bit & 1 != 0);
+                }
+                clock += 1;
+            }
+            is_lost = clock > data_begin;
+        } else if !is_lost && frame.lanes == lines && frame.bits == 8 {
+            answer = bytes[(number(&heard[..24]) + count) % bytes.len()];
+            count += 1;
+        } else {
+            is_lost = true;
+        }
+        answers.push(answer);
+    }
+    (answers, heard.len() < 32 || number(&heard[24..32]) == 0xA0)
+}
+
+#[test]
+fn random_reads_without_their_command() {
+    let mut seed = 0x2545_F491_4F6C_DD1D_u64;
+    let mut random = |below: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed >> 16) % below
+    };
+    let mut flash = Flash::of(GOING);
+    let content: Vec<u8> = (0..GOING.size)
+        .map(|at| (at ^ at >> 7 ^ at >> 13) as u8)
+        .collect();
+    assert!(flash.put(0, &content));
+    let (mut without, mut ended, mut lost) = (0, 0, 0);
+    let mut open = None;
+    for _ in 0..40_000 {
+        let lines = open.unwrap_or(if random(2) == 0 { 2 } else { 4 });
+        let mode = [0xA0, 0xA0, 0xA0, 0xA0, 0xF0, 0xFF, 0xA5, 0x20][random(8) as usize];
+        let address = [
+            random(256) as u8,
+            random(256) as u8,
+            random(256) as u8,
+            mode,
+        ];
+        let mut frames = driven(lines, &address);
+        if lines == 4 {
+            frames.extend(four_clocks());
+        }
+        frames.extend(vec![over(lines, None); random(4) as usize]);
+        if open.is_some() && random(4) == 0 {
+            // Whatever a host sends that means something else.
+            frames = (0..random(24))
+                .map(|_| {
+                    let lanes = 1 << random(3);
+                    let sent =
+                        [None, Some(0xFF), Some(0xA0), Some(random(256) as u8)][random(4) as usize];
+                    let bits = if random(4) == 0 { lanes } else { 8 };
+                    Frame {
+                        bits,
+                        ..over(lanes, sent)
+                    }
+                })
+                .collect();
+        }
+        let (answers, goes_on) = account(&content, lines, &frames);
+        let mut all = frames.clone();
+        let code = if lines == 2 { 0xBB } else { 0xEB };
+        if open.is_none() {
+            all.insert(0, one(code));
+        }
+        let before = flash.notes().out_of_form;
+        let mut came = say(&mut flash, &all);
+        if open.is_none() {
+            assert_eq!(came.remove(0), 0xFF);
+        }
+        assert_eq!(came, answers, "{open:?} {all:x?}");
+        without += u32::from(open.is_some());
+        ended += u32::from(!goes_on);
+        lost += u32::from(flash.notes().out_of_form != before);
+        open = goes_on.then_some(lines);
+        assert_eq!(flash.goes_on.map(|shape| shape.address), open);
+    }
+    assert!(
+        without > 10_000 && ended > 5_000 && lost > 1_000,
+        "{without} {ended} {lost}"
+    );
+}
+
+#[test]
+fn the_mode_bits_of_a_memory_that_cannot_go_on() {
+    for (code, lines) in [(0xBB, 2), (0xEB, 4)] {
+        let mut flash = filled();
+        say(
+            &mut flash,
+            &[driven(1, &[code]), driven(lines, &[0, 0, 5, 0xA0])].concat(),
+        );
+        assert_eq!(send(&mut flash, &[0x03, 0, 0, 7, 0])[4], 7);
+        assert_eq!(flash.notes(), Notes::default());
+    }
+}
+
+#[test]
+fn the_other_reads_have_no_mode_bits() {
+    let mut flash = Flash::of(GOING);
+    assert!(flash.put(0, &[1, 2, 3]));
+    for code in [0x0B, 0x3B, 0x6B] {
+        // The pause has the same bits as the mode that goes on.
+        send(&mut flash, &[code, 0, 0, 0, 0xA0]);
+        assert_eq!(send(&mut flash, &[0x03, 0, 0, 1, 0])[4], 2, "{code:#x}");
+    }
+}
+
+#[test]
+fn a_clock_mode_that_it_does_not_have() {
+    let mut flash = Flash::of(GOING);
+    let first = [driven(1, &[0xEB]), driven(4, &[0, 0, 0, 0xA0])].concat();
+    say(&mut flash, &first);
+    let other: Vec<Frame> = driven(4, &[0, 0, 0, 0xFF])
+        .into_iter()
+        .map(|frame| Frame { mode: 1, ..frame })
+        .collect();
+    assert_eq!(say(&mut flash, &other), [0xFF; 4]);
+    assert_eq!(flash.notes().out_of_form, 1);
+    assert!(flash.goes_on.is_some(), "no mode bits have come");
+}
+
+#[test]
+fn another_size_and_the_second_status() {
+    let mut flash = Flash::of(GOING);
+    assert_eq!(flash.bytes().len(), 2 * 1024 * 1024);
+    assert!(flash.put(5, &[0x77]) && !flash.put(GOING.size, &[0]));
+    // An address behind the end counts from the start.
+    assert_eq!(send(&mut flash, &[0x03, 0x20, 0, 5, 0])[4], 0x77);
+    assert_eq!(send(&mut flash, &[0x35, 0, 0])[1..], [2, 2]);
+    // The time for everything goes by the size.
+    send(&mut flash, &[0x06]);
+    send(&mut flash, &[0xC7]);
+    pass(&mut flash, 4_999_999);
+    assert_eq!(send(&mut flash, &[0x35, 0])[1], 2, "also while it writes");
+    assert_eq!(status(&mut flash), 0b11);
+    pass(&mut flash, 1);
+    assert_eq!(status(&mut flash), 0);
+    assert_eq!(flash.bytes()[5], 0xFF);
+    // While a reset is under way it gives none.
+    send(&mut flash, &[0x66]);
+    send(&mut flash, &[0x99]);
+    assert_eq!(send(&mut flash, &[0x35, 0])[1], 0xFF);
+}
+
+#[test]
+fn an_address_in_another_form() {
+    for (code, lines) in [(0x03, 1), (0x20, 1), (0xBB, 2), (0xEB, 4)] {
+        let right = over(lines, Some(0));
+        let others = [1, 2, 4].into_iter().filter(|lanes| *lanes != lines);
+        let forms = others.map(|lanes| over(lanes, Some(0)));
+        for form in forms.chain([Frame { bits: 7, ..right }]) {
+            for place in 0..3 {
+                let mut flash = filled();
+                let mut frames = vec![right; 3];
+                frames[place] = form;
+                frames.insert(0, one(code));
+                frames.extend(vec![over(lines, None); 8]);
+                assert_eq!(say(&mut flash, &frames), [0xFF; 12], "{code:#x} {form:?}");
+                assert_eq!(flash.notes().out_of_form, 1);
+            }
+        }
+    }
+}
+
+#[test]
+fn the_pin_of_another_device_changes_nothing() {
+    let mut flash = filled();
+    flash.select(0b10);
+    for byte in [0x03, 0, 0] {
+        flash.transfer(one(byte));
+        flash.select(0b00);
+        flash.select(0b10);
+    }
+    flash.transfer(one(0x21));
+    assert_eq!(flash.transfer(one(0)), 0x21);
+    flash.select(0b11);
+    flash.select(0b01);
+    assert_eq!(flash.transfer(one(0x9F)), 0xFF);
+    assert_eq!(flash.notes(), Notes::default());
 }

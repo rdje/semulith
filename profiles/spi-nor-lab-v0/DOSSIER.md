@@ -10,8 +10,11 @@ commands. Opened by `MCU-FE310.3` (`2026-12-29`, [`docs/tasks/MCU-FE310.md`](../
 
 ## The source
 
-One ([`sources.sexp`](sources.sexp)): the data sheet of the W25Q128JV, revision F. Its sections on how commands work, on the status, on the seventeen
+Two ([`sources.sexp`](sources.sexp)). The first is the data sheet of the W25Q128JV, revision F. Its sections on how commands work, on the status, on the eighteen
 commands below and on their times were read. Memories of this kind share these commands. What may differ from maker to maker is marked as open.
+
+The second is the data sheet of the RP2040, which takes its programs from such a memory. It says how a read goes without its command, and how
+that ends. The W25Q16JV beside it on a Raspberry Pi Pico has a data sheet of its own, which the project does not have yet (`REQ-FLASH-W25Q16JV`).
 
 ## The commands
 
@@ -24,6 +27,7 @@ commands below and on their times were read. Memories of this kind share these c
 | `BBh` | reads | 2 lines | 4 clocks, for the mode bits | 2 lines |
 | `EBh` | reads | 4 lines | 6 clocks, 2 of them for the mode bits | 4 lines |
 | `05h` | gives the status | none | none | 1 line |
+| `35h` | gives the second status, if the memory has one | none | none | 1 line |
 | `06h` | enables writing | none | none | none |
 | `04h` | disables writing | none | none | none |
 | `02h` | programs up to 256 bytes | 1 line | none | 1 line |
@@ -46,15 +50,18 @@ model counts it, so that a mistake in a program is noticed here and not on a boa
 | --- | --- | --- |
 | `MODES-OTHER` | a command in clock mode 1 or 2 | does nothing, and is counted |
 | `END` | an address behind the end | counts from the start again |
-| `MODE-BITS` | other mode bits | they are not looked at |
+| `MODE-BITS` | other mode bits | they are like Fxh |
+| `GO-ON` | a read without its command | the memory of a board says so, and that of the HiFive1 Rev B has none: it does not look at the mode bits |
+| `GO-ON-CUT` | a read that ends before its mode bits | changes nothing, and the next one needs no command either |
 | `QUAD-ENABLE` | the commands over four lines | they work, as if the bit QE were set |
+| `STATUS-2` | the second status register | the memory of a board says so, and that of the HiFive1 Rev B has none |
 | `PAUSE-OTHER` | a read in another form | gives nothing, and is counted |
 | `PROGRAM-OVER` | programming a byte that is not erased | turns ones into zeros, and never the other way |
 | `PROGRAM-NOTHING` | 02h without data | does nothing, and writing stays enabled |
 | `MORE` | a command without data that goes on | does nothing, and is counted |
 | `TIMES` | the time of a write | the typical one, and 10 s for the whole memory, which has a quarter of the size |
 | `RESET-BUSY` | a reset during a write | is ignored, and counted |
-| `OTHER` | a command that is not among the seventeen | gets no answer, and is counted |
+| `OTHER` | a command that is not among the eighteen | gets no answer, and is counted |
 | `SIZE` | the size | 4 MiB |
 | `NEW` | a memory that nobody has written | holds FFh everywhere |
 
@@ -66,7 +73,7 @@ The model holds the bytes, the latch that enables writing, and one time ([`state
 
 | Document | Holds |
 | --- | --- |
-| `requirements.sexp` | 39 rules: 26 the data sheet states, 13 that a board has to answer |
-| `contract-obligations.sexp` | the same 39 as promises, each with a positive and a negative check in `crates/semulith-board/src/flash/checks.rs` |
-| `expectations/` | 14 steps in 3 files |
+| `requirements.sexp` | 44 rules: 28 the data sheet states, 16 that a board has to answer |
+| `contract-obligations.sexp` | the same 44 as promises, each with a positive and a negative check in `crates/semulith-board/src/flash/checks.rs` |
+| `expectations/` | 17 steps in 4 files |
 | `sources.sexp`, `state.sexp`, `profile.sexp`, `identity.sexp` | the pin, the state, the decisions, the release identity |

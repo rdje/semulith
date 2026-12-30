@@ -21,4 +21,6 @@
       (checked (candidate "the command under way: its code, its address, what is left of its pause, and the bytes to be programmed") (present true) (why "It arrives in frames, and a write begins when the select pin rises.")))
     (candidates
       (checked (candidate "how worn a block is") (present false) (why "A real memory bears about 100,000 erasures of a block (§2). The model counts none.")))
+    (candidates
+      (checked (candidate "that the next read has no command") (present true) (why "The mode bits of the last one said so.")))
     (consequence "The model holds these beside the memory.")))

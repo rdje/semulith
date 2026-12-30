@@ -1,9 +1,9 @@
-//! The contract checks of the serial flash memory, realized (`MCU-FE310.3`).
+//! The contract checks of the serial flash memory, realized (`MCU-FE310.3`, `MCU-RP2040.2`).
 //!
 //! [`crate::contract`] says what a check is, and [`wrong`] has the memories that each break one of the
-//! contract's 39 obligations.
+//! contract's 44 obligations.
 //!
-//! Thirteen obligations record what the data sheet leaves open or to the type of the memory. Their
+//! Sixteen obligations record what the data sheet leaves open or to the type of the memory. Their
 //! examinations hold the model to its own choice, which is not a fact about a memory on a board: the first
 //! line of each says so.
 use super::*;
@@ -142,7 +142,47 @@ pub static CHECKS: &[ContractCheck<Wrong>] = &[
     ContractCheck {
         id: "CHK-NOR-MODE-BITS-NEG",
         obligation: "OB-NOR-MODE-BITS",
-        evidence: Evidence::Refuses(mode_bits, Wrong::LooksAtTheModeBits),
+        evidence: Evidence::Refuses(mode_bits, Wrong::TakesOtherModeBits),
+    },
+    ContractCheck {
+        id: "CHK-NOR-GO-ON-POS",
+        obligation: "OB-NOR-GO-ON",
+        evidence: Evidence::Keeps(go_on),
+    },
+    ContractCheck {
+        id: "CHK-NOR-GO-ON-NEG",
+        obligation: "OB-NOR-GO-ON",
+        evidence: Evidence::Refuses(go_on, Wrong::AlwaysNeedsItsCommand),
+    },
+    ContractCheck {
+        id: "CHK-NOR-GO-ON-END-POS",
+        obligation: "OB-NOR-GO-ON-END",
+        evidence: Evidence::Keeps(go_on_end),
+    },
+    ContractCheck {
+        id: "CHK-NOR-GO-ON-END-NEG",
+        obligation: "OB-NOR-GO-ON-END",
+        evidence: Evidence::Refuses(go_on_end, Wrong::GoesOnForEver),
+    },
+    ContractCheck {
+        id: "CHK-NOR-GO-ON-LEAVE-POS",
+        obligation: "OB-NOR-GO-ON-LEAVE",
+        evidence: Evidence::Keeps(go_on_leave),
+    },
+    ContractCheck {
+        id: "CHK-NOR-GO-ON-LEAVE-NEG",
+        obligation: "OB-NOR-GO-ON-LEAVE",
+        evidence: Evidence::Refuses(go_on_leave, Wrong::TakesOnlyItsOwnFrames),
+    },
+    ContractCheck {
+        id: "CHK-NOR-GO-ON-CUT-POS",
+        obligation: "OB-NOR-GO-ON-CUT",
+        evidence: Evidence::Keeps(go_on_cut),
+    },
+    ContractCheck {
+        id: "CHK-NOR-GO-ON-CUT-NEG",
+        obligation: "OB-NOR-GO-ON-CUT",
+        evidence: Evidence::Refuses(go_on_cut, Wrong::EndsWithACutRead),
     },
     ContractCheck {
         id: "CHK-NOR-QUAD-ENABLE-POS",
@@ -153,6 +193,16 @@ pub static CHECKS: &[ContractCheck<Wrong>] = &[
         id: "CHK-NOR-QUAD-ENABLE-NEG",
         obligation: "OB-NOR-QUAD-ENABLE",
         evidence: Evidence::Refuses(quad_enable, Wrong::QuadIsNotEnabled),
+    },
+    ContractCheck {
+        id: "CHK-NOR-STATUS-2-POS",
+        obligation: "OB-NOR-STATUS-2",
+        evidence: Evidence::Keeps(status_2),
+    },
+    ContractCheck {
+        id: "CHK-NOR-STATUS-2-NEG",
+        obligation: "OB-NOR-STATUS-2",
+        evidence: Evidence::Refuses(status_2, Wrong::HasNoQuadBit),
     },
     ContractCheck {
         id: "CHK-NOR-PAUSE-OTHER-POS",
@@ -421,6 +471,20 @@ fn over(lanes: u32, bytes: &[u8]) -> Vec<Frame> {
     bytes.iter().map(frame).collect()
 }
 
+/// A read from its address on: the address, the mode bits, the pause, and one byte.
+fn on(lanes: u32, at: u32, mode: u8) -> Vec<Frame> {
+    let [_, high, middle, low] = at.to_be_bytes();
+    let address = over(lanes, &[high, middle, low, mode]);
+    let nothing = Frame {
+        mode: 0,
+        lanes,
+        bits: 8,
+        sent: None,
+    };
+    let clocks = if lanes == 4 { 4 } else { 0 };
+    [address, pause(4, clocks), vec![nothing]].concat()
+}
+
 /// The clocks of a pause over so many lines, which nobody drives.
 fn pause(lanes: u32, clocks: u32) -> Vec<Frame> {
     let frame = Frame {
@@ -432,7 +496,44 @@ fn pause(lanes: u32, clocks: u32) -> Vec<Frame> {
     vec![frame; clocks as usize]
 }
 
+/// A type of memory that can go on reading, and has the second status register.
+const GOING: Part = Part {
+    size: 2 << 20,
+    goes_on: true,
+    has_second_status: true,
+};
+
 impl Port {
+    /// One of that type with [`HERE`] in it, whose first read had these mode bits, over two or four lines.
+    fn going(wrong: Option<Wrong>, lanes: u32, mode: u8) -> Result<Self, String> {
+        let mut port = Self::on(Flash::of(GOING), &[(0x1000, &HERE)], wrong);
+        let code = over(1, &[if lanes == 2 { 0xBB } else { 0xEB }]);
+        let first = [code, on(lanes, 0x1000, mode)].concat();
+        port.gives(&first, &HERE[..1], "the first read")?;
+        Ok(port)
+    }
+
+    /// The last frames of a command bring back `wanted`.
+    fn gives(&mut self, frames: &[Frame], wanted: &[u8], what: &str) -> Outcome {
+        let mut answers = self.say(frames);
+        let came = answers.split_off(answers.len() - wanted.len());
+        held(came == wanted, || {
+            format!("{what}: {came:02x?}, not {wanted:02x?}")
+        })
+    }
+
+    /// The next read needs no command, or it needs one.
+    fn needs(&mut self, lanes: u32, a_command: bool) -> Outcome {
+        if a_command {
+            return self.has(0x1001, 0x32, "a read with its command");
+        }
+        self.gives(
+            &on(lanes, 0x1002, 0xFF),
+            &HERE[2..3],
+            "a read without a command",
+        )
+    }
+
     /// A memory with [`HERE`] in it.
     fn with(wrong: Option<Wrong>) -> Self {
         Self::new(&[(0x1000, &HERE)], wrong)
@@ -605,13 +706,94 @@ fn quad_address(wrong: Option<Wrong>) -> Outcome {
 
 /// The choice: they are not looked at.
 fn mode_bits(wrong: Option<Wrong>) -> Outcome {
-    let mut port = Port::with(wrong);
-    for bits in [0xF0, 0xA0, 0x00] {
-        port.reads(0xBB, 2, &over(2, &[bits]), 2)?;
-        port.reads(0xEB, 4, &[over(4, &[bits]), pause(4, 4)].concat(), 4)?;
+    for lanes in [2, 4] {
+        for mode in [0x00, 0x20, 0xA5, 0xAF, 0xE0] {
+            Port::going(wrong, lanes, mode)?.needs(lanes, true)?;
+        }
     }
-    // The next command begins with its code all the same.
-    port.has(0x1000, 0x10, "the next command")
+    Ok(())
+}
+
+/// The choice: a parameter. The memory of the HiFive1 Rev B does not go on.
+fn go_on(wrong: Option<Wrong>) -> Outcome {
+    for lanes in [2, 4] {
+        let mut port = Port::going(wrong, lanes, 0xA0)?;
+        for (at, byte) in (0x1000..).zip(HERE) {
+            port.gives(&on(lanes, at, 0xA0), &[byte], "a read without a command")?;
+        }
+        let mut port = Port::with(wrong);
+        let code = over(1, &[if lanes == 2 { 0xBB } else { 0xEB }]);
+        port.gives(
+            &[code, on(lanes, 0x1000, 0xA0)].concat(),
+            &HERE[..1],
+            "a read",
+        )?;
+        port.needs(lanes, true)?;
+    }
+    Ok(())
+}
+
+fn go_on_end(wrong: Option<Wrong>) -> Outcome {
+    for lanes in [2, 4] {
+        for mode in [0xF0, 0xFF] {
+            Port::going(wrong, lanes, mode)?.needs(lanes, true)?;
+            let mut port = Port::going(wrong, lanes, 0xA0)?;
+            port.gives(
+                &on(lanes, 0x1003, mode),
+                &HERE[3..],
+                "the last one without a command",
+            )?;
+            port.needs(lanes, true)?;
+        }
+    }
+    Ok(())
+}
+
+fn go_on_leave(wrong: Option<Wrong>) -> Outcome {
+    for lanes in [2, 4] {
+        // Every line is high, whether the host drives it or not.
+        for high in [
+            over(1, &[0xFF; 4]),
+            over(2, &[0xFF; 8]),
+            over(4, &[0xFF; 16]),
+            pause(1, 32),
+        ] {
+            let mut port = Port::going(wrong, lanes, 0xA0)?;
+            port.say(&high);
+            port.send(&[0xFF; 2]);
+            port.needs(lanes, true)?;
+        }
+    }
+    Ok(())
+}
+
+/// The choice: nothing changes, and the next one needs no command either.
+fn go_on_cut(wrong: Option<Wrong>) -> Outcome {
+    for lanes in [2, 4] {
+        for count in 0..4 {
+            let mut port = Port::going(wrong, lanes, 0xA0)?;
+            port.say(&on(lanes, 0x1000, 0xFF)[..count]);
+            port.needs(lanes, false)?;
+        }
+    }
+    Ok(())
+}
+
+/// The choice: a parameter. The memory of the HiFive1 Rev B has none, and does not know the command.
+fn status_2(wrong: Option<Wrong>) -> Outcome {
+    let mut port = Port::on(Flash::of(GOING), &[], wrong);
+    for enable in [0x04, 0x06] {
+        port.send(&[enable]);
+        let status = port.say(&over(1, &[0x35, 0, 0]));
+        held(status[1..] == [2, 2], || {
+            format!("the second status is {status:02x?}")
+        })?;
+    }
+    let mut port = Port::with(wrong);
+    let status = port.say(&over(1, &[0x35, 0]))[1];
+    held(status == 0xFF && port.flash.notes().unknown == 1, || {
+        format!("there it is {status:#04x}")
+    })
 }
 
 /// The choice: they work.

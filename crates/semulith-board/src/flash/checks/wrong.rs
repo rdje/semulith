@@ -1,5 +1,8 @@
-//! Memories that each break one of the contract's 39 obligations, for its negative checks.
+//! Memories that each break one of the contract's 44 obligations, for its negative checks.
 use super::super::*;
+
+/// Longer than any write takes.
+const TO_ERASE_ALL: u64 = 100 * TO_ERASE_MIB;
 
 /// A memory that breaks one obligation and is the model in everything else.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -28,8 +31,18 @@ pub enum Wrong {
     DualAddressPausesLonger,
     /// `EBh` has a pause of 2 clocks after its mode bits.
     QuadAddressPausesShorter,
-    /// With other mode bits than Fxh a read gives nothing.
-    LooksAtTheModeBits,
+    /// A read needs its command, whatever the mode bits of the one before.
+    AlwaysNeedsItsCommand,
+    /// The mode bits `F0h` let the next read begin without its command.
+    GoesOnForEver,
+    /// So do `A5h`.
+    TakesOtherModeBits,
+    /// While it waits for an address it takes nothing but frames over its own lines.
+    TakesOnlyItsOwnFrames,
+    /// A read that is cut off before its mode bits is the last one without a command.
+    EndsWithACutRead,
+    /// The second status register is empty.
+    HasNoQuadBit,
     /// The commands over four lines are not taken.
     QuadIsNotEnabled,
     /// A pause that is too long is taken for the right one.
@@ -105,7 +118,10 @@ struct Before {
 
 impl Port {
     pub fn new(content: &[(usize, &[u8])], wrong: Option<Wrong>) -> Self {
-        let mut flash = Flash::new();
+        Self::on(Flash::new(), content, wrong)
+    }
+
+    pub fn on(mut flash: Flash, content: &[(usize, &[u8])], wrong: Option<Wrong>) -> Self {
         if wrong == Some(Wrong::IsNewWithZeros) {
             flash.bytes.fill(0);
         }
@@ -162,6 +178,16 @@ impl Port {
             }
         }
         self.flash.select(is_high.into());
+        match self.wrong {
+            Some(Wrong::AlwaysNeedsItsCommand) if !is_high => {
+                self.flash.command = None;
+                self.flash.is_open = false;
+            }
+            Some(Wrong::EndsWithACutRead) if rises && before.heard < 32 => {
+                self.flash.goes_on = None
+            }
+            _ => {}
+        }
         if !rises {
             if self.is(Wrong::GoesOnAfterTheRise) && before.command.is_some() {
                 self.flash.command = before.command;
@@ -218,7 +244,7 @@ impl Port {
     pub fn transfer(&mut self, mut frame: Frame) -> u8 {
         let is_first = self.flash.command.is_none() && self.flash.heard == 0;
         let code = self.flash.command.map(|shape| shape.command);
-        let has_address = self.flash.heard == 3;
+        let has_address = self.flash.heard >= 24;
         let is_high = !self.flash.is_selected;
         match self.wrong {
             Some(Wrong::HearsWithoutItsPin) => self.flash.is_selected = true,
@@ -239,11 +265,16 @@ impl Port {
             Some(Wrong::CutsALongPause) if has_address && self.flash.pause > 0 => {
                 self.flash.pause = self.flash.pause.max(frame.bits.div_ceil(frame.lanes));
             }
-            Some(Wrong::LooksAtTheModeBits) if matches!(code, Some(0xBB | 0xEB)) && has_address => {
-                let is_right = frame.sent.is_some_and(|bits| bits >> 4 == 0xF);
-                if self.flash.pause >= 4 && !is_right && frame.sent.is_some() {
-                    self.flash.command = None;
-                    self.flash.heard = u32::MAX;
+            Some(Wrong::GoesOnForEver) if has_address && frame.sent == Some(0xF0) => {
+                frame.sent = Some(0xA0)
+            }
+            Some(Wrong::TakesOtherModeBits) if has_address && frame.sent == Some(0xA5) => {
+                frame.sent = Some(0xA0);
+            }
+            Some(Wrong::TakesOnlyItsOwnFrames) if self.flash.is_open => {
+                let lanes = self.flash.command.map_or(0, |shape| shape.address);
+                if !has_address && frame.lanes != lanes {
+                    return 0xFF;
                 }
             }
             Some(Wrong::IgnoresWhatFollows) => {
@@ -283,15 +314,16 @@ impl Port {
         let is_read =
             code.is_some_and(|code| matches!(code, 0x03 | 0x0B | 0x3B | 0x6B | 0xBB | 0xEB));
         match self.wrong {
-            Some(Wrong::LowestAddressByteFirst) if !has_address && self.flash.heard == 3 => {
+            Some(Wrong::LowestAddressByteFirst) if !has_address && self.flash.heard == 24 => {
                 let [_, high, middle, low] = self.flash.address.to_be_bytes();
                 self.flash.address = u32::from_be_bytes([0, low, middle, high]);
             }
-            Some(Wrong::HasTwoMegabytes) if self.flash.heard == 3 => self.flash.address %= 2 << 20,
+            Some(Wrong::HasTwoMegabytes) if self.flash.heard >= 24 => self.flash.address %= 2 << 20,
             Some(Wrong::StaysAtItsByte) if is_read && has_address => self.flash.address = address,
             Some(Wrong::OnesBehindTheEnd) if is_read && has_address && address as usize >= SIZE => {
                 return 0xFF;
             }
+            Some(Wrong::HasNoQuadBit) if code == Some(READ_STATUS_2) => return 0,
             Some(Wrong::StatusOnce) if code == Some(READ_STATUS) => {
                 self.flash.command = None;
                 self.flash.heard = u32::MAX;

@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0019 (leaf MCU-RP2040.2 slice r) — A flash memory that is read without being told to
+
+A microcontroller that runs its program from a serial flash memory sends a command and an address for each read. The Raspberry Pi Pico leaves the command
+out: one read tells the memory that the next one is a read too. The model of such a memory can do that now, if the type of memory can, and it leaves that
+state in the way the Pico's boot program asks for. 100 mistakes planted on purpose were all caught. The data sheet of the very memory on a Pico is asked for.
+
 ## SEMULITH-RP-0018 (leaf MCU-RP2040.2 slice q) — Who comes first on the bus of the RP2040
 
 In the microcontroller of the Raspberry Pi Pico two processors and a DMA controller share the memories. When two of them want the same one, an arbiter
@@ -279,9 +285,4 @@ a program which reads the halves in the wrong order gets wrong. A reset leaves t
 The real-time clock of QEMU's RISC-V machine has a dossier, a book and a model, `goldfish-rtc-lab-v0`. It counts nanoseconds since 1970 and has an alarm. The model never asks
 the computer for the time: the board says at which date it is switched on, so a run can be repeated. The contract has 29 rules, and 51 mistakes planted on
 purpose were all caught. No board uses it yet.
-
-## SEMULITH-BC-0005 (leaf BOARD-COMPOSE.3 slice f) — A board says what it is
-
-`semulith board hardware --board NAME` writes a board's hardware description, from the same definition as the machine, so another project can
-check its own against it. `semulith version` names the build. **A run whose steps are spent has exit status 3 now, where it had 1.**
 
