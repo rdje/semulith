@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-AV-0011 (leaf MCU-AVR.2 slice i) — The Arduino UNO starts anew when a program hangs
+
+What resets the ATmega328P has a model: the supply when it comes, a supply that falls too low, the button at the pin RESET, and the watchdog. Each leaves a flag, so that a program can see why it starts. The watchdog is a timer with a clock of its own that a
+program has to restart now and then. If it does not, the watchdog warns it with an interrupt, or resets the chip, or does both in turn, after 16 milliseconds at the earliest and 8 seconds at the latest.
+
+The contract has 36 rules, and 10 of them are points that the data sheet leaves open. In the tests 400 random programs run beside a list of the times at which each restarted its watchdog, and 200 chips get random supplies and levels at the pin.
+Each of 161 changes to single lines of the model was noticed by a test.
+
 ## SEMULITH-AV-0010 (leaf MCU-AVR.2 slice h) — The Arduino UNO can sleep
 
 The clock of the ATmega328P has a model, with everything that stops it. Fuses choose where the clock comes from and how long it needs to start. A program can divide it by up to 256, switch single modules off, or put the chip to sleep in six ways, from a short
@@ -272,14 +280,4 @@ purpose were all caught. No board uses it yet.
 The microcontroller of the Raspberry Pi Pico gets its first device. The reset controller holds 25 parts of the chip after a power-up, and a
 program lets go what it needs. What all devices of the chip share came with it: each register can be written, toggled, set and cleared bit by
 bit. The contract has 17 rules, a book and a model, and 60 mistakes planted on purpose were all caught. No board uses it yet.
-
-## SEMULITH-RP-0001 (leaf MCU-RP2040.1 slice a) — The first Arm processor: an engine for the Cortex-M0+
-
-Arm's Cortex-M0+ is the processor of Raspberry Pi's RP2040 and of many other microcontrollers. Its engine is a new crate, `semulith-armv6m`. The 86
-instructions stand in `definitions/arm/v6m.sexp`, one row each, and a generator makes a function of each row. Exceptions, the interrupt controller, the
-timer and the protection of memory are there too.
-
-65 tests pass, one of which compares every 16-bit instruction with a second reading of the manual. Random programs gave the same registers as
-QEMU's processors at each of 15,393,049 steps. 2,597 changes were made to the crate one at a time, and the tests noticed each one that changes
-what the processor does. The engine is not yet part of a board, and has no dossier yet.
 
