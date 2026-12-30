@@ -10,7 +10,7 @@ architecture, and a processor is that engine with options.
 | Architecture | Processors | State | Manuals that are missing | Judge |
 | --- | --- | --- | --- | --- |
 | Armv6-M | Cortex-M0, M0+, M1 | in work: the M0+ first, for the Raspberry Pi Pico | none | QEMU: M0 |
-| Armv7-M | Cortex-M3, M4, M7 | in work: the M4 first, for the micro:bit V2; its engine is here, but for floating point | none | QEMU: M3, M4, M7 |
+| Armv7-M | Cortex-M3, M4, M7 | in work: the M4 first, for the micro:bit V2; its engine is here | none | QEMU: M3, M4, M7 |
 | Armv8-M | Cortex-M23, M33, M35P, M52, M55, M85 | planned | the M35P's | QEMU: M33, M55 |
 | Armv8-A and Armv9-A, 64-bit | Cortex-A34 to A78, A510 and later, Cortex-X, Neoverse | planned: the A76 first | those of the A34, the A65, the Neoverse V2 and the newest ones | QEMU: twelve of them, the A76 among them |
 | Armv7-A, and 32-bit Armv8-A | Cortex-A5, A7, A8, A9, A12, A15, A17, A32 | planned: the A8 first | the A12's | QEMU: A7, A8, A9, A15 |
@@ -23,15 +23,22 @@ architecture, and a processor is that engine with options.
 
 ## The Cortex-M4 so far
 
-The engine runs all 332 encodings for whole numbers, those for signal processing among them, with exceptions, faults, both stacks, privilege, the protection of memory and the addresses of single bits.
-2,000 random programs gave the same registers as QEMU's Cortex-M4 at each of 10,380,639 states.
+The engine runs all 385 encodings of the Cortex-M4, for whole numbers, signals and floating point, with exceptions, faults, both stacks, privilege, the protection of memory and the addresses of single bits.
+3,600 random programs gave the same registers as QEMU's Cortex-M4 at each of 17,401,498 states.
 
-You cannot run a program of your own on it yet, because no board has it. The board to come is the micro:bit V2. Before that come the floating-point unit
-and the devices of the chip.
+You cannot run a program of your own on it yet, because no board has it. The board to come is the micro:bit V2. Before that come the devices
+of the chip.
 
-What the engine does where Arm's manual leaves a choice is written in the decision record `docs/decisions/decision_v7m-what-the-architecture-leaves-open.md`. Three
-things a program can notice are not modelled: an interrupt that breaks off an `LDM`, `STM` or division, an interrupt that overtakes the beginning of another, and
-the registers for tracing with their cycle counter.
+The floating-point unit gives the same results and flags as a real Arm processor in 25 million cases. If your computer has such a processor, as an Apple Mac does,
+you can repeat this with other cases; the two numbers are a seed and how many thousand cases each operation gets:
+
+```sh
+cargo run --release -p semulith-armv7m --example judge_float 7 100
+```
+
+What the engine does where Arm's manual leaves a choice is written in the decision record `docs/decisions/decision_v7m-what-the-architecture-leaves-open.md`. These
+things a program can notice are not modelled: an interrupt that breaks off an `LDM`, `STM` or division, an interrupt that overtakes the beginning of another,
+floating-point instructions that go on beside the next ones, and the registers for tracing with their cycle counter.
 
 ## What a model of a processor is, and what it is not
 

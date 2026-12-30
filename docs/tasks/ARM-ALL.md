@@ -86,6 +86,21 @@ A program built for any Arm processor runs here on a model of that processor, an
   encodings were compared with the manual's diagrams. The random programs for QEMU now clear the flag Q often: once set it stays, and before that
   change a wrong Q could have been hidden by an earlier one.
 
+  Slice c (`2026-12-30`, `SEMULITH-ARM-0004`; evidence target/cm4/c): **the floating-point unit**. 53 encodings came to `definitions/arm/v7m/`, which now has all 385 of
+  the Cortex-M4. `src/float.rs` has the arithmetic of single precision with whole numbers only: four ways of rounding, small numbers kept or made zero, and
+  the six flags. `src/fpu.rs` has the registers, who may use them, and how those of an interrupted program are saved: at once, or late, when the
+  exception's program first uses the unit.
+
+  The arithmetic has a judge that is no model: this computer's own Arm processor. `examples/judge_float.rs` gives both the same operands, and 25 million
+  cases gave the same results and flags. The tests keep fingerprints of that processor's answers, so they hold on every computer. The second reading of the
+  manual has the instructions too. For everything around them there are the random programs against QEMU, with S0 to S31 and FPSCR in every state.
+
+  What these found in the first version: a return has to ask with the rights of the program that goes on; what FPCCR has noted, and not the priority of now,
+  decides whether the protection unit is asked when registers are saved late; and that their place is noted even if the frame could not be written.
+  A longer run then found an encoding for which the engine reported a missing coprocessor and the manual says undefined; slice a has the repair.
+
+  What QEMU does otherwise than the manual with the unit is named in `scripts/compare_armv7m.py`, and the programs keep away from them.
+
 - ID: `ARM-ALL.3` — **Armv8-M: Cortex-M23, M33, M35P, M52, M55 and M85**
   Status: `pending`
   Goal: first the M23 and the M33 without, then with the Security Extension; then the vector instructions (Helium) of the M52, M55 and M85.
@@ -129,7 +144,7 @@ A program built for any Arm processor runs here on a model of that processor, an
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `ARM-ALL.1` | `active` | built and tested; it lands with the steps of `MCU-RP2040` |
-| 2 | `ARM-ALL.2` | `active` | slice c: the floating-point unit; done: whole numbers and signal processing |
+| 2 | `ARM-ALL.2` | `active` | slice d: programs as text, then the unit of the Cortex-M4 with its dossier and book; done: its whole engine |
 | 3 | `ARM-ALL.3` | `pending` | completes the Cortex-M family |
 
 ## Decisions
@@ -153,6 +168,7 @@ A program built for any Arm processor runs here on a model of that processor, an
 | `2026-12-29` | `ARM-ALL` | `python3 scripts/find_docs.py --vendor arm` in the corpus; `qemu-system-aarch64 -cpu help` | the manuals and the judges named above |
 | `2026-12-30` | `ARM-ALL.2` a | the crate's tests; random programs against QEMU; lines changed in turn | 96 tests pass; 3,000 programs, 11,810,129 states, 0 differences; 8,798 of 8,798 changes noticed |
 | `2026-12-30` | `ARM-ALL.2` b | the crate's tests; random programs against QEMU; the new lines changed in turn | 101 tests pass; 2,000 programs, 10,380,639 states, 0 differences; 2,496 of 2,496 changes noticed |
+| `2026-12-30` | `ARM-ALL.2` c | the crate's tests; the arithmetic beside a real processor; random programs against QEMU; the new lines changed in turn | 134 tests pass; 25 million cases and 3,600 programs with 17,401,498 states, 0 differences; 2,979 of 2,979 changes noticed |
 
 ## Commit Log
 
@@ -161,6 +177,7 @@ A program built for any Arm processor runs here on a model of that processor, an
 | `ARM-ALL` | `SEMULITH-ARM-0001` | the tree, its decision, the page in the book, six requests |
 | `ARM-ALL.2` a | `SEMULITH-ARM-0002` | the crate `semulith-armv7m`, its definition, its generator and the comparison |
 | `ARM-ALL.2` b | `SEMULITH-ARM-0003` | the DSP extension of Armv7-M |
+| `ARM-ALL.2` c | `SEMULITH-ARM-0004` | the floating-point unit of the Cortex-M4 and the judge of its arithmetic |
 
 `ARM-ALL.2` slice a (`2026-12-30`, `SEMULITH-ARM-0002`):
 
@@ -178,8 +195,17 @@ A program built for any Arm processor runs here on a model of that processor, an
 - [x] **NO REGRESSION** — every test of slice a passes unchanged; `python3 scripts/gen_thumb.py --check` rc=0.
 - [x] **LOCKSTEP** — the tree and its row, the book's page of the Arm processors, live documents.
 
+`ARM-ALL.2` slice c (`2026-12-30`, `SEMULITH-ARM-0004`):
+
+- [x] **ROOT CAUSE (the issue)** — `rg -c "extension fp" definitions/arm/v7m/` gave 0: each instruction for the unit was a fault, as on a processor without it.
+- [x] **FIX** — 53 rows in `definitions/arm/v7m/`, their words in `schema/instructions-armv7m.sexp` and `scripts/gen_thumb2.py`, `crates/semulith-armv7m/src/{float,fpu}.rs`, both kinds of frame in `src/exceptions.rs`, six registers in `src/system.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-armv7m` → `test result: ok. 134 passed; 0 failed`; `judge_float`: 25 million cases, 0 differ; `ARMV7M-COMPARE --self-test: 20 pass / 0 fail`; 3,600 programs compared, 0 differences.
+- [x] **NO REGRESSION** — every test of slices a and b passes; `python3 scripts/gen_thumb.py --check` rc=0: the Cortex-M0+ is byte for byte what it was; `GEN-THUMB --self-test: 28 pass / 0 fail`, `GEN-THUMB2 --self-test: 24 pass / 0 fail`.
+- [x] **LOCKSTEP** — the tree and its row, the decision, the crate table, the tool table, the book's page of the Arm processors and the reference of the crates, live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice c (`SEMULITH-ARM-0004`): the floating-point unit of the Cortex-M4.
 - `2026-12-30`: `.2` slice b (`SEMULITH-ARM-0003`): the instructions for signal processing.
 - `2026-12-30`: `.2` slice a (`SEMULITH-ARM-0002`): the engine of Armv7-M for whole numbers.
 - `2026-12-29`: tree created (`SEMULITH-ARM-0001`).

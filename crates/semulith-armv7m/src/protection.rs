@@ -79,12 +79,31 @@ impl Processor {
         if self.protection.control & 1 == 0 {
             return !fetch || may_stand(addr);
         }
-        self.permitted(addr, write, fetch, privileged)
+        self.permitted(
+            addr,
+            write,
+            fetch,
+            privileged,
+            self.execution_priority() < 0,
+        )
     }
 
-    fn permitted(&self, addr: u32, write: bool, fetch: bool, privileged: bool) -> bool {
+    /// Whether the floating-point registers of an interrupted program may be written to `addr`. It decides whether that program was so urgent
+    /// that the unit does not ask.
+    pub(crate) fn allowed_to(&self, addr: u32, privileged: bool, is_urgent: bool) -> bool {
+        self.protection.control & 1 == 0 || self.permitted(addr, true, false, privileged, is_urgent)
+    }
+
+    fn permitted(
+        &self,
+        addr: u32,
+        write: bool,
+        fetch: bool,
+        privileged: bool,
+        is_urgent: bool,
+    ) -> bool {
         let default = !fetch || may_stand(addr);
-        if self.protection.control & 2 == 0 && self.execution_priority() < 0 {
+        if self.protection.control & 2 == 0 && is_urgent {
             return default;
         }
         let Some(attributes) = self.protection.attributes(addr) else {

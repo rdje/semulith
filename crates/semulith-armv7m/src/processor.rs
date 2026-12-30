@@ -2,6 +2,7 @@
 
 use crate::decode::{self, First, Table};
 use crate::definition;
+use crate::fpu::Unit;
 use crate::numbers::Numbers;
 use crate::protection::Protection;
 use semulith_armv6m::system::SysTick;
@@ -24,6 +25,8 @@ pub struct Options {
     pub regions: u32,
     /// Whether the DSP extension is there: the GE flags and the instructions that use halfwords and bytes (§A1.3).
     pub dsp: bool,
+    /// Whether the floating-point unit FPv4-SP is there, for numbers of single precision (§A2.5).
+    pub float: bool,
     /// Whether every bit of the first megabyte of the SRAM and of the devices has an address of its own (Cortex-M4 manual, §3.7).
     pub bit_band: bool,
     /// The bits of the vector table's address that can be set.
@@ -60,11 +63,18 @@ impl Options {
         priority_bits: 8,
         regions: 8,
         dsp: true,
+        float: false,
         bit_band: true,
         vector_mask: 0xFFFF_FF80,
         refill: 1,
         calibration: 0,
         debugger: false,
+    };
+
+    /// The same processor with its floating-point unit, which Arm once called the Cortex-M4F.
+    pub const CORTEX_M4F: Self = Self {
+        float: true,
+        ..Self::CORTEX_M4
     };
 }
 
@@ -87,6 +97,10 @@ pub enum Fault {
     EntryBus,
     /// Nothing answered when the frame was read.
     ReturnBus,
+    /// The floating-point registers of an interrupted program may not be written to their place.
+    SaveProtected,
+    /// Nothing answered when they were written.
+    SaveBus,
     /// An instruction without a meaning.
     Undefined,
     /// An instruction without the Thumb bit, or with the state of an interrupted LDM that it is not.
@@ -120,6 +134,9 @@ pub enum Stop {
     Frame(u32),
     /// An exception ended and another begins at once: its number, and the value that asked for the return (tail-chaining, §B1.5.12).
     Chain(u8, u32),
+    /// The floating-point registers that wait could not be saved, and this exception begins instead of the instruction. Without a number, none
+    /// may begin, and the processor locks up.
+    Instead(Option<u8>),
     /// The environment broke its contract.
     Violation(ContractViolation),
 }
@@ -218,6 +235,7 @@ pub struct Processor {
     /// The Auxiliary Control Register, which changes nothing here.
     pub(crate) auxiliary: u32,
     pub(crate) timer: SysTick,
+    pub(crate) float: Unit,
     pub(crate) protection: Protection,
     /// A load-exclusive was made, and since then no store-exclusive and no exception.
     pub(crate) exclusive: bool,
@@ -300,6 +318,7 @@ impl Processor {
             fault_address: 0,
             auxiliary: 0,
             timer: SysTick::default(),
+            float: Unit::new(options.float),
             protection: Protection::default(),
             exclusive: false,
             event: false,
@@ -402,10 +421,14 @@ impl Processor {
         Ok(())
     }
 
-    /// What an instruction for coprocessor `_number` causes: there is none.
+    /// What an instruction for coprocessor `number` causes that has no row of its own. The floating-point unit is the coprocessors 10 and 11;
+    /// there are no others. Only a program that may use it learns that it does not know the instruction (§A5.3.18).
     #[inline]
-    pub(crate) fn coprocessor(&self, _number: u32) -> Stop {
-        Stop::Fault(Fault::NoCoprocessor)
+    pub(crate) fn coprocessor(&self, number: u32) -> Stop {
+        if !matches!(number, 10 | 11) {
+            return Stop::Fault(Fault::NoCoprocessor);
+        }
+        self.may_use_float().err().unwrap_or(Stop::Undefined)
     }
 
     /// Whether a division by `b` is a fault.
@@ -723,6 +746,19 @@ impl Processor {
         privileged: bool,
     ) -> Result<(), Stop> {
         self.may(addr, true, privileged)?;
+        self.put(env, bytes, addr, value, privileged)
+    }
+
+    /// Write to an address that has been allowed.
+    #[inline]
+    pub(crate) fn put<E: Environment>(
+        &mut self,
+        env: &mut E,
+        bytes: u32,
+        addr: u32,
+        value: u32,
+        privileged: bool,
+    ) -> Result<(), Stop> {
         if is_private(addr) {
             return self.private_store(bytes, addr, value, privileged);
         }
@@ -812,7 +848,10 @@ impl Processor {
             // is, so only a program can have made such a frame. The instruction then begins from its first register.
             let is_multiple = matches!(op >> 25, 0b111_0100) && op >> 22 & 1 == 0
                 || matches!(op >> 12, 0xC)
-                || matches!(op >> 9, 0b101_1010 | 0b101_1110);
+                || matches!(op >> 9, 0b101_1010 | 0b101_1110)
+                // VLDM and VSTM: the lower and the higher addresses.
+                || matches!(op >> 23, 0b1_1101_1001) && op >> 9 & 7 == 0b101
+                || matches!(op >> 21, 0b111_0110_1001 | 0b111_0110_1011) && op >> 9 & 7 == 0b101;
             if !is_multiple {
                 return Err(Stop::Fault(Fault::InvalidState));
             }

@@ -1,7 +1,8 @@
 //! Exceptions: which one is next, how it begins, how it ends, and what happens when that fails (Armv7-M, §B1.5).
 
+use crate::fpu::ROOM;
 use crate::numbers::{interrupts, Numbers};
-use crate::processor::{Fault, Processor, Sleep, Step, Stop, ALIGN_STACK};
+use crate::processor::{is_private, Fault, Processor, Sleep, Step, Stop, ALIGN_STACK};
 use semulith_core::env::{ContractViolation, Environment};
 
 /// Exception numbers (table B1-4).
@@ -25,7 +26,8 @@ pub const SYS_TICK: u8 = 15;
 /// External interrupt 0; interrupt n has the number 16 + n.
 pub const EXTERNAL: u8 = 16;
 
-/// The exceptions that no register switches off. A HardFault waits only behind an NMI whose frame could not be written.
+/// The exceptions that no register switches off. A HardFault waits only behind an NMI whose frame could not be written,
+/// or if floating-point registers were lost in the program of another one.
 pub(crate) const ALWAYS: Numbers =
     Numbers::low(1 << NMI | 1 << HARD_FAULT | 1 << SV_CALL | 1 << PEND_SV | 1 << SYS_TICK);
 /// The priority of a program outside of every exception; a lower number goes first.
@@ -44,6 +46,8 @@ const ANY_BASE: u32 = 1;
 const DEBUG_EVENT: u32 = 1 << 31;
 const FORCED: u32 = 1 << 30;
 const NO_VECTOR: u32 = 1 << 1;
+/// The bit of the value for a return that is 0 if the frame has room for the floating-point registers.
+const FRAME_KIND: u32 = 1 << 4;
 /// DFSR.BKPT.
 const BREAKPOINT: u32 = 1 << 1;
 /// CFSR.MMARVALID and CFSR.BFARVALID: the address register holds the address of such a fault.
@@ -64,10 +68,12 @@ impl Fault {
             Self::DataProtected(_) => 1 << 1 | PROTECTED_ADDRESS,
             Self::ReturnProtected => 1 << 3,
             Self::EntryProtected => 1 << 4,
+            Self::SaveProtected => 1 << 5,
             Self::FetchBus => 1 << 8,
             Self::DataBus(_) => 1 << 9 | BUS_ADDRESS,
             Self::ReturnBus => 1 << 11,
             Self::EntryBus => 1 << 12,
+            Self::SaveBus => 1 << 13,
             Self::Undefined => 1 << 16,
             Self::InvalidState => 1 << 17,
             Self::InvalidReturn => 1 << 18,
@@ -291,12 +297,14 @@ impl Processor {
             .lockup
             .take()
             .unwrap_or_else(|| self.execution_priority());
-        let failed = self.push(env, back, self.privileged())?;
-        self.lr = match (self.handler(), self.spsel) {
+        let failed = self.push(env, back, self.privileged(), running)?;
+        let value = match (self.handler(), self.spsel) {
             (true, _) => 0xFFFF_FFF1,
             (false, false) => 0xFFFF_FFF9,
             (false, true) => 0xFFFF_FFFD,
         };
+        // Bit 4 is 0 if the frame has room for the floating-point registers.
+        self.lr = value ^ u32::from(self.float.active) << 4;
         self.begin(env, number, failed, running)
     }
 
@@ -339,14 +347,11 @@ impl Processor {
         env: &mut E,
         back: u32,
         privileged: bool,
+        running: i16,
     ) -> Result<Option<Fault>, ContractViolation> {
         let before = self.r(13);
-        let gap = if self.ccr & ALIGN_STACK != 0 {
-            before & 4
-        } else {
-            0
-        };
-        let frame = before.wrapping_sub(0x20 + gap);
+        let (gap, room) = self.frame(before, self.float.active);
+        let frame = before.wrapping_sub(0x20 + room + gap);
         self.set_r(13, frame);
         let word = [
             self.low[0],
@@ -358,17 +363,53 @@ impl Processor {
             back,
             self.xpsr() | gap << 7,
         ];
-        for (i, value) in (0..).zip(word) {
-            match self.write_as(env, 4, frame.wrapping_add(4 * i), value, privileged) {
+        let failed = self.store_frame(env, frame, &word, privileged, running < 0)?;
+        if !self.float.active {
+            return Ok(failed);
+        }
+        let later = self.push_float(
+            env,
+            frame.wrapping_add(0x20),
+            privileged,
+            running,
+            failed.is_some(),
+        )?;
+        Ok(failed.or(later))
+    }
+
+    /// Write words of a frame, until one cannot be written. The answer is that fault. `is_urgent` says whether the program that is interrupted
+    /// has a priority below 0, for which the protection unit may not ask.
+    pub(crate) fn store_frame<E: Environment>(
+        &mut self,
+        env: &mut E,
+        at: u32,
+        words: &[u32],
+        privileged: bool,
+        is_urgent: bool,
+    ) -> Result<Option<Fault>, ContractViolation> {
+        for (i, &value) in (0..).zip(words) {
+            let addr = at.wrapping_add(4 * i);
+            if !is_private(addr) && !self.allowed_to(addr, privileged, is_urgent) {
+                return Ok(Some(Fault::EntryProtected));
+            }
+            match self.put(env, 4, addr, value, privileged) {
                 Ok(()) => {}
                 Err(Stop::Violation(v)) => return Err(v),
-                Err(Stop::Fault(Fault::DataProtected(_))) => {
-                    return Ok(Some(Fault::EntryProtected));
-                }
                 Err(_) => return Ok(Some(Fault::EntryBus)),
             }
         }
         Ok(None)
+    }
+
+    /// How many bytes a frame leaves free so that it begins at a multiple of 8, if bit 2 of `odd` says that it would not, and how many it has
+    /// for floating-point registers. A frame with those always begins at a multiple of 8.
+    fn frame(&self, odd: u32, has_float: bool) -> (u32, u32) {
+        let gap = if has_float || self.ccr & ALIGN_STACK != 0 {
+            odd & 4
+        } else {
+            0
+        };
+        (gap, if has_float { ROOM } else { 0 })
     }
 
     /// `ExceptionTaken`: the exception is active, and its program begins at the address in the vector table. R0 to R3, R12 and the
@@ -377,6 +418,7 @@ impl Processor {
         self.ipsr = number.into();
         self.it = 0;
         self.spsel = false;
+        self.float.active = false;
         self.active.set(number, true);
         self.pending.set(number, false);
         self.event = true;
@@ -433,7 +475,10 @@ impl Processor {
         let is_known = self.active.has(number);
         self.deactivate(number);
         let is_last = self.active.count() == 0;
-        let (thread, process) = match value {
+        // Bit 4 says what kind of frame it is. Without the unit there is only one.
+        let has_float = self.options.float && value & FRAME_KIND == 0;
+        let kind = if has_float { value | FRAME_KIND } else { value };
+        let (thread, process) = match kind {
             0xFFFF_FFF1 => (false, false),
             0xFFFF_FFF9 => (true, false),
             0xFFFF_FFFD => (true, true),
@@ -461,14 +506,21 @@ impl Processor {
         let [r0, r1, r2, r3, r12, lr, pc, psr] = word;
         self.low[..4].copy_from_slice(&[r0, r1, r2, r3]);
         self.low[12] = r12;
+        // If a floating-point register cannot be read, these registers have changed already.
+        if has_float {
+            let read = self.pop_float(env, frame.wrapping_add(0x20), !thread || !self.npriv);
+            read.map_err(|stop| match stop {
+                Stop::Fault(Fault::DataProtected(_)) => Stop::Return(Fault::ReturnProtected, value),
+                Stop::Fault(Fault::NoCoprocessor) => Stop::Return(Fault::NoCoprocessor, value),
+                Stop::Violation(_) => stop,
+                _ => Stop::Return(Fault::ReturnBus, value),
+            })?;
+        }
+        self.float.active = has_float;
         self.lr = lr;
         self.spsel = process;
-        let gap = if self.ccr & ALIGN_STACK != 0 {
-            psr >> 7 & 4
-        } else {
-            0
-        };
-        self.sp[usize::from(process)] = frame.wrapping_add(0x20) | gap;
+        let (gap, room) = self.frame(psr >> 7, has_float);
+        self.sp[usize::from(process)] = frame.wrapping_add(0x20 + room) | gap;
         self.set_flags(psr);
         if self.options.dsp {
             self.ge = (psr >> 16 & 0xF) as u8;
@@ -542,11 +594,13 @@ impl Processor {
                 return self.take(env, number);
             }
             Stop::Return(fault, value) => return self.instead_of_return(env, fault, value, None),
+            Stop::Instead(Some(number)) => return self.enter(env, number, self.pc),
+            Stop::Instead(None) => return Ok(self.lock_up(running, NOWHERE)),
             Stop::Frame(value) => {
                 // The frame goes back to the stack.
                 (self.pc, self.it) = (self.next, self.next_it);
-                let privileged = value == 0xFFFF_FFF1 || !self.npriv;
-                let failed = self.push(env, self.pc, privileged)?;
+                let privileged = value | FRAME_KIND == 0xFFFF_FFF1 || !self.npriv;
+                let failed = self.push(env, self.pc, privileged, running)?;
                 return self.instead_of_return(env, Fault::InvalidReturn, value, failed);
             }
             Stop::Fault(fault) => fault,
@@ -597,6 +651,36 @@ impl Processor {
         }
         self.hard |= FORCED;
         self.begin(env, HARD_FAULT, failed, running)
+    }
+
+    /// Whether an exception is switched on and could begin while priority `running` runs, as `UpdateFPCCR` asks it.
+    pub(crate) fn could_begin(&self, number: u8, running: i16) -> bool {
+        self.enabled.has(number) && running > self.priority_of(number)
+    }
+
+    /// Which exception begins at once because floating-point registers could not be saved, if one does; else it is pending. FPCCR says what
+    /// could have begun when their place was made, and that decides whether it is a HardFault (`TakePreserveFPException`, §B1.6.3).
+    pub(crate) fn after_lost_float(
+        &mut self,
+        fault: Fault,
+        running: i16,
+        ready: bool,
+        hard_ready: bool,
+    ) -> Option<Option<u8>> {
+        let number = if ready {
+            fault.exception()
+        } else {
+            self.hard |= FORCED;
+            HARD_FAULT
+        };
+        if running < 0 && !hard_ready {
+            return Some(None);
+        }
+        if self.enabled.has(number) && self.is_above(number, running) {
+            return Some(Some(number));
+        }
+        self.pend(number);
+        None
     }
 
     /// No other instruction runs until a reset, or an NMI if the priority is that of a HardFault (§B1.5.15). The processor stays at an

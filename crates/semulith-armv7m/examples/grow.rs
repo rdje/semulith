@@ -6,7 +6,8 @@
 //! address 0 on goes into the file IMAGE at the end.
 //!
 //! KIND is `plain` for instructions, and `system` for programs that also write the registers of the processor, raise interrupts, change
-//! privilege and run into faults on purpose.
+//! privilege and run into faults on purpose. `float` and `float-system` are the same for a processor with the floating-point unit; every other
+//! instruction is then one for the unit, and a line has FPSCR and S0 to S31 at its end.
 use semulith_armv7m::definition::{Pattern, PATTERNS};
 use semulith_armv7m::{Options, Processor, Step};
 use semulith_core::env::{AccessWidth, BoundaryError, Environment, Failure, Request, Response};
@@ -225,11 +226,62 @@ const REGISTERS: [(u32, u32); 24] = [
     (0xE000_ED0C, 0x0000_0700),
 ];
 
+/// The registers of the floating-point unit: CPACR, FPCCR, FPCAR, FPDSCR, MVFR0 and MVFR1.
+const FLOAT_REGISTERS: [(u32, u32); 6] = [
+    (0xE000_ED88, 0x00F0_0000),
+    (0xE000_EF34, 0xC000_0000),
+    (0xE000_EF38, 0xFFFF_FFFF),
+    (0xE000_EF3C, 0xFFFF_FFFF),
+    (0xE000_EF40, 0xFFFF_FFFF),
+    (0xE000_EF44, 0xFFFF_FFFF),
+];
+
+/// Whether an instruction is one for the floating-point unit.
+fn is_float(op: u32) -> bool {
+    op >> 26 == 0b11_1011 && op >> 9 & 7 == 0b101
+}
+
+/// A number of single precision, more often a special one than chance would give: a zero, a small one without a leading 1, one at the edge of
+/// the largest, an infinity, a NaN of each kind, one near 1, one at the edge of the whole numbers, two halves with such exponents, or any.
+fn number(random: &mut Random) -> u32 {
+    let any = random.word();
+    let sign = any & 0x8000_0000;
+    match random.below(11) {
+        0 => sign,
+        1 => sign | any & 0x007F_FFFF >> random.below(20),
+        2 => sign | 0x0080_0000 | any & 0x0100_0007,
+        3 => sign | 0x7F7F_FFFF,
+        4 => sign | 0x7F80_0000,
+        5 => any | 0x7F80_0000,
+        6 => sign | 0x3F80_0000 | any & 0x0040_0003,
+        7 => sign | (0x3EFF_FFF8 + (random.below(34) as u32) * 0x0080_0000 + any % 0x10),
+        8 => any & 0x007F_00FF, // small whole numbers
+        9 => any & 0x83FF_83FF | [0, 0x7C00_7C00, 0x0400_7800, 0x7C00_0400][random.below(4)],
+        _ => any,
+    }
+}
+
 struct Grower {
     random: Random,
     world: World,
     cpu: Processor,
     system: bool,
+    /// The instructions for the floating-point unit, if the processor has one.
+    floats: Vec<&'static Pattern>,
+    /// What LR held when each exception began that has not ended.
+    returns: Vec<u32>,
+    /// Whether the registers that wait belong to a program without privilege.
+    waits_for_user: bool,
+    /// SHCSR.USGFAULTENA, and what it was when registers began to wait.
+    has_usage: bool,
+    names_usage: bool,
+    /// The region that the registers of the protection unit show, and which regions leave out parts of a page.
+    region: usize,
+    leaves_out: [bool; 8],
+    /// Whether the protection unit is on.
+    is_guarded: bool,
+    /// Whether the next instruction is the first one for the unit in a new context.
+    begins: bool,
     /// Instructions that come next, whatever they do.
     planned: VecDeque<u32>,
     /// CCR.STKALIGN.
@@ -251,7 +303,10 @@ impl Grower {
         if handler && random.one_in(12) {
             // The end of an exception, as the processor can have begun it; now and then a wrong one.
             let values = [0xFFFF_FFF1, 0xFFFF_FFF9, 0xFFFF_FFFD];
-            let main = 0xFFFF_FFF1 | if random.one_in(2) { 8 } else { 0 };
+            let main = match self.returns.last() {
+                Some(&value) if !self.floats.is_empty() => value,
+                _ => 0xFFFF_FFF1 | if random.one_in(2) { 8 } else { 0 },
+            };
             let value = if random.one_in(10) {
                 values[random.below(3)]
             } else {
@@ -263,9 +318,48 @@ impl Grower {
             }
             self.planned.extend(constant(14, value));
             self.planned.push_back(0x4770);
+        } else if !self.floats.is_empty() && random.one_in(4) {
+            // A number for one of the registers S0 to S31, or how to work: rounding, NaNs, small numbers, halves.
+            if random.one_in(4) {
+                self.planned
+                    .extend(constant(a, random.word() & 0xF7C0_009F));
+                self.planned.push_back(0xEEE1_0A10 | a << 12);
+            } else if random.one_in(5) {
+                // A list, upwards or downwards from an address where there is room.
+                let (first, up) = (random.below(32) as u32, random.one_in(2));
+                let count = 1 + random.below(32 - first as usize) as u32;
+                let form = if up {
+                    0xEC80_0A00 | (random.word() & 1) << 21
+                } else {
+                    0xED20_0A00
+                };
+                let double = random.word() & 1;
+                let register = if double == 1 {
+                    first >> 1 << 12
+                } else {
+                    first >> 1 << 12 | (first & 1) << 22
+                };
+                self.planned
+                    .extend(constant(a, RAM + 0x300 + 4 * (random.word() % 0x40)));
+                self.planned.push_back(
+                    form | (random.word() & 1) << 20 | a << 16 | register | double << 8 | count,
+                );
+            } else {
+                let single = random.below(32) as u32;
+                self.planned.extend(constant(a, number(random)));
+                self.planned
+                    .push_back(0xEE00_0A10 | (single >> 1) << 16 | (single & 1) << 7 | a << 12);
+            }
         } else if self.system && random.one_in(8) {
-            let (addr, bits) = REGISTERS[random.below(REGISTERS.len())];
+            let (mut addr, mut bits) = REGISTERS[random.below(REGISTERS.len())];
+            if !self.floats.is_empty() && random.one_in(3) {
+                (addr, bits) = FLOAT_REGISTERS[random.below(FLOAT_REGISTERS.len())];
+            }
             let mut value = random.word() & bits;
+            if addr & 0xFFF == 0xD88 {
+                // For nobody, for programs with privilege, for all.
+                value = [0, 0x0050_0000, 0x00F0_0000, 0x00F0_0000][random.below(4)];
+            }
             if addr & 0xFFF == 0xD0C {
                 value |= 0x05FA_0000;
             }
@@ -295,8 +389,15 @@ impl Grower {
             let value = match number {
                 0 => random.word() & 0xF80F_0000,
                 9 => RAM + 0x4000 + 4 * (random.word() % 0x400),
-                20 if random.one_in(6) => random.word() & 3,
-                20 => random.word() & 2,
+                20 => {
+                    let bits = if random.one_in(6) { 3 } else { 2 };
+                    random.word()
+                        & if self.floats.is_empty() {
+                            bits
+                        } else {
+                            bits | 4
+                        }
+                }
                 _ => random.word() & 0xFF,
             };
             let mask = if number == 0 {
@@ -351,7 +452,7 @@ impl Grower {
         // 32 bytes to 4 GiB; parts only from 256 bytes on.
         let size = 4 + random.below(28) as u32;
         let mut attributes = random.word() & 0x1707_FF01 | size << 1;
-        if size < 7 {
+        if size < 7 || size < 14 && random.one_in(2) {
             attributes &= !0xFF00;
         }
         let place =
@@ -390,7 +491,11 @@ impl Grower {
             return (op, true);
         }
         loop {
-            let row = &PATTERNS[self.random.below(PATTERNS.len())];
+            let row = if self.floats.is_empty() || self.random.one_in(2) {
+                &PATTERNS[self.random.below(PATTERNS.len())]
+            } else {
+                self.floats[self.random.below(self.floats.len())]
+            };
             let is_unwanted = match row.name {
                 "bkpt" | "udf-1" | "udf-2" | "svc" | "coprocessor-1" | "coprocessor-2"
                 | "coprocessor-none-1" | "coprocessor-none-2" => {
@@ -419,7 +524,9 @@ impl Grower {
         let is_block = op >> 8 == 0xBF && op & 0xF != 0 && self.cpu.xpsr() & 0x0600_FC00 != 0;
         // These two are instructions for a coprocessor there. The manual's table has none here (table A5-30).
         let is_gap = op & 0xEFE0_0000 == 0xEC00_0000;
-        is_hint || is_wait || is_block || is_gap
+        // Without the unit here, every such instruction is a fault here and none there.
+        let is_missing = self.floats.is_empty() && is_float(op);
+        is_hint || is_wait || is_block || is_gap || is_missing
     }
 
     /// Whether the next step reads or writes between two addresses of single bits, which has no meaning by the processor's manual. The step is
@@ -429,10 +536,14 @@ impl Grower {
         trial.options.bit_band = false;
         self.world.seen = Seen::default();
         self.world.old.clear();
-        trial.step(&mut self.world).expect("the contract");
+        let step = trial.step(&mut self.world).expect("the contract");
         self.world.take_back();
-        // QEMU does not split the two words of LDRD and STRD, and its single bits then answer with a fault.
-        let is_pair = op & 0xFE40_0000 == 0xE840_0000;
+        // QEMU does not split the two words of LDRD and STRD, nor those of a double register, and its single bits then answer with a fault.
+        let is_pair = op & 0xFE40_0000 == 0xE840_0000 || is_float(op) && op & 0x100 != 0;
+        // Whether the program begins to use the floating-point unit here: before an exception too, if the instruction then failed.
+        let used =
+            trial.uses_float() || step != Step::Instruction && trial.r(14) >> 4 == 0x0FFF_FFFE;
+        self.begins = is_float(op) && !self.cpu.uses_float() && used;
         self.world.seen.bits > 1 && (self.world.seen.small || is_pair)
     }
 
@@ -478,6 +589,24 @@ impl Grower {
             .find(|(at, _)| *at == place)
             .map(|(_, byte)| *byte);
         old.or(self.world.data.get(place).copied()).unwrap_or(0)
+    }
+
+    /// The first instruction for the unit in a new context takes the ways to work from FPDSCR. The manual changes only these bits of FPSCR
+    /// (`ExecuteFPCheck`), and QEMU makes all others 0.
+    fn begin_context(&mut self) {
+        if self.begins {
+            self.cpu.set_fpscr(self.cpu.fpscr() & 0x07C0_0000);
+        }
+    }
+
+    /// If registers waited, the step has first written them, FPSCR as the last of 17 words. That is the one from before `begin_context`.
+    fn repair_saved_status(&mut self, before: &Processor) {
+        if self.begins && before.waits_to_save() && self.world.old.len() >= 68 {
+            for (i, byte) in before.fpscr().to_le_bytes().into_iter().enumerate() {
+                let (at, _) = self.world.old[64 + i];
+                self.world.data[at] = byte;
+            }
+        }
     }
 
     /// Whether the step that was just made is one that can be compared; `before` is the processor before it.
@@ -558,7 +687,7 @@ impl Grower {
             return false;
         }
         // QEMU's processor has the bit for floating-point registers too.
-        if op & 0xFFF0_FFFF == 0xF380_8814 && from & 4 != 0 {
+        if self.floats.is_empty() && op & 0xFFF0_FFFF == 0xF380_8814 && from & 4 != 0 {
             return false;
         }
         // If the frame of an exception cannot be written and that fault is as urgent as the exception, QEMU begins with the lower number, which
@@ -588,8 +717,9 @@ impl Grower {
         if op & 0xFF70_F000 == 0xF850_F000 && Self::loads_from(before, op) & 3 != 0 {
             return false;
         }
-        // Without the Thumb bit no instruction runs, and that is an INVSTATE. QEMU first looks whether the address is a multiple of 4.
-        if cpu.xpsr() >> 24 & 1 == 0 && pc & 2 != 0 {
+        // Without the Thumb bit no instruction runs, and that is an INVSTATE. QEMU first looks whether the address is a multiple of 4, and
+        // whether anything may be fetched there. For the address of a return the manual leaves the order of these two faults open (§B1.5.8).
+        if cpu.xpsr() >> 24 & 1 == 0 && (pc & 2 != 0 || self.is_guarded) {
             return false;
         }
         // HFSR says DEBUGEVT after a breakpoint that became a HardFault (§B1.5.14). QEMU says FORCED.
@@ -608,6 +738,102 @@ impl Grower {
             op & 0xFFF0_0FFF == 0xF8C0_0000 && from == 0xE000_ED28 && before.privileged();
         let cleared = if is_cleared { of } else { 0 };
         self.lost = (self.lost | before.faults() & 0x8080) & !cleared & !cpu.faults();
+        // A return with a frame that has floating-point registers, to a program that may not use the unit. QEMU finds that before it reads the
+        // frame, the manual's pseudocode in the middle of it (`PopStack`, §B1.5.8), and it leaves the order open.
+        if is_return && target & 0x10 == 0 && !before.waits_to_save() {
+            let has_privilege = target & 8 == 0 || before.special(20) & 1 == 0;
+            if !matches!((before.float_access(), has_privilege), (3, _) | (1, true)) {
+                return false;
+            }
+        }
+        // If the second half of that frame cannot be read, that ends the return (`PopStack`). QEMU goes on, and begins the fault from there.
+        if is_return
+            && target & 0x10 == 0
+            && !before.waits_to_save()
+            && matches!(step, Step::Exception(_))
+            && (8..26).contains(&seen.loads)
+        {
+            return false;
+        }
+        // QEMU also asks whether the program whose registers wait may use the unit. The manual asks only for the addresses (`PreserveFPState`).
+        if before.waits_to_save()
+            && self.waits_for_user
+            && is_float(op)
+            && before.float_access() == 1
+        {
+            return false;
+        }
+        // QEMU says in FPCCR also whether a UsageFault could have begun, in bit 10. This processor has no such bit (`UpdateFPCCR`, §B1.5.6).
+        if op & 0xFFF0_0FFF == 0xF8C0_0000 && from == 0xE000_ED24 && before.privileged() {
+            self.has_usage = of >> 18 & 1 != 0;
+        }
+        if op & 0xFFF0_0FFF == 0xF8D0_0000 && from == 0xE000_EF34 && self.names_usage {
+            return false;
+        }
+        // Where a region leaves out a part of a page and the processor has been there, QEMU takes the rest of the page to be like it
+        // (`get_phys_addr_pmsav7`): what the region forbids is then allowed.
+        let number = if let Step::Exception(number) = step {
+            number
+        } else {
+            0
+        };
+        let is_refused = number != 0 && cpu.faults() & 0xFF & !before.faults() != 0;
+        if self.leaves_out.contains(&true) && (is_refused || matches!(number, 3 | 4)) {
+            return false;
+        }
+        if op & 0xFFF0_0FFF == 0xF8C0_0000 && from == 0xE000_ED94 && before.privileged() {
+            self.is_guarded = of & 1 != 0;
+        }
+        if op & 0xFFF0_0000 == 0xF8C0_0000 && from == 0xE000_ED90 && before.privileged() {
+            // A region that the unit does not have is UNPREDICTABLE (§B3.5.7). Code that runs again with other values can name one.
+            let named = match op & 0xFFF {
+                0x08 => of & 0xFF,
+                0x0C | 0x14 | 0x1C | 0x24 if of & 0x10 != 0 => of & 0xF,
+                _ => 0,
+            };
+            if named >= 8 {
+                return false;
+            }
+            match op & 0xFFF {
+                0x08 => self.region = of as usize % 8,
+                0x0C | 0x14 | 0x1C | 0x24 if of & 0x10 != 0 => self.region = of as usize % 8,
+                0x10 | 0x18 | 0x20 | 0x28 => {
+                    let (is_on, size, left_out) = (of & 1 != 0, of >> 1 & 0x1F, of >> 8 & 0xFF);
+                    self.leaves_out[self.region] =
+                        is_on && (7..14).contains(&size) && !matches!(left_out, 0 | 0xFF);
+                }
+                _ => {}
+            }
+        }
+        if cpu.waits_to_save() && !before.waits_to_save() {
+            self.waits_for_user = !before.privileged();
+            self.names_usage = self.has_usage;
+        }
+        if is_return {
+            self.returns.pop();
+        }
+        if let Step::Exception(_) = step {
+            self.returns.push(cpu.r(14));
+            if cpu.r(14) >> 4 & 1 == 0 {
+                // QEMU does not align the frame of a program that has used the unit if CCR.STKALIGN is 0. The manual does (`PushStack`).
+                if !self.aligns && before.r(13) & 4 != 0 {
+                    return false;
+                }
+                // What S0 to S15 and FPSCR hold after they were saved is UNKNOWN: here what they held, in QEMU 0 if they were to be saved at
+                // once and the program may use the unit. Nothing is saved if one exception follows another; but a frame that was read and
+                // does not fit goes back.
+                let frame = if before.waits_to_save() { 9 } else { 26 };
+                let follows = is_return && seen.loads < frame;
+                let may = matches!(
+                    (cpu.float_access(), before.privileged()),
+                    (3, _) | (1, true)
+                );
+                if !cpu.waits_to_save() && !follows && may {
+                    (0..16).for_each(|n| self.cpu.set_s(n, 0));
+                    self.cpu.set_fpscr(0);
+                }
+            }
+        }
         // QEMU remembers the address and the value of a load-exclusive.
         let is_store = op & 0xFFF0_0000 == 0xE840_0000 || op & 0xFFF0_00C0 == 0xE8C0_0040;
         let is_load = op & 0xFFF0_0000 == 0xE850_0000 || op & 0xFFF0_00C0 == 0xE8D0_0040;
@@ -646,8 +872,11 @@ impl Grower {
         if !runs || self.world.has_code(pc) {
             let op = self.world.half(pc) << 16 | self.world.half(pc + 2);
             let op = if op >> 27 > 0x1C { op } else { op >> 16 };
-            if runs && (self.is_unlike(op) || self.is_between_bits(op)) {
-                return None;
+            if runs {
+                if self.is_unlike(op) || self.is_between_bits(op) {
+                    return None;
+                }
+                self.begin_context();
             }
             // Behind an instruction of 32 bits that begins in the middle of another one, nothing may come later.
             if runs && op >> 16 != 0 {
@@ -655,6 +884,7 @@ impl Grower {
             }
             self.world.seen = Seen::default();
             let step = self.cpu.step(&mut self.world).expect("the contract");
+            self.repair_saved_status(&before);
             return self.fits(&before, op, step, true).then_some(step);
         }
         for _ in 0..4000 {
@@ -670,8 +900,10 @@ impl Grower {
                 self.world.put_half(pc + 2, op & 0xFFFF);
             }
             let is_between = self.is_between_bits(op);
+            self.begin_context();
             self.world.seen = Seen::default();
             let step = self.cpu.step(&mut self.world).expect("the contract");
+            self.repair_saved_status(&before);
             if !is_between && self.fits(&before, op, step, planned) {
                 if planned {
                     self.planned.pop_front();
@@ -710,8 +942,26 @@ fn main() {
     // QEMU's mps2-an386 has 32 interrupts.
     let options = Options {
         interrupts: 32,
-        ..Options::CORTEX_M4
+        ..if args[3].starts_with("float") {
+            Options::CORTEX_M4F
+        } else {
+            Options::CORTEX_M4
+        }
     };
+    let mut planned = VecDeque::from([0xF380_8C00]);
+    let mut floats = Vec::new();
+    if options.float {
+        // CPACR: everyone may use the unit.
+        planned.extend(constant(0, 0xE000_ED88));
+        planned.extend(constant(1, 0x00F0_0000));
+        planned.extend([0xF8C0_1000, half_word(0, 0, true)]);
+        let mut any = Random(1);
+        floats.extend(
+            PATTERNS
+                .iter()
+                .filter(|row| row.wide && is_float(encode(row, &mut any))),
+        );
+    }
     let mut cpu = Processor::new(options);
     cpu.reset(&mut world).expect("the contract");
     let random = Random(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
@@ -719,9 +969,18 @@ fn main() {
         random,
         world,
         cpu,
-        system: args[3] == "system",
+        system: args[3].ends_with("system"),
+        floats,
+        returns: Vec::new(),
+        waits_for_user: false,
+        has_usage: false,
+        names_usage: false,
+        region: 0,
+        leaves_out: [false; 8],
+        is_guarded: false,
+        begins: false,
         // The flags after a reset are UNKNOWN by the manual, so a program begins with `MSR APSR_nzcvqg, r0`.
-        planned: VecDeque::from([0xF380_8C00]),
+        planned,
         aligns: true,
         exclusive: None,
         broke: false,
@@ -737,6 +996,12 @@ fn main() {
             cpu.pc(),
             cpu.xpsr()
         );
+        let singles: String = (0..32).map(|n| format!(" {:08x}", cpu.s(n))).collect();
+        let float = if options.float {
+            format!(" {:08x}{singles}", cpu.fpscr())
+        } else {
+            String::new()
+        };
         let begins = cpu.next_exception().is_some();
         let pc = cpu.pc();
         if grower.step().is_none() {
@@ -750,7 +1015,7 @@ fn main() {
             fetched if fetched < halves => "? ",
             _ => "",
         };
-        writeln!(out, "{mark}{line} {first:04x}{second:04x}").expect("output");
+        writeln!(out, "{mark}{line} {first:04x}{second:04x}{float}").expect("output");
     }
     std::fs::write(&args[4], &grower.world.code).expect("the image");
 }

@@ -13,12 +13,14 @@
 //! The processor asks for memory with [`semulith_core::env::Request`] and nothing else, so a board holds it as it holds a RISC-V
 //! hart. Interrupts and time come from outside: [`Processor::drive`] and [`Processor::reference_ticks`].
 //!
-//! Not in it yet: the floating-point unit, and the registers for tracing and debugging.
+//! Not in it yet: the registers for tracing and debugging.
 
 pub mod arith;
 pub mod decode;
 pub mod definition;
 pub mod exceptions;
+pub mod float;
+mod fpu;
 pub mod numbers;
 pub mod processor;
 pub mod protection;

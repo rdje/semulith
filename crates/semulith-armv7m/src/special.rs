@@ -22,7 +22,11 @@ impl Processor {
                 let flags = if sysm & 4 == 0 { self.apsr() } else { 0 };
                 number | flags
             }
-            20 => u32::from(self.spsel) << 1 | u32::from(self.npriv),
+            20 => {
+                u32::from(self.float.active) << 2
+                    | u32::from(self.spsel) << 1
+                    | u32::from(self.npriv)
+            }
             _ if !self.privileged() => 0,
             8 => self.sp[0],
             9 => self.sp[1],
@@ -64,6 +68,7 @@ impl Processor {
             }
             20 => {
                 self.npriv = value & 1 != 0;
+                self.float.active = self.options.float && value & 4 != 0;
                 if !self.handler() {
                     self.spsel = value & 2 != 0;
                 }

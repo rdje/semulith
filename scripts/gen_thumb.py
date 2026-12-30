@@ -128,6 +128,13 @@ class Code(Rows.Code):
         conditions += [bare(self.truth(unpredictable))] if unpredictable is not None else []
         return [(condition, "Unpredictable") for condition in conditions]
 
+    def permission(self) -> list[str]:
+        """Lines before those questions, and the lines before the effect."""
+        return []
+
+    def preparation(self) -> list[str]:
+        return []
+
     def access(self) -> None:
         need(self.changed is None, f"{self.row.name}: a memory access after `{self.changed}`: an instruction that fails could not be repeated")
 
@@ -187,12 +194,16 @@ def function(row: Row, rules: dict[str, tuple[list[str], S.Sexp]], language: typ
     end, effect = "Ok(())", row.effect
     if str(effect[0]) in code.ENDS:
         end, effect = code.ENDS[str(effect[0])].format(*(code.value(x) for x in effect[1:])), [S.Symbol("nothing")]
+    for line in code.permission():
+        code.out(line)
     for condition, stop in code.refusals():
         code.out(f"if {condition} {{")
         code.out(f"    return Err(Stop::{stop});")
         code.out("}")
     if (cycles := bare(code.value(row.cycles))) != "1":  # which every step begins with
         code.out(f"cpu.cost = {cycles};")
+    for line in code.preparation():
+        code.out(line)
     code.effect(effect)
     code.out(end)
     body = "\n".join([*code.fields(), *code.lines])

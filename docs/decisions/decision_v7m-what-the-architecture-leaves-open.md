@@ -3,7 +3,7 @@
 - **Type:** `decision`
 - **Date:** `2026-12-30`
 - **Status:** `active`
-- **Owner / source:** `ARM-ALL.2` slice a; Armv7-M Architecture Reference Manual (DDI 0403E.e), Cortex-M4 Technical Reference Manual (100166_0001, r0p1)
+- **Owner / source:** `ARM-ALL.2` slices a and c; Armv7-M Architecture Reference Manual (DDI 0403E.e), Cortex-M4 Technical Reference Manual (100166_0001, r0p1)
 
 ## The question
 
@@ -37,6 +37,22 @@ At many points the manual says UNPREDICTABLE, UNKNOWN, IMPLEMENTATION DEFINED, o
 | the time of a refill after a branch | 1 to 3 cycles, depending on the target | 1; a chip can choose another value in `Options` |
 | two loads that overlap, and an `IT` that takes no time | they save a cycle (§3.3.3) | not modelled: each instruction takes the cycles of the table |
 | the registers for tracing and debugging (DWT, ITM, FPB) | optional | not there: they read as zero, and a write changes nothing |
+
+## The floating-point unit
+
+| Where | The manuals | The model |
+| --- | --- | --- |
+| S0 to S31 and FPSCR after a reset | UNKNOWN | zero |
+| S0 to S15 and FPSCR after an exception has saved them (§B1.5.6, §B1.6.3) | UNKNOWN | they keep their values |
+| CPACR with two different fields for the unit, or with the reserved value | UNPREDICTABLE | as every UNPREDICTABLE instruction: a UsageFault, counted apart |
+| FPCCR, written by a program so that other faults could begin but a HardFault could not (`TakePreserveFPException`) | UNPREDICTABLE | the same |
+| the first words of a frame cannot be written, and registers of the unit wait | the pseudocode notes their place all the same | the same |
+| the time of an instruction that first saves waiting registers | not said | a cycle for each of the 17 words, and then its own |
+| an exception while waiting registers are saved | the Cortex-M4 breaks the saving off and begins again (§7.2.7) | **not modelled**: it begins after the instruction |
+| a result that the next instruction uses | a cycle more (§7.2.3) | not modelled |
+| `VDIV` and `VSQRT` before instructions for whole numbers | one cycle, as they go on side by side (§7.2.3) | not modelled: always 14 |
+| erratum 776924: a very short program of an interrupt can lose the result of `VDIV` or `VSQRT` | revisions r0p0 and r0p1 have it | the result is there |
+| erratum 839676: a fused product with a sum that is very small can be wrong in its last place | revisions r0p0 and r0p1 have it | the result is right |
 
 ## Two manuals of the same processor
 

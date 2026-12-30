@@ -62,7 +62,7 @@ on the same commit. One commit per completed leaf.
 | [`MCU-AVR`](tasks/MCU-AVR.md) | `active` | `.1` — active: a to c done | repo-local |
 | [`MCU-NRF52833`](tasks/MCU-NRF52833.md) | `active` | `.2` — active: the devices | repo-local |
 | [`COSIM`](tasks/COSIM.md) | `active` | `.6` — a published RTL judges its model; a design runs beside a board | repo-local |
-| [`ARM-ALL`](tasks/ARM-ALL.md) | `active` | `.1` — active: Armv6-M; `.2` Armv7-M: b done | repo-local |
+| [`ARM-ALL`](tasks/ARM-ALL.md) | `active` | `.1` — active: Armv6-M; `.2` Armv7-M: c done | repo-local |
 | [`SPEED`](tasks/SPEED.md) | `proposed` | `.1` — after the gates | repo-local |
 | [`CAPTURE-REPLAY`](tasks/CAPTURE-REPLAY.md) | `proposed` | `.1` — brief: what stops hosted CI replaying a capture | repo-local |
 | [`LAB-BENCH`](tasks/LAB-BENCH.md) | `active` | `.3` — proposed: a device on the runtime view | repo-local |

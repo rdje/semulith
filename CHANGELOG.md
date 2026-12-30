@@ -1,5 +1,14 @@
 # CHANGELOG.md
 
+## SEMULITH-ARM-0004 (leaf ARM-ALL.2 slice c) — The Cortex-M4 calculates with floating point
+
+The Cortex-M4 of the micro:bit has a unit for numbers of single precision, and most programs in C use it. Its 53 encodings complete the engine: all 385 of the
+processor are there. An interrupt saves the unit's registers at once, or only when its own program uses them, as a program chooses.
+
+The arithmetic was held against the Arm processor of the computer this was written on: 25 million cases gave the same results and flags. Random programs with the
+unit gave the same 50 registers as QEMU's Cortex-M4 at each of 14,446,244 states. 3,074 changes were made to the new lines one at a time, and the tests
+noticed each one that changes what the processor does. No board has the processor yet; the devices of the micro:bit's chip come next.
+
 ## SEMULITH-NR-0012 (leaf MCU-NRF52833.2 slice l) — A program can write into the micro:bit's flash memory
 
 The micro:bit keeps its program in flash memory, and a program can change that memory itself: to keep a setting without power, or to load a new program. The flash and its controller have a
@@ -239,14 +248,4 @@ assembler for Arm is a crate of its own now, `semulith-asm`: labels, values, dir
 
 The text of each instruction was given to LLVM's assembler. For the AVR 67,034 are the same and none is different, and for Arm 112,593, as many as before
 the move. 649 changes were made to the three assemblers one at a time, and the tests noticed all that change what they do.
-
-## SEMULITH-AV-0001 (leaf MCU-AVR.1 slice a) — The first processor of eight bits: an engine for the AVR of the Arduino UNO
-
-The microcontroller of the Arduino UNO is Microchip's ATmega328P, and its processor is an AVR. Its engine is a new crate, `semulith-avr`. The 86
-instructions stand in `definitions/avr/avre-plus.sexp`, one row each, with the flags as the manual prints them, and a generator makes a function of each
-row. It shares its base with the generator for Arm's instructions.
-
-41 tests pass. Each arithmetic instruction runs with every pair of values, and each instruction with every register that it can name. Random
-programs gave the same registers and flags as QEMU's Arduino UNO at each of 254,301 states. 3,019 changes were made to the crate one at a time,
-and the tests noticed each one that changes what the processor does. The engine is not yet part of a board, and has no dossier yet.
 

@@ -19,8 +19,9 @@ const TRIGGER: u32 = 0xF00;
 /// The bits of DEMCR that mean something without a debugger: TRCENA, MON_PEND and MON_EN.
 const MONITOR: u32 = 1 << 24 | 1 << 16;
 const MONITOR_PENDING: u32 = 1 << 17;
-/// The bits of the Auxiliary Control Register of a Cortex-M4 without a floating-point unit: DISFOLD, DISDEFWBUF and DISMCYCINT.
+/// The bits of the Auxiliary Control Register: DISFOLD, DISDEFWBUF and DISMCYCINT, and with a floating-point unit DISOOFP and DISFPCA.
 const AUXILIARY: u32 = 7;
+const AUXILIARY_FLOAT: u32 = 1 << 9 | 1 << 8;
 
 /// The fields of the System Handler Control and State Register (§B3.2.13): bits that say of an exception that it is active, that it is
 /// pending, and that it is switched on.
@@ -180,14 +181,21 @@ impl Processor {
                         0
                     }
             }
-            _ => 0,
+            _ => self.float_register(offset),
         }
     }
 
     fn set_register(&mut self, offset: u32, value: u32) {
         let word = offset >> 2 & 7;
         match offset {
-            0x008 => self.auxiliary = value & AUXILIARY,
+            0x008 => {
+                let float = if self.options.float {
+                    AUXILIARY_FLOAT
+                } else {
+                    0
+                };
+                self.auxiliary = value & (AUXILIARY | float);
+            }
             0x010..=0x01C => self
                 .timer
                 .set_register(offset, value, self.options.calibration),
@@ -224,7 +232,7 @@ impl Processor {
                 let interrupt = value & 0x1FF;
                 self.for_each(interrupt / 32, 1 << (interrupt % 32), Self::pend);
             }
-            _ => {}
+            _ => self.set_float_register(offset, value),
         }
     }
 

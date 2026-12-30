@@ -1,13 +1,16 @@
 //! A second reading of the manual, compared with the engine on every 16-bit instruction and on the 32-bit ones.
 //!
 //! The definition was written from the diagrams and the pseudocode of chapter A7. This reading is written from the decoding tables of
-//! chapter A5 (tables A5-1 to A5-30), from the manual's words for the arithmetic, in wider integers than the processor has, and for the
+//! chapter A5 (tables A5-1 to A5-30) and A6 (tables A6-4 to A6-9), from the manual's words for the arithmetic, in wider integers than the processor has, and for the
 //! cycles from table 3-1 of the Cortex-M4 manual. The same person wrote both, so a sentence that was misunderstood twice is not found
 //! here: that is what `scripts/compare_armv7m.py` is for, which asks QEMU.
 
 use crate::definition::{Pattern, PATTERNS};
 use crate::processor::{Fault, Options, Processor, Sleep, Stop};
 use semulith_core::env::{BoundaryError, Environment, Failure, Request, Response};
+
+mod unit;
+use unit::Unit;
 
 /// A memory without end: each byte is a function of its address, except from 0x3000_0000 to 0x3FFF_FFFF, where there is none. Writes
 /// are only noted, because no instruction reads what it wrote.
@@ -86,6 +89,7 @@ struct State {
     block: Vec<u32>,
     /// Two bits of the Configuration and Control Register: a division by zero and an address between two units are faults.
     traps: [bool; 2],
+    unit: Unit,
 }
 
 /// The state, and what the instruction gives besides.
@@ -645,7 +649,7 @@ impl Reading {
             (3, op) if op & 0b111_1000 == 0b011_1000 => self.multiply_long(first, second),
             // Table A5-30 has no instruction for 11xxxx and for 00000x.
             (_, op) if op >> 4 == 0b111 || op >> 1 == 0b10_0000 => UNDEFINED,
-            (_, op) if op & 0b100_0000 != 0 => Err(fault(Fault::NoCoprocessor)),
+            (_, op) if op & 0b100_0000 != 0 => self.coprocessor(first, second),
             _ => UNDEFINED,
         }
     }
@@ -1430,7 +1434,11 @@ impl Reading {
                     .fold(0, |all, &flag| 2 * all + u32::from(flag));
                 return (flags << 27) + (self.s.greater << 16);
             }
-            20 => return 2 * u32::from(self.s.process_stack) + u32::from(self.s.without_privilege),
+            20 => {
+                return 4 * u32::from(self.s.unit.is_used())
+                    + 2 * u32::from(self.s.process_stack)
+                    + u32::from(self.s.without_privilege);
+            }
             8 | 9 => stacks[usize::from((number == 9) != self.s.process_stack)],
             16 => u32::from(self.s.masked),
             17 | 18 => self.s.base_priority,
@@ -1476,6 +1484,7 @@ impl Reading {
             19 => self.s.fault_masked = value % 2 == 1,
             20 => {
                 self.s.without_privilege = value % 2 == 1;
+                self.s.unit.mark(part(value, 2, 1) == 1);
                 if self.s.process_stack != (part(value, 1, 1) == 1) {
                     self.s.process_stack = !self.s.process_stack;
                     std::mem::swap(&mut self.s.r[SP], &mut self.s.other_stack);
@@ -1564,6 +1573,7 @@ impl Chance {
             sleep: Sleep::Awake,
             block,
             traps: [self.one_in(2), self.one_in(4)],
+            unit: Unit::chance(self),
         };
         (pc, state)
     }
@@ -1588,6 +1598,7 @@ fn into_processor(pc: u32, s: &State, refill: u32) -> Processor {
     let options = Options {
         bit_band: false,
         refill,
+        float: s.unit.is_there,
         ..Options::CORTEX_M4
     };
     let mut cpu = Processor::new(options);
@@ -1605,6 +1616,7 @@ fn into_processor(pc: u32, s: &State, refill: u32) -> Processor {
     cpu.it = as_bits(&s.block);
     let [division, unaligned] = s.traps.map(u32::from);
     cpu.ccr |= division << 4 | unaligned << 3;
+    s.unit.put_into(&mut cpu);
     cpu.cost = 1; // as each step begins
     cpu
 }
@@ -1631,6 +1643,7 @@ fn out_of(cpu: &Processor, like: &State) -> State {
         sleep: cpu.sleep,
         block: like.block.clone(),
         traps: like.traps,
+        unit: Unit::out_of(&cpu.float, &like.unit),
     }
 }
 
@@ -1690,6 +1703,8 @@ fn compare(first: u32, second: u32, chance: &mut Chance) -> bool {
         assert_eq!(rest, ours, "{what}");
     } else {
         cpu.exclusive = before.exclusive; // the exception that follows takes it away
+        let mut before = before;
+        before.unit.begun_as(&reading.s.unit);
         assert_eq!(out_of(&cpu, &before), before, "{what}");
         if !matches!(read, Err(Stop::Fault(_))) {
             assert_eq!(cpu.cost, 1, "{what}"); // the time of the access that failed is not known
@@ -1724,6 +1739,10 @@ fn the_32_bit_instructions_are_what_a_second_reading_says() {
             if matches!(pattern.name, "msr" | "mrs") && chance.one_in(2) {
                 op &= !0xE0;
             }
+            // A list of floating-point registers mostly has more words than there are registers.
+            if op >> 25 == 0b111_0110 && pattern.name.starts_with('v') && chance.one_in(2) {
+                op &= !0xF0 | pattern.value;
+            }
             // A bit that has to be as the manual shows it is mostly so.
             if !chance.one_in(8) {
                 op = as_shown(pattern.diagram, op);
@@ -1734,7 +1753,7 @@ fn the_32_bit_instructions_are_what_a_second_reading_says() {
                 compare(op >> 16, op & 0xFFFF, &mut chance);
             }
         }
-        // Nothing runs to its end there, but for the few bits that are a narrower row's.
+        // Nothing runs to its end there, but for the few bits that are a narrower row's: a floating-point instruction is one of a coprocessor.
         let has_none = [
             "udf-2",
             "store-nowhere",
@@ -1747,7 +1766,8 @@ fn the_32_bit_instructions_are_what_a_second_reading_says() {
             "control",
         ];
         let is_short = has_none.contains(&pattern.name);
-        assert_eq!(whole < 10, is_short, "{}: {whole}", pattern.name);
+        let fits = if is_short { whole < 40 } else { whole > 9 };
+        assert!(fits, "{}: {whole}", pattern.name);
     }
 }
 

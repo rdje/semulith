@@ -30,11 +30,11 @@
   (field (name cycles-by) (type form) (optional yes) (head add) (head if) (head divide-cycles) (head divide-signed-cycles))
   (field (name see) (type symbol) (repeat yes) (optional yes) (unique yes))      ; a narrower row that wins
   (field (name ignored) (type symbol) (repeat yes) (optional yes) (unique yes))  ; a field without effect
-  (field (name extension) (type symbol) (optional yes) (values dsp))               ; UNDEFINED on a processor without it
+  (field (name extension) (type symbol) (optional yes) (values dsp) (values fp))   ; UNDEFINED on a processor without DSP; a usage fault without the unit
   (field (name unpredictable) (type form) (optional yes)
          (head eq) (head ltu) (head and) (head or) (head bad) (head inside-it) (head mid-it) (head no-constant) (head not-special))
   (field (name effect) (type form)
-         (head let) (head seq) (head if) (head when) (head nothing) (head set) (head set-special) (head store) (head store-user) (head branch) (head branch-exchange)
+         (head let) (head seq) (head if) (head when) (head nothing) (head set) (head set-special) (head set-s) (head set-float-status) (head store) (head store-user) (head branch) (head branch-exchange)
          (head mask-interrupts) (head start-it) (head clear-exclusive) (head breakpoint) (head undefined) (head supervisor-call) (head coprocessor)
          (head wait-for-event) (head wait-for-interrupt) (head send-event)
          (head set-nz) (head sum-flags) (head narrow-sum) (head narrow-logic) (head narrow-shift) (head wide-sum) (head wide-logic) (head test) (head add-long)))
@@ -66,6 +66,21 @@
 (operator (name carry) (fixed 3))             ; C and V of the sum of two values and a carry
 (operator (name overflow) (fixed 3))
 (operator (name load) (fixed 2))              ; (load bytes address)
+(operator (name s) (fixed 1))                 ; the floating-point register with this number, 0 to 31
+(operator (name float-status) (fixed 0))      ; FPSCR
+(operator (name float-add) (fixed 2))         ; the manual's FPAdd and so on, as FPSCR says; what happened stands there afterwards
+(operator (name float-sub) (fixed 2))
+(operator (name float-mul) (fixed 2))
+(operator (name float-div) (fixed 2))
+(operator (name float-mul-add) (fixed 3))     ; (float-mul-add addend a b): one rounding
+(operator (name float-sqrt) (fixed 1))
+(operator (name float-constant) (fixed 1))    ; of eight bits (table A6-6)
+(operator (name float-compare) (fixed 3))     ; (float-compare a b strict): the flags in bits 31 to 28; strict: a quiet NaN is an operation without meaning too
+(operator (name float-to-fixed) (fixed 5))    ; (float-to-fixed value bits places unsigned towards-zero)
+(operator (name float-from-fixed) (fixed 5))  ; (float-from-fixed value bits places unsigned nearest)
+(operator (name float-from-half) (fixed 1))
+(operator (name float-to-half) (fixed 1))
+(operator (name load-singles) (fixed 2))      ; (load-singles count address): so many words; only in a `let`
 (operator (name load-list) (fixed 2))         ; (load-list registers address): a word for each bit that is 1; only in a `let`
 (operator (name refill) (fixed 0))            ; the cycles until a branch goes on, 1 to 3
 (operator (name expand) (fixed 1))            ; the constant of twelve bits i:imm3:imm8, and the carry that goes with it
@@ -122,6 +137,11 @@
 (operator (name set) (fixed 2))               ; (set number value)
 (operator (name set-special) (fixed 3))       ; (set-special number mask value)
 (operator (name set-flag) (fixed 2))          ; (set-flag n|z|c|v condition)
+(operator (name set-s) (fixed 2))             ; (set-s number value)
+(operator (name set-float-flags) (fixed 1))   ; N, Z, C and V of FPSCR, from bits 31 to 28
+(operator (name set-float-status) (fixed 1))
+(operator (name set-singles) (fixed 3))       ; (set-singles first count values)
+(operator (name store-singles) (fixed 3))     ; (store-singles first count address)
 (operator (name set-list) (fixed 2))          ; (set-list registers values)
 (operator (name store) (fixed 3))             ; (store bytes address value)
 (operator (name store-list) (fixed 2))        ; (store-list registers address)
