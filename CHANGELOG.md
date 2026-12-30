@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0010 (leaf MCU-RP2040.2 slice i) — The timer of the RP2040
+
+Programs on the Raspberry Pi Pico take the time from one counter of microseconds, and let four alarms wake them. This timer has a model now:
+32 rules, a book, and 64 mistakes planted on purpose, all of them caught. No board uses it yet.
+
+An alarm fires when its time is equal to that of the counter. So a program that asks for a time which has just passed waits for 72 minutes, on
+the chip and in the model.
+
 ## SEMULITH-RP-0009 (leaf MCU-RP2040.2 slice h) — The pads of the RP2040
 
 Between a pin's function and the wire outside stands a pad. A program sets there whether a button needs a resistor, and whether the chip drives
@@ -278,8 +286,4 @@ Linux on our third machine now has a network. It gets an address, downloads a fi
 ## SEMULITH-P7-0015 (leaf P7-COMPUTER.4 slice e) — A small driver tries the network card
 
 A new test program uses the network card the way a first driver would. Everything it should see, down to the moment each packet passes, was worked out on paper first. The very first run matched it.
-
-## SEMULITH-P7-0014 (leaf P7-COMPUTER.4 slice d) — Any program can be the machine at the other end
-
-You can now connect our third machine to a program of your own, in any language, which plays the computer at the other end of the network cable. The conversation can be recorded and played again exactly, even without that program.
 

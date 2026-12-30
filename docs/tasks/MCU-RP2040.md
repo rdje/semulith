@@ -102,6 +102,12 @@ register description as data, and the Raspberry Pi Pico is a board that people h
   Choices worth naming. Where the data sheet says nothing, a wire that floats is low, and one that two parts drive has the level of the outside part. Both are told by the model, so that the rules of a board
   can refuse such wiring. Rejected: a stop of the machine, because a program may leave an unused pin open, which harms nobody.
   The six pads of the flash memory stand in another order than the six registers of their functions. The checks look at each bank by its own order.
+  Slice i (`2026-12-30`, `SEMULITH-RP-0010`; evidence target/m0/devices/timer): **`rp2040-timer-lab-v0`**, the timer, dossier, book and model
+  (`crates/semulith-board/src/rp2040_timer.rs`). 32 rules, of which the data sheet leaves 11 open for a board, and 10 expected steps that were derived by hand from it.
+  Choice worth naming: an alarm for the present time fires at once. The data sheet says that an alarm fires when the two times are equal, and not whether that takes a tick. Rejected: waiting for the lower
+  half to come round, which takes 72 minutes and would hang a program that is one microsecond late.
+  The program of the data sheet clears an interrupt at + 0x3000, where other registers lose the bits that are written. So for a flag that place does what the first one does, and this is a rule.
+  Ten thousand random steps ran beside a second account of the rules, in which an alarm counts down the ticks that it has left.
 
 - ID: `MCU-RP2040.3` — **the chip, composed**
   Status: `pending`
@@ -123,7 +129,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2040.1` | `active` | slice b: the processor as a registered unit with its dossier and its book; done: the engine |
-| 2 | `MCU-RP2040.2` | `active` | slice i: the timer; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads |
+| 2 | `MCU-RP2040.2` | `active` | slice j: the watchdog; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer |
 
 ## Decisions
 
@@ -153,6 +159,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `2026-12-30` | `MCU-RP2040.2` f | the tests, checks and planted faults of the block that both processors share | 462 tests pass; 148 of 148 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` g | the tests, checks and planted faults of the functions of the pins | 472 tests pass; 80 of 80 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` h | the tests, checks and planted faults of the pads | 481 tests pass; 48 of 48 faults caught |
+| `2026-12-30` | `MCU-RP2040.2` i | the tests, checks and planted faults of the timer | 491 tests pass; 64 of 64 faults caught |
 
 ## Commit Log
 
@@ -167,6 +174,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `MCU-RP2040.2` f | `SEMULITH-RP-0007` | the block that both processors share |
 | `MCU-RP2040.2` g | `SEMULITH-RP-0008` | the functions of the pins |
 | `MCU-RP2040.2` h | `SEMULITH-RP-0009` | the pads |
+| `MCU-RP2040.2` i | `SEMULITH-RP-0010` | the timer |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -242,8 +250,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — the board crate's other tests are among these 481 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2040.2` slice i (`2026-12-30`, `SEMULITH-RP-0010`):
+
+- [x] **ROOT CAUSE (the issue)** — the timer of the RP2040 had no model: `git ls-files crates/semulith-board/src/rp2040_timer.rs` named no file.
+- [x] **FIX** — `profiles/rp2040-timer-lab-v0/`, `docs/models/rp2040-timer-lab-v0/`, `crates/semulith-board/src/rp2040_timer.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 491 passed; 0 failed`, with the 10 expected steps and 64 checks; `python3 -B target/m0/devices/mutate.py timer rp2040_timer` → 64 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 491 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice i done (`SEMULITH-RP-0010`): the timer.
 - `2026-12-30`: `.2` slice h done (`SEMULITH-RP-0009`): the pads.
 - `2026-12-30`: `.2` slice g done (`SEMULITH-RP-0008`): the functions of the pins.
 - `2026-12-30`: `.2` slice f done (`SEMULITH-RP-0007`): the block that both processors share.
