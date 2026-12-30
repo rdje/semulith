@@ -56,6 +56,7 @@ pub mod rp2040_clocks;
 pub mod rp2040_pll;
 pub mod rp2040_resets;
 pub mod rp2040_rosc;
+pub mod rp2040_sio;
 pub mod rp2040_xosc;
 pub mod spi;
 pub mod tl16c550c;

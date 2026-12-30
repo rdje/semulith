@@ -1,5 +1,14 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0007 (leaf MCU-RP2040.2 slice f) — The block that both processors of the RP2040 share
+
+The chip of the Raspberry Pi Pico has two processors, and a block that both reach in one cycle. It has a model now. The two talk to each other
+through its mailboxes and take turns with its 32 locks, a program sets and reads the pins with it, and it divides, which the processors
+themselves cannot. The contract has 60 rules, a book and a model, and 148 mistakes planted on purpose were all caught.
+
+The data sheet prints what nine programs give for the small calculators in this block. The model gives the same 97 numbers. No board uses the
+block yet.
+
 ## SEMULITH-RP-0006 (leaf MCU-RP2040.2 slice e) — The clock generators of the RP2040
 
 Every program for the chip of the Raspberry Pi Pico first sets its clocks. The block that makes them has a model now: ten clocks from two PLLs,
@@ -269,12 +278,4 @@ We modelled the kind of network card that Linux finds on most virtual machines. 
 ## SEMULITH-P7-0011 (leaf P7-COMPUTER.4 slice a) — The part that a disk and a network card have in common
 
 A network card of the VIRTIO family has the same registers as our disk. We moved that part out of the disk's model, so that both devices use one and the same. On the way we found that no test would have noticed a wrong register number behind a right name. Now one does.
-
-## SEMULITH-P7-0010 (leaf P7-COMPUTER.3 slice b) — a database survives a power failure
-
-Linux on the third board now runs a real database. We cut the power in the middle of its work, switched the machine on again, and everything that it had confirmed was there: 117 transactions, not one lost.
-
-## SEMULITH-P4-0456 (leaf P4-SYSTEM.26 slice g) — the engine works a third less for each instruction
-
-Every instruction costs the host about 32% less work. The engine now remembers what an instruction word means instead of working it out each time, and it stopped copying the whole register file at every step. Nothing else changed: Linux starts from its disk three times as before, with the same consoles, the same step counts and the same disk, to the byte.
 

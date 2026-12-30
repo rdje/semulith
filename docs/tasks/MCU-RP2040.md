@@ -84,6 +84,13 @@ register description as data, and the Raspberry Pi Pico is a board that people h
   Choices worth naming. A switch between two sources takes two cycles of the reference clock, and `SELECTED` reads 0 until then: a program that does not wait goes on with the old clock, and the mistake
   shows. Rejected: a switch at once, which would hide it. A source that is changed under a running clock does no harm here, but the model counts it, because the data sheet says that such a glitch may
   corrupt the logic behind the clock. Rejected: stopping the run, which would make a model of the generators the judge of the program.
+  Slice f (`2026-12-30`, `SEMULITH-RP-0007`; evidence target/m0/devices/sio): **`rp2040-sio-lab-v0`**, the block that both processors share, dossier, book and model
+  (`crates/semulith-board/src/rp2040_sio.rs`). 60 rules, of which the data sheet leaves 15 open for a board, and 22 expected steps (13 derived by hand from it; the 9 others are its own programs for the interpolators, with the 97 numbers that it prints).
+  Choices worth naming. The block is told with each access which processor asks, and holds a divider and two interpolators for each. Two accesses in one cycle come one after the other, processor 0's first, as
+  the data sheet says; the chip has to ask in this order. Rejected: a queue of accesses inside the block, which would give the rule two owners. A result that is read before the division is complete gives the
+  results of the division before, so the mistake of a program that does not wait shows. Rejected: the new results at once, which would hide it.
+  Two places where the data sheet disagrees with itself are in the dossier: how the flags of a mailbox are cleared (text: any write; table: a 1), and how wide the value of a lane reads (table: 24 bits; a
+  printed example: 32). The model follows the table in the first and the printed numbers in the second.
 
 - ID: `MCU-RP2040.3` — **the chip, composed**
   Status: `pending`
@@ -105,7 +112,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2040.1` | `active` | slice b: the processor as a registered unit with its dossier and its book; done: the engine |
-| 2 | `MCU-RP2040.2` | `active` | slice f: the block that both processors share; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators |
+| 2 | `MCU-RP2040.2` | `active` | slice g: the functions of the pins; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share |
 
 ## Decisions
 
@@ -132,6 +139,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `2026-12-30` | `MCU-RP2040.2` c | the tests, checks and planted faults of the ring oscillator | 434 tests pass; 101 of 101 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` d | the tests, checks and planted faults of the PLL | 441 tests pass; 61 of 61 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` e | the tests, checks and planted faults of the clock generators | 452 tests pass; 145 of 145 faults caught |
+| `2026-12-30` | `MCU-RP2040.2` f | the tests, checks and planted faults of the block that both processors share | 462 tests pass; 148 of 148 faults caught |
 
 ## Commit Log
 
@@ -143,6 +151,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `MCU-RP2040.2` c | `SEMULITH-RP-0004` | the ring oscillator |
 | `MCU-RP2040.2` d | `SEMULITH-RP-0005` | the PLL |
 | `MCU-RP2040.2` e | `SEMULITH-RP-0006` | the clock generators |
+| `MCU-RP2040.2` f | `SEMULITH-RP-0007` | the block that both processors share |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -194,8 +203,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — the board crate's other tests are among these 452 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2040.2` slice f (`2026-12-30`, `SEMULITH-RP-0007`):
+
+- [x] **ROOT CAUSE (the issue)** — the block that both processors share of the RP2040 had no model: `git ls-files crates/semulith-board/src/rp2040_sio.rs` named no file.
+- [x] **FIX** — `profiles/rp2040-sio-lab-v0/`, `docs/models/rp2040-sio-lab-v0/`, `crates/semulith-board/src/rp2040_sio.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 462 passed; 0 failed`, with the 22 expected steps and 120 checks; `python3 -B target/m0/devices/mutate.py sio rp2040_sio` → 148 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 462 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice f done (`SEMULITH-RP-0007`): the block that both processors share.
 - `2026-12-30`: `.2` slice e done (`SEMULITH-RP-0006`): the clock generators.
 - `2026-12-30`: `.2` slice d done (`SEMULITH-RP-0005`): the PLL.
 - `2026-12-30`: `.2` slice c done (`SEMULITH-RP-0004`): the ring oscillator.
