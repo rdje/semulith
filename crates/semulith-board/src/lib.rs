@@ -53,6 +53,7 @@ mod ram;
 pub mod registers;
 pub mod rp2040_bus;
 pub mod rp2040_clocks;
+pub mod rp2040_io;
 pub mod rp2040_pll;
 pub mod rp2040_resets;
 pub mod rp2040_rosc;

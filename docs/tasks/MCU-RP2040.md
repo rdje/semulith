@@ -91,6 +91,12 @@ register description as data, and the Raspberry Pi Pico is a board that people h
   results of the division before, so the mistake of a program that does not wait shows. Rejected: the new results at once, which would hide it.
   Two places where the data sheet disagrees with itself are in the dossier: how the flags of a mailbox are cleared (text: any write; table: a 1), and how wide the value of a lane reads (table: 24 bits; a
   printed example: 32). The model follows the table in the first and the printed numbers in the second.
+  Slice g (`2026-12-30`, `SEMULITH-RP-0008`; evidence target/m0/devices/io): **`rp2040-io-lab-v0`**, the functions of the pins, dossier, book and model
+  (`crates/semulith-board/src/rp2040_io.rs`). 30 rules, of which the data sheet leaves 9 open for a board, and 49 expected steps (36 of them the rows of its two tables of functions, and 13 derived by hand from it).
+  Choices worth naming. The two banks of pins are one unit: their blocks have the same registers in the same order, only for 30 pins and for six, and the chip has them one behind the other. Rejected: two
+  dossiers with the same rules. The table of functions is in the dossier as the data sheet prints it, and the model computes the same from the regular order of the pins. The maker's register description names
+  the same function in every cell that the table fills, and 15 more in cells that it leaves empty: a debug port and an outside part for USB. In the model those numbers choose nothing.
+  The interrupts see the pad through a switch of their own (Figure 36), so a pin can interrupt on the opposite of what its device sees.
 
 - ID: `MCU-RP2040.3` — **the chip, composed**
   Status: `pending`
@@ -112,7 +118,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2040.1` | `active` | slice b: the processor as a registered unit with its dossier and its book; done: the engine |
-| 2 | `MCU-RP2040.2` | `active` | slice g: the functions of the pins; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share |
+| 2 | `MCU-RP2040.2` | `active` | slice h: the pads; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins |
 
 ## Decisions
 
@@ -140,6 +146,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `2026-12-30` | `MCU-RP2040.2` d | the tests, checks and planted faults of the PLL | 441 tests pass; 61 of 61 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` e | the tests, checks and planted faults of the clock generators | 452 tests pass; 145 of 145 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` f | the tests, checks and planted faults of the block that both processors share | 462 tests pass; 148 of 148 faults caught |
+| `2026-12-30` | `MCU-RP2040.2` g | the tests, checks and planted faults of the functions of the pins | 472 tests pass; 80 of 80 faults caught |
 
 ## Commit Log
 
@@ -152,6 +159,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `MCU-RP2040.2` d | `SEMULITH-RP-0005` | the PLL |
 | `MCU-RP2040.2` e | `SEMULITH-RP-0006` | the clock generators |
 | `MCU-RP2040.2` f | `SEMULITH-RP-0007` | the block that both processors share |
+| `MCU-RP2040.2` g | `SEMULITH-RP-0008` | the functions of the pins |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -211,8 +219,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — the board crate's other tests are among these 462 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2040.2` slice g (`2026-12-30`, `SEMULITH-RP-0008`):
+
+- [x] **ROOT CAUSE (the issue)** — the functions of the pins of the RP2040 had no model: `git ls-files crates/semulith-board/src/rp2040_io.rs` named no file.
+- [x] **FIX** — `profiles/rp2040-io-lab-v0/`, `docs/models/rp2040-io-lab-v0/`, `crates/semulith-board/src/rp2040_io.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 472 passed; 0 failed`, with the 49 expected steps and 60 checks; `python3 -B target/m0/devices/mutate.py io rp2040_io` → 80 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 472 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice g done (`SEMULITH-RP-0008`): the functions of the pins.
 - `2026-12-30`: `.2` slice f done (`SEMULITH-RP-0007`): the block that both processors share.
 - `2026-12-30`: `.2` slice e done (`SEMULITH-RP-0006`): the clock generators.
 - `2026-12-30`: `.2` slice d done (`SEMULITH-RP-0005`): the PLL.

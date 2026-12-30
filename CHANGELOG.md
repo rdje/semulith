@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0008 (leaf MCU-RP2040.2 slice g) — The functions of the pins of the RP2040
+
+A device in the chip of the Raspberry Pi Pico has no pin of its own: a program gives it one. The block that does so has a model now. It knows
+what each of the 30 pins can be, turns a signal round or forces it if a program asks, and interrupts a processor when a pin changes. The
+contract has 30 rules, a book and a model, and 80 mistakes planted on purpose were all caught. No board uses it yet.
+
+The maker's own register data names the same function in every cell of the data sheet's table, and 15 more where the table is empty.
+
 ## SEMULITH-RP-0007 (leaf MCU-RP2040.2 slice f) — The block that both processors of the RP2040 share
 
 The chip of the Raspberry Pi Pico has two processors, and a block that both reach in one cycle. It has a model now. The two talk to each other
@@ -274,8 +282,4 @@ The third machine can now send and receive packets. Who answers at the other end
 ## SEMULITH-P7-0012 (leaf P7-COMPUTER.4 slice b) — A network card has a model
 
 We modelled the kind of network card that Linux finds on most virtual machines. Its rules come from the published specification, each with a check that our model keeps it and a check that a wrong card would be caught. The next step puts it into our third machine.
-
-## SEMULITH-P7-0011 (leaf P7-COMPUTER.4 slice a) — The part that a disk and a network card have in common
-
-A network card of the VIRTIO family has the same registers as our disk. We moved that part out of the disk's model, so that both devices use one and the same. On the way we found that no test would have noticed a wrong register number behind a right name. Now one does.
 
