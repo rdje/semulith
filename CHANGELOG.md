@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0008 (leaf MCU-NRF52833.2 slice h) — Games on the micro:bit can roll dice, and every run can be repeated
+
+The chip of the micro:bit makes random numbers from thermal noise. The model of this device takes them from a seed, so the same run can be repeated exactly. **They are not secret**: a key
+that a program makes from them can be computed by anybody who knows the seed. The contract has 29 rules, and each of 41 changes to single lines was noticed by a test.
+
 ## SEMULITH-NR-0007 (leaf MCU-NRF52833.2 slice g) — A program for the micro:bit that hangs is ended by the watchdog
 
 The chip of the micro:bit has a watchdog: a counter that resets the chip at its end. A program that works asks for more time again and again, and up to eight parts of it can be watched at once.
@@ -248,12 +253,4 @@ book and a model, and 314 mistakes planted on purpose were all caught. The stand
 
 About forty finished steps wait to be landed: more devices of three microcontrollers, two boards and a second processor family. A script lands one after the other. What it needs, how it
 is started and stopped, and what to do after a failure stood only in the notes of one session. A decision record has it now, and `MEMORY.md` names it first. So the work can go on in any harness.
-
-## SEMULITH-RP-0023 (leaf MCU-RP2040.4 slice a) — A program for the Raspberry Pi Pico runs
-
-A program that was built for the Raspberry Pi Pico runs with `semulith board run program.elf --board pico-lab-v0`. The board starts it as the real one does: from its flash memory,
-over the chip's boot program. What it prints comes over a serial line that a terminal reads level by level, so a wrong rate gives rubbish here too, and the command says so.
-
-Three programs of Zephyr, an operating system for small machines, run on it as its project built them for the real board: a greeting, the dining philosophers, and a
-shell that answers what one types. 141 mistakes planted on purpose were all caught. USB is not there yet, and the board's own dossier comes next.
 

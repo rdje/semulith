@@ -88,6 +88,11 @@ event can start a task of another device by itself, through an interconnect.
   Choices worth naming. Without an enabled register for requests the model never reloads the counter. The other reading, that every request is then enough, would let a wrong setting pass without a sign.
   The two steps between the event and the reset go on during a pause, because the product specification says that nothing prevents the reset any more.
   A request before the start is forgotten.
+  Slice h (`2026-12-30`, `SEMULITH-NR-0008`; evidence target/nrf/devices/rng): **`nrf52833-rng-lab-v0`**, the random number generator, dossier, book and model
+  (`crates/semulith-board/src/nrf52833_rng.rs`). 29 rules, of which the product specification leaves 13 open for a board, and 9 expected steps that were derived by hand from it.
+  Choices worth naming. The chip makes its numbers from thermal noise. The model makes them from a seed that the board gives, so a run can be repeated. The book says in its first paragraph that a key made
+  from them is no secret. A reset does not begin the sequence again, because the chip does not repeat its numbers after a reset either.
+  Every number takes the typical time. On the chip the time varies.
 
 - ID: `MCU-NRF52833.3` — **the chip, composed**
   Status: `pending`
@@ -108,7 +113,7 @@ event can start a task of another device by itself, through an interconnect.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-NRF52833.2` | `active` | slice h: the random number generator; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog |
+| 1 | `MCU-NRF52833.2` | `active` | slice i: the temperature sensor; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
 
 ## Decisions
@@ -135,6 +140,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-30` | `MCU-NRF52833.2` e | the tests and checks of the events of pins; every line of the model changed in turn | 968 tests pass; 93 of 93 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` f | the tests and checks of the real-time counter; every line of the model changed in turn | 974 tests pass; 105 of 105 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` g | the tests and checks of the watchdog; every line of the model changed in turn | 980 tests pass; 67 of 67 changes noticed |
+| `2026-12-30` | `MCU-NRF52833.2` h | the tests and checks of the random number generator; every line of the model changed in turn | 985 tests pass; 41 of 41 changes noticed |
 
 ## Commit Log
 
@@ -147,6 +153,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.2` e | `SEMULITH-NR-0005` | the events of pins |
 | `MCU-NRF52833.2` f | `SEMULITH-NR-0006` | the real-time counter |
 | `MCU-NRF52833.2` g | `SEMULITH-NR-0007` | the watchdog |
+| `MCU-NRF52833.2` h | `SEMULITH-NR-0008` | the random number generator |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -206,8 +213,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 980 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-NRF52833.2` slice h (`2026-12-30`, `SEMULITH-NR-0008`):
+
+- [x] **ROOT CAUSE (the issue)** — the random number generator of the nRF52833 had no model: `git ls-files crates/semulith-board/src/nrf52833_rng.rs` named no file.
+- [x] **FIX** — `profiles/nrf52833-rng-lab-v0/`, `docs/models/nrf52833-rng-lab-v0/`, `crates/semulith-board/src/nrf52833_rng.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 985 passed; 0 failed`, with the 9 expected steps and 58 checks; `python3 -B target/avr/allmut.py 4 nrf52833_rng.rs` → 41 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 985 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice h done (`SEMULITH-NR-0008`): the random number generator.
 - `2026-12-30`: `.2` slice g done (`SEMULITH-NR-0007`): the watchdog.
 - `2026-12-30`: `.2` slice f done (`SEMULITH-NR-0006`): the real-time counter.
 - `2026-12-30`: `.2` slice e done (`SEMULITH-NR-0005`): the events of pins.

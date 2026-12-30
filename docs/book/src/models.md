@@ -142,6 +142,8 @@ Registered units:
   of the nRF52833, the chip of the micro:bit: 24 bits that go on with the slow clock, also while the processor sleeps. No board composes it yet.
 - **`nrf52833-wdt-lab-v0`** (kind: device) — `docs/models/nrf52833-wdt-lab-v0/`. The watchdog
   of the nRF52833, the chip of the micro:bit: it resets the chip unless a program asks for more time. No board composes it yet.
+- **`nrf52833-rng-lab-v0`** (kind: device) — `docs/models/nrf52833-rng-lab-v0/`. The random number
+  generator of the nRF52833, the chip of the micro:bit. Its numbers come from a seed, so a run can be repeated. No board composes it yet.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network
   device of VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 - **`computer-lab-v0`** (kind: board) — `docs/models/computer-lab-v0/`. The third board: the second one with
