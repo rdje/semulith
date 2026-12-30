@@ -376,7 +376,8 @@ impl Wires for Flash {
             if let Some(shape) = self.command {
                 self.heard = 0;
                 self.pause = shape.pause;
-            } else {
+            } else if code != LET_GO {
+                // Eight ones are no command: a host sends them to end a mode that a memory may have.
                 self.notes.unknown += 1;
                 self.notes.last_unknown = Some(code);
             }

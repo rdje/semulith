@@ -178,9 +178,22 @@ register description as data, and the Raspberry Pi Pico is a board that people h
   Found on the way: the select pin of another device ended a command that was under way, though the memory's own pin had not moved. It does not any more, and has a test.
 
 - ID: `MCU-RP2040.3` — **the chip, composed**
-  Status: `pending`
+  Status: `active` (`2026-12-30`)
   Goal: two processors and the devices on the chip's own address map, with its clocks and its interrupt sources.
   Acceptance: both cores run, wake each other and share the chip as the data sheet says.
+
+  Slice a (`2026-12-30`, `SEMULITH-RP-0021`; evidence target/m0/chip): **the RP2040 as a machine** (`crates/semulith-board/src/rp2040.rs`). Two Cortex-M0+ processors and
+  seventeen kinds of devices stand on the address map of the data sheet, with their interrupt lines, their clocks, and the pins. When power comes, the
+  supply, the ring oscillator and the power-on state machine bring the chip to its first instruction, and every reset goes back exactly as far as it does there.
+
+  Programs of the tests start the crystal and the PLL and run at 125 MHz, send and receive at the serial ports, see pins and drive them, sleep until an alarm or a
+  pin wakes them, run from the flash memory through the cache, and let the watchdog begin them anew. The lines to the flash memory are real lines: a program can take them
+  from their interface, and with that the known sequence ends a state in which the memory wants no commands.
+
+  What the data sheet leaves open for the whole is in [`decision_what-the-rp2040-leaves-open.md`](../decisions/decision_what-the-rp2040-leaves-open.md). The largest difference to the real
+  chip is there too: two processors at the same memory do not wait for each other yet.
+
+  Slices: a the chip; b its boot program; c what it is made of as data, with the rules that judge it.
 
 - ID: `MCU-RP2040.4` — **the board**
   Status: `pending`
@@ -198,6 +211,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2040.1` | `active` | slice c: the processor as a registered unit with its dossier and its book; done: the engine, programs as text |
 | 2 | `MCU-RP2040.2` | `active` | slice s: the USB controller; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer, the watchdog, the serial port, the interface of the flash memory, the cache of the flash memory, the power-on state machine, the supply and the reset of the chip, the identity and the settings of the chip, the arbiters of the bus, reads of a flash memory without their command |
+| 3 | `MCU-RP2040.3` | `active` | slice b: the boot program; done: the chip |
 
 ## Decisions
 
@@ -238,6 +252,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `2026-12-30` | `MCU-RP2040.2` q | the tests, checks and planted faults of the arbiters of the bus | 585 tests pass; 47 of 47 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` r | the tests, checks and planted faults of the flash memory | 593 tests pass; 100 of 100 faults caught |
 | `2026-12-30` | `MCU-RP2040.1` b | the crate's tests; the text of every instruction to LLVM's assembler; planted mistakes | 73 tests pass; 112,593 instructions the same, 0 different; 92 of 92 mistakes noticed |
+| `2026-12-30` | `MCU-RP2040.3` a | programs on the chip, written with the assembler; planted faults | 642 tests pass, 49 of them the chip's own; 170 of 170 faults caught |
 
 ## Commit Log
 
@@ -263,6 +278,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `MCU-RP2040.2` q | `SEMULITH-RP-0018` | the arbiters of the bus |
 | `MCU-RP2040.2` r | `SEMULITH-RP-0019` | reads of a flash memory without their command |
 | `MCU-RP2040.1` b | `SEMULITH-RP-0020` | the assembler, its comparison, and a step whose time the chip decides |
+| `MCU-RP2040.3` a | `SEMULITH-RP-0021` | `rp2040.rs`: the chip |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -426,8 +442,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — `GEN-THUMB --self-test: 28 pass / 0 fail`; a step does what it did, as the crate's tests and the second reading of the manual in them say.
 - [x] **LOCKSTEP** — the tree and its row, the tool table, the plan's chapter, live documents.
 
+`MCU-RP2040.3` slice a (`2026-12-30`, `SEMULITH-RP-0021`):
+
+- [x] **ROOT CAUSE (the issue)** — a processor and seventeen kinds of devices had models, and nothing put them together: `git ls-files crates/semulith-board/src/rp2040.rs` named no file.
+- [x] **FIX** — `crates/semulith-board/src/rp2040.rs` with `bus.rs`, `pins.rs`, `flash.rs` and its tests; `Pads::driven` says what a pad drives; the flash memory takes the byte FFh for no command; the crate depends on `semulith-armv6m`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board --lib` → `test result: ok. 642 passed; 0 failed`; `python3 -B target/m0/devices/mutate.py ../chip rp2040` → 170 planted faults, all caught.
+- [x] **NO REGRESSION** — the tests of the boards, of the other chip and of the flash memory are among these (`cargo test -p semulith-board`). The one change that they share is the flash memory's: FFh is not counted as an unknown command any more, because hosts send it to end a mode.
+- [x] **LOCKSTEP** — a decision record on what the data sheet leaves open, the architecture's table, the plan's chapter, the live documents. The chip has no dossier yet: that is slice c.
+
 ## Changelog
 
+- `2026-12-30`: `.3` slice a (`SEMULITH-RP-0021`): the RP2040 as a machine.
 - `2026-12-30`: `.1` slice b (`SEMULITH-RP-0020`): programs as text.
 - `2026-12-30`: `.2` slice r done (`SEMULITH-RP-0019`): reads of a flash memory without their command.
 - `2026-12-30`: `.2` slice q done (`SEMULITH-RP-0018`): the arbiters of the bus.

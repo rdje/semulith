@@ -1,5 +1,14 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0021 (leaf MCU-RP2040.3 slice a) — The Raspberry Pi Pico's chip runs programs
+
+The RP2040 runs as a whole: two Arm processors, their shared block, clocks, resets, timer, watchdog, pins, serial ports, and the flash memory behind its
+cache. It starts the way the real one does, from the supply over the ring oscillator to the first instruction. 49 tests run programs on it, and 170 mistakes
+planted on purpose were all caught.
+
+An access to a device that has no model yet is a fault and is counted. Two processors that want the same memory in the same cycle do not wait for each
+other yet; the decision record names this and every other point that the data sheet leaves open.
+
 ## SEMULITH-RP-0020 (leaf MCU-RP2040.1 slice b) — Programs for the Arm processor as text
 
 The crate `semulith-armv6m` has an assembler, and its inverse. Both read the instruction table from which the engine is made, so none of the three can know
@@ -277,10 +286,4 @@ places, and the contract names each. 96 mistakes planted on purpose were all cau
 The second device of the FE310-G002: 32 pins with which a program switches lights, reads buttons and is interrupted, and which it can give to
 the chip's other devices. The contract has 25 rules, some of them read from the manual's drawing of the circuit. The model was compared
 with a second account that has this circuit gate by gate, and 56 mistakes planted on purpose were all caught. No board uses it yet.
-
-## SEMULITH-FE-0001 (leaf MCU-FE310.2 slice a) — The first device of a microcontroller: its clock generator
-
-SiFive's FE310-G002, on the HiFive1 Rev B, is the first microcontroller that this project models. Its clock generator comes first: two
-oscillators, a PLL that multiplies one of them, and the choice of what drives the processor. It has a written contract of 25 rules, a book
-and a model, and 52 mistakes planted on purpose were all caught. No board uses it yet; the other devices and the processor follow.
 

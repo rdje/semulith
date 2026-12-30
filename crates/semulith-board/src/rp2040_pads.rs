@@ -174,6 +174,12 @@ impl Pads {
         matches!((pad.outside, pad.driven()), (Outside::Driven(one), Some(other)) if one != other)
     }
 
+    /// The level to which the chip drives the pad. `None` if it does not.
+    #[must_use]
+    pub fn driven(&self, pad: usize) -> Option<bool> {
+        self.pads[pad].driven()
+    }
+
     /// How strong the pad drives, in mA.
     #[must_use]
     pub fn strength(&self, pad: usize) -> u32 {
