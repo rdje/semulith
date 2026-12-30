@@ -120,6 +120,10 @@ manual of the instructions 166. Both are public.
   (`crates/semulith-board/src/atmega328p_eeprom.rs`). 37 rules, of which the data sheet leaves 14 open for a board, and 14 expected steps that were derived by hand from it.
   Choices worth naming. The three registers for general use are in this unit, because chapter 8 has them. The time of a write is in cycles of the calibrated oscillator, and not in those of the processor, so a board has to give the unit both.
   The data sheet does not say what a byte is that was being written when the supply went. The model erases it, and the point is open: a program that needs to know must keep a sum or two copies.
+  Slice k (`2026-12-30`, `SEMULITH-AV-0013`; evidence target/avr/devices/spi): **`atmega328p-spi-lab-v0`**, the SPI port, dossier, book and model
+  (`crates/semulith-board/src/atmega328p_spi.rs`). 35 rules, of which the data sheet leaves 13 open for a board, and 17 expected steps that were derived by hand from it.
+  Choices worth naming. A slave without a new byte sends back what it received last, as the figure of the two shift registers has it. The text does not say it, so the point is open.
+  The table of the overriding signals does not show that MISO depends on SS, and the text does. The model follows the text.
 
 - ID: `MCU-AVR.3` — **the chip, composed**
   Status: `pending`
@@ -141,7 +145,7 @@ manual of the instructions 166. Both are public.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-AVR.1` | `active` | slice c: the processor as a registered unit; done: the engine, programs as text |
-| 2 | `MCU-AVR.2` | `active` | slice k: the SPI port; done: the ports, the external interrupts, the prescaler of two timers, timer 0, timer 1, of 16 bits, timer 2, the serial port, the clock and the ways to sleep, the resets and the watchdog, the EEPROM |
+| 2 | `MCU-AVR.2` | `active` | slice l: the two-wire interface; done: the ports, the external interrupts, the prescaler of two timers, timer 0, timer 1, of 16 bits, timer 2, the serial port, the clock and the ways to sleep, the resets and the watchdog, the EEPROM, the SPI port |
 
 ## Decisions
 
@@ -173,6 +177,7 @@ manual of the instructions 166. Both are public.
 | `2026-12-30` | `MCU-AVR.2` h | the tests and checks of the clock and the ways to sleep; every line of the model changed in turn | 786 tests pass; 225 of 225 changes noticed |
 | `2026-12-30` | `MCU-AVR.2` i | the tests and checks of the resets and the watchdog; every line of the model changed in turn | 795 tests pass; 161 of 161 changes noticed |
 | `2026-12-30` | `MCU-AVR.2` j | the tests and checks of the EEPROM; every line of the model changed in turn | 802 tests pass; 104 of 104 changes noticed |
+| `2026-12-30` | `MCU-AVR.2` k | the tests and checks of the SPI port; every line of the model changed in turn | 810 tests pass; 153 of 153 changes noticed |
 
 ## Commit Log
 
@@ -190,6 +195,7 @@ manual of the instructions 166. Both are public.
 | `MCU-AVR.2` h | `SEMULITH-AV-0010` | the clock and the ways to sleep |
 | `MCU-AVR.2` i | `SEMULITH-AV-0011` | the resets and the watchdog |
 | `MCU-AVR.2` j | `SEMULITH-AV-0012` | the EEPROM |
+| `MCU-AVR.2` k | `SEMULITH-AV-0013` | the SPI port |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -289,8 +295,17 @@ manual of the instructions 166. Both are public.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 802 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-AVR.2` slice k (`2026-12-30`, `SEMULITH-AV-0013`):
+
+- [x] **ROOT CAUSE (the issue)** — the SPI port of the ATmega328P had no model: `git ls-files crates/semulith-board/src/atmega328p_spi.rs` named no file.
+- [x] **FIX** — `profiles/atmega328p-spi-lab-v0/`, `docs/models/atmega328p-spi-lab-v0/`, `crates/semulith-board/src/atmega328p_spi.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 810 passed; 0 failed`, with the 17 expected steps and 70 checks; `python3 -B target/avr/devices/lines.py spi atmega328p_spi` → 153 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 810 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice k done (`SEMULITH-AV-0013`): the SPI port.
 - `2026-12-30`: `.2` slice j done (`SEMULITH-AV-0012`): the EEPROM.
 - `2026-12-30`: `.2` slice i done (`SEMULITH-AV-0011`): the resets and the watchdog.
 - `2026-12-30`: `.2` slice h done (`SEMULITH-AV-0010`): the clock and the ways to sleep.

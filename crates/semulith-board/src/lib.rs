@@ -30,6 +30,7 @@ pub mod atmega328p_exint;
 pub mod atmega328p_port;
 pub mod atmega328p_prescaler;
 pub mod atmega328p_reset;
+pub mod atmega328p_spi;
 pub mod atmega328p_timer;
 pub mod atmega328p_timer0;
 pub mod atmega328p_timer1;

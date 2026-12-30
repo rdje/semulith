@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-AV-0013 (leaf MCU-AVR.2 slice k) — The Arduino UNO can reach a memory card
+
+The SPI port of the ATmega328P has a model. Memory cards, displays and many sensors are connected this way: one chip gives a clock, and with each period of it a bit goes in each direction. The model is a master or a slave, has the four modes of the clock and
+both orders of the bits, and becomes a slave by itself when another master wants to speak.
+
+The contract has 35 rules, and 13 of them are points that the data sheet leaves open. The tests compare each cycle of a byte with the two figures of the data sheet in all 64 settings, and two models exchange bytes with each other at every rate that a slave can follow.
+Each of 153 changes to single lines of the model was noticed by a test.
+
 ## SEMULITH-AV-0012 (leaf MCU-AVR.2 slice j) — The Arduino UNO remembers without a supply
 
 The EEPROM of the ATmega328P has a model: 1024 bytes that stay when the supply goes, where a program keeps its settings. To read a byte stops the processor for four cycles. To write one takes 3.3 milliseconds, in which the program goes on, and a sequence of
@@ -270,16 +278,4 @@ The data sheet contradicts itself in one place: its tables say that a divisor of
 The chip of the Raspberry Pi Pico makes its 125 MHz out of the 12 MHz of a crystal. The PLL that does this has a model now. A program that asks
 for a frequency outside of its limits waits for ever, so the mistake shows. The contract has 23 rules, a book and a model, and 61
 mistakes planted on purpose were all caught. No board uses it yet.
-
-## SEMULITH-RP-0004 (leaf MCU-RP2040.2 slice c) — The ring oscillator of the RP2040
-
-The chip of the Raspberry Pi Pico starts with a clock that needs no crystal, a ring of up to eight stages. It has a model now, with the settings
-that make it faster, its divider, its pause and its random bits, which are the same in each run so that a run can be repeated. The contract has
-43 rules, a book and a model, and 101 mistakes planted on purpose were all caught. No board uses it yet.
-
-## SEMULITH-RP-0003 (leaf MCU-RP2040.2 slice b) — The crystal oscillator of the RP2040
-
-The exact clock of the Raspberry Pi Pico's chip comes from a crystal of 12 MHz. Its oscillator has a model now: a program starts it, waits until it
-is stable, and can pause it until an interrupt wakes it. The contract has 33 rules, a book and a model, and 76 mistakes planted on
-purpose were all caught. No board uses it yet.
 
