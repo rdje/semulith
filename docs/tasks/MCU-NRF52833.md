@@ -1,0 +1,121 @@
+# MCU-NRF52833: the microcontroller nRF52833, and the micro:bit V2
+
+## Metadata
+
+- Tree ID: `MCU-NRF52833`
+- Status: `active`
+- Roadmap lane: `ROADMAP.md`'s north star: model widely, microcontrollers among it
+- Gate: none of its own yet
+- Depends on: the Cortex-M4 (`ARM-ALL.2`), the rules for boards (`BOARD-COMPOSE`), the shape of a chip as `MCU-FE310.3` built it
+- Unlocks: a chip whose devices start each other without the processor; the other chips of the same maker, which share most of its devices
+- Created: `2026-12-30`
+- Owner: repo-local workflow
+
+## Goal
+
+The user's word of `2026-12-25`: as many processors, microcontrollers and boards as possible
+([`decision_models-and-boards-before-the-console.md`](../decisions/decision_models-and-boards-before-the-console.md)).
+
+The micro:bit V2 is the board with which many children begin. It has 25 lights, two buttons, a loudspeaker, a microphone, sensors for movement and
+direction, and a radio. Its microcontroller, Nordic's nRF52833, has a Cortex-M4 with a floating-point unit, 512 KiB of flash memory and 128 KiB of
+RAM. The product specification has 620 pages and is public, and so is the maker's description of all registers for tools.
+
+All devices of this chip follow one scheme. A program starts a task by a register, and the device says with an event that something has happened. An
+event can start a task of another device by itself, through an interconnect.
+
+## Non-Goals
+
+- What a radio signal does on its way. Packets go from one simulated board to another.
+- The program of the board's second microcontroller, which carries USB to the serial port, as long as it cannot be copied.
+- Analogue behaviour, power consumption, and the debug port.
+
+## Acceptance Criteria
+
+- Each device of the chip has a dossier, a book and a model, with every rule checked in both directions.
+- The place, the reset value and the access of every register agree with the product specification and with the maker's description for tools.
+- A program that was built for the micro:bit, not for this project, runs on the modelled board.
+
+## Task Tree
+
+- ID: `MCU-NRF52833.1` — **the processor of this chip**
+  Status: `pending`
+  Goal: the Cortex-M4 as this chip has it: priorities of three bits, 48 interrupts, the floating-point unit, no addresses for single bits.
+  Acceptance: the engine and the unit of `ARM-ALL.2` with these settings, and a comparison with a second model that uses them too.
+
+- ID: `MCU-NRF52833.2` — **the devices**
+  Status: `active` (`2026-12-30`)
+  Goal: every device of the chip, one slice each, from the product specification.
+  Acceptance: a dossier, a book and a model for each, every rule checked in both directions, each table of registers compared with both sources.
+  Slices: a, what all devices share, and the event generator; b the timer; c the interconnect; then the pins and their events, clock and power, the
+  real-time counter, the watchdog, random numbers, temperature, the flash memory with its two pages of settings, the serial ports, the two-wire and
+  the SPI interfaces, the converter, the generators for pulses, the comparators, the decoder for a wheel, sound in and out, the three devices for
+  secret messages, the near-field tag, USB, and the radio.
+  Slice a (`2026-12-30`, `SEMULITH-NR-0001`; evidence target/nrf/devices/egu): **`nrf52833-egu-lab-v0`**, the event generator, dossier, book and model
+  (`crates/semulith-board/src/nrf52833_egu.rs`). 17 rules, of which the product specification leaves 7 open for a board, and 6 expected steps that were derived by hand from it.
+  Choices worth naming. The rules of tasks, events, shortcuts and interrupts are written once, in `nrf52_bus`, with their examinations and fifteen wrong devices. Each device of the chip runs all
+  of them with its own signals ([decision](../decisions/decision_nrf52-devices-share-one-scheme.md)).
+  The names, places, reset values and shortcuts of every register are compared with the maker's description for tools and with the overview in the product specification, by a program.
+  A change of a line gets a copy of its function, and one test program holds the copies of some hundred changes. This makes a run over a device a matter of minutes. The new way
+  gave the same result as one compilation for each change for all of 186 changes.
+
+- ID: `MCU-NRF52833.3` — **the chip, composed**
+  Status: `pending`
+  Goal: the processor, the memories, the devices, the interconnect and the interrupts at their addresses, from one description.
+  Acceptance: each pair of devices that the interconnect joins works together at the exact period of the clock that the product specification gives.
+
+- ID: `MCU-NRF52833.4` — **the board**
+  Status: `pending`
+  Goal: the micro:bit V2: the chip, its lights, buttons, loudspeaker, microphone and sensors.
+  Acceptance: the board's circuit diagram gives every connection, and its definition keeps the rules.
+
+- ID: `MCU-NRF52833.5` — **software on it**
+  Status: `pending`
+  Goal: programs that were made for the board.
+  Acceptance: what they show with the lights and print at the serial port is what their sources say.
+
+## Current Frontier
+
+| Order | Leaf | Status | Why next |
+| --- | --- | --- | --- |
+| 1 | `MCU-NRF52833.2` | `active` | slice b: the timer; done: the event generator |
+| 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
+
+## Decisions
+
+- `2026-12-30`: [what the devices of the nRF52833 share is written once](../decisions/decision_nrf52-devices-share-one-scheme.md).
+
+## Open Questions
+
+- A program image for the micro:bit that may be copied is not in the document collection yet. Its licence has to be read before it is used.
+- The circuit diagram names the pin P0.30 with the number of another analogue input. The product specification's table is followed.
+
+## Blockers
+
+- None.
+
+## Verification Log
+
+| Date | Leaf | What ran | Result |
+| --- | --- | --- | --- |
+| `2026-12-30` | `MCU-NRF52833.2` a | the tests and checks of the event generator; every line of the model changed in turn | 950 tests pass; 74 of 74 changes noticed |
+
+## Commit Log
+
+| Leaf | Commit | What it carries |
+| --- | --- | --- |
+| `MCU-NRF52833.2` a | `SEMULITH-NR-0001` | the event generator |
+
+## Acceptance Checklist (filled per leaf at execution time)
+
+`MCU-NRF52833.2` slice a (`2026-12-30`, `SEMULITH-NR-0001`):
+
+- [x] **ROOT CAUSE (the issue)** — the event generator of the nRF52833 had no model: `git ls-files crates/semulith-board/src/nrf52833_egu.rs` named no file.
+- [x] **FIX** — `profiles/nrf52833-egu-lab-v0/`, `docs/models/nrf52833-egu-lab-v0/`, `crates/semulith-board/src/nrf52833_egu.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`, `nrf52_bus.rs` with what all devices of the chip share.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 950 passed; 0 failed`, with the 6 expected steps and 34 checks; `python3 -B target/avr/allmut.py 4 nrf52833_egu.rs` → 74 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 950 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
+## Changelog
+
+- `2026-12-30`: `.2` slice a done (`SEMULITH-NR-0001`): the event generator.
+- `2026-12-30`: opened, from the user's word of `2026-12-25`.

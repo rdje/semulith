@@ -1,0 +1,35 @@
+;; profile.sexp — the decisions of `nrf52833-egu-lab-v0` (MCU-NRF52833.2, 2026-12-30), sixteen tasks that make an event each.
+;; Each statement is its requirement's and its obligation's, word for word (RECORD-SCHEMA rules 4 and 9).
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/nrf52833-egu-lab-v0/profile.sexp schema/profile.sexp
+
+(profile (id "nrf52833-egu-lab-v0") (chapter_version "nRF52833 product specification v1.6 of 2023") (spec_revision "v1.6")
+  (comment "No architecture, harts or fetch width: the block belongs to a chip, not to a processor. EXPERIMENTAL."
+           "No board composes it yet.")
+  (sources "NORDIC-NRF52833-PS-1V6")
+  (state (authority architecture) (source "nRF52833 product specification v1.6 §6.7.1, Table 40")
+         (comment "Sixteen events and the sixteen bits that let them interrupt."))
+  (vehicle (route device-model) (comparison register-expectations) (authority laboratory)
+           (source "docs/tasks/MCU-NRF52833.md, leaf MCU-NRF52833.2; decision_device-applicability-by-declared-vehicle: the evidence is register reads derived from the product specification (expectations/), not a trace of instructions"))
+  (scope (count_base 3) (count_total 3) (authority architecture) (source "nRF52833 product specification v1.6 §6.7.1, Table 40")
+    (comment "The 35 registers of Table 40. The chip has six such generators, and each of them is one block.")
+    (mmio_registers "TASKS_TRIGGER")
+    (mmio_registers "EVENTS_TRIGGERED")
+    (mmio_registers "INTEN"))
+  (decision (id "D-EGU-MAP") (authority architecture) (statement "The generator has 35 registers: TASKS_TRIGGER for the tasks 0 to 15 at 0x000 to 0x03c, EVENTS_TRIGGERED for the events 0 to 15 at 0x100 to 0x13c, INTEN at 0x300, INTENSET at 0x304 and INTENCLR at 0x308.") (source "nRF52833 product specification v1.6 §6.7.1, Table 40"))
+  (decision (id "D-EGU-TASK") (authority architecture) (statement "A write of 1 to the register of a task starts it.") (source "nRF52833 product specification v1.6 §6.1.5"))
+  (decision (id "D-EGU-TASK-OTHER") (authority architecture) (statement "What a write of any other value to the register of a task does is not specified.") (source "nRF52833 product specification v1.6 §6.1.5"))
+  (decision (id "D-EGU-TASK-READ") (authority architecture) (statement "What the register of a task reads is not specified.") (source "nRF52833 product specification v1.6 §2.3.2, Table 2"))
+  (decision (id "D-EGU-EVENT") (authority architecture) (statement "The register of an event reads 1 from the event on, until a program writes 0 to it.") (source "nRF52833 product specification v1.6 §6.1.6"))
+  (decision (id "D-EGU-EVENT-OTHER") (authority architecture) (statement "What a write of any other value to the register of an event does is not specified.") (source "nRF52833 product specification v1.6 §6.1.6"))
+  (decision (id "D-EGU-EVENT-AGAIN") (authority architecture) (statement "An event happens, and other devices take notice of it, whether its register is clear or not.") (source "nRF52833 product specification v1.6 §6.1.6"))
+  (decision (id "D-EGU-INTERRUPT") (authority architecture) (statement "The device requests its interrupt while the register of an event is 1 whose own bit in INTENSET is set.") (source "nRF52833 product specification v1.6 §6.1.8; Figure 26"))
+  (decision (id "D-EGU-INTERRUPT-END") (authority architecture) (statement "How long the request stays after its event is cleared, or its interrupt disabled, is not specified.") (source "nRF52833 product specification v1.6 §6.1.8"))
+  (decision (id "D-EGU-ENABLE") (authority architecture) (statement "A 1 in the data enables an interrupt at INTENSET and disables it at INTENCLR. A 0 does nothing there.") (source "nRF52833 product specification v1.6 §6.1.4"))
+  (decision (id "D-EGU-ENABLE-READ") (authority architecture) (statement "Both INTENSET and INTENCLR read which interrupts are enabled.") (source "nRF52833 product specification v1.6 §6.1.4; §6.1.8"))
+  (decision (id "D-EGU-ACCESS-OTHER") (authority architecture) (statement "What an access does that is misaligned, or not one of 32 bits, is not specified.") (source "nRF52833 product specification v1.6 §6.1.1"))
+  (decision (id "D-EGU-RESERVED") (authority architecture) (statement "What an access to an offset that the register overview does not name does is not specified.") (source "nRF52833 product specification v1.6 §6.7.1, Table 40"))
+  (decision (id "D-EGU-RESERVED-BITS") (authority architecture) (statement "Bits 31 to 16 of INTEN, INTENSET and INTENCLR are not specified: neither what they read, nor what a write to them does.") (source "nRF52833 product specification v1.6 §6.7.1.3 to §6.7.1.5"))
+  (decision (id "D-EGU-TRIGGER") (authority architecture) (statement "The task n makes the event n, for n from 0 to 15.") (source "nRF52833 product specification v1.6 §6.7"))
+  (decision (id "D-EGU-ONE-EACH") (authority architecture) (statement "It makes no other event.") (source "nRF52833 product specification v1.6 §6.7"))
+  (decision (id "D-EGU-RESET") (authority architecture) (statement "After a reset no event is kept and no interrupt is enabled.") (source "nRF52833 product specification v1.6 §6.7.1.2 to §6.7.1.5")))

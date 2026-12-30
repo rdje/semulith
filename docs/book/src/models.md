@@ -128,6 +128,8 @@ Registered units:
   lines with an edge or a level, and 23 pins that interrupt when they change. No board composes it yet.
 - **`atmega328p-port-lab-v0`** (kind: device) — `docs/models/atmega328p-port-lab-v0/`. A port of the ATmega328P: up to eight
   pins that a program drives and reads, and that the devices of the chip share. No board composes it yet.
+- **`nrf52833-egu-lab-v0`** (kind: device) — `docs/models/nrf52833-egu-lab-v0/`. An event generator
+  of the nRF52833, the chip of the micro:bit: sixteen tasks that make an event each. No board composes it yet.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network
   device of VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 - **`computer-lab-v0`** (kind: board) — `docs/models/computer-lab-v0/`. The third board: the second one with

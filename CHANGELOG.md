@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0001 (leaf MCU-NRF52833.2 slice a) — The first part of the micro:bit
+
+The micro:bit V2 is the next board, and its microcontroller, Nordic's nRF52833, gets its devices one by one. All of them work alike: a program starts a task, and the
+device answers with an event, which can interrupt. This is now one module that every device of the chip will use, and the smallest device is there with it: the event generator,
+with which programs interrupt themselves. The contract has 17 rules, and each of 74 changes to single lines of the two modules was noticed by a test.
+
 ## SEMULITH-ARM-0003 (leaf ARM-ALL.2 slice b) — The Cortex-M4 learns signal processing
 
 A Cortex-M4 can add two pairs of halves or four pairs of bytes at once, multiply halves and add the products up, and stop a sum at the largest number.
@@ -252,10 +258,4 @@ state in the way the Pico's boot program asks for. 100 mistakes planted on purpo
 In the microcontroller of the Raspberry Pi Pico two processors and a DMA controller share the memories. When two of them want the same one, an arbiter
 decides. It has a model now, with the priorities that a program can set and the four counters that tell how often somebody had to wait. The contract has
 24 rules, a book and a model, and 47 mistakes planted on purpose were all caught.
-
-## SEMULITH-RP-0017 (leaf MCU-RP2040.2 slice p) — What an RP2040 says of itself, and its last switches
-
-A program asks the microcontroller of the Raspberry Pi Pico which revision it is, to know which of its errors it has to work around. That register has a model
-now, with two other small blocks: they choose the interrupts that cannot be masked, and switch off memories that are not needed. The contract has 25
-rules, a book and a model, and 51 mistakes planted on purpose were all caught.
 

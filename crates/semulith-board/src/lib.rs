@@ -62,6 +62,8 @@ mod laboratory;
 pub mod lan9118;
 pub mod light;
 pub mod netboard;
+pub mod nrf52833_egu;
+pub mod nrf52_bus;
 pub mod oddboard;
 pub mod otp;
 pub mod pico;
