@@ -64,6 +64,8 @@ Registered units:
   oscillator of the RP2040, with its delay after a start. No board composes it yet.
 - **`rp2040-rosc-lab-v0`** (kind: device) — `docs/models/rp2040-rosc-lab-v0/`. The ring
   oscillator of the RP2040, its first clock after a power-up. No board composes it yet.
+- **`rp2040-pll-lab-v0`** (kind: device) — `docs/models/rp2040-pll-lab-v0/`. The PLL of
+  the RP2040, of which the chip has two: 12 MHz become 125 or 48. No board composes it yet.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network
   device of VIRTIO 1.2, for which Linux has a driver. `computer-lab-v0` composes it.
 - **`computer-lab-v0`** (kind: board) — `docs/models/computer-lab-v0/`. The third board: the second one with

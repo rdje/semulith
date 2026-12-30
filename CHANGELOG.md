@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0005 (leaf MCU-RP2040.2 slice d) — The PLL of the RP2040
+
+The chip of the Raspberry Pi Pico makes its 125 MHz out of the 12 MHz of a crystal. The PLL that does this has a model now. A program that asks
+for a frequency outside of its limits waits for ever, so the mistake shows. The contract has 23 rules, a book and a model, and 61
+mistakes planted on purpose were all caught. No board uses it yet.
+
 ## SEMULITH-RP-0004 (leaf MCU-RP2040.2 slice c) — The ring oscillator of the RP2040
 
 The chip of the Raspberry Pi Pico starts with a clock that needs no crystal, a ring of up to eight stages. It has a model now, with the settings
@@ -270,8 +276,4 @@ The third board now does useful work. Linux unpacks 1,020 files, searches and so
 ## SEMULITH-P7-0008 (leaf P7-COMPUTER.2 slice g) — Linux starts from a disk and keeps its files
 
 On the third board Linux now starts from a disk instead of from memory. We switch the machine on three times with the same disk: it writes files, finds them again after the power was off, fills the disk, and copes with a disk that can only be read. The host then checks the disk without our model, and finds the file system sound and every byte as computed beforehand.
-
-## SEMULITH-P7-0007 (leaf P7-COMPUTER.2 slice f) — The third board has its handbook
-
-The computer with a disk has a book now: what it was built from, what those documents leave open, how a program uses the disk and the interrupts, and what was tested. It is also registered as a unit, so the checks that hold the other models to their sources hold this board too.
 
