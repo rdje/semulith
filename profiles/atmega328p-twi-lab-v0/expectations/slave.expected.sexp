@@ -1,0 +1,35 @@
+;; expectations/slave.expected.sexp — reads of `atmega328p-twi-lab-v0`, derived from the data sheet by hand (MCU-AVR.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. TWAR is 0x31, so the own address is 0x18, and general calls count too. TWCR is 0x44. Another master uses the bus.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/atmega328p-twi-lab-v0/expectations/slave.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "another chip is the master")
+  (step (n 1) (insn "the other one sends a START and 0x30")
+    (writes (write (reg "twcr") (value "0xc4")) (write (reg "twsr") (value "0x60")) (write (reg "scl") (value "0x0")))
+    (derivation "Called for writing. The chip said yes and holds SCL.")
+    (source "Table 22-4"))
+  (step (n 2) (insn "0xc4 is written to TWCR, and the other one sends 0x99")
+    (writes (write (reg "twsr") (value "0x80")) (write (reg "twdr") (value "0x99")))
+    (derivation "A byte, and a yes.")
+    (source "Table 22-4"))
+  (step (n 3) (insn "0xc4 is written to TWCR, and the other one sends a START")
+    (writes (write (reg "twcr") (value "0xc4")) (write (reg "twsr") (value "0xa0")))
+    (derivation "The end of this transfer.")
+    (source "Table 22-4"))
+  (step (n 4) (insn "0xc4 is written to TWCR, and the other one sends 0x31")
+    (writes (write (reg "twsr") (value "0xa8")))
+    (derivation "Called for reading.")
+    (source "Table 22-5"))
+  (step (n 5) (insn "0x77 is written to TWDR, 0x84 to TWCR, and the other one reads a byte and says yes")
+    (writes (write (reg "twsr") (value "0xc8")) (write (reg "twdr") (value "0x77")))
+    (derivation "TWEA was 0, so this was the last byte.")
+    (source "Table 22-5"))
+  (step (n 6) (insn "0xc4 is written to TWCR, and the other one sends a STOP, a START and 0x00")
+    (writes (write (reg "twsr") (value "0x70")) (write (reg "twdr") (value "0x00")))
+    (derivation "A general call.")
+    (source "Table 22-4"))
+  (step (n 7) (insn "0x84 is written to TWCR, and the other one sends 0x12")
+    (writes (write (reg "twsr") (value "0x98")) (write (reg "twdr") (value "0x12")))
+    (derivation "A byte, and a no.")
+    (source "Table 22-4")))

@@ -96,6 +96,8 @@ Registered units:
   priorities and turns of four masters at ten ports, and four counters that measure it. No board composes them yet.
 - **`rp2040-usb-lab-v0`** (kind: device) — `docs/models/rp2040-usb-lab-v0/`. The USB controller
   of the RP2040, as a device: what it answers to each packet of a host, with a memory that it shares with the program. No board composes it yet.
+- **`atmega328p-twi-lab-v0`** (kind: device) — `docs/models/atmega328p-twi-lab-v0/`. The two-wire serial interface (I2C) of the ATmega328P:
+  a bus with many chips and several masters, wire by wire. No board composes it yet.
 - **`atmega328p-spi-lab-v0`** (kind: device) — `docs/models/atmega328p-spi-lab-v0/`. The SPI port of the ATmega328P, the fast link to
   memory cards, displays and sensors, as a master and as a slave. No board composes it yet.
 - **`atmega328p-eeprom-lab-v0`** (kind: device) — `docs/models/atmega328p-eeprom-lab-v0/`. The EEPROM of the ATmega328P: 1024 bytes that stay

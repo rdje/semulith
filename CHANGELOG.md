@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-AV-0014 (leaf MCU-AVR.2 slice l) — The Arduino UNO speaks I2C
+
+The two-wire interface of the ATmega328P has a model. Clocks, sensors, small displays and memories are connected this way: two wires for all of them, and each has an address. Arduino's library `Wire` uses it. The model sends and receives as a master and as a
+slave, waits for a chip that holds the clock, and gives way when another master wins the bus.
+
+The contract has 54 rules, and 14 of them are points that the data sheet leaves open. In the tests a program reads and writes a memory that knows nothing of the model, another master does the same with the model, and four chips on one bus send each other 240 messages, of
+which every one arrives whole. Each of 235 changes to single lines of the model was noticed by a test.
+
 ## SEMULITH-AV-0013 (leaf MCU-AVR.2 slice k) — The Arduino UNO can reach a memory card
 
 The SPI port of the ATmega328P has a model. Memory cards, displays and many sensors are connected this way: one chip gives a clock, and with each period of it a bit goes in each direction. The model is a master or a slave, has the four modes of the clock and
@@ -263,19 +271,4 @@ themselves cannot. The contract has 60 rules, a book and a model, and 148 mistak
 
 The data sheet prints what nine programs give for the small calculators in this block. The model gives the same 97 numbers. No board uses the
 block yet.
-
-## SEMULITH-RP-0006 (leaf MCU-RP2040.2 slice e) — The clock generators of the RP2040
-
-Every program for the chip of the Raspberry Pi Pico first sets its clocks. The block that makes them has a model now: ten clocks from two PLLs,
-two oscillators and two pins, each with a divider. It revives a system clock that has stopped, and it can measure how fast a clock is. The
-contract has 51 rules, a book and a model, and 145 mistakes planted on purpose were all caught. No board uses it yet.
-
-The data sheet contradicts itself in one place: its tables say that a divisor of 0 divides by 65,536, and the maker's own library counts with
-16,777,216. The model follows the tables, and the dossier says so.
-
-## SEMULITH-RP-0005 (leaf MCU-RP2040.2 slice d) — The PLL of the RP2040
-
-The chip of the Raspberry Pi Pico makes its 125 MHz out of the 12 MHz of a crystal. The PLL that does this has a model now. A program that asks
-for a frequency outside of its limits waits for ever, so the mistake shows. The contract has 23 rules, a book and a model, and 61
-mistakes planted on purpose were all caught. No board uses it yet.
 
