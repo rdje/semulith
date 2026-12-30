@@ -1,0 +1,35 @@
+;; expectations/key.expected.sexp — reads of `atmega328p-clock-lab-v0`, derived from the data sheet by hand (MCU-AVR.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. After a reset with the low fuse byte 0xff, so that the clock is not divided.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/atmega328p-clock-lab-v0/expectations/key.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "four cycles for the second store")
+  (step (n 1) (insn "0x80 is written to CLKPR, and three cycles pass")
+    (writes (write (reg "clkpr") (value "0x80")))
+    (derivation "The bit is there for four cycles.")
+    (source "§9.12.2"))
+  (step (n 2) (insn "0x01 is written there")
+    (writes (write (reg "clkpr") (value "0x01")))
+    (derivation "This store is the fourth cycle.")
+    (source "§9.12.2"))
+  (step (n 3) (insn "0x80 is written there, and four cycles pass")
+    (writes (write (reg "clkpr") (value "0x01")))
+    (derivation "The bit has gone.")
+    (source "§9.12.2"))
+  (step (n 4) (insn "0x02 is written there")
+    (writes (write (reg "clkpr") (value "0x01")))
+    (derivation "Too late.")
+    (source "§9.12.2"))
+  (step (n 5) (insn "0x01 is written to MCUCR, and then 0x02")
+    (writes (write (reg "mcucr") (value "0x02")))
+    (derivation "The vectors have the same key.")
+    (source "§12.5"))
+  (step (n 6) (insn "0x01 is written to MCUCR, four cycles pass, and then 0x00 is written")
+    (writes (write (reg "mcucr") (value "0x02")))
+    (derivation "Too late again.")
+    (source "§12.5"))
+  (step (n 7) (insn "0x10 is written to MCUCR")
+    (writes (write (reg "mcucr") (value "0x12")))
+    (derivation "PUD needs no key, and IVSEL stays.")
+    (source "§14.4.1")))

@@ -1,0 +1,35 @@
+;; expectations/divide.expected.sexp — reads of `atmega328p-clock-lab-v0`, derived from the data sheet by hand (MCU-AVR.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. After a reset with the low fuse byte 0x62, as in Table 28-9. `source` is how many cycles of the source a step takes.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/atmega328p-clock-lab-v0/expectations/divide.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "the chip as Microchip ships it")
+  (step (n 1) (insn "two cycles pass")
+    (writes (write (reg "clkpr") (value "0x03")) (write (reg "source") (value "0x10")))
+    (derivation "The calibrated oscillator, divided by 8.")
+    (source "§9.12.2"))
+  (step (n 2) (insn "0x00 is written to CLKPR")
+    (writes (write (reg "clkpr") (value "0x03")) (write (reg "source") (value "0x8")))
+    (derivation "Without the key nothing changes.")
+    (source "§9.12.2"))
+  (step (n 3) (insn "0x80 is written there")
+    (writes (write (reg "clkpr") (value "0x83")) (write (reg "source") (value "0x8")))
+    (derivation "The key.")
+    (source "§9.12.2"))
+  (step (n 4) (insn "0x00 is written there")
+    (writes (write (reg "clkpr") (value "0x00")) (write (reg "source") (value "0x8")))
+    (derivation "The store takes a cycle of the old length.")
+    (source "§9.12.2"))
+  (step (n 5) (insn "two cycles pass")
+    (writes (write (reg "source") (value "0x9")))
+    (derivation "One of the old length and one of the new.")
+    (source "§9.11"))
+  (step (n 6) (insn "0x80 is written there, and then 0x08")
+    (writes (write (reg "clkpr") (value "0x08")) (write (reg "source") (value "0x2")))
+    (derivation "Two stores of one cycle each.")
+    (source "§9.12.2"))
+  (step (n 7) (insn "two cycles pass")
+    (writes (write (reg "source") (value "0x101")))
+    (derivation "The largest division is 256.")
+    (source "Table 9-17")))

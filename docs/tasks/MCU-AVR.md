@@ -108,6 +108,10 @@ manual of the instructions 166. Both are public.
   (`crates/semulith-board/src/atmega328p_usart.rs`). 48 rules, of which the data sheet leaves 11 open for a board, and 27 expected steps that were derived by hand from it.
   Choices worth naming. Chapter 21, the SPI mode, is in the same unit, because it is the same registers and buffers with another use of the clock. The pins come as one answer for all three, `Pins`, and the board's port turns it into its overrides.
   The data sheet says two things of the flag for a loss, and only one can be true: that it is set when the loss is found, and that it stands between the character before the gap and the one after it. The model takes the second one, and the point is open.
+  Slice h (`2026-12-30`, `SEMULITH-AV-0010`; evidence target/avr/devices/clock): **`atmega328p-clock-lab-v0`**, the clock and the ways to sleep, dossier, book and model
+  (`crates/semulith-board/src/atmega328p_clock.rs`). 45 rules, of which the data sheet leaves 12 open for a board, and 20 expected steps that were derived by hand from it.
+  Choices worth naming. Chapters 9 and 10 are one unit, because the time to wake up comes from the fuses that choose the clock. `MCUCR` is here as a whole, although three chapters have bits in it: a register has one owner, and the ports and the processor ask it.
+  The table of the ways to sleep and the text beside it disagree on timer 2 in extended standby, and the text on the watch crystal has other fuse numbers than its own table. The model follows the table for the fuses, and the point about timer 2 is open.
 
 - ID: `MCU-AVR.3` — **the chip, composed**
   Status: `pending`
@@ -129,7 +133,7 @@ manual of the instructions 166. Both are public.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-AVR.1` | `active` | slice c: the processor as a registered unit; done: the engine, programs as text |
-| 2 | `MCU-AVR.2` | `active` | slice h: the clock and the ways to sleep; done: the ports, the external interrupts, the prescaler of two timers, timer 0, timer 1, of 16 bits, timer 2, the serial port |
+| 2 | `MCU-AVR.2` | `active` | slice i: the resets and the watchdog; done: the ports, the external interrupts, the prescaler of two timers, timer 0, timer 1, of 16 bits, timer 2, the serial port, the clock and the ways to sleep |
 
 ## Decisions
 
@@ -158,6 +162,7 @@ manual of the instructions 166. Both are public.
 | `2026-12-30` | `MCU-AVR.2` e | the tests and checks of timer 1, of 16 bits; every line of the model changed in turn | 751 tests pass; 239 of 239 changes noticed |
 | `2026-12-30` | `MCU-AVR.2` f | the tests and checks of timer 2; every line of the model changed in turn | 759 tests pass; 136 of 136 changes noticed |
 | `2026-12-30` | `MCU-AVR.2` g | the tests and checks of the serial port; every line of the model changed in turn | 775 tests pass; 375 of 375 changes noticed |
+| `2026-12-30` | `MCU-AVR.2` h | the tests and checks of the clock and the ways to sleep; every line of the model changed in turn | 786 tests pass; 225 of 225 changes noticed |
 
 ## Commit Log
 
@@ -172,6 +177,7 @@ manual of the instructions 166. Both are public.
 | `MCU-AVR.2` e | `SEMULITH-AV-0007` | timer 1, of 16 bits |
 | `MCU-AVR.2` f | `SEMULITH-AV-0008` | timer 2 |
 | `MCU-AVR.2` g | `SEMULITH-AV-0009` | the serial port |
+| `MCU-AVR.2` h | `SEMULITH-AV-0010` | the clock and the ways to sleep |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -247,8 +253,17 @@ manual of the instructions 166. Both are public.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 775 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-AVR.2` slice h (`2026-12-30`, `SEMULITH-AV-0010`):
+
+- [x] **ROOT CAUSE (the issue)** — the clock and the ways to sleep of the ATmega328P had no model: `git ls-files crates/semulith-board/src/atmega328p_clock.rs` named no file.
+- [x] **FIX** — `profiles/atmega328p-clock-lab-v0/`, `docs/models/atmega328p-clock-lab-v0/`, `crates/semulith-board/src/atmega328p_clock.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 786 passed; 0 failed`, with the 20 expected steps and 90 checks; `python3 -B target/avr/devices/lines.py clock atmega328p_clock` → 225 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 786 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice h done (`SEMULITH-AV-0010`): the clock and the ways to sleep.
 - `2026-12-30`: `.2` slice g done (`SEMULITH-AV-0009`): the serial port.
 - `2026-12-30`: `.2` slice f done (`SEMULITH-AV-0008`): timer 2.
 - `2026-12-30`: `.2` slice e done (`SEMULITH-AV-0007`): timer 1, of 16 bits.

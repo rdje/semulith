@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-AV-0010 (leaf MCU-AVR.2 slice h) — The Arduino UNO can sleep
+
+The clock of the ATmega328P has a model, with everything that stops it. Fuses choose where the clock comes from and how long it needs to start. A program can divide it by up to 256, switch single modules off, or put the chip to sleep in six ways, from a short
+pause of the processor to a state in which only a pin, the two wires or the watchdog can wake it. That is how a thermometer with a small battery runs for years.
+
+The contract has 45 rules, and 12 of them are points that the data sheet leaves open. The tests have the tables of the data sheet a second time, row by row, and go through all 256 values of the fuse byte and every way to sleep with every cause to wake up.
+Each of 225 changes to single lines of the model was noticed by a test.
+
 ## SEMULITH-AV-0009 (leaf MCU-AVR.2 slice g) — The Arduino UNO can speak
 
 The serial port of the ATmega328P has a model. It is the way on which an Arduino UNO writes its messages to a computer and gets its programs from it. It sends and receives characters of 5 to 9 bits, finds the bits in a noisy line by a vote of three samples, and
@@ -274,16 +282,4 @@ timer and the protection of memory are there too.
 65 tests pass, one of which compares every 16-bit instruction with a second reading of the manual. Random programs gave the same registers as
 QEMU's processors at each of 15,393,049 steps. 2,597 changes were made to the crate one at a time, and the tests noticed each one that changes
 what the processor does. The engine is not yet part of a board, and has no dossier yet.
-
-## SEMULITH-FE-0011 (leaf MCU-FE310.4 slice a) — A program for a real microcontroller board runs
-
-A program that was built for SiFive's HiFive1 Rev B runs with `semulith board run program.elf --board hifive1b-lab-v0`. The board starts it the way the
-real one does, from its flash memory, and shows what it prints. The command also says what is hard to see on a real board, such as a serial port at a wrong
-rate. 82 mistakes planted on purpose were all caught. The board's own dossier comes next.
-
-## SEMULITH-FE-0010 (leaf MCU-FE310.3 slice b) — The first microcontroller
-
-The FE310-G002, SiFive's 32-bit microcontroller, runs as a whole: processor, clocks, pins, timers, serial ports, serial interfaces, modulators and
-its always-on domain, started the way the real one starts. A program can change its clock, let the chip sleep and be woken by an alarm. 129 mistakes
-planted on purpose were all caught. The next slice puts it on its board.
 
