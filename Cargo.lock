@@ -26,6 +26,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "semulith-avr"
+version = "0.1.0"
+
+[[package]]
 name = "semulith-board"
 version = "0.1.0"
 dependencies = [

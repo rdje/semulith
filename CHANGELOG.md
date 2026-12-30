@@ -1,5 +1,15 @@
 # CHANGELOG.md
 
+## SEMULITH-AV-0001 (leaf MCU-AVR.1 slice a) — The first processor of eight bits: an engine for the AVR of the Arduino UNO
+
+The microcontroller of the Arduino UNO is Microchip's ATmega328P, and its processor is an AVR. Its engine is a new crate, `semulith-avr`. The 86
+instructions stand in `definitions/avr/avre-plus.sexp`, one row each, with the flags as the manual prints them, and a generator makes a function of each
+row. It shares its base with the generator for Arm's instructions.
+
+41 tests pass. Each arithmetic instruction runs with every pair of values, and each instruction with every register that it can name. Random
+programs gave the same registers and flags as QEMU's Arduino UNO at each of 254,301 states. 3,019 changes were made to the crate one at a time,
+and the tests noticed each one that changes what the processor does. The engine is not yet part of a board, and has no dossier yet.
+
 ## SEMULITH-RP-0037 (leaf MCU-RP2040.1 slice c) — The first Arm processor is a unit
 
 `cortex-m0plus-lab-v0` is Arm's Cortex-M0+ as it stands in the RP2040. The engine was there; now it has a dossier and a book. 50 rules say what it does, and
@@ -277,10 +287,4 @@ mistakes, and the comparison edge by edge found them all. 69 mistakes planted in
 Semulith and the event-driven simulator NEXSIM simulated together for the first time. Each had built the same small timer from one text, without a look at the other's work.
 They agreed on the first run, and over 60,000 random steps: 129,903 clock edges with 14,933 reads and 1,611 interrupts. A second run of each program gave the same
 answers word for word. Next, the timer becomes a part of a board, and a processor's program uses it while it runs in the other simulator.
-
-## SEMULITH-CO-0003 (leaf COSIM.3) — A model and a design of one timer run side by side and agree
-
-The timer that Semulith and NEXSIM each build from one text exists here twice: as a model, and as a design with registers and a clock. The new program
-`semulith-timer` runs both in two processes and compares every output behind every clock edge. They agree over 20,000 random steps, 43,108 edges, and a second run gives the
-same answers word for word. 66 mistakes planted in the model, the design and the comparison were all caught. The same program will compare NEXSIM's timer.
 

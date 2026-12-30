@@ -64,6 +64,7 @@ __pycache__/
 /docs/changelog/SHARDS.sha256
 # Generated Rust modules and tables (GEN-UNTRACK.5)
 /crates/semulith-armv6m/src/definition.rs
+/crates/semulith-avr/src/definition.rs
 /crates/semulith-core/src/definition.rs
 /crates/semulith-core/src/definition_e31.rs
 /crates/semulith-core/src/definition_rv64gc.rs

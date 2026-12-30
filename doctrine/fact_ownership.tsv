@@ -397,3 +397,4 @@ reference-dossier (cortex-m0plus-lab-v0)	profiles/cortex-m0plus-lab-v0/reference
 guest-programs (cortex-m0plus-lab-v0)	profiles/cortex-m0plus-lab-v0/guests/	-	-
 internal-contracts (cortex-m0plus-lab-v0)	profiles/cortex-m0plus-lab-v0/	docs/models/cortex-m0plus-lab-v0/src/materials/internal-contracts.md	MATERIALS-BILL
 instructions (armv6-m)	definitions/arm/v6m.sexp	crates/semulith-armv6m/src/definition.rs	DEF-GEN
+instructions (avre-plus)	definitions/avr/avre-plus.sexp	crates/semulith-avr/src/definition.rs	DEF-GEN
