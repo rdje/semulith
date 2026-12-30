@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0006 (leaf MCU-NRF52833.2 slice f) — The micro:bit can sleep until a chosen moment
+
+A program that has nothing to do lets the chip sleep, and one of three slow counters wakes it. These real-time counters have a model. They follow a clock of 32,768 Hz, also while everything else
+rests, and each task takes effect at the edge of that clock which the product specification draws. The contract has 38 rules, and each of 105 changes to single lines was
+noticed by a test. In one place the specification's text and its drawing do not agree; the book names it.
+
 ## SEMULITH-NR-0005 (leaf MCU-NRF52833.2 slice e) — A pin of the micro:bit that moves by itself
 
 Together with the interconnect, this device moves pins without the processor: a timer can switch a light at an exact moment, and an edge at a pin can start a measurement. Each of its eight
@@ -244,14 +250,4 @@ over the chip's boot program. What it prints comes over a serial line that a ter
 
 Three programs of Zephyr, an operating system for small machines, run on it as its project built them for the real board: a greeting, the dining philosophers, and a
 shell that answers what one types. 141 mistakes planted on purpose were all caught. USB is not there yet, and the board's own dossier comes next.
-
-## SEMULITH-RP-0022 (leaf MCU-RP2040.3 slice b) — The RP2040 starts programs from its flash memory
-
-The chip has a boot program now, 1,344 bytes, written from the data sheet. It reads the start of the flash memory, checks it, and starts it. It lets the second processor
-wait until the first one launches it, and it offers the functions for bits, for memory and for writing the flash memory that programs look up there.
-
-It is not the program of the real chip: a part of that one may be used on a real RP2040 only. Who has a chip can put its ROM in. With the project's own there is no USB
-and no arithmetic for numbers with a fraction.
-
-Each instruction was changed in turn. The tests noticed 636 of 636 changes that matter. Two mistakes came to light, one here and one in the chip, and both are repaired.
 

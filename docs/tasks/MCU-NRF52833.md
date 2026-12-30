@@ -77,6 +77,12 @@ event can start a task of another device by itself, through an interconnect.
   Choices worth naming. If several tasks of one channel come in the same period, the order OUT, CLR, SET decides, as Table 44 has it. The model waits for the end of the period, so the order in which
   a program or the interconnect starts them does not matter.
   Two channels on the same pin are forbidden, and the lowest one counts in the model. What the pin does then is open for a board.
+  Slice f (`2026-12-30`, `SEMULITH-NR-0006`; evidence target/nrf/devices/rtc): **`nrf52833-rtc-lab-v0`**, the real-time counter, dossier, book and model
+  (`crates/semulith-board/src/nrf52833_rtc.rs`). 38 rules, of which the product specification leaves 12 open for a board, and 10 expected steps that were derived by hand from it.
+  Choices worth naming. The product specification draws a task that waits for a falling and then a rising edge of the slow clock. The model is told of both edges and does the same, so the delay of half
+  a period to one and a half comes out by itself.
+  A value for a compare that is only one step ahead may be missed on the chip. In the model it always is, so a program that relies on it fails at once and not once in a week.
+  The text and Figure 124 do not agree about the first step after a start. The point is open for a board, and the model follows the text.
 
 - ID: `MCU-NRF52833.3` — **the chip, composed**
   Status: `pending`
@@ -97,7 +103,7 @@ event can start a task of another device by itself, through an interconnect.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-NRF52833.2` | `active` | slice f: the real-time counter; done: the event generator, the timer, the interconnect, the pins, the events of pins |
+| 1 | `MCU-NRF52833.2` | `active` | slice g: the watchdog; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
 
 ## Decisions
@@ -122,6 +128,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-30` | `MCU-NRF52833.2` c | the tests and checks of the interconnect; every line of the model changed in turn | 959 tests pass; 65 of 65 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` d | the tests and checks of the pins; every line of the model changed in turn | 963 tests pass; 124 of 124 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` e | the tests and checks of the events of pins; every line of the model changed in turn | 968 tests pass; 93 of 93 changes noticed |
+| `2026-12-30` | `MCU-NRF52833.2` f | the tests and checks of the real-time counter; every line of the model changed in turn | 974 tests pass; 105 of 105 changes noticed |
 
 ## Commit Log
 
@@ -132,6 +139,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.2` c | `SEMULITH-NR-0003` | the interconnect |
 | `MCU-NRF52833.2` d | `SEMULITH-NR-0004` | the pins |
 | `MCU-NRF52833.2` e | `SEMULITH-NR-0005` | the events of pins |
+| `MCU-NRF52833.2` f | `SEMULITH-NR-0006` | the real-time counter |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -175,8 +183,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 968 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-NRF52833.2` slice f (`2026-12-30`, `SEMULITH-NR-0006`):
+
+- [x] **ROOT CAUSE (the issue)** — the real-time counter of the nRF52833 had no model: `git ls-files crates/semulith-board/src/nrf52833_rtc.rs` named no file.
+- [x] **FIX** — `profiles/nrf52833-rtc-lab-v0/`, `docs/models/nrf52833-rtc-lab-v0/`, `crates/semulith-board/src/nrf52833_rtc.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 974 passed; 0 failed`, with the 10 expected steps and 76 checks; `python3 -B target/avr/allmut.py 4 nrf52833_rtc.rs` → 105 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 974 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-30`: `.2` slice f done (`SEMULITH-NR-0006`): the real-time counter.
 - `2026-12-30`: `.2` slice e done (`SEMULITH-NR-0005`): the events of pins.
 - `2026-12-30`: `.2` slice d done (`SEMULITH-NR-0004`): the pins.
 - `2026-12-30`: `.2` slice c done (`SEMULITH-NR-0003`): the interconnect.

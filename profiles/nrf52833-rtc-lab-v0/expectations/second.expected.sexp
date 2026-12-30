@@ -1,0 +1,35 @@
+;; expectations/second.expected.sexp — reads of `nrf52833-rtc-lab-v0`, derived from the product specification by hand (MCU-NRF52833.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. `line` is the interrupt of the counter, 0 or 1. An edge pair is a falling and then a rising edge of the slow clock.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/nrf52833-rtc-lab-v0/expectations/second.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "a period of two, with an interrupt")
+  (step (n 1) (insn "a reset")
+    (writes (write (reg "counter") (value "0x00000000")) (write (reg "prescaler") (value "0x00000000")) (write (reg "cc0") (value "0x00000000")) (write (reg "line") (value "0")))
+    (derivation "The values of the tables.")
+    (source "§6.20.10.13 to §6.20.10.15"))
+  (step (n 2) (insn "PRESCALER 1, CC0 2, INTENSET 0x10000 and the task START; an edge pair")
+    (writes (write (reg "counter") (value "0x00000000")))
+    (derivation "The counter has started, and one more step of the clock is needed.")
+    (source "§6.20.3, Figure 121"))
+  (step (n 3) (insn "an edge pair")
+    (writes (write (reg "counter") (value "0x00000001")) (write (reg "tick") (value "0x00000000")) (write (reg "compare0") (value "0x00000000")))
+    (derivation "The event TICK is not enabled anywhere.")
+    (source "§6.20.3; §6.20.6, Figure 122"))
+  (step (n 4) (insn "two edge pairs")
+    (writes (write (reg "counter") (value "0x00000002")) (write (reg "compare0") (value "0x00000001")) (write (reg "line") (value "1")))
+    (derivation "The counter has come to CC0.")
+    (source "§6.20.7"))
+  (step (n 5) (insn "0x7 is written to PRESCALER; the task CLEAR")
+    (writes (write (reg "prescaler") (value "0x00000001")) (write (reg "counter") (value "0x00000002")))
+    (derivation "The counter is started, and the task waits for the clock.")
+    (source "§6.20.2; §6.20.8"))
+  (step (n 6) (insn "a falling edge")
+    (writes (write (reg "counter") (value "0x00000002")))
+    (derivation "The task has seen the falling edge.")
+    (source "§6.20.8"))
+  (step (n 7) (insn "a rising edge")
+    (writes (write (reg "counter") (value "0x00000000")))
+    (derivation "And now the rising one.")
+    (source "§6.20.8, Figure 129")))
