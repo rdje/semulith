@@ -87,22 +87,37 @@ impl Timer {
 
     /// Let one cycle pass, with whose end the timer counts or not.
     pub fn cycle(&mut self, counts: bool) {
-        let events = if counts {
-            self.counter
-                .tick(self.mode(), [self.action(0), self.action(1)])
-        } else {
-            0
-        };
+        let events = if counts { self.tick(0) } else { 0 };
         if let Some((at, data, bits)) = self.store.take() {
-            self.land(at - self.places.control, data, bits);
+            self.land(at, data, bits);
         }
-        self.flags |= events;
+        self.set(events);
+    }
+
+    /// One edge of the timer's clock, in which the matches in `held` do not come. The flags that it would set.
+    pub(crate) fn tick(&mut self, held: u8) -> u8 {
+        self.counter
+            .tick_with(self.mode(), [self.action(0), self.action(1)], held)
+    }
+
+    /// Set these flags.
+    pub(crate) fn set(&mut self, flags: u8) {
+        self.flags |= flags;
+    }
+
+    /// Those of `flags` whose interrupts are enabled.
+    pub(crate) const fn enabled(&self, flags: u8) -> u8 {
+        flags & self.mask
+    }
+
+    pub(crate) const fn count(&self) -> u8 {
+        self.counter.count() as u8
     }
 
     /// The interrupts that are asked for, with the bits of the flags: the overflow, and the two matches.
     #[must_use]
     pub const fn requests(&self) -> u8 {
-        self.flags & self.mask
+        self.enabled(self.flags)
     }
 
     /// The processor has taken these interrupts.
@@ -150,14 +165,17 @@ impl Timer {
         self.control[0] >> (6 - 2 * which) & 0b11
     }
 
-    /// What a store into one of the five registers in a row does.
-    fn land(&mut self, register: u16, data: u8, bits: u8) {
+    /// What a store into one of the five registers from `TCCRnA` on does.
+    pub(crate) fn land(&mut self, at: u16, data: u8, bits: u8) {
+        let register = at - self.places.control;
         match register {
-            0 => self.control[0] = kept(self.control[0], data, bits) & CONTROL_A,
-            1 => self.control[1] = kept(self.control[1], data, bits) & CONTROL_B,
+            which @ (0 | 1) => {
+                let control = &mut self.control[usize::from(which)];
+                *control = readable(which, kept(*control, data, bits));
+            }
             2 => self
                 .counter
-                .set_count(kept(self.counter.count() as u8, data, bits).into()),
+                .set_count(kept(self.count(), data, bits).into()),
             _ => {
                 let which = usize::from(register - 3);
                 let value = kept(self.counter.compare(which) as u8, data, bits);
@@ -175,6 +193,15 @@ impl Timer {
     }
 }
 
+/// What a program reads of `data` in one of the five registers.
+pub(crate) const fn readable(register: u16, data: u8) -> u8 {
+    match register {
+        0 => data & CONTROL_A,
+        1 => data & CONTROL_B,
+        _ => data,
+    }
+}
+
 impl Registers for Timer {
     fn read(&mut self, at: u16) -> Option<u8> {
         let Places {
@@ -187,7 +214,7 @@ impl Registers for Timer {
             _ if at == mask => self.mask,
             _ => match at.checked_sub(control)? {
                 which @ 0..=1 => self.control[usize::from(which)],
-                2 => self.counter.count() as u8,
+                2 => self.count(),
                 which @ (3 | 4) => self.counter.compare(usize::from(which - 3)) as u8,
                 _ => return None,
             },

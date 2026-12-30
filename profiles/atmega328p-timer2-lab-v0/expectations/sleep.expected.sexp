@@ -1,0 +1,35 @@
+;; expectations/sleep.expected.sexp — reads of `atmega328p-timer2-lab-v0`, derived from the data sheet by hand (MCU-AVR.2,
+;; 2026-12-30). A step's insn is the stimulus and its writes are the reads that follow. After a reset 0x20 is written to ASSR, 0x01 to TIMSK2 and 0x01 to TCCR2B, and two edges of the crystal come. `wakes` is whether the timer wants the clock of the chip.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/atmega328p-timer2-lab-v0/expectations/sleep.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "the timer wakes the chip")
+  (step (n 1) (insn "0xfd is written to TCNT2, and two edges come")
+    (writes (write (reg "tcnt2") (value "0xfd")) (write (reg "wakes") (value "0x0")))
+    (derivation "The store has taken effect.")
+    (source "§18.9"))
+  (step (n 2) (insn "two edges come while the chip sleeps")
+    (writes (write (reg "tcnt2") (value "0xfd")) (write (reg "wakes") (value "0x0")))
+    (derivation "The counter is at 255, and a program that is awake again does not see it yet.")
+    (source "§18.9"))
+  (step (n 3) (insn "one edge while the chip is awake")
+    (writes (write (reg "tcnt2") (value "0x00")) (write (reg "wakes") (value "0x0")) (write (reg "tifr2") (value "0x00")))
+    (derivation "The overflow.")
+    (source "§18.9"))
+  (step (n 4) (insn "one edge while it sleeps")
+    (writes (write (reg "wakes") (value "0x1")) (write (reg "tifr2") (value "0x00")))
+    (derivation "The next clock of the timer wakes the chip.")
+    (source "§18.9"))
+  (step (n 5) (insn "three cycles of the chip")
+    (writes (write (reg "wakes") (value "0x1")) (write (reg "tifr2") (value "0x01")))
+    (derivation "And after three cycles it sees why.")
+    (source "§18.9"))
+  (step (n 6) (insn "0x01 is written to TIFR2, and the chip goes to sleep and wakes at once, and three cycles pass")
+    (writes (write (reg "wakes") (value "0x1")) (write (reg "tifr2") (value "0x01")))
+    (derivation "It is still the same cycle of the crystal, so the interrupt comes again.")
+    (source "§18.9"))
+  (step (n 7) (insn "one edge while the chip is awake")
+    (writes (write (reg "tcnt2") (value "0x02")) (write (reg "wakes") (value "0x0")))
+    (derivation "The crystal has gone on.")
+    (source "§18.9")))

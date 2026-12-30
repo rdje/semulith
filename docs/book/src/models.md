@@ -96,6 +96,8 @@ Registered units:
   priorities and turns of four masters at ten ports, and four counters that measure it. No board composes them yet.
 - **`rp2040-usb-lab-v0`** (kind: device) — `docs/models/rp2040-usb-lab-v0/`. The USB controller
   of the RP2040, as a device: what it answers to each packet of a host, with a memory that it shares with the program. No board composes it yet.
+- **`atmega328p-timer2-lab-v0`** (kind: device) — `docs/models/atmega328p-timer2-lab-v0/`. Timer 2 of the ATmega328P: the counter of timer 0
+  with a prescaler of its own, which can run on a watch crystal and wake the chip from its sleep. No board composes it yet.
 - **`atmega328p-timer1-lab-v0`** (kind: device) — `docs/models/atmega328p-timer1-lab-v0/`. Timer 1 of the ATmega328P: a counter of sixteen
   bits with fifteen modes, two outputs for pulses, an input that captures the count, and four interrupts. No board composes it yet.
 - **`atmega328p-timer0-lab-v0`** (kind: device) — `docs/models/atmega328p-timer0-lab-v0/`. Timer 0 of the ATmega328P: a counter of eight

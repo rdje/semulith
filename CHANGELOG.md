@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-AV-0008 (leaf MCU-AVR.2 slice f) — A clock that goes on while the Arduino UNO sleeps
+
+Timer 2 of the ATmega328P has a model. It counts like timer 0, and it can take its beat from a watch crystal in place of the clock of the chip. Then it goes on while the rest of the chip sleeps, and wakes it once in a second, so that a
+program can keep the time on very little power.
+
+The contract has 29 rules, and 7 of them are points that the data sheet leaves open. One test lets this timer and timer 0 run the same random programs and compares them cycle by cycle. Another one runs random programs on the crystal, with
+sleep between them, and has a list of when each store and each flag is due. Each of 136 changes to single lines of the models was noticed by a test.
+
 ## SEMULITH-AV-0007 (leaf MCU-AVR.2 slice e) — The Arduino UNO measures how long a pulse is
 
 Timer 1 of the ATmega328P has a model. It counts to 65,535, makes two pulses whose width a program chooses in steps as fine as that, as a servo motor wants them, and writes down its own count at the moment in which a signal changes. With that a program
@@ -280,16 +288,4 @@ purpose were all caught. The data sheet of the very part on the HiFive1 Rev B is
 ## SEMULITH-XTASK-0122 (leaf XTASK.34) — A busy computer no longer looks like an endless loop
 
 The checks before a commit end a program that never finishes. They judged that by the clock, after seconds, so on a very busy computer they ended good programs too and refused a good commit. They wait half an hour now. Where a check looks for an endless loop on purpose, it counts the processor time that the loop uses.
-
-## SEMULITH-FE-0008 (leaf MCU-FE310.1 slice b) — A 32-bit processor: SiFive's E31
-
-`e31-lab-v0` is the processor of the FE310 microcontroller: RV32IMAC, machine and user mode, protection of physical memory. It is a registered unit with a
-dossier and a book, and `semulith run FILE.elf --profile e31-lab-v0` runs a 32-bit program on it. A second reading of the specification says what
-30 guests must do in 1,882 steps. The engine, Sail and Spike do so, and each difference that remains is named with its reason.
-
-## SEMULITH-ARM-0001 (tree ARM-ALL) — Every Arm processor, all families
-
-The director wants Semulith to support all Arm processors, without exceptions. The new tree `ARM-ALL` has a leaf for each architecture, from the first ARM to
-Armv9-A, with the order of the work. The book has a page, "Every Arm processor", that says for each family what is in work, what is planned and which manuals
-are missing. Most of them came on the same day, on six requests of this project.
 

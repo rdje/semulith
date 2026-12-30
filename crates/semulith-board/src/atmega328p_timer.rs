@@ -159,9 +159,15 @@ impl Counter {
 
     /// One edge of the timer's clock, with what each output does. The flags that it sets.
     pub fn tick(&mut self, mode: Mode, actions: [u8; 2]) -> u8 {
+        self.tick_with(mode, actions, 0)
+    }
+
+    /// The same, but the matches in `held`, a bit for each, do not come.
+    pub fn tick_with(&mut self, mode: Mode, actions: [u8; 2], held: u8) -> u8 {
         let now = self.count;
         let is_blocked = std::mem::take(&mut self.is_blocked);
-        let matches = self.compared.map(|value| value == now && !is_blocked);
+        let [first, second] = self.compared.map(|value| value == now && !is_blocked);
+        let matches = [first && held & 1 == 0, second && held & 2 == 0];
         let is_top = match mode.top {
             Top::Fixed(top) => top == now,
             Top::Compare => matches[0],
