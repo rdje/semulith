@@ -63,6 +63,7 @@ pub mod lan9118;
 pub mod light;
 pub mod lsm303agr;
 pub mod netboard;
+pub mod nrf52833;
 pub mod nrf52833_acl;
 pub mod nrf52833_clock;
 pub mod nrf52833_egu;

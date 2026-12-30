@@ -231,6 +231,18 @@ impl Port {
         (self.is_on() && pin >> 31 == 0).then_some(pin & 0x3F)
     }
 
+    /// Whether something goes on that ends with an event.
+    #[must_use]
+    pub fn is_working(&self) -> bool {
+        self.flushes || !self.ear.is_idle() || self.quiet() != u64::MAX
+    }
+
+    /// Whether the receiver listens.
+    #[must_use]
+    pub fn is_listening(&self) -> bool {
+        self.listens != Listens::No
+    }
+
     /// The level that it gives TXD.
     #[must_use]
     pub const fn tx(&self) -> bool {

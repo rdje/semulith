@@ -254,6 +254,17 @@ impl Clock {
         self.choose();
     }
 
+    /// Whether something goes on that ends with an event: an oscillator starts, or a calibration or its timer runs.
+    #[must_use]
+    pub fn is_changing(&self) -> bool {
+        let starts = |one: Oscillator| matches!(one, Oscillator::Starts(_));
+        starts(self.fast)
+            || starts(self.crystal)
+            || starts(self.rc)
+            || self.calibrates.is_some()
+            || self.timer != Timer::Stands
+    }
+
     /// Whether the fast clock comes from its crystal. The radio and USB need that.
     #[must_use]
     pub fn has_crystal(&self) -> bool {

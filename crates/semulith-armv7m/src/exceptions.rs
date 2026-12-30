@@ -242,6 +242,33 @@ impl Processor {
         self.group(self.priority_of(number)) < running
     }
 
+    /// Whether something that has come already makes the processor go on from where it stays or sleeps.
+    #[must_use]
+    pub fn is_called(&self) -> bool {
+        match self.sleep {
+            Sleep::Awake => self.next_exception().is_some(),
+            Sleep::Event => self.event || self.next_exception().is_some(),
+            Sleep::Interrupt => {
+                let running = self.active_priority().min(self.boosted(false));
+                self.most_urgent()
+                    .is_some_and(|n| self.is_above(n, running))
+            }
+        }
+    }
+
+    /// Whether the processor would go on from where it stays or sleeps if this exception became pending: by beginning it, or by waking.
+    #[must_use]
+    pub fn would_go_on(&self, number: u8) -> bool {
+        if self.sleep == Sleep::Event && self.scr & SEV_ON_PEND != 0 {
+            return true;
+        }
+        let running = match self.sleep {
+            Sleep::Awake | Sleep::Event => self.lockup.unwrap_or_else(|| self.execution_priority()),
+            Sleep::Interrupt => self.active_priority().min(self.boosted(false)),
+        };
+        self.enabled.has(number) && self.is_above(number, running)
+    }
+
     /// Whether a processor that sleeps goes on. For WFI, PRIMASK does not count: the program goes on after the WFI, and the interrupt
     /// waits until the mask is gone (§B1.5.19).
     pub(crate) fn wakes(&mut self) -> bool {

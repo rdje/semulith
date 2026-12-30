@@ -183,6 +183,12 @@ impl Ear {
         }
     }
 
+    /// Whether nothing comes of what it has heard so far, if its line stays as it is.
+    #[must_use]
+    pub const fn is_idle(&self) -> bool {
+        matches!(self.line, Line::Rests { .. } | Line::Fails(None))
+    }
+
     /// Cycles until it reads a bit. A break is found later too, because the line stays as it is.
     #[must_use]
     pub const fn left(&self) -> Option<u64> {

@@ -248,6 +248,12 @@ impl Master {
         self.enable == ON
     }
 
+    /// Whether something goes on that needs no task.
+    #[must_use]
+    pub const fn is_working(&self) -> bool {
+        !matches!(self.phase, Phase::Rests | Phase::Waits | Phase::Suspended)
+    }
+
     /// The pins of SCL and of SDA, by their numbers in the chip: those of the second port follow 31. With each comes what the
     /// master does with it: it makes the line 0, or lets it go.
     #[must_use]

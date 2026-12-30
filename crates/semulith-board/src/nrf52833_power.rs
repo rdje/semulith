@@ -276,6 +276,12 @@ impl Power {
         }
     }
 
+    /// Whether the processor sleeps.
+    #[must_use]
+    pub const fn is_asleep(&self) -> bool {
+        self.sleeps
+    }
+
     /// The fast clock runs, or it stands.
     pub fn fast_clock(&mut self, runs: bool) {
         self.has_fast_clock = runs;

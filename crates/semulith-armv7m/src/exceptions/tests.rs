@@ -1068,3 +1068,73 @@ fn a_program_may_not_stand_where_devices_are() {
     // The default map forbids it before the bus is asked.
     assert_eq!((m.step(), m.read(CFSR)), (Step::Exception(MEM_MANAGE), 1));
 }
+
+/// What a chip asks before it says that nothing can come. The answers are what the next step does, in every state.
+#[test]
+fn whether_it_would_go_on() {
+    const HERE: u16 = 0xE7FE; // B to itself
+    let mut found = [[0; 2]; 2];
+    let of = [3, 5, 2, 2, 2, 3, 5, 3];
+    for mut n in 0..of.iter().product::<usize>() {
+        let digits = of.map(|of| {
+            let digit = n % of;
+            n /= of;
+            digit
+        });
+        let [sleep, mask, enabled, sends, event, lockup, active, waits] = digits;
+        let state = |more: Option<u8>| {
+            let mut m = Machine::new(M4, &[HERE]);
+            let cpu = &mut m.cpu;
+            cpu.sleep = [Sleep::Awake, Sleep::Event, Sleep::Interrupt][sleep];
+            cpu.primask = mask == 1;
+            cpu.faultmask = mask == 2;
+            cpu.basepri = [0, 0, 0, 0x20, 0x60][mask];
+            cpu.enabled.set(20, enabled == 1);
+            cpu.scr = [0, SEV_ON_PEND][sends];
+            cpu.event = event == 1;
+            // One that is locked up does not sleep.
+            cpu.lockup = [None, Some(-1), Some(-2)][if sleep == 0 { lockup } else { 0 }];
+            if let Some(number) =
+                [None, Some(NMI), Some(HARD_FAULT), Some(21), Some(PEND_SV)][active]
+            {
+                cpu.active.set(number, true);
+            }
+            for (number, priority) in [(20, 0x20), (21, 0x40), (SYS_TICK, 0x60), (PEND_SV, 0x20)] {
+                cpu.priority[usize::from(number)] = priority;
+            }
+            if let Some(number) = [None, Some(SYS_TICK), Some(20)][waits] {
+                cpu.pending.set(number, true);
+            }
+            if let Some(number) = more {
+                cpu.pend(number);
+            }
+            m
+        };
+        let goes_on = |more: Option<u8>| {
+            let mut m = state(more);
+            let slept = m.cpu.sleep != Sleep::Awake;
+            match m.step() {
+                Step::Exception(_) => true,
+                Step::Instruction => slept,
+                _ => false,
+            }
+        };
+        let m = state(None);
+        let is_called = goes_on(None);
+        assert_eq!(m.cpu.is_called(), is_called, "{digits:?}");
+        for number in [NMI, PEND_SV, SYS_TICK, 20, 21] {
+            // One that is pending already comes no second time.
+            if m.cpu.pending.has(number) {
+                continue;
+            }
+            let would = m.cpu.would_go_on(number);
+            assert_eq!(
+                is_called || would,
+                goes_on(Some(number)),
+                "{number} {digits:?}"
+            );
+            found[usize::from(is_called)][usize::from(would)] += 1;
+        }
+    }
+    assert!(found.as_flattened().iter().all(|n| *n > 500), "{found:?}");
+}

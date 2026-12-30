@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0019 (leaf MCU-NRF52833.3 slice a) — The micro:bit's chip runs programs
+
+The nRF52833 runs as a whole: an Arm Cortex-M4 with its floating-point unit, the flash with its cache, timers, counters, the watchdog, both kinds of serial port, the master of two wires, and the pins. Its
+devices work together without the processor, through an interconnect that lets the event of one start a task of another. 71 tests run programs on it, and each of 537 changes to single
+lines was noticed by one of them.
+
+An access to a device that has no model yet is a fault and is counted. The decision record names every point that the product specification leaves open.
+
 ## SEMULITH-NR-0018 (leaf MCU-NRF52833.4 slice a) — The micro:bit's motion sensor has a model
 
 A micro:bit knows how it is held and where north is. A sensor of its own on the board measures that, and the chip asks it over two wires. This sensor has a model now. It takes what the
@@ -245,12 +253,4 @@ pause of the processor to a state in which only a pin, the two wires or the watc
 
 The contract has 45 rules, and 12 of them are points that the data sheet leaves open. The tests have the tables of the data sheet a second time, row by row, and go through all 256 values of the fuse byte and every way to sleep with every cause to wake up.
 Each of 225 changes to single lines of the model was noticed by a test.
-
-## SEMULITH-AV-0009 (leaf MCU-AVR.2 slice g) — The Arduino UNO can speak
-
-The serial port of the ATmega328P has a model. It is the way on which an Arduino UNO writes its messages to a computer and gets its programs from it. It sends and receives characters of 5 to 9 bits, finds the bits in a noisy line by a vote of three samples, and
-says when a character was lost because nobody read it. It can share a clock with the other side, or lead an SPI bus.
-
-The contract has 48 rules, and 11 of them are points that the data sheet leaves open. One test plays lines to the receiver that are as slow and as fast as the tables of the data sheet allow, at each moment within a sample, and others that are beyond.
-Two ports with a common clock talk to each other, and a slave that the test writes itself listens in all four SPI modes. Each of 375 changes to single lines of the model was noticed by a test.
 

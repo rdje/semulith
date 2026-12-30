@@ -233,6 +233,18 @@ impl Flash {
         self.work.is_some() && (address as usize) < self.code.len()
     }
 
+    /// Whether an operation goes on.
+    #[must_use]
+    pub const fn is_busy(&self) -> bool {
+        self.work.is_some()
+    }
+
+    /// Whether the cache is on.
+    #[must_use]
+    pub const fn caches(&self) -> bool {
+        self.cache & ENABLED != 0
+    }
+
     /// Whether a further word can be written: nothing goes on, or a first word is written and no second one is kept.
     fn takes_a_word(&self) -> bool {
         match self.work {

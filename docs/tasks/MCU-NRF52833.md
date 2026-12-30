@@ -140,9 +140,21 @@ event can start a task of another device by itself, through an interconnect.
   `nrf52_dma.rs` has the lists of buffers now: with LIST on, the next buffer begins where the last one ended.
 
 - ID: `MCU-NRF52833.3` — **the chip, composed**
-  Status: `pending`
+  Status: `active` (`2026-12-31`)
   Goal: the processor, the memories, the devices, the interconnect and the interrupts at their addresses, from one description.
   Acceptance: each pair of devices that the interconnect joins works together at the exact period of the clock that the product specification gives.
+
+  Slice a (`2026-12-31`, `SEMULITH-NR-0019`; evidence target/nrf/chip): **the nRF52833 as a machine** (`crates/semulith-board/src/nrf52833.rs`). A Cortex-M4 with its floating-point unit and
+  seventeen kinds of devices stand on the address map of the product specification, with their interrupts, the interconnect, the clocks, the resets, and the 42 pins.
+
+  Programs of the tests wait for the crystal, blink a pin from a timer through the interconnect while the processor sleeps, send and receive at both kinds of serial port, talk to a device on two wires, write the flash, switch
+  sections of the memory off, sleep until a pin or a counter wakes them, and let the watchdog begin them anew.
+
+  Six devices and the processor answer a few more questions, such as whether something goes on that ends with an event. The chip needs them to know when it rests, and none of them changes anything.
+
+  What the specification leaves open for the whole is in [`decision_what-the-nrf52833-leaves-open.md`](../decisions/decision_what-the-nrf52833-leaves-open.md).
+
+  Slices: a the chip; b more of its devices as they get their models; c what it is made of as data, with the rules that judge it.
 
 - ID: `MCU-NRF52833.4` — **the board**
   Status: `active` (`2026-12-30`)
@@ -171,7 +183,8 @@ event can start a task of another device by itself, through an interconnect.
 | --- | --- | --- | --- |
 | 1 | `MCU-NRF52833.2` | `active` | slice r: the memory watch unit; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists, the factory registers, the older serial port, the two-wire master |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
-| 3 | `MCU-NRF52833.4` | `active` | slice b: the board as a machine, after the chip; done: the motion sensor |
+| 3 | `MCU-NRF52833.3` | `active` | slice b: more devices; done: the chip |
+| 4 | `MCU-NRF52833.4` | `active` | slice b: the board as a machine, after the chip; done: the motion sensor |
 
 ## Decisions
 
@@ -208,6 +221,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-30` | `MCU-NRF52833.2` p | the tests and checks of the older serial port; every line of the model changed in turn | 1028 tests pass; 177 of 177 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.2` q | the tests and checks of the two-wire master; every line of the model changed in turn | 1034 tests pass; 251 of 251 changes noticed |
 | `2026-12-30` | `MCU-NRF52833.4` a | the tests and checks of the motion sensor; every line of the model changed in turn | 1043 tests pass; 675 of 675 changes noticed |
+| `2026-12-31` | `MCU-NRF52833.3` a | programs on the chip, written with the assembler; every line of the chip changed in turn | 1114 tests pass, 71 of them the chip's own; 537 of 537 changes noticed |
 
 ## Commit Log
 
@@ -231,6 +245,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.2` p | `SEMULITH-NR-0016` | the older serial port |
 | `MCU-NRF52833.2` q | `SEMULITH-NR-0017` | the two-wire master |
 | `MCU-NRF52833.4` a | `SEMULITH-NR-0018` | the motion sensor |
+| `MCU-NRF52833.3` a | `SEMULITH-NR-0019` | `nrf52833.rs`: the chip |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -378,8 +393,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1043 (`cargo test -p semulith-board`); the reader of register tables takes registers of eight bits now, and every table with 32 is read as before.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-NRF52833.3` slice a (`2026-12-31`, `SEMULITH-NR-0019`):
+
+- [x] **ROOT CAUSE (the issue)** — a processor and seventeen kinds of devices had models, and nothing put them together: `git ls-files crates/semulith-board/src/nrf52833.rs` named no file.
+- [x] **FIX** — `crates/semulith-board/src/nrf52833.rs` with `bus.rs`, `pins.rs` and its tests; questions without an effect in six devices, in `nrf52_line.rs` and in the engine's `exceptions.rs`; the crate depends on `semulith-armv7m`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board --lib` → `test result: ok. 1114 passed; 0 failed`; `python3 -B target/avr/allmut.py 3 nrf52833.rs nrf52833/bus.rs nrf52833/pins.rs` → 537 changes caught, 0 survived.
+- [x] **NO REGRESSION** — the tests of the devices, of the other chips and of the boards are among these (`cargo test -p semulith-board`), and `cargo test -p semulith-armv7m` passes as before.
+- [x] **LOCKSTEP** — a decision record on what the specification leaves open, the architecture's table, the plan's chapter, the live documents. The chip has no dossier yet: that is slice c.
+
 ## Changelog
 
+- `2026-12-31`: `.3` slice a (`SEMULITH-NR-0019`): the nRF52833 as a machine.
 - `2026-12-30`: `.4` slice a (`SEMULITH-NR-0018`): the motion sensor.
 - `2026-12-30`: `.2` slice q done (`SEMULITH-NR-0017`): the two-wire master.
 - `2026-12-30`: `.2` slice p done (`SEMULITH-NR-0016`): the older serial port.
