@@ -70,7 +70,8 @@ FRAGMENTS = (
     #          only for a fragment whose selected forms exist upstream ONLY as pseudo-ops
     #          (Zicntr's counter reads; measured at the P4-SYSTEM.2 re-pin). A tuple of names: those
     #          pseudo rows are INSTRUCTIONS of this fragment, because the instruction they narrow is
-    #          not in its composition (RV32's shifts by a constant, MCU-FE310.1).
+    #          not in its composition (RV32's shifts by a constant, MCU-FE310.1). "ROW as NAME" gives
+    #          the row the name that the specification has for it.
     ("definitions/riscv/rv64i.sexp", "riscv/rv64i", "isa-base", ("rv_i", "rv64_i"), (),
      USED_FIELDS, True, False,
      "The RV64I base: the 52 instructions every RV64 profile starts from. Carries the operand "
@@ -183,7 +184,39 @@ FRAGMENTS = (
      "The compressed instructions of RV32 without floating point: rv_c's rows and rv32_c's c.jal. The three shifts are "
      "carried from upstream's pseudo rows, as RV32I's are: bit 12, the sixth bit of the amount, must be zero, and the "
      "words with that bit set are designated for custom extensions (RVI-C, 27.1.5.2)."),
+    # ---- the bit-manipulation and code-size extensions at 32 bits, and a wfi for user mode too (MCU-RP2350.1).
+    ("definitions/riscv/rv32-system-user-wait.sexp", "riscv/rv32-system-user-wait", "isa-extension", ("rv_system",),
+     ("riscv/rv32i",), (), False, False,
+     "mret and wfi of a hart without supervisor mode whose user mode can wait. The words are those of riscv/rv32-system, and "
+     "a hart composes one of the two: they differ in what wfi does in user mode."),
+    ("definitions/riscv/rv32-zba.sexp", "riscv/rv32-zba", "isa-extension", ("rv_zba",),
+     ("riscv/rv32i",), (), False, False,
+     "The Zba extension on RV32: the three additions of a shifted register."),
+    ("definitions/riscv/rv32-zbb.sexp", "riscv/rv32-zbb", "isa-extension", ("rv_zbb", "rv32_zbb"),
+     ("riscv/rv32i",), (), False, ("rev8.rv32 as rev8", "rori.rv32 as rori"),
+     "The Zbb extension on RV32. rev8 and rori have words of their own here, which upstream keeps in pseudo rows. "
+     "zext.h is not among them: its word is that of Zbkb's pack with x0 as second source, and does the same, so a "
+     "hart with both extensions has it there. A hart with Zbb alone would need the row."),
+    ("definitions/riscv/rv32-zbs.sexp", "riscv/rv32-zbs", "isa-extension", ("rv_zbs", "rv32_zbs"),
+     ("riscv/rv32i",), (), False,
+     ("bclri.rv32 as bclri", "bexti.rv32 as bexti", "binvi.rv32 as binvi", "bseti.rv32 as bseti"),
+     "The Zbs extension on RV32: one bit cleared, read, turned over or set, its index in a register or in the word. "
+     "The four with the index in the word are upstream's pseudo rows, as RV32I's shifts by a constant are."),
+    ("definitions/riscv/rv32-zbkb.sexp", "riscv/rv32-zbkb", "isa-extension", ("rv_zbkb", "rv32_zbkb"),
+     ("riscv/rv32i", "riscv/rv32-zbb"), (), False, False,
+     "What the Zbkb extension has on RV32 beyond Zbb: pack, packh, brev8, zip and unzip. The others of its "
+     "instructions (rol, ror, rori, andn, orn, xnor, rev8) are Zbb's, so this fragment requires that one."),
+    ("definitions/riscv/rv32-zcb.sexp", "riscv/rv32-zcb", "isa-extension", ("rv_zcb",),
+     ("riscv/rv32c", "riscv/rv32m", "riscv/rv32-zbb"), ("c_uimm2", "c_uimm1"), False, False,
+     "The Zcb extension on RV32: loads and stores of bytes and halfwords, four widenings, c.not and c.mul in 16 "
+     "bits. Upstream's descriptor table has no layout for its two offsets, so the rules take the bits apart."),
+    ("definitions/riscv/rv32-zcmp.sexp", "riscv/rv32-zcmp", "isa-extension", ("rv_zcmp",),
+     ("riscv/rv32c",), ("c_rlist", "c_spimm", "c_sreg1", "c_sreg2"), False, False,
+     "The Zcmp extension on RV32: push, pop and two moves of a pair, each in 16 bits. Its words are those of Zcd's "
+     "c.fsdsp, so no hart has both."),
 )
+# Rows of a fragment's tables that another fragment it requires carries already.
+CARRIED_ELSEWHERE = {"riscv/rv32-zbkb": ("rev8.rv32",)}
 
 
 def tables_read() -> list[str]:
@@ -271,12 +304,16 @@ def regenerate(out_root: Path = ROOT) -> int:
     for rel, fid, kind, tables, requires, fields, scatter, pseudo, note in FRAGMENTS:
         insns = load_encodings([UPSTREAM / t for t in tables], allow_empty=pseudo is True)
         pseudos = load_pseudo_ops([UPSTREAM / t for t in tables]) if pseudo else {}
+        for name in CARRIED_ELSEWHERE.get(fid, ()):
+            del insns[name]
         if pseudo and pseudo is not True:
+            rows = [n.split(" as ") for n in pseudo]
+            pseudo = {row: rest[0] if rest else row for row, *rest in rows}
             unlisted = [n for n in pseudo if n not in pseudos or n in insns]
             if unlisted:
                 raise AsmError(f"{rel}: {', '.join(unlisted)}: not a pseudo row of {', '.join(tables)}, "
                                "or an instruction there already")
-            insns.update({n: pseudos[n] for n in pseudo})
+            insns.update({named: pseudos[row] for row, named in pseudo.items()})
             pseudos = {}
         if not insns and not pseudos:
             raise AsmError(f"{rel}: the pinned tables yielded neither instructions nor "

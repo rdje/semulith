@@ -13,13 +13,17 @@ use crate::run_rv64gc::{guest_env, run_from_over, Trace};
 /// Run one guest from reset, for as many steps as its record has.
 #[must_use]
 pub fn run_guest(guest: &Guest) -> Trace {
-    run_with(guest, ArchitecturalState::insns())
+    let hart = ArchitecturalState::zeroed_at(guest.entry);
+    run_over(guest, hart, ArchitecturalState::insns())
 }
 
-/// [`run_guest`] with another instruction table: a test plants a fault in one.
-fn run_with(guest: &Guest, table: &[semulith_core::definition_rv64gc::InsnDef]) -> Trace {
+/// [`run_guest`] for any hart, with an instruction table: a test plants a fault in one.
+pub(crate) fn run_over<H: Hart>(
+    guest: &Guest,
+    mut hart: H,
+    table: &[semulith_core::definition_rv64gc::InsnDef],
+) -> Trace {
     let mut env = guest_env(guest);
-    let mut hart = ArchitecturalState::zeroed_at(guest.entry);
     run_from_over(
         &mut env,
         &mut hart,
@@ -30,4 +34,4 @@ fn run_with(guest: &Guest, table: &[semulith_core::definition_rv64gc::InsnDef]) 
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

@@ -362,14 +362,14 @@ def _show(f) -> str:
 
 
 def operands_read(effect) -> set[str]:
-    """The operand names a rule reads — every (reg X), (freg X), (imm X), (field X) with X a
+    """The operand names a rule reads — every (reg X), (freg X), (imm X), (field X), (written X) with X a
     name. An expansion must bind exactly these (P4-SYSTEM.12 slice b)."""
     out: set[str] = set()
     def walk(f):
         if not isinstance(f, list) or not f:
             return
         op, args = str(f[0]), f[1:]
-        if op in ("reg", "freg", "imm", "field") and len(args) == 1 and isinstance(args[0], str):
+        if op in ("reg", "freg", "imm", "field", "written") and len(args) == 1 and isinstance(args[0], str):
             out.add(str(args[0]))
         for a in args:
             walk(a)
@@ -385,7 +385,7 @@ def check_mapping(form, where: str, condition: bool = False) -> None:
 
     Nested forms matter too: the schema's head constraint judges only the outer value.
     """
-    allowed = {"field", "imm", "lit", "add", "or", "zext", "sext", "bits", "trunc"}
+    allowed = {"field", "imm", "lit", "add", "or", "shl", "zext", "sext", "bits", "trunc"}
     if condition:
         allowed |= {"eq", "ne", "and"}
     if isinstance(form, list):

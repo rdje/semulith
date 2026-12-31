@@ -162,6 +162,8 @@
   ;; REMUW), realized by the rv_m/rv64_m tables (definitions/riscv/m.sexp).
   (field (name m_muldiv) (type string) (repeat yes) (optional yes))
   ;; P4-SYSTEM.12 e2c: the RV64+D C selection (Zca + Zcd), 37 forms; scope 200.
+  ;; MCU-RP2350.1: in hazard3-lab-v0 it also has the short forms of Zcb and Zcmp, and alu_core has Zba, Zbb, Zbs, Zbkb and the
+  ;; core's own. A new name would change scripts/dossier_sexp.py, whose bytes the credits of rv64gc-lab-v0 pin.
   (field (name c_compressed) (type string) (repeat yes) (optional yes)))
 
 (construct (name decision)

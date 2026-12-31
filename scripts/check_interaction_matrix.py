@@ -48,6 +48,8 @@ MECHANISMS = {
                             "every_guest_re_executes_identically_from_cold_reset"),
     "e31-determinism": ("crates/semulith-verify/src/run_e31/tests.rs",
                         "every_guest_runs_the_same_again_from_reset"),
+    "hazard3-determinism": ("crates/semulith-verify/src/run_hazard3/tests.rs",
+                            "every_guest_runs_the_same_again_from_reset"),
     # P3-BREADTH.7 slice 2 (case dsp56300-lab-v0): the DSP subset's two measured legs —
     # the differential end-state agreement driver, and the typed-stop boundary type.
     "dsp56300-smoke-agreement": ("scripts/run_dsp56300_smoke.py", "dsp56300 smoke: "),

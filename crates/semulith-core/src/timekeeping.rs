@@ -15,9 +15,9 @@
 //!
 //! `minstret` counts GENUINELY: +1 per retired instruction — a step that delivers a
 //! trap, decodes reserved (no instruction exists), or halts does not increment (the
-//! `.8`-candidate unit discipline). `mcountinhibit` is present and every bit of it reads
+//! `.8`-candidate unit discipline). In `rv64gc-lab-v0`, `mcountinhibit` is present and every bit of it reads
 //! zero (`D-CSR-SET`; §2.1.1.12, a WARL register), so the counters always count
-//! (decision 7).
+//! (decision 7). A hart whose bits there can be set says so ([`PrivilegedHart::COUNTERS_STOP`]).
 
 use crate::privilege::PrivilegedHart;
 
@@ -29,6 +29,8 @@ pub const MINSTRET_ADDRESS: u16 = 0xB02;
 /// the instruction that writes, whole.
 const MCYCLEH_ADDRESS: u16 = 0xB80;
 const MINSTRETH_ADDRESS: u16 = 0xB82;
+/// `mcountinhibit`: bit 0 stops `mcycle`, bit 2 stops `minstret` (RVP-MACHINE §2.1.1.12).
+const MCOUNTINHIBIT_ADDRESS: u16 = 0x320;
 /// `mcounteren`'s architectural address (the counter-ACCESS gates).
 pub const MCOUNTEREN_ADDRESS: u16 = 0x306;
 /// `scounteren`'s architectural address (the U-mode counter-ACCESS gates).
@@ -43,6 +45,21 @@ pub(crate) struct CounterWrites {
 }
 
 impl CounterWrites {
+    /// Before an instruction: a counter that `mcountinhibit` has stopped keeps its value, as one does that the instruction
+    /// writes. The instruction that stops or starts a counter still finds the state from before it.
+    #[inline]
+    pub(crate) fn before<H: PrivilegedHart>(hart: &H) -> Self {
+        let stopped = if H::COUNTERS_STOP {
+            crate::privilege::stored(hart, MCOUNTINHIBIT_ADDRESS)
+        } else {
+            0
+        };
+        Self {
+            cycle: stopped & 1 != 0,
+            instret: stopped >> 2 & 1 != 0,
+        }
+    }
+
     pub(crate) fn record(&mut self, address: u16) {
         match address {
             MCYCLE_ADDRESS | MCYCLEH_ADDRESS => self.cycle = true,
@@ -57,7 +74,8 @@ impl CounterWrites {
 /// `!frame.trapped` — so a trap-delivering, reserved-decoding or halted step moves
 /// time and nothing else. The domain storage wraps naturally (the counter is 64-bit).
 pub fn advance<H: PrivilegedHart>(hart: &mut H, retired: bool) {
-    advance_after_instruction(hart, retired, CounterWrites::default());
+    let stopped = CounterWrites::before(hart);
+    advance_after_instruction(hart, retired, stopped);
 }
 
 /// RVI-ZICSR 5.1.1 and RVP-MACHINE 2.1.1.10: an explicit counter write

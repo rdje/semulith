@@ -148,6 +148,12 @@ def published(sources_sexp: Path, work_dir: Path) -> dict[str, set[str]]:
     return out
 
 
+def without_headings(cfg: dict) -> set[str]:
+    """The declared pins that are no page of the snapshot, a data sheet as a PDF for one: the digest is the pin's, and no section
+    of theirs can be looked up here (MCU-RP2350.1)."""
+    return {s["id"] for s in cfg.get("source", []) if s.get("http_status") == 0}
+
+
 def citations(semantics: Path) -> dict[tuple[str, str], list[str]]:
     form = _sexp.read_file(semantics)[0]
     out: dict[tuple[str, str], list[str]] = {}
@@ -169,10 +175,14 @@ def citations(semantics: Path) -> dict[tuple[str, str], list[str]]:
 def check(sources_sexp: Path, work_dir: Path, semantics: Path) -> int:
     have = published(sources_sexp, work_dir)
     want = citations(semantics)
-    bad, total = [], 0
+    pdfs = without_headings(_D.load_sources(sources_sexp))
+    bad, total, unread = [], 0, 0
     for (sid, num), insns in sorted(want.items()):
         total += len(insns)
-        if sid not in have:
+        if sid in pdfs:
+            unread += len(insns)
+            print(f"  -     {sid:10} §{num:<9} {len(insns):>3} instruction(s): declared, and its sections are not read here")
+        elif sid not in have:
             bad.append(f"  §{num} ({len(insns)} instruction(s)) cites source {sid!r}, which "
                        f"{sources_sexp.name} does not pin")
         elif num not in have[sid]:
@@ -190,7 +200,7 @@ def check(sources_sexp: Path, work_dir: Path, semantics: Path) -> int:
               "If it does not resolve, the evidence argument has a hole in it exactly here.",
               file=sys.stderr)
         return 1
-    print(f"\n  {total} of {total} instruction citations resolve in the pinned artifact "
+    print(f"\n  {total - unread} of {total} instruction citations resolve in the pinned artifact "
           f"({len(want)} distinct locator(s), {len(have)} pinned source(s))")
     return 0
 
@@ -287,17 +297,19 @@ def corpus(repo: Path) -> int:
     # profile's pins would read artifacts (binary manuals, other architectures) the
     # sem corpus never cites.
     pins: dict[str, tuple[Path, dict[str, set[str]]]] = {}
+    pdfs: dict[str, set[str]] = {}
     for sp in source_ledgers(repo):
         cfg = _D.load_sources(sp)
         if not cited_ids & {s["id"] for s in cfg.get("source", [])}:
             continue
         wd, _route = _work_dir(cfg, repo)
         pins[sp.parent.name] = (sp, published(sp, wd))
+        pdfs[sp.parent.name] = without_headings(cfg)
     rc, checked = 0, 0
     for sem in sems:
         want = wants[sem]
         cited = {sid for sid, _ in want}
-        full = sorted(name for name, (_, have) in pins.items() if cited <= set(have))
+        full = sorted(name for name, (_, have) in pins.items() if cited <= set(have) | pdfs[name])
         if not full:
             print(f"  UNCHECKABLE {sem.name}: cites {sorted(cited)} — no profile pins them all",
                   file=sys.stderr)
@@ -443,6 +455,19 @@ def _selftest() -> int:
     arm("RED   --corpus: a locator the pinning profile does not publish fails resolution",
         lambda: _eq((lambda d: (corpus_sem(d, "z.sem.sexp", "T §7.1.9"), corpus(d))[1])(
             corpus_fixture()), 1))
+    def with_pdf(root, declared):
+        """`p1` declares a data sheet beside its page, under the name `declared`, and a sem file cites the data sheet DS."""
+        p = root / "profiles/p1/sources.sexp"
+        text = p.read_text().rstrip()
+        assert text.endswith("))")
+        p.write_text(f'{text[:-1]}\n (source (id "{declared}") (file "ds.pdf") (http_status 0) (sha256 "{"0" * 64}") (bytes 1)))\n')
+        corpus_sem(root, "own.sem.sexp", "DS §3.8.6.4.1")
+        return root
+
+    arm("GREEN --corpus: a sem file can cite a declared document that has no headings",
+        lambda: _eq(corpus(with_pdf(corpus_fixture(), "DS")), 0))
+    arm("RED   --corpus: a document of another name does not carry it",
+        lambda: _eq(corpus(with_pdf(corpus_fixture(), "DT")), 1))
     def guest_fixture(source, record):
         """A profile pinning `RVP-X` (one page with §3.1), one guest and its record, in a scratch tree."""
         d = corpus_fixture()

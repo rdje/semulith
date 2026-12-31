@@ -13,6 +13,7 @@ use std::process::ExitCode;
 const GENERATED: &[&str] = &[
     "src/guests.rs",
     "src/guests_e31.rs",
+    "src/guests_hazard3.rs",
     "src/guests_rv64gc.rs",
     "src/m_vectors/vectors.txt",
 ];

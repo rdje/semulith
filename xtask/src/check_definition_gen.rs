@@ -1,7 +1,7 @@
 //! The `DEF-GEN` doctrine's driver, ported from `scripts/check_definition_gen.sh` (`XTASK.6` slice `6an`), which is now a
 //! shim of `cargo xtask check-definition-gen`.
 //!
-//! `crates/semulith-core/src/definition.rs`, `definition_rv64gc.rs` and `definition_e31.rs` are GENERATED from the units' canonical definitions
+//! `crates/semulith-core/src/definition.rs` and its `_rv64gc`, `_e31` and `_hazard3` are GENERATED from the units' canonical definitions
 //! by `scripts/gen_definition.py`; the check regenerates each in memory (`--check`) and refuses the day it stops
 //! byte-matching the committed file. `crates/semulith-armv6m/src/definition.rs` is judged the same way, by the generator that writes it from
 //! `definitions/arm/v6m.sexp` (`scripts/gen_thumb.py`, `MCU-RP2040.1`), and so are `crates/semulith-armv7m/src/definition.rs` with
@@ -33,6 +33,10 @@ const OUT_GC: &str = "crates/semulith-core/src/definition_rv64gc.rs";
 const ENCODING_E31: &str = "profiles/e31-lab-v0/encoding.sexp";
 const STATE_E31: &str = "profiles/e31-lab-v0/state.sexp";
 const OUT_E31: &str = "crates/semulith-core/src/definition_e31.rs";
+// MCU-RP2350.1: the Hazard3, a second one.
+const ENCODING_HAZARD3: &str = "profiles/hazard3-lab-v0/encoding.sexp";
+const STATE_HAZARD3: &str = "profiles/hazard3-lab-v0/state.sexp";
+const OUT_HAZARD3: &str = "crates/semulith-core/src/definition_hazard3.rs";
 /// The instructions of a processor that is no RISC-V: one file, or a folder of files, and a generator of its own, whose controls read a small definition that it holds.
 struct Rows {
     generator: &'static str,
@@ -1232,6 +1236,7 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
         (ENCODING, STATE, OUT),
         (ENCODING_GC, STATE_GC, OUT_GC),
         (ENCODING_E31, STATE_E31, OUT_E31),
+        (ENCODING_HAZARD3, STATE_HAZARD3, OUT_HAZARD3),
     ] {
         let missing = [("encoding", encoding), ("state descriptor", state)]
             .into_iter()

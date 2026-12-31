@@ -1,6 +1,6 @@
 //! Every guest of the unit against its record, twice from reset, and the control that the comparison can fail.
 
-use super::{run_guest, run_with};
+use super::{run_guest, run_over};
 use crate::guests_e31::GUESTS;
 use crate::run_rv64gc::assert_observations;
 use semulith_core::definition_rv64gc::InsnDef;
@@ -20,6 +20,21 @@ fn every_guest_runs_the_same_again_from_reset() {
     for guest in GUESTS {
         assert_eq!(run_guest(guest), run_guest(guest), "{}", guest.name);
     }
+}
+
+/// The table in which two instructions do what the other one does.
+pub(crate) fn exchanged(rows: &[InsnDef], one: &str, other: &str) -> Vec<InsnDef> {
+    let of = |name: &str| rows.iter().find(|r| r.name == name).unwrap().effect;
+    let given = |name| match name {
+        name if name == one => other,
+        name if name == other => one,
+        name => name,
+    };
+    let change = |row: &InsnDef| InsnDef {
+        effect: of(given(row.name)),
+        ..*row
+    };
+    rows.iter().map(change).collect()
 }
 
 /// Exchange what two instructions do, for each of these pairs: at least one guest must notice each exchange.
@@ -43,24 +58,11 @@ fn an_instruction_that_does_what_another_one_does_is_noticed() {
         ("csrrsi", "csrrci"),
         ("fence", "ecall"),
     ] {
-        let of = |name: &str| rows.iter().find(|r| r.name == name).unwrap().effect;
-        let table: Vec<InsnDef> = rows
-            .iter()
-            .map(|row| {
-                let name = if row.name == one {
-                    other
-                } else if row.name == other {
-                    one
-                } else {
-                    row.name
-                };
-                InsnDef {
-                    effect: of(name),
-                    ..*row
-                }
-            })
-            .collect();
-        let noticed = GUESTS.iter().any(|g| run_with(g, &table) != run_guest(g));
+        let table = exchanged(rows, one, other);
+        let noticed = GUESTS.iter().any(|guest| {
+            let hart = ArchitecturalState::zeroed_at(guest.entry);
+            run_over(guest, hart, &table) != run_guest(guest)
+        });
         assert!(noticed, "no guest tells {one} from {other}");
     }
 }

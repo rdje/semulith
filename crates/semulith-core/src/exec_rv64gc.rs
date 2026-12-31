@@ -62,6 +62,7 @@
 //!   is the diagnostic policy's explicit act, one layer up (the verify-side runner's,
 //!   the same rule as rv64i's, delivered rather than reported on this composition).
 
+use crate::bits;
 use crate::definition_rv64gc::{FieldDef, InsnDef, Sem};
 use crate::env::{AccessWidth, BoundaryError, Environment, Failure, Request, Response};
 use crate::fp;
@@ -339,6 +340,7 @@ pub fn step_observed_over<H: Hart>(
         return StepRv64gc::Executed;
     }
     let insn = decoded.insn;
+    let counter_writes = timekeeping::CounterWrites::before(state);
     let mut frame = Frame {
         state,
         env,
@@ -350,7 +352,7 @@ pub fn step_observed_over<H: Hart>(
         before: Before::default(),
         pc_written: false,
         trapped: false,
-        counter_writes: timekeeping::CounterWrites::default(),
+        counter_writes,
         modifying: false,
         failed: None,
     };
@@ -404,6 +406,15 @@ fn fetch_instruction<H: Hart>(
     obs: &mut dyn HartObserver,
 ) -> Result<u32, StepRv64gc> {
     let mut fetch = |va| {
+        // Where the fetch of one instruction is one access, its second half is not asked for by itself.
+        if H::PMP_JUDGES_WHOLE_INSTRUCTIONS
+            && va != pc
+            && !crate::pmp::permits(state, pc, 4, translation::AccessKind::Fetch)
+        {
+            deliver(state, obs, 1, pc, pc);
+            timekeeping::advance(state, false);
+            return Err(StepRv64gc::Executed);
+        }
         let pa = match address_of(state, env, va, 2, translation::AccessKind::Fetch) {
             translation::Translate::Identity(pa) | translation::Translate::Physical(pa) => pa,
             translation::Translate::PageFault { cause, tval }
@@ -528,6 +539,8 @@ fn access_width(width: u64) -> Result<AccessWidth, ModelError> {
 struct Before {
     held: [(u8, u64); 4],
     count: usize,
+    /// A bit for each register that a list has loaded. Their values from before are gone.
+    loaded: u32,
 }
 
 impl Before {
@@ -612,6 +625,126 @@ impl<H: Hart> Frame<'_, H> {
         self.trapped = true;
     }
 
+    /// What a load of `w` bits at the address `a` yields, or its fault.
+    fn load(&mut self, w: u64, a: u64) -> (u64, u32) {
+        let Ok(width) = access_width(w) else {
+            self.failed = Some(ModelError::InvalidDescription {
+                what: "a load width outside the access-width vocabulary",
+            });
+            return (0, 64);
+        };
+        if !a.is_multiple_of(w / 8) {
+            // misaligned data access: raised before the boundary is crossed (cause 4)
+            self.deliver(4, a);
+            return (0, 64);
+        }
+        // the translation hook (P4-SYSTEM.3): misalignment is judged first by
+        // the pinned implementation-defined priority (decision 7); the address
+        // that crosses the boundary is the translated one
+        let pa = match address_of(
+            self.state,
+            self.env,
+            a,
+            w / 8,
+            translation::AccessKind::Load,
+        ) {
+            translation::Translate::Identity(pa) | translation::Translate::Physical(pa) => pa,
+            translation::Translate::PageFault { cause, tval }
+            | translation::Translate::AccessFault { cause, tval } => {
+                self.deliver(cause, tval);
+                return (0, 64);
+            }
+            translation::Translate::Failed(error) => {
+                self.failed = Some(error);
+                return (0, 64);
+            }
+        };
+        match crate::env::request_checked(self.env, Request::Load { width, addr: pa }) {
+            Ok(Response::Load(v)) => Self::wide(v, w as u32),
+            Ok(_) => {
+                self.failed = Some(ModelError::InvalidDescription {
+                    what: "environment answered a Load with a non-load response",
+                });
+                (0, 64)
+            }
+            Err(BoundaryError::Target(Failure::AccessFault)) => {
+                self.deliver(5, a);
+                (0, 64)
+            }
+            Err(BoundaryError::Target(Failure::Misaligned)) => {
+                self.deliver(4, a);
+                (0, 64)
+            }
+            Err(BoundaryError::Violation(v)) => {
+                self.failed = Some(ModelError::ContractViolation(v));
+                (0, 64)
+            }
+        }
+    }
+
+    /// The lowest `w` bits of `v` go to the address `a`, or its fault comes.
+    fn store(&mut self, w: u64, a: u64, v: u64) -> (u64, u32) {
+        let Ok(width) = access_width(w) else {
+            self.failed = Some(ModelError::InvalidDescription {
+                what: "a store width outside the access-width vocabulary",
+            });
+            return (0, 64);
+        };
+        if !a.is_multiple_of(w / 8) {
+            // misaligned data access: raised before the boundary is crossed (cause 6)
+            self.deliver(6, a);
+            return (0, 64);
+        }
+        // the translation hook (P4-SYSTEM.3): same ordering as the load — the
+        // address that crosses the boundary is the translated one
+        let pa = match address_of(
+            self.state,
+            self.env,
+            a,
+            w / 8,
+            translation::AccessKind::Store,
+        ) {
+            translation::Translate::Identity(pa) | translation::Translate::Physical(pa) => pa,
+            translation::Translate::PageFault { cause, tval }
+            | translation::Translate::AccessFault { cause, tval } => {
+                self.deliver(cause, tval);
+                return (0, 64);
+            }
+            translation::Translate::Failed(error) => {
+                self.failed = Some(error);
+                return (0, 64);
+            }
+        };
+        match crate::env::request_checked(
+            self.env,
+            Request::Store {
+                width,
+                addr: pa,
+                data: v,
+            },
+        ) {
+            Ok(Response::StoreDone) => (0, 64),
+            Ok(_) => {
+                self.failed = Some(ModelError::InvalidDescription {
+                    what: "environment answered a Store with a non-store response",
+                });
+                (0, 64)
+            }
+            Err(BoundaryError::Target(Failure::AccessFault)) => {
+                self.deliver(7, a);
+                (0, 64)
+            }
+            Err(BoundaryError::Target(Failure::Misaligned)) => {
+                self.deliver(6, a);
+                (0, 64)
+            }
+            Err(BoundaryError::Violation(viol)) => {
+                self.failed = Some(ModelError::ContractViolation(viol));
+                (0, 64)
+            }
+        }
+    }
+
     fn run(&mut self, sem: &Sem) -> (u64, u32) {
         if self.trapped || self.failed.is_some() {
             return (0, 64); // a delivered trap or a model failure ends the step: no further effect
@@ -621,8 +754,19 @@ impl<H: Hart> Frame<'_, H> {
             Sem::Reg(name) => {
                 let (index, _) = self.operand(name);
                 let held = self.before.get(Before::number(index as u8, false));
-                let value = held.unwrap_or_else(|| self.state.read_x(index as u8));
+                let value = held.unwrap_or_else(|| {
+                    let is_gone = self.before.loaded >> index & 1 != 0;
+                    assert!(
+                        !is_gone,
+                        "(reg {name}) reads a register that a list has loaded"
+                    );
+                    self.state.read_x(index as u8)
+                });
                 Self::wide(value, H::XLEN)
+            }
+            Sem::Written(name) => {
+                let (index, _) = self.operand(name);
+                Self::wide(self.state.read_x(index as u8), H::XLEN)
             }
             Sem::Imm(name) | Sem::Field(name) => self.operand(name),
             Sem::Pc => Self::wide(self.pc, H::XLEN),
@@ -666,6 +810,11 @@ impl<H: Hart> Frame<'_, H> {
             Sem::DivU(a, b) => div2(self, a, b, "divu", muldiv::divu),
             Sem::Rem(a, b) => div2(self, a, b, "rem", muldiv::rem),
             Sem::RemU(a, b) => div2(self, a, b, "remu", muldiv::remu),
+            Sem::Clz(v) => bits1(self, v, bits::clz),
+            Sem::Ctz(v) => bits1(self, v, bits::ctz),
+            Sem::Popcount(v) => bits1(self, v, bits::popcount),
+            Sem::Interleave(v) => bits1(self, v, bits::interleave),
+            Sem::Deinterleave(v) => bits1(self, v, bits::deinterleave),
             Sem::Trunc(w, v) => {
                 let (v, _) = self.run(v);
                 Self::wide(v & mask64(*w as u32), *w as u32)
@@ -688,127 +837,41 @@ impl<H: Hart> Frame<'_, H> {
             Sem::Load(width, _signed, addr) => {
                 let (w, _) = self.run(width);
                 let a = H::plain(self.run(addr).0);
-                let Ok(width) = access_width(w) else {
-                    self.failed = Some(ModelError::InvalidDescription {
-                        what: "a load width outside the access-width vocabulary",
-                    });
-                    return (0, 64);
-                };
-                if a % (w / 8) != 0 {
-                    // misaligned data access: raised before the boundary is crossed (cause 4)
-                    self.deliver(4, a);
-                    return (0, 64);
-                }
-                // the translation hook (P4-SYSTEM.3): misalignment is judged first by
-                // the pinned implementation-defined priority (decision 7); the address
-                // that crosses the boundary is the translated one
-                let pa = match address_of(
-                    self.state,
-                    self.env,
-                    a,
-                    w / 8,
-                    translation::AccessKind::Load,
-                ) {
-                    translation::Translate::Identity(pa) | translation::Translate::Physical(pa) => {
-                        pa
-                    }
-                    translation::Translate::PageFault { cause, tval }
-                    | translation::Translate::AccessFault { cause, tval } => {
-                        self.deliver(cause, tval);
-                        return (0, 64);
-                    }
-                    translation::Translate::Failed(error) => {
-                        self.failed = Some(error);
-                        return (0, 64);
-                    }
-                };
-                match crate::env::request_checked(self.env, Request::Load { width, addr: pa }) {
-                    Ok(Response::Load(v)) => Self::wide(v, w as u32),
-                    Ok(_) => {
-                        self.failed = Some(ModelError::InvalidDescription {
-                            what: "environment answered a Load with a non-load response",
-                        });
-                        (0, 64)
-                    }
-                    Err(BoundaryError::Target(Failure::AccessFault)) => {
-                        self.deliver(5, a);
-                        (0, 64)
-                    }
-                    Err(BoundaryError::Target(Failure::Misaligned)) => {
-                        self.deliver(4, a);
-                        (0, 64)
-                    }
-                    Err(BoundaryError::Violation(v)) => {
-                        self.failed = Some(ModelError::ContractViolation(v));
-                        (0, 64)
-                    }
-                }
+                self.load(w, a)
             }
             Sem::Store(width, addr, value) => {
                 let (w, _) = self.run(width);
                 let a = H::plain(self.run(addr).0);
                 let (v, _) = self.run(value);
-                let Ok(width) = access_width(w) else {
-                    self.failed = Some(ModelError::InvalidDescription {
-                        what: "a store width outside the access-width vocabulary",
-                    });
-                    return (0, 64);
-                };
-                if a % (w / 8) != 0 {
-                    // misaligned data access: raised before the boundary is crossed (cause 6)
-                    self.deliver(6, a);
-                    return (0, 64);
-                }
-                // the translation hook (P4-SYSTEM.3): same ordering as the load — the
-                // address that crosses the boundary is the translated one
-                let pa = match address_of(
-                    self.state,
-                    self.env,
-                    a,
-                    w / 8,
-                    translation::AccessKind::Store,
-                ) {
-                    translation::Translate::Identity(pa) | translation::Translate::Physical(pa) => {
-                        pa
-                    }
-                    translation::Translate::PageFault { cause, tval }
-                    | translation::Translate::AccessFault { cause, tval } => {
-                        self.deliver(cause, tval);
-                        return (0, 64);
-                    }
-                    translation::Translate::Failed(error) => {
-                        self.failed = Some(error);
-                        return (0, 64);
-                    }
-                };
-                match crate::env::request_checked(
-                    self.env,
-                    Request::Store {
-                        width,
-                        addr: pa,
-                        data: v,
-                    },
-                ) {
-                    Ok(Response::StoreDone) => (0, 64),
-                    Ok(_) => {
-                        self.failed = Some(ModelError::InvalidDescription {
-                            what: "environment answered a Store with a non-store response",
-                        });
-                        (0, 64)
-                    }
-                    Err(BoundaryError::Target(Failure::AccessFault)) => {
-                        self.deliver(7, a);
-                        (0, 64)
-                    }
-                    Err(BoundaryError::Target(Failure::Misaligned)) => {
-                        self.deliver(6, a);
-                        (0, 64)
-                    }
-                    Err(BoundaryError::Violation(viol)) => {
-                        self.failed = Some(ModelError::ContractViolation(viol));
-                        (0, 64)
+                self.store(w, a, v)
+            }
+            Sem::StoreRegisters(width, set, top) => {
+                let (w, _) = self.run(width);
+                let (set, _) = self.run(set);
+                let mut at = self.run(top).0;
+                for register in (0..32u8).rev().filter(|n| set >> n & 1 != 0) {
+                    at = at.wrapping_sub(w / 8);
+                    self.store(w, H::plain(at), self.state.read_x(register));
+                    if self.trapped || self.failed.is_some() {
+                        break;
                     }
                 }
+                (0, 64)
+            }
+            Sem::LoadRegisters(width, set, top) => {
+                let (w, _) = self.run(width);
+                let (set, _) = self.run(set);
+                let mut at = self.run(top).0;
+                for register in (0..32u8).rev().filter(|n| set >> n & 1 != 0) {
+                    at = at.wrapping_sub(w / 8);
+                    let (value, _) = self.load(w, H::plain(at));
+                    if self.trapped || self.failed.is_some() {
+                        break;
+                    }
+                    self.before.loaded |= 1 << register;
+                    self.state.write_x(register, H::plain(value));
+                }
+                (0, 64)
             }
             Sem::Set(target, value) => {
                 let (name, float) = match **target {
@@ -1456,6 +1519,7 @@ fn touches_fp_state(sem: &Sem) -> bool {
         | Sem::FToF(..) => true,
         Sem::Lit(_)
         | Sem::Reg(_)
+        | Sem::Written(_)
         | Sem::Imm(_)
         | Sem::Pc
         | Sem::Xlen
@@ -1499,12 +1563,19 @@ fn touches_fp_state(sem: &Sem) -> bool {
         | Sem::Sext(_, v)
         | Sem::Zext(_, v)
         | Sem::Bits(_, _, v)
+        | Sem::Clz(v)
+        | Sem::Ctz(v)
+        | Sem::Popcount(v)
+        | Sem::Interleave(v)
+        | Sem::Deinterleave(v)
         | Sem::SetPc(v)
         | Sem::CsrState(v)
         | Sem::CsrRead(v)
         | Sem::Xret(v) => touches_fp_state(v),
         Sem::Load(a, b, c)
         | Sem::Store(a, b, c)
+        | Sem::StoreRegisters(a, b, c)
+        | Sem::LoadRegisters(a, b, c)
         | Sem::If(a, b, c)
         | Sem::LoadReserved(a, b, c)
         | Sem::StoreConditional(a, b, c) => {
@@ -1533,6 +1604,12 @@ fn muldiv2<H: Hart>(
     let (y, wy) = f.run(b);
     let w = wx.max(wy);
     Frame::<H>::wide(op(x, y, w), w)
+}
+
+/// An operation on the bits of one value (`MCU-RP2350.1`), at that value's width.
+fn bits1<H: Hart>(f: &mut Frame<H>, v: &Sem, op: fn(u64, u32) -> u64) -> (u64, u32) {
+    let (x, w) = f.run(v);
+    Frame::<H>::wide(op(x, w), w)
 }
 
 /// An M division (`P4-SYSTEM.11`). A zero divisor is outside the operator's domain: the
@@ -1637,6 +1714,8 @@ fn extract(insn: &InsnDef, word: u32, fields: &[FieldDef]) -> Vec<(&'static str,
     out
 }
 
+#[cfg(test)]
+mod accesses;
 #[cfg(test)]
 mod counter_writes;
 #[cfg(test)]

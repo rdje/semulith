@@ -9,6 +9,8 @@ use crate::privilege::{self, csr_read, csr_write, PrivilegeMode};
 use crate::state_e31::ArchitecturalState;
 use crate::state_rv64gc;
 
+mod hazard3;
+
 const BASE: u64 = 0x8000_0000;
 const HANDLER: u64 = 0x8000_0400;
 
@@ -745,4 +747,20 @@ fn a_protected_region_stops_each_kind_of_access() {
     );
     // amoadd.w a0, a2, (a1)
     assert_eq!(go([0x00C5_A52F; 5], BASE + 16), (7, BASE + 16, BASE));
+}
+
+#[test]
+fn an_interrupt_leaves_zero_in_mtval() {
+    let mut h = hart();
+    // lw x5, 2(x0): the address is no multiple of 4, and mtval has it.
+    run(&mut h, &mut Memory::with(&[0x0020_2283]), 1);
+    assert_eq!((h.pc(), get(&h, 0x343)), (HANDLER, 2));
+    h.drive(Inputs {
+        machine_timer: true,
+        ..Inputs::default()
+    });
+    csr_write(&mut h, 0x304, 1 << 7).unwrap();
+    csr_write(&mut h, 0x300, 1 << 3).unwrap();
+    run(&mut h, &mut Memory::with(&[]), 1);
+    assert_eq!((get(&h, 0x342), get(&h, 0x343)), (0x8000_0007, 0));
 }

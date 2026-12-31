@@ -90,7 +90,7 @@ import check_semantics as SEM                   # noqa: E402
 import check_sexp_schema as SCHEMA              # noqa: E402
 
 PROFILE = "rv64i-lab-v0"
-SHARING = ("e31-lab-v0",)  # the profiles whose module takes its types from definition_rv64gc.rs
+SHARING = ("e31-lab-v0", "hazard3-lab-v0")  # the profiles whose module takes its types from definition_rv64gc.rs
 EXTENDED = ("rv64gc-lab-v0", *SHARING)  # those whose hart has modes and control registers
 PROFILES = ("rv64i-lab-v0", *EXTENDED)
 ENCODING = ROOT / "profiles" / PROFILE / "encoding.sexp"
@@ -145,6 +145,13 @@ D_FORMAT_PAIR = {"f2f": "FToF"}                                                 
 M_BINARY = {"mul": "Mul", "mulh": "MulH", "mulhsu": "MulHsu", "mulhu": "MulHu",
             "div": "Div", "divu": "DivU", "rem": "Rem", "remu": "RemU"}
 
+# MCU-RP2350.1: the bits of a value, and lists of registers. The first lower where the composition has Zbb or Zbkb, the
+# second where it has Zcmp. rv64gc-lab-v0 has none of them and declares their variants all the same, because its module
+# declares the types for every profile that shares them (SHARING).
+B_UNARY = {"clz": "Clz", "ctz": "Ctz", "popcount": "Popcount", "interleave": "Interleave",
+           "deinterleave": "Deinterleave"}
+LIST_TERNARY = {"store-registers": "StoreRegisters", "load-registers": "LoadRegisters"}
+
 
 class Surface:
     """Which operator families a module lowers — one value threaded through the lowering
@@ -152,14 +159,15 @@ class Surface:
     surface (P4-SYSTEM.2 slice d); `a` the A extension's (P4-SYSTEM.4 slice b) with
     `amo_set` its closed operation set; `f` the floating-point block's (P4-SYSTEM.7 slice
     c3); `d` the format conversion D adds (P4-SYSTEM.7 slice d2); `m` M's multiply/divide
-    (P4-SYSTEM.11 slice a). Each family emits WITH its fragment: a module carrying variants
+    (P4-SYSTEM.11 slice a); `b` the bits of a value and `lists` lists of registers
+    (MCU-RP2350.1). Each family emits WITH its fragment: a module carrying variants
     its evaluator match cannot see would not compile."""
 
     def __init__(self, extended: bool = False, a: bool = False,
                  amo_set: frozenset = frozenset(), f: bool = False, d: bool = False,
-                 m: bool = False) -> None:
+                 m: bool = False, b: bool = False, lists: bool = False) -> None:
         self.extended, self.a, self.amo_set, self.f, self.d = extended, a, amo_set, f, d
-        self.m = m
+        self.m, self.b, self.lists = m, b, lists
 
 
 def amo_operations(insns: dict) -> dict[int, str]:
@@ -480,6 +488,12 @@ def emit_sem(form: X.Sexp, where: str, surface: Surface = Surface()) -> str:
                       f"(P4-SYSTEM.11 slice a), but this composition does not compose "
                       f"riscv/m — the variants emit WITH the fragment, so a module "
                       f"carrying them without it would not compile against its evaluator")
+    if (op in B_UNARY and not surface.b) or (op in {*LIST_TERNARY, "written"} and not surface.lists):
+        raise Refusal(f"{where}: ({op} …) belongs to an extension that this composition does not compose: the bits of a "
+                      f"value to Zbb and Zbkb, lists of registers to Zcmp")
+    unary, ternary = dict(unary, **B_UNARY), dict(ternary, **LIST_TERNARY)
+    if op == "written" and len(args) == 1 and isinstance(args[0], str):
+        return f"Sem::Written({rust_str(str(args[0]))})"
     if op == "reg" and len(args) == 1 and isinstance(args[0], str):
         return f"Sem::Reg({rust_str(str(args[0]))})"
     if op in EXTENDED_QUATERNARY and len(args) == 4:
@@ -661,6 +675,7 @@ def load_inputs(encoding_path: Path, state_path: Path):
                 fields=fields, rules=rules, inputs=inputs, source_pins=source_pins,
                 a_variants=a_variants, amo_ops=amo_operations(insns), f_variants=f_variants,
                 d_variants=d_variants, m_variants=m_variants,
+                b_variants=not {"riscv/rv32-zbb", "riscv/rv32-zbkb"}.isdisjoint(names), lists="riscv/rv32-zcmp" in names,
                 c_variants=c_variants, expansions=expansions)
 
 
@@ -692,7 +707,7 @@ def emit(data: dict, generator_sha: str) -> str:
     extended = data["extended"]
     compressed = data["c_variants"]
     surface = Surface(extended, data["a_variants"], frozenset(data["amo_ops"]),
-                      data["f_variants"], data["d_variants"], data["m_variants"])
+                      data["f_variants"], data["d_variants"], data["m_variants"], data["b_variants"], data["lists"])
     w = []
     a = w.append
     a("//! GENERATED — do not edit (OWN-03). Regenerate with `python3 scripts/gen_definition.py`;")
@@ -1113,6 +1128,21 @@ def emit(data: dict, generator_sha: str) -> str:
                            ("RemU", "the unsigned remainder; b ≠ 0 (guarded)")):
             a(f"    /// `({rust.lower()} a b)` — {what}.")
             a(f"    {rust}(&'static Sem, &'static Sem),")
+    if extended:
+        # MCU-RP2350.1: for the profiles that share these types.
+        for name, what in (("clz", "how many zeros stand above the highest 1; the width, of zero"),
+                           ("ctz", "how many zeros stand below the lowest 1; the width, of zero"),
+                           ("popcount", "how many bits are 1"),
+                           ("interleave", "the low half's bits at the even places, the high half's at the odd ones"),
+                           ("deinterleave", "the inverse of `interleave`")):
+            a(f"    /// `({name} a)` — {what}.")
+            a(f"    {B_UNARY[name]}(&'static Sem),")
+        a("    /// `(store-registers width set top)` — the registers of a set, the highest first, downward from `top`.")
+        a("    StoreRegisters(&'static Sem, &'static Sem, &'static Sem),")
+        a("    /// `(load-registers width set top)` — the same registers from the same places.")
+        a("    LoadRegisters(&'static Sem, &'static Sem, &'static Sem),")
+        a("    /// `(written NAME)` — what the operand's register holds after the effects before this one.")
+        a("    Written(&'static str),")
     a("}")
     a("")
     a("/// Decode an instruction's bits to its definition by fixed-bit specificity: the first"

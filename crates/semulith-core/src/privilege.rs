@@ -139,6 +139,18 @@ pub trait PrivilegedHart {
     const RETURN_ENDS_MPRV: bool = true;
     /// Whether the hart has regions of protected memory ([`crate::pmp`]).
     const PROTECTS: bool = false;
+    /// The granularity of those regions, the architecture's G: the smallest one has 2^(G+2) bytes (RVP-MACHINE §2.1.7.1.1).
+    const PMP_GRAIN: u32 = 0;
+    /// Whether a region's three rights stand in the order R, W, X from the highest bit, against the architecture's X, W, R:
+    /// a fault of one processor (`MCU-RP2350.1`).
+    const PMP_RIGHTS_REVERSED: bool = false;
+    /// Whether the regions judge the fetch of an instruction as one access. If not, each 16 bits of it are one.
+    const PMP_JUDGES_WHOLE_INSTRUCTIONS: bool = false;
+    /// Whether `mstatus.MIE` holds interrupts back in the modes below M too. The architecture lets them come there whatever
+    /// it holds (RVP-MACHINE §2.1.1.6.1); one processor does not (`MCU-RP2350.1`).
+    const MIE_BINDS_EVERY_MODE: bool = false;
+    /// Whether `mcountinhibit` can stop the counters. A hart whose bits there are fixed at zero never asks.
+    const COUNTERS_STOP: bool = false;
 
     /// The current privilege mode.
     fn mode(&self) -> PrivilegeMode;
@@ -550,7 +562,14 @@ fn interrupt_view_mask<H: PrivilegedHart>(hart: &H, name: &str) -> u64 {
 pub fn csr_read<H: PrivilegedHart>(hart: &H, address: u16) -> Result<u64, IllegalCsrAccess> {
     permitted(hart, address, false)?;
     match named(hart, address) {
-        Some(Named::Row(meta)) => read_row(hart, meta).map(low_half::<H>),
+        Some(Named::Row(meta)) => {
+            let value = read_row(hart, meta).map(low_half::<H>)?;
+            Ok(if H::PMP_GRAIN > 0 {
+                crate::pmp::shown(hart, address, value)
+            } else {
+                value
+            })
+        }
         Some(Named::High(meta)) => read_row(hart, meta).map(|v| v >> 32),
         Some(Named::Zero) => Ok(0),
         None => Err(IllegalCsrAccess {

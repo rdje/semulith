@@ -159,5 +159,40 @@ impl Hart for crate::state_e31::ArchitecturalState {
     }
 }
 
+/// The Hazard3, as the RP2350 has it: RV32IMAC with the bit-manipulation extensions Zba, Zbb, Zbs and Zbkb, the code-size
+/// extensions Zcb and Zcmp, and machine and user mode.
+impl Hart for crate::state_hazard3::ArchitecturalState {
+    // "Misaligned" is for software here too: a trap that it can answer by doing the access itself.
+    const MISALIGNED_ATOMIC_IS_ACCESS_FAULT: bool = false;
+
+    fn insns() -> &'static [InsnDef] {
+        crate::definition_hazard3::INSNS
+    }
+    fn fields() -> &'static [FieldDef] {
+        crate::definition_hazard3::FIELDS
+    }
+    #[inline]
+    fn decoding() -> Decoding {
+        crate::exec_rv64gc::decoding!()
+    }
+
+    #[inline]
+    fn pc(&self) -> u64 {
+        Self::pc(self)
+    }
+    #[inline]
+    fn set_pc(&mut self, value: u64) {
+        Self::set_pc(self, value);
+    }
+    #[inline]
+    fn read_x(&self, index: u8) -> u64 {
+        Self::read_x(self, index)
+    }
+    #[inline]
+    fn write_x(&mut self, index: u8, value: u64) {
+        Self::write_x(self, index, value);
+    }
+}
+
 #[cfg(test)]
 mod tests;

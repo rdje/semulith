@@ -1,7 +1,7 @@
 //! The `GUEST-GEN` doctrine's driver, ported from `scripts/check_guest_gen.sh` (`XTASK.6` slice `6aq`), which is now a
 //! shim of `cargo xtask check-guest-gen`.
 //!
-//! `crates/semulith-verify/src/guests.rs`, `guests_rv64gc.rs` and `guests_e31.rs` are GENERATED from the tracked assembly guests and their
+//! `crates/semulith-verify/src/guests.rs` and its `_rv64gc`, `_e31` and `_hazard3` are GENERATED from the tracked assembly guests and their
 //! specification-derived expectations by `scripts/gen_guests.py`; the check regenerates each in memory (`--check`) and
 //! refuses the day it stops byte-matching the committed file, then judges the rv64gc base mirror through the tracked
 //! governor (`scripts/check_gc_mirror.py`). The generator, the governor, the twenty-odd probe suites the controls run
@@ -41,10 +41,21 @@ const ENCODING_GC: &str = "profiles/rv64gc-lab-v0/encoding.sexp";
 const GUESTS_DIR_GC: &str = "profiles/rv64gc-lab-v0/guests";
 const OUT_GC: &str = "crates/semulith-verify/src/guests_rv64gc.rs";
 // MCU-FE310.1: the 32-bit unit's guests, whose table takes its types from the one above, and the author of their records.
-const ENCODING_E31: &str = "profiles/e31-lab-v0/encoding.sexp";
-const GUESTS_DIR_E31: &str = "profiles/e31-lab-v0/guests";
-const OUT_E31: &str = "crates/semulith-verify/src/guests_e31.rs";
-const AUTHOR_E31: &str = "scripts/derive_e31_expectations.py";
+// MCU-RP2350.1 brought a second one. Each row: the unit, its table, the author, and what the author's own test says.
+const NARROW: [(&str, &str, &str, &str); 2] = [
+    (
+        "e31-lab-v0",
+        "crates/semulith-verify/src/guests_e31.rs",
+        "scripts/derive_e31_expectations.py",
+        "13 pass / 0 fail",
+    ),
+    (
+        "hazard3-lab-v0",
+        "crates/semulith-verify/src/guests_hazard3.rs",
+        "scripts/derive_hazard3_expectations.py",
+        "8 pass / 0 fail",
+    ),
+];
 const SELF_TEST_LOG: &str = "target/guest-gen/self-test.log";
 
 /// The expectations document with its last step dropped, verbatim: `python3 - <expected.sexp>`.
@@ -546,12 +557,14 @@ fn self_test(repo: &Path, report: &mut Report) -> bool {
         1,
         "DRIFT",
     );
-    tally.arm(
-        "GREEN the 32-bit author gives the answers worked out by hand",
-        probe(repo, false, AUTHOR_E31, &["--self-test"]),
-        0,
-        "13 pass / 0 fail",
-    );
+    for (unit, _, author, says) in NARROW {
+        tally.arm(
+            &format!("GREEN the author of {unit} gives the answers worked out by hand"),
+            probe(repo, false, author, &["--self-test"]),
+            0,
+            says,
+        );
+    }
     tally.arm(
         "RED a table that declares its types is not one that takes them",
         probe(
@@ -4178,25 +4191,29 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
     ) {
         return code;
     }
-    // ── the 32-bit unit: its records from their author, and then the table from guests and records (MCU-FE310.1) ──
-    let (author_rc, authored) = merged(
-        Command::new("python3")
-            .args(["-B", AUTHOR_E31, "--check"])
-            .current_dir(root),
-    );
-    if author_rc != 0 {
-        eprint!("{authored}");
-        eprintln!("GUEST-GEN: a record of {GUESTS_DIR_E31} does not derive from its guest. Run python3 {AUTHOR_E31}, or fix the guest or the author; never edit a record.");
-        return ExitCode::from(u8::try_from(author_rc).unwrap_or(1));
-    }
-    if let Err(code) = judge_pair(
-        root,
-        &["--check", "--encoding", ENCODING_E31, "--guests-dir", GUESTS_DIR_E31, "--image-format", "bytes", "--types-from", "crate::guests_rv64gc", "--out", OUT_E31],
-        OUT_E31,
-        "GUEST-GEN: REFUSED — the guests of e31-lab-v0 could not be judged.",
-        &format!("python3 scripts/gen_guests.py --encoding {ENCODING_E31} --guests-dir {GUESTS_DIR_E31} --image-format bytes --types-from crate::guests_rv64gc --out {OUT_E31}"),
-    ) {
-        return code;
+    // ── the 32-bit units: each one's records from their author, and then the table from guests and records (MCU-FE310.1) ──
+    for (unit, table, author, _) in NARROW {
+        let encoding = format!("profiles/{unit}/encoding.sexp");
+        let guests = format!("profiles/{unit}/guests");
+        let (author_rc, authored) = merged(
+            Command::new("python3")
+                .args(["-B", author, "--check"])
+                .current_dir(root),
+        );
+        if author_rc != 0 {
+            eprint!("{authored}");
+            eprintln!("GUEST-GEN: a record of {guests} does not derive from its guest. Run python3 {author}, or fix the guest or the author; never edit a record.");
+            return ExitCode::from(u8::try_from(author_rc).unwrap_or(1));
+        }
+        if let Err(code) = judge_pair(
+            root,
+            &["--check", "--encoding", &encoding, "--guests-dir", &guests, "--image-format", "bytes", "--types-from", "crate::guests_rv64gc", "--out", table],
+            table,
+            &format!("GUEST-GEN: REFUSED — the guests of {unit} could not be judged."),
+            &format!("python3 scripts/gen_guests.py --encoding {encoding} --guests-dir {guests} --image-format bytes --types-from crate::guests_rv64gc --out {table}"),
+        ) {
+            return code;
+        }
     }
     // ── the base-mirror governor: `out="$(judge_mirror …)"` — stdout captured, stderr through ───────────────
     let (rc, raw) = judge_mirror(

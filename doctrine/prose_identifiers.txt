@@ -159,3 +159,5 @@ PREFIX#
 MODECNF#
 S#
 D#
+Hazard3
+Xh3irq

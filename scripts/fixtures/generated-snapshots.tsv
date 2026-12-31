@@ -4,6 +4,6 @@
 # pin. The snapshots are generated, so never tracked.
 #snapshot	sha256
 scripts/fixtures/state-gen/rv64gc/state_rv64gc.rs	ce96f101a6af594da7db2da039bd03e2c46897861dda958105cec2216a203163
-scripts/fixtures/guest-gen/rv64gc/guests_rv64gc.rs	6b7d4eb5e2f9d4154297e3d4909b6ccdc8b423050c86ef5d5d03b2cabfcd9829
-scripts/fixtures/def-gen/crates/semulith-core/src/definition_rv64gc.rs	ab0398e19ab4b01628627aa5c3e2cac7c1c506f857039ce0d5f8dfaa7e4cd8c6
+scripts/fixtures/guest-gen/rv64gc/guests_rv64gc.rs	3481c92029143b2db2f584adf58a6521567ffcc56fb987d00c90c37bea043552
+scripts/fixtures/def-gen/crates/semulith-core/src/definition_rv64gc.rs	cb2ad5e4ad049e280ceb644b55f16a0b88099980a9c6360005e923060eeaf6df
 scripts/fixtures/book-index/book/src/index.md	1535cff7534d069a892a79f4cae6f387a04978077f5bbea24ecded3f36e384a8

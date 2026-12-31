@@ -16,12 +16,12 @@ Then the files that the crates compile or read are written by eight generators, 
 (the profiles' encoding, state and guest descriptors, the arithmetic module, and the generators' own modules; measured
 2026-11-30, target/gen-untrack/gu0032 and gu0033):
 
-  crates/semulith-core/src/definition{,_rv64gc,_e31}.rs            scripts/gen_definition.py
-  crates/semulith-core/src/state{,_rv64gc,_e31}.rs                 scripts/gen_state.py
+  crates/semulith-core/src/definition{,_rv64gc,_e31,_hazard3}.rs   scripts/gen_definition.py
+  crates/semulith-core/src/state{,_rv64gc,_e31,_hazard3}.rs        scripts/gen_state.py
   crates/semulith-armv6m/src/definition.rs                         scripts/gen_thumb.py
   crates/semulith-armv7m/src/definition.rs                         scripts/gen_thumb2.py
   crates/semulith-avr/src/definition.rs                            scripts/gen_avr.py
-  crates/semulith-verify/src/guests{,_rv64gc,_e31}.rs              scripts/gen_guests.py
+  crates/semulith-verify/src/guests{,_rv64gc,_e31,_hazard3}.rs     scripts/gen_guests.py
   crates/semulith-core/src/fp/tests/vectors.rs, fixtures.txt       scripts/gen_fp_vectors.py
   crates/semulith-verify/src/m_vectors/vectors.txt                 scripts/gen_m_vectors.py
 
@@ -91,9 +91,11 @@ VERIFY = "crates/semulith-verify/src"
 RV64I = "profiles/rv64i-lab-v0"
 RV64GC = "profiles/rv64gc-lab-v0"
 E31 = "profiles/e31-lab-v0"
+HAZARD3 = "profiles/hazard3-lab-v0"
 FRAGMENT_GENERATOR = "scripts/gen_fragments.py"
 OWNED_GENERATOR = "scripts/gen_owned_expectations.py"
-E31_AUTHOR = "scripts/derive_e31_expectations.py"  # and every record of e31-lab-v0's guests (MCU-FE310.1)
+# The 32-bit units and the authors of every record of their guests (MCU-FE310.1, MCU-RP2350.1)
+NARROW = ((E31, "scripts/derive_e31_expectations.py"), (HAZARD3, "scripts/derive_hazard3_expectations.py"))
 BOARD_GENERATOR = "scripts/gen_board.py"
 FROZEN_BOARDS = "generated/frozen-boards"
 PLATFORM_GENERATOR = "scripts/gen_platform.py"
@@ -112,6 +114,8 @@ SOURCES: tuple[tuple[tuple[str, ...], tuple[tuple[str, str], ...]], ...] = (
      (("--out", f"{CORE}/definition_rv64gc.rs"),)),
     (("scripts/gen_definition.py", "--encoding", f"{E31}/encoding.sexp", "--state", f"{E31}/state.sexp"),
      (("--out", f"{CORE}/definition_e31.rs"),)),
+    (("scripts/gen_definition.py", "--encoding", f"{HAZARD3}/encoding.sexp", "--state", f"{HAZARD3}/state.sexp"),
+     (("--out", f"{CORE}/definition_hazard3.rs"),)),
     (("scripts/gen_thumb.py",), (("--out", f"{ARMV6M}/definition.rs"),)),
     (("scripts/gen_thumb2.py",), (("--out", f"{ARMV7M}/definition.rs"),)),
     (("scripts/gen_avr.py",), (("--out", f"{AVR}/definition.rs"),)),
@@ -121,6 +125,8 @@ SOURCES: tuple[tuple[tuple[str, ...], tuple[tuple[str, str], ...]], ...] = (
      (("--out", f"{CORE}/state_rv64gc.rs"),)),
     (("scripts/gen_state.py", "--state", f"{E31}/state.sexp", "--arith", f"{CORE}/arith.rs"),
      (("--out", f"{CORE}/state_e31.rs"),)),
+    (("scripts/gen_state.py", "--state", f"{HAZARD3}/state.sexp", "--arith", f"{CORE}/arith.rs"),
+     (("--out", f"{CORE}/state_hazard3.rs"),)),
     (("scripts/gen_guests.py", "--encoding", f"{RV64I}/encoding.sexp", "--guests-dir", f"{RV64I}/guests"),
      (("--out", f"{VERIFY}/guests.rs"),)),
     (("scripts/gen_guests.py", "--encoding", f"{RV64GC}/encoding.sexp", "--guests-dir", f"{RV64GC}/guests",
@@ -129,6 +135,9 @@ SOURCES: tuple[tuple[tuple[str, ...], tuple[tuple[str, str], ...]], ...] = (
     (("scripts/gen_guests.py", "--encoding", f"{E31}/encoding.sexp", "--guests-dir", f"{E31}/guests",
       "--image-format", "bytes", "--types-from", "crate::guests_rv64gc"),
      (("--out", f"{VERIFY}/guests_e31.rs"),)),
+    (("scripts/gen_guests.py", "--encoding", f"{HAZARD3}/encoding.sexp", "--guests-dir", f"{HAZARD3}/guests",
+      "--image-format", "bytes", "--types-from", "crate::guests_rv64gc"),
+     (("--out", f"{VERIFY}/guests_hazard3.rs"),)),
     (("scripts/gen_fp_vectors.py",),
      (("--out", f"{CORE}/fp/tests/vectors.rs"), ("--fixtures-out", f"{CORE}/fp/tests/fixtures.txt"))),
     (("scripts/gen_m_vectors.py",),
@@ -209,10 +218,10 @@ def frozen_boards() -> dict[str, list[str]]:
     return found
 
 
-def e31_expectations() -> list[str]:
-    """The records of e31-lab-v0's guests: one beside each tracked guest."""
+def narrow_expectations(unit: str) -> list[str]:
+    """The records of a 32-bit unit's guests: one beside each tracked guest."""
     return [guest.with_suffix(".expected.sexp").relative_to(ROOT).as_posix()
-            for guest in sorted((ROOT / E31 / "guests").glob("*.s"))]
+            for guest in sorted((ROOT / unit / "guests").glob("*.s"))]
 
 
 def frozen_owned_records() -> list[str]:
@@ -256,8 +265,8 @@ def stages(scratch: Path) -> tuple[list[Job], list[Job], list[Job], list[Job], l
     out = scratch / "owned"
     owned = [Job(["python3", "-B", OWNED_GENERATOR], [OWNED_GENERATOR, "--out-dir", str(out)],
                  [(out / path, ROOT / path) for path in owned_expectations()]),
-             Job(["python3", "-B", E31_AUTHOR], [E31_AUTHOR, "--out-dir", str(out)],
-                 [(out / path, ROOT / path) for path in e31_expectations()])]
+             *(Job(["python3", "-B", author], [author, "--out-dir", str(out)],
+                   [(out / path, ROOT / path) for path in narrow_expectations(unit)]) for unit, author in NARROW)]
     first: list[Job] = []
     for index, (command, outputs) in enumerate(SOURCES):
         fresh = [(scratch / f"{index}-{Path(path).name}", ROOT / path) for _, path in outputs]

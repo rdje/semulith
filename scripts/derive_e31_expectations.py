@@ -20,11 +20,12 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from riscv_asm import Assembler, AsmError                    # noqa: E402
+from riscv_asm_zc import Assembler, AsmError                 # noqa: E402
 
 UNIT = ROOT / "profiles/e31-lab-v0"
 ENTRY, SIZE, LIMIT = 0x8000_0000, 0x1_0000, 20_000
@@ -72,12 +73,16 @@ USER = {0xC00: MCYCLE, 0xC02: MINSTRET, 0xC03: 0xB03, 0xC04: 0xB04}
 
 
 class Hart:
-    """The state of the hart and of its memory, and one method for each kind of step."""
+    """The state of the hart and of its memory, and one method for each kind of step. The account of another hart extends it."""
+
+    UNIT_ID, AUTHOR = "e31-lab-v0", "derive_e31_expectations"
+    WIDE, KEEPS, CONSTANT, USER = WIDE, KEEPS, CONSTANT, USER
+    ALIGNED = f"{CHIP} §3.4"                                  # where the core's own document asks for aligned accesses
 
     def __init__(self, image: bytes):
         self.x, self.pc, self.machine = [0] * 32, ENTRY, True
         self.memory = bytearray(image) + bytes(SIZE - len(image))
-        self.csr = {MSTATUS: 0, MTVEC: 0, **{a: 0 for a in KEEPS}, **{a: 0 for a in WIDE}, **{PMPADDR + n: 0 for n in range(8)},
+        self.csr = {MSTATUS: 0, MTVEC: 0, **{a: 0 for a in self.KEEPS}, **{a: 0 for a in self.WIDE}, **{PMPADDR + n: 0 for n in range(8)},
                     PMPCFG: 0, PMPCFG + 1: 0}
         self.reserved: tuple[int, int] | None = None
         self.replaced: set[int] = set()                       # the counters that this instruction has written
@@ -129,35 +134,35 @@ class Hart:
     def load(self, address: int, size: int) -> int:
         if address % size:
             raise Trap(4, address, f"{h(address)} is no multiple of {size}, and the core has no misaligned access: load address misaligned",
-                       f"{CHIP} §3.4; {P} §2.1.1.15")
+                       f"{self.ALIGNED}; {P} §2.1.1.15")
         at = self.reach(address, size, 1, 5)
         return int.from_bytes(self.memory[at:at + size], "little")
 
     def store(self, address: int, size: int, value: int) -> None:
         if address % size:
             raise Trap(6, address, f"{h(address)} is no multiple of {size}, and the core has no misaligned access: store address misaligned",
-                       f"{CHIP} §3.4; {P} §2.1.1.15")
+                       f"{self.ALIGNED}; {P} §2.1.1.15")
         at = self.reach(address, size, 2, 7)
         self.memory[at:at + size] = (value & (1 << 8 * size) - 1).to_bytes(size, "little")
 
     # ---- registers ---------------------------------------------------------------------------------------------------
     def csr_read(self, a: int) -> int:
-        if a in CONSTANT:
-            return CONSTANT[a]
+        if a in self.CONSTANT:
+            return self.CONSTANT[a]
         if a & 0xC00 == 0xC00:
-            return self.csr[USER[a & ~0x80]] >> (32 if a & 0x80 else 0) & MASK
-        if a & ~0x80 in WIDE:
+            return self.csr[self.USER[a & ~0x80]] >> (32 if a & 0x80 else 0) & MASK
+        if a & ~0x80 in self.WIDE:
             return self.csr[a & ~0x80] >> (32 if a & 0x80 else 0) & MASK
         return self.csr[a]
 
     def csr_write(self, a: int, v: int) -> None:
-        if a in CONSTANT:
+        if a in self.CONSTANT:
             return                                            # a write is ignored: read-only by D-ISA, D-PMP, D-COUNTERS, D-IDENTITY-ZERO
         base = a & ~0x80
-        if base in WIDE:
+        if base in self.WIDE:
             old, high = self.csr[base], bool(a & 0x80)
             new = old & MASK | v << 32 if high else old >> 32 << 32 | v
-            self.csr[base] = new & (1 << WIDE[base]) - 1
+            self.csr[base] = new & (1 << self.WIDE[base]) - 1
             self.replaced.add(base)
         elif a == MSTATUS:
             self.csr[a] = v & 0x2_0088 | (0x1800 if v >> 11 & 1 else 0)   # one bit is stored for MPP, the lower of the two (D-SETTLED)
@@ -179,12 +184,12 @@ class Hart:
             if not own & 0x80 and not (above & 0x80 and above >> 3 & 3 == 1):
                 self.csr[a] = v & 0x3FFF_FFFF                 # bits 33 to 32 of an address are always zero here (D-PMP)
         else:
-            self.csr[a] = self.csr[a] & ~KEEPS[a] | v & KEEPS[a]
+            self.csr[a] = self.csr[a] & ~self.KEEPS[a] | v & self.KEEPS[a]
 
     def csr_legal(self, a: int, writes: bool, word: int) -> None:
         def refuse(why: str, source: str):
             raise Trap(2, word, f"{why}: illegal instruction", source)
-        known = a in CONSTANT or a in self.csr or a & ~0x80 in WIDE or a & 0xC00 == 0xC00 and a & ~0x80 in USER
+        known = a in self.CONSTANT or a in self.csr or a & ~0x80 in self.WIDE or a & 0xC00 == 0xC00 and a & ~0x80 in self.USER
         if not known:
             refuse(f"the hart has no register {a:#x}", "RVP-CSR §1.1.1, D-PRIV-MODES, D-NO-TIME-CSR")
         if a >> 8 & 3 and not self.machine:
@@ -193,6 +198,18 @@ class Hart:
             refuse(f"register {a:#x} is read-only", "RVP-CSR §1.1.1")
         if a >> 10 == 3 and a >> 8 & 3 == 0 and not self.machine and not self.csr[MCOUNTEREN] >> (a & 31) & 1:
             refuse(f"mcounteren keeps {a:#x} from user mode", f"{P} §2.1.1.11")
+
+    def expand(self, c: int) -> tuple[str, int | None, str]:
+        return expand(c)
+
+    def execute(self, w: int, length: int) -> tuple[str, str, str, int]:
+        return execute(self, w, length)
+
+    def count(self, retired: bool) -> None:
+        """The two counters at the end of a step: each goes up by one, unless the instruction wrote it."""
+        for counter, ticks in ((MCYCLE, True), (MINSTRET, retired)):
+            if ticks and counter not in self.replaced:
+                self.csr[counter] = self.csr[counter] + 1 & (1 << 64) - 1
 
     def trap(self, t: Trap) -> None:
         status = self.csr[MSTATUS]
@@ -419,13 +436,13 @@ def step(hart: Hart, said: str) -> tuple[str, str, bool]:
             word, length, short = first | hart.parcel(hart.pc + 2 & MASK) << 16, 4, ""
             origin = ""
         else:
-            short, full, origin = expand(first)
+            short, full, origin = hart.expand(first)
             length = 2
             if full is None:
                 raise Trap(2, first, f"{first:#06x} is reserved on this hart: illegal instruction", f"{origin}; D-TVAL")
             word = full
         try:
-            name, did, source, hart.pc = execute(hart, word, length)
+            name, did, source, hart.pc = hart.execute(word, length)
         except Trap as t:
             t.source = f"{origin}; {t.source}" if origin else t.source
             name = short or {0x73: "ecall", 0x0010_0073: "ebreak"}.get(word, "")
@@ -443,20 +460,18 @@ def step(hart: Hart, said: str) -> tuple[str, str, bool]:
         hart.trap(t)
         if hart.pc == before:
             raise Refusal(f"the instruction at {h(before)} traps to itself for ever ({did})") from None
-    for counter, ticks in ((MCYCLE, True), (MINSTRET, retired)):
-        if ticks and counter not in hart.replaced:
-            hart.csr[counter] = hart.csr[counter] + 1 & (1 << 64) - 1
+    hart.count(retired)
     return did, source, over
 
 
-def derive(name: str, asm: Assembler, source: str) -> str:
+def derive(name: str, asm: Assembler, source: str, kind: type[Hart] = Hart) -> str:
     """The record of one guest, as text."""
     try:
         units = asm.assemble_units(source.splitlines(), base=ENTRY)
     except AsmError as e:
         raise Refusal(f"{name}: does not assemble: {e}") from e
     texts = {u.pc: u.text for u in units}
-    hart = Hart(b"".join(u.value.to_bytes(u.length, "little") for u in units))
+    hart = kind(b"".join(u.value.to_bytes(u.length, "little") for u in units))
     rows, written = [], set()
     quote = lambda s: s.replace("\\", "\\\\").replace('"', '\\"')
     while True:
@@ -475,8 +490,8 @@ def derive(name: str, asm: Assembler, source: str) -> str:
         if over:
             break
     never = " ".join(f'(never_written "x{r}")' for r in range(32) if r not in written)
-    return (f";; {name}.expected.sexp — GENERATED, do not edit: what `{name}.s` must do on `e31-lab-v0`, derived from the specification.\n"
-            f";; Author: scripts/derive_e31_expectations.py. Validate with\n"
+    return (f";; {name}.expected.sexp — GENERATED, do not edit: what `{name}.s` must do on `{kind.UNIT_ID}`, derived from the specification.\n"
+            f";; Author: scripts/{kind.AUTHOR}.py. Validate with\n"
             f";;   python3 scripts/check_sexp_schema.py {name}.expected.sexp schema/expectations.sexp\n\n"
             f'(expectations (program "{name}.s") (entry "{ENTRY:#018x}") (instructions {len(rows)}) (fetches {hart.fetches})\n  {never}\n'
             + "\n".join(rows) + ")\n")
@@ -540,33 +555,34 @@ def self_test() -> int:
     return 1 if score[1] else 0
 
 
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def main(argv: list[str] | None = None, kind: type[Hart] = Hart, says: str = __doc__, test: Callable[[], int] = self_test) -> int:
+    unit = f"profiles/{kind.UNIT_ID}"
+    ap = argparse.ArgumentParser(description=says, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--out-dir", type=Path, default=ROOT)
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args(argv)
     if args.self_test:
-        return self_test()
-    where = args.out_dir / "profiles/e31-lab-v0/guests"
+        return test()
+    where = args.out_dir / unit / "guests"
     try:
-        asm = Assembler(UNIT / "encoding.sexp")
-        records = {g.stem: derive(g.stem, asm, g.read_text(encoding="utf-8")) for g in sorted((UNIT / "guests").glob("*.s"))}
+        asm = Assembler(ROOT / unit / "encoding.sexp")
+        records = {g.stem: derive(g.stem, asm, g.read_text(encoding="utf-8"), kind) for g in sorted((ROOT / unit / "guests").glob("*.s"))}
         if not records:
-            raise Refusal("profiles/e31-lab-v0/guests holds no guest")
+            raise Refusal(f"{unit}/guests holds no guest")
     except (Refusal, AsmError) as e:
-        print(f"derive_e31_expectations: REFUSED — {e}", file=sys.stderr)
+        print(f"{kind.AUTHOR}: REFUSED — {e}", file=sys.stderr)
         return 2
     stale = [n for n, text in records.items()
              if not (where / f"{n}.expected.sexp").is_file() or (where / f"{n}.expected.sexp").read_text(encoding="utf-8") != text]
     if args.check:
         for n in stale:
-            print(f"derive_e31_expectations: DRIFT — {n}.expected.sexp is not what its guest derives to", file=sys.stderr)
+            print(f"{kind.AUTHOR}: DRIFT — {n}.expected.sexp is not what its guest derives to", file=sys.stderr)
         return 1 if stale else 0
     where.mkdir(parents=True, exist_ok=True)
     for n in stale:
         (where / f"{n}.expected.sexp").write_text(records[n], encoding="utf-8")
-    print(f"derive_e31_expectations: {len(records)} record(s), {len(stale)} written")
+    print(f"{kind.AUTHOR}: {len(records)} record(s), {len(stale)} written")
     return 0
 
 

@@ -32,8 +32,10 @@
 //! ```
 
 pub mod arith;
+pub mod bits;
 pub mod definition;
 pub mod definition_e31;
+pub mod definition_hazard3;
 pub mod definition_rv64gc;
 pub mod env;
 pub mod exec;
@@ -49,6 +51,7 @@ pub mod privilege;
 pub mod reservation;
 pub mod state;
 pub mod state_e31;
+pub mod state_hazard3;
 pub mod state_rv64gc;
 pub mod timekeeping;
 pub mod translation;

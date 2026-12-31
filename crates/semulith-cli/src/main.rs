@@ -128,6 +128,7 @@ enum Profile {
     Rv64iLabV0,
     Rv64gcLabV0,
     E31LabV0,
+    Hazard3LabV0,
 }
 
 impl Profile {
@@ -136,6 +137,7 @@ impl Profile {
             "rv64i-lab-v0" => Some(Self::Rv64iLabV0),
             "rv64gc-lab-v0" => Some(Self::Rv64gcLabV0),
             "e31-lab-v0" => Some(Self::E31LabV0),
+            "hazard3-lab-v0" => Some(Self::Hazard3LabV0),
             _ => None,
         }
     }
@@ -145,6 +147,7 @@ impl Profile {
             Self::Rv64iLabV0 => "rv64i-lab-v0",
             Self::Rv64gcLabV0 => "rv64gc-lab-v0",
             Self::E31LabV0 => "e31-lab-v0",
+            Self::Hazard3LabV0 => "hazard3-lab-v0",
         }
     }
 
@@ -153,7 +156,7 @@ impl Profile {
     fn ialign_bits(self) -> u64 {
         match self {
             Self::Rv64iLabV0 => 32,
-            Self::Rv64gcLabV0 | Self::E31LabV0 => 16,
+            Self::Rv64gcLabV0 | Self::E31LabV0 | Self::Hazard3LabV0 => 16,
         }
     }
 
@@ -161,15 +164,15 @@ impl Profile {
     fn fetch_align(self) -> u64 {
         match self {
             Self::Rv64iLabV0 => 4,
-            Self::Rv64gcLabV0 | Self::E31LabV0 => 2,
+            Self::Rv64gcLabV0 | Self::E31LabV0 | Self::Hazard3LabV0 => 2,
         }
     }
 
     /// Read a program for the profile's hart: a 32-bit hart runs 32-bit files.
     fn parse_elf(self, bytes: &[u8]) -> Result<elf::Image, elf::ElfError> {
         match self {
-            Self::E31LabV0 => elf::parse32(bytes, self.ialign_bits()),
-            _ => elf::parse(bytes, self.ialign_bits()),
+            Self::E31LabV0 | Self::Hazard3LabV0 => elf::parse32(bytes, self.ialign_bits()),
+            Self::Rv64iLabV0 | Self::Rv64gcLabV0 => elf::parse(bytes, self.ialign_bits()),
         }
     }
 }
@@ -185,7 +188,7 @@ fn profile_arg(command: &str, args: &[String]) -> Result<(Profile, Vec<String>),
                 Some(p) => p,
                 None => {
                     return Err(usage(&format!(
-                        "{command}: unknown profile '{name}' (one of: rv64i-lab-v0, rv64gc-lab-v0, e31-lab-v0)"
+                        "{command}: unknown profile '{name}' (one of: rv64i-lab-v0, rv64gc-lab-v0, e31-lab-v0, hazard3-lab-v0)"
                     )));
                 }
             };
@@ -193,12 +196,10 @@ fn profile_arg(command: &str, args: &[String]) -> Result<(Profile, Vec<String>),
             rest.push(arg.clone());
         }
     }
-    if profile == Profile::E31LabV0 && command != "run" {
-        return Err(not_wired(
-            command,
-            profile,
-            "it runs programs: semulith run <elf> --profile e31-lab-v0",
-        ));
+    if matches!(profile, Profile::E31LabV0 | Profile::Hazard3LabV0) && command != "run" {
+        let name = profile.name();
+        let why = format!("it runs programs: semulith run <elf> --profile {name}");
+        return Err(not_wired(command, profile, &why));
     }
     Ok((profile, rest))
 }
@@ -240,7 +241,7 @@ const USAGE: &str = "semulith — the laboratory control surface\n\
                      \x20       semulith reduce --guest NAME --mutate NAME [--profile NAME] [--evaluations N]\n\
                      \x20       semulith bench [--iterations N] [--reps R] [--warmup W]\n\
                      \x20       semulith version\n\
-                     \x20       profiles: rv64i-lab-v0 (default) · e31-lab-v0 (run) · rv64gc-lab-v0 (run, demo, snapshot, resume, bundle, replay;\n\
+                     \x20       profiles: rv64i-lab-v0 (default) · e31-lab-v0, hazard3-lab-v0 (run) · rv64gc-lab-v0 (run, demo, snapshot, resume, bundle, replay;\n\
                      \x20       other commands refuse the rv64gc profile by name; GC snapshots allow up to 64 MiB)\n\
                      \x20       either spelling reads the same: --steps 3 or --steps=3\n";
 
@@ -546,7 +547,7 @@ fn run_guest(args: &[String]) -> ExitCode {
     }
     if events_path.is_some() && profile == Profile::Rv64iLabV0 {
         return usage(
-            "run: --events follows a hart with traps (--profile rv64gc-lab-v0 or e31-lab-v0)",
+            "run: --events follows a hart with traps (--profile rv64gc-lab-v0, e31-lab-v0 or hazard3-lab-v0)",
         );
     }
     let Some(elf_path) = elf_path else {
@@ -597,12 +598,20 @@ fn run_guest(args: &[String]) -> ExitCode {
             },
         });
         let traces = (trace_stores, trace_walks);
-        return if profile == Profile::E31LabV0 {
-            let hart = semulith_core::state_e31::ArchitecturalState::zeroed_at(image.entry);
-            run_hart(hart, &mut env, steps, traces, events)
-        } else {
-            let hart = semulith_core::state_rv64gc::ArchitecturalState::zeroed_at(image.entry);
-            run_hart(hart, &mut env, steps, traces, events)
+        use semulith_core::{state_e31, state_hazard3, state_rv64gc};
+        return match profile {
+            Profile::E31LabV0 => {
+                let hart = state_e31::ArchitecturalState::zeroed_at(image.entry);
+                run_hart(hart, &mut env, steps, traces, events)
+            }
+            Profile::Hazard3LabV0 => {
+                let hart = state_hazard3::ArchitecturalState::zeroed_at(image.entry);
+                run_hart(hart, &mut env, steps, traces, events)
+            }
+            Profile::Rv64gcLabV0 | Profile::Rv64iLabV0 => {
+                let hart = state_rv64gc::ArchitecturalState::zeroed_at(image.entry);
+                run_hart(hart, &mut env, steps, traces, events)
+            }
         };
     }
     let (trace, crossings) = semulith_verify::run::run(&mut env, image.entry, steps);

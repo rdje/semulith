@@ -1,5 +1,16 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0001 (leaf MCU-RP2350.1 slice a) — The RISC-V processor of the Raspberry Pi Pico 2 is a unit
+
+The Pico 2 has the microcontroller RP2350, with two Arm processors and two RISC-V ones, and a program is built for one kind. The RISC-V one, called
+Hazard3, is `hazard3-lab-v0` now: 147 instructions, among them bit manipulation and the ones that store or load a list of registers, its control registers with the
+chip's own values, and protected memory. Two known faults of the chip are part of it, because programs for the chip live with them.
+
+`semulith run FILE.elf --profile hazard3-lab-v0` runs a program on it.
+
+38 test programs with 2,966 steps agree with a second reading of the documents and, where they can be set to be this chip, with Sail and Spike. 181 changes were made to the engine's new lines, one at a time: 125 are noticed by its tests, 44 change nothing, each with its reason in a list, and 12 do not compile. The
+core's own interrupt controller, its power management and its breakpoints are missing, and a program that uses them gets an illegal instruction.
+
 ## SEMULITH-NR-0029 (leaf MCU-NRF52833.4 slice g) — A hand for the micro:bit
 
 The file of `--serial-script` can press the buttons of the micro:bit and tilt the board now: `press a`, `release a`, `tilt -1000 0 0`, `pause 100`. These lines stand between those for the keyboard, and each waits for the one before it.
@@ -250,15 +261,4 @@ each of 11,810,129 states. 9,236 changes were made to the crate one at a time, a
 
 One mistake that this work found was in the engine of the Cortex-M0+ as well, and is repaired there: without a reference clock, a bit of the timer's control
 register has to read 1 from the reset on. No board has the new processor yet. The instructions for signal processing and floating point follow.
-
-## SEMULITH-AV-0020 (leaf MCU-AVR.1 slice c) — The processor of the Arduino UNO is a unit
-
-`avre-plus-lab-v0` is Microchip's AVR processor as it stands in the ATmega328P. The engine was there, and a chip and a board run on it; now it has a dossier and a book. 47 rules say what it does, and where: 12 of them
-answer something that Microchip's manuals leave open.
-
-21 small programs hold it to that. What each of their 373 steps changes was worked out by hand before the program ran, with every register, flag, byte and cycle, and the engine agreed in all of them. 45 mistakes were planted in
-these tests, and all were caught. Of 490 changes in the engine, one in six of all that were made for its first step, the
-21 programs alone noticed 288; the other tests of the crate notice all of them. 600 new random programs, 1,117,670 steps, do the same on QEMU.
-
-The book has a page for trying single instructions: a short program that you can change and run.
 

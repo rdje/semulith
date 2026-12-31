@@ -34,7 +34,7 @@ TOKENS = {
     r'^[AB][0-9]\.[0-9]\.[0-9]+': 'A6.7.35',  # instructions.sexp: a section of Arm's manual (MCU-RP2040.1)
     r'^[01][A-Za-z0-9:()/ ]*': '010001110 Rm:4 (0)(0)(0)',  # instructions.sexp: the manual's diagram of an encoding
     r'^1\.[0-9]+': '1.10',  # csr-others.sexp: a version of the privileged architecture (MCU-FE310.1)
-    r'^[A-Za-z_]+(/[A-Za-z_]+)+': 'base/mtvec/direct/base_alignment',  # override.sexp: a value in Sail's configuration (MCU-FE310.1)
+    r'^[A-Za-z_]+(/[A-Za-z_][A-Za-z0-9_]*)+': 'memory/pmp/na4_supported',  # override.sexp: a value in Sail's configuration (MCU-FE310.1, MCU-RP2350.1)
     r'^[0-9a-f]{2}(:[0-9a-f]{2}){5}': '02:53:45:4d:4c:01',  # board.sexp: a network card's address (BOARD-COMPOSE.3)
     r'^[a-z0-9/-]+\.s': 'rom/boot.s',  # board.sexp: the program in a board's boot memory (BOARD-COMPOSE.3)
     r'^BF-[A-Z0-9]+(-[A-Z0-9]+)*': 'BF-SERIAL-INTERRUPT',

@@ -161,7 +161,7 @@
   (field (name set) (type form) (head set) (repeat yes) (min 1)))
 
 (construct (name set)
-  (field (name path) (type string) (pattern "^[A-Za-z_]+(/[A-Za-z_]+)+\\Z"))
+  (field (name path) (type string) (pattern "^[A-Za-z_]+(/[A-Za-z_][A-Za-z0-9_]*)+\\Z"))
   (field (name to) (type form) (head int) (head str) (head true) (head false))
   (field (name why) (type string) (min-length 1)))
 

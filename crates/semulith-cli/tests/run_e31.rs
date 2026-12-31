@@ -1,7 +1,9 @@
-//! `run --profile e31-lab-v0` through the real binary (`MCU-FE310.1`): a 32-bit program file does what the library's
+//! `run` with the profile of a 32-bit hart through the real binary (`MCU-FE310.1`, `MCU-RP2350.1`): a 32-bit program file does what the library's
 //! run of the same guest does, step by step, and a file of the other width is refused by name.
 
-use semulith_verify::guests_e31::GUESTS;
+use semulith_verify::guests_e31::{Guest, GUESTS};
+use semulith_verify::run_rv64gc::Trace;
+use semulith_verify::{guests_hazard3, run_e31, run_hazard3};
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
@@ -64,9 +66,8 @@ fn elf32(image: &[u8], entry: u32) -> Vec<u8> {
 }
 
 /// What the command prints of a run that the library has made.
-fn printed(guest: &semulith_verify::guests_e31::Guest) -> String {
+fn printed(trace: &Trace) -> String {
     let mut out = String::new();
-    let trace = semulith_verify::run_e31::run_guest(guest);
     for (number, step) in trace.steps.iter().enumerate() {
         out.push_str(&format!(
             "[{number}] [{:?}]: 0x{:016x}\n",
@@ -81,26 +82,30 @@ fn printed(guest: &semulith_verify::guests_e31::Guest) -> String {
 
 #[test]
 fn every_guest_prints_the_librarys_run_with_and_without_events() {
-    let work = Workspace::new("guests");
+    prints_its_runs("e31-lab-v0", GUESTS, run_e31::run_guest);
+}
+
+#[test]
+fn every_guest_of_the_hazard3_does_too() {
+    let run = run_hazard3::run_guest;
+    prints_its_runs("hazard3-lab-v0", guests_hazard3::GUESTS, run);
+}
+
+fn prints_its_runs(name: &str, guests: &[Guest], library: fn(&Guest) -> Trace) {
+    let work = Workspace::new(name);
+    let profile = format!("--profile={name}");
     let mut run = 0;
     // The command cannot make its memory refuse an access.
-    for guest in GUESTS.iter().filter(|guest| guest.refusals.is_empty()) {
+    for guest in guests.iter().filter(|guest| guest.refusals.is_empty()) {
         let program = elf32(guest.image, u32::try_from(guest.entry).unwrap());
         let program = work.file("guest.elf", &program);
         let steps = format!("--steps={}", guest.executed_steps);
         let base = format!("--base={}", guest.entry);
-        let args = [
-            "run",
-            &program,
-            "--profile=e31-lab-v0",
-            &steps,
-            &base,
-            "--size=65536",
-        ];
+        let args = ["run", &program, &profile, &steps, &base, "--size=65536"];
         let plain = cli(&args);
         assert!(plain.status.success(), "{}: {plain:?}", guest.name);
         let text = String::from_utf8(plain.stdout).unwrap();
-        assert_eq!(text, printed(guest), "{}", guest.name);
+        assert_eq!(text, printed(&library(guest)), "{}", guest.name);
         let stream = work.0.join("events.jsonl");
         let events = format!("--events={}", stream.display());
         let observed = cli(&[&args[..], &[&events]].concat());
@@ -113,7 +118,11 @@ fn every_guest_prints_the_librarys_run_with_and_without_events() {
         );
         let stream = std::fs::read_to_string(stream).unwrap();
         assert!(
-            stream.lines().next().unwrap().contains("\"e31-lab-v0\""),
+            stream
+                .lines()
+                .next()
+                .unwrap()
+                .contains(&format!("\"{name}\"")),
             "{}",
             guest.name
         );
@@ -139,6 +148,11 @@ fn a_program_file_of_the_other_width_is_refused_by_name() {
         (
             &wide,
             "--profile=e31-lab-v0",
+            "not a 32-bit (ELFCLASS32) file",
+        ),
+        (
+            &wide,
+            "--profile=hazard3-lab-v0",
             "not a 32-bit (ELFCLASS32) file",
         ),
         (

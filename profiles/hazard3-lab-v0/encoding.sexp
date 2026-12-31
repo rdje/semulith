@@ -1,0 +1,21 @@
+;; encoding.sexp — what `hazard3-lab-v0` composes. The unit carries no copy of an instruction: the fragments under
+;; definitions/ are shared, and scripts/check_encoding_disjoint.py decides whether the composition is legal.
+
+(encoding (profile "hazard3-lab-v0") (ilen 32)
+  (comment "What the RP2350's data sheet configures (§3.8, §3.8.8): RV32IMAC with Zicsr and Zifencei, the bit-manipulation extensions Zba, Zbb, Zbs and Zbkb, the code-size extensions Zcb and Zcmp, the privileged instructions of a hart without supervisor mode, and Xh3bextm, the bit extraction of its own: 147 instructions, 44 of them compressed. h3.block and h3.unblock are words of slt that the standard lets do nothing, and do nothing here.")
+  (compose (base "riscv/rv32i")
+    (extensions "riscv/rv32-zicsr")
+    (extensions "riscv/rv32-system-user-wait")
+    (extensions "riscv/rv32a")
+    (extensions "riscv/rv32-zifencei")
+    (extensions "riscv/rv32m")
+    (extensions "riscv/rv32c")
+    (extensions "riscv/rv32-zba")
+    (extensions "riscv/rv32-zbb")
+    (extensions "riscv/rv32-zbs")
+    (extensions "riscv/rv32-zbkb")
+    (extensions "riscv/rv32-zcb")
+    (extensions "riscv/rv32-zcmp")
+    (extensions "hazard3/xh3bextm")
+    (status complete))
+  (fragment-root "definitions"))

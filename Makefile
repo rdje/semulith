@@ -59,6 +59,7 @@ refs:
 	bash scripts/fetch_references.sh --encoding-only rv64i-lab-v0
 	bash scripts/fetch_references.sh --encoding-only rv64gc-lab-v0
 	bash scripts/fetch_references.sh --encoding-only e31-lab-v0
+	bash scripts/fetch_references.sh --encoding-only hazard3-lab-v0
 
 # GEN-UNTRACK.5, .6, .7: first the definition fragments, from the tables `make refs` acquires; then the generated files
 # the crates compile or read (untracked since .5 slice e2), then each board's artifacts and platform export, which an

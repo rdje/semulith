@@ -1,7 +1,7 @@
 //! The `STATE-GEN` doctrine's driver, ported from `scripts/check_state_gen.sh` (`XTASK.6` slice `6x`), which is now a
 //! shim of `cargo xtask check-state-gen`.
 //!
-//! The architectural-state modules (`crates/semulith-core/src/state.rs`, `state_rv64gc.rs`, `state_e31.rs`) are GENERATED from the
+//! The architectural-state modules (`crates/semulith-core/src/state.rs`, `state_rv64gc.rs`, `state_e31.rs`, `state_hazard3.rs`) are GENERATED from the
 //! units' state descriptors (`profiles/*/state.sexp`) and the arithmetic module by `scripts/gen_state.py`; this check
 //! regenerates each pair in memory and refuses the day a module stops byte-matching its descriptor, or the day the
 //! generator refuses a descriptor by name (an XLEN disagreement, an unmapped register, a missing census, a shape the
@@ -24,6 +24,8 @@ const STATE_GC: &str = "profiles/rv64gc-lab-v0/state.sexp";
 const OUT_GC: &str = "crates/semulith-core/src/state_rv64gc.rs";
 const STATE_E31: &str = "profiles/e31-lab-v0/state.sexp";
 const OUT_E31: &str = "crates/semulith-core/src/state_e31.rs";
+const STATE_HAZARD3: &str = "profiles/hazard3-lab-v0/state.sexp";
+const OUT_HAZARD3: &str = "crates/semulith-core/src/state_hazard3.rs";
 /// The controls' frozen copies (`XTASK.11` slice c, ruling 5, `decision_doctrine-controls-refuse-and-freeze.md`): the rv64i
 /// descriptor, the arithmetic module and the rv64gc pair as they stood on 2026-10-28, never refreshed by a corpus edit, so
 /// a hand-edited live module or census fails by name in the real check instead of making the controls refuse. The frozen
@@ -757,7 +759,12 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
     // Each pair on its own (`XTASK.11` slice c): a descriptor is judged against its module; a generated module whose
     // descriptor is absent fails by name — a deletion must not read as "nothing declared yet"; only when no pair has
     // either half is there no state yet.
-    let pairs = [(STATE, OUT), (STATE_GC, OUT_GC), (STATE_E31, OUT_E31)];
+    let pairs = [
+        (STATE, OUT),
+        (STATE_GC, OUT_GC),
+        (STATE_E31, OUT_E31),
+        (STATE_HAZARD3, OUT_HAZARD3),
+    ];
     if pairs
         .iter()
         .all(|(state, module)| !root.join(state).is_file() && !root.join(module).is_file())

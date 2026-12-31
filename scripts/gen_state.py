@@ -47,7 +47,7 @@ import dossier_sexp as D                                # noqa: E402
 import sexp as S                                         # noqa: E402
 
 PROFILE = "rv64i-lab-v0"
-PRIVILEGED = ("rv64gc-lab-v0", "e31-lab-v0")  # the profiles whose hart has modes and control registers
+PRIVILEGED = ("rv64gc-lab-v0", "e31-lab-v0", "hazard3-lab-v0")  # the profiles whose hart has modes and control registers
 PROFILES = ("rv64i-lab-v0", *PRIVILEGED)
 STATE = ROOT / "profiles" / PROFILE / "state.sexp"
 ARITH = ROOT / "crates" / "semulith-core" / "src" / "arith.rs"
@@ -419,7 +419,9 @@ def csr_others(path: Path, unit: str) -> dict:
             "zeros": [tuple(S.field(z, k) for k in ("ids", "first", "last")) for z in S.children(form, "zero")],
             "cleared": [tuple(S.field(z, k) for k in ("csr", "field", "while", "is")) for z in S.children(form, "cleared")],
             "settled": [(S.field(z, "csr"), [f[1] for f in S.children(z, "field")], [t[1] for t in S.children(z, "to")])
-                        for z in S.children(form, "settled")]}
+                        for z in S.children(form, "settled")],
+            "protection": [tuple(str(S.field(z, k)) for k in ("grain", "rights", "fetch")) for z in S.children(form, "memory_protection")],
+            "enable": [str(S.field(z, "binds")) for z in S.children(form, "interrupt_enable")]}
 
 
 def settled(doc: dict) -> dict[tuple[str, str], list[int]]:
@@ -458,7 +460,9 @@ def cleared(doc: dict) -> list[tuple[str, int, int, int]]:
 
 
 def _span(ids: str) -> list[str]:
-    """The names of a range: `mhpmcounter5h..mhpmcounter31h` counts up the number in its two ends."""
+    """The names of a range: `mhpmcounter5h..mhpmcounter31h` counts up the number in its two ends. A name alone is one register."""
+    if ".." not in ids:
+        return [ids]
     ends = [re.fullmatch(r"([a-z]+)(\d+)([a-z]*)", e) for e in ids.split("..")]
     if len(ends) != 2 or None in ends or ends[0].group(1, 3) != ends[1].group(1, 3):
         raise Refusal(f"registers fixed at zero, {ids!r}: the two ends must be one name with two numbers")
@@ -894,10 +898,11 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
         a("")
         wide = [c for c in storage if c["width_bits"] not in (width, 64)]
         a("/// The registers with fewer bits than the 64 that their storage has room for: the storage index and the bits kept.")
-        a(f"pub const CSR_KEPT: [(usize, u64); {len(wide)}] = [")
+        a(f"pub const CSR_KEPT: [(usize, u64); {len(wide)}] = [" + ("" if wide else "];"))
         for c in wide:
             a(f"    (CSR_{c['id'].upper()}, {(1 << c['width_bits']) - 1:#x}),")
-        a("];")
+        if wide:
+            a("];")
         a("")
     if cleared(doc):
         a("/// Fields that are zero while another field of their register holds a value: the storage index, the bits of the field that")
@@ -955,6 +960,18 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
             a("    const RETURN_ENDS_MPRV: bool = false;")
     if any(c["id"] == "pmpaddr0" for c in storage):
         a("    const PROTECTS: bool = true;")
+    for grain, rights, fetch in doc.get("others", {}).get("protection", []):
+        if grain != "0":
+            a(f"    const PMP_GRAIN: u32 = {grain};")
+        if rights == "rwx":
+            a("    const PMP_RIGHTS_REVERSED: bool = true;")
+        if fetch == "whole":
+            a("    const PMP_JUDGES_WHOLE_INSTRUCTIONS: bool = true;")
+    if "every-mode" in doc.get("others", {}).get("enable", []):
+        a("    const MIE_BINDS_EVERY_MODE: bool = true;")
+    stops = [f for c in storage if c["id"] == "mcountinhibit" for f in c.get("fields", []) if "read-only" not in str(f.get("legalize"))]
+    if stops:
+        a("    const COUNTERS_STOP: bool = true;")
     a("    #[inline]")
     a("    fn mode(&self) -> PrivilegeMode {")
     a("        self.mode")

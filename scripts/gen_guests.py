@@ -36,7 +36,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from riscv_asm import Assembler, AsmError          # noqa: E402
+from riscv_asm_zc import Assembler, AsmError       # noqa: E402
 import dossier_sexp as D                           # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
@@ -379,6 +379,7 @@ def main(argv: list[str]) -> int:
             "rv64i-lab-v0": OUT,
             "rv64gc-lab-v0": REPO / "crates/semulith-verify/src/guests_rv64gc.rs",
             "e31-lab-v0": REPO / "crates/semulith-verify/src/guests_e31.rs",
+            "hazard3-lab-v0": REPO / "crates/semulith-verify/src/guests_hazard3.rs",
         }.get(args.encoding.parent.name, args.out)
         command += " " + shlex.join(["--encoding", rel(args.encoding), "--guests-dir", rel(args.guests_dir),
                                      "--out", rel(canonical_out), "--image-format", args.image_format,

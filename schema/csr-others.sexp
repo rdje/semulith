@@ -13,6 +13,11 @@
 ;;               illegal value leaves the old one. Version 1.10 of the privileged architecture wants the same legal value each time
 ;;               the same illegal one is written, whatever the field held before.
 ;;
+;; And two describe the hart as a whole, where it differs from what the architecture says or leaves open:
+;;
+;;   memory_protection  the size of its smallest region, the order of a region's three rights, and what one fetch is;
+;;   interrupt_enable   the modes in which mstatus.MIE holds interrupts back.
+;;
 ;; They stand in this document beside state.sexp, together with the version of the privileged architecture that the hart
 ;; follows, where it is not the held release's. A hart without them has no such document: rv64gc-lab-v0 has none.
 ;;
@@ -28,7 +33,9 @@
   (field (name upper_half) (type form) (head upper_half) (repeat yes) (optional yes))
   (field (name zero) (type form) (head zero) (repeat yes) (optional yes))
   (field (name cleared) (type form) (head cleared) (repeat yes) (optional yes))
-  (field (name settled) (type form) (head settled) (repeat yes) (optional yes)))
+  (field (name settled) (type form) (head settled) (repeat yes) (optional yes))
+  (field (name memory_protection) (type form) (head memory_protection) (optional yes))
+  (field (name interrupt_enable) (type form) (head interrupt_enable) (optional yes)))
 
 ;; `version` is a release of the RISC-V Privileged Architecture, as its title page names it.
 (construct (name privileged_architecture)
@@ -45,7 +52,28 @@
   (field (name source) (type string) (min-length 1))
   (field (name statement) (type string) (min-length 1)))
 
-;; `ids` is FIRST..LAST, the two ends of one counted name; one register for each address from `first` to `last`.
+;; `grain` is the architecture's G: the smallest region has 2^(G+2) bytes. `rights` names the three bits from the highest to the
+;; lowest: xwr as the architecture has them, or rwx. `fetch` is whole when the regions judge an instruction as one access, and
+;; parcels when they judge each 16 bits of it. Without this form: 0, xwr, parcels.
+(construct (name memory_protection)
+  (field (name grain) (type integer))
+  (field (name rights) (type symbol) (values xwr) (values rwx))
+  (field (name fetch) (type symbol) (values parcels) (values whole))
+  (field (name authority) (type symbol)
+         (values architecture) (values execution-environment) (values laboratory))
+  (field (name source) (type string) (min-length 1))
+  (field (name statement) (type string) (min-length 1)))
+
+;; `binds` is machine-mode as the architecture has it ("Interrupts for higher-privilege modes are always globally enabled"), or
+;; every-mode for a hart whose user mode obeys mstatus.MIE too. Without this form: machine-mode.
+(construct (name interrupt_enable)
+  (field (name binds) (type symbol) (values machine-mode) (values every-mode))
+  (field (name authority) (type symbol)
+         (values architecture) (values execution-environment) (values laboratory))
+  (field (name source) (type string) (min-length 1))
+  (field (name statement) (type string) (min-length 1)))
+
+;; `ids` is FIRST..LAST, the two ends of one counted name, or a single name; one register for each address from `first` to `last`.
 (construct (name zero)
   (field (name ids) (type string) (min-length 1))
   (field (name first) (type integer))

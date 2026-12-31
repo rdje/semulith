@@ -84,8 +84,8 @@ pub fn pending<H: PrivilegedHart>(hart: &H) -> Option<Pending> {
             return Some(Pending { cause, to_s: true });
         }
         // not delegated: M's rule — (a) M with MIE or any lower mode
-        if mode == PrivilegeMode::M && (mstatus >> 3) & 1 == 0 {
-            continue; // mstatus.MIE clear in M
+        if (mode == PrivilegeMode::M || H::MIE_BINDS_EVERY_MODE) && (mstatus >> 3) & 1 == 0 {
+            continue; // mstatus.MIE clear in M, or wherever it binds
         }
         return Some(Pending { cause, to_s: false });
     }
@@ -122,11 +122,15 @@ pub fn deliver<H: PrivilegedHart>(hart: &mut H, pend: Pending, next_pc: u64) -> 
     } else {
         (0x341, 0x342, 0x343, 0x305) // mepc, mcause, mtval, mtvec
     };
-    for (address, value) in [(epc, next_pc), (cause_r, cause), (tval_r, 0)] {
+    for (address, value) in [(epc, next_pc), (cause_r, cause)] {
         let index = hart
             .csr_index(address)
             .expect("the x-cause registers are declared in the state document");
         hart.csr_write_raw(index, value);
+    }
+    // A hart whose xtval is fixed at zero has no storage for it.
+    if let Some(index) = hart.csr_index(tval_r) {
+        hart.csr_write_raw(index, 0);
     }
     // the xPIE/xIE/xPP stack (the machine's own writes, archited never gated) — the
     // same update the synchronous path composes, from the originating mode

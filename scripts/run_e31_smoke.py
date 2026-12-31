@@ -16,15 +16,15 @@ import re
 import struct
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import dossier_sexp as D                                     # noqa: E402
 import sail_settings                                         # noqa: E402
-from riscv_asm import Assembler                              # noqa: E402
+from riscv_asm_zc import Assembler                           # noqa: E402
 
-UNIT, OUT = ROOT / "profiles/e31-lab-v0", ROOT / "target/refs/guests-e31"
 SAIL, SPIKE = ROOT / "target/refs/sail-riscv-Mac-arm64/bin/sail_riscv_sim", ROOT / "target/refs/spike-build/spike"
 SAIL_STEP = re.compile(r"^\[(\d+)\]\s+\[\w+\]:\s+0x([0-9A-Fa-f]+)")
 SAIL_WRITE = re.compile(r"^x(\d+)\s+<-\s+0x([0-9A-Fa-f]+)")
@@ -56,6 +56,21 @@ APART: dict[tuple[str, str], str] = {
 }
 
 
+@dataclass(frozen=True)
+class Comparison:
+    """A 32-bit unit, how Spike is told what it is, and where the simulators differ from it by a decision."""
+
+    name: str                                                 # of the script that runs it
+    unit: str
+    spike: tuple[str, ...]
+    differences: dict[tuple[str, str], dict[str, str]]
+    apart: dict[tuple[str, str], str]
+    trap_value: str = "after a breakpoint"                    # where a read of mtval gives zero here, and on Spike more: there, or "always"
+
+
+E31 = Comparison("run_e31_smoke", "e31-lab-v0", ("--isa=rv32imac_zicntr_zihpm", "--priv=mu", "--pmpregions=8"), DIFFERENCES, APART)
+
+
 def elf32(image: bytes, entry: int) -> bytes:
     """An executable with one segment: the guest's bytes at its entry, and zeros up to 64 KiB."""
     ident = b"\x7fELF\x01\x01\x01" + bytes(9)
@@ -76,6 +91,18 @@ def changes(writes: list[list[tuple[int, int]]]) -> list[list[tuple[int, int]]]:
     return out
 
 
+def without_trap_values(trace: list[tuple[int, list[tuple[int, int]]]], steps: list[dict]) -> int:
+    """Spike says in mtval what caused a trap, and this unit's mtval is fixed at zero (D-TVAL). Where a handler reads the register, and only there, what
+    Spike read becomes zero in the trace. Returns how often."""
+    found = 0
+    for n, step in enumerate(steps[:len(trace)]):
+        if step["insn"].startswith("csrrs ") and step["insn"].endswith(", 0x343, x0"):
+            pc, writes = trace[n]
+            found += any(v for _, v in writes)
+            trace[n] = pc, [(r, 0) for r, _ in writes]
+    return found
+
+
 def without_breakpoints(trace: list[tuple[int, list[tuple[int, int]]]], steps: list[dict]) -> int:
     """Spike puts the address of an EBREAK in mtval, as versions since 1.12 allow; 1.10 asks for zero (D-PRIV-REVISION). Where a
     handler reads the register after one, and only there, that address becomes zero in the trace. Returns how often."""
@@ -88,6 +115,9 @@ def without_breakpoints(trace: list[tuple[int, list[tuple[int, int]]]], steps: l
             found += sum(v == at for _, v in writes)
             trace[n] = pc, [(r, 0 if v == at else v) for r, v in writes]
     return found
+
+
+ZEROES = {"after a breakpoint": without_breakpoints, "always": without_trap_values}
 
 
 def on_sail(elf: Path, config: Path, steps: int) -> list[tuple[int, list[tuple[int, int]]]]:
@@ -105,10 +135,10 @@ def on_sail(elf: Path, config: Path, steps: int) -> list[tuple[int, list[tuple[i
     return out
 
 
-def on_spike(elf: Path, entry: int, steps: int, traps: int) -> list[tuple[int, list[tuple[int, int]]]]:
+def on_spike(options: tuple[str, ...], elf: Path, entry: int, steps: int, traps: int) -> list[tuple[int, list[tuple[int, int]]]]:
     trace = elf.with_suffix(".spike")
     budget = steps + 5000 * (traps + 1)                       # Spike counts in rounds of 5000, and a trap ends one
-    subprocess.run([str(SPIKE), "--isa=rv32imac_zicntr_zihpm", "--priv=mu", "--pmpregions=8", "-l", "--log-commits", f"--log={trace}",
+    subprocess.run([str(SPIKE), *options, "-l", "--log-commits", f"--log={trace}",
                     f"--instructions={budget}", str(elf)], capture_output=True, text=True)
     out: list[tuple[int, list[tuple[int, int]]]] = []
     for line in trace.read_text(encoding="utf-8").splitlines():
@@ -124,37 +154,38 @@ def on_spike(elf: Path, entry: int, steps: int, traps: int) -> list[tuple[int, l
     return out
 
 
-def main(names: list[str]) -> int:
+def main(names: list[str], of: Comparison = E31) -> int:
+    unit, out = ROOT / "profiles" / of.unit, ROOT / "target/refs" / f"guests-{of.unit.removesuffix('-lab-v0')}"
     for tool in (SAIL, SPIKE):
         if not tool.is_file():
-            print(f"run_e31_smoke: {tool.relative_to(ROOT)} is missing: scripts/fetch_references.sh makes it", file=sys.stderr)
+            print(f"{of.name}: {tool.relative_to(ROOT)} is missing: scripts/fetch_references.sh makes it", file=sys.stderr)
             return 2
-    OUT.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
     try:
-        config, _ = sail_settings.materialize("e31-lab-v0")
+        config, _ = sail_settings.materialize(of.unit)
     except sail_settings.Refused as why:
-        print(f"run_e31_smoke: {why}", file=sys.stderr)
+        print(f"{of.name}: {why}", file=sys.stderr)
         return 2
-    asm, findings, seen = Assembler(UNIT / "encoding.sexp"), 0, set()
+    asm, findings, seen = Assembler(unit / "encoding.sexp"), 0, set()
     show = lambda w: ", ".join(f"x{r}={v:#x}" for r, v in w) or "nothing"
-    order = (UNIT / "guests/run-order.txt").read_text(encoding="utf-8").split()
+    order = (unit / "guests/run-order.txt").read_text(encoding="utf-8").split()
     if unknown := sorted(set(names) - set(order)):
-        print(f"run_e31_smoke: no such guest: {', '.join(unknown)}", file=sys.stderr)
+        print(f"{of.name}: no such guest: {', '.join(unknown)}", file=sys.stderr)
         return 2
     order = [n for n in order if not names or n in names]
     for name in order:
-        record = D.load_expectations(UNIT / "guests" / f"{name}.expected.sexp")
+        record = D.load_expectations(unit / "guests" / f"{name}.expected.sexp")
         entry, steps = int(record["entry"], 16), record["instructions"]
-        units = asm.assemble_units((UNIT / "guests" / f"{name}.s").read_text(encoding="utf-8").splitlines(), base=entry)
-        elf = OUT / f"{name}.elf"
+        units = asm.assemble_units((unit / "guests" / f"{name}.s").read_text(encoding="utf-8").splitlines(), base=entry)
+        elf = out / f"{name}.elf"
         elf.write_bytes(elf32(b"".join(u.value.to_bytes(u.length, "little") for u in units), entry))
         wanted = [sorted((int(r[1:]), int(v, 16)) for r, v in (s.get("writes") or {}).items()) for s in record["step"]]
         traps = sum("to the handler with mcause" in s["derivation"] for s in record["step"])
         said = []
-        for who, trace in (("sail", on_sail(elf, config, steps)), ("spike", on_spike(elf, entry, steps, traps))):
-            breaks = without_breakpoints(trace, record["step"]) if who == "spike" else 0
+        for who, trace in (("sail", on_sail(elf, config, steps)), ("spike", on_spike(of.spike, elf, entry, steps, traps))):
+            breaks = ZEROES[of.trap_value](trace, record["step"]) if who == "spike" else 0
             got = changes([w for _, w in trace[:steps]])
-            named, unnamed = DIFFERENCES.get((name, who), {}), []
+            named, unnamed = of.differences.get((name, who), {}), []
             for n in range(steps):
                 if n >= len(got) or got[n] != wanted[n]:
                     insn = record["step"][n]["insn"]
@@ -162,19 +193,19 @@ def main(names: list[str]) -> int:
                         seen.add((name, who, insn))
                         continue
                     unnamed.append(f"step {n} ({insn}): {show(got[n]) if n < len(got) else 'no such step'}, and the record has {show(wanted[n])}")
-            if (name, who) in APART:
+            if (name, who) in of.apart:
                 findings += not unnamed
                 said.append(f"{who} goes its own way, as named" if unnamed else f"FINDING {who} was expected to go its own way")
                 continue
             findings += len(unnamed)
             said.append(f"{who} FINDING {len(unnamed)}: {' | '.join(unnamed[:4])}" if unnamed else f"{who} agrees" + (f" but for {len(named)} named" if named else "")
-                        + (f" and the address in mtval at {breaks} breakpoint(s)" if breaks else ""))
+                        + (f" and the value in mtval at {breaks} trap(s)" if breaks else ""))
         print(f"{name}: {steps} steps; {'; '.join(said)}")
-    for name, who, insn in sorted({(*key, insn) for key, rows in DIFFERENCES.items() for insn in rows} - seen):
+    for name, who, insn in sorted({(*key, insn) for key, rows in of.differences.items() for insn in rows} - seen):
         if name in order:
             findings += 1
             print(f"FINDING {name}: the named difference with {who} at {insn!r} did not occur")
-    print(f"run_e31_smoke: {len(order)} guest(s), {findings} finding(s)")
+    print(f"{of.name}: {len(order)} guest(s), {findings} finding(s)")
     return 1 if findings else 0
 
 

@@ -939,15 +939,15 @@
     (revision "2025-07-29")
     (release-kind final)
     (pages 1380)
-    (licence "unrecorded")
-    (licence-evidence "not yet read from the document — recorded as unrecorded rather than guessed")
+    (licence "CC-BY-ND-4.0")
+    (licence-evidence "read 2026-12-31 (MCU-RP2350.1) from the colophon, page 1 of the document: \"This documentation is licensed under a Creative Commons Attribution-NoDerivatives 4.0 International (CC BY-ND).\" Nothing of it is redistributed.")
     (corpus "chipdoc")
     (corpus-path "raspberry-pi/mcu/rp2350/current/RP2350_2025-07-29_RP2350_Datasheet.pdf")
     (cache-path "raspberry-pi/rp2350-ds.pdf")
     (sha256 "2877d0f270fb6d6a57943bee58aaad536aa027bea1e5b1c4ce2541a3230d4be8")
     (bytes 7968417)
     (supplies "Cortex-M33 AND Hazard3 RISC-V cores selectable on one die, plus peripherals")
-    (status candidate)
+    (status adopted)
     (note "⭐ A part that ships BOTH an Arm and a RISC-V core on one die, software-selectable. If a
            composition model is real, the same board description should compose with either
            processor — which makes this the sharpest available test of `MODEL-COMPOSE`'s slots."))

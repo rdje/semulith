@@ -133,6 +133,27 @@
 (operator (name divu) (fixed 2))
 (operator (name rem) (fixed 2))
 (operator (name remu) (fixed 2))
+;; ---- the bits of a value (MCU-RP2350.1) ----------------------------------------------------------
+;; Each works at its operand's width w and yields w bits. (clz a) and (ctz a) count the zeros above
+;; the highest and below the lowest 1; of zero they yield w. (popcount a) counts the 1s.
+;; (interleave a) puts bit i of the low half at 2i and bit i of the high half at 2i+1, w even;
+;; (deinterleave a) is its inverse.
+(operator (name clz) (fixed 1))
+(operator (name ctz) (fixed 1))
+(operator (name popcount) (fixed 1))
+(operator (name interleave) (fixed 1))
+(operator (name deinterleave) (fixed 1))
+;; ---- a list of registers at once (MCU-RP2350.1) ------------------------------------------------
+;; (store-registers width set top) stores each register whose bit is 1 in `set`, the highest number
+;; first, each one right below the last, the first one right below `top`. (load-registers width set
+;; top) loads them from the same places. Every access is one of `store` or `load`, with its faults;
+;; the first that faults ends the instruction, and registers loaded before it keep their new values.
+;; (written x) is what an operand's register holds NOW, after the effects before it: the one read
+;; that is not of the pre-instruction file. A register that load-registers has loaded has no other
+;; reading: the engine refuses a (reg x) of it as a definition defect.
+(operator (name store-registers) (fixed 3))
+(operator (name load-registers) (fixed 3))
+(operator (name written) (fixed 1) (arg symbol))
 ;; ---- width manipulation — explicit, because implicit width is where models diverge ----------
 (operator (name trunc) (fixed 2))
 (operator (name sext) (fixed 2))
