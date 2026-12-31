@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -19,6 +20,13 @@ CASES = [
     ('linux-target-query', 'cross-endian', 'Linux', 'green', 0, 'cross-endian: green', True),
     ('miri-fails', 'miri', 'Linux', 'red', 1, 'miri: red', False),
     ('endian-fails', 'cross-endian', 'Linux', 'red', 1, 'cross-endian: red', False),
+    ('miri-one-group-fails', 'miri', 'Linux', 'group-red', 1, 'miri: red', False),
+    ('miri-leak-after-the-tests', 'miri', 'Linux', 'leak', 1, 'stub: memory leaked', False),
+    ('miri-examples-fail', 'miri', 'Linux', 'examples-red', 1, 'miri: red', False),
+    ('miri-examples-end-early', 'miri', 'Linux', 'examples-cut', 1, 'miri: red', False),
+    ('miri-test-lost', 'miri', 'Linux', 'lost', 1, 'miri: 5 of the 6 listed tests ran', False),
+    ('miri-lists-nothing', 'miri', 'Linux', 'unlisted', 1, 'miri: no test is listed', False),
+    ('miri-few-tests', 'miri', 'Linux', 'few', 0, 'miri: green', False),
     ('miri-absent', 'miri', 'Linux', 'absent', 1, 'miri: absent', False),
     ('endian-absent', 'cross-endian', 'Linux', 'absent', 1, 'cross-endian: absent', False),
     ('setup-fails', 'miri', 'Linux', 'setup-red', 1, 'miri: red', False),
@@ -58,9 +66,20 @@ case "$*" in
     [ "$TMPDIR" = "$CONTROL_ROOT/target/portability/tmp" ] || exit 2
     [ "$CONTROL_OUTCOME" != setup-red ] || { echo 'stub setup failure'; exit 1; }
     mkdir -p "$MIRI_SYSROOT"; echo 'stub setup ok';;
-  "+nightly miri test "*|"+$CONTROL_NIGHTLY miri test "*)
-    [ "$CONTROL_OUTCOME" != red ] || { echo 'test result: FAILED. 0 passed; 1 failed'; exit 1; }
-    echo 'test result: ok. 1 passed; 0 failed';;
+  "+$CONTROL_NIGHTLY miri test -p semulith-core --lib "*'-- --list')
+    case "$CONTROL_OUTCOME" in unlisted) set --;; few) set -- a b;; *) set -- a b c d e f;; esac
+    for name; do echo "$name: test"; done; echo; echo "$# tests, 0 benchmarks";;
+  "+$CONTROL_NIGHTLY miri test -p semulith-core --lib "*'-- --exact '*)
+    while [ "$1" != --exact ]; do shift; done; shift
+    [ "$CONTROL_OUTCOME" != red ] || { echo "test result: FAILED. 0 passed; $# failed; 0 ignored"; exit 1; }
+    case "$CONTROL_OUTCOME $*" in 'group-red '*c*) echo "test result: FAILED. $(($# - 1)) passed; 1 failed; 0 ignored"; exit 1;; 'lost '*c*) shift;; esac
+    echo "test result: ok. $# passed; 0 failed; 0 ignored"
+    case "$CONTROL_OUTCOME $*" in 'leak '*c*) seq 50; echo 'stub: memory leaked'; exit 1;; esac;;
+  "+$CONTROL_NIGHTLY miri test -p semulith-core --doc"*)
+    [ "$CONTROL_OUTCOME" != leak ] || seq 50
+    [ "$CONTROL_OUTCOME" != examples-cut ] || { echo 'stub: ended without a result'; exit 1; }
+    [ "$CONTROL_OUTCOME" != examples-red ] || { echo 'test result: FAILED. 0 passed; 1 failed; 0 ignored'; exit 1; }
+    echo 'test result: ok. 1 passed; 0 failed; 0 ignored';;
   *) echo 'unexpected cargo call' >&2; exit 2;;
 esac
 '''
@@ -164,6 +183,12 @@ else echo x86_64; fi
                 valid = valid and log.is_file() and 'test result: ok.' in log.read_text()
                 if leg in ('miri', 'cross-endian'):
                     valid = valid and f'+{nightly} miri setup' in invoked
+                    # six tests in four groups, each once, and the examples: the record adds the log's counts up
+                    shares = [line.split('--exact ')[1].split() for line in invoked.splitlines() if '--exact ' in line]
+                    valid = valid and len(shares) == 4 and sorted(sum(shares, [])) == list('abcdef')
+                    valid = valid and sum(map(int, re.findall(r'ok\. (\d+) passed', log.read_text()))) == 7
+            if outcome == 'few':
+                valid = valid and invoked.count('--exact ') == 2 and '--exact \n' not in invoked
             if outcome in ('absent', 'setup-red', 'vendor-red'):
                 valid = valid and 'miri test' not in invoked
             if outcome == 'vendor-red':

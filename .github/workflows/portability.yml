@@ -68,18 +68,20 @@ jobs:
           rustup toolchain install "$toolchain" --profile minimal --component miri,rust-src --target powerpc64-unknown-linux-gnu --no-self-update
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
       - name: Vendor the dependency store (on-volume — .cargo/config.toml routes cargo there)
+        id: vendor
         run: make vendor
       - name: The Miri leg
         timeout-minutes: 150
         run: bash scripts/check_portability.sh --leg miri
       - name: The cross-endian leg
+        if: ${{ !cancelled() && steps.vendor.outcome == 'success' }}
         timeout-minutes: 150
         run: bash scripts/check_portability.sh --leg cross-endian
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: miri-logs
-          path: target/portability/*.log
+          path: target/portability/*.log*
           if-no-files-found: ignore
 
   agree:

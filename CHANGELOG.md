@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## SEMULITH-CI-0014 (leaf CI-RECOVERY.8) — The slowest check passes, and uses four processors
+
+The check that runs our tests step by step in an interpreter used one processor only. It works in four groups side by side now: about 25 minutes for a part, where it was
+69. It is the same tests, and the check makes sure that each of them ran.
+
+Two tests left memory behind on purpose, and the check counts that as a fault at its end. They do not any more. The entry below says that the check finishes again; without this it would still have failed.
+
 ## SEMULITH-CI-0013 (leaf CI-RECOVERY.7) — GitHub's slowest check finishes again
 
 One of GitHub's checks runs our tests step by step in an interpreter, which finds faults that a normal run does not show. New tests that go through every
@@ -262,13 +269,4 @@ In the original MicroPython `music`, `speech`, `audio`, `neopixel` and `write_an
 
 The chip has four such units with four pins each. A unit takes its values from the memory by itself, one after the other, and can play two rows of them in turn. The contract has 64 rules, and each of
 227 changes to single lines was noticed by a test. The interface SPI and the radio are still missing.
-
-## SEMULITH-NR-0022 (leaf MCU-NRF52833.2 slice s) — MicroPython runs on the micro:bit
-
-The original MicroPython of the micro:bit V2 runs, unchanged, from its `.hex` file. It greets, and answers what you type: it calculates, shows a heart on the display, and tells the
-temperature and how the board is held. "Using Semulith" in the book says how to start it.
-
-What was missing was the part of the chip that measures a voltage, the analog-to-digital converter. It has a model now, and the chip has it: eight inputs and two supplies, one channel or eight in
-turn, the difference of two pins, averages, limits, and the results straight into the memory. The contract has 72 rules, and each of 277 changes to single lines was noticed by a test.
-Music, speech and the radio are not there yet: they need parts of the chip that have no model.
 

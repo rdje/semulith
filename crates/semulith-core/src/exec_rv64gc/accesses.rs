@@ -147,32 +147,29 @@ fn protection_judges_a_single_byte() {
     }
 }
 
-/// `LW` with another effect: x5 comes from a list of one register, and then x6 is a copy of the register `from`.
-fn load_and_copy(from: &'static Sem) -> InsnDef {
-    let loads = Sem::LoadRegisters(&Sem::Lit(32), &Sem::Lit(1 << 5), &Sem::Lit(DATA + 4));
-    let effect = Sem::Seq(vec![leaked(loads), leaked(Sem::Set(&Sem::Reg("rs1"), from))].leak());
+/// x5 comes from a list of one register.
+const LIST: Sem = Sem::LoadRegisters(&Sem::Lit(32), &Sem::Lit(1 << 5), &Sem::Lit(DATA + 4));
+/// Then x6 is a copy of the register for the address, or of the one for the data.
+static COPIES_THE_ADDRESS: Sem = Sem::Seq(&[&LIST, &Sem::Set(&Sem::Reg("rs1"), &Sem::Reg("rs1"))]);
+static COPIES_THE_DATA: Sem = Sem::Seq(&[&LIST, &Sem::Set(&Sem::Reg("rs1"), &Sem::Reg("rd"))]);
+
+/// `LW` with another effect.
+fn load_word_as(effect: &'static Sem) -> InsnDef {
     let row = INSNS
         .iter()
         .find(|insn| insn.name == "lw")
         .expect("a row for lw");
-    InsnDef {
-        effect: leaked(effect),
-        ..*row
-    }
+    InsnDef { effect, ..*row }
 }
 
-fn leaked(sem: Sem) -> &'static Sem {
-    Box::leak(Box::new(sem))
-}
-
-fn copied(from: &'static Sem) -> ArchitecturalState {
+fn copied(effect: &'static Sem) -> ArchitecturalState {
     let mut hart = hart(DATA);
     let mut memory = Answers {
         word: LW,
         answer: Ok(Response::Load(0x1234)),
         asked: Vec::new(),
     };
-    let table = [load_and_copy(from)];
+    let table = [load_word_as(effect)];
     assert_eq!(
         step_over(&mut hart, &mut memory, &table),
         StepRv64gc::Executed
@@ -182,12 +179,12 @@ fn copied(from: &'static Sem) -> ArchitecturalState {
 
 #[test]
 fn a_register_that_no_list_has_loaded_can_be_read_behind_the_list() {
-    let hart = copied(&Sem::Reg("rs1"));
+    let hart = copied(&COPIES_THE_ADDRESS);
     assert_eq!((hart.read_x(5), hart.read_x(6)), (0x1234, DATA));
 }
 
 #[test]
 #[should_panic(expected = "(reg rd) reads a register that a list has loaded")]
 fn a_register_that_a_list_has_loaded_cannot() {
-    copied(&Sem::Reg("rd"));
+    copied(&COPIES_THE_DATA);
 }

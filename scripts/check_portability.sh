@@ -107,6 +107,37 @@ export CARGO_HOME="$ROOT/.app-data/cargo-home"
 export TMPDIR="$ROOT/target/portability/tmp"
 mkdir -p "$ROOT/target/portability" "$CARGO_HOME" "$TMPDIR"
 
+# Miri uses one processor in a run. So the core's tests go in this many runs side by side, each with its share of the names, and
+# the examples in the comments in a run of their own (CI-RECOVERY.8). GitHub's machine has four processors.
+MIRI_GROUPS=4
+
+miri_tests() { # log, then optional --target arguments
+  local log="$1" group share part ran all late="" rc=0 pids=() parts=(); shift
+  cargo "+$NIGHTLY" miri test -p semulith-core --lib "$@" -- --list 2>>"$log" | sed -n 's/: test$//p' >"$log.names" || return 1
+  all="$(wc -l <"$log.names" | tr -d ' ')"
+  [ "$all" -gt 0 ] || { echo "miri: no test is listed" >>"$log"; return 1; }
+  rm -f "$log".group-*
+  for ((group = 0; group < MIRI_GROUPS; group++)); do
+    share="$(awk -v of="$MIRI_GROUPS" -v group="$group" 'NR % of == group' "$log.names")"
+    [ -n "$share" ] || continue  # without a name, every test would run
+    # shellcheck disable=SC2086  # the names are words
+    cargo "+$NIGHTLY" miri test -p semulith-core --lib "$@" -- --exact $share >"$log.group-$group" 2>&1 &
+    pids+=("$!"); parts+=("$log.group-$group")
+  done
+  cargo "+$NIGHTLY" miri test -p semulith-core --doc "$@" >"$log.examples" 2>&1 &
+  pids+=("$!"); parts+=("$log.examples")
+  # A run can fail though each of its tests passed: Miri looks for leaked memory at the end. What failed goes to the end of the
+  # log, which is the part that a red leg prints.
+  for part in "${!pids[@]}"; do
+    if wait "${pids[$part]}"; then cat "${parts[$part]}" >>"$log"; else rc=1; late="$late $part"; fi
+  done
+  for part in $late; do cat "${parts[$part]}" >>"$log"; done
+  # Every listed test has to be in one group's count, as passed, failed or ignored.
+  ran="$(cat "$log".group-* | sed -nE 's/^test result: .* ([0-9]+) passed; ([0-9]+) failed; ([0-9]+) ignored.*/\1 \2 \3/p' | awk '{n += $1 + $2 + $3} END {print n + 0}')"
+  [ "$ran" = "$all" ] || { echo "miri: $ran of the $all listed tests ran" >>"$log"; rc=1; }
+  return "$rc"
+}
+
 run_miri() { # log, sysroot name, then optional --target arguments
   local log="$1" scope="$2" tool_sysroot; shift 2
   export MIRI_SYSROOT="$ROOT/target/portability/sysroots/$NIGHTLY/$scope"
@@ -122,7 +153,7 @@ run_miri() { # log, sysroot name, then optional --target arguments
   # The public setup interface builds directly at MIRI_SYSROOT. Tests then reuse it,
   # avoiding the shared OS cache and keeping native/big-endian sysroots distinct.
   cargo "+$NIGHTLY" miri setup "$@" >>"$log" 2>&1 &&
-    cargo "+$NIGHTLY" miri test -p semulith-core "$@" >>"$log" 2>&1
+    miri_tests "$log" "$@"
 }
 
 NATIVE=red; X86=absent; MIRI=absent; CROSS=absent

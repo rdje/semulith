@@ -32,7 +32,7 @@ verify their exact cold-run triggers and distinguish local evidence from hosted 
   Status: `done`
   Goal: restore hosted CI and truthful validation claims
   Children: `CI-RECOVERY.1`, `CI-RECOVERY.2`, `CI-RECOVERY.3`, `CI-RECOVERY.4`, `CI-RECOVERY.5`, `CI-RECOVERY.6`,
-  `CI-RECOVERY.7`
+  `CI-RECOVERY.7`, `CI-RECOVERY.8`
 
 - ID: `CI-RECOVERY.1` — strict stable Clippy
   Status: `done`
@@ -151,9 +151,17 @@ verify their exact cold-run triggers and distinguish local evidence from hosted 
   Hosted result: recorded here by the next commit of this tree, after the push that carries the repair.
   Commit: SEMULITH-CI-0013
 
+- ID: `CI-RECOVERY.8` — the Miri job passes, and its tests run in four groups side by side
+  Status: `done`
+  Goal: the user, 2026-12-31: "maybe ways, technics to make is run way faster while keeping the functionality locked". Miri uses one processor in a run, and
+  GitHub's machine has four. And two tests leave memory behind on purpose, which Miri counts as a failure at the end of a run.
+  Acceptance: the same tests in both interpreted legs, none lost and none twice; a failure in any group fails the leg; the record's counts as before.
+  Verification: both legs whole on this computer; 26 cold controls, seven of them new.
+  Commit: SEMULITH-CI-0014
+
 ## Current Frontier
 
-None — all seven leaves are complete. Stop at the recovered handoff checkpoint.
+None — all eight leaves are complete. Stop at the recovered handoff checkpoint.
 The next implementation action remains P4-SYSTEM.12 e1d C/count staging; it has
 not begun during this recovery.
 
@@ -214,13 +222,25 @@ not begun during this recovery.
 
 ## Acceptance Checklist
 
+`.8` The Miri job passes, and its tests run in four groups side by side, 2026-12-31, SEMULITH-CI-0014:
+
+- [x] **ROOT CAUSE** — `check_portability.sh --leg miri` is red, rc=1, though 302 passed, 0 failed: "memory leaked", eight places, all from `leaked` in the tests of `exec_rv64gc/accesses.rs` (2026-12-31, `6ec8ec75`).
+  They made definitions that live as long as the program with `Box::leak`. `.7` had measured with a tool of its own that lost the exit code, and wrote rc=0: that is corrected in its row. And
+  a leg took 69 minutes on one processor of twelve, since Miri interprets all threads of a run on one.
+- [x] **ADDRESSED** — the script that GitHub runs, here: `--leg miri` → rc=0, 302 passed and the 11 examples, 25 minutes; `--leg cross-endian` → rc=0, the same, 25 minutes, at the same time.
+  The two tests take fixed definitions. The script lists the tests first and deals them out to four runs. What failed stands at the end of the log, which a red leg prints.
+- [x] **NO REGRESSION** — `python3 -B scripts/probe_portability.py` → `PORTABILITY-COLD: 26 pass / 0 fail`. Ten mistakes planted in the script were all caught: a group left out, a group that runs
+  everything, a failure forgotten, examples left out, the count not compared, an empty list, logs not added up, and a failure that is not shown. `cargo test --all` in the chain of this commit.
+- [x] **LOCKSTEP** — the book's page on phase 2. The workflow's artifact holds each group's own log too, for a run that is cut off. The big-endian
+  leg runs there also when the first leg has failed: until now its step was skipped then, and nothing was known of it.
+
 `.7` Miri finishes again, 2026-12-31, SEMULITH-CI-0013:
 
 - [x] **ROOT CAUSE** — the log of job 163992862392 (`gh api …/logs`, rc=0) stops after 74 tests ok, in `every_16_bit_word_steps_as_by_the_plain_rules`: 49,152 words, six steps each. It takes 1.4 s in a
   normal run, `cargo test` with the time of each test, and Miri is about a thousand times slower. Seven tests of 301 take 0.3 s or more there, all written since 2026-12-24; the eighth takes 0.08 s.
-- [x] **ADDRESSED** — both interpreted legs run to the end here, rc=0. The seven, and four more that take 0.02 to 0.08 s, take a sample under `cfg!(miri)`. The index of the instruction table is built directly: each row goes to the buckets that
+- [x] **ADDRESSED** — both interpreted legs run to the end here, each of their tests ok (`cargo miri test`; this row said rc=0 until `.8`, which was wrong: the run ended with an error for leaked memory). The seven, and four more that take 0.02 to 0.08 s, take a sample under `cfg!(miri)`. The index of the instruction table is built directly: each row goes to the buckets that
   its fixed bits leave open, where every row was tried against all 1,024, and only the set bits of an operand are looked at, not all 64. Under Miri it took 7 to 10 minutes in every run; with another
-  table it takes under one now. `cargo miri test -p semulith-core --lib` here → 302 passed, 0 failed, rc=0, 69 minutes added up over three groups side by side; for the big-endian
+  table it takes under one now. `cargo miri test -p semulith-core --lib` here → 302 passed, 0 failed, 69 minutes added up over three groups side by side; for the big-endian
   `powerpc64` → 302 passed, 0 failed, 68 minutes added up. Before, the first of them alone had not finished after five hours.
 - [x] **NO REGRESSION** — `cargo test --all` → `test result: ok` in the chain of this commit. On a normal run `ONE_IN` is 1, `DRAWS` is 200 and `VALUES` is 5,000, the numbers of before. The new test
   `a_bucket_holds_the_rows_that_its_words_can_be_in_table_order` compares every bucket of the three RISC-V tables with the old rule; of 5 mistakes planted in the building that change the index, 5 were caught; two more change nothing with these tables.
@@ -569,6 +589,7 @@ All three hosted runs started at 2026-10-08T15:21:39Z on that exact SHA; initial
 
 | Date | Leaf | Checks | Result |
 | --- | --- | --- | --- |
+| `2026-12-31` | `.8` | both interpreted legs in four groups; 26 cold controls; ten planted mistakes | 25 and 25 minutes; all controls pass and all mistakes are caught |
 | `2026-12-31` | `.7` | the time of each test of `semulith-core` in a normal run; both interpreted legs, whole | the slow tests found; 302 passed in each leg, 69 and 68 minutes added up |
 | `2026-12-31` | `.6` | the portability job's steps on a fresh clone with a bare Rust installation, before and after; the check on the old and the new workflow | fails before and passes after, both times |
 | `2026-12-31` | `.5` | the hosted jobs' steps on a fresh clone; `make refs` for four units; three rules taken away, one crash planted | the check passes, and fails for each of the four |
@@ -576,6 +597,8 @@ All three hosted runs started at 2026-10-08T15:21:39Z on that exact SHA; initial
 | `2026-10-08` | discovery | gh run list/view, current-path diff, toolchain versions | three failures remain; roots and priority owned above |
 
 ## Commit Log
+
+`SEMULITH-CI-0014 (leaf CI-RECOVERY.8): the Miri job passes, and its tests run in four groups side by side` — both legs whole on this computer.
 
 `SEMULITH-CI-0013 (leaf CI-RECOVERY.7): Miri finishes again: samples, and a table that is built directly` — both interpreted legs whole on this computer; hosted next.
 
@@ -609,6 +632,7 @@ All three hosted runs started at 2026-10-08T15:21:39Z on that exact SHA; initial
 
 ## Changelog
 
+- `2026-12-31`: `.8` opened and done: the director asked whether Miri can run faster while the functionality stays locked.
 - `2026-12-31`: `.7` opened and done: on `ea5dd935` GitHub ended the Miri job after six hours. The director, on such pushes: "ensuing git push to repair a GitHub CI are exceptional push, so please go ahead".
 - `2026-12-31`: `.6` opened and done: on `ea5dd935` the portability workflow failed in `make sources`. The director, asked whether the log may be read, the cause
   repaired and the repair pushed to `main`: "Go ahead".
