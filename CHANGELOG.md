@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0018 (leaf MCU-RP2350.2 slice p) — The identity and the settings of the RP2350
+
+A program for the Raspberry Pi Pico 2 can ask which revision and which package of the chip it runs on, and set the switches that belong to no other
+part: pins without a synchroniser, memories that are powered down, the lines of the debug port, and three new ones. The contract has 27 rules, and
+51 mistakes planted on purpose were all caught. No board uses it yet.
+
 ## SEMULITH-PT-0017 (leaf MCU-RP2350.2 slice o) — The cache of the RP2350
 
 The cache in front of the program memory of the Raspberry Pi Pico 2 has a model. New against the first Pico: it holds what a program writes, and writes

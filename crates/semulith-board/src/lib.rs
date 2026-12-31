@@ -130,6 +130,7 @@ pub mod rp2350_qmi;
 pub mod rp2350_resets;
 pub mod rp2350_rosc;
 pub mod rp2350_sio;
+pub mod rp2350_sys;
 pub mod rp2350_ticks;
 pub mod rp2350_timer;
 pub mod rp2350_watchdog;
