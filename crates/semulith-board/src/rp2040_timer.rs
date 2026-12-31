@@ -56,18 +56,18 @@ const DBG: u32 = DBG0 | DBG0 << 1;
 /// The timer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Timer {
-    time: u64,
-    kept: Option<u32>,
-    low: u32,
-    alarms: [u32; 4],
-    armed: u32,
-    fired: u32,
-    enabled: u32,
-    forced: u32,
-    is_paused: bool,
-    pauses: u32,
-    debugged: u32,
-    off_map: u64,
+    pub(crate) time: u64,
+    pub(crate) kept: Option<u32>,
+    pub(crate) low: u32,
+    pub(crate) alarms: [u32; 4],
+    pub(crate) armed: u32,
+    pub(crate) fired: u32,
+    pub(crate) enabled: u32,
+    pub(crate) forced: u32,
+    pub(crate) is_paused: bool,
+    pub(crate) pauses: u32,
+    pub(crate) debugged: u32,
+    pub(crate) off_map: u64,
 }
 
 impl Default for Timer {
@@ -107,10 +107,25 @@ impl Timer {
 
     /// One tick, which is a microsecond if a program has set the watchdog block so.
     pub fn tick(&mut self) {
-        if !self.is_paused && self.pauses & self.debugged == 0 {
-            self.time = self.time.wrapping_add(1);
-            self.compare();
+        self.pass(1);
+    }
+
+    /// `count` ticks at once. The alarms whose time comes meanwhile fire.
+    pub fn pass(&mut self, count: u64) {
+        if self.is_paused || self.pauses & self.debugged != 0 {
+            return;
         }
+        let now = self.halves().1;
+        for (at, alarm) in self.alarms.iter().enumerate() {
+            // The present time comes again after a whole turn.
+            let left = u64::from(alarm.wrapping_sub(now).wrapping_sub(1)) + 1;
+            let bit = 1 << at;
+            if self.armed & bit != 0 && left <= count {
+                self.armed &= !bit;
+                self.fired |= bit;
+            }
+        }
+        self.time = self.time.wrapping_add(count);
     }
 
     /// Processor `processor` is in debug mode from now on, or not any more.
@@ -143,11 +158,11 @@ impl Timer {
         self.off_map
     }
 
-    const fn requested(&self) -> u32 {
+    pub(crate) const fn requested(&self) -> u32 {
         self.fired & self.enabled | self.forced
     }
 
-    const fn halves(&self) -> (u32, u32) {
+    pub(crate) const fn halves(&self) -> (u32, u32) {
         ((self.time >> 32) as u32, self.time as u32)
     }
 

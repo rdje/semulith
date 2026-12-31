@@ -553,6 +553,7 @@ obligations (sifive-uart-lab-v0)\tprofiles/sifive-uart-lab-v0/requirements.sexp\
 obligations (lan9118-lab-v0)\tprofiles/lan9118-lab-v0/requirements.sexp\tprofiles/lan9118-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (tl16c550c-lab-v0)\tprofiles/tl16c550c-lab-v0/requirements.sexp\tprofiles/tl16c550c-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (sifive-clint-lab-v0)\tprofiles/sifive-clint-lab-v0/requirements.sexp\tprofiles/sifive-clint-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
+obligations (rp2350-timer-lab-v0)\tprofiles/rp2350-timer-lab-v0/requirements.sexp\tprofiles/rp2350-timer-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (rp2350-sio-lab-v0)\tprofiles/rp2350-sio-lab-v0/requirements.sexp\tprofiles/rp2350-sio-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (rp2350-io-lab-v0)\tprofiles/rp2350-io-lab-v0/requirements.sexp\tprofiles/rp2350-io-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
 obligations (rp2350-pads-lab-v0)\tprofiles/rp2350-pads-lab-v0/requirements.sexp\tprofiles/rp2350-pads-lab-v0/contract-obligations.sexp\tRECORD-SCHEMA\n\
@@ -646,7 +647,7 @@ obligations (rv64gc-lab-v0)\tprofiles/rv64gc-lab-v0/requirements.sexp\tprofiles/
         fixture_pairs,
         "GREEN a well-formed registry naming every fixture pair",
         0,
-        "__CHECKED__ 97",
+        "__CHECKED__ 98",
     );
     write("state\tprofiles/rv64i-lab-v0/state.sexp\tprofiles/rv64i-lab-v0/profile.sexp\tNOT-A-DOCTRINE\n");
     tally.arm(
@@ -711,6 +712,7 @@ state (sifive-uart-lab-v0)\tprofiles/sifive-uart-lab-v0/state.sexp\tprofiles/sif
 state (lan9118-lab-v0)\tprofiles/lan9118-lab-v0/state.sexp\tprofiles/lan9118-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
 state (tl16c550c-lab-v0)\tprofiles/tl16c550c-lab-v0/state.sexp\tprofiles/tl16c550c-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
 state (sifive-clint-lab-v0)\tprofiles/sifive-clint-lab-v0/state.sexp\tprofiles/sifive-clint-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
+state (rp2350-timer-lab-v0)\tprofiles/rp2350-timer-lab-v0/state.sexp\tprofiles/rp2350-timer-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
 state (rp2350-sio-lab-v0)\tprofiles/rp2350-sio-lab-v0/state.sexp\tprofiles/rp2350-sio-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
 state (rp2350-io-lab-v0)\tprofiles/rp2350-io-lab-v0/state.sexp\tprofiles/rp2350-io-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
 state (rp2350-pads-lab-v0)\tprofiles/rp2350-pads-lab-v0/state.sexp\tprofiles/rp2350-pads-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n\
@@ -799,7 +801,7 @@ state (rv64gc-lab-v0)\tprofiles/rv64gc-lab-v0/state.sexp\tprofiles/rv64gc-lab-v0
         same_unit,
         "GREEN every unit, each pair registered — no cross-unit pair invented",
         0,
-        "__CHECKED__ 88",
+        "__CHECKED__ 89",
     );
     write("state (rv64i-lab-v0)\tprofiles/rv64i-lab-v0/state.sexp\tprofiles/rv64i-lab-v0/profile.sexp\tPROFILE-CONSISTENCY\n");
     tally.arm(

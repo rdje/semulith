@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0011 (leaf MCU-RP2350.2 slice i) — The timers of the RP2350
+
+The two timers of the Raspberry Pi Pico 2 have a model. A timer counts microseconds, or the cycles of the processor if a program wants that, and has four
+alarms. It can be locked until the next reset. A program for the first Pico that clears an alarm locks this timer instead, because the registers behind
+the alarms have moved. The contract has 37 rules, and 97 mistakes planted on purpose were all caught. No board uses it yet.
+
 ## SEMULITH-PT-0010 (leaf MCU-RP2350.2 slice h) — The block that both processors of the RP2350 share
 
 The block that the two processors of the Raspberry Pi Pico 2 share has a model. With it a program drives the pins, the processors send each other words
@@ -261,10 +267,4 @@ that a program makes from them can be computed by anybody who knows the seed. Th
 The chip of the micro:bit has a watchdog: a counter that resets the chip at its end. A program that works asks for more time again and again, and up to eight parts of it can be watched at once.
 This device has a model now. It can rest while the processor sleeps, and it can give the program a last interrupt just before the reset. The contract has 39 rules, and each of 67
 changes to single lines was noticed by a test.
-
-## SEMULITH-NR-0006 (leaf MCU-NRF52833.2 slice f) — The micro:bit can sleep until a chosen moment
-
-A program that has nothing to do lets the chip sleep, and one of three slow counters wakes it. These real-time counters have a model. They follow a clock of 32,768 Hz, also while everything else
-rests, and each task takes effect at the edge of that clock which the product specification draws. The contract has 38 rules, and each of 105 changes to single lines was
-noticed by a test. In one place the specification's text and its drawing do not agree; the book names it.
 

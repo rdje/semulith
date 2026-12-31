@@ -109,6 +109,8 @@ Registered units:
   of the RP2350's pins: which device has a pin, what is changed on the way, and when a pin interrupts. No board composes them yet.
 - **`rp2350-sio-lab-v0`** (kind: device) — `docs/models/rp2350-sio-lab-v0/`. The block
   that both processors of the RP2350 reach in one cycle: the pins, locks, mailboxes, bells, the RISC-V timer and four interpolators, for a secure side and another. No board composes it yet.
+- **`rp2350-timer-lab-v0`** (kind: device) — `docs/models/rp2350-timer-lab-v0/`. A timer
+  of the RP2350, of which the chip has two: 64 bits that count microseconds or cycles, four alarms, and a lock. No board composes it yet.
 - **`rp2040-psm-lab-v0`** (kind: device) — `docs/models/rp2040-psm-lab-v0/`. The power-on state machine
   of the RP2040: the order in which 17 parts of the chip come out of reset, and which of them the watchdog restarts. No board composes it yet.
 - **`rp2040-vreg-lab-v0`** (kind: device) — `docs/models/rp2040-vreg-lab-v0/`. The supply of the core and the

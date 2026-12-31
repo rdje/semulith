@@ -198,6 +198,35 @@ fn ten_thousand_steps_beside_a_second_account() {
     assert!(fired > 1_000, "only {fired} lines were seen");
 }
 
+/// Many ticks at once are the same as one after the other, wherever the alarms are.
+#[test]
+fn many_ticks_at_once() {
+    for start in [0, 5, 0xFFFF_FFFA, 0x7_FFFF_FFFF, u64::MAX - 3] {
+        for count in 0..12 {
+            let mut timer = Timer::new();
+            (timer.time, timer.armed) = (start, 0b1011);
+            timer.alarms = [1, 6, 7, 0].map(|after| (start as u32).wrapping_add(after));
+            let mut other = timer.clone();
+            timer.pass(count);
+            (0..count).for_each(|_| other.tick());
+            let fired = u32::from(count >= 1) | u32::from(count >= 6) << 1;
+            assert_eq!(
+                (timer.time, timer.fired),
+                (start.wrapping_add(count), fired),
+                "{count} from {start:#x}"
+            );
+            assert_eq!(timer, other);
+        }
+        let mut timer = Timer::new();
+        (timer.time, timer.armed) = (start, 1);
+        timer.alarms[0] = start as u32;
+        timer.pass(u64::from(u32::MAX));
+        assert_eq!(timer.fired, 0, "a tick is missing in the turn");
+        timer.pass(1);
+        assert_eq!(timer.fired, 1);
+    }
+}
+
 #[test]
 fn a_reset_leaves_who_is_debugged() {
     let mut timer = Timer::new();
