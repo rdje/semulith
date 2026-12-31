@@ -7,7 +7,7 @@
 //! has finished or failed (`P5-BOARD.15`), or `computer-lab-v0`, which has a disk as well
 //! (`P7-COMPUTER.2`), or `hifive1b-lab-v0`, a board with a microcontroller, which takes a 32-bit file and starts it as
 //! the real one does ([`hifive1`], `MCU-FE310.4`), or `pico-lab-v0`, the Raspberry Pi Pico, which does the same with a file for its Arm
-//! processors ([`pico`], `MCU-RP2040.4`), or `uno-r3-lab-v0`, the Arduino UNO R3, whose programs are ELF or `.hex` files ([`uno`], `MCU-AVR.4`),
+//! processors ([`pico`], `MCU-RP2040.4`), or `pico-2-lab-v0`, the Raspberry Pi Pico 2 with its processors for RISC-V ([`pico2`], `MCU-RP2350.4`), or `uno-r3-lab-v0`, the Arduino UNO R3, whose programs are ELF or `.hex` files ([`uno`], `MCU-AVR.4`),
 //! or `microbit-v2-lab-v0`, the micro:bit V2, with the same two kinds of files ([`microbit`], `MCU-NRF52833.4`). On each, a program ends when nothing more can happen: it
 //! jumps to itself, or waits, and no interrupt can come. It has crashed when a trap leads to a
 //! handler whose first instruction traps to itself for ever, as when no handler was ever set. The
@@ -85,6 +85,7 @@ mod micro;
 mod microbit;
 mod network;
 mod pico;
+mod pico2;
 mod save;
 mod script;
 mod share;
@@ -106,17 +107,24 @@ const VIRTBOARD: &str = "virtboard-lab-v0";
 const COMPUTER: &str = "computer-lab-v0";
 /// The boards with a model that was written for them. The machine of any other is always put together from its
 /// description.
-const WRITTEN: [&str; 7] = [
+const WRITTEN: [&str; 8] = [
     NETBOARD,
     VIRTBOARD,
     COMPUTER,
     hifive1::NAME,
     microbit::NAME,
     pico::NAME,
+    pico2::NAME,
     uno::NAME,
 ];
 /// The boards with a microcontroller. They start a program as the real ones do, and have no description yet.
-const MICROCONTROLLERS: [&str; 4] = [hifive1::NAME, pico::NAME, uno::NAME, microbit::NAME];
+const MICROCONTROLLERS: [&str; 5] = [
+    hifive1::NAME,
+    pico::NAME,
+    pico2::NAME,
+    uno::NAME,
+    microbit::NAME,
+];
 /// The processor has the C extension, so an instruction starts at any even address.
 const IALIGN_BITS: u64 = 16;
 /// Steps between two looks at the console: some milliseconds. Keys arrive at a look.
@@ -144,6 +152,7 @@ pub fn command(args: &[String]) -> ExitCode {
             }
             Ok(request) if request.board == hifive1::NAME => hifive1::run(&request),
             Ok(request) if request.board == pico::NAME => pico::run(&request),
+            Ok(request) if request.board == pico2::NAME => pico2::run(&request),
             Ok(request) if request.board == uno::NAME => uno::run(&request),
             Ok(request) if request.board == microbit::NAME => microbit::run(&request),
             Ok(request) if request.board == VIRTBOARD => {

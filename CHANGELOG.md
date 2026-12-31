@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0024 (leaf MCU-RP2350.4 slice b) — A program for the Raspberry Pi Pico 2 runs
+
+A program for the RISC-V processors of the Raspberry Pi Pico 2 runs with `semulith board run program.elf --board pico-2-lab-v0`. The board starts it as the real one does: from its flash memory, over a
+boot program that looks for the program's header. A terminal reads the serial line level by level, and the light and the button are there. `examples/pico2` has a first program in C, and the book says how to build and run it.
+
+When a program crashes, the report says which exception came, where, and where its handler stays. A program for the chip's Arm processors is recognised and refused with a word on what to do. 54 changes to the lines
+of the board and 23 faults planted in the command were all noticed. A program with the maker's library runs too, at 150 MHz on both processors, if it is told not to look at USB, which is not there yet.
+
 ## SEMULITH-PT-0023 (leaf MCU-RP2350.4 slice a) — The boards with a microcontroller share one run
 
 The HiFive1, the Raspberry Pi Pico, the Arduino UNO and the micro:bit each had a copy of the code that lets a program run, shows what it says, and reports at the end. That code
@@ -268,10 +276,4 @@ devices work together without the processor, through an interconnect that lets t
 lines was noticed by one of them.
 
 An access to a device that has no model yet is a fault and is counted. The decision record names every point that the product specification leaves open.
-
-## SEMULITH-NR-0018 (leaf MCU-NRF52833.4 slice a) — The micro:bit's motion sensor has a model
-
-A micro:bit knows how it is held and where north is. A sensor of its own on the board measures that, and the chip asks it over two wires. This sensor has a model now. It takes what the
-world does to the board, a push or a turn or a magnet, and answers with the numbers that the real one would give at the chosen range and rate. It can keep up to 32 measurements, and
-can call the chip when something moves. The contract has 85 rules, and each of 675 changes to single lines was noticed by a test.
 

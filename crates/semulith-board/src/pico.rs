@@ -6,13 +6,13 @@
 //!
 //! There is no USB and no converter, so what the board does with them is not here.
 
-use crate::flash::{self, Flash};
+pub(crate) mod outside;
+
+use crate::flash::Flash;
 use crate::light::Light;
-use crate::rp2040::pins::Levels;
-use crate::rp2040::{rom, Around, Made, Rp2040};
-use crate::rp2040_pads::Outside as Hangs;
-use crate::serial_line::{Line, Time};
-use crate::spi::Wires;
+use crate::rp2040::{rom, Made, Rp2040};
+use crate::serial_line::Line;
+use outside::{Outside, FROM_TERMINAL};
 use semulith_armv6m::Step;
 use semulith_core::env::ContractViolation;
 
@@ -23,78 +23,13 @@ pub const FLASH_SIZE: usize = 2 << 20;
 /// How many bytes the boot program reads as the second stage.
 pub const SECOND_STAGE: usize = 256;
 
-/// The terminal's rate in bits a second, and the pins of the chip that it is wired to.
-const RATE: u64 = 115_200;
-const TO_TERMINAL: u32 = 0;
-const FROM_TERMINAL: u32 = 1;
-/// The light. It is on while its pin is high.
-const LIGHT: u32 = 25;
 /// The interrupts of the chip that a character at that pin can raise.
 const PINS_CHANGE: u32 = 13;
 const PORT_HAS_ONE: u32 = 20;
-/// The mode of the supply, which a resistor pulls low, and whether USB gives power, which it does here.
-const SUPPLY_MODE: u32 = 23;
-const HAS_USB_POWER: u32 = 24;
-
 /// The ring oscillator of this laboratory's chip with eight stages of the lowest drive: 6.5 MHz for the chip after its divider, as the data
 /// sheet has it for a usual one.
 const RING: u64 = 104_000_000;
 const CRYSTAL: u64 = 12_000_000;
-
-/// What the outside does all the time.
-const FIXED: Levels = Levels {
-    driven: 1 << FROM_TERMINAL | 1 << HAS_USB_POWER,
-    // The terminal's input is high while nobody drives it.
-    pulled: 1 << TO_TERMINAL | 1 << SUPPLY_MODE,
-    high: 1 << TO_TERMINAL | 1 << HAS_USB_POWER,
-};
-
-/// What is around the chip on this board.
-#[derive(Clone, Debug)]
-struct Outside {
-    flash: Flash,
-    is_pressed: bool,
-    terminal: Line,
-    /// The chip reads what the terminal sends.
-    listens: bool,
-    light: Light,
-    time: Time,
-}
-
-impl Around for Outside {
-    fn flash(&mut self) -> &mut dyn Wires {
-        &mut self.flash
-    }
-
-    fn on_select(&mut self) -> Hangs {
-        if self.is_pressed {
-            Hangs::Pulled(false)
-        } else {
-            Hangs::Open
-        }
-    }
-
-    fn pins(&mut self, ours: Levels) -> Levels {
-        let now = self.time.now();
-        // While the chip does not drive the line, the terminal keeps it high.
-        let is_high = (ours.high | !ours.driven) >> TO_TERMINAL & 1 != 0;
-        self.terminal.has(now, is_high);
-        let is_on = (ours.driven & ours.high) >> LIGHT & 1 != 0;
-        self.light.shows(now, is_on);
-        let gives = self.terminal.gives(now, self.listens);
-        Levels {
-            high: FIXED.high | u32::from(gives) << FROM_TERMINAL,
-            ..FIXED
-        }
-    }
-
-    fn passes(&mut self, cycles: u64, hz: u64) {
-        self.time.passes(cycles, hz);
-        for _ in 0..cycles {
-            self.flash.passes(hz);
-        }
-    }
-}
 
 /// The checksum of a second stage (data sheet of the chip, §2.8.1.3.1).
 #[must_use]
@@ -121,8 +56,6 @@ impl Pico {
     /// boot program. The terminal sends `serial_input`, from when the chip listens at pin 1.
     #[must_use]
     pub fn new(boot: Option<Vec<u8>>, serial_input: &[u8]) -> Self {
-        let mut terminal = Line::new(RATE);
-        terminal.sends(serial_input);
         Self {
             chip: Rp2040::new(Made {
                 rom: boot.unwrap_or_else(|| rom::own().bytes),
@@ -130,18 +63,7 @@ impl Pico {
                 crystal: Some(CRYSTAL),
                 clocks_in: [None; 2],
             }),
-            outside: Outside {
-                flash: Flash::of(flash::Part {
-                    size: FLASH_SIZE,
-                    goes_on: true,
-                    has_second_status: true,
-                }),
-                is_pressed: false,
-                terminal,
-                listens: false,
-                light: Light::default(),
-                time: Time::default(),
-            },
+            outside: Outside::new(FLASH_SIZE, serial_input),
         }
     }
 
@@ -167,9 +89,7 @@ impl Pico {
     /// Nothing but a button can make the board do anything again.
     #[must_use]
     pub fn rests(&self) -> bool {
-        let terminal = &self.outside.terminal;
-        let is_silent = !terminal.is_busy() && (terminal.left() == 0 || !self.outside.listens);
-        is_silent && self.chip.rests()
+        self.outside.is_silent() && self.chip.rests()
     }
 
     /// Whether a character of the terminal could make a processor go on that sleeps: the program listens to the interrupt of the serial port or

@@ -57,7 +57,7 @@ fn image(program: &str) -> (Vec<u8>, Program) {
 }
 
 /// A 32-bit file for the machine of this number with these parts, each at its address.
-fn file_for(machine: u8, name: &str, parts: &[(u32, &[u8])]) -> PathBuf {
+pub(super) fn file_for(machine: u8, name: &str, parts: &[(u32, &[u8])]) -> PathBuf {
     let mut out = b"\x7fELF\x01\x01\x01".to_vec();
     out.resize(16, 0);
     let mut at = 52 + 32 * parts.len() as u32;

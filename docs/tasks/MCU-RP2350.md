@@ -236,6 +236,25 @@ RP2040's, which have models.
   a board only says what is its own: how a file gets into it, what a step is, when a program has ended or crashed, and what there is to say about it. The four files went from 1,437 lines to 1,181,
   and 188 are shared. What the command does and says is the same: none of its tests was changed.
 
+  Slice b (`2026-12-31`, `SEMULITH-PT-0024`; evidence target/hazard3/board): **a program for the Raspberry Pi Pico 2 runs from the command**: `semulith board run program.elf --board pico-2-lab-v0`.
+  The board's data sheet gives what is around the chip: a crystal of 12 MHz, a flash memory of 4 MiB, a light at pin 25, a button at the line that selects the flash memory, and two pins of the
+  supply. All but the size of the memory is as on the first Pico, so both boards have it from one place, `pico/outside.rs`, with the terminal at the pins 0 and 1.
+
+  **Nothing starts a program but the board itself**, as on the first Pico. The command writes the file into the flash memory and switches the power on, and the boot program looks for a header in the first 4 KiB.
+  A file for the Arm processors is refused with a word on how the maker's tools make one for the others. With such a header in a file for these processors, or with none, the run says so.
+
+  **When has a program crashed?** The processor does not lock up like an Arm one: an exception in a handler begins that handler again. So a program has crashed when its handler stays where it is, or when the
+  same exception comes there again. The programs of the maker's library end at a breakpoint, and the report says that too.
+
+  Choices worth naming: a processor that sleeps has no turn, so a wait of a third of a second takes thousands of steps and not millions. Rejected: the boot program's drive on USB as an end with an error; it is
+  what a real board does when it finds nothing, and the report names it.
+  **A program with the maker's library runs on it** (pico-sdk 2.1.1, built here with clang; `sdk.log`): its start-up brings the chip to 150 MHz, and its `printf`, its mailbox and lock between the two
+  processors, its alarms and its repeating timer do what they promise. One thing stands in the way: that start-up looks at the USB block in every program, and USB has no model yet, so the program was built with
+  the library's own switch `PICO_RUNTIME_SKIP_INIT_USB_POWER_DOWN=1`. The USB block is the next device of this chip.
+
+  Not in it: the Arm processors, USB and snapshots. The data sheet of the flash memory is asked for (`REQ-FLASH-W25Q32RV`);
+  until it is here, the memory has the commands of its family.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
@@ -243,7 +262,7 @@ RP2040's, which have models.
 | 1 | `MCU-RP2350.1` | `active` | slice d: `h3.block` and `h3.unblock`, the breakpoints; done: a to c |
 | 2 | `MCU-RP2350.2` | `active` | slice q: the USB controller; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions, the processors' own block, the timers, the watchdog, the boot RAM, the power-on machine, the ring oscillator, the flash interface, the cache of the external memories, the identity and the settings |
 | 3 | `MCU-RP2350.3` | `active` | slice d: what the chip is made of as data; done: programs as text, the chip, the boot program |
-| 4 | `MCU-RP2350.4` | `active` | slice b: the board as a machine, and its command; done: one run for all boards with a microcontroller |
+| 4 | `MCU-RP2350.4` | `active` | slice c: its description, judged by rules; done: one run for all boards with a microcontroller, the board as a machine and its command |
 
 ## Decisions
 
@@ -285,6 +304,7 @@ RP2040's, which have models.
 | `2026-12-31` | `MCU-RP2350.3` b | programs on the chip, written as text; every line of the chip changed in turn | 1440 tests pass, 50 of them the chip's own; 589 of 589 changes noticed |
 | `2026-12-31` | `MCU-RP2350.3` c | programs that the boot program finds, enters and serves; each of its lines left out or changed in turn | 1464 tests pass, 24 of them the boot program's own; 524 of 524 changes noticed |
 | `2026-12-31` | `MCU-RP2350.4` a | the command's tests, unchanged; planted faults in the shared part | 134 and 32 tests pass; 18 of 18 faults caught |
+| `2026-12-31` | `MCU-RP2350.4` b | the board's and the command's tests; every line of the board changed in turn; planted faults in the command; the example in C; a program with the maker's library | 1472 and 145 tests pass; 54 of 54 changes and 23 of 23 faults noticed; the example greets, answers and ends; the program with the library does what it promises |
 
 ## Commit Log
 
@@ -313,6 +333,7 @@ RP2040's, which have models.
 | `MCU-RP2350.3` b | `SEMULITH-PT-0021` | `rp2350.rs`: the chip |
 | `MCU-RP2350.3` c | `SEMULITH-PT-0022` | `rp2350/rom.s`: the boot program |
 | `MCU-RP2350.4` a | `SEMULITH-PT-0023` | `board/micro.rs`: one run for four boards |
+| `MCU-RP2350.4` b | `SEMULITH-PT-0024` | `pico-2-lab-v0`: `pico2.rs`, and `semulith board run --board pico-2-lab-v0` |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -500,8 +521,17 @@ RP2040's, which have models.
 - [x] **NO REGRESSION** — `cargo test -p semulith-cli --bin semulith` → `test result: ok. 32 passed; 0 failed`. No test of another board or command was changed.
 - [x] **LOCKSTEP** — nothing changes for a person who uses the command, so the book stays as it is; the live documents name the step.
 
+`MCU-RP2350.4` slice b (`2026-12-31`, `SEMULITH-PT-0024`):
+
+- [x] **ROOT CAUSE (the issue)** — no board had an RP2350: `git ls-files crates/semulith-board/src/pico2.rs` named no file, and the command refused the name, `rc=2`.
+- [x] **FIX** — `crates/semulith-board/src/pico2.rs`, `pico/outside.rs` for both Picos, `crates/semulith-cli/src/board/pico2.rs`, and the example `examples/pico2/`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-cli --test board` → `test result: ok. 145 passed; 0 failed`; `cargo test -p semulith-board --lib` → `test result: ok. 1472 passed; 0 failed`; 65 changes to the lines of the board, 7 refused by the compiler, 4 that change nothing, and 54 of the other 54 noticed; 23 faults planted in the command, all caught.
+- [x] **NO REGRESSION** — the tests of the first Pico, whose surroundings moved to their own file, and of the other boards are among these: `test result: ok. 145 passed; 0 failed`.
+- [x] **LOCKSTEP** — the book's pages "First steps", "Boards with a microcontroller" and "Commands" with the example, `README.md`, the plan's chapter, the toolbox, the live documents. The board has no dossier yet: that is slice c, and the tree says so.
+
 ## Changelog
 
+- `2026-12-31`: `.4` slice b (`SEMULITH-PT-0024`): the Raspberry Pi Pico 2 runs programs from the command.
 - `2026-12-31`: `.4` slice a (`SEMULITH-PT-0023`): one run for all boards with a microcontroller.
 - `2026-12-31`: `.3` slice c (`SEMULITH-PT-0022`): the boot program of the RP2350.
 - `2026-12-31`: `.3` slice b (`SEMULITH-PT-0021`): the RP2350 as a machine.

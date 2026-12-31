@@ -335,3 +335,11 @@
   (why "MCU-RP2040.4: the memory for programs on the Raspberry Pi Pico. The model follows the data sheet of a larger sister, the W25Q128JV, which wants the mode bits Fxh and does not say what others do. The second boot stage of the Pico sets them to A0h so that later reads have no command. What the memory does with each value of those bits is an open point until its own data sheet is here, and so are its identification and the times of its writes")
   (doc "w25q16jv.pdf, from Winbond's page of the product")
   (updated "2026-12-30"))
+
+(request
+  (id "REQ-FLASH-W25Q32RV")
+  (status open)
+  (wanted "the data sheet of the Winbond W25Q32RV, a serial NOR flash memory of 32 Mbit")
+  (why "MCU-RP2350.4: the memory for programs on the Raspberry Pi Pico 2. The model has the commands of the W25Q16JV and the W25Q128JV for it. Whether this newer family has the same ones, what it wants in the mode bits, its identification and the times of its writes are open points until its own data sheet is here")
+  (doc "w25q32rv.pdf, from Winbond's page of the product; asked for at chipdoc as MCP-REQ-85ab026cc60e")
+  (updated "2026-12-31"))

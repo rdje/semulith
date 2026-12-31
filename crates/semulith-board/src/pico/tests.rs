@@ -1,5 +1,7 @@
 use super::*;
+use crate::rp2040::Around;
 use crate::rp2040_clocks::Clock;
+use crate::serial_line::Time;
 use crate::spi::Frame;
 use semulith_armv6m::asm::{assemble, Program};
 
@@ -500,7 +502,8 @@ fn what_is_on_the_board() {
     sends(&[0x20, 0, 0, 0]);
     assert_eq!(sends(&[0x05, 0]) & 1, 1, "it erases");
     let steps = (0..1_000_000).find(|_| sends(&[0x05, 0]) & 1 == 0);
-    assert!(steps.is_some_and(|steps| steps > 10), "{steps:?}");
+    // 45 ms are 5400 times 100 cycles, and two have passed before.
+    assert_eq!(steps, Some(5_398));
     assert_eq!(run.board.flash().bytes()[0], 0xFF);
 }
 

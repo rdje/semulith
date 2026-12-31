@@ -99,6 +99,60 @@ With `--serial-script FILE` or `--serial-live FILE` you can talk to a program. Z
 - **Blocks of the chip that have no model yet:** USB; the DMA controller, PWM and SPI; the real-time clock, the analog converter and I²C; the programmable blocks (PIO). A program that needs one of them stops at its first access.
 - **Not there yet:** `--save`, snapshots, `semulith board hardware` and `semulith board probe`. The board starts again by itself, so there is no `--restarts`.
 
+## The Raspberry Pi Pico 2
+
+`pico-2-lab-v0` is the board with the chip RP2350. This chip has two pairs of processors, and a program is made for one of them: two Arm ones, or two of the kind Hazard3 for RISC-V. The model has the two for RISC-V. With them
+come 520 KiB of RAM, 4 MiB of flash memory, a light at pin 25, the button BOOTSEL, and a serial port at the pins 0 and 1, where a terminal listens at 115,200 bits a second.
+
+### A first program
+
+`examples/pico2/` has a C program that greets, switches the light on, repeats what you type, and ends after Enter:
+
+```c
+{{#include ../../../../examples/pico2/hello.c}}
+```
+
+`start.s` beside it is what runs before `main`. It begins with five words that every program for this chip needs: by them the boot program knows that this is a program, and for which processors.
+`link.ld` says what goes where. With `clang` and `ld.lld`:
+
+```sh
+cd examples/pico2
+FOR="--target=riscv32-unknown-elf -march=rv32imac_zicsr -mabi=ilp32"
+clang $FOR -c start.s -o start.o
+clang $FOR -mcmodel=medany -O2 -ffreestanding -c hello.c -o hello.o
+ld.lld -T link.ld start.o hello.o -o hello.elf
+```
+
+`typed.script` is the one of the HiFive1 above: it waits for the question and types `hi`.
+
+```sh
+semulith board run hello.elf --board pico-2-lab-v0 --serial-script typed.script
+```
+
+```text
+Hello from the Raspberry Pi Pico 2
+> hi
+bye
+board run: ended after 73736 steps; pc = 0x1000006c, a0 = 0x0
+the board was on for 0.011 s; the clock of the processors runs at 12000000 Hz now
+the light went on 1 times, and is off
+```
+
+### What to know
+
+- **Build for RISC-V.** The maker's tools do that with `PICO_PLATFORM=rp2350-riscv`. A file for the Arm processors is refused, and the message says this.
+- **With the maker's library (pico-sdk),** add `PICO_RUNTIME_SKIP_INIT_USB_POWER_DOWN=1` to the compile definitions of your program. The library's start looks at the USB block in every program, and USB has no model
+  yet: without this setting the run ends with a load access fault. A program built in this way ran with version 2.1.1: `printf` over the serial port, both processors, alarms and a timer, at 150 MHz.
+- **Coming from the first Pico?** Three things are different. After a reset every pin is cut off until the program clears bit 8 in the pin's register of `PADS_BANK0`. The addresses of most devices have moved. And the
+  processors begin with the ring oscillator, at about 11 MHz, until the program chooses the crystal.
+- **A program ends** when both processors stay where they are and nothing can come any more. It has crashed when a processor stays in its handler for exceptions, or when the same exception comes there again: exit status 1.
+  A program of the maker's library stops at a breakpoint when it is over, so the report says "breakpoint" for it.
+- **What the command tells you:** the same as for the first Pico, and besides that when the boot program has found nothing to start.
+- **Blocks of the chip that have no model yet:** the Arm processors, USB, the DMA controller, PWM, SPI, I²C, the analog converter, the programmable blocks (PIO), the fast serial transmitter (HSTX), SHA-256, the random
+  numbers, the memory that is written once, and the power manager. An access to one of them is refused, and the report counts it.
+- **The flash memory** has the commands of its family. Its own data sheet is not here yet.
+- **Not there yet:** `--save`, snapshots, `--boot-rom`, `semulith board hardware` and `semulith board probe`. The board starts again by itself, so there is no `--restarts`.
+
 ## The Arduino UNO
 
 `uno-r3-lab-v0` is the Arduino UNO R3 with the chip ATmega328P: a processor of eight bits at 16 MHz, 2 KiB of RAM, 32 KiB of program memory, 1 KiB that keeps its contents (EEPROM), a light at pin 13, a reset button, and

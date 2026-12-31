@@ -10,9 +10,9 @@ with reproducible evidence.
 | CPU | RISC-V, 64 and 32 bits; Arm Cortex-M0+ and M4; AVR: [the list](docs/book/src/models.md) |
 | DSP | `dsp56300-lab-v0`, a subset |
 | Device | serial ports, Ethernet, timer, interrupt controller, disk, test device |
-| Board | `netboard-`, `virtboard-`, `computer-`, `oddboard-`, `hifive1b-`, `pico-`, `uno-r3-`, `microbit-v2-lab-v0`: `semulith board run` |
-| MCU | FE310-G002, RP2040, ATmega328P, nRF52833: the last four boards |
-| GPU, NPU | goals; no model yet |
+| Board | `netboard-`, `virtboard-`, `computer-`, `oddboard-`, `hifive1b-`, `pico-`, `pico-2-`, `uno-r3-`, `microbit-v2-lab-v0`: `semulith board run` |
+| MCU | FE310-G002, RP2040, RP2350, ATmega328P, nRF52833: the last five boards |
+| GPU, NPU | no model yet |
 
 Its first consumer is **archogen**, which generates specific-purpose operating systems from
 its eADL source of truth and needs platform contracts to run them against.
@@ -28,10 +28,10 @@ its eADL source of truth and needs platform contracts to run them against.
 
 | Read | For |
 | --- | --- |
-| [`ROADMAP.md`](ROADMAP.md) | direction, decisions, milestones P0–P7, dependency graph, acceptance gates |
+| [`ROADMAP.md`](ROADMAP.md) | direction, decisions, milestones, dependencies, acceptance gates |
 | [`RULES.md`](RULES.md) | the normative engineering rules, with stable IDs |
 | [`docs/`](docs/) | the detailed contracts — architecture, evidence and gates, CPU/environment, archogen |
-| [`CLAUDE.md`](CLAUDE.md) · [`AGENTS.md`](AGENTS.md) | how agents track, prove and commit their work |
+| [`CLAUDE.md`](CLAUDE.md) · [`AGENTS.md`](AGENTS.md) | how agents track and commit their work |
 | [`docs/book/`](docs/book/) | the mdBook |
 
 ## Layout

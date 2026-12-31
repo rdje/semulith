@@ -81,6 +81,7 @@ A program that never ends stops after 100,000,000 instructions, or after as many
 | `clockboard-lab-v0` | a serial port, a timer, an interrupt controller and a clock with the date and an alarm | `0x8000_0000` |
 | `hifive1b-lab-v0` | SiFive's HiFive1 Rev B, with a microcontroller of 32 bits, three lights and a serial port | `0x2001_0000`, in the flash memory |
 | `pico-lab-v0` | the Raspberry Pi Pico, with two Arm processors, a light, a button and a serial port | `0x1000_0000`, in the flash memory |
+| `pico-2-lab-v0` | the Raspberry Pi Pico 2 with its two RISC-V processors, a light, a button and a serial port | `0x1000_0000`, in the flash memory |
 | `uno-r3-lab-v0` | the Arduino UNO R3, with a processor of eight bits, a light, a button and a serial port | `0`, in the program memory |
 | `microbit-v2-lab-v0` | the micro:bit V2, with an Arm processor, 25 lights, two buttons, a motion sensor and a serial port | `0`, in the flash memory |
 
@@ -118,7 +119,7 @@ login to the end, has 4,661,850,805 of them.
 
 ## What does not work yet
 
-- The command runs programs for RISC-V with 64 bits, for the HiFive1, for the Raspberry Pi Pico, for the Arduino UNO and for the micro:bit V2. The other processors in [The models](../models.md) have no board that the command knows.
+- The command runs programs for RISC-V with 64 bits, for the HiFive1, for the Raspberry Pi Pico and the Pico 2, for the Arduino UNO and for the micro:bit V2. The other processors in [The models](../models.md) have no board that the command knows.
 - It is a model that is made to be right and to be read. It is much slower than a real computer.
 - Nothing here is connected to your own network. The other end of the network card is a program that you name, or nobody.
 - The boards follow no real board to the last detail. Each board's book says what it leaves out.

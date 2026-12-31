@@ -94,6 +94,7 @@ pub mod nrf52_line;
 pub mod oddboard;
 pub mod otp;
 pub mod pico;
+pub mod pico2;
 pub mod plic;
 pub mod prci;
 pub mod probe;
