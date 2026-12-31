@@ -1,6 +1,7 @@
 use super::bus::OnBus;
 use super::*;
 use crate::nrf52833_ficr::Package;
+use crate::nrf52833_spim::tests::Other as SpiOther;
 use crate::nrf52833_twim::tests::other::Other;
 use semulith_armv7m::asm::{assemble, Program};
 use semulith_core::env::{BoundaryError, Environment, Failure, Request, Response};
@@ -14,6 +15,7 @@ mod places;
 mod power;
 mod pulses;
 mod signals;
+mod spi;
 mod watch;
 
 /// Cycles of 16 MHz in a millisecond.
@@ -48,6 +50,8 @@ struct Outside {
     wires: Vec<(u32, u32)>,
     /// A device on two wires, with its pins for SCL and SDA.
     other: Option<(Other, [u32; 2])>,
+    /// A device for SPI, with its pins for SCK, MOSI and MISO.
+    spi: Option<(SpiOther, [u32; 3])>,
     /// Voltages that are neither high nor low: from a time on, at a pin, in microvolts.
     volts: Vec<(u64, u32, Option<i32>)>,
 }
@@ -73,6 +77,12 @@ impl Around for Outside {
             }
             let [scl, sda] = [is_free(pins[0]) && other.scl, is_free(pins[1]) && other.sda];
             other.sees(scl, sda);
+        }
+        if let Some((other, [sck, mosi, miso])) = &mut self.spi {
+            let is_high = |pin: &u32| (ours.driven & ours.high) >> pin & 1 != 0;
+            other.sees(is_high(sck), is_high(mosi));
+            levels.driven |= 1 << *miso;
+            levels.high = levels.high & !(1 << *miso) | u64::from(other.miso()) << *miso;
         }
         levels
     }

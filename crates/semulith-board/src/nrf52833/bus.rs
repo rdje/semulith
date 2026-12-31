@@ -4,7 +4,7 @@
 //! instruction and for three if it has not (§4.1.3.1, §4.3.5). A device behind the slower bridge delays a read by two cycles: "a one to
 //! three-cycle delay" (§6.1.8). What a program stores goes on by itself.
 
-use super::number::{NVMC_ACL, UARTE0};
+use super::number::{NVMC_ACL, SPIM2, TWIM0, TWIM1, UARTE0};
 use super::Rest;
 use crate::bus::Region;
 use crate::nrf52833_acl::{Access, Answer, Asker};
@@ -47,6 +47,21 @@ const SECOND_PORT: u64 = 0x300;
 const FLASH_WAITS: u64 = 2;
 const MISS_WAITS: u64 = 3;
 const DEVICE_WAITS: u64 = 2;
+/// The registers of a device for its tasks, events, shortcuts and interrupts are before this offset, and its own ones behind it (§6.1).
+const SIGNALS: u64 = 0x400;
+
+/// Offset of the register that turns a device on.
+const ENABLE: u64 = 0x500;
+
+/// What a program writes there to turn on a device at this place that has no model: the older master and the slave for SPI (§6.22, §6.24),
+/// and the older master and the slave for two wires (§6.27, §6.30).
+const fn missing(number: u32) -> &'static [u64] {
+    match number {
+        TWIM0 | TWIM1 => &[1, 2, 5, 9],
+        SPIM2 => &[1, 2],
+        _ => &[],
+    }
+}
 
 /// Where a section of the memory begins, and its size.
 pub(super) fn section(part: usize, section: u32) -> (usize, usize) {
@@ -266,15 +281,21 @@ impl<'a> OnBus<'a> {
         if number == NVMC_ACL {
             self.may_erase(offset, data)?;
         }
-        let Some(blocks) = self.rest.at(number) else {
+        let is_missing =
+            data.is_some_and(|data| offset == ENABLE && missing(number).contains(&(data & 0xF)));
+        let Some(blocks) = self.rest.at(number).filter(|_| !is_missing) else {
             self.rest.notes.unmodelled += 1;
             return Err(Failure::AccessFault);
         };
-        // Where two devices share the place, a register belongs to one of them or to both.
+        // Where two devices share the place, a register belongs to one of them or to both. The signals of both count then, and what else
+        // they have is read from the first one.
         let (mut word, mut is_stray) = (0, true);
         for block in blocks.into_iter().flatten() {
             let before = block.signals().strays();
-            word |= access(block, offset, width, data)?;
+            let answer = access(block, offset, width, data)?;
+            if is_stray || offset < SIGNALS {
+                word |= answer;
+            }
             is_stray &= block.signals().strays() != before;
         }
         self.rest.notes.strays += u64::from(is_stray);

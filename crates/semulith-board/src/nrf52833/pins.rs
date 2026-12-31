@@ -178,7 +178,7 @@ impl Wiring {
     }
 }
 
-/// The serial ports, the two-wire masters, the pulse units and the channels for events take their pins, and every other pin goes back to its registers.
+/// The serial ports, the masters, the pulse units and the channels for events take their pins, and every other pin goes back to its registers.
 fn take(
     ports: &mut [Port; 2],
     events: &PinEvents,

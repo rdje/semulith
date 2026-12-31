@@ -284,8 +284,8 @@ what the lights showed last:
 accesses to a device of the chip where it has no such register: 1
 ```
 
-The buttons, `temperature`, `accelerometer`, `pin0.read_analog`, `i2c` and files work. So do `music`, `speech`, `audio`, `neopixel` and `write_analog`, but nothing shows you yet what the loudspeaker plays or what a pin does. A program that
-uses `spi` or `radio` gets a fault, because the chip's parts for them have no model yet.
+The buttons, `temperature`, `accelerometer`, `pin0.read_analog`, `i2c` and files work. So do `music`, `speech`, `audio`, `neopixel`, `write_analog` and `spi`, but nothing shows you yet what the loudspeaker plays or what a pin does, and no
+device answers at the pins of `spi`: it reads zeros. A program that uses `radio` gets a fault, because the chip's part for it has no model yet.
 `compass.heading` first wants you to tilt the board until all lights are on, and you cannot do that yet. The logo says that it is touched.
 
 ### What to know
@@ -298,7 +298,7 @@ uses `spi` or `radio` gets a fault, because the chip's parts for them have no mo
 - **What the command tells you:** the lights, how often the chip started, and what a real board would not show: characters at a rate that the terminal does not read, accesses to an address where nothing is, to a memory that was
   switched off, or to a block of the chip that has no model yet, and a pin that the chip and the board drove to different levels.
 - **The board lies still on a table,** its lights up, at 25 degrees, in the magnetic field of the middle of Europe. That is what the sensor measures.
-- **Blocks of the chip that have no model yet:** the radio with what encrypts for it; SPI, sound from a microphone or to another chip (PDM and I²S), and USB. A program that needs one of them gets a fault at its first access.
+- **Blocks of the chip that have no model yet:** the radio with what encrypts for it; sound from a microphone or to another chip (PDM and I²S), and USB. A program that needs one of them gets a fault at its first access.
 - **Programs of MakeCode** have not been tried here yet, and a `.hex` file that is for both versions of the board at once is refused. The editors on the web give you such files.
 - **Not there yet:** options for the buttons, the logo, and how the board is held; the loudspeaker and the microphone; `--save`, snapshots, `semulith board hardware` and `semulith board probe`.
 

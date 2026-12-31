@@ -157,6 +157,13 @@ event can start a task of another device by itself, through an interconnect.
   looked at: `music.pitch(440, 200)` has a wave of 2,266 microseconds, which is 441 Hz, and the notes C4 and E4 have 262 and 330 Hz. The program believes in 44,100 values a second, so every note is a little high, as on a real board.
   Left for the board: nobody listens to the loudspeaker yet.
   Left open and worth a measurement on a board: how long a start takes, and what a unit that is turned off does with its period.
+  Slice u (`2026-12-31`, `SEMULITH-NR-0024`; evidence target/nrf/devices/spim): **`nrf52833-spim-lab-v0`**, the SPI master, dossier, book and model
+  (`crates/semulith-board/src/nrf52833_spim.rs`). 79 rules, of which the product specification leaves 41 open for a board, and 27 expected steps that were derived by hand from it.
+  The chip has all four masters at once, with their interrupts 3, 4, 35 and 47. The first two share their places with the two-wire masters. A register that both have is read from the one that was on last, and the events are those of both.
+  The older master and the slave for SPI, and those for two wires, share these places too and have no model. A program that turns one on gets a fault, and it is counted. Until now it would have waited for ever.
+  MicroPython on the micro:bit V2 has `spi` with it: it uses the third master at 1 Mbps, and sees the end of three bytes 27 microseconds after their start.
+  The pins of the chip change once in a cycle of 16 MHz here, so the two rates above 8 Mbps, which only the fourth master has, take as long as 8 Mbps.
+  Left open and worth a measurement on a board: MOSI between two transactions, and the exact times around CSN.
 
 - ID: `MCU-NRF52833.3` — **the chip, composed**
   Status: `active` (`2026-12-31`)
@@ -214,7 +221,7 @@ event can start a task of another device by itself, through an interconnect.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-NRF52833.2` | `active` | slice u: the SPI master; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists, the factory registers, the older serial port, the two-wire master, the memory watch unit, the analog-to-digital converter, the pulse unit |
+| 1 | `MCU-NRF52833.2` | `active` | slice v: the radio; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists, the factory registers, the older serial port, the two-wire master, the memory watch unit, the analog-to-digital converter, the pulse unit, the SPI master |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
 | 3 | `MCU-NRF52833.3` | `active` | slice b: more devices; done: the chip |
 | 4 | `MCU-NRF52833.4` | `active` | slice c: its description, judged by rules; done: the motion sensor, the board as a machine and its command |
@@ -259,6 +266,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-31` | `MCU-NRF52833.2` r | the tests and checks of the memory watch unit; every line of the model changed in turn | 1142 tests pass; 113 of 113 changes noticed |
 | `2026-12-31` | `MCU-NRF52833.2` s | the tests and checks of the analog-to-digital converter; every line of the model changed in turn | 1163 tests pass; 277 of 277 changes noticed |
 | `2026-12-31` | `MCU-NRF52833.2` t | the tests and checks of the pulse unit; every line of the model changed in turn | 1176 tests pass; 227 of 227 changes noticed |
+| `2026-12-31` | `MCU-NRF52833.2` u | the tests and checks of the SPI master; every line of the model changed in turn | 1194 tests pass; 358 of 358 changes noticed |
 
 ## Commit Log
 
@@ -287,6 +295,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.2` r | `SEMULITH-NR-0021` | the memory watch unit |
 | `MCU-NRF52833.2` s | `SEMULITH-NR-0022` | the analog-to-digital converter |
 | `MCU-NRF52833.2` t | `SEMULITH-NR-0023` | the pulse unit |
+| `MCU-NRF52833.2` u | `SEMULITH-NR-0024` | the SPI master |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -474,8 +483,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1176 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-NRF52833.2` slice u (`2026-12-31`, `SEMULITH-NR-0024`):
+
+- [x] **ROOT CAUSE (the issue)** — the SPI master of the nRF52833 had no model: `git ls-files crates/semulith-board/src/nrf52833_spim.rs` named no file.
+- [x] **FIX** — `profiles/nrf52833-spim-lab-v0/`, `docs/models/nrf52833-spim-lab-v0/`, `crates/semulith-board/src/nrf52833_spim.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`, and the places of the four in the chip: `nrf52833.rs`, `nrf52833/bus.rs`, `nrf52833/tests/spi.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1194 passed; 0 failed`, with the 27 expected steps and 158 checks; `python3 -B target/avr/allmut.py 4 nrf52833_spim.rs` → 358 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1194 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.2` slice u done (`SEMULITH-NR-0024`): the SPI master.
 - `2026-12-31`: `.2` slice t done (`SEMULITH-NR-0023`): the pulse unit.
 - `2026-12-31`: `.2` slice s done (`SEMULITH-NR-0022`): the analog-to-digital converter.
 - `2026-12-31`: `.2` slice r done (`SEMULITH-NR-0021`): the memory watch unit.

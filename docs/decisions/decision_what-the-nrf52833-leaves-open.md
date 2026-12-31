@@ -24,8 +24,10 @@ A device that moves a buffer and the processor do not wait for each other at the
 **Events.** The interconnect sees an event in the cycle in which it happens, and its task starts in the next one. A task that the interconnect starts in a device
 without a model is counted, and nothing happens.
 
-**Two devices at one number.** The clock and the power control share an address, and so do the flash controller and the access lists, and the
-two kinds of serial port. Both see each access. A register belongs to one of them or to both, and an access is a stray only if it belongs to neither.
+**Two devices at one number.** The clock and the power control share an address, and so do the flash controller and the access lists, the
+two kinds of serial port, and the first two masters for SPI with those for two wires. Both see each access. A register belongs to one of them or to both, and an access is a stray only if it belongs to neither.
+The tasks, events and interrupts are those of both. Another register that both have is read from the one that was on last (`2026-12-31`). In the real chip it is one register, and a program shall "not rely on configuration values that may
+be inherited from the peripheral that was disabled" (§6.1.2). The older masters and the slaves share these places too and have no model: to turn one on is a fault, and counted.
 
 **Memory.** It holds the complement of its addresses when power comes, so that no program can rely on zeros, and keeps its words over a
 reset. A section that is off reads 0, takes no write and loses what it had. The accesses are counted.
@@ -41,6 +43,9 @@ The random numbers go on where they were, and the temperature is the world's.
 **A low supply.** The comparator that warns of it, and locks the flash, works only while the fast clock runs (§5.3.1.5). Here that is while the processor runs, a device works that counts with this clock, a
 serial port listens, the crystal runs, or the program asked for constant answers. This is looked at when the supply changes and when the processor falls asleep or wakes. So a sleeping chip is warned when it wakes.
 
+**The SPI masters** (`2026-12-31`). The pins change once in a cycle of 16 MHz, and what a master reads is the level from before that cycle. So no half of a bit is shorter than one cycle, and the two rates above
+8 Mbps take as long as 8 Mbps. No byte is lost by it. A program that measures the time of a fast transaction sees the difference.
+
 **The converter** (`2026-12-31`). It asks for the voltages in the last cycle of the time in which a channel listens. A pin has the voltage that the board gives it. If the board gives none, a pin that is
 driven or pulled, by whom ever and however weakly, has the voltage of VDD or 0 by its level, and any other pin has none: then the resistors of the converter decide. A pull of 10 MOhm would not hold a
 real pin at the supply while the converter listens. VDDH is VDD unless it has a supply of its own.
@@ -52,7 +57,7 @@ any other one. So is what the processor saves and loads by itself around an inte
 
 **Rest.** The chip rests when its processor sleeps, or jumps to where it is, and no device runs that could wake it. A board ends a run then.
 
-**What has no model.** The radio and what encrypts for it, the NFC tag, the serial interface SPI, the comparators, the decoder of a
+**What has no model.** The radio and what encrypts for it, the NFC tag, the comparators, the decoder of a
 turning knob, the sound units, and USB. An access is a fault, and counted, so that a program does not go on
 with zeros that look like an answer.
 

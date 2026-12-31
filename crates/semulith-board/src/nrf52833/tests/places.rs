@@ -77,6 +77,17 @@ pub(super) fn deeds() -> Vec<Deed> {
         ];
         add(number, &before, [8, 0x124, 9], 24 + 10 * 160, true);
     }
+    // A byte at 8 Mbps: the first bit comes after a microsecond, and each of them has two cycles.
+    for number in [3, 4, 35, 47] {
+        let before = [
+            (0x508, 13),
+            (0x500, 7),
+            (0x524, 0x8000_0000),
+            (0x544, 0x2000_0100),
+            (0x548, 1),
+        ];
+        add(number, &before, [0x10, 0x118, 6], 16 + 8 * 2, true);
+    }
     // A channel that listens for 3 microseconds: 80 cycles.
     let before = [
         (0x500, 1),
@@ -241,7 +252,7 @@ fn every_device_is_heard() {
 fn stops(number: u32) -> &'static [u64] {
     match number {
         0 | 2 | 40 => &[0x04, 0x0C],
-        3 | 4 => &[0x14],
+        3 | 4 | 35 | 47 => &[0x14],
         7 => &[0x08],
         28 | 33 | 34 | 45 => &[0x04, 0x10],
         8..=10 | 26 | 27 => &[0x04, 0x10],
@@ -335,7 +346,7 @@ fn a_device_at_work_is_no_rest() {
 }
 
 /// What the devices have, but for the memories and the random numbers.
-fn state(bench: &Bench) -> [String; 16] {
+fn state(bench: &Bench) -> [String; 17] {
     let rest = &bench.chip.rest;
     [
         format!("{:?}", rest.lists),
@@ -353,6 +364,7 @@ fn state(bench: &Bench) -> [String; 16] {
         format!("{:?}", rest.older),
         format!("{:?}", rest.masters),
         format!("{:?}", rest.pulses),
+        format!("{:?}", (&rest.spis, rest.is_second)),
         format!(
             "{:?}",
             (
@@ -408,7 +420,7 @@ fn a_reset_reaches_every_device() {
         case.extend([(base + 0x304, 1 << deed.bit), (base + deed.task, 1)]);
         cases.push(case);
     }
-    let mut changed = [false; 16];
+    let mut changed = [false; 17];
     for case in &cases {
         let mut bench = Bench::new("main: b main");
         for (addr, data) in case {
@@ -424,7 +436,7 @@ fn a_reset_reaches_every_device() {
         assert!(!bench.chip.rest.random.is_running() && !bench.chip.rests());
     }
     assert_eq!(
-        changed, [true; 16],
+        changed, [true; 17],
         "each of them was something else before"
     );
 }

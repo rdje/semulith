@@ -8,7 +8,7 @@
 //! **Time** counts in cycles of 16 MHz, from which every device runs. The processor makes four of its cycles in one of them. An instruction
 //! happens whole at its beginning; then its cycles pass for everything else, those among them that a memory makes it wait.
 //!
-//! What has no model yet: the radio and what encrypts for it, the NFC tag, the serial interface SPI, the
+//! What has no model yet: the radio and what encrypts for it, the NFC tag, the
 //! comparators, the decoder, the sound units, and USB. An access to one of them is a fault, and counted.
 
 pub mod bus;
@@ -28,6 +28,7 @@ use crate::nrf52833_pwm::Pulses;
 use crate::nrf52833_rng::RandomNumbers;
 use crate::nrf52833_rtc::Counter;
 use crate::nrf52833_saadc::Converter;
+use crate::nrf52833_spim::{Can, Master as SpiMaster};
 use crate::nrf52833_temp::Thermometer;
 use crate::nrf52833_timer::Timer;
 use crate::nrf52833_twim::Master;
@@ -66,9 +67,9 @@ pub mod number {
     pub const CLOCK_POWER: u32 = 0;
     /// The first serial port. The second one is [`UARTE1`].
     pub const UARTE0: u32 = 2;
-    /// The first two-wire master.
+    /// The first two-wire master, and the first SPI master at the same place.
     pub const TWIM0: u32 = 3;
-    /// The second one.
+    /// The second one of both.
     pub const TWIM1: u32 = 4;
     /// The events of pins.
     pub const GPIOTE: u32 = 6;
@@ -102,6 +103,8 @@ pub mod number {
     pub const PWM1: u32 = 33;
     /// The third one.
     pub const PWM2: u32 = 34;
+    /// The third SPI master.
+    pub const SPIM2: u32 = 35;
     /// The third counter.
     pub const RTC2: u32 = 36;
     /// The floating-point unit of the processor.
@@ -110,10 +113,12 @@ pub mod number {
     pub const UARTE1: u32 = 40;
     /// The fourth pulse unit.
     pub const PWM3: u32 = 45;
+    /// The fourth SPI master, which can do more than the others.
+    pub const SPIM3: u32 = 47;
 }
 use number::{
     CLOCK_POWER, EGU0, FPU, GPIOTE, MWU, NVMC_ACL, PPI, PWM0, PWM1, PWM2, PWM3, RNG, RTC0, RTC1,
-    RTC2, SAADC, TEMP, TIMER0, TIMER3, TWIM0, TWIM1, UARTE0, UARTE1, WDT,
+    RTC2, SAADC, SPIM2, SPIM3, TEMP, TIMER0, TIMER3, TWIM0, TWIM1, UARTE0, UARTE1, WDT,
 };
 
 /// What the chip's owner knows and the specification leaves open.
@@ -203,6 +208,10 @@ struct Rest {
     /// The port at the address of the first one. The two share their registers, and one of them is on.
     older: OlderSerial,
     masters: [Master; 2],
+    /// The first two share the places and the registers of the two-wire masters.
+    spis: [SpiMaster; 4],
+    /// At the places 2, 3 and 4 there are two devices, of which one is on. This says for each whether the second one was the last.
+    is_second: [bool; 3],
     pulses: [Pulses; 4],
     wiring: Wiring,
     /// The interrupts that the devices request, but for that of the processor's own unit.
@@ -483,6 +492,9 @@ impl Rest {
             serials: [Serial::new(), Serial::new()],
             older: OlderSerial::new(),
             masters: [Master::new(), Master::new()],
+            spis: [Can::Less, Can::Less, Can::Less, Can::All]
+                .map(|can| SpiMaster::new(can).for_pins_every(CYCLES as u32)),
+            is_second: [false; 3],
             pulses: std::array::from_fn(|_| Pulses::new()),
             wiring: Wiring::new(),
             lines: 0,
@@ -513,6 +525,8 @@ impl Rest {
         self.notes.resets += u64::from(why != Reset::PowerOn);
         self.older = OlderSerial::new();
         self.masters.fill_with(Master::new);
+        self.spis.iter_mut().for_each(SpiMaster::reset);
+        self.is_second = [false; 3];
         self.pulses.fill_with(Pulses::new);
         if why.reaches(Part::Pins) {
             self.ports = ports();
@@ -530,15 +544,24 @@ impl Rest {
         self.hear(WDT);
     }
 
-    /// The devices at the place with this number. Three of them have two.
+    /// The devices at the place with this number. Five of them have two. If these have the same registers, the one that was on last comes first.
     fn at(&mut self, number: u32) -> Option<[Option<&mut dyn Block>; 2]> {
         let at = |first: u32| (number - first) as usize;
         let one: &mut dyn Block = match number {
             CLOCK_POWER => return Some([Some(&mut self.clock), Some(&mut self.power)]),
-            UARTE0 => return Some([Some(&mut self.serials[0]), Some(&mut self.older)]),
+            UARTE0..=4 => {
+                let n = at(UARTE0);
+                let mut two: [&mut dyn Block; 2] = match number {
+                    UARTE0 => [&mut self.serials[0], &mut self.older],
+                    _ => [&mut self.masters[n - 1], &mut self.spis[n - 1]],
+                };
+                if self.is_second[n] {
+                    two.reverse();
+                }
+                return Some(two.map(Some));
+            }
             NVMC_ACL => return Some([Some(&mut self.flash), Some(&mut self.lists)]),
             UARTE1 => &mut self.serials[1],
-            TWIM0..=4 => &mut self.masters[at(TWIM0)],
             GPIOTE => &mut self.pin_events,
             SAADC => &mut self.converter,
             TIMER0..=10 => &mut self.timers[at(TIMER0)],
@@ -555,6 +578,8 @@ impl Rest {
             PWM1 => &mut self.pulses[1],
             PWM2 => &mut self.pulses[2],
             PWM3 => &mut self.pulses[3],
+            SPIM2 => &mut self.spis[2],
+            SPIM3 => &mut self.spis[3],
             MWU => &mut self.watch,
             _ => return None,
         };
@@ -613,9 +638,18 @@ impl Rest {
                     self.clock.turn_off();
                 }
             }
-            GPIOTE | UARTE0 | UARTE1 | TWIM0 | TWIM1 | PWM0 | PWM1 | PWM2 | PWM3 => {
+            UARTE0 | TWIM0 | TWIM1 => {
+                let on = [
+                    [self.serials[0].is_on(), self.older.is_on()],
+                    [self.masters[0].is_on(), self.spis[0].is_on()],
+                    [self.masters[1].is_on(), self.spis[1].is_on()],
+                ];
+                for (is_second, on) in self.is_second.iter_mut().zip(on) {
+                    *is_second = *is_second && !on[0] || on[1];
+                }
                 self.wiring.retake();
             }
+            GPIOTE | UARTE1 | PWM0 | PWM1 | PWM2 | PWM3 | SPIM2 | SPIM3 => self.wiring.retake(),
             RTC0 | RTC1 | RTC2 | WDT => self.need_slow_clock(),
             _ => {}
         }
@@ -630,6 +664,7 @@ impl Rest {
             || self.serials.iter().any(Serial::is_working)
             || self.older.is_working()
             || self.masters.iter().any(Master::is_working)
+            || self.spis.iter().any(SpiMaster::is_working)
             || self.pulses.iter().any(Pulses::is_working)
             || self.flash.is_busy()
     }
@@ -719,6 +754,7 @@ impl Rest {
         }
         self.serial_lines();
         self.two_wires();
+        self.spis();
         self.pulses();
         self.converts(around);
         self.pins_move(around)
@@ -800,6 +836,26 @@ impl Rest {
         }
     }
 
+    /// The SPI masters work for a cycle, which has four of theirs. What they read is the level that a pin had before it.
+    fn spis(&mut self) {
+        let levels = self.wiring.inputs();
+        for (n, place) in [TWIM0, TWIM1, SPIM2, SPIM3].into_iter().enumerate() {
+            let master = &mut self.spis[n];
+            if !master.is_on() {
+                continue;
+            }
+            // Without a pin the master reads nothing, whatever this says.
+            master.set_miso(master.input().is_some_and(|pin| levels >> pin & 1 != 0));
+            let before = master.outputs();
+            let (ram, lost) = (&mut self.ram, self.lost);
+            master.advance(CYCLES, &mut Memory { ram, lost });
+            if master.outputs() != before {
+                self.wiring.retake();
+            }
+            self.hear(place);
+        }
+    }
+
     /// The pulse units work for a cycle.
     fn pulses(&mut self) {
         for (n, place) in [PWM0, PWM1, PWM2, PWM3].into_iter().enumerate() {
@@ -852,7 +908,10 @@ impl Rest {
             &self.pin_events,
             &[outputs[0], outputs[1], self.older.outputs()],
             &self.masters.each_ref().map(Master::lines),
-            self.pulses.iter().map(Pulses::outputs),
+            self.pulses
+                .iter()
+                .map(Pulses::outputs)
+                .chain(self.spis.iter().map(SpiMaster::outputs)),
             around,
         );
         self.notes.fights += u64::from(self.wiring.fights());

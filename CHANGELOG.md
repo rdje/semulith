@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0024 (leaf MCU-NRF52833.2 slice u) — The micro:bit's chip has SPI, and MicroPython uses it
+
+A program for the micro:bit V2 can use SPI now, the way to displays, cards for files and many sensors. It gives the chip a row of bytes in the memory, and the chip sends them while it stores
+what the other device answers. In the original MicroPython `spi` works. Nothing answers at its pins yet, so what a program reads there is zeros.
+
+The chip has four such masters. One of them is faster than the others, selects the other device by itself, and says which bytes are commands. The contract has 79 rules, and each of
+358 changes to single lines was noticed by a test. Of all that MicroPython can do on the board, only `radio` still ends in a fault.
+
 ## SEMULITH-NR-0023 (leaf MCU-NRF52833.2 slice t) — The micro:bit's chip makes pulses, and MicroPython plays music
 
 A program for the micro:bit V2 can use pulses now: a pin that is high for a part of each period. A light is dimmed that way, a servo turns, a strip of lights gets its colours, and the loudspeaker plays.
@@ -251,12 +259,4 @@ The contract has 37 rules, and 10 of them are points that the data sheet leaves 
 The comparator of the ATmega328P has a model. It says at each moment which of two voltages is the higher one, which is how a program notices that a battery runs low, or takes the time of an edge with timer 1.
 
 The contract has 20 rules, and 7 of them are points that the data sheet leaves open. Each of 59 changes to single lines of the model was noticed by a test.
-
-## SEMULITH-AV-0014 (leaf MCU-AVR.2 slice l) — The Arduino UNO speaks I2C
-
-The two-wire interface of the ATmega328P has a model. Clocks, sensors, small displays and memories are connected this way: two wires for all of them, and each has an address. Arduino's library `Wire` uses it. The model sends and receives as a master and as a
-slave, waits for a chip that holds the clock, and gives way when another master wins the bus.
-
-The contract has 54 rules, and 14 of them are points that the data sheet leaves open. In the tests a program reads and writes a memory that knows nothing of the model, another master does the same with the model, and four chips on one bus send each other 240 messages, of
-which every one arrives whole. Each of 235 changes to single lines of the model was noticed by a test.
 

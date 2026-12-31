@@ -55,15 +55,15 @@ fn where_each_place_begins_and_ends() {
     assert_eq!(bench.load(0x1000_1FFC), Ok(0));
     refused(bench.byte(0x1000_2000));
     // The last device has the number 47, and there is no place behind it.
-    refused(bench.byte(0x4002_FFFF));
+    assert_eq!(bench.load(0x4002_FFFC), Ok(0));
     assert_eq!(
         (bench.chip.notes().unmodelled, bench.chip.notes().unmapped),
-        (1, 1)
+        (0, 1)
     );
     refused(bench.byte(0x4003_0000));
     assert_eq!(
         (bench.chip.notes().unmodelled, bench.chip.notes().unmapped),
-        (1, 2)
+        (0, 2)
     );
 }
 
