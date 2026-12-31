@@ -58,6 +58,7 @@ fn driven(levels: u64) -> Inputs {
         machine_timer: levels & 0x80 != 0,
         supervisor_external: levels & 0x200 != 0,
         machine_external: levels & 0x800 != 0,
+        external_lines: 0,
         time: None,
     }
 }

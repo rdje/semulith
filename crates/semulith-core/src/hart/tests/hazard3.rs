@@ -10,6 +10,8 @@ use crate::privilege::{csr_read, csr_write, PrivilegeMode};
 use crate::state_hazard3::ArchitecturalState;
 use crate::translation::AccessKind::{self, Atomic, Fetch, Load, Store};
 
+mod controller;
+
 const HANDLER: u64 = BASE + 0x400;
 const STACK: u64 = BASE + 0x800;
 
@@ -159,8 +161,8 @@ fn a_register_that_is_not_in_the_data_sheets_list_is_an_illegal_instruction() {
     let absent = [
         0x100, 0x302, 0x303, 0x3C0, 0x747, 0xC01, 0xC03, 0xC81, 0xC83,
     ];
-    // Those of its own extensions and of its breakpoints are not modelled yet; those of debug mode are for a debugger.
-    let not_yet = [0xBD0, 0xBE0, 0xBE5, 0xBF0, 0x7A0, 0x7A2, 0x7B0, 0xBFF];
+    // Those of its breakpoints are not modelled yet, and those of debug mode are for a debugger.
+    let not_yet = [0x7A0, 0x7A2, 0x7B0, 0xBFF];
     for address in absent.into_iter().chain(not_yet) {
         let mut hart = hart();
         assert!(csr_read(&hart, address).is_err(), "{address:#x}");

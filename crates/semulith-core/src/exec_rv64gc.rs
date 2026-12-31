@@ -625,6 +625,22 @@ impl<H: Hart> Frame<'_, H> {
         self.trapped = true;
     }
 
+    /// The whole instruction where its register is one of the hart's own interrupt controller: the operand says which part
+    /// of the register is read, so the read cannot come before it.
+    fn own_controller(&mut self, address: u16) -> Option<(u64, u32)> {
+        if !H::HAS_XH3IRQ {
+            return None;
+        }
+        let source = self.state.read_x((self.word >> 15 & 31) as u8) as u32;
+        match privilege::xh3irq_access(self.state, address, self.word, source)? {
+            Ok(old) => Some(Self::wide(u64::from(old), H::XLEN)),
+            Err(_) => {
+                self.deliver(2, u64::from(self.word));
+                Some((0, 64))
+            }
+        }
+    }
+
     /// What a load of `w` bits at the address `a` yields, or its fault.
     fn load(&mut self, w: u64, a: u64) -> (u64, u32) {
         let Ok(width) = access_width(w) else {
@@ -939,6 +955,9 @@ impl<H: Hart> Frame<'_, H> {
             }
             Sem::CsrRead(a) => {
                 let (addr, _) = self.run(a);
+                if let Some(own) = self.own_controller(addr as u16) {
+                    return own;
+                }
                 let read = if self.modifying {
                     privilege::csr_read_to_modify(self.state, addr as u16)
                 } else {
@@ -956,6 +975,9 @@ impl<H: Hart> Frame<'_, H> {
             }
             Sem::CsrWrite(a, v) => {
                 let (addr, _) = self.run(a);
+                if let Some(own) = self.own_controller(addr as u16) {
+                    return own;
+                }
                 let v = H::plain(self.run(v).0);
                 if privilege::csr_write(self.state, addr as u16, v).is_err() {
                     let word = u64::from(self.word);
@@ -971,6 +993,9 @@ impl<H: Hart> Frame<'_, H> {
                 // leaves rd untouched — the instruction completes or faults as a unit. A read inside
                 // the new value is the one a set or a clear modifies.
                 let (addr, _) = self.run(a);
+                if let Some(own) = self.own_controller(addr as u16) {
+                    return own;
+                }
                 self.modifying = true;
                 let v = H::plain(self.run(v).0);
                 self.modifying = false;

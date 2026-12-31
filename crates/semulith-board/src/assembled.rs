@@ -638,6 +638,7 @@ impl Assembled {
             machine_timer,
             machine_external,
             supervisor_external,
+            external_lines: 0,
             time: self.timer.as_ref().map(Clint::mtime),
         }
     }

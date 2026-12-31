@@ -24,3 +24,7 @@ LLVM's.
 **What it found.** The model asked the memory for the second half of an instruction whose fetch it then refused. The second reading showed it, because it
 counts the accesses. And the first list of guests had none that stores a list of registers in user mode at the edge of a protected region, which the table of
 concerns showed as an empty place. There is one now, `mix-lists`.
+
+**8. Add the interrupt controller.** No RISC-V specification has it, and no simulator that this project holds. Its rules are in chapter 3.8.6 of the data sheet
+alone. A program can force each of its lines, so test programs reach all of it: the windows, the order of the lines, and interrupts that interrupt each other.
+The second reading keeps one record for each line where the engine keeps one word for all of them.

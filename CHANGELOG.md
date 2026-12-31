@@ -1,5 +1,15 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0002 (leaf MCU-RP2350.1 slice b) — The RISC-V processor of the Pico 2 has its interrupt controller
+
+The Hazard3 has an interrupt controller of its own, with 52 lines and 16 priorities, and programs for the Pico 2 use it for every device. `hazard3-lab-v0`
+has it now. A higher priority interrupts a lower one, a program can force a line by itself, and the book shows how to use it.
+
+Two smaller registers came with it. With `pmpcfgm0` a protected region also binds machine mode, without a lock. `msleep` keeps what is written.
+
+No simulator that this project holds has these parts. 44 test programs with 3,418 steps agree with a second reading of the data sheet. 266 changes were made to the engine's new lines, one at a time: 253 are noticed by its tests, 4 change nothing, each with its reason in a list, and 9 do not compile. The breakpoints
+are still missing, and the two instructions with which the chip's cores wait for each other do nothing.
+
 ## SEMULITH-PT-0001 (leaf MCU-RP2350.1 slice a) — The RISC-V processor of the Raspberry Pi Pico 2 is a unit
 
 The Pico 2 has the microcontroller RP2350, with two Arm processors and two RISC-V ones, and a program is built for one kind. The RISC-V one, called
@@ -249,16 +259,4 @@ Compilers and Arm's own library for signals use these instructions. The engine n
 
 A second reading of the manual, written on its own, agrees on every one. Random programs gave the same registers and flags as QEMU's Cortex-M4 at each of
 10,380,639 states. 2,731 changes were made to the new lines one at a time, and the tests noticed each one that changes what the processor does.
-
-## SEMULITH-ARM-0002 (leaf ARM-ALL.2 slice a) — The processor of the micro:bit: an engine for the Cortex-M3 and M4
-
-Arm's Cortex-M4 is the processor of the micro:bit V2 and of many other boards. Its engine is a new crate, `semulith-armv7m`. The 266 encodings for whole
-numbers stand in `definitions/arm/v7m/`, and a generator makes a function of each. Exceptions with priorities and faults, two stacks, privilege, the
-protection of memory and the addresses of single bits are there too.
-
-96 tests pass, and one of them holds a second reading of the manual against the engine. Random programs gave the same registers as QEMU's Cortex-M4 at
-each of 11,810,129 states. 9,236 changes were made to the crate one at a time, and the tests noticed each one that changes what the processor does.
-
-One mistake that this work found was in the engine of the Cortex-M0+ as well, and is repaired there: without a reference clock, a bit of the timer's control
-register has to read 1 from the reset on. No board has the new processor yet. The instructions for signal processing and floating point follow.
 

@@ -15,6 +15,8 @@ const PMPADDR0: u16 = 0x3B0;
 
 const WRITE: u8 = 1 << 1;
 const LOCKED: u8 = 1 << 7;
+/// The register of one processor whose bit n makes region n bind machine mode without a lock (RP2350-DS §3.8.6.2).
+const PMPCFGM0: u16 = 0xBD0;
 
 /// How a region's address register is read: the field A of its configuration.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -110,10 +112,10 @@ fn range<H: PrivilegedHart>(hart: &H, n: u16, mode: Match) -> (u64, u64) {
 pub fn permits<H: PrivilegedHart>(hart: &H, address: u64, bytes: u64, kind: AccessKind) -> bool {
     let machine = translation::effective_mode(hart, kind).mode == PrivilegeMode::M;
     if machine {
-        // Only a locked region binds machine mode, and there is usually none.
+        // Only a locked region binds machine mode, or one that `pmpcfgm0` names, and there is usually none.
         let locked = 0x8080_8080;
         let any = |n| privilege::stored(hart, PMPCFG0 + n) & locked != 0;
-        if !(0..4).any(any) {
+        if !(0..4).any(any) && privilege::stored(hart, PMPCFGM0) == 0 {
             return true;
         }
     }
@@ -128,7 +130,9 @@ pub fn permits<H: PrivilegedHart>(hart: &H, address: u64, bytes: u64, kind: Acce
             return false;
         }
         let needs = needs::<H>(kind);
-        return machine && config & LOCKED == 0 || config & needs == needs;
+        let binds =
+            !machine || config & LOCKED != 0 || privilege::stored(hart, PMPCFGM0) >> n & 1 != 0;
+        return !binds || config & needs == needs;
     }
     machine
 }

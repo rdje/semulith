@@ -47,6 +47,7 @@ def csr_ids(state_path, st):
     if beside.is_file():
         [form] = S.read_file(beside)
         ids |= {S.field(half, "id") for half in S.children(form, "upper_half")}
+        ids |= {S.field(r, "id") for c in S.children(form, "interrupt_controller") for r in S.children(c, "register")}
     return ids
 
 

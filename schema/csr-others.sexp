@@ -16,7 +16,8 @@
 ;; And two describe the hart as a whole, where it differs from what the architecture says or leaves open:
 ;;
 ;;   memory_protection  the size of its smallest region, the order of a region's three rights, and what one fetch is;
-;;   interrupt_enable   the modes in which mstatus.MIE holds interrupts back.
+;;   interrupt_enable   the modes in which mstatus.MIE holds interrupts back;
+;;   interrupt_controller  one that is a part of the hart, with registers that are windows into arrays.
 ;;
 ;; They stand in this document beside state.sexp, together with the version of the privileged architecture that the hart
 ;; follows, where it is not the held release's. A hart without them has no such document: rv64gc-lab-v0 has none.
@@ -35,7 +36,8 @@
   (field (name cleared) (type form) (head cleared) (repeat yes) (optional yes))
   (field (name settled) (type form) (head settled) (repeat yes) (optional yes))
   (field (name memory_protection) (type form) (head memory_protection) (optional yes))
-  (field (name interrupt_enable) (type form) (head interrupt_enable) (optional yes)))
+  (field (name interrupt_enable) (type form) (head interrupt_enable) (optional yes))
+  (field (name interrupt_controller) (type form) (head interrupt_controller) (optional yes)))
 
 ;; `version` is a release of the RISC-V Privileged Architecture, as its title page names it.
 (construct (name privileged_architecture)
@@ -72,6 +74,21 @@
          (values architecture) (values execution-environment) (values laboratory))
   (field (name source) (type string) (min-length 1))
   (field (name statement) (type string) (min-length 1)))
+
+;; `kind` names the engine's part that is the controller, and `lines` how many it has. Each `register` is one of its registers: a
+;; read depends on the value that the same instruction writes, so none is a row of state.sexp.
+(construct (name interrupt_controller)
+  (field (name kind) (type symbol) (values xh3irq))
+  (field (name lines) (type integer))
+  (field (name register) (type form) (head register) (repeat yes) (min 1))
+  (field (name authority) (type symbol)
+         (values architecture) (values execution-environment) (values laboratory))
+  (field (name source) (type string) (min-length 1))
+  (field (name statement) (type string) (min-length 1)))
+
+(construct (name register)
+  (field (name id) (type string) (min-length 1))
+  (field (name address) (type integer)))
 
 ;; `ids` is FIRST..LAST, the two ends of one counted name, or a single name; one register for each address from `first` to `last`.
 (construct (name zero)

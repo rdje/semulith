@@ -128,13 +128,26 @@ def short_form(c: int) -> tuple[str, int, str] | None:
     return None
 
 
+MEIEA, MEIPA, MEIFA, MEIPRA, MEINEXT, MEICONTEXT = range(0xBE0, 0xBE6)
+PMPCFGM0, MSLEEP, EXTERNAL = 0xBD0, 0xBF0, 11
+IRQ = f"{CHIP} §3.8.6.1"
+
+
+class Line:
+    """One of the 52 lines of the interrupt controller, §3.8.6.1.2. No guest has a device: only software makes one pending."""
+
+    def __init__(self) -> None:
+        self.enabled = self.forced = False
+        self.priority = 0
+
+
 class Hazard3(E.Hart):
     """The hart as the data sheet describes it."""
 
     UNIT_ID, AUTHOR = "hazard3-lab-v0", "derive_hazard3_expectations"
     WIDE = {MCYCLE: 64, MINSTRET: 64}
     # The bits a write can change. mepc keeps bit 1, for an instruction can stand at any even address (D-MEPC-BIT-1).
-    KEEPS = {E.MIE: 0x888, E.MCOUNTEREN: 7, E.MSCRATCH: MASK, MEPC: 0xFFFF_FFFE, E.MCAUSE: 0x8000_000F, INHIBIT: 5}
+    KEEPS = {E.MIE: 0x888, E.MCOUNTEREN: 7, E.MSCRATCH: MASK, MEPC: 0xFFFF_FFFE, E.MCAUSE: 0x8000_000F, INHIBIT: 5, PMPCFGM0: 0xFFFF, MSLEEP: 7}
     CONSTANT = FIXED
     USER = {0xC00: MCYCLE, 0xC02: MINSTRET}
     ALIGNED = f"{CHIP} §3.8.9, MCAUSE"
@@ -144,6 +157,75 @@ class Hazard3(E.Hart):
         self.csr = {**{a: 0 for a in self.KEEPS}, **{a: 0 for a in self.WIDE}, **{PMPADDR + n: 0 for n in range(8)}, PMPCFG: 0, PMPCFG + 1: 0,
                     MSTATUS: 0x1800, MTVEC: 0x7FFC, INHIBIT: 5}
         self.stopped = 5                                      # mcountinhibit as it is before the instruction
+        self.lines = [Line() for _ in range(52)]
+        self.context = {"mreteirq": 0, "irq": 0, "noirq": 1, "preempt": 0, "ppreempt": 0, "pppreempt": 0}
+
+    # ---- the interrupt controller ------------------------------------------------------------------------------------
+    def next_line(self, least: int) -> int | None:
+        """The line to serve, §3.8.6.1.3: pending, enabled, of priority `least` or more; the highest, and of equals the lowest number."""
+        ready = [(-line.priority, n) for n, line in enumerate(self.lines) if line.enabled and line.forced and line.priority >= least]
+        return min(ready)[1] if ready else None
+
+    def window(self, address: int, index: int) -> list[tuple[Line, str, int, int]]:
+        """What stands in the upper half of an array's register: the line, its property, the lowest bit and the number of bits."""
+        if address == MEIPRA:
+            found = [(4 * index + n, "priority", 16 + 4 * n, 4) for n in range(4)]
+        else:
+            found = [(16 * index + n, "enabled" if address == MEIEA else "forced", 16 + n, 1) for n in range(16)]
+        return [(self.lines[n], what, low, size) for n, what, low, size in found if n < len(self.lines)]
+
+    CONTEXT = (("mreteirq", 0, 1), ("irq", 4, 9), ("noirq", 15, 1), ("preempt", 16, 5), ("ppreempt", 24, 4), ("pppreempt", 28, 4))
+
+    def controller(self, address: int, kind: int, operand: int, writes: bool, reads: bool) -> tuple[int, str]:
+        """One instruction on one of the six registers: what it reads, and what it did in words."""
+        becomes = lambda old: operand if kind == 1 else old | operand if kind == 2 else old & ~operand
+        if address == MEINEXT:
+            n = self.next_line(self.context["ppreempt"])
+            old = 1 << 31 if n is None else n << 2
+            said = "no line is to be served" if n is None else f"line {n} is the next to serve"
+            if writes and becomes(old) & 1:
+                self.context |= {"noirq": int(n is None), "irq": n or 0, "preempt": 16 if n is None else self.lines[n].priority + 1}
+                said += f", and preempt becomes {self.context['preempt']}"
+            if reads and n is not None:
+                self.lines[n].forced = False                  # "bits clear automatically when the corresponding interrupt is sampled"
+            return old, said
+        if address == MEICONTEXT:
+            old = sum(self.context[name] << low for name, low, _ in self.CONTEXT)
+            clears = writes and becomes(old) >> 1 & 1
+            if clears:
+                old |= (self.csr[E.MIE] >> 7 & 1) << 3 | (self.csr[E.MIE] >> 3 & 1) << 2
+            if writes:
+                new = becomes(old)
+                self.context = {name: new >> low & (1 << size) - 1 for name, low, size in self.CONTEXT}
+                self.csr[E.MIE] |= (new >> 3 & 1) << 7 | (new >> 2 & 1) << 3
+            if clears:
+                self.csr[E.MIE] &= ~0x88                      # clearing has the last word
+            return old, "the context" + (", and the enables of timer and software go off" if clears else "")
+        index = operand & 31 if writes else 0
+        rows = self.window(address, index)
+        old = sum(int(getattr(line, what)) << low for line, what, low, _ in rows)
+        if writes and address != MEIPA:
+            new = becomes(old)
+            for line, what, low, size in rows:
+                setattr(line, what, new >> low & (1 << size) - 1 if size > 1 else bool(new >> low & 1))
+        return old, f"window {index} of the array"
+
+    def arrives(self) -> tuple[str, str] | None:
+        n = self.next_line(self.context["preempt"])
+        if n is None or not self.csr[E.MIE] >> EXTERNAL & 1 or not self.csr[MSTATUS] >> 3 & 1:
+            return None                                       # mstatus.MIE counts in user mode too, erratum RP2350-E7
+        before = self.context
+        E.Hart.trap(self, Trap(1 << 31 | EXTERNAL, 0, "", ""))
+        if self.csr[MTVEC] & 1:
+            self.pc += 4 * EXTERNAL
+        self.context = {**before, "pppreempt": before["ppreempt"], "ppreempt": before["preempt"], "preempt": self.lines[n].priority + 1, "mreteirq": 1}
+        self.replaced = set()
+        self.count(False)
+        return f"line {n} interrupts: to {h(self.pc)}, and from now on only priority {self.context['preempt']} or more does", f"{IRQ}.5; {P} §2.1.1.7"
+
+    def trap(self, t: Trap) -> None:
+        super().trap(t)
+        self.context["mreteirq"] = 0                          # "Any trap entry not caused by MIP.MEIP clears MRETEIRQ"
 
     # ---- memory ------------------------------------------------------------------------------------------------------
     def region(self, n: int) -> tuple[int, int, int]:
@@ -162,7 +244,7 @@ class Hazard3(E.Hart):
                 continue
             if not (low <= address and address + size <= low + length):
                 return False, f"the access lies in region {n} only in part"
-            if machine and not config & 0x80:
+            if machine and not config & 0x80 and not self.csr[PMPCFGM0] >> n & 1:
                 return True, f"region {n} is unlocked and does not bind machine mode"
             return config & right == right, f"region {n} decides"
         return machine, "no region holds the address"
@@ -176,6 +258,8 @@ class Hazard3(E.Hart):
 
     # ---- registers ---------------------------------------------------------------------------------------------------
     def csr_read(self, a: int) -> int:
+        if a == E.MIP:
+            return int(self.next_line(self.context["preempt"]) is not None) << EXTERNAL
         v = super().csr_read(a)
         if PMPADDR <= a < PMPADDR + 8:                        # two ones while the region is on (§3.8.3.1), three zeros while it is off (§2.1.7.1.1)
             return v | 3 if self.region(a - PMPADDR)[0] >> 3 & 3 else v & ~7
@@ -236,6 +320,12 @@ class Hazard3(E.Hart):
             amount, size = b & 31 if f3 == 0 else bits(w, 24, 20), 1 + bits(w, 28, 26)
             v = a >> amount & (1 << size) - 1
             return ("h3.bextm", "h3.bextmi")[f3 >> 2], put(v) + f"{size} bit(s) of {h(a)} from bit {amount} on", f"{CHIP} §3.8.6.4.{1 + (f3 >> 2)}", nxt
+        if op == 0x73 and f3 & 3 and MEIEA <= w >> 20 <= MEICONTEXT:
+            if not self.machine:
+                raise Trap(2, w, f"register {w >> 20:#x} is for machine mode: illegal instruction", "RVP-CSR §1.1.1")
+            kind, number = f3 & 3, bits(w, 19, 15)
+            old, did = self.controller(w >> 20, kind, number if f3 & 4 else a, kind == 1 or number != 0, kind != 1 or rd != 0)
+            return ("csrrw", "csrrs", "csrrc")[kind - 1] + ("i" if f3 & 4 else ""), put(old) + did, f"{IRQ}; §3.8.9", nxt
         if w == 0x1050_0073:
             if self.csr[MSTATUS] & TW and not self.machine:
                 raise Trap(2, w, "mstatus.TW keeps user mode from waiting: illegal instruction", f"{CHIP} §3.8.9, MSTATUS")
@@ -244,6 +334,8 @@ class Hazard3(E.Hart):
             raise Trap(3, 0, "a breakpoint", f"{P} §2.1.3.1")
         if w == 0x3020_0073 and self.machine:
             done = super().execute(w, length)
+            if self.context["mreteirq"]:
+                self.context |= {"preempt": self.context["ppreempt"], "ppreempt": self.context["pppreempt"], "pppreempt": 0, "mreteirq": 0}
             if not self.machine:
                 self.csr[MSTATUS] &= ~MPRV
             return done[0], done[1], f"{P} §2.1.3.2, §2.1.1.6.1", done[3]

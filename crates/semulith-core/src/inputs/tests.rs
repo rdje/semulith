@@ -43,6 +43,7 @@ fn high(cause: u64) -> Inputs {
         machine_timer: cause == MTI,
         machine_external: cause == MEI,
         supervisor_external: cause == SEI,
+        external_lines: 0,
         time: None,
     }
 }
@@ -148,6 +149,7 @@ fn a_line_is_taken_at_the_next_step_and_the_order_is_the_specifications() {
         machine_timer: true,
         machine_external: true,
         supervisor_external: true,
+        external_lines: 0,
         time: None,
     };
     let mut h = hart();

@@ -81,6 +81,9 @@ const HART32_STATE: &str = r#"(state (profile_id "e31-lab-v0") (xlen 32) (note "
 )
 "#;
 
+/// The interrupt controller that the engine has, as `csr-others.sexp` names it.
+const XH3IRQ: &str = r#"(interrupt_controller (kind xh3irq) (lines 52) (register (id "meiea") (address 3040)) (register (id "meipa") (address 3041)) (register (id "meifa") (address 3042)) (register (id "meipra") (address 3043)) (register (id "meinext") (address 3044)) (register (id "meicontext") (address 3045)) (authority architecture) (source "s") (statement "x"))"#;
+
 /// The registers of [`HART32_STATE`]'s hart that hold nothing of their own.
 const HART32_OTHERS: &str = r#"(csr_others (profile_id "e31-lab-v0") (privileged_architecture (version "1.10") (source "s"))
   (upper_half (id "mcycleh") (address 2944) (of "mcycle") (authority architecture) (source "s") (statement "x"))
@@ -605,14 +608,14 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         absent,
         "",
     );
-    let lacks = ["fregs", "Tlb", "PROTECTS"];
+    let lacks = ["fregs", "Tlb", "PROTECTS", "xh3irq"];
     let present = lacks
         .iter()
         .find(|word| module.contains(**word))
         .copied()
         .unwrap_or_default();
     tally.arm(
-        "GREEN it has no floating point, no translation and no protection, which its descriptor does not name",
+        "GREEN it has no floating point, no translation, no protection and no interrupt controller, which its descriptor does not name",
         0,
         0,
         present,
@@ -702,6 +705,55 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         let (rc, o) = check(repo, &hstate, &arith, &hout);
         tally.arm(name, rc, 2, captured(&o), want);
     }
+    // An interrupt controller of its own (MCU-RP2350.1): the engine has one kind, and its registers are no rows.
+    let version = "(privileged_architecture";
+    let with = |controller: &str| hart32(version, &format!("{controller} {version}"));
+    with(XH3IRQ);
+    let (rc, o) = emit(repo, &hstate, &arith, &hout);
+    let module = fs::read_to_string(&hout).unwrap_or_default();
+    let says = [
+        "const HAS_XH3IRQ: bool = true;",
+        "xh3irq: crate::xh3irq::Xh3irq::new(),",
+    ];
+    let whole = says.iter().all(|line| module.contains(line));
+    tally.arm(
+        "GREEN a hart with an interrupt controller of its own has it",
+        rc,
+        0,
+        if whole { captured(&o) } else { "" },
+        "wrote",
+    );
+    for (name, from, to) in [
+        (
+            "RED an interrupt controller with other lines than the engine's is refused",
+            "(lines 52)",
+            "(lines 51)",
+        ),
+        (
+            "RED one with a register at another address is refused",
+            "(address 3045)",
+            "(address 3046)",
+        ),
+    ] {
+        with(&XH3IRQ.replacen(from, to, 1));
+        let (rc, o) = check(repo, &hstate, &arith, &hout);
+        tally.arm(name, rc, 2, captured(&o), "and the engine's has 52");
+    }
+    with(XH3IRQ);
+    sed_literal(
+        &t.join("hart32/state.sexp"),
+        &t.join("hart32/state.sexp"),
+        "(address 773)",
+        "(address 3040)",
+    );
+    let (rc, o) = check(repo, &hstate, &arith, &hout);
+    tally.arm(
+        "RED a register of the controller that is a row as well is refused",
+        rc,
+        2,
+        captured(&o),
+        "are rows of state.sexp too",
+    );
     hart32("(statement \"x\"))\n  (zero", "(statement \"y\"))\n  (zero");
     let (rc, o) = check(repo, &hstate, &arith, &hout);
     tally.arm(

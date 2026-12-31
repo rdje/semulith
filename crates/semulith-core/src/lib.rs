@@ -56,6 +56,7 @@ pub mod state_rv64gc;
 pub mod timekeeping;
 pub mod translation;
 pub mod wait;
+pub mod xh3irq;
 
 /// The qualified FP backend (`P4-SYSTEM.7` slice (a), measured in
 /// `docs/decisions/decision_fp-backend-qualification.md`) — pinned exact; the model

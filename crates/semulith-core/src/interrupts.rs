@@ -115,6 +115,14 @@ pub fn wake_pending<H: PrivilegedHart>(hart: &H) -> bool {
 /// the laboratory declares 0 (the `.2` ecall convention, recorded). Returns the
 /// delivery address.
 pub fn deliver<H: PrivilegedHart>(hart: &mut H, pend: Pending, next_pc: u64) -> u64 {
+    if H::HAS_XH3IRQ {
+        let lines = hart.inputs().external_lines;
+        if pend.cause == MEI {
+            hart.xh3irq_mut().enter(lines);
+        } else {
+            hart.xh3irq_mut().other_trap();
+        }
+    }
     let origin = hart.mode();
     let cause = pend.cause | H::INTERRUPT;
     let (epc, cause_r, tval_r, vec) = if pend.to_s {

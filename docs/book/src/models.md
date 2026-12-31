@@ -22,7 +22,8 @@ Registered units:
 - **`e31-lab-v0`** (kind: processor) — `docs/models/e31-lab-v0/`. SiFive's E31, the 32-bit processor of the
   FE310-G002 microcontroller, on the same engine as the 64-bit one (`MCU-FE310.1`).
 - **`hazard3-lab-v0`** (kind: processor) — `docs/models/hazard3-lab-v0/`. The Hazard3, the RISC-V processor of the
-  RP2350 on the Raspberry Pi Pico 2, on that engine too, with bit manipulation and lists of registers (`MCU-RP2350.1`).
+  RP2350 on the Raspberry Pi Pico 2, on that engine too, with bit manipulation, lists of registers and an
+  interrupt controller of its own (`MCU-RP2350.1`).
 - **`cortex-m0plus-lab-v0`** (kind: processor) — `docs/models/cortex-m0plus-lab-v0/`. Arm's Cortex-M0+
   as it stands in the RP2040 microcontroller: Armv6-M, with an engine of its own (`MCU-RP2040.1`).
 - **`cortex-m4-lab-v0`** (kind: processor) — `docs/models/cortex-m4-lab-v0/`. Arm's Cortex-M4

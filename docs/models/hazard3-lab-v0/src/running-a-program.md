@@ -23,6 +23,35 @@ semulith run hello.elf --profile hazard3-lab-v0 --steps 100
 The `-march` is the one that the data sheet gives. The command prints each step: the mode, the address, and the registers that changed. With `--trace-stores`
 it prints each store as well.
 
+## Interrupts
+
+The core has an interrupt controller with 52 lines. To let line 46 in, a program enables it, gives it a priority, and opens the external interrupt:
+
+```text
+    li   a0, (1 << (46 % 16 + 16)) | (46 / 16)
+    csrs 0xbe0, a0          # meiea: enable line 46
+    li   a0, (3 << (4 * (46 % 4) + 16)) | (46 / 4)
+    csrs 0xbe3, a0          # meipra: priority 3 of 15
+    li   a0, 1 << 11
+    csrs mie, a0            # the external interrupt
+    csrsi mstatus, 8        # and interrupts at all
+```
+
+The upper half of the operand has the bits, and its five low bits say which part of the array they belong to. The handler asks `meinext` which line it is, and
+gets four times the number:
+
+```text
+    csrr a0, 0xbe4          # 46 * 4, or a negative number if there is none
+```
+
+A program can force a line by itself with `meifa`, at `0xbe2`, in the same way as it enables one. The lines 46 to 51 of the chip have no device and exist for
+that. A program in Rust that holds the processor drives the lines from outside: `hart.drive(Inputs { external_lines: 1 << 46, ..Inputs::default() })`.
+
+A handler that lets other interrupts in has to save `meicontext`, at `0xbe5`, and write it back before its `mret`. The test program `irq-nested.s` shows a
+complete one.
+
+## What is around it
+
 There is no operating system and no device here, only memory, so a program cannot print anything or end the run. The run ends after the steps that you
 give it. A program for the Raspberry Pi Pico 2 needs the chip's memories and devices, which come with the chip.
 

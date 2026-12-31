@@ -59,7 +59,7 @@ on the same commit. One commit per completed leaf.
 | [`BOARD-COMPOSE`](tasks/BOARD-COMPOSE.md) | `active` | `.1` — active: a done; b, what a start needs; `.2` a done; `.3` a done: a machine from a description | repo-local |
 | [`MCU-FE310`](tasks/MCU-FE310.md) | `active` | `.1` — active: a, b done, a registered unit; `.3` c, `.4` b: the chip and its board as data | repo-local |
 | [`MCU-RP2040`](tasks/MCU-RP2040.md) | `active` | `.1` — active: a to c done | repo-local |
-| [`MCU-RP2350`](tasks/MCU-RP2350.md) | `active` | `.1` — active: a done | repo-local |
+| [`MCU-RP2350`](tasks/MCU-RP2350.md) | `active` | `.1` — active: a, b done | repo-local |
 | [`MCU-AVR`](tasks/MCU-AVR.md) | `active` | `.1` — active: a to c done | repo-local |
 | [`MCU-NRF52833`](tasks/MCU-NRF52833.md) | `active` | `.2` — active: the devices | repo-local |
 | [`COSIM`](tasks/COSIM.md) | `active` | `.6` — a published RTL judges its model; a design runs beside a board | repo-local |

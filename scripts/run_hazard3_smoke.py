@@ -17,12 +17,14 @@ OTHERS = "D-NO-TIME-CSR, D-NOT-YET: the simulators have a time register, and Spi
 COUNTS = "D-COUNTERS: the chip's counters stand still after a reset, and those of the simulators run"
 ORDER = "D-PMP: the rights R and X of a region have changed places in this chip (erratum RP2350-E6); pmp-span has what does not depend on it"
 WHOLE = "D-PMP: here the fetch of one instruction is one access; in the simulators each half is"
+PARTS = "the core's own interrupt controller, pmpcfgm0 and msleep: neither simulator has them, and the second reading alone judges these guests"
 APART = {("fields", "sail"): OWN, ("fields", "spike"): OWN,
          **{(guest, "sail"): LISTS for guest in ("zc-moves", "zc-lists", "zc-return", "zc-faults", "mix-lists")},
          ("csr-own", "sail"): VALUES, ("csr-own", "spike"): VALUES, ("csr-absent", "sail"): OTHERS, ("csr-absent", "spike"): OTHERS,
          **{(guest, who): COUNTS for guest in ("csr-counters", "mode-counters") for who in ("sail", "spike")},
          **{(guest, who): ORDER for guest in ("pmp-user", "pmp-locked") for who in ("sail", "spike")},
-         ("pmp-split", "sail"): WHOLE, ("pmp-split", "spike"): WHOLE}
+         ("pmp-split", "sail"): WHOLE, ("pmp-split", "spike"): WHOLE,
+         **{(guest, who): PARTS for guest in ("irq-arrays", "irq-order", "irq-nested", "irq-user", "irq-mix", "pmp-machine") for who in ("sail", "spike")}}
 HALF = "Spike's log does not have what a refused instruction wrote before it was refused; the instructions behind it show that the register has it"
 DIFFERENCES = {("zc-faults", "spike"): {"cm.pop 6, 0": HALF, "cm.popretz 6, 0": HALF},
                ("mix-lists", "spike"): {"cm.pop 7, 0": HALF, "cm.popretz 7, 3": HALF, **{f"csrrs {read}, x0": COUNTS for read in ("x10, instret", "x11, instret", "x14, instret", "x17, cycle", "x19, minstret")}}}

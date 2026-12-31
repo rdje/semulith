@@ -36,3 +36,9 @@ base-offsets
 c-offsets
 wait
 mix-lists
+irq-arrays
+irq-order
+irq-nested
+irq-user
+irq-mix
+pmp-machine

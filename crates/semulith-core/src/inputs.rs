@@ -17,6 +17,9 @@ pub struct Inputs {
     pub machine_timer: bool,
     /// The machine external interrupt's level: `mip.MEIP`.
     pub machine_external: bool,
+    /// The levels of the lines of an interrupt controller that is a part of the hart, line 0 in the lowest bit
+    /// ([`crate::xh3irq`]). Such a hart makes `mip.MEIP` from them, and `machine_external` is not read.
+    pub external_lines: u64,
     /// The interrupt controller's signal to supervisor mode, one of the two sources of `mip.SEIP`.
     pub supervisor_external: bool,
     /// `mtime`. Without one, `time` is the hart's own cycle count.

@@ -85,13 +85,13 @@ The simulator that the RISC-V project maintains. It has every standard instructi
 ### `state.sexp` and `csr-others.sexp`
 
 The registers: what each holds after a reset, which bits a write can change, and which mode may read it. The second document has the registers that are the
-upper half of a wider one, and those that exist and are fixed.
+upper half of a wider one, those that exist and are fixed, and those of the interrupt controller.
 
 **Does not supply:** the effect of an instruction on them, which is in the definition.
 
 ### `profile.sexp`
 
-What the unit is: its 147 instructions, its modes, and twenty decisions with their reasons.
+What the unit is: its 147 instructions, its modes, and twenty-two decisions with their reasons.
 
 **Does not supply:** the instructions themselves, which are in `definitions/riscv/` and `definitions/hazard3/`.
 
@@ -103,12 +103,12 @@ The list of the encoding fragments that make up the 147 instructions.
 
 ### `guests/`
 
-38 test programs in assembly. What each must do is derived from the documents by `scripts/derive_hazard3_expectations.py`, and is not tracked.
+44 test programs in assembly. What each must do is derived from the documents by `scripts/derive_hazard3_expectations.py`, and is not tracked.
 
-**Does not supply:** interrupts. A program alone cannot cause one here; the engine's own tests do.
+**Does not supply:** the software and the timer interrupt, and a line that a device drives. A program alone cannot cause these; the engine's own tests do.
 
 ### `requirements.sexp`, `contract-obligations.sexp`, `interactions.sexp`
 
-78 requirements, twenty of them the decisions of the profile, what the processor and its surroundings owe each other, and which guest exercises which pair of concerns.
+86 requirements, twenty-two of them the decisions of the profile, what the processor and its surroundings owe each other, and which guest exercises which pair of concerns.
 
 **Does not supply:** a verdict. The checks at every commit give it.

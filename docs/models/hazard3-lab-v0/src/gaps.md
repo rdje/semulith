@@ -2,14 +2,14 @@
 
 ## Missing here
 
-The chip has these parts and the model does not. A program that uses one of their registers gets an illegal instruction, so it stops at that place and does
-not go wrong in silence (`D-NOT-YET`).
+The chip has these parts and the model does not (`D-NOT-YET`).
 
-- **The core's own interrupt controller**, which the data sheet calls Xh3irq: 52 lines with priorities, and the registers `meiea` to `meicontext`. The three
-  standard interrupts work.
-- **Power management**: the register `msleep`. The two instructions `h3.block` and `h3.unblock` do nothing here.
-- **`pmpcfgm0`**, with which a region binds machine mode without a lock.
-- **Breakpoints and the debugger.**
+- **Breakpoints and the debugger.** A program that uses one of their registers gets an illegal instruction, so it stops at that place and does not go wrong in
+  silence.
+- **`h3.block` and `h3.unblock`**, with which the chip's two cores wait for each other. They do nothing here. A program that waits with them in a loop, as it
+  should, goes round the loop instead of sleeping.
+
+`msleep` keeps what is written. It says how deeply the core sleeps, which changes its power and its time to wake, and the model has neither.
 
 One step is one cycle. On the chip an instruction takes the time that the pipeline and the memories need, so a program that measures time in cycles gets
 another answer here.
@@ -24,9 +24,13 @@ Each has an answer in `profile.sexp`, with its reason. A reading from a real chi
   (`D-NO-NA4`).
 - **Two bits of `mip`.** The table calls them writable. The text connects them to the chip's timer and to a register outside the core. A write changes neither
   here (`D-MIP-READ-ONLY`).
+- **What an update without an interrupt does.** If no line is to be served, a write to `meinext` puts 16 into a priority of `meicontext`. The table says
+  `ppreempt`, and the text says `preempt`. The model follows the text, because only that keeps every interrupt away (`D-IRQ-NONE`).
 
 ## Open, and decided here
 
+- **Which window a clear means.** The write data of an instruction names the window of an array. For an instruction that clears bits, that can be the operand
+  or the value after the clear. The model takes the operand, and the maker's own library passes the number there (`D-IRQ-WINDOW`).
 - **What a region may allow.** The data sheet forbids no set of rights. The architecture reserves the right to write without the right to read. The model keeps
   what is written (`D-PMP`).
 - **A table of handlers at an address that is no multiple of 64.** The data sheet asks for one and does not say what happens otherwise. The model adds four

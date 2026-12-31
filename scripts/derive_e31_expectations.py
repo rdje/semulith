@@ -199,6 +199,10 @@ class Hart:
         if a >> 10 == 3 and a >> 8 & 3 == 0 and not self.machine and not self.csr[MCOUNTEREN] >> (a & 31) & 1:
             refuse(f"mcounteren keeps {a:#x} from user mode", f"{P} §2.1.1.11")
 
+    def arrives(self) -> tuple[str, str] | None:
+        """An interrupt that the hart takes instead of its next instruction. No guest of the E31 has one."""
+        return None
+
     def expand(self, c: int) -> tuple[str, int | None, str]:
         return expand(c)
 
@@ -480,7 +484,9 @@ def derive(name: str, asm: Assembler, source: str, kind: type[Hart] = Hart) -> s
         said = texts.get(hart.pc, "(no instruction of the guest)")
         before = list(hart.x)
         try:
-            did, where, over = step(hart, said)
+            taken = hart.arrives()
+            did, where, over = (*taken, False) if taken else step(hart, said)
+            said = "(an interrupt)" if taken else said
         except Refusal as e:
             raise Refusal(f"{name}, step {len(rows)}: {e}") from None
         changed = [(r, hart.x[r]) for r in range(32) if hart.x[r] != before[r]]

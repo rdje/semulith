@@ -151,6 +151,8 @@ pub trait PrivilegedHart {
     const MIE_BINDS_EVERY_MODE: bool = false;
     /// Whether `mcountinhibit` can stop the counters. A hart whose bits there are fixed at zero never asks.
     const COUNTERS_STOP: bool = false;
+    /// Whether the hart has an interrupt controller of its own ([`crate::xh3irq`]), which [`PrivilegedHart::xh3irq`] gives.
+    const HAS_XH3IRQ: bool = false;
 
     /// The current privilege mode.
     fn mode(&self) -> PrivilegeMode;
@@ -192,6 +194,15 @@ pub trait PrivilegedHart {
     /// On a hart without translation: nothing in its data leads here.
     fn tlb(&mut self) -> &mut crate::translation::Tlb {
         panic!("the hart translates no address, and has no cache of translations")
+    }
+
+    /// The interrupt controller that is a part of the hart, where [`PrivilegedHart::HAS_XH3IRQ`] says there is one.
+    fn xh3irq(&self) -> &crate::xh3irq::Xh3irq {
+        panic!("the hart has no interrupt controller of its own")
+    }
+    /// The same, to change it.
+    fn xh3irq_mut(&mut self) -> &mut crate::xh3irq::Xh3irq {
+        panic!("the hart has no interrupt controller of its own")
     }
 
     /// The hart's LR/SC reservation (`P4-SYSTEM.4` decision 2) — hart state like the
@@ -348,15 +359,57 @@ pub(crate) fn pending_bits<H: PrivilegedHart>(hart: &H) -> u64 {
     use crate::interrupts::{MEI, MSI, MTI, SEI, STI};
     let lines = hart.inputs();
     let mut bits = stored(hart, at::MIP);
+    let external = if H::HAS_XH3IRQ {
+        hart.xh3irq().asserted(lines.external_lines)
+    } else {
+        lines.machine_external
+    };
     bits |= u64::from(lines.machine_software) << MSI
         | u64::from(lines.machine_timer) << MTI
-        | u64::from(lines.machine_external) << MEI
+        | u64::from(external) << MEI
         | u64::from(lines.supervisor_external) << SEI;
     if (stored(hart, at::MENVCFG) >> STCE) & 1 == 1 {
         let reached = time(hart) >= stored(hart, at::STIMECMP);
         bits = (bits & !(1 << STI)) | u64::from(reached) << STI;
     }
     bits
+}
+
+/// The instruction `word`, one of the six that access a control register, on a register of the hart's own interrupt
+/// controller. `None` if `address` is none of its registers. Machine mode alone reaches them.
+pub(crate) fn xh3irq_access<H: PrivilegedHart>(
+    hart: &mut H,
+    address: u16,
+    word: u32,
+    source: u32,
+) -> Option<Result<u32, IllegalCsrAccess>> {
+    use crate::xh3irq::{Change, MEICONTEXT, MEIEA};
+    if !H::HAS_XH3IRQ || !(MEIEA..=MEICONTEXT).contains(&address) {
+        return None;
+    }
+    if hart.mode() != PrivilegeMode::M {
+        let why = "the access is below the address's privilege level";
+        return Some(Err(IllegalCsrAccess { address, why }));
+    }
+    let (rd, funct3, rs1) = (word >> 7 & 31, word >> 12 & 7, word >> 15 & 31);
+    // The three with an immediate have it in the place of the register's number.
+    let operand = if funct3 & 4 != 0 { rs1 } else { source };
+    let change = match funct3 & 3 {
+        1 => Change::Write(operand),
+        _ if rs1 == 0 => Change::Nothing,
+        2 => Change::Set(operand),
+        _ => Change::Clear(operand),
+    };
+    let reads = funct3 & 3 != 1 || rd != 0;
+    let lines = hart.inputs().external_lines;
+    let mut mie = stored(hart, at::MIE);
+    let old = hart
+        .xh3irq_mut()
+        .access(address, change, reads, lines, &mut mie)?;
+    if let Some(index) = hart.csr_index(at::MIE) {
+        hart.csr_write_raw(index, mie);
+    }
+    Some(Ok(old))
 }
 
 /// `time`: the machine's where it drives one, else the hart's own cycle count.
@@ -831,6 +884,9 @@ fn put(value: u64, bit: u8, v: u64) -> u64 {
 /// pc ← xtvec (§2.1.1.7, §11.1.1.2 — synchronous delivery uses BASE; the vectored mode
 /// is the interrupt case's). Returns the handler's address.
 pub fn trap_deliver<H: PrivilegedHart>(hart: &mut H, cause: u64, tval: u64, pc: u64) -> u64 {
+    if H::HAS_XH3IRQ {
+        hart.xh3irq_mut().other_trap();
+    }
     let origin = hart.mode();
     let delegated = origin < PrivilegeMode::M
         && cause < 64
@@ -875,6 +931,9 @@ pub fn trap_deliver<H: PrivilegedHart>(hart: &mut H, cause: u64, tval: u64, pc: 
 /// §2.1.1.6.1, §2.1.3.2). Legality was the instruction's own rule — this performs the
 /// return. Returns the resume address.
 pub fn xret<H: PrivilegedHart>(hart: &mut H, x: PrivilegeMode) -> u64 {
+    if H::HAS_XH3IRQ {
+        hart.xh3irq_mut().leave();
+    }
     let mut mstatus = csr_state_raw(hart, "mstatus");
     let (y, ie, pie) = if x == PrivilegeMode::M {
         ((mstatus >> MPP_LO) & 0b11, MIE, MPIE)

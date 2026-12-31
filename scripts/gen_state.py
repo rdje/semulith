@@ -421,7 +421,28 @@ def csr_others(path: Path, unit: str) -> dict:
             "settled": [(S.field(z, "csr"), [f[1] for f in S.children(z, "field")], [t[1] for t in S.children(z, "to")])
                         for z in S.children(form, "settled")],
             "protection": [tuple(str(S.field(z, k)) for k in ("grain", "rights", "fetch")) for z in S.children(form, "memory_protection")],
-            "enable": [str(S.field(z, "binds")) for z in S.children(form, "interrupt_enable")]}
+            "enable": [str(S.field(z, "binds")) for z in S.children(form, "interrupt_enable")],
+            "controller": [(str(S.field(z, "kind")), S.field(z, "lines"), [(S.field(r, "id"), S.field(r, "address")) for r in S.children(z, "register")])
+                           for z in S.children(form, "interrupt_controller")]}
+
+
+# The registers of the interrupt controller that crates/semulith-core/src/xh3irq.rs is, and its lines.
+XH3IRQ = [("meiea", 0xBE0), ("meipa", 0xBE1), ("meifa", 0xBE2), ("meipra", 0xBE3), ("meinext", 0xBE4), ("meicontext", 0xBE5)]
+XH3IRQ_LINES = 52
+
+
+def own_controller(doc: dict) -> bool:
+    """Whether the hart has an interrupt controller of its own, which must be the one that the engine has."""
+    found = (doc.get("others") or {}).get("controller", [])
+    if not found:
+        return False
+    [(_, lines, registers)] = found
+    if lines != XH3IRQ_LINES or registers != XH3IRQ:
+        raise Refusal(f"interrupt_controller: {lines} lines and {registers}, and the engine's has {XH3IRQ_LINES} and {XH3IRQ}")
+    taken = {c["address"] for c in doc["csr"]} & {address for _, address in XH3IRQ}
+    if taken:
+        raise Refusal(f"interrupt_controller: {sorted(map(hex, taken))} are rows of state.sexp too")
+    return True
 
 
 def settled(doc: dict) -> dict[tuple[str, str], list[int]]:
@@ -736,6 +757,9 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
     # P4-SYSTEM.26: what the machine drives, on the same discipline (the census's
     # environment-state candidate).
     a("    inputs: crate::inputs::Inputs,")
+    controller = own_controller(doc)
+    if controller:
+        a("    xh3irq: crate::xh3irq::Xh3irq,")
     a("}")
     a("")
     a("impl ArchitecturalState {")
@@ -763,6 +787,8 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
     a("            reservation: crate::reservation::Reservation::new(),")
     a("            hart_state: crate::wait::HartState::new(),")
     a("            inputs: crate::inputs::Inputs::default(),")
+    if controller:
+        a("            xh3irq: crate::xh3irq::Xh3irq::new(),")
     a("        }")
     a("    }")
     a("")
@@ -972,6 +998,8 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
     stops = [f for c in storage if c["id"] == "mcountinhibit" for f in c.get("fields", []) if "read-only" not in str(f.get("legalize"))]
     if stops:
         a("    const COUNTERS_STOP: bool = true;")
+    if controller:
+        a("    const HAS_XH3IRQ: bool = true;")
     a("    #[inline]")
     a("    fn mode(&self) -> PrivilegeMode {")
     a("        self.mode")
@@ -1012,6 +1040,13 @@ def emit_gc(doc: dict, named: list[dict], regs: list[dict], census: dict,
     if tlb:
         a("    fn tlb(&mut self) -> &mut crate::translation::Tlb {")
         a("        &mut self.tlb")
+        a("    }")
+    if controller:
+        a("    fn xh3irq(&self) -> &crate::xh3irq::Xh3irq {")
+        a("        &self.xh3irq")
+        a("    }")
+        a("    fn xh3irq_mut(&mut self) -> &mut crate::xh3irq::Xh3irq {")
+        a("        &mut self.xh3irq")
         a("    }")
     a("    fn reservation(&mut self) -> &mut crate::reservation::Reservation {")
     a("        &mut self.reservation")
