@@ -12,6 +12,7 @@ mod outside;
 mod places;
 mod power;
 mod signals;
+mod watch;
 
 /// Cycles of 16 MHz in a millisecond.
 const MS: u64 = 16_000;

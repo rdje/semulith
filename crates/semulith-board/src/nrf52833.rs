@@ -9,7 +9,7 @@
 //! happens whole at its beginning; then its cycles pass for everything else, those among them that a memory makes it wait.
 //!
 //! What has no model yet: the radio and what encrypts for it, the NFC tag, the serial interface SPI, the
-//! converter, the comparators, the decoder, the pulse and sound units, the watcher of the memory, and USB. An access to one of them is a
+//! converter, the comparators, the decoder, the pulse and sound units, and USB. An access to one of them is a
 //! fault, and counted.
 
 pub mod bus;
@@ -21,6 +21,7 @@ use crate::nrf52833_egu::EventGenerator;
 use crate::nrf52833_ficr::{Facts, Made as Factory};
 use crate::nrf52833_gpio as gpio;
 use crate::nrf52833_gpiote::PinEvents;
+use crate::nrf52833_mwu::Watch;
 use crate::nrf52833_nvmc::Flash;
 use crate::nrf52833_power::{Part, Power, Reset, Section, Supply, Waker};
 use crate::nrf52833_ppi::Interconnect;
@@ -90,6 +91,8 @@ pub mod number {
     pub const NVMC_ACL: u32 = 30;
     /// The interconnect.
     pub const PPI: u32 = 31;
+    /// The watcher of the memory.
+    pub const MWU: u32 = 32;
     /// The third counter.
     pub const RTC2: u32 = 36;
     /// The floating-point unit of the processor.
@@ -98,8 +101,8 @@ pub mod number {
     pub const UARTE1: u32 = 40;
 }
 use number::{
-    CLOCK_POWER, EGU0, FPU, GPIOTE, NVMC_ACL, PPI, RNG, RTC0, RTC1, RTC2, TEMP, TIMER0, TIMER3,
-    TWIM0, TWIM1, UARTE0, UARTE1, WDT,
+    CLOCK_POWER, EGU0, FPU, GPIOTE, MWU, NVMC_ACL, PPI, RNG, RTC0, RTC1, RTC2, TEMP, TIMER0,
+    TIMER3, TWIM0, TWIM1, UARTE0, UARTE1, WDT,
 };
 
 /// What the chip's owner knows and the specification leaves open.
@@ -165,6 +168,7 @@ struct Rest {
     /// Cycles of the devices that the flash has gone ahead, because the processor waited for it.
     ahead: u64,
     lists: Lists,
+    watch: Watch,
     facts: Facts,
     clock: Clock,
     power: Power,
@@ -344,7 +348,7 @@ impl Nrf52833 {
         }
         let mut lines = [0; 8];
         (lines[0], lines[1]) = (self.lines() as u32, (self.lines() >> 32) as u32);
-        self.cpu.drive(&lines, false);
+        self.cpu.drive(&lines, self.rest.watch.is_urgent());
         let mut bus = OnBus::new(&mut self.rest, &mut self.held);
         let from = (self.cpu.pc(), self.cpu.r(13));
         let step = self.cpu.act(&mut bus)?;
@@ -356,7 +360,10 @@ impl Nrf52833 {
             self.rest.watch_the_supply();
         }
         self.stays = match step {
-            Step::Instruction => (self.cpu.pc(), self.cpu.r(13)) == from,
+            Step::Instruction => {
+                // An instruction whose accesses are watched does something each time.
+                (self.cpu.pc(), self.cpu.r(13)) == from && !self.rest.watch.is_busy()
+            }
             Step::Exception(_) => false,
             Step::Asleep | Step::LockedUp | Step::Halted(_) => true,
         };
@@ -394,6 +401,10 @@ impl Nrf52833 {
 
     /// So many cycles of the processor's clock pass. The answer is whether the chip was reset.
     fn pass<A: Around>(&mut self, cycles: u64, around: &mut A) -> Result<bool, ContractViolation> {
+        if self.rest.watch.is_busy() {
+            self.rest.watch.advance(cycles);
+            self.rest.hear(MWU);
+        }
         self.part += cycles;
         while self.part >= CYCLES {
             self.part -= CYCLES;
@@ -436,6 +447,7 @@ impl Rest {
             flash: Flash::new(),
             ahead: 0,
             lists: Lists::new(),
+            watch: Watch::new(),
             facts: Facts::new(made.factory.clone()),
             clock: Clock::new(made.power_up),
             power: Power::new(made.supply),
@@ -464,6 +476,7 @@ impl Rest {
     fn reset(&mut self, why: Reset) {
         self.flash.reset();
         self.lists.reset();
+        self.watch.reset();
         self.clock.reset(why);
         self.power.reset(why);
         self.egus.fill_with(EventGenerator::new);
@@ -514,6 +527,7 @@ impl Rest {
             WDT => &mut self.watchdog,
             EGU0..=25 => &mut self.egus[at(EGU0)],
             PPI => &mut self.interconnect,
+            MWU => &mut self.watch,
             _ => return None,
         };
         Some([Some(one), None])

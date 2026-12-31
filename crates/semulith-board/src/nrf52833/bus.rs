@@ -8,6 +8,7 @@ use super::number::{NVMC_ACL, UARTE0};
 use super::Rest;
 use crate::bus::Region;
 use crate::nrf52833_acl::{Access, Answer, Asker};
+use crate::nrf52833_mwu as mwu;
 use crate::nrf52833_nvmc::{self as nvmc, Area, Stored};
 use crate::nrf52_bus::Block;
 use crate::nrf52_dma;
@@ -112,6 +113,12 @@ impl<'a> OnBus<'a> {
     /// The cycles that the instruction has waited.
     pub(super) fn waited(&self) -> u64 {
         self.waited
+    }
+
+    /// The watcher of the memory sees what the processor asks for, whatever becomes of it, and with the settings from before.
+    fn is_seen(&mut self, access: mwu::Access, addr: u64, len: u64) {
+        let asker = mwu::Asker::Processor;
+        self.rest.watch.sees(asker, access, addr as u32, len as u32);
     }
 
     fn nowhere<T>(&mut self) -> Result<T, Failure> {
@@ -317,9 +324,16 @@ fn access(
 impl Environment for OnBus<'_> {
     fn request(&mut self, request: Request) -> Result<Response, BoundaryError> {
         Ok(match request {
-            Request::FetchParcel { addr } => Response::FetchParcel(self.fetch(addr)?),
-            Request::Load { width, addr } => Response::Load(self.load(addr, width)?),
+            Request::FetchParcel { addr } => {
+                self.is_seen(mwu::Access::Fetch, addr, 2);
+                Response::FetchParcel(self.fetch(addr)?)
+            }
+            Request::Load { width, addr } => {
+                self.is_seen(mwu::Access::Read, addr, width.bytes());
+                Response::Load(self.load(addr, width)?)
+            }
             Request::Store { width, addr, data } => {
+                self.is_seen(mwu::Access::Write, addr, width.bytes());
                 self.store(addr, width, data)?;
                 Response::StoreDone
             }

@@ -150,7 +150,8 @@ fn a_program_reads_who_the_chip_is() {
 #[test]
 fn every_number_has_its_device_or_is_missing() {
     let there = [
-        0, 2, 3, 4, 6, 8, 9, 10, 11, 12, 13, 16, 17, 20, 21, 22, 23, 24, 25, 26, 27, 30, 31, 36, 40,
+        0, 2, 3, 4, 6, 8, 9, 10, 11, 12, 13, 16, 17, 20, 21, 22, 23, 24, 25, 26, 27, 30, 31, 32,
+        36, 40,
     ];
     let mut bench = Bench::new("main: b main");
     let mut missing = 0;

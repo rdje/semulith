@@ -1,0 +1,26 @@
+;; registers.sexp — where the registers of `nrf52833-mwu-lab-v0` (MCU-NRF52833.2, 2026-12-31) are. A test compares them with the model.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/nrf52833-mwu-lab-v0/registers.sexp schema/registers.sexp
+
+(registers (profile_id "nrf52833-mwu-lab-v0")
+  (note "Offsets from the base of the unit, 0x4002_0000. Every register has 32 bits and is reached by a word.")
+  (register (id "region_wa") (at 0x100) (width_bits 32) (access_bits 32) (access read-write) (each (of "region") (first 0) (apart 0x8) (count 4)) (requirement "REQ-D-MWU-WRITE"))
+  (register (id "region_ra") (at 0x104) (width_bits 32) (access_bits 32) (access read-write) (each (of "region") (first 0) (apart 0x8) (count 4)) (requirement "REQ-D-MWU-READ"))
+  (register (id "pregion_wa") (at 0x160) (width_bits 32) (access_bits 32) (access read-write) (each (of "region") (first 0) (apart 0x8) (count 2)) (requirement "REQ-D-MWU-WRITE"))
+  (register (id "pregion_ra") (at 0x164) (width_bits 32) (access_bits 32) (access read-write) (each (of "region") (first 0) (apart 0x8) (count 2)) (requirement "REQ-D-MWU-READ"))
+  (register (id "inten") (at 0x300) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-MWU-INTERRUPT"))
+  (register (id "intenset") (at 0x304) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-MWU-ENABLE"))
+  (register (id "intenclr") (at 0x308) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-MWU-ENABLE"))
+  (register (id "nmien") (at 0x320) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-MWU-NMI"))
+  (register (id "nmienset") (at 0x324) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-MWU-NMI-SET"))
+  (register (id "nmienclr") (at 0x328) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-MWU-NMI-SET"))
+  (register (id "substatwa") (at 0x400) (width_bits 32) (access_bits 32) (access read-write) (each (of "region") (first 0) (apart 0x8) (count 2)) (requirement "REQ-D-MWU-SOURCE"))
+  (register (id "substatra") (at 0x404) (width_bits 32) (access_bits 32) (access read-write) (each (of "region") (first 0) (apart 0x8) (count 2)) (requirement "REQ-D-MWU-SOURCE"))
+  (register (id "regionen") (at 0x510) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-MWU-WATCH"))
+  (register (id "regionenset") (at 0x514) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-MWU-WATCH-SET"))
+  (register (id "regionenclr") (at 0x518) (width_bits 32) (access_bits 32) (access read-write) (requirement "REQ-D-MWU-WATCH-SET"))
+  (register (id "start") (at 0x600) (width_bits 32) (access_bits 32) (access read-write) (each (of "region") (first 0) (apart 0x10) (count 4)) (requirement "REQ-D-MWU-REGION"))
+  (register (id "end") (at 0x604) (width_bits 32) (access_bits 32) (access read-write) (each (of "region") (first 0) (apart 0x10) (count 4)) (requirement "REQ-D-MWU-REGION"))
+  (register (id "fixed_start") (at 0x6c0) (width_bits 32) (access_bits 32) (access read) (each (of "region") (first 0) (apart 0x10) (count 2)) (requirement "REQ-D-MWU-READ-ONLY"))
+  (register (id "fixed_end") (at 0x6c4) (width_bits 32) (access_bits 32) (access read) (each (of "region") (first 0) (apart 0x10) (count 2)) (requirement "REQ-D-MWU-READ-ONLY"))
+  (register (id "subs") (at 0x6c8) (width_bits 32) (access_bits 32) (access read-write) (each (of "region") (first 0) (apart 0x10) (count 2)) (requirement "REQ-D-MWU-SUBS")))

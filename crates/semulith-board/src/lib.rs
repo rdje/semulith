@@ -71,6 +71,7 @@ pub mod nrf52833_egu;
 pub mod nrf52833_ficr;
 pub mod nrf52833_gpio;
 pub mod nrf52833_gpiote;
+pub mod nrf52833_mwu;
 pub mod nrf52833_nvmc;
 pub mod nrf52833_power;
 pub mod nrf52833_ppi;

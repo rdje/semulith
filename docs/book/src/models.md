@@ -164,6 +164,8 @@ Registered units:
   of the nRF52833, the chip of the micro:bit, whose bytes go through a register one at a time. No board composes it yet.
 - **`nrf52833-twim-lab-v0`** (kind: device) — `docs/models/nrf52833-twim-lab-v0/`. The two-wire master
   of the nRF52833, the chip of the micro:bit, which talks to sensors on an I2C bus. No board composes it yet.
+- **`nrf52833-mwu-lab-v0`** (kind: device) — `docs/models/nrf52833-mwu-lab-v0/`. The memory watch
+  unit of the nRF52833, the chip of the micro:bit: events when the processor touches a watched address. The chip has it.
 - **`lsm303agr-lab-v0`** (kind: device) — `docs/models/lsm303agr-lab-v0/`. A sensor for
   acceleration and for the magnetic field, which the micro:bit V2 has on two wires. No board composes it yet.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network
