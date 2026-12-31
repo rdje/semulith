@@ -1,0 +1,38 @@
+;; profile.sexp — the decisions of `rp2350-ticks-lab-v0` (MCU-RP2350.2, 2026-12-31), six tick generators: the time base of a chip's timers.
+;; Each statement is its requirement's and its obligation's, word for word (RECORD-SCHEMA rules 4 and 9).
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/rp2350-ticks-lab-v0/profile.sexp schema/profile.sexp
+
+(profile (id "rp2350-ticks-lab-v0") (chapter_version "RP2350 data sheet, build d126e9e of 2025-07-29") (spec_revision "d126e9e")
+  (comment "No architecture, harts or fetch width: the block belongs to a chip, not to a processor. EXPERIMENTAL."
+           "No board composes it yet.")
+  (sources "RP2350-DS")
+  (state (authority architecture) (source "RP2350 data sheet d126e9e §8.5.2")
+         (comment "Six groups that know nothing of each other."))
+  (vehicle (route device-model) (comparison register-expectations) (authority laboratory)
+           (source "docs/tasks/MCU-RP2350.md, leaf MCU-RP2350.2; decision_device-applicability-by-declared-vehicle: the evidence is register reads derived from the data sheet (expectations/), not a trace of instructions"))
+  (scope (count_base 3) (count_total 3) (authority architecture) (source "RP2350 data sheet d126e9e §8.5.2")
+    (comment "The three kinds of register of Table 617, each there six times. Out of scope: what a timer does with its ticks, which is that timer's own unit, and the reference clock, which the clock generators make.")
+    (mmio_registers "CTRL")
+    (mmio_registers "CYCLES")
+    (mmio_registers "COUNT"))
+  (decision (id "D-TICKS-MAP") (authority architecture) (statement "Every register is 32 bits wide. There are six groups of three, one behind the other from 0x00 to 0x44: CTRL, CYCLES and COUNT.") (source "RP2350 data sheet d126e9e §8.5.2, Table 617"))
+  (decision (id "D-TICKS-ALIAS") (authority architecture) (statement "Each register is there four times. A write at its offset + 0x1000 toggles the bits that the data has set, one at + 0x2000 sets them, and one at + 0x3000 clears them; the other bits stay.") (source "RP2350 data sheet d126e9e §2.1.3"))
+  (decision (id "D-TICKS-ALIAS-READ") (authority architecture) (statement "What a read at one of the three other places gives is not specified.") (source "RP2350 data sheet d126e9e §2.1.3"))
+  (decision (id "D-TICKS-NARROW-WRITE") (authority architecture) (statement "A write of 8 or 16 bits writes the whole register, with the data repeated over the 32 bits.") (source "RP2350 data sheet d126e9e §2.1.5"))
+  (decision (id "D-TICKS-NARROW-READ") (authority architecture) (statement "A read of 8 or 16 bits gives that part of the register.") (source "RP2350 data sheet d126e9e §2.1.5"))
+  (decision (id "D-TICKS-ACCESS-OTHER") (authority architecture) (statement "What a misaligned access does, or one of more than 32 bits, is not specified.") (source "RP2350 data sheet d126e9e §2.1.5"))
+  (decision (id "D-TICKS-RESERVED") (authority architecture) (statement "What an access to an offset that the map does not name does is not specified.") (source "RP2350 data sheet d126e9e §8.5.2, Table 617"))
+  (decision (id "D-TICKS-RESERVED-BITS") (authority architecture) (statement "Bits 2 to 31 of CTRL, and bits 9 to 31 of CYCLES and COUNT, are marked reserved. What they read, and what a write to them does, is not specified.") (source "RP2350 data sheet d126e9e Tables 618 to 635"))
+  (decision (id "D-TICKS-READ-ONLY") (authority architecture) (statement "A write to a register or a field that can only be read is ignored.") (source "RP2350 data sheet d126e9e Appendix A"))
+  (decision (id "D-TICKS-DESTINATIONS") (authority architecture) (statement "The six groups are, in this order, for processor 0, processor 1, timer 0, timer 1, the watchdog and the timer of the RISC-V processors. The first two are the ticks of SysTick, which only the Arm processors have.") (source "RP2350 data sheet d126e9e §8.5.1; Table 617"))
+  (decision (id "D-TICKS-TICK") (authority architecture) (statement "While ENABLE, bit 0 of CTRL, is set, a tick comes each time that CYCLES cycles of the reference clock have passed. CYCLES has 9 bits.") (source "RP2350 data sheet d126e9e §8.5.1; Tables 618 to 635"))
+  (decision (id "D-TICKS-INDEPENDENT") (authority architecture) (statement "Each group has its own number of cycles, and is started and stopped by itself.") (source "RP2350 data sheet d126e9e §8.5.1"))
+  (decision (id "D-TICKS-START") (authority architecture) (statement "When the first tick comes after ENABLE has been set is not specified.") (source "RP2350 data sheet d126e9e §8.5.1; Tables 618 to 635"))
+  (decision (id "D-TICKS-COUNT") (authority architecture) (statement "COUNT has the number of cycles that remain until the next tick.") (source "RP2350 data sheet d126e9e Tables 618 to 635"))
+  (decision (id "D-TICKS-COUNT-STOPPED") (authority architecture) (statement "What COUNT reads while no ticks are made is not specified.") (source "RP2350 data sheet d126e9e Tables 618 to 635"))
+  (decision (id "D-TICKS-ZERO") (authority architecture) (statement "What a group does that is started with a CYCLES of 0 is not specified.") (source "RP2350 data sheet d126e9e Tables 618 to 635"))
+  (decision (id "D-TICKS-CHANGE") (authority architecture) (statement "What a write to CYCLES does while ticks are made is not specified.") (source "RP2350 data sheet d126e9e §8.5.1"))
+  (decision (id "D-TICKS-AGAIN") (authority architecture) (statement "What a write to CTRL does to an interval that has begun, if ENABLE was set and stays set, is not specified.") (source "RP2350 data sheet d126e9e Tables 618 to 635"))
+  (decision (id "D-TICKS-RUNNING") (authority architecture) (statement "RUNNING, bit 1 of CTRL, is set while ticks are made.") (source "RP2350 data sheet d126e9e Tables 618 to 635"))
+  (decision (id "D-TICKS-RESET") (authority architecture) (statement "After a power-up every register is 0, and no tick comes.") (source "RP2350 data sheet d126e9e Tables 618 to 635")))

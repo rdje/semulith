@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0004 (leaf MCU-RP2350.2 slice b) — The tick generators of the RP2350
+
+The timers of the Raspberry Pi Pico 2 count ticks, usually one each microsecond, so that they stay right when a program changes the speed of its
+processors. Six generators make them from the reference clock. The contract has 20 rules, a book and a model, which ran beside a second account
+of the rules for 20,000 random steps. 37 mistakes planted on purpose were all caught. No board uses it yet.
+
 ## SEMULITH-PT-0003 (leaf MCU-RP2350.2 slice a) — The first device of the RP2350: its reset controller
 
 The microcontroller of the Raspberry Pi Pico 2 gets its first device. The reset controller holds 29 parts of the chip after a power-up, and a program

@@ -161,3 +161,7 @@ S#
 D#
 Hazard3
 Xh3irq
+TIMER0
+TIMER1
+PROC0
+PROC1

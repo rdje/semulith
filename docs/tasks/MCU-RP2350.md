@@ -79,6 +79,11 @@ RP2040's, which have models.
   the fuses, the random numbers, SHA-256 and the fast serial output. **The order**, by what a first program for the board needs: resets, clocks and ticks; pads, pin functions and the
   processors' block; timer 0, the serial port and the watchdog's registers; the flash as memory; then a boot program of the project for an image with the RISC-V start block (5.9.5).
   One sentence of the data sheet can be read as if the watchdog let a part go that it has reset. The register's own text says only that it resets it. The point stays open, as for the RP2040.
+  Slice b (`2026-12-31`, `SEMULITH-PT-0004`; evidence target/hazard3/devices/ticks): **`rp2350-ticks-lab-v0`**, the tick generators, dossier, book and model
+  (`crates/semulith-board/src/rp2350_ticks.rs`). 20 rules, of which the data sheet leaves 9 open for a board, and 13 expected steps that were derived by hand from it.
+  In the RP2040 one such generator was a part of the watchdog. Here there are six, and all are stopped after a power-up. So a program that does not start them has timers that stand still.
+  Choice worth naming: a write to `CYCLES` while a group runs begins a new interval. The data sheet says that a program has to stop the group first. Rejected: to let the old interval
+  end, which would need a second length that no register shows.
 
 - ID: `MCU-RP2350.3` — **the chip, composed**
   Status: `pending`
@@ -95,7 +100,7 @@ RP2040's, which have models.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2350.1` | `active` | slice c: `h3.block` and `h3.unblock`, the breakpoints; done: a and b |
-| 2 | `MCU-RP2350.2` | `active` | slice b: the tick generators; done: the reset controller |
+| 2 | `MCU-RP2350.2` | `active` | slice c: the crystal oscillator; done: the reset controller, the tick generators |
 
 ## Decisions
 
@@ -117,6 +122,7 @@ RP2040's, which have models.
 | `2026-12-31` | `MCU-RP2350.1` a | the guests on the engine, on Sail and on Spike; the crate's tests; changed lines | 38 guests, 2,966 steps, 0 findings; 2,454 tests pass |
 | `2026-12-31` | `MCU-RP2350.1` b | the guests on the engine; the crate's tests; changed lines | 44 guests, 3,418 steps, 0 findings; 2,475 tests pass |
 | `2026-12-31` | `MCU-RP2350.2` a | the tests, checks and planted faults of the reset controller | 1234 tests pass; 30 of 30 faults caught |
+| `2026-12-31` | `MCU-RP2350.2` b | the tests, checks and planted faults of the tick generators | 1242 tests pass; 37 of 37 faults caught |
 
 ## Commit Log
 
@@ -125,6 +131,7 @@ RP2040's, which have models.
 | `MCU-RP2350.1` a | `SEMULITH-PT-0001` | the unit `hazard3-lab-v0`, its definition, dossier, book, guests and second reading |
 | `MCU-RP2350.1` b | `SEMULITH-PT-0002` | `xh3irq.rs`, the form `interrupt_controller` of `csr-others.sexp`, six guests, the second reading's controller, the unit's records and book |
 | `MCU-RP2350.2` a | `SEMULITH-PT-0003` | the reset controller |
+| `MCU-RP2350.2` b | `SEMULITH-PT-0004` | the tick generators |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -152,8 +159,17 @@ RP2040's, which have models.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1234 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2350.2` slice b (`2026-12-31`, `SEMULITH-PT-0004`):
+
+- [x] **ROOT CAUSE (the issue)** — the tick generators of the RP2350 had no model: `git ls-files crates/semulith-board/src/rp2350_ticks.rs` named no file.
+- [x] **FIX** — `profiles/rp2350-ticks-lab-v0/`, `docs/models/rp2350-ticks-lab-v0/`, `crates/semulith-board/src/rp2350_ticks.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1242 passed; 0 failed`, with the 13 expected steps and 40 checks; `python3 -B target/hazard3/devices/mutate.py ticks rp2350_ticks` → 37 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1242 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.2` slice b done (`SEMULITH-PT-0004`): the tick generators.
 - `2026-12-31`: `.2` slice a done (`SEMULITH-PT-0003`): the reset controller.
 - `2026-12-31`: `.1` slice b (`SEMULITH-PT-0002`): the core's own interrupt controller.
 - `2026-12-31`: `.1` slice a (`SEMULITH-PT-0001`): the Hazard3 as a registered unit.
