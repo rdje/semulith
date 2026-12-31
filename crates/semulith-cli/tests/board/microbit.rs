@@ -689,3 +689,68 @@ fn nothing_is_saved_when_there_is_nothing() {
     assert_eq!(code, 2, "{err}");
     assert!(err.contains("microbit-keeps-nowhere/x: "), "{err}");
 }
+
+/// A program that turns on a light while button A is pressed, says `Hi!` when it is released, and then stays where it is.
+#[test]
+fn a_hand_can_press_a_button() {
+    let body = format!(
+        "main: {BEGIN} ldr r0, =0x50000000; movs r1, #0; str.w r1, [r0, #0x738]
+        ldr r1, =0x10200000; str.w r1, [r0, #0x518]; ldr r7, =1<<14
+up:     ldr.w r1, [r0, #0x510]; tst r1, r7; bne up
+        ldr r1, =1<<21; str.w r1, [r0, #0x508]
+down:   ldr.w r1, [r0, #0x510]; tst r1, r7; beq down
+        {SAYS} said: b said"
+    );
+    let program = file("microbit-pressed", &[(0, &program(&body).bytes)]);
+    let script = program.with_file_name("microbit-pressed.script");
+    let how = format!("--serial-script={}", script.to_str().unwrap());
+    std::fs::write(&script, "pause 2\npress a\npause 3\nrelease a\n").unwrap();
+    let (code, out, err) = run(&program, &[&how]);
+    assert_eq!((code, out.as_str()), (0, "Hi!\n"), "{err}");
+    assert!(
+        err.contains("what the lights showed last:\n # . . . .\n"),
+        "{err}"
+    );
+    assert!(
+        err.contains("the board was on for 0.005 s") && !err.contains("script"),
+        "{err}"
+    );
+    // Nobody releases it.
+    std::fs::write(&script, "press a\npause 1000000\nrelease a\n").unwrap();
+    let (code, out, err) = run(&program, &[&how]);
+    assert_eq!((code, out.as_str()), (3, ""), "{err}");
+    assert!(
+        err.ends_with(
+            "\nthe script was still at `pause 1000000`, and 1 act(s) of a hand come after that\n"
+        ),
+        "{err}"
+    );
+    std::fs::write(&script, "press a\npress c\n").unwrap();
+    let (code, _, err) = run(&program, &[&how]);
+    assert_eq!(code, 2, "{err}");
+    assert!(
+        err.contains("line 2 is not ") && err.contains("`press PLACE`"),
+        "{err}"
+    );
+}
+
+/// A program that rests goes on when a hand comes, and one that nobody can wake has ended although the script is not at its end.
+#[test]
+fn a_board_that_rests_waits_for_the_hand() {
+    let rests = file(
+        "microbit-rests",
+        &[(0, &program("main: wfi; b main").bytes)],
+    );
+    let script = rests.with_file_name("microbit-rests.script");
+    std::fs::write(&script, "pause 20\npress b\npause 30\nrelease b\n").unwrap();
+    let how = format!("--serial-script={}", script.to_str().unwrap());
+    let (code, _, err) = run(&rests, &[&how]);
+    assert_eq!(code, 0, "{err}");
+    let time = err
+        .split("the board was on for 0.")
+        .nth(1)
+        .expect("the time");
+    let time: u32 = time[..3].parse().expect("a number");
+    assert!((50..60).contains(&time), "{err}");
+    assert!(!err.contains("script"), "{err}");
+}

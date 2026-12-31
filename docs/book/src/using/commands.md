@@ -22,7 +22,7 @@ An option that takes a value can be written `--steps 3` or `--steps=3`. A comman
 | `--board NAME` | the board; `netboard-lab-v0` if there is none |
 | `--steps N` | the most instructions that may run, 100,000,000 if there is none |
 | `--serial-input TEXT` | a text that arrives at the serial port from the start |
-| `--serial-script FILE` | what is typed there, and when |
+| `--serial-script FILE` | what is typed there, and when. For `microbit-v2-lab-v0` also what a hand does: `press a`, `release a`, `tilt -1000 0 0`, `pause 100` |
 | `--serial-live FILE` | you type; the new file gets a script that gives the same run again |
 | `--serial-rate N` | the bits a second at which the terminal of `uno-r3-lab-v0` sends and reads; 9600 if you say nothing |
 | `--frames FILE` | what arrives at the Ethernet chip of `netboard-lab-v0`: a frame in each line, in hexadecimal |

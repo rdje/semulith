@@ -10,13 +10,18 @@
 //! interrupt it. It has crashed when it then is in its handler for a fault. A processor that is locked up resets this chip, so such a program
 //! begins again and again, as on the real board, and the report says so.
 //!
+//! In the file of `--serial-script` a hand can press the buttons and tilt the board too ([`hands`]).
+//!
 //! `--by-radio FILE` puts a second board with the program of that file in reach of the radio. The steps and the terminal are those of the first
 //! one, and the report has a part for the second.
 //!
 //! `--save-data FILE` saves the file that a computer sees on the board after the run, if the program shows it one: its log.
+mod hands;
+
 use super::live::Live;
 use super::script::Script;
 use super::{Console, Halt, Request, Typist, SHOW_EVERY, SPENT};
+use hands::Hands;
 use semulith_armv7m::exceptions::{
     BUS_FAULT, DEBUG_MONITOR, EXTERNAL, HARD_FAULT, MEM_MANAGE, NMI, PEND_SV, SV_CALL, SYS_TICK,
     USAGE_FAULT,
@@ -31,6 +36,9 @@ use std::process::ExitCode;
 
 /// The board's name.
 pub const NAME: &str = "microbit-v2-lab-v0";
+
+/// So many steps after another the hand of the script may do something: four milliseconds at most.
+const HAND_EVERY: u64 = 1 << 10;
 
 /// Picoseconds in a millisecond.
 const MILLISECOND: u64 = 1_000_000_000;
@@ -187,6 +195,7 @@ fn until_it_ends(
     progress: &mut [Progress],
     request: &Request,
     typist: &mut Typist,
+    hands: &mut Hands,
     console: &mut Console<std::io::Stdout>,
 ) -> Result<String, Halt> {
     let failed = |why| Err(Halt::Failed(why));
@@ -200,6 +209,9 @@ fn until_it_ends(
             let keys = typist.look(step, board.terminal().heard());
             board.type_in(&keys.map_err(Halt::Failed)?);
         }
+        if step % HAND_EVERY == 0 {
+            hands.look(&mut typist.script, board);
+        }
         let pc = board.chip().processor().pc();
         if request.stop_at == Some(pc.into()) {
             let steps = step - 1;
@@ -207,7 +219,8 @@ fn until_it_ends(
         }
         go_on(boards, progress).map_err(Halt::Failed)?;
         let board = &boards.boards()[0];
-        if boards.rests() && !(typist.may_type() && board.answers_a_key()) {
+        let is_alone = hands.is_done() && !(typist.may_type() && board.answers_a_key());
+        if is_alone && boards.rests() {
             return rests(board, &progress[0], step);
         }
     }
@@ -366,11 +379,12 @@ pub fn run(request: &Request) -> ExitCode {
         script: Script::default(),
         live: None,
     };
+    let mut hands = Hands::default();
     if let Some(path) = &request.serial_script {
         let text = std::fs::read_to_string(path).map_err(|why| why.to_string());
-        match text.and_then(|text| Script::read(&text)) {
+        match text.and_then(|text| Hands::read(&text)) {
             Err(why) => return refused(path, &why),
-            Ok(script) => typist.script = script,
+            Ok(all) => (typist.script, hands) = all,
         }
     }
     let board = Microbit::new(request.serial_input.as_bytes());
@@ -394,7 +408,14 @@ pub fn run(request: &Request) -> ExitCode {
     }
     let mut progress = [Progress::default(), Progress::default()];
     let mut shown = Console::new(std::io::stdout());
-    let end = until_it_ends(&mut boards, &mut progress, request, &mut typist, &mut shown);
+    let end = until_it_ends(
+        &mut boards,
+        &mut progress,
+        request,
+        &mut typist,
+        &mut hands,
+        &mut shown,
+    );
     let board = &boards.boards()[0];
     let console = board.terminal().heard();
     shown.show(console);
@@ -429,7 +450,7 @@ pub fn run(request: &Request) -> ExitCode {
             eprintln!("{line}");
         }
     }
-    if let Some(left) = typist.script.left() {
+    if let Some(left) = hands.left(&typist.script) {
         eprintln!("{left}");
     }
     ExitCode::from(code)

@@ -246,6 +246,16 @@ event can start a task of another device by itself, through an interconnect.
 
   Not in it: the button at the back, an event that this chip begins by itself, and what it does when there is no computer: here there always is one.
 
+  Slice g (`2026-12-31`, `SEMULITH-NR-0029`; evidence target/nrf/hands): **a finger and a movement in the script**: `press PLACE`, `release PLACE`, `tilt X Y Z` and `pause MILLISECONDS` stand between the lines of `--serial-script` for the
+  keyboard, and each waits for the one before it. The places are the two buttons, the logo and the three rings. X, Y and Z are what a program of the maker reads, so Y has the other sign at the sensor.
+
+  The original MicroPython with a program of ten lines: it says "Button A." when the button is pressed, and "To the left." when the board is tilted, and the lights show the arrow.
+
+  Found with it: MicroPython said that somebody touches the logo all the time. It holds the pin low and measures how long the resistor of 10 MOhm needs to make it high again, and in the model a pin was high at once. It needs 120 microseconds
+  now, and `pin_logo.is_touched()` says `True` while the finger of the script is there, and `False` before and after.
+
+  Not in it: a hand at the second board of `--by-radio`, the light and the noise around the board, and a voltage at a ring.
+
 - ID: `MCU-NRF52833.5` — **software on it**
   Status: `pending`
   Goal: programs that were made for the board.
@@ -258,7 +268,7 @@ event can start a task of another device by itself, through an interconnect.
 | 1 | `MCU-NRF52833.2` | `active` | slice w: the next device; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists, the factory registers, the older serial port, the two-wire master, the memory watch unit, the analog-to-digital converter, the pulse unit, the SPI master, the radio |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
 | 3 | `MCU-NRF52833.3` | `active` | slice b: more devices; done: the chip |
-| 4 | `MCU-NRF52833.4` | `active` | slice c: its description, judged by rules; done: the motion sensor, the board as a machine and its command, two boards that talk by radio, files for both versions of the board, the second microcontroller on the two wires |
+| 4 | `MCU-NRF52833.4` | `active` | slice c: its description, judged by rules; done: the motion sensor, the board as a machine and its command, two boards that talk by radio, files for both versions of the board, the second microcontroller on the two wires, a hand in the script |
 
 ## Decisions
 
@@ -305,6 +315,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-31` | `MCU-NRF52833.4` d | the board's and the command's tests; MicroPython on both boards; changed lines and planted faults | 1227 and 129 tests pass; a packet of one MicroPython arrives in the other; 35 of 35 changed lines and 15 of 15 faults caught |
 | `2026-12-31` | `MCU-NRF52833.4` e | the reader's and the command's tests; two files of the maker; two programs in Python | 7 and 130 tests pass; the maker's files give the bytes that they should; the two programs talk; 23 of 23 changed lines caught |
 | `2026-12-31` | `MCU-NRF52833.4` f | the board's and the command's tests; a program in Python that keeps a log; the saved page in a browser | 1239 and 132 tests pass; the page shows the 5 rows of the program; 272 of 272 changed lines caught |
+| `2026-12-31` | `MCU-NRF52833.4` g | the board's and the command's tests; a program in Python with a hand at the board | 1241 tests of the board's crate, 33 and 134 of the command pass; the program notices the button and the tilt; 47 of 47 changed lines and 7 of 7 planted faults caught |
 
 ## Commit Log
 
@@ -338,6 +349,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.4` d | `SEMULITH-NR-0026` | `microbit/air.rs`: two boards in reach of each other's radio, and `--by-radio` |
 | `MCU-NRF52833.4` e | `SEMULITH-NR-0027` | `hex.rs`: files with a section for each version of the micro:bit |
 | `MCU-NRF52833.4` f | `SEMULITH-NR-0028` | `interface_chip.rs`: the board's second microcontroller on the two wires, and `--save-data` |
+| `MCU-NRF52833.4` g | `SEMULITH-NR-0029` | `board/microbit/hands.rs`: fingers and movement in the script |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -565,8 +577,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the tests of the motion sensor, which is on the same wires and calls at the same pin, are among these, and those of the other boards: `test result: ok. 1239 passed; 0 failed`.
 - [x] **LOCKSTEP** — the book's pages "Boards with a microcontroller" and "Commands", the plan's chapter, the decision record, the live documents.
 
+`MCU-NRF52833.4` slice g (`2026-12-31`, `SEMULITH-NR-0029`):
+
+- [x] **ROOT CAUSE (the issue)** — the board could be touched and moved by the project's own tests alone: `git grep -c 'fn touch' HEAD -- crates/semulith-board/src/microbit.rs` = 1, `git grep -c 'touch(' HEAD -- crates/semulith-cli/src/board/microbit.rs` = 0.
+- [x] **FIX** — `crates/semulith-cli/src/board/microbit/hands.rs` with its tests, asked every 1,024 steps in `board/microbit.rs`; `RISES` in `crates/semulith-board/src/microbit.rs`. The script of the other boards is as it was.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board --lib` → `test result: ok. 1241 passed; 0 failed`; `cargo test -p semulith-cli` → `test result: ok. 33 passed; 0 failed` for the program itself, `134 passed; 0 failed` for its runs of boards; 47 changed lines and 7 planted faults, all caught.
+- [x] **NO REGRESSION** — the tests of scripts with a keyboard alone, for this board and for the others, are among these: `test result: ok. 134 passed; 0 failed`.
+- [x] **LOCKSTEP** — the book's pages "Boards with a microcontroller" and "Commands", the plan's chapter, the decision record, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.4` slice g (`SEMULITH-NR-0029`): a finger and a movement in the script.
 - `2026-12-31`: `.4` slice f (`SEMULITH-NR-0028`): the board's second microcontroller answers on the two wires.
 - `2026-12-31`: `.4` slice e (`SEMULITH-NR-0027`): a file for both versions of the micro:bit runs.
 - `2026-12-31`: `.4` slice d (`SEMULITH-NR-0026`): two boards talk by radio.

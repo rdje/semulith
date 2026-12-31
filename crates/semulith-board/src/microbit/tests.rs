@@ -100,7 +100,8 @@ fn a_finger_pulls_a_pin_down() {
         ] {
             bench.board.touch(what, touched.contains(&what));
         }
-        bench.run_for(MS / 100);
+        // Long enough for a place that the finger has left.
+        bench.run_for(MS / 5);
         let cpu = bench.board.chip().processor();
         (cpu.r(4), cpu.r(5))
     };
@@ -245,6 +246,11 @@ fn what_the_board_does_with_the_pins() {
             ..still
         };
         assert_eq!(outside.passes(ours), wanted, "{pin} {high}");
+        assert_eq!(
+            rises(&mut outside, &still),
+            if gone == 0 { 1 } else { RISE },
+            "{pin} {high}"
+        );
     }
     let mut board = Microbit::new(b"");
     for (what, pin) in [
@@ -256,15 +262,92 @@ fn what_the_board_does_with_the_pins() {
         (Touch::Ring(2), 4),
     ] {
         board.touch(what, true);
+        let is_slow = FEELERS >> pin & 1 != 0;
         let wanted = Levels {
             driven: still.driven | 1 << pin,
+            pulled: still.pulled & !if is_slow { 1 << pin } else { 0 },
             high: still.high & !(1 << pin),
-            ..still
         };
         assert_eq!(board.outside.passes(Levels::default()), wanted, "{what:?}");
         board.touch(what, false);
-        assert_eq!(board.outside.passes(Levels::default()), still, "{what:?}");
+        assert_eq!(
+            rises(&mut board.outside, &still),
+            if is_slow { RISE } else { 1 },
+            "{what:?}"
+        );
     }
+}
+
+/// The cycles of 16 MHz until a place for a finger is high again: 120 microseconds, and the one in which it was held low last.
+const RISE: u32 = 120 * 16;
+
+/// The cycles until the board does this with the pins, if the chip lets go of them.
+fn rises(outside: &mut Outside, still: &Levels) -> u32 {
+    let is_still = (1..=2 * RISE).find(|_| outside.passes(Levels::default()) == *still);
+    is_still.expect("it comes to rest")
+}
+
+/// Programs find a finger by how long such a place needs. It begins anew whenever something holds it low, and each has a time of its own.
+#[test]
+fn a_place_for_a_finger_is_high_again_after_its_time() {
+    let mut outside = Microbit::new(b"").outside;
+    let still = outside.passes(Levels::default());
+    let low = |pin: u32| Levels {
+        driven: 1 << pin,
+        ..Levels::default()
+    };
+    for pin in [2, 3, 4, 36] {
+        for _ in 0..50 {
+            outside.passes(low(pin));
+        }
+        for _ in 1..RISE {
+            assert_eq!(
+                outside.passes(Levels::default()).high,
+                still.high & !(1 << pin),
+                "{pin}"
+            );
+        }
+        // It was not yet high.
+        outside.passes(low(pin));
+        assert_eq!(rises(&mut outside, &still), RISE, "{pin}");
+        // What the chip drives high is no longer empty for the board after the same time.
+        outside.passes(low(pin));
+        let high = Levels {
+            high: 1 << pin,
+            ..low(pin)
+        };
+        for _ in 0..RISE {
+            outside.passes(high);
+        }
+        assert_eq!(outside.passes(Levels::default()), still, "{pin}");
+    }
+    outside.passes(low(2));
+    for _ in 0..100 {
+        outside.passes(low(36));
+    }
+    let highs: Vec<u32> = [2, 36]
+        .map(|pin| {
+            let is_high = |_: &u32| outside.passes(Levels::default()).high >> pin & 1 != 0;
+            (1..=2 * RISE).find(is_high).expect("it comes to rest")
+        })
+        .to_vec();
+    assert_eq!(highs, [RISE - 100, 100]);
+}
+
+/// A program could wait for that level, so the board is not at rest before.
+#[test]
+fn a_board_does_not_rest_while_a_pin_rises() {
+    let mut bench = Bench::new("", "main: b main");
+    bench.run_for(MS / 100);
+    assert!(bench.board.rests());
+    bench.board.touch(Touch::Logo, true);
+    bench.run_for(MS / 100);
+    assert!(bench.board.rests(), "the finger stays");
+    bench.board.touch(Touch::Logo, false);
+    bench.run_for(MS / 10);
+    assert!(!bench.board.rests());
+    bench.run_for(MS / 40);
+    assert!(bench.board.rests());
 }
 
 /// Every pair of pins, the one high and the other low: 25 of them are a light, and no other pair is.

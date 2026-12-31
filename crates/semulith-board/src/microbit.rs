@@ -51,6 +51,8 @@ const SENSOR: u32 = 25;
 const WIRES: u64 = 1 << SCL | 1 << SDA | 1 << 26 | 1 << p1(0);
 /// The three rings and the logo: a resistor of 10 MOhm, which every other one overcomes.
 const FEELERS: u64 = 1 << 2 | 1 << 3 | 1 << 4 | 1 << p1(4);
+/// Until such a pin is high again after it was low, in picoseconds. Programs tell by it whether a finger is there. Ten picofarad are assumed.
+const RISES: u64 = 120_000_000;
 
 /// What a finger can do on the board.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,6 +86,9 @@ const BUTTONS: u64 = 1 << Touch::A.pin() | 1 << Touch::B.pin();
 struct Outside {
     /// The pins that fingers pull down.
     pressed: u64,
+    /// Those of [`FEELERS`] that are not high yet, and when each was held low last.
+    empty: u64,
+    held: [u64; 4],
     terminal: Line,
     /// The chip reads what the terminal sends.
     listens: bool,
@@ -116,7 +121,11 @@ impl Around for Outside {
         let is_high = (ours.high | !ours.driven) >> TO_TERMINAL & 1 != 0;
         self.terminal.has(now, is_high);
         let gives = self.terminal.gives(now, self.listens);
-        let feelers = FEELERS & !(ours.pulled & !ours.high);
+        let holds = self.holds(ours);
+        if holds | self.empty != 0 {
+            self.fills(holds, now);
+        }
+        let feelers = FEELERS & !self.empty;
         Levels {
             driven: self.pressed | sensor | 1 << FROM_TERMINAL,
             pulled: WIRES | BUTTONS | feelers | 1 << TO_TERMINAL,
@@ -131,6 +140,24 @@ impl Around for Outside {
 }
 
 impl Outside {
+    /// The places for a finger that something holds low: the chip or a finger.
+    fn holds(&self, ours: Levels) -> u64 {
+        FEELERS & ((ours.driven | ours.pulled) & !ours.high | self.pressed)
+    }
+
+    /// Nothing but its resistor makes such a place high again, and that takes its time.
+    fn fills(&mut self, holds: u64, now: u64) {
+        for (pin, held) in [2, 3, 4, p1(4)].into_iter().zip(&mut self.held) {
+            let bit = 1 << pin;
+            if holds & bit != 0 {
+                *held = now;
+                self.empty |= bit;
+            } else if now - *held >= RISES {
+                self.empty &= !bit;
+            }
+        }
+    }
+
     /// The sensor and the second microcontroller see their two wires for a while. The answer is the pins that they pull down.
     fn senses(&mut self, picoseconds: u64, ours: Levels) -> u64 {
         let is_free = |pin: u32| (ours.driven & !ours.high) >> pin & 1 == 0;
@@ -207,6 +234,8 @@ impl Microbit {
             }),
             outside: Outside {
                 pressed: 0,
+                empty: 0,
+                held: [0; 4],
                 terminal,
                 listens: false,
                 lights: [Light::default(); 25],
@@ -272,7 +301,8 @@ impl Microbit {
     pub fn rests(&self) -> bool {
         let terminal = &self.outside.terminal;
         let is_silent = !terminal.is_busy() && (terminal.left() == 0 || !self.listens());
-        is_silent && self.chip.rests()
+        let is_still = self.outside.empty & !self.outside.holds(self.chip.levels()) == 0;
+        is_silent && is_still && self.chip.rests()
     }
 
     /// Whether a character of the terminal could make a processor go on that sleeps: the program listens to the interrupt of a serial port or

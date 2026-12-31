@@ -22,8 +22,7 @@ serial line to USB. And a program for this board seldom ends by itself.
 5. **The supply is 3.3 V,** as the board's regulator gives it to the chip.
 6. **A light is on while its row is high and its column low.** How bright it is follows from how long that is so. The report has a picture of all lights that were on in the last 50 to 100 milliseconds, for a program lights
    one row after the other.
-7. **The logo and the three rings are high until a finger pulls them down.** Their resistors of 10 MOhm lose against each other one. Programs that measure how long such a pin takes to rise need the converter or the comparator,
-   which have no model yet.
+7. **The logo and the three rings are high until a finger pulls them down.** Their resistors of 10 MOhm lose against each other one. Such a pin is slow: see below.
 8. **A program has ended** when the processor stays where it is, no device is at work that could interrupt it, and no character is on its way: only a finger could go on with it. In its handler for a fault it has crashed. A processor that is
    locked up resets this chip, so such a program begins again and again, as on the real board, and the report counts it.
 9. **A file has to bring something for address 0.** A real board may still have another program there from before, which this one does not have.
@@ -35,7 +34,7 @@ serial line to USB. And a program for this board seldom ends by itself.
 
 ## What follows
 
-Options for fingers and for how the board is held, the loudspeaker and the microphone come with later slices of the leaf, and so does the kind of `.hex` file that has a part for each version of the board.
+The loudspeaker and the microphone come with later slices of the leaf, and so does the kind of `.hex` file that has a part for each version of the board.
 
 **Two boards** (`2026-12-31`, `SEMULITH-NR-0026`). They are a metre apart, and nothing else is in the air: a signal loses 40 dB, and every bit arrives as it was sent. A signal is on its way for four microseconds. In the real air it would be
 a few nanoseconds. A step of a board can take four microseconds, and the other board must not be surprised by a signal from its own past. A protocol that needs an answer within less than that time would notice it. The second
@@ -52,3 +51,11 @@ board has other numbers from the maker and other random numbers, or both would d
   so a program that depends on these times finds nothing here to rely on.
 
 `--save-data` gives the file as a computer would read it, also the part that a program wants to have as digits. It says so when there is none, for a program decides whether the file can be seen.
+
+**A hand at the board** (`2026-12-31`, `SEMULITH-NR-0029`). It is in the same file as what is typed, because the two depend on each other: a button is pressed after the program has said something, and an answer is typed after that. A second file would need a
+clock for both. A pause is in the time of the board, never in that of the computer, so a run with a hand is the same each time. The hand is asked every 1,024 steps, which is four milliseconds at most. A button is pressed and released by separate lines,
+because for how long a finger stays is what some programs measure. The acceleration has the axes of the maker's programs and not those of the sensor, because these are the numbers that a user sees.
+
+**A place for a finger is slow** (`2026-12-31`, `SEMULITH-NR-0029`). Its resistor has 10 MOhm, so after the chip has held it low it needs a while to be high again, and programs tell by that time whether a finger is there. Here it takes 120 microseconds:
+ten picofarad are assumed for the pin and its wire, which no document states. A finger holds the place low, so the time never ends while it is there. A real finger only makes it longer. Programs that ask whether it takes longer than usual
+find the same, and one that wants to know how much longer does not.

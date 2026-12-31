@@ -364,6 +364,68 @@ the other board, with answer.hex: pc = 0x4d938
 
 Behind a program MicroPython waits for somebody who types, so the run ends when its steps are spent. The files of this example were made from the same MicroPython by a script, in the form in which the editor saves them.
 
+### Press a button and tilt the board
+
+A program for this board mostly waits for a finger or a movement. This one waits for button A and for a tilt to the left:
+
+```python
+from microbit import *
+
+print('Ready.')
+while True:
+    if button_a.was_pressed():
+        display.show(Image.HAPPY)
+        print('Button A.')
+    if accelerometer.was_gesture('left'):
+        display.show(Image.ARROW_W)
+        print('To the left.')
+    sleep(20)
+```
+
+The file for `--serial-script` can move your hand too. Save this as `hands.script`:
+
+```text
+wait Ready.
+press a
+pause 100
+release a
+wait Button A.
+tilt -1000 0 0
+```
+
+```sh
+semulith board run feels.hex --serial-script hands.script --board microbit-v2-lab-v0 --steps 16000000
+```
+
+```text
+Ready.
+Button A.
+To the left.
+board run: still running after 16000000 steps; the last exception: interrupt 9 at 0x4d938; pc = 0x25c76, r0 = 0x2b57d4
+the board was on for 2.853 s
+the chip started 3 times
+what the lights showed last:
+ . . # . .
+ . # . . .
+ # # # # #
+ . # . . .
+ . . # . .
+accesses to a device of the chip where it has no such register: 1
+```
+
+Every line waits for the one before it:
+
+| Line | What it does |
+| --- | --- |
+| `wait TEXT` | waits until the program has printed this text |
+| `type TEXT`, `keys HEX` | types a line, or single bytes: `03` is Ctrl-C |
+| `press PLACE`, `release PLACE` | puts a finger on `a`, `b`, `logo`, `ring0`, `ring1` or `ring2`, or takes it away |
+| `tilt X Y Z` | holds the board in another way. The numbers are what `accelerometer.get_values()` tells, in thousandths of g: `0 0 -1000` lies on a table, `-1000 0 0` on its left side |
+| `pause MILLISECONDS` | waits for so long in the time of the board |
+| `at STEP` | waits until the program has made so many steps |
+
+MicroPython feels the logo with `pin_logo.is_touched()`. A program that looks at the level of the pin sees 0 while a finger is there.
+
 ### Keep what the board measured
 
 MicroPython can keep measurements in the board. On a real one you find them afterwards as `MY_DATA.HTM` on its drive. This program measures five times:

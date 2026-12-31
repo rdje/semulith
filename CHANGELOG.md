@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0029 (leaf MCU-NRF52833.4 slice g) — A hand for the micro:bit
+
+The file of `--serial-script` can press the buttons of the micro:bit and tilt the board now: `press a`, `release a`, `tilt -1000 0 0`, `pause 100`. These lines stand between those for the keyboard, and each waits for the one before it.
+
+The book has a program in Python that answers a button and a tilt, with the script and the report of the run. 47 changes to single lines and 7 mistakes planted on purpose were all caught.
+
+`pin_logo.is_touched()` said `True` all the time. Now it tells whether a finger is there.
+
 ## SEMULITH-NR-0028 (leaf MCU-NRF52833.4 slice f) — The micro:bit keeps a log, and you can save it
 
 A program in Python can keep its measurements with `log`, and `semulith board run FILE --save-data MY_DATA.HTM --board microbit-v2-lab-v0` saves the file that a computer would see on the board. In a browser it shows the table of the measurements.
@@ -253,12 +261,4 @@ these tests, and all were caught. Of 490 changes in the engine, one in six of al
 21 programs alone noticed 288; the other tests of the crate notice all of them. 600 new random programs, 1,117,670 steps, do the same on QEMU.
 
 The book has a page for trying single instructions: a short program that you can change and run.
-
-## SEMULITH-AV-0019 (leaf MCU-AVR.4 slice a) — A program for the Arduino UNO runs
-
-A program that was built for the Arduino UNO R3 runs with `semulith board run program.hex --board uno-r3-lab-v0`. The file is the one that the Arduino program or `avr-gcc` writes. What the program prints comes over a serial line
-that a terminal reads level by level, so a wrong rate gives rubbish here too, and the command says so.
-
-The book's page "Boards with a microcontroller" has a first program in C and shows its run. 54 changes to single lines and 63 mistakes planted on purpose were all caught. The maker's boot loader is not here: a program begins at
-once. Options for the button and for voltages at the analog pins come later, and so does the board's own dossier.
 
