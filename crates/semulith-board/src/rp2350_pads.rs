@@ -177,6 +177,12 @@ impl Pads {
         self.pads[pad].level
     }
 
+    /// The level to which the chip drives the pad. `None` if it does not.
+    #[must_use]
+    pub fn driven(&self, pad: usize) -> Option<bool> {
+        self.pads[pad].driven()
+    }
+
     /// The level that the chip sees.
     #[must_use]
     pub fn input(&self, pad: usize) -> bool {

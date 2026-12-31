@@ -95,6 +95,12 @@ impl Watchdog {
         }
     }
 
+    /// Whether it counts, and will bite if nobody feeds it.
+    #[must_use]
+    pub const fn is_on(&self) -> bool {
+        self.controls & ENABLE != 0
+    }
+
     /// Whether the watchdog has asked for a reset since the last call.
     pub fn takes_reset(&mut self) -> bool {
         std::mem::take(&mut self.fires)

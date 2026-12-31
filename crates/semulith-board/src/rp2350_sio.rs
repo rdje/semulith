@@ -270,6 +270,13 @@ impl Sio {
         lines | u64::from(self.time >= self.compare[processor]) << IRQ_MTIMECMP
     }
 
+    /// Whether the time is still to come with which this processor compares it.
+    #[must_use]
+    pub const fn awaits(&self, processor: usize) -> bool {
+        let due = self.compare[processor];
+        self.control & EN != 0 && self.time < due && due != u64::MAX
+    }
+
     /// Whether software interrupts this processor (`mip.MSIP`).
     #[must_use]
     pub const fn software_interrupt(&self, processor: usize) -> bool {

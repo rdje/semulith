@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0021 (leaf MCU-RP2350.3 slice b) — The Raspberry Pi Pico 2's chip runs programs
+
+The RP2350 runs as a whole with its two RISC-V processors, their shared block, clocks, resets, timers, watchdog, pins, serial ports, and the flash memory behind its cache. It
+starts the way the real one does, from the ring oscillator to the first instruction. 50 tests run programs on it, and each line of the chip was changed in turn to see whether they notice.
+
+An instruction takes the cycles that the data sheet gives it, and a program reads them from the processor's own counter. An access to a device that has no model yet is a fault and
+is counted. The Arm processors of the chip are not modelled; the decision record names this and every other point that the data sheet leaves open.
+
 ## SEMULITH-GU-0069 (leaf GEN-UNTRACK.14 slice c) — A tool's error output cannot be committed any more
 
 Files that end in `.err` hold what a tool wrote to its error output. They are ignored now like logs, and the check for generated files refuses one that was added by force. One had been staged with a prepared
@@ -265,16 +273,4 @@ to single lines was noticed by a test.
 The micro:bit's chip has two serial ports at one address. The newer one takes its bytes from the memory. The older one takes them from the program, one at a time, and a great many
 programs use it for their messages. It has a model now too: a byte is sent when the program writes it, an event says when the next one can follow, and up to six bytes wait until the
 program reads them. The contract has 73 rules, and each of 177 changes to single lines was noticed by a test.
-
-## SEMULITH-NR-0015 (leaf MCU-NRF52833.2 slice o) — The micro:bit's chip knows its own name
-
-Every chip that leaves the factory carries some words that no program can change: which part it is, how much memory it has, a number that no other chip has, and an address for its radio.
-A micro:bit makes its own name out of that number, and the start-up code asks for the version of the chip. These registers have a model now, and the one who builds the chip says what stands
-there. The contract has 21 rules, and each of 50 changes to single lines was noticed by a test.
-
-## SEMULITH-NR-0014 (leaf MCU-NRF52833.2 slice n) — A micro:bit program can lock parts of the flash memory
-
-A small program that starts first, a loader, must not be damaged by the programs that run after it. The micro:bit's chip lets it name up to eight regions of the flash memory that nobody
-can write, or read, until the next reset. These lists have a model now: a processor that touches a locked page gets a bus fault, and a debugger reads zeros there.
-The contract has 29 rules, and each of 52 changes to single lines was noticed by a test.
 

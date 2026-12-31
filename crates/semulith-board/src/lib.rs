@@ -120,6 +120,7 @@ pub mod rp2040_vreg;
 pub mod rp2040_watchdog;
 pub mod rp2040_xip;
 pub mod rp2040_xosc;
+pub mod rp2350;
 pub mod rp2350_bootram;
 pub mod rp2350_clocks;
 pub mod rp2350_io;

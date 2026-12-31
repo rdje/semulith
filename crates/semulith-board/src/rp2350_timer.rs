@@ -83,6 +83,12 @@ impl Timer {
         self.shared.is_requested(alarm)
     }
 
+    /// The alarms that will come and interrupt, a bit each.
+    #[must_use]
+    pub const fn awaited(&self) -> u32 {
+        self.shared.awaited()
+    }
+
     /// The time, in ticks or in cycles.
     #[must_use]
     pub const fn time(&self) -> u64 {

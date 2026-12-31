@@ -86,11 +86,7 @@ pub(crate) fn advance_after_instruction<H: PrivilegedHart>(
     writes: CounterWrites,
 ) {
     if !writes.cycle {
-        let mcycle = hart
-            .csr_index(MCYCLE_ADDRESS)
-            .expect("the time domain's storage (mcycle) is declared in the state document");
-        let now = hart.csr_raw(mcycle);
-        hart.csr_write_raw(mcycle, now.wrapping_add(1));
+        count(hart, 1);
     }
     if retired && !writes.instret {
         let instret = hart
@@ -98,6 +94,22 @@ pub(crate) fn advance_after_instruction<H: PrivilegedHart>(
             .expect("minstret is declared in the state document");
         let n = hart.csr_raw(instret);
         hart.csr_write_raw(instret, n.wrapping_add(1));
+    }
+}
+
+fn count<H: PrivilegedHart>(hart: &mut H, cycles: u64) {
+    let mcycle = hart
+        .csr_index(MCYCLE_ADDRESS)
+        .expect("the time domain's storage (mcycle) is declared in the state document");
+    let now = hart.csr_raw(mcycle);
+    hart.csr_write_raw(mcycle, now.wrapping_add(cycles));
+}
+
+/// The step before took so many cycles more than the one that it has counted. This is for a machine that knows the times
+/// of its processor. A counter that `mcountinhibit` has stopped keeps its value.
+pub fn passes<H: PrivilegedHart>(hart: &mut H, cycles: u64) {
+    if !CounterWrites::before(hart).cycle {
+        count(hart, cycles);
     }
 }
 
@@ -126,6 +138,23 @@ mod tests {
         advance(&mut h, true);
         advance(&mut h, true);
         assert_eq!(mcycle(&h), 3, "one tick per boundary, retired or halted");
+    }
+
+    #[test]
+    fn a_step_may_take_more_cycles_than_one() {
+        let mut h = hart();
+        advance(&mut h, true);
+        passes(&mut h, 17);
+        assert_eq!((mcycle(&h), minstret(&h)), (18, 1));
+        // on a hart that can stop its counters, and does after a reset
+        use crate::state_hazard3::ArchitecturalState as Hazard3;
+        let mut h = Hazard3::zeroed_at(0);
+        passes(&mut h, 17);
+        assert_eq!(privilege::stored(&h, MCYCLE_ADDRESS), 0);
+        h.write_csr(crate::state_hazard3::CSR_MCOUNTINHIBIT, 4);
+        passes(&mut h, u64::MAX);
+        passes(&mut h, 17);
+        assert_eq!(privilege::stored(&h, MCYCLE_ADDRESS), 16);
     }
 
     #[test]
