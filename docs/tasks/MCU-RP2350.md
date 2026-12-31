@@ -96,6 +96,12 @@ RP2040's, which have models.
   Choice worth naming: only the moment counts in which a lock is lost, so a PLL that has not locked yet has set no flag. Rejected: a flag that is set as long as there is no lock. It would
   stand after every power-up, where the table has 0.
   The section, its figure and the maker's program give 750 MHz as the lowest frequency of the oscillator, and the text above the register 400. The model takes 750.
+  Slice e (`2026-12-31`, `SEMULITH-PT-0007`; evidence target/hazard3/devices/clocks): **`rp2350-clocks-lab-v0`**, the clock generators, dossier, book and model
+  (`crates/semulith-board/src/rp2350_clocks.rs`). 56 rules, of which the data sheet leaves 26 open for a board, and 27 expected steps that were derived by hand from it.
+  Made from the RP2040's. A clock for the fast serial output replaces that of the date, a divisor has its whole number eight bits higher and may lie between 1 and 2, and `ENABLED` shows
+  whether a clock runs. After a reset the system clock runs from the ring oscillator: that is so in the revisions A3 and A4 of the chip, whose tables the data sheet has.
+  Choice worth naming: `SELECTED` of the system clock reads 2 after a reset, as `SRC` says. The table has 1, the value that fitted the revision A2. A program that waits for its own choice
+  works with both. Rejected: to follow the table, by which the register would name a source that is not at the output.
 
 - ID: `MCU-RP2350.3` — **the chip, composed**
   Status: `pending`
@@ -112,7 +118,7 @@ RP2040's, which have models.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2350.1` | `active` | slice c: `h3.block` and `h3.unblock`, the breakpoints; done: a and b |
-| 2 | `MCU-RP2350.2` | `active` | slice e: the clock generators; done: the reset controller, the tick generators, the crystal oscillator, the PLL |
+| 2 | `MCU-RP2350.2` | `active` | slice f: the pads; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators |
 
 ## Decisions
 
@@ -137,6 +143,7 @@ RP2040's, which have models.
 | `2026-12-31` | `MCU-RP2350.2` b | the tests, checks and planted faults of the tick generators | 1242 tests pass; 37 of 37 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` c | the tests, checks and planted faults of the crystal oscillator | 1249 tests pass; 84 of 84 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` d | the tests, checks and planted faults of the PLL | 1257 tests pass; 94 of 94 faults caught |
+| `2026-12-31` | `MCU-RP2350.2` e | the tests, checks and planted faults of the clock generators | 1268 tests pass; 165 of 165 faults caught |
 
 ## Commit Log
 
@@ -148,6 +155,7 @@ RP2040's, which have models.
 | `MCU-RP2350.2` b | `SEMULITH-PT-0004` | the tick generators |
 | `MCU-RP2350.2` c | `SEMULITH-PT-0005` | the crystal oscillator |
 | `MCU-RP2350.2` d | `SEMULITH-PT-0006` | the PLL |
+| `MCU-RP2350.2` e | `SEMULITH-PT-0007` | the clock generators |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -199,8 +207,17 @@ RP2040's, which have models.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1257 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2350.2` slice e (`2026-12-31`, `SEMULITH-PT-0007`):
+
+- [x] **ROOT CAUSE (the issue)** — the clock generators of the RP2350 had no model: `git ls-files crates/semulith-board/src/rp2350_clocks.rs` named no file.
+- [x] **FIX** — `profiles/rp2350-clocks-lab-v0/`, `docs/models/rp2350-clocks-lab-v0/`, `crates/semulith-board/src/rp2350_clocks.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1268 passed; 0 failed`, with the 27 expected steps and 112 checks; `python3 -B target/hazard3/devices/mutate.py clocks rp2350_clocks` → 165 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1268 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.2` slice e done (`SEMULITH-PT-0007`): the clock generators.
 - `2026-12-31`: `.2` slice d done (`SEMULITH-PT-0006`): the PLL.
 - `2026-12-31`: `.2` slice c done (`SEMULITH-PT-0005`): the crystal oscillator.
 - `2026-12-31`: `.2` slice b done (`SEMULITH-PT-0004`): the tick generators.

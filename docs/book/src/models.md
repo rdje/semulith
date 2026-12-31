@@ -101,6 +101,8 @@ Registered units:
   oscillator of the RP2350, with four ranges and a delay after a start. No board composes it yet.
 - **`rp2350-pll-lab-v0`** (kind: device) — `docs/models/rp2350-pll-lab-v0/`. The PLL of
   the RP2350, of which the chip has two: 12 MHz become 150 or 48, and a lost lock interrupts. No board composes it yet.
+- **`rp2350-clocks-lab-v0`** (kind: device) — `docs/models/rp2350-clocks-lab-v0/`. The clock
+  generators of the RP2350: ten clocks, the revival of the system clock, and a counter that measures. No board composes them yet.
 - **`rp2040-psm-lab-v0`** (kind: device) — `docs/models/rp2040-psm-lab-v0/`. The power-on state machine
   of the RP2040: the order in which 17 parts of the chip come out of reset, and which of them the watchdog restarts. No board composes it yet.
 - **`rp2040-vreg-lab-v0`** (kind: device) — `docs/models/rp2040-vreg-lab-v0/`. The supply of the core and the

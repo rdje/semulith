@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0007 (leaf MCU-RP2350.2 slice e) — The clock generators of the RP2350
+
+The clock generators of the Raspberry Pi Pico 2 have a model. They make ten clocks and look like those of the first Pico, but a program for the one goes
+wrong on the other: a divisor of 1 is another number, and the clocks stand in another order. The book lists the differences and shows how a program sets
+the clocks. The contract has 56 rules, and 165 mistakes planted on purpose were all caught. No board uses it yet.
+
 ## SEMULITH-PT-0006 (leaf MCU-RP2350.2 slice d) — The PLL of the RP2350
 
 The PLL of the Raspberry Pi Pico 2 has a model. It makes 150 MHz out of the crystal's 12, and unlike the one of the first Pico it notes when it loses
@@ -257,10 +263,4 @@ A check before each commit refused a project with more than 64 dossiers, the fol
 The micro:bit shows its pictures by switching pins, and its buttons are read by them. The two ports of its microcontroller have a model now, with 42 pins. Each pin can be an output of eight
 kinds or an input with a pull, and can wait for a level, which even wakes a chip that sleeps deeply. The contract has 25 rules, and each of 124 changes to single
 lines was noticed by a test. One of my own checks had been too weak to tell two devices apart; the wrong device that belongs to it showed this at the first run.
-
-## SEMULITH-NR-0003 (leaf MCU-NRF52833.2 slice c) — Devices of the micro:bit start each other
-
-A special part of the micro:bit's microcontroller lets one device start another while the processor sleeps: a button can start a timer, and the timer a measurement. This interconnect has a
-model. It has 32 channels, twelve of which are wired for good, and six groups that a task switches on and off together. The contract has 21 rules, and each of 65 changes to
-single lines was noticed by a test.
 
