@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0009 (leaf MCU-RP2350.2 slice g) — The functions of the RP2350's pins
+
+The pin functions of the Raspberry Pi Pico 2 have a model. A program chooses with them which device has a pin. Most numbers are those of the first Pico,
+but the clocks and the power signals of USB have others, and the bits that force a level have moved, so the book lists what differs. The contract has
+32 rules, and 94 mistakes planted on purpose were all caught. No board uses it yet.
+
 ## SEMULITH-PT-0008 (leaf MCU-RP2350.2 slice f) — The pads of the RP2350
 
 The pads of the Raspberry Pi Pico 2 have a model. A pin of this board does nothing after a power-up until the program opens the latch in front of its
@@ -259,8 +265,4 @@ noticed by a test. In one place the specification's text and its drawing do not 
 
 Together with the interconnect, this device moves pins without the processor: a timer can switch a light at an exact moment, and an edge at a pin can start a measurement. Each of its eight
 channels is an event for an edge, or three tasks that set, clear or toggle a pin. The contract has 34 rules, and each of 93 changes to single lines was noticed by a test.
-
-## SEMULITH-XTASK-0123 (leaf XTASK.35) — Room for more than 64 dossiers
-
-A check before each commit refused a project with more than 64 dossiers, the folders that say what a model does and where that is written. Each device of a chip has one, so the number was reached. The check takes up to 1024 now.
 

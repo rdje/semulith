@@ -108,6 +108,14 @@ RP2040's, which have models.
   program for the RP2040 that never writes the pads reads 0 for ever on this chip.
   Choice worth naming: the revision A2 has the fault RP2350-E9, by which a pull-down does not work while the input is on. The model is that of A3 and A4, as for the clocks, and the book
   warns of it. Rejected for now: both revisions in one model. It would be a second start for this block and for the clocks, and is worth a slice when a board has the revision A2.
+  Slice g (`2026-12-31`, `SEMULITH-PT-0009`; evidence target/hazard3/devices/io): **`rp2350-io-lab-v0`**, the pin functions, dossier, book and model
+  (`crates/semulith-board/src/rp2350_io.rs`). 32 rules, of which the data sheet leaves 10 open for a board, and 69 expected steps that were derived by hand from it.
+  Made from the RP2040's. The clocks and the power signals of USB have moved by one function, because a third programmable block has taken a place, and two fields of the control have moved
+  by two and by four bits. New are summaries, with one bit for each pin that interrupts.
+  The text of Table 645 that comes out of the document has two columns out of step on its first page. The first 23 rows are therefore copied from a picture of the page, and all 56 rows
+  agree with the maker's register description, which the text did not.
+  Choice worth naming: every pin is on the secure side, as after a reset. Rejected: a guess how the interrupts are split once pins are handed over. The data sheet speaks of an array of
+  enables for each of twelve lines, and its map has six.
 
 - ID: `MCU-RP2350.3` — **the chip, composed**
   Status: `pending`
@@ -124,7 +132,7 @@ RP2040's, which have models.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2350.1` | `active` | slice c: `h3.block` and `h3.unblock`, the breakpoints; done: a and b |
-| 2 | `MCU-RP2350.2` | `active` | slice g: the pin functions; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads |
+| 2 | `MCU-RP2350.2` | `active` | slice h: the processors' own block; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions |
 
 ## Decisions
 
@@ -151,6 +159,7 @@ RP2040's, which have models.
 | `2026-12-31` | `MCU-RP2350.2` d | the tests, checks and planted faults of the PLL | 1257 tests pass; 94 of 94 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` e | the tests, checks and planted faults of the clock generators | 1268 tests pass; 165 of 165 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` f | the tests, checks and planted faults of the pads | 1279 tests pass; 71 of 71 faults caught |
+| `2026-12-31` | `MCU-RP2350.2` g | the tests, checks and planted faults of the pin functions | 1289 tests pass; 94 of 94 faults caught |
 
 ## Commit Log
 
@@ -164,6 +173,7 @@ RP2040's, which have models.
 | `MCU-RP2350.2` d | `SEMULITH-PT-0006` | the PLL |
 | `MCU-RP2350.2` e | `SEMULITH-PT-0007` | the clock generators |
 | `MCU-RP2350.2` f | `SEMULITH-PT-0008` | the pads |
+| `MCU-RP2350.2` g | `SEMULITH-PT-0009` | the pin functions |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -231,8 +241,17 @@ RP2040's, which have models.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1279 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2350.2` slice g (`2026-12-31`, `SEMULITH-PT-0009`):
+
+- [x] **ROOT CAUSE (the issue)** — the pin functions of the RP2350 had no model: `git ls-files crates/semulith-board/src/rp2350_io.rs` named no file.
+- [x] **FIX** — `profiles/rp2350-io-lab-v0/`, `docs/models/rp2350-io-lab-v0/`, `crates/semulith-board/src/rp2350_io.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1289 passed; 0 failed`, with the 69 expected steps and 64 checks; `python3 -B target/hazard3/devices/mutate.py io rp2350_io` → 94 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1289 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.2` slice g done (`SEMULITH-PT-0009`): the pin functions.
 - `2026-12-31`: `.2` slice f done (`SEMULITH-PT-0008`): the pads.
 - `2026-12-31`: `.2` slice e done (`SEMULITH-PT-0007`): the clock generators.
 - `2026-12-31`: `.2` slice d done (`SEMULITH-PT-0006`): the PLL.
