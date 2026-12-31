@@ -922,7 +922,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   `probe_matched_gpr_case.py` 11 tests, 0 failures each (`target/p4-system-23/e/fresh-*.out`).
 
 - ID: `GEN-UNTRACK.14` — **generated files live in one ignored `generated/` directory, not beside the sources**
-  Status: `active` (slices a and b done, `SEMULITH-GU-0067` and `0068`; next c, guest expectations, effect and walk logs, bench wasm)
+  Status: `active` (slices a to c done, `SEMULITH-GU-0067`, `0068` and `0069`; next d, guest expectations, effect and walk logs, bench wasm)
   Goal: the director's ruling of `2026-12-22`: a file the repository can regenerate sits in one directory Git ignores. Each
   class moves with its generator, readers and ignore rules in one commit, and nothing a credit, a release decision or a
   recorded run rests on lapses for it.
@@ -962,12 +962,14 @@ of Git"), which supersedes this repository's practice of committing regenerable 
   (`damage.txt`). The old places stay ignored, and BOARD-GEN names a copy still lying there: `make sources` never deletes one.
   DOSSIER-SCHEMA now follows the links of the units' Markdown documents. 19 led nowhere before `SEMULITH-P5-0026`; the nine left are
   in two documents under `rv64gc-lab-v0`'s pinned digest, counted exactly in `OWNED_DEAD_LINKS`, and `P4-SYSTEM.25` b repairs them.
+  Slice c (`2026-12-31`, `SEMULITH-GU-0069`): **what a tool writes to its error output is a generated file too.** On `2026-12-30` a prepared step had `changes.err`, the error output of a check, among the
+  source files it brought, and the file was staged. GENERATED-UNTRACKED said nothing, because it goes by `.gitignore`, and that named `*.log` alone. It was seen before the commit, so no commit has it.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `GEN-UNTRACK.14` | `active` | the director's ruling of 2026-12-22; a done (the knowledge map); b done (the board's eight files); next c, guest expectations, effect and walk logs, bench wasm |
+| 1 | `GEN-UNTRACK.14` | `active` | the director's ruling of 2026-12-22; a done (the knowledge map); b done (the board's eight files); c done (error outputs); next d, guest expectations, effect and walk logs, bench wasm |
 | 2 | `GEN-UNTRACK.13` | `active` | parked behind product work; brief done (`SEMULITH-GU-0063`); a, `make regenerate` verified on a fresh clone; b, the empty repair ledger retired |
 
 ## Decisions
@@ -991,6 +993,13 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 ## Blockers
 
 - None.
+
+## Acceptance Checklist (leaf GEN-UNTRACK.14 slice c)
+
+- [x] **ROOT CAUSE (the issue)** — a class of generated files had no ignore rule, so the check that goes by these rules could not see it: `git check-ignore x.err` gave `rc=1`.
+- [x] **ADDRESSED (verified)** — `git check-ignore x.err` gives `rc=0`; with such a file added by force `cargo xtask check-generated-untracked` ends with `rc=1` and names it, and without it with `rc=0`.
+- [x] **NO REGRESSION** — `cargo xtask check-generated-untracked --self-test` → `rc=0`; no tracked file has this ending: `git ls-files '*.err'` prints nothing.
+- [x] **LOCKSTEP** — the ignore rules and this tree; nothing changes for a user of the project.
 
 ## Acceptance Checklist (leaf GEN-UNTRACK.14 slice b)
 
@@ -1122,6 +1131,7 @@ of Git"), which supersedes this repository's practice of committing regenerable 
 
 ## Changelog
 
+- `2026-12-31`: `.14` slice c (`SEMULITH-GU-0069`): error outputs are ignored and refused like logs.
 - `2026-12-23`: GEN-UNTRACK.14 slice b done — the board's eight generated files live in `generated/profiles/`; every check that walks the units looks there too, and the units' links are followed.
 - `2026-12-23`: GEN-UNTRACK.14 opened, slice a done — one ignored `generated/` directory (the director, 2026-12-22): the brief costs each class's move, and the knowledge map is the first there; `.11`'s open question answered: old copies published once, no history rewritten
 - `2026-12-07`: GEN-UNTRACK.13 brief — six regeneration steps, written twice and chained by no target; the empty ledger read by GENERATED-UNTRACKED alone; a, `make regenerate` on a fresh clone; b, the ledger retired

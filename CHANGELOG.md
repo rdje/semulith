@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## SEMULITH-GU-0069 (leaf GEN-UNTRACK.14 slice c) — A tool's error output cannot be committed any more
+
+Files that end in `.err` hold what a tool wrote to its error output. They are ignored now like logs, and the check for generated files refuses one that was added by force. One had been staged with a prepared
+step and was seen before the commit.
+
 ## SEMULITH-PT-0020 (leaf MCU-RP2350.1 slice c) — How long the Hazard3 takes
 
 The RISC-V processor of the Raspberry Pi Pico 2 has its times, after the table of its data sheet. A division takes 18 cycles, a jump two, and a branch that is taken again and again only

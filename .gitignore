@@ -10,8 +10,9 @@ git_message_brief.txt
 # move here one at a time (GEN-UNTRACK.14).
 /generated
 
-# Logs & OS cruft
+# Logs, the error output of a tool, and OS cruft
 *.log
+*.err
 .DS_Store
 
 # Note: Cargo.lock is intentionally NOT ignored — binary/application projects should
