@@ -29,6 +29,7 @@ An option that takes a value can be written `--steps 3` or `--steps=3`. A comman
 | `--disk FILE` | the disk of `computer-lab-v0`; the file has the changes when the run has ended |
 | `--disk-read-only FILE` | the same, and no program can write it |
 | `--by-radio FILE` | the program of a second `microbit-v2-lab-v0` that is in reach of the first one's radio |
+| `--save-data FILE` | where the file goes that a computer would see on a `microbit-v2-lab-v0` after the run: what a program kept with `log` |
 | `--other-machine COMMAND` | a program that is at the other end of the network of `computer-lab-v0` |
 | `--network-record FILE` | write down each packet that passes there |
 | `--network-replay FILE` | play such a recording again, without the other program |

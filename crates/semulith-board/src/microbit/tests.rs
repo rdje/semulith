@@ -408,6 +408,26 @@ fn the_sensor_for_the_direction_is_at_its_wires() {
     assert_eq!(field, [0, 133, 293]);
 }
 
+/// The second microcontroller answers on the same two wires, and calls at the same pin as the sensors.
+#[test]
+fn the_second_microcontroller_is_at_its_wires() {
+    let mut master = Master::new();
+    master.write(0x72, 0x03, 1);
+    assert!(!master.calls(), "it needs a moment");
+    // 50 microseconds are 800 cycles. The STOP lasts for 31 more after it has begun.
+    assert_eq!(master.wait() + 31, 800);
+    start(&mut master);
+    assert!(send(&mut master, 0xE5));
+    let answer = [receive(&mut master, true), receive(&mut master, false)];
+    assert!(master.calls(), "until the answer has been read");
+    stop(&mut master);
+    assert_eq!(answer, [3, 1]);
+    assert!(!master.calls());
+    assert!(master.outside.interface.file().is_visible);
+    // The sensor answers as before.
+    assert_eq!(master.read(0x19, 0x0F, 1), [0x33]);
+}
+
 /// How the board lies when nobody moves it, and that it can be moved.
 #[test]
 fn the_board_lies_still_until_it_is_moved() {

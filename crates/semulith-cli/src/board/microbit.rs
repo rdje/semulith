@@ -12,6 +12,8 @@
 //!
 //! `--by-radio FILE` puts a second board with the program of that file in reach of the radio. The steps and the terminal are those of the first
 //! one, and the report has a part for the second.
+//!
+//! `--save-data FILE` saves the file that a computer sees on the board after the run, if the program shows it one: its log.
 use super::live::Live;
 use super::script::Script;
 use super::{Console, Halt, Request, Typist, SHOW_EVERY, SPENT};
@@ -284,6 +286,12 @@ fn remarks(board: &Microbit, progress: &Progress) -> Vec<String> {
             "the light of the microphone went on {times} times, and is {now}"
         ));
     }
+    if let Some((name, bytes)) = board.interface().shown() {
+        let size = bytes.len();
+        said.push(format!(
+            "a computer sees the file {name} with {size} bytes on the board"
+        ));
+    }
     let terminal = board.terminal();
     let (broken, rate) = terminal.broken();
     for (count, what) in [
@@ -329,6 +337,14 @@ fn remarks(board: &Microbit, progress: &Progress) -> Vec<String> {
         }
     }
     said
+}
+
+/// Save the file that a computer sees on the board, at `path`: what there is to say about it.
+fn save(board: &Microbit, path: &str) -> std::io::Result<String> {
+    match board.interface().shown() {
+        None => Ok("a computer sees no file with data on the board, so none was saved".to_owned()),
+        Some((_, bytes)) => std::fs::write(path, bytes).map(|()| format!("it is in {path}")),
+    }
 }
 
 /// The board with the program of the file at `path` in its chip and the power on.
@@ -401,6 +417,12 @@ pub fn run(request: &Request) -> ExitCode {
     eprintln!("board run: {how}; pc = {pc:#x}, r0 = {r0:#x}");
     for line in remarks(board, &progress[0]) {
         eprintln!("{line}");
+    }
+    if let Some(path) = &request.save_data {
+        match save(board, path) {
+            Err(why) => return refused(path, &why),
+            Ok(said) => eprintln!("{said}"),
+        }
     }
     if let Some((file, other)) = request.by_radio.as_ref().zip(boards.boards().get(1)) {
         for line in the_other(file, other, &progress[1]) {

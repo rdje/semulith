@@ -57,6 +57,7 @@ pub mod goldfish;
 pub mod gpio;
 pub mod hardware;
 pub mod hifive1;
+pub mod interface_chip;
 #[cfg(test)]
 mod laboratory;
 pub mod lan9118;

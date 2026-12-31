@@ -11,6 +11,8 @@ pub trait Registers {
     fn takes(&mut self, byte: u8) -> bool;
     /// The next byte is asked for.
     fn gives(&mut self) -> u8;
+    /// A STOP or another START: the transfer that there was, if there was one, is over.
+    fn ends(&mut self) {}
 }
 
 /// What a device does with the bits that come.
@@ -65,10 +67,14 @@ impl Target {
         let before = std::mem::replace(&mut self.levels, (scl, sda));
         match (before, self.levels) {
             ((true, true), (true, false)) => {
+                registers.ends();
                 self.state = State::Address;
                 self.count = 0;
             }
-            ((true, false), (true, true)) => self.state = State::Rests,
+            ((true, false), (true, true)) => {
+                registers.ends();
+                self.state = State::Rests;
+            }
             ((false, _), (true, _)) => self.rises(sda),
             ((true, _), (false, _)) => self.falls(registers),
             _ => {}

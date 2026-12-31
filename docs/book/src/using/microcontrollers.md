@@ -364,7 +364,53 @@ the other board, with answer.hex: pc = 0x4d938
 
 Behind a program MicroPython waits for somebody who types, so the run ends when its steps are spent. The files of this example were made from the same MicroPython by a script, in the form in which the editor saves them.
 
-One thing does not work yet: a program that opens `main.py` for writing waits for ever.
+### Keep what the board measured
+
+MicroPython can keep measurements in the board. On a real one you find them afterwards as `MY_DATA.HTM` on its drive. This program measures five times:
+
+```python
+from microbit import *
+import log
+
+log.set_labels('heat', 'light')
+for _ in range(5):
+    log.add(heat=temperature(), light=display.read_light_level())
+    sleep(100)
+print('Kept.')
+```
+
+`--save-data` saves that file after the run:
+
+```sh
+semulith board run keep.hex --save-data MY_DATA.HTM --board microbit-v2-lab-v0 --steps 30000000
+```
+
+```text
+Kept.
+MicroPython v1.18 on 2023-10-30; micro:bit v2.1.2 with nRF52833
+Type "help()" for more information.
+>>> 
+board run: still running after 30000000 steps; the last exception: interrupt 26 at 0x4d938; pc = 0x53944, r0 = 0x0
+the board was on for 2.959 s
+the chip started 3 times
+a computer sees the file MY_DATA.HTM with 126976 bytes on the board
+accesses to a device of the chip where it has no such register: 1
+it is in MY_DATA.HTM
+```
+
+Open `MY_DATA.HTM` in a browser. It shows the table:
+
+```text
+Time (seconds),heat,light
+1.51,25,0
+1.61,25,0
+1.72,25,0
+1.82,25,0
+1.93,25,0
+```
+
+The board lies in the dark, so its light is always 0. The time begins when the power comes on, and MicroPython needs a second and a half before the program starts. A new run begins with an empty memory. A program that does not use `log` shows a
+computer no file, and the command says that it saved none.
 
 ### What to know
 

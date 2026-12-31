@@ -204,6 +204,8 @@ struct Request {
     boot_rom: Option<String>,
     /// The program of a second micro:bit in reach of the first one's radio.
     by_radio: Option<String>,
+    /// Where the file goes that the micro:bit shows to a computer.
+    save_data: Option<String>,
     /// The bits a second at which the terminal of the UNO sends and reads.
     serial_rate: Option<u64>,
     stop_at: Option<u64>,
@@ -230,6 +232,7 @@ impl Request {
             disk: None,
             other_machine: None,
             by_radio: None,
+            save_data: None,
             network_replay: None,
             network_record: None,
             restarts: 0,
@@ -293,6 +296,8 @@ impl Request {
                 request.frames = Some(path.to_owned());
             } else if let Some(path) = arg.strip_prefix("--by-radio=") {
                 request.by_radio = Some(path.to_owned());
+            } else if let Some(path) = arg.strip_prefix("--save-data=") {
+                request.save_data = Some(path.to_owned());
             } else if let Some(command) = arg.strip_prefix("--other-machine=") {
                 request.other_machine = Some(command.to_owned());
             } else if let Some(path) = arg.strip_prefix("--network-replay=") {
@@ -378,6 +383,12 @@ impl Request {
         }
         if self.by_radio.is_some() && board != microbit::NAME {
             return Err(format!("--by-radio: only {} has a radio", microbit::NAME));
+        }
+        if self.save_data.is_some() && board != microbit::NAME {
+            return Err(format!(
+                "--save-data: only {} shows a file to a computer",
+                microbit::NAME
+            ));
         }
         if self.serial_rate.is_some() && board != uno::NAME {
             return Err(format!(

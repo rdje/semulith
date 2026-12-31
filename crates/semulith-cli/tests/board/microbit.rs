@@ -619,3 +619,73 @@ fn a_file_for_both_versions_of_the_board() {
         "{err}"
     );
 }
+
+/// A program that writes four bytes into the memory of the board's second microcontroller, over its two wires, and shows them as a file.
+const KEEPS: &str = "
+main:   ldr r0, =0x50000000; movw r1, #0x600; str.w r1, [r0, #0x720]; str.w r1, [r0, #0x740]
+        ldr r0, =0x40003000; movs r1, #8; str.w r1, [r0, #0x508]; movs r1, #16; str.w r1, [r0, #0x50c]
+        ldr r1, =0x06400000; str.w r1, [r0, #0x524]; movs r1, #0x72; str.w r1, [r0, #0x588]; movs r1, #6; str.w r1, [r0, #0x500]
+        ldr r5, =0x20000000; str.w r5, [r0, #0x544]
+        ldr r1, =0x0000000b; str r1, [r5]; ldr r1, =0x04000000; str r1, [r5, #4]; ldr r1, =0x0a216948; str r1, [r5, #8]; movs r2, #12; bl sends
+        ldr r1, =0x00000002; str r1, [r5]; movs r1, #4; str r1, [r5, #4]; movs r2, #5; bl sends
+        ldr r1, =0x00000103; str r1, [r5]; movs r2, #2; bl sends
+done:   b done
+sends:  str.w r2, [r0, #0x548]; movs r3, #0; str.w r3, [r0, #0x104]; str.w r3, [r0, #0x160]; movs r1, #1; str r1, [r0, #8]
+last:   ldr.w r3, [r0, #0x160]; cmp r3, #0; beq last
+        str r1, [r0, #0x14]
+stops:  ldr.w r3, [r0, #0x104]; cmp r3, #0; beq stops
+        ldr r3, =20000
+thinks: subs r3, #1; bne thinks
+        bx lr
+";
+
+#[test]
+fn what_a_program_keeps_can_be_saved() {
+    let keeps = file("microbit-keeps", &[(0, &program(KEEPS).bytes)]);
+    let saved = keeps.with_file_name("microbit-kept.bin");
+    let to = format!("--save-data={}", saved.to_str().unwrap());
+    let says = "a computer sees the file DATA.BIN with 4 bytes on the board";
+    let (code, _, err) = run(&keeps, &[]);
+    assert_eq!(code, 0, "{err}");
+    assert!(err.ends_with(&format!("\n{says}\n")), "{err}");
+    let (code, _, err) = run(&keeps, &[&to]);
+    assert_eq!(code, 0, "{err}");
+    let end = format!("\n{says}\nit is in {}\n", saved.display());
+    assert!(err.ends_with(&end), "{err}");
+    assert_eq!(std::fs::read(&saved).unwrap(), b"Hi!\n");
+}
+
+#[test]
+fn nothing_is_saved_when_there_is_nothing() {
+    let quiet = file(
+        "microbit-keeps-nothing",
+        &[(0, &program("main: b main").bytes)],
+    );
+    let saved = quiet.with_file_name("microbit-kept-nothing.bin");
+    let to = format!("--save-data={}", saved.to_str().unwrap());
+    let (code, _, err) = run(&quiet, &[&to]);
+    assert_eq!(code, 0, "{err}");
+    assert!(
+        err.ends_with("\na computer sees no file with data on the board, so none was saved\n"),
+        "{err}"
+    );
+    assert!(!saved.exists());
+    let (code, _, err) = semulith(&[
+        "board",
+        "run",
+        "x",
+        "--save-data=y",
+        "--board=uno-r3-lab-v0",
+    ]);
+    assert_eq!(code, 2, "{err}");
+    assert!(
+        err.contains("--save-data: only microbit-v2-lab-v0 shows a file to a computer"),
+        "{err}"
+    );
+    // A place where no file can be.
+    let keeps = file("microbit-keeps-nowhere", &[(0, &program(KEEPS).bytes)]);
+    let nowhere = format!("--save-data={}/x", keeps.to_str().unwrap());
+    let (code, _, err) = run(&keeps, &[&nowhere]);
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("microbit-keeps-nowhere/x: "), "{err}");
+}

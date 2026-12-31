@@ -36,7 +36,7 @@
 //!   run stopped on a trap or the step budget (a target observation, not an
 //!   error); 1 — the model reported a model error or an undefined case; 2 —
 //!   usage, unreadable inputs, or an ELF the loader refuses.
-//! - `semulith board run <elf> [--board NAME] [--steps N] [--serial-input TEXT] [--serial-script FILE] [--serial-live FILE] [--frames FILE] [--disk FILE] [--disk-read-only FILE] [--design NAME@ADDRESS[:SOURCE]] [--simulator COMMAND] [--by-radio FILE] [--other-machine COMMAND] [--network-record FILE] [--network-replay FILE] [--restarts N] [--boot-rom FILE] [--serial-rate N] [--snapshot-after N] [--snapshot FILE] [--resume FILE] [--stop-at ADDRESS] [--save DIRECTORY] [--assembled]`
+//! - `semulith board run <elf> [--board NAME] [--steps N] [--serial-input TEXT] [--serial-script FILE] [--serial-live FILE] [--frames FILE] [--disk FILE] [--disk-read-only FILE] [--design NAME@ADDRESS[:SOURCE]] [--simulator COMMAND] [--by-radio FILE] [--save-data FILE] [--other-machine COMMAND] [--network-record FILE] [--network-replay FILE] [--restarts N] [--boot-rom FILE] [--serial-rate N] [--snapshot-after N] [--snapshot FILE] [--resume FILE] [--stop-at ADDRESS] [--save DIRECTORY] [--assembled]`
 //!   and `semulith board probe` — run a program on `netboard-lab-v0`, `virtboard-lab-v0`, `computer-lab-v0`, `oddboard-lab-v0`,
 //!   `clockboard-lab-v0`, `hifive1b-lab-v0`, `pico-lab-v0`, `uno-r3-lab-v0` or
 //!   `microbit-v2-lab-v0`, or the
@@ -230,7 +230,7 @@ use semulith_verify::snapshot::Snapshot;
 const USAGE: &str = "semulith — the laboratory control surface\n\
                      usage: semulith check-examples [--root DIR]\n\
                      \x20       semulith run <elf> [--profile NAME] [--steps N] [--base ADDR] [--size BYTES] [--trace-stores] [--trace-walks] [--events FILE]\n\
-                     \x20       semulith board run <elf> [--board NAME] [--steps N] [--serial-input TEXT] [--serial-script FILE] [--serial-live FILE] [--frames FILE] [--disk FILE] [--disk-read-only FILE] [--design NAME@ADDRESS[:SOURCE]] [--simulator COMMAND] [--by-radio FILE] [--other-machine COMMAND] [--network-record FILE] [--network-replay FILE] [--restarts N] [--boot-rom FILE] [--serial-rate N] [--snapshot-after N] [--snapshot FILE] [--resume FILE] [--stop-at ADDRESS] [--save DIRECTORY] [--assembled] · semulith board probe [--board NAME] · semulith board hardware --board NAME · semulith board simulator\n\
+                     \x20       semulith board run <elf> [--board NAME] [--steps N] [--serial-input TEXT] [--serial-script FILE] [--serial-live FILE] [--frames FILE] [--disk FILE] [--disk-read-only FILE] [--design NAME@ADDRESS[:SOURCE]] [--simulator COMMAND] [--by-radio FILE] [--save-data FILE] [--other-machine COMMAND] [--network-record FILE] [--network-replay FILE] [--restarts N] [--boot-rom FILE] [--serial-rate N] [--snapshot-after N] [--snapshot FILE] [--resume FILE] [--stop-at ADDRESS] [--save DIRECTORY] [--assembled] · semulith board probe [--board NAME] · semulith board hardware --board NAME · semulith board simulator\n\
                      \x20       semulith events summary <file.jsonl> · semulith events chrome-trace <file.jsonl>\n\
 \x20       semulith demo [--profile NAME] [--guest NAME] [--mutate NAME] [--json]\n\
                      \x20       semulith bundle --guest NAME [--mutate NAME] [--profile NAME]\n\
@@ -271,6 +271,7 @@ const VALUE_OPTIONS: &[&str] = &[
     "--resume",
     "--root",
     "--save",
+    "--save-data",
     "--serial-input",
     "--serial-live",
     "--serial-rate",

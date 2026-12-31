@@ -26,7 +26,7 @@ event can start a task of another device by itself, through an interconnect.
 ## Non-Goals
 
 - What a radio signal does on its way. Packets go from one simulated board to another.
-- The program of the board's second microcontroller, which carries USB to the serial port, as long as it cannot be copied.
+- The side of the board's second microcontroller that speaks USB. A terminal, the command's file and `--save-data` stand in its place.
 - Analogue behaviour, power consumption, and the debug port.
 
 ## Acceptance Criteria
@@ -238,6 +238,14 @@ event can start a task of another device by itself, through an interconnect.
 
   Found with it: MicroPython waits for ever when a program opens `main.py` for writing. It wants to delete the board's log then, and asks the board's second microcontroller for it over the two wires, where no model answers yet.
 
+  Slice f (`2026-12-31`, `SEMULITH-NR-0028`; evidence target/nrf/usbchip): **the board's second microcontroller answers on the two wires inside the board**, as the maker's "micro:bit I2C Protocol Specification", version 2.03, says, and where that is
+  silent, as the published program of that chip does. At 0x70 a program asks what the board is and how it gets its power. At 0x72 it finds 127 KiB of memory, which a computer sees as a file.
+
+  With it MicroPython can open `main.py` for writing, and its module `log` works. `semulith board run FILE --save-data FILE` saves the file that a computer would see. The page that MicroPython wrote into it, opened in Chrome without a
+  network, shows the 5 rows that the program measured.
+
+  Not in it: the button at the back, an event that this chip begins by itself, and what it does when there is no computer: here there always is one.
+
 - ID: `MCU-NRF52833.5` — **software on it**
   Status: `pending`
   Goal: programs that were made for the board.
@@ -250,7 +258,7 @@ event can start a task of another device by itself, through an interconnect.
 | 1 | `MCU-NRF52833.2` | `active` | slice w: the next device; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists, the factory registers, the older serial port, the two-wire master, the memory watch unit, the analog-to-digital converter, the pulse unit, the SPI master, the radio |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
 | 3 | `MCU-NRF52833.3` | `active` | slice b: more devices; done: the chip |
-| 4 | `MCU-NRF52833.4` | `active` | slice c: its description, judged by rules, and the second microcontroller on the two wires; done: the motion sensor, the board as a machine and its command, two boards that talk by radio, files for both versions of the board |
+| 4 | `MCU-NRF52833.4` | `active` | slice c: its description, judged by rules; done: the motion sensor, the board as a machine and its command, two boards that talk by radio, files for both versions of the board, the second microcontroller on the two wires |
 
 ## Decisions
 
@@ -296,6 +304,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-31` | `MCU-NRF52833.2` v | the tests and checks of the radio; every line of the model changed in turn | 1221 tests pass; 748 of 748 changes noticed |
 | `2026-12-31` | `MCU-NRF52833.4` d | the board's and the command's tests; MicroPython on both boards; changed lines and planted faults | 1227 and 129 tests pass; a packet of one MicroPython arrives in the other; 35 of 35 changed lines and 15 of 15 faults caught |
 | `2026-12-31` | `MCU-NRF52833.4` e | the reader's and the command's tests; two files of the maker; two programs in Python | 7 and 130 tests pass; the maker's files give the bytes that they should; the two programs talk; 23 of 23 changed lines caught |
+| `2026-12-31` | `MCU-NRF52833.4` f | the board's and the command's tests; a program in Python that keeps a log; the saved page in a browser | 1239 and 132 tests pass; the page shows the 5 rows of the program; 272 of 272 changed lines caught |
 
 ## Commit Log
 
@@ -328,6 +337,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.2` v | `SEMULITH-NR-0025` | the radio |
 | `MCU-NRF52833.4` d | `SEMULITH-NR-0026` | `microbit/air.rs`: two boards in reach of each other's radio, and `--by-radio` |
 | `MCU-NRF52833.4` e | `SEMULITH-NR-0027` | `hex.rs`: files with a section for each version of the micro:bit |
+| `MCU-NRF52833.4` f | `SEMULITH-NR-0028` | `interface_chip.rs`: the board's second microcontroller on the two wires, and `--save-data` |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -547,8 +557,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the tests of files without sections are among these, and those of the UNO, whose files are read by the same code: `parse` refuses sections as before, `test result: ok. 130 passed; 0 failed`.
 - [x] **LOCKSTEP** — the book's page "Boards with a microcontroller" with two programs that were run, the plan's chapter, the live documents.
 
+`MCU-NRF52833.4` slice f (`2026-12-31`, `SEMULITH-NR-0028`):
+
+- [x] **ROOT CAUSE (the issue)** — nobody answered at 0x70 and 0x72: `open('main.py', 'w')` in the original MicroPython did not return within 40,000,000 steps, and `git grep -c '0x72' HEAD -- crates/semulith-board/src/microbit.rs` = 0.
+- [x] **FIX** — `crates/semulith-board/src/interface_chip.rs` with its tests, at the wires in `microbit.rs`; `two_wire.rs` says when a transfer has ended; `--save-data` in `crates/semulith-cli/src/board.rs` and `board/microbit.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board --lib` → `test result: ok. 1239 passed; 0 failed`; `cargo test -p semulith-cli --test board` → `132 passed; 0 failed`; 272 changed lines and 7 planted faults, all caught.
+- [x] **NO REGRESSION** — the tests of the motion sensor, which is on the same wires and calls at the same pin, are among these, and those of the other boards: `test result: ok. 1239 passed; 0 failed`.
+- [x] **LOCKSTEP** — the book's pages "Boards with a microcontroller" and "Commands", the plan's chapter, the decision record, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.4` slice f (`SEMULITH-NR-0028`): the board's second microcontroller answers on the two wires.
 - `2026-12-31`: `.4` slice e (`SEMULITH-NR-0027`): a file for both versions of the micro:bit runs.
 - `2026-12-31`: `.4` slice d (`SEMULITH-NR-0026`): two boards talk by radio.
 - `2026-12-31`: `.2` slice v done (`SEMULITH-NR-0025`): the radio.

@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0028 (leaf MCU-NRF52833.4 slice f) — The micro:bit keeps a log, and you can save it
+
+A program in Python can keep its measurements with `log`, and `semulith board run FILE --save-data MY_DATA.HTM --board microbit-v2-lab-v0` saves the file that a computer would see on the board. In a browser it shows the table of the measurements.
+
+For this the board's second microcontroller answers on the two wires inside the board now. A program that opens `main.py` for writing no longer waits for ever.
+
+What it says follows the maker's description and, where that is silent, its published program. 272 changes to single lines and 7 mistakes planted on purpose were all caught.
+
 ## SEMULITH-NR-0027 (leaf MCU-NRF52833.4 slice e) — The `.hex` files of the editors for the micro:bit run
 
 The editors on the web save one `.hex` file for both versions of the micro:bit. `semulith board run` takes such a file now and runs the part for the V2.
@@ -253,12 +261,4 @@ that a terminal reads level by level, so a wrong rate gives rubbish here too, an
 
 The book's page "Boards with a microcontroller" has a first program in C and shows its run. 54 changes to single lines and 63 mistakes planted on purpose were all caught. The maker's boot loader is not here: a program begins at
 once. Options for the button and for voltages at the analog pins come later, and so does the board's own dossier.
-
-## SEMULITH-AV-0018 (leaf MCU-AVR.3 slice a) — The Arduino UNO's chip runs programs
-
-The ATmega328P runs as a whole: its processor, its ports, three timers, serial port, the three-wire and the two-wire interface, converter, comparator, watchdog, EEPROM and program memory. It starts as its fuses say, takes its 25
-interrupts in the order of the data sheet, and sleeps and wakes in all six ways. 75 tests run programs on it.
-
-685 changes to single lines of the chip were made on purpose. A test noticed each of them but one, and that one showed a value that nobody needs; it is gone. The first such run left 241 unnoticed, and most of the tests were written for those. On the way four real
-mistakes came to light, among them a watchdog that kept a chip with the Arduino's fuses in an endless restart.
 

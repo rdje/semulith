@@ -1,8 +1,8 @@
 //! `microbit-v2-lab-v0`: the micro:bit V2, with the nRF52833 (`MCU-NRF52833.4`).
 //!
 //! The board's circuit diagram gives what is around the chip: 25 lights in five rows and five columns, two buttons, the logo and three rings
-//! that feel a finger, a light beside the microphone, a sensor for movement and direction, and a second microcontroller that carries a serial line to USB. In place of
-//! that one the laboratory has a terminal.
+//! that feel a finger, a light beside the microphone, a sensor for movement and direction, and a second microcontroller
+//! ([`crate::interface_chip`]) that carries a serial line to USB. At the other end of that line the laboratory has a terminal.
 //!
 //! A second board can be in reach of its radio ([`air`]). What the board has and this one has not yet: the loudspeaker and the microphone.
 //!
@@ -11,6 +11,7 @@
 
 pub mod air;
 
+use crate::interface_chip::InterfaceChip;
 use crate::light::Light;
 use crate::lsm303agr::{Lsm303agr, Surroundings};
 use crate::nrf52833::number::{GPIOTE, UARTE0, UARTE1};
@@ -90,6 +91,7 @@ struct Outside {
     lights: [Light; 25],
     microphone: Light,
     sensor: Lsm303agr,
+    interface: InterfaceChip,
     time: Time,
     /// There is another board in reach.
     antenna: Option<Antenna>,
@@ -129,16 +131,19 @@ impl Around for Outside {
 }
 
 impl Outside {
-    /// The sensor sees its two wires for a while. The answer is the pins that it pulls down.
+    /// The sensor and the second microcontroller see their two wires for a while. The answer is the pins that they pull down.
     fn senses(&mut self, picoseconds: u64, ours: Levels) -> u64 {
         let is_free = |pin: u32| (ours.driven & !ours.high) >> pin & 1 == 0;
-        let sensor = &mut self.sensor;
+        let (sensor, interface) = (&mut self.sensor, &mut self.interface);
         sensor.passes(picoseconds);
-        let sda = is_free(SDA) && sensor.sda();
+        interface.passes(picoseconds);
+        let sda = is_free(SDA) && sensor.sda() && interface.sda();
         sensor.sees(is_free(SCL), sda);
+        interface.sees(is_free(SCL), sda);
         // A transistor at each of two pins: while the pin is 1, it pulls the line down.
-        let calls = sensor.interrupts()[0] || sensor.field_interrupt() == Some(true);
-        u64::from(!sensor.sda()) << SDA | u64::from(calls) << SENSOR
+        let calls =
+            sensor.interrupts()[0] || sensor.field_interrupt() == Some(true) || interface.calls();
+        u64::from(!sensor.sda() || !interface.sda()) << SDA | u64::from(calls) << SENSOR
     }
 
     /// A light is on while its row is high and its column low.
@@ -207,6 +212,7 @@ impl Microbit {
                 lights: [Light::default(); 25],
                 microphone: Light::default(),
                 sensor: Lsm303agr::new(STILL),
+                interface: InterfaceChip::default(),
                 time: Time::default(),
                 antenna: None,
                 seen: Levels::default(),
@@ -312,6 +318,12 @@ impl Microbit {
     #[must_use]
     pub fn microphone(&self) -> Light {
         self.outside.microphone
+    }
+
+    /// The second microcontroller, to look at its memory.
+    #[must_use]
+    pub fn interface(&self) -> &InterfaceChip {
+        &self.outside.interface
     }
 
     /// The terminal, for what it has read and what it has not sent.

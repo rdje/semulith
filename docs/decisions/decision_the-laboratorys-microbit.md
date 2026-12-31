@@ -15,8 +15,8 @@ serial line to USB. And a program for this board seldom ends by itself.
 
 1. **The serial line goes from P0.06 to the terminal, and from there to P1.08.** The two names on the diagram, `UART_INT_RX` and `UART_INT_TX`, are those of the second microcontroller. A note on its first page says the
    opposite about their direction. The maker's own pin map and the programs that Zephyr builds for the board agree with the model.
-2. **A terminal stands in place of the second microcontroller,** at 115,200 bits a second. It reads the levels of the line in the middle of each bit. It sends only while the chip listens. The program of that microcontroller is
-   not among the documents held here, so nothing else of it is there: no reset by its button, no drive for files, no answer on the two wires for the inside.
+2. **A terminal stands in place of the second microcontroller,** at 115,200 bits a second. It reads the levels of the line in the middle of each bit. It sends only while the chip listens.
+   Its button and its drive for files are not there. What it says on the two wires inside the board came later, and is below.
 3. **The board lies still:** its lights up, the edge connector to the south, 25 degrees, the magnetic field of the middle of Europe. Gravity is then all that the sensor feels, and it points through the board from the lights to the back.
 4. **What belongs to one chip alone is invented:** its number, its two keys and its address for the radio. They are the same in each run, so that a run can be repeated. The random numbers come from the same seed each time.
 5. **The supply is 3.3 V,** as the board's regulator gives it to the chip.
@@ -40,3 +40,15 @@ Options for fingers and for how the board is held, the loudspeaker and the micro
 **Two boards** (`2026-12-31`, `SEMULITH-NR-0026`). They are a metre apart, and nothing else is in the air: a signal loses 40 dB, and every bit arrives as it was sent. A signal is on its way for four microseconds. In the real air it would be
 a few nanoseconds. A step of a board can take four microseconds, and the other board must not be surprised by a signal from its own past. A protocol that needs an answer within less than that time would notice it. The second
 board has other numbers from the maker and other random numbers, or both would do the same at the same time. The run is that of the first board: its steps are counted, its terminal is the one that is shown, and its end is the end.
+
+**The second microcontroller on the two wires** (`2026-12-31`, `SEMULITH-NR-0028`). The maker describes what it answers in the
+["micro:bit I2C Protocol Specification"](https://tech.microbit.org/software/spec-i2c-protocol/), version 2.03. Four things are not there, and this laboratory has decided them:
+
+- **What the description leaves open is as in the published program,** [DAPLink](https://github.com/ARMmbed/DAPLink): an answer that is not there yet is the error "busy", the byte behind an answer of one byte is what stood there before, a
+  name with an unknown ending gets the ending `BIN`, and a byte that is not in the memory after it was written is an error. Nothing was copied from it.
+- **The board is one of version 2.0** (0x9904), as its circuit diagram, with the program of version 257 in its second microcontroller. So the memory has 127 parts of 1 KiB each.
+- **The board is at a computer:** its power comes from USB with 5 V, there is no battery, and the computer has recognised it. A request to turn off is accepted and has no effect, for with a computer the chip stays on.
+- **The times are assumed:** 50 microseconds until an answer is there, 65 microseconds to write four bytes, 14 milliseconds to erase 1 KiB. That is the order of what such memories take. The data sheet of this chip (KL27) is not held here,
+  so a program that depends on these times finds nothing here to rely on.
+
+`--save-data` gives the file as a computer would read it, also the part that a program wants to have as digits. It says so when there is none, for a program decides whether the file can be seen.
