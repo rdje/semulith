@@ -144,6 +144,13 @@ RP2040's, which have models.
   the ROM has its first stack there, which such a memory could not hold. It is an open rule.
   A trap: the status of these locks has a 1 for a free one, and that of the other 32 locks of the chip has a 1 for a taken one.
   That only the secure side reaches the block, and that no program runs from it, the chip has to see to.
+  Slice l (`2026-12-31`, `SEMULITH-PT-0014`; evidence target/hazard3/devices/psm): **`rp2350-psm-lab-v0`**, the power-on machine, dossier, book and model
+  (`crates/semulith-board/src/rp2350_psm.rs`). 26 rules, of which the data sheet leaves 9 open for a board, and 19 expected steps that were derived by hand from it.
+  Made from the RP2040's. There are 25 parts instead of 17, every bit has another meaning, the reset controller comes before the clock generators, and `FRCE_ON` does nothing in a chip that
+  is sold. The order of the memories is in the figure alone, whose arrows turn at the end of each row; it is the order of the bits.
+  A finding about the maker's library: for the watchdog it selects all parts but the two oscillators, as for the first Pico, and its comment says that these go on. The first part of the sequence is
+  new and is selected, and table 490 says that this bit alone runs the full sequence, so both oscillators start again as well. The model follows the data sheet.
+  Whether a part that a program forces into reset leaves it by itself is an open rule; in the model it stays until the bit is cleared.
 
 - ID: `MCU-RP2350.3` — **the chip, composed**
   Status: `pending`
@@ -160,7 +167,7 @@ RP2040's, which have models.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2350.1` | `active` | slice c: `h3.block` and `h3.unblock`, the breakpoints; done: a and b |
-| 2 | `MCU-RP2350.2` | `active` | slice l: the power-on machine; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions, the processors' own block, the timers, the watchdog, the boot RAM |
+| 2 | `MCU-RP2350.2` | `active` | slice m: the ring oscillator; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions, the processors' own block, the timers, the watchdog, the boot RAM, the power-on machine |
 
 ## Decisions
 
@@ -192,6 +199,7 @@ RP2040's, which have models.
 | `2026-12-31` | `MCU-RP2350.2` i | the tests, checks and planted faults of the timers | 1315 tests pass; 97 of 97 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` j | the tests, checks and planted faults of the watchdog | 1323 tests pass; 48 of 48 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` k | the tests, checks and planted faults of the boot RAM | 1342 tests pass; 30 of 30 faults caught |
+| `2026-12-31` | `MCU-RP2350.2` l | the tests, checks and planted faults of the power-on machine | 1349 tests pass; 61 of 61 faults caught |
 
 ## Commit Log
 
@@ -210,6 +218,7 @@ RP2040's, which have models.
 | `MCU-RP2350.2` i | `SEMULITH-PT-0011` | the timers |
 | `MCU-RP2350.2` j | `SEMULITH-PT-0012` | the watchdog |
 | `MCU-RP2350.2` k | `SEMULITH-PT-0013` | the boot RAM |
+| `MCU-RP2350.2` l | `SEMULITH-PT-0014` | the power-on machine |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -317,8 +326,17 @@ RP2040's, which have models.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1342 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2350.2` slice l (`2026-12-31`, `SEMULITH-PT-0014`):
+
+- [x] **ROOT CAUSE (the issue)** — the power-on machine of the RP2350 had no model: `git ls-files crates/semulith-board/src/rp2350_psm.rs` named no file.
+- [x] **FIX** — `profiles/rp2350-psm-lab-v0/`, `docs/models/rp2350-psm-lab-v0/`, `crates/semulith-board/src/rp2350_psm.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1349 passed; 0 failed`, with the 19 expected steps and 52 checks; `python3 -B target/hazard3/devices/mutate.py psm rp2350_psm` → 61 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1349 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.2` slice l done (`SEMULITH-PT-0014`): the power-on machine.
 - `2026-12-31`: `.2` slice k done (`SEMULITH-PT-0013`): the boot RAM.
 - `2026-12-31`: `.2` slice j done (`SEMULITH-PT-0012`): the watchdog.
 - `2026-12-31`: `.2` slice i done (`SEMULITH-PT-0011`): the timers.

@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0014 (leaf MCU-RP2350.2 slice l) — The power-on state machine of the RP2350
+
+The sequence that wakes the chip of the Raspberry Pi Pico 2 has a model: 25 parts come out of reset one after another, and the processors last. A program
+uses it to restart the second processor, and to say what the watchdog restarts. Every bit has moved against the first Pico. The contract has 26
+rules, and 61 mistakes planted on purpose were all caught. No board uses it yet.
+
 ## SEMULITH-PT-0013 (leaf MCU-RP2350.2 slice k) — The boot RAM of the RP2350
 
 The small memory in which the start program of the Raspberry Pi Pico 2 keeps its data has a model, with the eight locks behind it. Programs built with
@@ -263,10 +269,4 @@ The contract has 61 rules, and each of 160 changes to single lines was noticed b
 The chip of the micro:bit has a power control, and it has a model now. It warns a program before the battery is empty, turns sections of the memory off, and puts the chip into its deepest sleep.
 After a reset it says why it came, and two bytes outlive the reset: with them a program leaves a message for the next start. The contract has 54 rules, and each of 202 changes to single
 lines was noticed by a test.
-
-## SEMULITH-NR-0009 (leaf MCU-NRF52833.2 slice i) — The micro:bit can measure how warm its chip is
-
-The chip of the micro:bit has a sensor for its own temperature. A program starts a measurement, and 36 microseconds later it reads the result in quarters of a degree. The model of this device takes the
-temperature from the board. The specification names seventeen registers for a correction, but gives no formula for them; the book says what the model does instead. The contract has 29 rules, and each
-of 47 changes to single lines was noticed by a test.
 
