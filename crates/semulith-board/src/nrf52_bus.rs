@@ -104,6 +104,17 @@ impl Signals {
         self.enabled
     }
 
+    /// The shortcuts that are on.
+    #[must_use]
+    pub const fn shorts(&self) -> u32 {
+        self.shorts
+    }
+
+    /// The device has been switched off, or reset by its own register. What was counted stays.
+    pub fn clear(&mut self) {
+        (self.kept, self.enabled, self.shorts) = (0, 0, 0);
+    }
+
     /// The events since the last call. The interconnect of the chip asks for them.
     pub fn take_raised(&mut self) -> u32 {
         std::mem::take(&mut self.raised)

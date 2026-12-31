@@ -6,6 +6,7 @@ use crate::nrf52833_twim::tests::other::Other;
 use semulith_armv7m::asm::{assemble, Program};
 use semulith_core::env::{BoundaryError, Environment, Failure, Request, Response};
 
+mod air;
 mod converter;
 mod edges;
 mod links;
@@ -54,11 +55,16 @@ struct Outside {
     spi: Option<(SpiOther, [u32; 3])>,
     /// Voltages that are neither high nor low: from a time on, at a pin, in microvolts.
     volts: Vec<(u64, u32, Option<i32>)>,
+    /// The other end of a conversation by radio.
+    friend: Option<air::Friend>,
 }
 
 impl Around for Outside {
     fn passes(&mut self, ours: Levels) -> Levels {
         self.time += 1;
+        if let Some(friend) = &mut self.friend {
+            friend.passes();
+        }
         if self.waves.last().is_none_or(|(_, last)| *last != ours) {
             self.waves.push((self.time, ours));
         }
@@ -90,6 +96,10 @@ impl Around for Outside {
     fn microvolts(&mut self, pin: u32) -> Option<i32> {
         let due = |(at, there, _): &&(u64, u32, _)| *there == pin && *at <= self.time;
         self.volts.iter().rev().find(due)?.2
+    }
+
+    fn air(&mut self, ours: Option<Signal>) -> Option<Signal> {
+        self.friend.as_mut()?.meets(ours)
     }
 }
 

@@ -164,6 +164,14 @@ event can start a task of another device by itself, through an interconnect.
   MicroPython on the micro:bit V2 has `spi` with it: it uses the third master at 1 Mbps, and sees the end of three bytes 27 microseconds after their start.
   The pins of the chip change once in a cycle of 16 MHz here, so the two rates above 8 Mbps, which only the fourth master has, take as long as 8 Mbps.
   Left open and worth a measurement on a board: MOSI between two transactions, and the exact times around CSN.
+  Slice v (`2026-12-31`, `SEMULITH-NR-0025`; evidence target/nrf/devices/radio): **`nrf52833-radio-lab-v0`**, the radio, dossier, book and model
+  (`crates/semulith-board/src/nrf52833_radio.rs`). 107 rules, of which the product specification leaves 40 open for a board, and 29 expected steps that were derived by hand from it.
+  The radio gives bits to the air and takes them from it, each with its frequency, its strength and its kind. `Around::air` is where the chip meets what is outside, once in each cycle in which the radio sends or listens.
+  It has interrupt 1. Nordic's own two speeds and the two of Bluetooth are there. The two of Bluetooth for long distances and that of IEEE 802.15.4 have no model: a start in one of them does nothing, and the chip counts it.
+  The second account of the rules makes the bits of a packet from its registers in another way. It is held to values that others have published: Bluetooth's whitening for channel 37, and the known remainder of a CRC.
+  MicroPython on the micro:bit V2 has `radio` with it. Its settings are those of the chip's tests. Nobody answers yet, because there is one board.
+  The product specification contradicts itself about an idle transmitter: the text (§6.18.6) says that it sends ones "by default", and the table of its register (§6.18.15.73) begins with the frequency in the middle. The model follows the table.
+  Left open and worth a measurement on a board: what a packet does whose signal goes away, and when exactly each byte is fetched and stored.
 
 - ID: `MCU-NRF52833.3` — **the chip, composed**
   Status: `active` (`2026-12-31`)
@@ -221,7 +229,7 @@ event can start a task of another device by itself, through an interconnect.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-NRF52833.2` | `active` | slice v: the radio; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists, the factory registers, the older serial port, the two-wire master, the memory watch unit, the analog-to-digital converter, the pulse unit, the SPI master |
+| 1 | `MCU-NRF52833.2` | `active` | slice w: the next device; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists, the factory registers, the older serial port, the two-wire master, the memory watch unit, the analog-to-digital converter, the pulse unit, the SPI master, the radio |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
 | 3 | `MCU-NRF52833.3` | `active` | slice b: more devices; done: the chip |
 | 4 | `MCU-NRF52833.4` | `active` | slice c: its description, judged by rules; done: the motion sensor, the board as a machine and its command |
@@ -267,6 +275,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-31` | `MCU-NRF52833.2` s | the tests and checks of the analog-to-digital converter; every line of the model changed in turn | 1163 tests pass; 277 of 277 changes noticed |
 | `2026-12-31` | `MCU-NRF52833.2` t | the tests and checks of the pulse unit; every line of the model changed in turn | 1176 tests pass; 227 of 227 changes noticed |
 | `2026-12-31` | `MCU-NRF52833.2` u | the tests and checks of the SPI master; every line of the model changed in turn | 1194 tests pass; 358 of 358 changes noticed |
+| `2026-12-31` | `MCU-NRF52833.2` v | the tests and checks of the radio; every line of the model changed in turn | 1221 tests pass; 748 of 748 changes noticed |
 
 ## Commit Log
 
@@ -296,6 +305,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.2` s | `SEMULITH-NR-0022` | the analog-to-digital converter |
 | `MCU-NRF52833.2` t | `SEMULITH-NR-0023` | the pulse unit |
 | `MCU-NRF52833.2` u | `SEMULITH-NR-0024` | the SPI master |
+| `MCU-NRF52833.2` v | `SEMULITH-NR-0025` | the radio |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -491,8 +501,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1194 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-NRF52833.2` slice v (`2026-12-31`, `SEMULITH-NR-0025`):
+
+- [x] **ROOT CAUSE (the issue)** — the radio of the nRF52833 had no model: `git ls-files crates/semulith-board/src/nrf52833_radio.rs` named no file.
+- [x] **FIX** — `profiles/nrf52833-radio-lab-v0/`, `docs/models/nrf52833-radio-lab-v0/`, `crates/semulith-board/src/nrf52833_radio.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`, and its place in the chip: `nrf52833.rs`, `nrf52833/tests/air.rs`; the shared `nrf52_bus.rs` can forget what a device without power had.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1221 passed; 0 failed`, with the 29 expected steps and 214 checks; `python3 -B target/avr/allmut.py 4 nrf52833_radio.rs` → 748 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1221 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.2` slice v done (`SEMULITH-NR-0025`): the radio.
 - `2026-12-31`: `.2` slice u done (`SEMULITH-NR-0024`): the SPI master.
 - `2026-12-31`: `.2` slice t done (`SEMULITH-NR-0023`): the pulse unit.
 - `2026-12-31`: `.2` slice s done (`SEMULITH-NR-0022`): the analog-to-digital converter.

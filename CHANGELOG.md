@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0025 (leaf MCU-NRF52833.2 slice v) — The micro:bit's chip has its radio, and MicroPython uses it
+
+A program for the micro:bit V2 can use the radio now: it sends packets and listens for them. In the original MicroPython `radio` works: no call of it ends in a fault.
+There is only one board in a run yet, so nobody hears what it sends, and nothing arrives. Two boards that talk to each other are next.
+
+In the tests two radios already do. A packet has its preamble, its address, its bytes and its CRC in the air, bit after bit, with the times that the chip's maker gives. The contract has 107 rules,
+and each of 748 changes to single lines was noticed by a test. The kinds of radio for long distances and for IEEE 802.15.4 (Zigbee, Thread) have no model.
+
 ## SEMULITH-NR-0024 (leaf MCU-NRF52833.2 slice u) — The micro:bit's chip has SPI, and MicroPython uses it
 
 A program for the micro:bit V2 can use SPI now, the way to displays, cards for files and many sensors. It gives the chip a row of bytes in the memory, and the chip sends them while it stores
@@ -246,17 +254,4 @@ has to follow its command, the time that a page takes, the section that cannot b
 
 The contract has 40 rules, and 11 of them are points that the data sheet leaves open. The tests run random boot loaders beside a separate list of all words. Each of 228 changes to single lines of the model was noticed by a test. All devices of the chip have a
 model now. Next they are put together with the processor.
-
-## SEMULITH-AV-0016 (leaf MCU-AVR.2 slice n) — The Arduino UNO measures a voltage
-
-The converter of the ATmega328P has a model. It makes a number between 0 and 1023 of the voltage at one of eight pins, which is what Arduino's `analogRead` does. The model has the converter's clock with its seven rates, the times of the first and of every other
-conversion, the three voltages that it can compare with, and the seven events that can start it.
-
-The contract has 37 rules, and 10 of them are points that the data sheet leaves open. The tests found one mistake in the model, which is repaired: a second trigger would have been missed. Each of 164 changes to single lines of the model was noticed by a test.
-
-## SEMULITH-AV-0015 (leaf MCU-AVR.2 slice m) — The Arduino UNO compares two voltages
-
-The comparator of the ATmega328P has a model. It says at each moment which of two voltages is the higher one, which is how a program notices that a battery runs low, or takes the time of an edge with timer 1.
-
-The contract has 20 rules, and 7 of them are points that the data sheet leaves open. Each of 59 changes to single lines of the model was noticed by a test.
 

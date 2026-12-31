@@ -76,6 +76,7 @@ pub mod nrf52833_nvmc;
 pub mod nrf52833_power;
 pub mod nrf52833_ppi;
 pub mod nrf52833_pwm;
+pub mod nrf52833_radio;
 pub mod nrf52833_rng;
 pub mod nrf52833_rtc;
 pub mod nrf52833_saadc;

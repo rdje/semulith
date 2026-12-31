@@ -115,7 +115,7 @@ fn an_event_can_reach_a_device_that_is_not_there() {
     let mut bench = Bench::new("main: b main");
     for (offset, data) in [
         (0x510, 0x4001_4100_u64),
-        (0x514, 0x4000_1000),
+        (0x514, 0x4000_5000),
         (0x910, 0x4001_4100),
         (0x504, 1),
     ] {

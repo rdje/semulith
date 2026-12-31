@@ -88,6 +88,12 @@ pub(super) fn deeds() -> Vec<Deed> {
         ];
         add(number, &before, [0x10, 0x118, 6], 16 + 8 * 2, true);
     }
+    // The radio is ready 140 microseconds after it was turned on, to send or to receive. A packet with nothing but its preamble and an address of
+    // three bytes has 32 bits of 16 cycles. A transmitter is off 6 microseconds after its task.
+    add(1, &[], [0, 0x100, 0], 140 * 16, true);
+    add(1, &[], [4, 0x100, 0], 140 * 16, true);
+    add(1, &[(0, 1)], [8, 0x10C, 3], 32 * 16, true);
+    add(1, &[(0, 1)], [0x10, 0x110, 4], 6 * 16, true);
     // A channel that listens for 3 microseconds: 80 cycles.
     let before = [
         (0x500, 1),
@@ -252,6 +258,7 @@ fn every_device_is_heard() {
 fn stops(number: u32) -> &'static [u64] {
     match number {
         0 | 2 | 40 => &[0x04, 0x0C],
+        1 => &[0x0C, 0x10, 0x18, 0x20],
         3 | 4 | 35 | 47 => &[0x14],
         7 => &[0x08],
         28 | 33 | 34 | 45 => &[0x04, 0x10],
@@ -346,7 +353,7 @@ fn a_device_at_work_is_no_rest() {
 }
 
 /// What the devices have, but for the memories and the random numbers.
-fn state(bench: &Bench) -> [String; 17] {
+fn state(bench: &Bench) -> [String; 18] {
     let rest = &bench.chip.rest;
     [
         format!("{:?}", rest.lists),
@@ -364,6 +371,7 @@ fn state(bench: &Bench) -> [String; 17] {
         format!("{:?}", rest.older),
         format!("{:?}", rest.masters),
         format!("{:?}", rest.pulses),
+        format!("{:?}", rest.radio),
         format!("{:?}", (&rest.spis, rest.is_second)),
         format!(
             "{:?}",
@@ -420,7 +428,7 @@ fn a_reset_reaches_every_device() {
         case.extend([(base + 0x304, 1 << deed.bit), (base + deed.task, 1)]);
         cases.push(case);
     }
-    let mut changed = [false; 17];
+    let mut changed = [false; 18];
     for case in &cases {
         let mut bench = Bench::new("main: b main");
         for (addr, data) in case {
@@ -436,7 +444,7 @@ fn a_reset_reaches_every_device() {
         assert!(!bench.chip.rest.random.is_running() && !bench.chip.rests());
     }
     assert_eq!(
-        changed, [true; 17],
+        changed, [true; 18],
         "each of them was something else before"
     );
 }
@@ -567,7 +575,7 @@ fn a_task_ends_before_the_events() {
         let mut bench = Bench::new("main: b main");
         for (at, data) in [
             (0x510, EGU5 + 0x100),
-            (0x514, 0x4000_1000 + offset),
+            (0x514, 0x4000_5000 + offset),
             (0x504, 1),
         ] {
             bench.store(PPI + at, data).expect("the interconnect");

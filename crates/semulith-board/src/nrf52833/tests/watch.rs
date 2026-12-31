@@ -160,10 +160,10 @@ fn an_access_is_seen_with_all_of_its_bytes() {
 #[test]
 fn an_access_that_is_refused_is_seen() {
     let mut bench = Bench::new("main: b main");
-    bench.watches(0x4000_1000, 0x4000_1FFF, BOTH);
-    refused(bench.load(0x4000_1000));
+    bench.watches(0x4000_5000, 0x4000_5FFF, BOTH);
+    refused(bench.load(0x4000_5000));
     assert_eq!(bench.seen(), [0, 1]);
-    refused(bench.store(0x4000_1000, 0));
+    refused(bench.store(0x4000_5000, 0));
     assert_eq!(bench.seen(), [1, 0]);
 }
 

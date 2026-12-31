@@ -43,6 +43,11 @@ The random numbers go on where they were, and the temperature is the world's.
 **A low supply.** The comparator that warns of it, and locks the flash, works only while the fast clock runs (§5.3.1.5). Here that is while the processor runs, a device works that counts with this clock, a
 serial port listens, the crystal runs, or the program asked for constant answers. This is looked at when the supply changes and when the processor falls asleep or wakes. So a sleeping chip is warned when it wakes.
 
+**The radio** (`2026-12-31`). What is in the air is a frequency, a strength, a kind and a level that is high, low or in the middle, once in each cycle of 16 MHz. A bit is right or it is another one: there is no noise, and
+no signal gets lost in a stronger one, unless what stands around the chip makes it so. A receiver hears only what has its own frequency and its own kind. An idle transmitter sends what the table of `MODECNF0` says (§6.18.15.73), which is the
+frequency in the middle after a reset, though the text says "by default" ones (§6.18.6). "The HFXO must be running to use the RADIO" (§5.4): the model works without it too, and a program that forgets the crystal does not notice it here. The
+speeds of Bluetooth for long distances and the kind of IEEE 802.15.4 have no model: to start one does nothing, and it is counted.
+
 **The SPI masters** (`2026-12-31`). The pins change once in a cycle of 16 MHz, and what a master reads is the level from before that cycle. So no half of a bit is shorter than one cycle, and the two rates above
 8 Mbps take as long as 8 Mbps. No byte is lost by it. A program that measures the time of a fast transaction sees the difference.
 
@@ -57,7 +62,7 @@ any other one. So is what the processor saves and loads by itself around an inte
 
 **Rest.** The chip rests when its processor sleeps, or jumps to where it is, and no device runs that could wake it. A board ends a run then.
 
-**What has no model.** The radio and what encrypts for it, the NFC tag, the comparators, the decoder of a
+**What has no model.** What encrypts for the radio, the NFC tag, the comparators, the decoder of a
 turning knob, the sound units, and USB. An access is a fault, and counted, so that a program does not go on
 with zeros that look like an answer.
 

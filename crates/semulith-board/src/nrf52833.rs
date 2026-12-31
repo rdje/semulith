@@ -8,7 +8,7 @@
 //! **Time** counts in cycles of 16 MHz, from which every device runs. The processor makes four of its cycles in one of them. An instruction
 //! happens whole at its beginning; then its cycles pass for everything else, those among them that a memory makes it wait.
 //!
-//! What has no model yet: the radio and what encrypts for it, the NFC tag, the
+//! What has no model yet: what encrypts for the radio, the NFC tag, the
 //! comparators, the decoder, the sound units, and USB. An access to one of them is a fault, and counted.
 
 pub mod bus;
@@ -25,6 +25,7 @@ use crate::nrf52833_nvmc::Flash;
 use crate::nrf52833_power::{Part, Power, Reset, Section, Supply, Waker};
 use crate::nrf52833_ppi::Interconnect;
 use crate::nrf52833_pwm::Pulses;
+use crate::nrf52833_radio::{Radio, Signal};
 use crate::nrf52833_rng::RandomNumbers;
 use crate::nrf52833_rtc::Counter;
 use crate::nrf52833_saadc::Converter;
@@ -65,6 +66,8 @@ const NAP: u32 = 64;
 pub mod number {
     /// The clock control, and the power control beside it.
     pub const CLOCK_POWER: u32 = 0;
+    /// The radio.
+    pub const RADIO: u32 = 1;
     /// The first serial port. The second one is [`UARTE1`].
     pub const UARTE0: u32 = 2;
     /// The first two-wire master, and the first SPI master at the same place.
@@ -117,8 +120,8 @@ pub mod number {
     pub const SPIM3: u32 = 47;
 }
 use number::{
-    CLOCK_POWER, EGU0, FPU, GPIOTE, MWU, NVMC_ACL, PPI, PWM0, PWM1, PWM2, PWM3, RNG, RTC0, RTC1,
-    RTC2, SAADC, SPIM2, SPIM3, TEMP, TIMER0, TIMER3, TWIM0, TWIM1, UARTE0, UARTE1, WDT,
+    CLOCK_POWER, EGU0, FPU, GPIOTE, MWU, NVMC_ACL, PPI, PWM0, PWM1, PWM2, PWM3, RADIO, RNG, RTC0,
+    RTC1, RTC2, SAADC, SPIM2, SPIM3, TEMP, TIMER0, TIMER3, TWIM0, TWIM1, UARTE0, UARTE1, WDT,
 };
 
 /// What the chip's owner knows and the specification leaves open.
@@ -146,12 +149,19 @@ pub trait Around {
         let _ = pin;
         None
     }
+
+    /// A cycle goes by in which the chip's radio has to do with the air. It gives this to it, and the answer is what arrives at its antenna.
+    /// When that is over, it gives `None` once more.
+    fn air(&mut self, ours: Option<Signal>) -> Option<Signal> {
+        let _ = ours;
+        None
+    }
 }
 
 /// What a program did that no register tells it, by how often.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Notes {
-    /// Accesses to a device that has no model, and tasks of one.
+    /// Accesses to a device that has no model, and tasks of one, or of a kind of radio that has none.
     pub unmodelled: u64,
     /// Accesses to an address where nothing is.
     pub unmapped: u64,
@@ -201,6 +211,9 @@ struct Rest {
     random: RandomNumbers,
     thermometer: Thermometer,
     converter: Converter,
+    radio: Radio,
+    /// The radio has given something to the air in the last cycle, or has listened to it.
+    was_in_the_air: bool,
     interconnect: Interconnect,
     pin_events: PinEvents,
     ports: [gpio::Port; 2],
@@ -274,6 +287,7 @@ impl Nrf52833 {
     pub fn notes(&self) -> Notes {
         let mut notes = self.rest.notes;
         notes.lost += self.rest.older.lost();
+        notes.unmodelled += self.rest.radio.missed();
         notes
     }
 
@@ -486,6 +500,8 @@ impl Rest {
             random: RandomNumbers::new(made.seed),
             thermometer: Thermometer::new(made.quarters),
             converter: Converter::new(),
+            radio: Radio::new(),
+            was_in_the_air: false,
             interconnect: Interconnect::new(),
             pin_events: PinEvents::new(),
             ports: ports(),
@@ -518,6 +534,8 @@ impl Rest {
         self.random = self.random.after_a_reset();
         self.thermometer = Thermometer::new(self.thermometer.quarters());
         self.converter.reset();
+        self.notes.unmodelled += self.radio.missed();
+        self.radio = Radio::new();
         self.interconnect = Interconnect::new();
         self.pin_events = PinEvents::new();
         self.serials.fill_with(Serial::new);
@@ -561,6 +579,7 @@ impl Rest {
                 return Some(two.map(Some));
             }
             NVMC_ACL => return Some([Some(&mut self.flash), Some(&mut self.lists)]),
+            RADIO => &mut self.radio,
             UARTE1 => &mut self.serials[1],
             GPIOTE => &mut self.pin_events,
             SAADC => &mut self.converter,
@@ -661,6 +680,7 @@ impl Rest {
             || self.random.is_running()
             || self.thermometer.is_measuring()
             || self.converter.is_working()
+            || self.radio.is_working()
             || self.serials.iter().any(Serial::is_working)
             || self.older.is_working()
             || self.masters.iter().any(Master::is_working)
@@ -676,6 +696,7 @@ impl Rest {
             || self.works()
             || self.serials.iter().any(Serial::is_listening)
             || self.older.is_listening()
+            || self.radio.is_in_the_air()
             || self.clock.has_crystal()
             || self.power.has_constant_latency();
         self.power.fast_clock(is_needed);
@@ -711,6 +732,9 @@ impl Rest {
     fn tick<A: Around>(&mut self, around: &mut A) -> Option<Reset> {
         self.ticks += 1;
         if self.power.is_off() {
+            if std::mem::take(&mut self.was_in_the_air) {
+                around.air(None);
+            }
             return self.pins_move(around);
         }
         self.pin_events.tick();
@@ -756,6 +780,7 @@ impl Rest {
         self.two_wires();
         self.spis();
         self.pulses();
+        self.radio(around);
         self.converts(around);
         self.pins_move(around)
     }
@@ -870,6 +895,20 @@ impl Rest {
                 self.wiring.retake();
             }
             self.hear(place);
+        }
+    }
+
+    /// The radio works for a cycle.
+    fn radio<A: Around>(&mut self, around: &mut A) {
+        let is_in_the_air = self.radio.is_in_the_air();
+        if is_in_the_air || self.was_in_the_air {
+            self.radio.hears(around.air(self.radio.sends()));
+        }
+        self.was_in_the_air = is_in_the_air;
+        if self.radio.is_working() {
+            let (ram, lost) = (&mut self.ram, self.lost);
+            self.radio.advance(1, &mut Memory { ram, lost });
+            self.hear(RADIO);
         }
     }
 
