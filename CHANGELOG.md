@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-CI-0012 (leaf CI-RECOVERY.6) — GitHub's portability check has the tools it needs
+
+One of GitHub's three checks installed Rust without its formatter, and a step that writes part of the Arm processors needs it. The check installs it now.
+A rule that already kept every workflow on the same Rust release now also refuses one that leaves such a part out, so the mistake shows here, before
+a push.
+
 ## SEMULITH-PT-0016 (leaf MCU-RP2350.2 slice n) — The flash interface of the RP2350
 
 The way to the program memory of the Raspberry Pi Pico 2 has a model. A read of the memory's window becomes a transfer over one, two or four lines, the
@@ -262,13 +268,4 @@ knows. It has labels, values, pools and IT blocks, and takes the short form of a
 
 LLVM's assembler made the same instruction of 175,735 texts, and none is different. 877 changes were made to the assembler one at a time, and the tests noticed
 all that change what it does. The other two assemblers use the same base, and their comparisons gave what they gave before. The unit of the Cortex-M4 comes next.
-
-## SEMULITH-ARM-0004 (leaf ARM-ALL.2 slice c) — The Cortex-M4 calculates with floating point
-
-The Cortex-M4 of the micro:bit has a unit for numbers of single precision, and most programs in C use it. Its 53 encodings complete the engine: all 385 of the
-processor are there. An interrupt saves the unit's registers at once, or only when its own program uses them, as a program chooses.
-
-The arithmetic was held against the Arm processor of the computer this was written on: 25 million cases gave the same results and flags. Random programs with the
-unit gave the same 50 registers as QEMU's Cortex-M4 at each of 14,446,244 states. 3,074 changes were made to the new lines one at a time, and the tests
-noticed each one that changes what the processor does. No board has the processor yet; the devices of the micro:bit's chip come next.
 

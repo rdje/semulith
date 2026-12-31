@@ -31,7 +31,7 @@ verify their exact cold-run triggers and distinguish local evidence from hosted 
 - ID: `CI-RECOVERY`
   Status: `done`
   Goal: restore hosted CI and truthful validation claims
-  Children: `CI-RECOVERY.1`, `CI-RECOVERY.2`, `CI-RECOVERY.3`, `CI-RECOVERY.4`, `CI-RECOVERY.5`
+  Children: `CI-RECOVERY.1`, `CI-RECOVERY.2`, `CI-RECOVERY.3`, `CI-RECOVERY.4`, `CI-RECOVERY.5`, `CI-RECOVERY.6`
 
 - ID: `CI-RECOVERY.1` — strict stable Clippy
   Status: `done`
@@ -126,12 +126,23 @@ verify their exact cold-run triggers and distinguish local evidence from hosted 
   Acceptance: `make refs` passes on a fresh clone and in this one; each new rule of the check is noticed when it is taken away; `make ci`
   runs it; a fresh clone passes the steps of the rust and doctrines jobs and the portability job's native leg here.
   Verification: the four RISC-V units match, 52, 200, 95 and 147 instructions; three controls and one for a comparison that crashes.
-  Hosted result: recorded in the log below by the next commit of this tree, after the push that carries the repair.
+  Hosted result, on `ea5dd935`: `make refs` passes in every job of the three workflows, and the rust workflow passes. The portability workflow
+  failed in its next step, for a cause of its own: `.6`.
   Commit: SEMULITH-CI-0011
+
+- ID: `CI-RECOVERY.6` — every hosted job installs the Rust components that the project names
+  Status: `done`
+  Goal: the push of `ea5dd935` (2026-12-31, `SEMULITH-PUSH-0013`) failed in the portability workflow, in `make sources`: `rustfmt` was not installed
+  there. Repair that job, and let a check refuse a workflow that leaves a component out.
+  Acceptance: a fresh clone with a bare Rust installation of its own fails as the hosted job did and passes the job's steps after the change, for
+  both units; the check names the old workflow line and passes the new one.
+  Verification: the job's six steps on such a clone; twelve frozen fixtures in the self-test of `TOOLCHAIN-PIN`, two of them new.
+  Hosted result: recorded here by the next commit of this tree, after the push that carries the repair.
+  Commit: SEMULITH-CI-0012
 
 ## Current Frontier
 
-None — all five leaves are complete. Stop at the recovered handoff checkpoint.
+None — all six leaves are complete. Stop at the recovered handoff checkpoint.
 The next implementation action remains P4-SYSTEM.12 e1d C/count staging; it has
 not begun during this recovery.
 
@@ -191,6 +202,21 @@ not begun during this recovery.
   approval has expired; ordinary cadence applies.
 
 ## Acceptance Checklist
+
+`.6` every hosted job installs the Rust components that the project names, 2026-12-31, SEMULITH-CI-0012:
+
+- [x] **ROOT CAUSE** — `gen_thumb.py` writes the Arm definition through `rustfmt`, and the portability job had none: its log, `gh api …/actions/jobs/163992862766/logs`, says
+  `'rustfmt' is not installed for the toolchain`, rc=2. `.github/workflows/portability.yml:29` installed Rust with the minimal profile and no component,
+  where the other two workflows name `rustfmt,clippy`. `rust-toolchain.toml` lists both, but rustup reads that list only when it installs by itself. The run
+  of `.5` on a fresh clone could not show it, because it used this computer's complete Rust installation.
+- [x] **REPRODUCED** — a fresh clone with its own `RUSTUP_HOME`, installed with the old line: `make sources` → rc=2 with the same message.
+- [x] **ADDRESSED** — the job installs both components. On the same clone the job's steps run to the end, rc=0 each: `make vendor`, `make refs`,
+  `make sources`, and `bash scripts/check_portability.sh --leg native` for `rv64i-lab-v0` and `rv64gc-lab-v0`. The name of the step said "python3 only"; it says
+  `rustfmt` too now, in both workflows.
+- [x] **THE CLASS** — `bash scripts/check_toolchain_pin.sh` with the old workflow → rc=1, `MISSING COMPONENT: .github/workflows/portability.yml:29 installs 1.95.0
+  without rustfmt and clippy`. Self-test: 12 pass, two of them new.
+- [x] **NO REGRESSION** — `cargo test --all` → `test result: ok` in the chain of this commit, and strict lint of `xtask` is clean. The other two workflows pass the longer check unchanged.
+- [x] **LOCKSTEP** — the decision on the pinned toolchain, `docs/doctrines/governance.md`, the book's pages on doctrines and on generated artifacts, `LIVE_STATUS.md` (1,897 controls).
 
 `.5` a fresh clone acquires its opcode tables again, 2026-12-31, SEMULITH-CI-0011:
 
@@ -518,11 +544,14 @@ All three hosted runs started at 2026-10-08T15:21:39Z on that exact SHA; initial
 
 | Date | Leaf | Checks | Result |
 | --- | --- | --- | --- |
+| `2026-12-31` | `.6` | the portability job's steps on a fresh clone with a bare Rust installation, before and after; the check on the old and the new workflow | fails before and passes after, both times |
 | `2026-12-31` | `.5` | the hosted jobs' steps on a fresh clone; `make refs` for four units; three rules taken away, one crash planted | the check passes, and fails for each of the four |
 | `2026-10-08` | `.4` b | remote SHA/runs, frontier, freeze, book, implementation diff | approval scope recorded; 215 logical rows authenticated; hosted run next |
 | `2026-10-08` | discovery | gh run list/view, current-path diff, toolchain versions | three failures remain; roots and priority owned above |
 
 ## Commit Log
+
+`SEMULITH-CI-0012 (leaf CI-RECOVERY.6): every hosted job installs the Rust components that the project names` — local proof on a fresh clone with its own Rust; hosted next.
 
 `SEMULITH-CI-0011 (leaf CI-RECOVERY.5): a fresh clone acquires its opcode tables again` — local proof on a fresh clone; hosted next.
 
@@ -551,6 +580,9 @@ All three hosted runs started at 2026-10-08T15:21:39Z on that exact SHA; initial
 | discovery | included in LIVE-CONTAINMENT.4 slice (a) | owned before any CI code changes |
 
 ## Changelog
+
+- `2026-12-31`: `.6` opened and done: on `ea5dd935` the portability workflow failed in `make sources`. The director, asked whether the log may be read, the cause
+  repaired and the repair pushed to `main`: "Go ahead".
 
 - `2026-12-31`: `.5` opened and done: the push of `1f7349f4` failed in all three workflows, in `make refs`. The director the same day: "ensuing git push to repair
   a GitHub CI are exceptional push, so please go ahead".

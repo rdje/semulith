@@ -604,6 +604,9 @@ error: failed to run custom build command for `semulith-core v0.1.0 (…)`
   Write them from the repository root with `make sources` (python3 -B scripts/regenerate_sources.py); never by hand.
 ```
 
+The step needs `python3` and `rustfmt`: the Arm definition is formatted as it is written. Rust comes with `rustfmt` here, since
+`rust-toolchain.toml` names it.
+
 Hosted CI runs `make sources` before every job that compiles the crates. Since slice e2 the nine files are no longer
 tracked. Every target that compiles or judges the crates (`make check`, `clippy`, `test`, `gate`, `bench` and
 `generated`) runs the step first, and so does the commit chain's focused set, before rustfmt, clippy and the tests. A

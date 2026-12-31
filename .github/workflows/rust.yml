@@ -21,7 +21,7 @@ jobs:
         run: make vendor
       - name: Acquire the opcode tables the definition fragments come from (GEN-UNTRACK.7; pinned commit, digest-checked)
         run: make refs
-      - name: Write the generated sources (GEN-UNTRACK.5 to .7; python3 only, the fragments first)
+      - name: Write the generated sources (GEN-UNTRACK.5 to .7; python3 and rustfmt, the fragments first)
         run: make sources
       - name: Format
         run: cargo fmt --all -- --check

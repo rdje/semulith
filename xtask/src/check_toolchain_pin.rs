@@ -6,6 +6,10 @@
 //! installs or selects Rust names that same release, so local and hosted builds judge with the same compiler and
 //! the same clippy, and moving to a newer release is a unit of its own (`decision_the-toolchain-is-pinned.md`).
 //!
+//! A step that installs the release names every component of the toolchain file too (`CI-RECOVERY.6`). rustup reads
+//! that list only when it installs on its own; `rustup toolchain install` with the minimal profile leaves `rustfmt`
+//! out, and a generator that needs it then fails on the hosted runner and nowhere else.
+//!
 //! The probe reads text on purpose, because what it holds is text: the `channel` line of the toolchain file and
 //! the toolchain argument of each workflow step, in the forms a workflow selects Rust with: `RUSTUP_TOOLCHAIN=`,
 //! `rustup toolchain install`, `rustup default`, `rustup override set`, and `cargo +` or `rustc +`. Prose that
@@ -26,10 +30,12 @@ const PIN_FILE: &str = "rust-toolchain.toml";
 const WORKFLOWS: &str = ".github/workflows";
 /// The command that prints the Miri leg's pinned nightly; a toolchain variable may be assigned only from it.
 const NIGHTLY_PRINTER: &str = "bash scripts/check_portability.sh --print-toolchain";
+/// The command that installs a toolchain; without `--component` the minimal profile brings neither rustfmt nor clippy.
+const INSTALL: &str = "rustup toolchain install ";
 /// The text that introduces a toolchain argument in a workflow line.
 const SELECTORS: [&str; 6] = [
     "RUSTUP_TOOLCHAIN=",
-    "rustup toolchain install ",
+    INSTALL,
     "rustup default ",
     "rustup override set ",
     "cargo +",
@@ -58,11 +64,17 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
         }
         eprintln!("  Name one exact release in {PIN_FILE} and the same release in every workflow step that");
         eprintln!("  installs or selects Rust; a newer release is a unit of its own (decision_the-toolchain-is-pinned).");
+        eprintln!("  A step that installs it names every component of {PIN_FILE}, as `--component rustfmt,clippy`.");
         return ExitCode::from(1);
     }
     println!(
-        "TOOLCHAIN-PIN: ok ({PIN_FILE} pins {}; {} workflow step(s) in {} workflow(s) name it, {} take the Miri nightly from scripts/check_portability.sh)",
-        verdict.pin, verdict.pinned_sites, verdict.workflows, verdict.nightly_sites
+        "TOOLCHAIN-PIN: ok ({PIN_FILE} pins {}; {} workflow step(s) in {} workflow(s) name it, {} of them install it with {}, {} take the Miri nightly from scripts/check_portability.sh)",
+        verdict.pin,
+        verdict.pinned_sites,
+        verdict.workflows,
+        verdict.installs,
+        if verdict.components.is_empty() { "no component".to_owned() } else { verdict.components.join(" and ") },
+        verdict.nightly_sites
     );
     ExitCode::SUCCESS
 }
@@ -71,10 +83,14 @@ pub fn run(root: &Path, args: &[String]) -> ExitCode {
 struct Verdict {
     /// The pinned release, or the empty string when there is none.
     pin: String,
+    /// The components the toolchain file names.
+    components: Vec<String>,
     /// The workflow files read.
     workflows: usize,
     /// The steps that name the pinned release.
     pinned_sites: usize,
+    /// The steps that install the pinned release with every component of the toolchain file.
+    installs: usize,
     /// The steps that take the Miri nightly from its printer.
     nightly_sites: usize,
     /// One line per breach; empty when the doctrine holds.
@@ -112,6 +128,61 @@ fn channel(text: &str) -> Option<String> {
     None
 }
 
+/// The `components` list under `[toolchain]` in the toolchain file's text, on one line or over several.
+fn components(text: &str) -> Vec<String> {
+    let mut section = String::new();
+    let mut list: Option<String> = None;
+    for line in text.lines() {
+        let line = line.split('#').next().unwrap_or("").trim();
+        if let Some(open) = list.as_mut() {
+            open.push_str(line);
+        } else if let Some(name) = line
+            .strip_prefix('[')
+            .and_then(|rest| rest.strip_suffix(']'))
+        {
+            section = name.trim().to_owned();
+        } else if section == "toolchain" {
+            if let Some((key, value)) = line.split_once('=') {
+                if key.trim() == "components" {
+                    list = Some(value.trim().to_owned());
+                }
+            }
+        }
+        if list.as_ref().is_some_and(|open| open.contains(']')) {
+            break;
+        }
+    }
+    let list = list.unwrap_or_default();
+    let inside = list.split(']').next().unwrap_or("");
+    inside
+        .trim_start_matches('[')
+        .split(',')
+        .map(|name| name.trim().trim_matches('"').trim_matches('\'').to_owned())
+        .filter(|name| !name.is_empty())
+        .collect()
+}
+
+/// The components that a `rustup toolchain install` line names, in the forms rustup reads: `--component a,b`,
+/// `--component=a`, `-c a`, each of them more than once.
+fn named_components(line: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut words = line.split_whitespace();
+    while let Some(word) = words.next() {
+        let value = if word == "--component" || word == "-c" {
+            words.next()
+        } else {
+            word.strip_prefix("--component=")
+        };
+        for name in value.unwrap_or("").split(',') {
+            let name = name.trim_matches('"').trim_matches('\'');
+            if !name.is_empty() {
+                found.push(name.to_owned());
+            }
+        }
+    }
+    found
+}
+
 /// The toolchain argument after each selector in `line`: the run of characters up to a quote, whitespace or a
 /// shell operator, with one leading quote dropped.
 fn selections(line: &str) -> Vec<String> {
@@ -147,8 +218,10 @@ fn assigned_from_printer(text: &str, variable: &str) -> bool {
 fn probe(root: &Path) -> Verdict {
     let mut verdict = Verdict {
         pin: String::new(),
+        components: Vec::new(),
         workflows: 0,
         pinned_sites: 0,
+        installs: 0,
         nightly_sites: 0,
         findings: Vec::new(),
     };
@@ -163,7 +236,10 @@ fn probe(root: &Path) -> Verdict {
             Some(value) if !exact_release(&value) => verdict.findings.push(format!(
                 "FLOATING CHANNEL: {PIN_FILE} names `{value}`, which moves when Rust releases; name one exact release (MAJOR.MINOR.PATCH)"
             )),
-            Some(value) => verdict.pin = value,
+            Some(value) => {
+                verdict.pin = value;
+                verdict.components = components(&text);
+            }
         },
     }
     let mut files: Vec<_> = match fs::read_dir(root.join(WORKFLOWS)) {
@@ -230,6 +306,28 @@ fn probe(root: &Path) -> Verdict {
                     ));
                 }
             }
+            let installs_pin = line.split_once(INSTALL).is_some_and(|(_, tail)| {
+                !verdict.pin.is_empty()
+                    && tail.split_whitespace().next() == Some(verdict.pin.as_str())
+            });
+            if installs_pin {
+                let named = named_components(line);
+                let missing: Vec<&str> = verdict
+                    .components
+                    .iter()
+                    .filter(|component| !named.contains(component))
+                    .map(String::as_str)
+                    .collect();
+                if missing.is_empty() {
+                    verdict.installs += 1;
+                } else {
+                    verdict.findings.push(format!(
+                        "MISSING COMPONENT: {at} installs {} without {}, which {PIN_FILE} names; a step that needs it would fail on the hosted runner only",
+                        verdict.pin,
+                        missing.join(" and ")
+                    ));
+                }
+            }
         }
     }
     verdict
@@ -250,8 +348,8 @@ impl Tally {
         let rc = i32::from(!verdict.findings.is_empty());
         let text = if verdict.findings.is_empty() {
             format!(
-                "pin {} / {} pinned / {} nightly",
-                verdict.pin, verdict.pinned_sites, verdict.nightly_sites
+                "pin {} / {} pinned / {} nightly / {} complete",
+                verdict.pin, verdict.pinned_sites, verdict.nightly_sites, verdict.installs
             )
         } else {
             verdict.findings.join("\n")
@@ -334,6 +432,9 @@ fn self_test(root: &Path, verbose: bool) -> bool {
         "toolchain=stable",
         1,
     );
+    let bare_install = WORKFLOW_PINNED.replacen(" --component rustfmt,clippy", "", 1);
+    let half_install =
+        WORKFLOW_PINNED.replacen("--component rustfmt,clippy", "--component clippy", 1);
     let plus_floating = format!("{WORKFLOW_PINNED}      - run: cargo +nightly test\n");
     let fixtures = [
         fixture(&base, "pinned", Some(PIN_EXACT), WORKFLOW_PINNED),
@@ -361,6 +462,8 @@ fn self_test(root: &Path, verbose: bool) -> bool {
         fixture(&base, "other-release", Some(PIN_EXACT), &other_release),
         fixture(&base, "underived", Some(PIN_EXACT), &underived),
         fixture(&base, "plus-nightly", Some(PIN_EXACT), &plus_floating),
+        fixture(&base, "bare-install", Some(PIN_EXACT), &bare_install),
+        fixture(&base, "half-install", Some(PIN_EXACT), &half_install),
     ];
     let paths: Vec<_> = match fixtures.into_iter().collect::<std::io::Result<Vec<_>>>() {
         Ok(paths) => paths,
@@ -372,7 +475,7 @@ fn self_test(root: &Path, verbose: bool) -> bool {
             return false;
         }
     };
-    let [pinned, channel_stable, channel_minor, no_channel, no_pin_file, env_stable, install_stable, other, underived, plus_nightly] =
+    let [pinned, channel_stable, channel_minor, no_channel, no_pin_file, env_stable, install_stable, other, underived, plus_nightly, bare_install, half_install] =
         &paths[..]
     else {
         let _ = fs::remove_dir_all(&base);
@@ -382,7 +485,7 @@ fn self_test(root: &Path, verbose: bool) -> bool {
         pinned,
         "GREEN the pin, its workflow steps and the printer's nightly",
         0,
-        "pin 1.95.0 / 2 pinned / 2 nightly",
+        "pin 1.95.0 / 2 pinned / 2 nightly / 1 complete",
     );
     tally.arm(
         channel_stable,
@@ -433,6 +536,18 @@ fn self_test(root: &Path, verbose: bool) -> bool {
         1,
         "FLOATING TOOLCHAIN: .github/workflows/ci.yml:15 selects `nightly`",
     );
+    tally.arm(
+        bare_install,
+        "RED   a workflow installs the pin without any component",
+        1,
+        "MISSING COMPONENT: .github/workflows/ci.yml:7 installs 1.95.0 without rustfmt and clippy",
+    );
+    tally.arm(
+        half_install,
+        "RED   a workflow installs the pin with one component of two",
+        1,
+        "MISSING COMPONENT: .github/workflows/ci.yml:7 installs 1.95.0 without rustfmt,",
+    );
     let _ = fs::remove_dir_all(&base);
     if verbose {
         println!(
@@ -468,6 +583,31 @@ mod tests {
         );
         assert_eq!(selections("cargo +nightly miri test"), ["nightly"]);
         assert!(selections("- name: Provision stable Rust").is_empty());
+    }
+
+    #[test]
+    fn the_components_are_read_on_one_line_or_several() {
+        let expected = ["rustfmt", "clippy"];
+        assert_eq!(components(PIN_EXACT), expected);
+        assert_eq!(
+            components("[toolchain]\ncomponents = [ # both\n  'rustfmt',\n  \"clippy\",\n]\n"),
+            expected
+        );
+        assert!(components("[toolchain]\nchannel = \"1.95.0\"\n").is_empty());
+        assert!(components("[other]\ncomponents = [\"clippy\"]\n").is_empty());
+    }
+
+    #[test]
+    fn an_install_names_its_components_in_any_form_of_rustup() {
+        assert_eq!(
+            named_components("rustup toolchain install 1.95.0 --component rustfmt,clippy"),
+            ["rustfmt", "clippy"]
+        );
+        assert_eq!(
+            named_components("rustup toolchain install 1.95.0 -c rustfmt --component=clippy"),
+            ["rustfmt", "clippy"]
+        );
+        assert!(named_components("rustup toolchain install 1.95.0 --profile minimal").is_empty());
     }
 
     #[test]

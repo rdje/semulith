@@ -75,14 +75,16 @@ test executables away from where ten tests looked for the binary (`XTASK.19`). N
 `rust-toolchain.toml` names one exact release, 1.95.0, the build behind every local gate and
 the recorded portability rows, and every workflow installs that same release. `TOOLCHAIN-PIN`
 holds both on every commit; moving to a newer release is a unit of its own
-(`decision_the-toolchain-is-pinned.md`):
+(`decision_the-toolchain-is-pinned.md`). It also refuses a workflow that installs the release without `rustfmt` or `clippy`,
+the two components that the file names. One did, and it failed on GitHub on 2026-12-31 while everything passed here
+(`CI-RECOVERY.6`):
 
 ```sh
 bash scripts/check_toolchain_pin.sh
 ```
 
 ```text
-TOOLCHAIN-PIN: ok (rust-toolchain.toml pins 1.95.0; 6 workflow step(s) in 3 workflow(s) name it, 2 take the Miri nightly from scripts/check_portability.sh)
+TOOLCHAIN-PIN: ok (rust-toolchain.toml pins 1.95.0; 6 workflow step(s) in 3 workflow(s) name it, 3 of them install it with rustfmt and clippy, 2 take the Miri nightly from scripts/check_portability.sh)
 ```
 
 On the files as they were before the pin, the same check names every floating site:
@@ -181,7 +183,7 @@ These ship with the discipline spine and are project-neutral:
 | `SHARD-FREEZE` | authenticate live/sealed history and predecessor rows, each manifest derived from the shards' bytes; preserve full old live entry bytes/order through published sharding in index/working views; judge the complete staged partition too. Refuse failed Git reads, changed descriptors, unsafe/corrupt data and duplicate headings/paths. |
 | `TASK-HISTORY` | finite P4/qualification captures; original 46 controls, 43 ordinary publishing tests and 32 qualification reader/publishing tests normal/O. Atomic source-authenticated qualification publication; both views freeze against HEAD;50 arms on commit/CI |
 | `ARTIFACT-COHORT` | plans, journals, provenance |
-| `TOOLCHAIN-PIN` | one exact Rust release in `rust-toolchain.toml`, and the same release in every workflow step that installs or selects Rust |
+| `TOOLCHAIN-PIN` | one exact Rust release in `rust-toolchain.toml`, the same release in every workflow step that installs or selects Rust, and every component of that file where a step installs it |
 | `GENERATED-UNTRACKED` | no generated artifact is tracked; a declared path still tracked is owned by a row of the repair ledger, which only shrinks |
 | `SPINE-PAGES` | the spine's currency and table checks judge the generated pages too, which they cannot list from Git's index: unmodified, through a scratch index that lists only the pages; an absent page is refused by name |
 | `PORT-WEB` | the crate skeleton builds for the browser target — the workspace compiles for `wasm32-unknown-unknown`, so a host-only API cannot slip into the engine unnoticed |
