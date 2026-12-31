@@ -122,6 +122,7 @@ pub mod rp2040_xip;
 pub mod rp2040_xosc;
 pub mod rp2350_resets;
 pub mod rp2350_ticks;
+pub mod rp2350_xosc;
 pub mod serial_line;
 pub mod spi;
 pub mod tl16c550c;

@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0005 (leaf MCU-RP2350.2 slice c) — The crystal oscillator of the RP2350
+
+The crystal oscillator of the Raspberry Pi Pico 2 has a model. It looks like that of the first Pico and behaves otherwise: a wrong code leaves it as
+it is, where the older chip starts it, and its counter only says whether it runs. The contract has 36 rules and a book that shows how a
+program starts it. 84 mistakes planted on purpose were all caught. No board uses it yet.
+
 ## SEMULITH-PT-0004 (leaf MCU-RP2350.2 slice b) — The tick generators of the RP2350
 
 The timers of the Raspberry Pi Pico 2 count ticks, usually one each microsecond, so that they stay right when a program changes the speed of its
@@ -257,10 +263,4 @@ single lines was noticed by a test.
 The timers of the micro:bit's microcontroller have a model. One counts the periods of a clock of 16 MHz or the calls of a task, in 8, 16, 24 or 32 bits. It tells when it has reached one of
 up to six values, can stop or start again by itself then, and keeps its value for a program on request. The contract has 37 rules, and each of 120 changes to
 single lines was noticed by a test.
-
-## SEMULITH-NR-0001 (leaf MCU-NRF52833.2 slice a) — The first part of the micro:bit
-
-The micro:bit V2 is the next board, and its microcontroller, Nordic's nRF52833, gets its devices one by one. All of them work alike: a program starts a task, and the
-device answers with an event, which can interrupt. This is now one module that every device of the chip will use, and the smallest device is there with it: the event generator,
-with which programs interrupt themselves. The contract has 17 rules, and each of 74 changes to single lines of the two modules was noticed by a test.
 
