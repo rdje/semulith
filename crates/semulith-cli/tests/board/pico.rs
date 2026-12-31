@@ -7,7 +7,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const FLASH: u32 = 0x1000_0000;
+pub const FLASH: u32 = 0x1000_0000;
 const NAME: &str = "--board=pico-lab-v0";
 
 /// Reads over one line, and on to the program behind the second stage.
@@ -41,7 +41,7 @@ fn assembled(base: u32, text: &str) -> Program {
 }
 
 /// What the flash memory holds for a program, and the program.
-fn image(program: &str) -> (Vec<u8>, Program) {
+pub fn image(program: &str) -> (Vec<u8>, Program) {
     let mut text = format!("{BEGIN}{program}\n");
     for name in ["fault", "irq"] {
         if !program.contains(&format!("{name}:")) {
@@ -81,11 +81,11 @@ pub(super) fn file_for(machine: u8, name: &str, parts: &[(u32, &[u8])]) -> PathB
     path
 }
 
-fn file(name: &str, parts: &[(u32, &[u8])]) -> PathBuf {
+pub fn file(name: &str, parts: &[(u32, &[u8])]) -> PathBuf {
     file_for(40, name, parts)
 }
 
-fn run(program: &Path, how: &[&str]) -> (i32, String, String) {
+pub fn run(program: &Path, how: &[&str]) -> (i32, String, String) {
     let mut args = vec!["board", "run", program.to_str().unwrap(), NAME];
     // So many steps are enough for all but the ones that say how many they need.
     args.push("--steps=300000");
@@ -93,7 +93,7 @@ fn run(program: &Path, how: &[&str]) -> (i32, String, String) {
     semulith(&args)
 }
 
-fn run_of(name: &str, program: &str, how: &[&str]) -> (i32, String, String) {
+pub fn run_of(name: &str, program: &str, how: &[&str]) -> (i32, String, String) {
     run(&file(name, &[(FLASH, &image(program).0)]), how)
 }
 

@@ -130,7 +130,6 @@ fn the_holes_in_the_map() {
         (0x4005_0000, true),
         (0x4005_C000, true),
         (0x5000_0000, true),
-        (0x5010_0000, true),
         (0x5020_0000, true),
         (0x5030_0000, true),
     ] {

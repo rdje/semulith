@@ -86,6 +86,19 @@ Zephyr goes on for ever after its greeting, so the run ends when its steps are s
 
 With `--serial-script FILE` or `--serial-live FILE` you can talk to a program. Zephyr's shell answers `kernel version` and the like.
 
+### A program that prints over USB
+
+Most programs for the Pico print over USB, so that one cable is enough. `--console usb` puts a computer at that cable:
+
+```sh
+semulith board run program.uf2 --board pico-lab-v0 --console usb
+```
+
+It does what a real computer does: it resets the device, gives it an address, reads what it says about itself, and opens its serial port. What the program prints there is what you see, and what you type goes to it. If something is
+wrong with the USB part of a program, the port does not open, and the command says why. Without `--console usb` the cable gives power only.
+
+A program may be a UF2 file, the form in which it is dropped onto the board, as well as an ELF file. The board takes the blocks of its own chip and leaves those of others.
+
 ### What to know
 
 - **The file is written into the flash memory,** from `0x1000_0000`. Its first 256 bytes have to be the second stage with its checksum, as the tools for the board put it there. Without it the boot program finds
@@ -96,7 +109,7 @@ With `--serial-script FILE` or `--serial-live FILE` you can talk to a program. Z
 - **A program ends** when both processors stay where they are and nothing can come any more. It has crashed when a processor is locked up or stays in its handler for faults: exit status 1.
 - **What the command tells you:** how often the light went on, how often the chip started, and what a real board would not show: accesses to a block that is still in its reset, to an address where nothing
   is, or to a block of the chip that has no model yet.
-- **Blocks of the chip that have no model yet:** USB; the DMA controller, PWM and SPI; the real-time clock, the analog converter and I²C; the programmable blocks (PIO). A program that needs one of them stops at its first access.
+- **Blocks of the chip that have no model yet:** The DMA controller, PWM and SPI; the real-time clock, the analog converter and I²C; the programmable blocks (PIO). A program that needs one of them stops at its first access.
 - **Not there yet:** `--save`, snapshots, `semulith board hardware` and `semulith board probe`. The board starts again by itself, so there is no `--restarts`.
 
 ## The Raspberry Pi Pico 2

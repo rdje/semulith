@@ -27,6 +27,8 @@ regions! {
     APART 0x2100_0000 0x4_0000 "The four large memories once more, one after the other.";
     APB 0x4000_0000 0x7_0000 "The peripherals behind the slower bridge, 16 KiB for each.";
     FAST 0x5000_0000 0x40_4000 "The DMA controller, USB, the programmable blocks, and the queue of the cache.";
+    USB_MEMORY 0x5010_0000 0x1000 "The memory that the USB controller shares with a program.";
+    USB 0x5011_0000 0x4000 "The registers of the USB controller.";
     XIP_AUX 0x5040_0000 0x4000 "The queue of the cache, at its place on the faster bus.";
     SIO 0xD000_0000 0x1000 "The block of the processors.";
 }
@@ -310,6 +312,12 @@ impl<'a, A: Around> OnBus<'a, A> {
                 Some(_) => 0,
             });
         }
+        if let Some(offset) = USB_MEMORY.offset(addr, len) {
+            return self.usb(offset, width, data, true);
+        }
+        if let Some(offset) = USB.offset(addr, len) {
+            return self.usb(offset, width, data, false);
+        }
         if FAST.offset(addr, len).is_some() {
             return self.missing();
         }
@@ -329,6 +337,31 @@ impl<'a, A: Around> OnBus<'a, A> {
         }
         self.waited += bridge(offset, data.is_some(), true);
         access(&mut self.rest.ssi, offset, width, data)
+    }
+
+    /// The USB controller, at its memory or at its registers. It answers at once.
+    fn usb(
+        &mut self,
+        offset: u64,
+        width: AccessWidth,
+        data: Option<u64>,
+        is_memory: bool,
+    ) -> Result<u64, Failure> {
+        self.count(Target::Fastperi);
+        let rest = &mut *self.rest;
+        if rest.resets.is_held(Part::Usbctrl) {
+            rest.notes.held += 1;
+            return Ok(0);
+        }
+        if !is_memory {
+            return access(&mut rest.usb, offset, width, data);
+        }
+        let is_down = rest.settings.powered_down() & crate::rp2040_sys::USB != 0;
+        rest.notes.powered_down += u64::from(is_down);
+        match data {
+            None => rest.usb.load_memory(offset, width),
+            Some(data) => rest.usb.store_memory(offset, width, data).map(|()| 0),
+        }
     }
 
     fn peripheral(

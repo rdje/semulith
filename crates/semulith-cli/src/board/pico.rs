@@ -7,16 +7,20 @@
 //!
 //! The boot program is the project's own unless `--boot-rom` names a file with another one.
 //!
+//! The user is a terminal at the first serial port, or with `--console=usb` a computer at the USB cable ([`super::cable`]). A program can also be a
+//! UF2 file, which a person drops onto the board.
+//!
 //! A step is what one of the two processors does next, or a while in which neither runs. A program has ended when both processors stay
 //! where they are and nothing can come: no interrupt that they listen to, no bite of the watchdog, no character that is still leaving. It
 //! has crashed when a processor is locked up, or stays in its handler for faults.
+use super::cable;
 use super::micro::{counted, file, light, run as run_board, script, seconds, Refusal, Runs};
 use super::script::Script;
 use super::{Halt, Request, Typist};
 use semulith_armv6m::Step;
 use semulith_board::pico::{Pico, FLASH, FLASH_SIZE};
 use semulith_board::rp2040_clocks::Clock;
-use semulith_verify::elf;
+use semulith_verify::{elf, uf2};
 use std::fmt::Display;
 use std::process::ExitCode;
 
@@ -28,20 +32,29 @@ const BOOT_ROM: u32 = 0x4000;
 /// HardFault.
 const FAULT: u8 = 3;
 
-/// Write what `image` loads into the board's flash memory.
-fn load(board: &mut Pico, image: &elf::Image, bytes: &[u8]) -> Result<(), String> {
-    let end = FLASH as usize + FLASH_SIZE;
-    for segment in image.segments.iter().filter(|segment| segment.filesz > 0) {
-        let (addr, len) = (segment.paddr, segment.filesz);
-        let part = &bytes[segment.offset..segment.offset + len];
-        // The addresses of a 32-bit file.
-        if board.load_image(addr as u32, part).is_err() {
-            return Err(format!(
-                "{len} bytes at {addr:#x} lie outside the flash memory, {FLASH:#x} to {end:#x}"
-            ));
-        }
+/// Write `part` into the board's flash memory.
+fn put(board: &mut Pico, addr: u32, part: &[u8]) -> Result<(), String> {
+    let (len, end) = (part.len(), FLASH as usize + FLASH_SIZE);
+    let done = board.load_image(addr, part);
+    done.map_err(|_| {
+        format!("{len} bytes at {addr:#x} lie outside the flash memory, {FLASH:#x} to {end:#x}")
+    })
+}
+
+/// Write the program in the file `bytes` into the board's flash memory.
+fn load(board: &mut Pico, bytes: &[u8]) -> Result<(), String> {
+    if uf2::is_one(bytes) {
+        let parts = uf2::parse(bytes).map_err(|why| why.to_string())?;
+        let mut parts = parts.iter();
+        return parts.try_for_each(|part| put(board, part.addr, part.bytes));
     }
-    Ok(())
+    let image = elf::parse_arm(bytes).map_err(|why| why.to_string())?;
+    let mut segments = image.segments.iter().filter(|segment| segment.filesz > 0);
+    segments.try_for_each(|segment| {
+        let part = &bytes[segment.offset..segment.offset + segment.filesz];
+        // The addresses of a 32-bit file.
+        put(board, segment.paddr as u32, part)
+    })
 }
 
 /// An exception that a processor has taken.
@@ -114,11 +127,15 @@ impl Running {
 
 impl Runs for Running {
     fn heard(&self) -> &[u8] {
-        self.board.terminal().heard()
+        cable::heard(self.board.computer(), self.board.terminal())
     }
 
     fn type_in(&mut self, keys: &[u8]) {
-        self.board.type_in(keys);
+        if self.board.computer().is_some() {
+            self.board.type_there(keys);
+        } else {
+            self.board.type_in(keys);
+        }
     }
 
     fn pc(&self) -> Option<u64> {
@@ -160,7 +177,10 @@ impl Runs for Running {
             }
             _ => {}
         }
-        if self.board.rests() && !(typist.may_type() && self.board.answers_a_key()) {
+        // With a computer at the cable the board rests only if that cannot reach it.
+        let may_hear =
+            self.board.computer().is_none() && typist.may_type() && self.board.answers_a_key();
+        if self.board.rests() && !may_hear {
             return self.rests(step);
         }
         Ok(None)
@@ -198,6 +218,8 @@ impl Runs for Running {
             said.push(format!("the chip started {starts} times"));
         }
         said.extend(light("light", board.light()));
+        let is_shown = board.chip().usb().is_shown();
+        said.extend(cable::remark(board.computer(), is_shown));
         let terminal = board.terminal();
         let (broken, rate) = terminal.broken();
         let notes = board.chip().notes();
@@ -209,7 +231,7 @@ impl Runs for Running {
             format!("characters that the terminal could not read (the shortest level was a bit at {rate} bits a second)"),
         ),
         (
-            terminal.left() as u64,
+            cable::waiting(board.computer(), terminal),
             "characters of the serial input that never left".to_owned(),
         ),
         (
@@ -231,6 +253,14 @@ impl Runs for Running {
         (
             notes.powered_down,
             "accesses to a memory of the chip that has no power".to_owned(),
+        ),
+        (
+            notes.usb_slow,
+            "exchanges over USB while the clock of the processors was not faster than that of USB by a tenth, where the real chip may lose some (its known error RP2040-E16)".to_owned(),
+        ),
+        (
+            notes.usb_odd,
+            "exchanges over USB while its clock was not one of 48 MHz, where no real computer would understand the board".to_owned(),
         ),
         (
             notes.unanswered,
@@ -273,10 +303,14 @@ fn made(request: &Request, typist: &mut Typist) -> Result<Running, Refusal> {
         boot = Some(has);
     }
     let bytes = file(&request.program)?;
-    let mut board = Pico::new(boot, request.serial_input.as_bytes());
-    let image = elf::parse_arm(&bytes).map_err(|why| why.to_string());
-    let loaded = image.and_then(|image| load(&mut board, &image, &bytes));
-    loaded.map_err(|why| (request.program.clone(), why))?;
+    let keys = request.serial_input.as_bytes();
+    let is_at_cable = request.usb_console == Some(true);
+    let mut board = Pico::new(boot, if is_at_cable { &[] } else { keys });
+    if is_at_cable {
+        board.plug_in();
+        board.type_there(keys);
+    }
+    load(&mut board, &bytes).map_err(|why| (request.program.clone(), why))?;
     Ok(Running {
         board,
         starts: 0,

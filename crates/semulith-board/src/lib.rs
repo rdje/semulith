@@ -144,6 +144,7 @@ pub mod tl16c550c;
 pub mod two_wire;
 pub mod uart;
 pub mod uno;
+pub mod usb_host;
 pub mod virtboard;
 pub mod virtio;
 pub mod virtio_blk;

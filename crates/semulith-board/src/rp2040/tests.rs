@@ -11,6 +11,7 @@ mod memory;
 mod outside;
 mod power;
 mod rom;
+mod usb;
 
 /// A millisecond, in picoseconds.
 const MS: u64 = 1_000_000_000;
@@ -31,6 +32,8 @@ struct Outside {
     wires: Vec<(u32, u32)>,
     /// What hangs on the line that selects the flash memory.
     on_select: Button,
+    /// What is at the USB cable.
+    cable: Option<usb::Line>,
 }
 
 impl Wires for Outside {
@@ -67,6 +70,10 @@ impl Around for Outside {
             }
         }
         levels
+    }
+
+    fn cable(&mut self) -> Option<&mut dyn Host> {
+        self.cable.as_mut().map(|line| line as &mut dyn Host)
     }
 
     fn passes(&mut self, cycles: u64, hz: u64) {
@@ -159,6 +166,7 @@ impl Bench {
                 waves: Vec::new(),
                 wires: Vec::new(),
                 on_select: Button::Open,
+                cable: None,
             },
             rom,
         }

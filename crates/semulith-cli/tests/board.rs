@@ -22,6 +22,8 @@ mod pico2;
 mod snapshot;
 #[path = "board/uno.rs"]
 mod uno;
+#[path = "board/usb.rs"]
+mod usb;
 use std::sync::{Mutex, PoisonError};
 
 fn probe(name: &str) -> &'static Probe {

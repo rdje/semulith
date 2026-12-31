@@ -77,6 +77,7 @@ use std::io::Write;
 use std::process::ExitCode;
 
 mod assembled;
+mod cable;
 mod design;
 mod disk;
 mod hifive1;
@@ -212,6 +213,8 @@ struct Request {
     restarts: u64,
     /// What the boot ROM of a microcontroller holds.
     boot_rom: Option<String>,
+    /// The user is at the USB cable of the board (`true`), or at its serial port.
+    usb_console: Option<bool>,
     /// The program of a second micro:bit in reach of the first one's radio.
     by_radio: Option<String>,
     /// Where the file goes that the micro:bit shows to a computer.
@@ -247,6 +250,7 @@ impl Request {
             network_record: None,
             restarts: 0,
             boot_rom: None,
+            usb_console: None,
             serial_rate: None,
             stop_at: None,
             save: None,
@@ -263,6 +267,12 @@ impl Request {
                 request.restarts = times.parse().map_err(|_| "--restarts wants an integer")?;
             } else if let Some(path) = arg.strip_prefix("--boot-rom=") {
                 request.boot_rom = Some(path.to_owned());
+            } else if let Some(console) = arg.strip_prefix("--console=") {
+                request.usb_console = Some(match console {
+                    "usb" => true,
+                    "uart" => false,
+                    _ => return Err(format!("--console: {console} is neither uart nor usb")),
+                });
             } else if let Some(rate) = arg.strip_prefix("--serial-rate=") {
                 let rate = rate
                     .parse()
@@ -390,6 +400,9 @@ impl Request {
         let board = self.board.as_str();
         if self.boot_rom.is_some() && board != pico::NAME {
             return Err(format!("--boot-rom: only {} takes one", pico::NAME));
+        }
+        if self.usb_console.is_some() && board != pico::NAME {
+            return Err(format!("--console: only {} has more than one", pico::NAME));
         }
         if self.by_radio.is_some() && board != microbit::NAME {
             return Err(format!("--by-radio: only {} has a radio", microbit::NAME));

@@ -256,6 +256,22 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 
   Slices: a the board as a machine and its command; b its description, judged by rules, with a dossier and a book.
 
+  Slice c (`2026-12-31`, `SEMULITH-RP-0025`; evidence target/m0/chipusb, target/m0/usbhost): **a program for the Pico prints over USB, and a computer at the cable shows it**: `--console=usb`.
+  The USB controller of `.2` slice s joins the chip: its place on the bus, its clock with both gates, its reset, its interrupt, the power of its memory, and the three pins for the supply of a cable. A computer
+  of the project's own is at the other end (`decision_the-computer-at-the-usb-cable.md`): it finds out what the device is, and opens its serial port.
+
+  **The maker's own `hello_world` runs over it**, as the maker built it and as a person drops it onto the board, a UF2 file: the computer finds a device named "Pico" of "Raspberry Pi", number 2e8a:000a, opens its port, and shows the greeting. The program greets every second. Its first greeting comes before a computer can have opened the port, and is lost, as at the real board; the second one is seen.
+  The file is not held here; its checksum is in the log.
+
+  **It found a wrong reading of the chip.** The library in it writes to address 0 for the endpoint that has no register of its own. The chip's model answered with a fault. Section 2.6.1 of the data sheet says that such a write "has no effect (no bus fault is
+  generated)", and slice a of `.3` is repaired. The command counts these writes, for on most programs they are a mistake.
+
+  **A program file may be a UF2 file.** Such a file can hold programs for several chips, and the board takes the blocks of its own, as the chip's boot program does.
+
+  A known error of the chip is told, not imitated: the processors have to be faster than the USB controller by a tenth (`RP2040-E16`), or the real one may lose something. The command counts the exchanges for which that did not hold.
+
+  Not in it: the maker's `blink`, which starts the analog converter first and stops there until the chip has it.
+
 - ID: `MCU-RP2040.5` — **software on it**
   Status: `pending`
   Goal: programs that were made for the board, up to a small operating system.
@@ -268,7 +284,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | 1 | `MCU-RP2040.1` | `active` | slice d: the gate's report; done: the engine, programs as text, the unit with its dossier and its book |
 | 2 | `MCU-RP2040.2` | `active` | slice t: the DMA controller; done: the reset controller, the crystal oscillator, the ring oscillator, the PLL, the clock generators, the block that both processors share, the functions of the pins, the pads, the timer, the watchdog, the serial port, the interface of the flash memory, the cache of the flash memory, the power-on state machine, the supply and the reset of the chip, the identity and the settings of the chip, the arbiters of the bus, reads of a flash memory without their command, the USB controller |
 | 3 | `MCU-RP2040.3` | `active` | slice c: what the chip is made of, as data, with the rules that judge it; done: the chip, its boot program |
-| 4 | `MCU-RP2040.4` | `active` | slice b: its description, judged by rules; done: the board as a machine, and its command |
+| 4 | `MCU-RP2040.4` | `active` | slice b: its description, judged by rules; done: the board as a machine and its command, a computer at the USB cable |
 
 ## Decisions
 
@@ -314,6 +330,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `2026-12-30` | `MCU-RP2040.4` a | the board's, the processor's and the command's tests; three programs of Zephyr; planted faults | 678, 75 and 12 tests pass; Zephyr starts, prints, and its shell answers; 141 of 141 faults caught |
 | `2026-12-30` | `MCU-RP2040.2` s | the tests, checks and planted faults of the USB controller | 702 tests pass; 314 of 314 faults caught |
 | `2026-12-30` | `MCU-RP2040.1` c | the guests against their records; mistakes planted in the tests, the gate and the comparison; changes of the engine that only the guests judge; random programs against QEMU | 81 tests pass; 41 of 41 mistakes caught; 310 of 420 changes noticed; 3,000 programs and 3,414,494 states, 0 differences |
+| `2026-12-31` | `MCU-RP2040.4` c | the chip's, the computer's, the reader's and the command's tests; the maker's program; planted faults | 1492, 3 and 151 tests pass; the greeting comes over USB; 204 of 204 faults caught |
 
 ## Commit Log
 
@@ -344,6 +361,7 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 | `MCU-RP2040.4` a | `SEMULITH-RP-0023` | `pico-lab-v0`: `pico.rs`, and `semulith board run --board pico-lab-v0` |
 | `MCU-RP2040.2` s | `SEMULITH-RP-0024` | the USB controller |
 | `MCU-RP2040.1` c | `SEMULITH-RP-0037` | `profiles/cortex-m0plus-lab-v0/`, `docs/models/cortex-m0plus-lab-v0/`, the guests' test, and the gate that knows such a unit |
+| `MCU-RP2040.4` c | `SEMULITH-RP-0025` | `usb_host.rs`, `uf2.rs`, `--console=usb` |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -547,8 +565,17 @@ register description as data, and the Raspberry Pi Pico is a board that people h
 - [x] **NO REGRESSION** — `EXERCISE-COVERAGE --self-test: 26 pass / 0 fail`, and 77 of 77 forms of the new unit are exercised; the engine is not changed, and 3,000 random programs do the same on QEMU with 0 differences.
 - [x] **LOCKSTEP** — the tree and its row, the decision and its index, README, the architecture's table, the tool table, the list of models, the plan's chapter, live documents.
 
+`MCU-RP2040.4` slice c (`2026-12-31`, `SEMULITH-RP-0025`):
+
+- [x] **ROOT CAUSE (the issue)** — an access to the USB controller was a fault, so a program that prints over USB ended at its first one: `git ls-files crates/semulith-board/src/usb_host.rs` named no file, and the run ended with `rc=1`.
+- [x] **FIX** — `crates/semulith-board/src/usb_host.rs`; the controller in `rp2040.rs`, `rp2040/bus.rs`, `rp2040/pins.rs`; `Pico::plug_in` and `pico/outside.rs`; `crates/semulith-verify/src/uf2.rs`; `--console` in `crates/semulith-cli/src/board/pico.rs` and `board/cable.rs`, which the Pico 2 can use too.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board --lib` → `test result: ok. 1492 passed; 0 failed`; `cargo test -p semulith-cli --test board` → `151 passed; 0 failed`; the maker's program with `--console=usb`: `rc=3`, the steps are spent and the greeting is there; 204 planted faults, all caught.
+- [x] **NO REGRESSION** — the tests of the other boards and of the Pico's serial line are among these (`cargo test -p semulith-cli --test board`); the same program greets over the serial line too, `rc=3`.
+- [x] **LOCKSTEP** — the book's pages on using the command, a decision, the plan's chapter, the toolbox, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.4` slice c (`SEMULITH-RP-0025`): a program for the Pico prints over USB.
 - `2026-12-30`: `.1` slice c (`SEMULITH-RP-0037`): the processor as a unit.
 - `2026-12-30`: `.2` slice s done (`SEMULITH-RP-0024`): the USB controller.
 - `2026-12-30`: `.4` slice a (`SEMULITH-RP-0023`): the Raspberry Pi Pico runs programs from the command.

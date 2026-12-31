@@ -312,13 +312,13 @@ pub trait Host {
     fn hears(&mut self, answer: Option<Packet>);
 }
 
-/// Nobody: the connector is empty.
+/// Nobody: the connector is empty. A computer that is put there later is noticed within a millisecond.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Unplugged;
 
 impl Host for Unplugged {
     fn next(&mut self, _: Pull) -> Drive {
-        Drive::Rest(u32::MAX / BIT)
+        Drive::Rest(MILLISECOND / BIT)
     }
 
     fn hears(&mut self, _: Option<Packet>) {}
@@ -526,6 +526,24 @@ impl Usb {
     #[must_use]
     pub fn is_requested(&self) -> bool {
         self.interrupts() != 0
+    }
+
+    /// Whether it hears a host, shows itself to it, and may interrupt.
+    #[must_use]
+    pub fn listens(&self) -> bool {
+        self.is_on() && self.pull() != Pull::Nothing && self.enabled != 0
+    }
+
+    /// Whether a computer at the cable would see that a device is there.
+    #[must_use]
+    pub fn is_shown(&self) -> bool {
+        self.pull() == Pull::Up
+    }
+
+    /// Whether it will interrupt by itself, with nobody at the cable: because the bus is at rest for long enough.
+    #[must_use]
+    pub fn will_tell(&self) -> bool {
+        self.listens() && !self.is_suspended && self.enabled & DEV_SUSPEND != 0
     }
 
     /// What a program did that no register tells it.

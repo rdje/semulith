@@ -1,5 +1,15 @@
 # CHANGELOG.md
 
+## SEMULITH-RP-0025 (leaf MCU-RP2040.4 slice c) — A program for the Raspberry Pi Pico prints over USB
+
+`semulith board run program.uf2 --board pico-lab-v0 --console=usb` puts a computer at the board's USB cable. It does what a real one does: it resets the device, gives it an address, reads what
+it says about itself, and opens its serial port. What the program prints there is what you see, and what you type goes to it. If something is wrong with the USB part of a program, the port does not open and
+the command says why.
+
+The maker's own `hello_world` runs that way, as the maker built it. It also showed that a write to the chip's read-only memory has to do nothing, where the model had a fault.
+
+Programs may be UF2 files now, the form in which one drops them onto the board. 204 mistakes planted on purpose were all caught.
+
 ## SEMULITH-PT-0024 (leaf MCU-RP2350.4 slice b) — A program for the Raspberry Pi Pico 2 runs
 
 A program for the RISC-V processors of the Raspberry Pi Pico 2 runs with `semulith board run program.elf --board pico-2-lab-v0`. The board starts it as the real one does: from its flash memory, over a
@@ -258,22 +268,4 @@ The contract has 38 rules, and each of 113 changes to single lines was noticed b
 
 For each model the project records which kinds of information it needs, and which document covers them. These rows stood in one table for all 79 models, and the table was nearly full. Each model has its own file for
 them now, `profiles/UNIT/category-needs.sexp`, and a new model no longer touches a shared one. The rows are the same.
-
-## SEMULITH-NR-0020 (leaf MCU-NRF52833.4 slice b) — A program for the micro:bit V2 runs
-
-A program that was built for the micro:bit V2 runs with `semulith board run program.hex --board microbit-v2-lab-v0`. At the end the command shows the 25 lights, and what the program printed came over
-a serial line that a terminal reads level by level.
-
-The book's page "Boards with a microcontroller" has a first program in C that draws a heart, and shows its run. Three programs that others built with Zephyr run too, one of them with a command line that answers.
-182 changes to single lines and 50 mistakes planted on purpose were all caught.
-
-MakeCode and MicroPython programs have not been tried. The loudspeaker, the microphone and the radio have no model yet, and an access to one of these devices is a fault that the command names.
-
-## SEMULITH-NR-0019 (leaf MCU-NRF52833.3 slice a) — The micro:bit's chip runs programs
-
-The nRF52833 runs as a whole: an Arm Cortex-M4 with its floating-point unit, the flash with its cache, timers, counters, the watchdog, both kinds of serial port, the master of two wires, and the pins. Its
-devices work together without the processor, through an interconnect that lets the event of one start a task of another. 71 tests run programs on it, and each of 537 changes to single
-lines was noticed by one of them.
-
-An access to a device that has no model yet is a fault and is counted. The decision record names every point that the product specification leaves open.
 

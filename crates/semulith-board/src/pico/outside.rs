@@ -4,8 +4,10 @@
 use crate::flash::{self, Flash};
 use crate::light::Light;
 use crate::rp2040_pads::Outside as Hangs;
+use crate::rp2040_usb::Host;
 use crate::serial_line::{Line, Time};
 use crate::spi::Wires;
+use crate::usb_host::Computer;
 use crate::{rp2040, rp2350};
 
 /// The terminal's rate in bits a second, and the pins of the chip that it is wired to.
@@ -34,6 +36,8 @@ pub struct Outside {
     pub listens: bool,
     pub light: Light,
     pub time: Time,
+    /// What is at the USB cable.
+    pub computer: Option<Computer>,
 }
 
 impl Outside {
@@ -52,6 +56,7 @@ impl Outside {
             listens: false,
             light: Light::default(),
             time: Time::default(),
+            computer: None,
         }
     }
 
@@ -103,6 +108,12 @@ impl rp2040::Around for Outside {
             pulled: PULLED,
             high: self.has(ours.driven, ours.high),
         }
+    }
+
+    fn cable(&mut self) -> Option<&mut dyn Host> {
+        self.computer
+            .as_mut()
+            .map(|computer| computer as &mut dyn Host)
     }
 
     fn passes(&mut self, cycles: u64, hz: u64) {

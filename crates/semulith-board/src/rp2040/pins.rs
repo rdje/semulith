@@ -27,6 +27,7 @@ struct Wants {
     sio: [[u32; 2]; 2],
     sends: [bool; 2],
     takes: [bool; 2],
+    gives_power: bool,
 }
 
 /// What the wires had when they were looked at last.
@@ -98,6 +99,7 @@ impl Rest {
             sio: self.sio.outputs(),
             sends: [self.uarts[0].tx(), self.uarts[1].tx()],
             takes: [self.uarts[0].rts(), self.uarts[1].rts()],
+            gives_power: self.usb.gives_power(),
         };
         let on_select = around.on_select();
         if self.wiring.on_select != on_select {
@@ -153,6 +155,7 @@ impl Rest {
             },
             Signal::UartTx(n) => on(wants.sends[usize::from(n)]),
             Signal::UartRts(n) => on(wants.takes[usize::from(n)]),
+            Signal::UsbPowerOn => on(wants.gives_power),
             // A clock is too fast for a level: [`super::Rp2040::frequency`] tells it.
             Signal::ClockOut(_) => on(false),
             _ => Drive::default(),
@@ -182,6 +185,9 @@ impl Rest {
             uart.set_rx(self.banks[0].input(Signal::UartRx(n)));
             uart.set_cts(self.banks[0].input(Signal::UartCts(n)));
         }
+        let input = |signal| self.banks[0].input(signal);
+        self.usb
+            .set_supply(input(Signal::UsbPower), input(Signal::UsbOvercurrent));
     }
 
     /// What the pins have reaches the block of the processors two cycles later.

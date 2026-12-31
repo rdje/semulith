@@ -4,7 +4,10 @@
 //! pin 25, a button at the line that selects the flash memory, the supply's mode at pin 23, and at pin 24 whether USB gives power.
 //! The laboratory puts one thing beside it: a terminal at pins 0 and 1, where the maker's programs have their first serial port.
 //!
-//! There is no USB and no converter, so what the board does with them is not here.
+//! A second thing can be put beside it: a computer at the USB cable ([`crate::usb_host`]), with a terminal program that opens the serial port
+//! which many programs have there.
+//!
+//! There is no converter, so what the board does with one is not here.
 
 pub(crate) mod outside;
 
@@ -12,6 +15,7 @@ use crate::flash::Flash;
 use crate::light::Light;
 use crate::rp2040::{rom, Made, Rp2040};
 use crate::serial_line::Line;
+use crate::usb_host::Computer;
 use outside::{Outside, FROM_TERMINAL};
 use semulith_armv6m::Step;
 use semulith_core::env::ContractViolation;
@@ -89,6 +93,9 @@ impl Pico {
     /// Nothing but a button can make the board do anything again.
     #[must_use]
     pub fn rests(&self) -> bool {
+        if self.outside.computer.is_some() && self.chip.answers_a_computer() {
+            return false;
+        }
         self.outside.is_silent() && self.chip.rests()
     }
 
@@ -141,6 +148,29 @@ impl Pico {
     /// The terminal sends `characters` too, after what it still has to send.
     pub fn type_in(&mut self, characters: &[u8]) {
         self.outside.terminal.sends(characters);
+    }
+
+    /// Put a computer at the other end of the cable, with a terminal program that waits for a serial port.
+    pub fn plug_in(&mut self) {
+        self.outside.computer.get_or_insert_default();
+    }
+
+    /// Pull the cable out. The board goes on: it has power from elsewhere too.
+    pub fn pull_out(&mut self) {
+        self.outside.computer = None;
+    }
+
+    /// The computer at the cable, if one is there.
+    #[must_use]
+    pub const fn computer(&self) -> Option<&Computer> {
+        self.outside.computer.as_ref()
+    }
+
+    /// The user types characters on that computer.
+    pub fn type_there(&mut self, characters: &[u8]) {
+        if let Some(computer) = &mut self.outside.computer {
+            computer.type_in(characters);
+        }
     }
 
     /// The light.

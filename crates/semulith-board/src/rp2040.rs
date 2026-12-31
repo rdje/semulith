@@ -9,7 +9,7 @@
 //! cycles pass for everything else, those that the bus makes it wait among them. Every other clock goes on by its own frequency
 //! beside this one, to the last cycle and without rounding. While the system's clock stands, time passes in microseconds.
 //!
-//! What has no model yet: DMA, the programmable blocks, USB, PWM, SPI, I²C, the converter, and the clock of the date. An access to
+//! What has no model yet: DMA, the programmable blocks, PWM, SPI, I²C, the converter, and the clock of the date. An access to
 //! one of them is a fault, and counted.
 
 pub mod bus;
@@ -31,6 +31,7 @@ use crate::rp2040_ssi::Ssi;
 use crate::rp2040_sys::{Identity, Platform, Settings};
 use crate::rp2040_timer::Timer;
 use crate::rp2040_uart::Uart;
+use crate::rp2040_usb::{Host, Unplugged, Usb};
 use crate::rp2040_vreg::{Output, Supply};
 use crate::rp2040_watchdog::Watchdog;
 use crate::rp2040_xip::Cache;
@@ -70,9 +71,13 @@ const CLK_SYS_TIMER: u32 = 1 << 5;
 const CLK_PERI_UART: [u32; 2] = [1 << 6, 1 << 8];
 const CLK_SYS_UART: [u32; 2] = [1 << 7, 1 << 9];
 const CLK_SYS_XIP: u32 = 1 << 13;
+const CLK_USB: u32 = 1 << 10 | 1 << 11;
+/// What the clock of USB has to be.
+const USB_HZ: u64 = 48_000_000;
 
 /// The interrupts (Table 80): the first number of each device.
 const IRQ_TIMER: u32 = 0;
+const IRQ_USB: u32 = 5;
 const IRQ_XIP: u32 = 6;
 const IRQ_IO_BANK0: u32 = 13;
 const IRQ_IO_QSPI: u32 = 14;
@@ -81,7 +86,7 @@ const IRQ_CLOCKS: u32 = 17;
 const IRQ_UART: u32 = 20;
 
 /// The parts of the chip that the reset controller holds and that have a model.
-const HELD: [Part; 13] = [
+const HELD: [Part; 14] = [
     Part::Busctrl,
     Part::IoBank0,
     Part::IoQspi,
@@ -95,6 +100,7 @@ const HELD: [Part; 13] = [
     Part::Timer,
     Part::Uart0,
     Part::Uart1,
+    Part::Usbctrl,
 ];
 
 /// What the chip's owner knows and the data sheet leaves open.
@@ -122,6 +128,10 @@ pub trait Around {
     fn pins(&mut self, ours: Levels) -> Levels;
     /// So many cycles pass, `hz` of which make a second.
     fn passes(&mut self, cycles: u64, hz: u64);
+    /// What is at the other end of the two wires of USB.
+    fn cable(&mut self) -> Option<&mut dyn Host> {
+        None
+    }
 }
 
 /// What a program did that no register tells it, by how often.
@@ -141,6 +151,11 @@ pub struct Notes {
     pub unanswered: u64,
     /// Frames for the flash memory whose clock did not leave the chip.
     pub silent: u64,
+    /// Exchanges of a computer with the USB controller while the clock of the processors was not faster than its own by a tenth. All are told here;
+    /// the real chip may lose some (known error RP2040-E16).
+    pub usb_slow: u64,
+    /// Those while the clock of the controller was not one of 48 MHz.
+    pub usb_odd: u64,
 }
 
 /// A clock beside that of the system: how fast it is, and what is left of a cycle, in parts of a cycle of the other one.
@@ -223,6 +238,7 @@ struct Rest {
     banks: [Bank; 2],
     pads: [Pads; 2],
     uarts: [Uart; 2],
+    usb: Usb,
     ssi: Ssi,
     cache: Cache,
     identity: Identity,
@@ -238,6 +254,7 @@ struct Rest {
     ring: Rate,
     reference: Rate,
     peripheral: Rate,
+    serial_bus: Rate,
     /// Something may have changed a clock.
     is_retimed: bool,
     cycles: u64,
@@ -269,6 +286,7 @@ impl Rp2040 {
             banks: [Bank::user(), Bank::flash()],
             pads: [Pads::user(), Pads::flash()],
             uarts: [Uart::new(), Uart::new()],
+            usb: Usb::new(),
             ssi: Ssi::new(),
             cache: Cache::new(),
             identity: Identity::default(),
@@ -283,6 +301,7 @@ impl Rp2040 {
             ring: rate(0),
             reference: rate(0),
             peripheral: rate(0),
+            serial_bus: rate(0),
             is_retimed: true,
             cycles: 0,
             notes: Notes::default(),
@@ -372,7 +391,7 @@ impl Rp2040 {
         if rest.uarts.iter().any(Uart::is_sending) {
             return false;
         }
-        let mut awaited = rest.timer.awaited();
+        let mut awaited = rest.timer.awaited() | u32::from(rest.usb.will_tell()) << IRQ_USB;
         for (n, uart) in (0..).zip(&rest.uarts) {
             awaited |= u32::from(uart.will_remind()) << (IRQ_UART + n);
         }
@@ -385,6 +404,18 @@ impl Rp2040 {
             let goes_on = core.cpu.is_called() || ticks || calls || is_nmi;
             !core.is_out || core.stays && !goes_on
         })
+    }
+
+    /// The USB controller, for what a program has asked of it and what it was not made for.
+    #[must_use]
+    pub const fn usb(&self) -> &Usb {
+        &self.rest.usb
+    }
+
+    /// Whether a computer at the cable could make a processor go on that sleeps.
+    #[must_use]
+    pub fn answers_a_computer(&self) -> bool {
+        self.rest.usb.listens() && self.listens_to(IRQ_USB)
     }
 
     /// Whether a processor would go on if the interrupt `line` came.
@@ -564,6 +595,19 @@ impl Rest {
                     uart.advance(turns);
                 }
             }
+            let turns = self.serial_bus.turns(cycles, base);
+            if gates & CLK_USB == CLK_USB {
+                let before = self.usb.notes().exchanges;
+                match around.cable() {
+                    Some(host) => self.usb.advance(turns, host),
+                    None => self.usb.advance(turns, &mut Unplugged),
+                }
+                let count = self.usb.notes().exchanges - before;
+                let hz = self.serial_bus.hz;
+                // The clock of the processors has to be faster by a tenth (known error RP2040-E16).
+                self.notes.usb_slow += if 10 * base < 11 * hz { count } else { 0 };
+                self.notes.usb_odd += if hz == USB_HZ { 0 } else { count };
+            }
         }
         self.settle();
         self.pins_move(around);
@@ -681,6 +725,7 @@ impl Rest {
             Part::Timer => self.timer.reset(),
             Part::Uart0 => self.uarts[0].reset(),
             Part::Uart1 => self.uarts[1].reset(),
+            Part::Usbctrl => self.usb.reset(),
             // They only show what they are.
             _ => {}
         }
@@ -721,6 +766,7 @@ impl Rest {
                 &mut self.ring,
                 &mut self.reference,
                 &mut self.peripheral,
+                &mut self.serial_bus,
             ] {
                 rate.rebase(self.base, base);
             }
@@ -730,6 +776,7 @@ impl Rest {
         self.ring.hz = self.rosc.output().unwrap_or(0);
         self.reference.hz = self.clocks.output(Clock::Ref).unwrap_or(0);
         self.peripheral.hz = self.clocks.output(Clock::Peri).unwrap_or(0);
+        self.serial_bus.hz = self.clocks.output(Clock::Usb).unwrap_or(0);
     }
 
     /// The levels of the interrupts as the processor `which` has them (Table 80).
@@ -739,6 +786,7 @@ impl Rest {
         let mut lines = (0..4).fold(0, |lines, alarm| {
             lines | at(IRQ_TIMER + alarm, self.timer.is_requested(alarm as usize))
         });
+        lines |= at(IRQ_USB, self.usb.is_requested());
         lines |= at(IRQ_XIP, self.ssi.is_requested());
         lines |= at(IRQ_IO_BANK0, self.banks[0].interrupt(to));
         lines |= at(IRQ_IO_QSPI, self.banks[1].interrupt(to));

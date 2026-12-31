@@ -881,6 +881,20 @@ fn a_cable_that_is_pulled_out() {
     assert_eq!(load(&mut usb, SIE_STATUS), VBUS_DETECTED | VBUS_OVER_CURR);
 }
 
+/// Nobody is there for a while, and then a computer is: it is noticed within a millisecond.
+#[test]
+fn a_cable_that_comes_later() {
+    let (mut usb, mut host) = (Usb::new(), Script::default());
+    STARTS
+        .iter()
+        .for_each(|(at, data)| store(&mut usb, *at, *data));
+    usb.advance(1_000_000, &mut Unplugged);
+    assert_eq!(load(&mut usb, SIE_STATUS) & BUS_RESET, 0);
+    host.does.push_back(Drive::Reset(1_000));
+    usb.advance(49_000, &mut host);
+    assert_eq!(load(&mut usb, SIE_STATUS) & BUS_RESET, BUS_RESET);
+}
+
 /// A chip looks at its clocks when the host has something to do with this device, and with no other.
 #[test]
 fn exchanges_are_counted() {
