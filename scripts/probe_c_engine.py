@@ -72,11 +72,11 @@ def main():
         with (src / 'lib.rs').open('a') as lib:
             lib.write('\n#[cfg(test)] mod c_engine;\n')
         shutil.copyfile(REPO / 'scripts/probes/c_engine.rs', src / 'c_engine.rs')
-        manifest = tomllib.loads((REPO / 'crates/semulith-core/Cargo.toml').read_text())
-        dep = manifest['dependencies']['rustc_apfloat']
-        assert isinstance(dep, str), 'probe must follow the core dependency declaration'
+        needs = tomllib.loads((REPO / 'crates/semulith-core/Cargo.toml').read_text())['dependencies']
+        assert isinstance(needs['rustc_apfloat'], str), 'probe must follow the core dependency declaration'
+        needs = ''.join(f'{name} = "{what}"\n' if isinstance(what, str) else f'{name} = {{ path = "{REPO / "crates/semulith-core" / what["path"]}" }}\n' for name, what in needs.items())
         (root / 'Cargo.toml').write_text('[package]\nname = "c-engine-probe"\nversion = "0.0.0"\nedition = "2021"\n'
-                                      '[workspace]\n[dependencies]\nrustc_apfloat = "' + dep + '"\n')
+                                      '[workspace]\n[dependencies]\n' + needs)
         capture = artifact_cargo.capture('scripts/probe_c_engine.py', root / 'Cargo.toml')
         run = capture.result
         print(run.stdout)

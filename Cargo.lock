@@ -75,6 +75,7 @@ name = "semulith-core"
 version = "0.1.0"
 dependencies = [
  "rustc_apfloat",
+ "semulith-asm",
 ]
 
 [[package]]

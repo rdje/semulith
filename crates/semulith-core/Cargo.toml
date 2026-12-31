@@ -18,6 +18,7 @@ description = "Canonical processor-model core: state, decode, semantics, environ
 # crates.io never publishes two artifacts of one version — so the exact artifact is pinned
 # by Cargo.lock's version string and checksum (and verified against the vendored copy).
 rustc_apfloat = "=0.2.3"
+semulith-asm = { path = "../semulith-asm" }
 
 [lints]
 workspace = true

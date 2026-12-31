@@ -32,6 +32,7 @@
 //! ```
 
 pub mod arith;
+pub mod asm;
 pub mod bits;
 pub mod definition;
 pub mod definition_e31;

@@ -1,5 +1,5 @@
-"""One of Semulith's assemblers against LLVM's: every instruction, and whole programs. `compare_thumb_text.py`, `compare_thumb2_text.py`
-and `compare_avr_text.py` use it.
+"""One of Semulith's assemblers against LLVM's: every instruction, and whole programs. `compare_thumb_text.py`, `compare_thumb2_text.py`,
+`compare_avr_text.py` and `compare_riscv_text.py` use it.
 
 An example program of a processor's crate writes each instruction as text. LLVM's assembler reads that text, and must make the same instruction of
 it. Then a sample program and each FILE is assembled by both, and the bytes must be the same. What a processor adds is a `Language`: its names for
@@ -34,6 +34,7 @@ class Language:
     self_test: tuple[tuple[str, str, str, bool], ...]  # (what, instruction, text, whether it is to be taken as right)
     at_least: int  # so many texts have to be the same
     added: str = ""  # an instruction that LLVM puts before another one of its own accord
+    several: bool = False  # whether one text can stand for several instructions
 
     @property
     def work(self) -> Path:
@@ -55,7 +56,8 @@ def assembled(language: Language, mc: Path, texts: list[str]) -> list[str]:
         if i in refused or not made:
             answers.append("")
             continue
-        code = next(code for word, code in made if word != language.added or text.startswith(word))
+        codes = [code for word, code in made if word != language.added or text.startswith(word)]
+        code = [part for one in codes for part in one] if language.several else codes[0]
         if all(re.fullmatch("0x[0-9a-f]{2}", part.strip()) for part in code):
             answers.append(digits([int(part, 16) for part in code]))
         else:  # the listing leaves a place open

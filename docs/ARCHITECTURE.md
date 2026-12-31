@@ -167,6 +167,7 @@ LAB and BOARD are alternative providers. The laboratory supplies controlled memo
 | Arm's Armv7-M processors (Cortex-M3, Cortex-M4): instructions for whole numbers, signals and floating point, exceptions and faults, interrupt controller, memory protection, addresses of single bits | `semulith-armv7m` | Asks for memory with the core's request types; takes the timer from `semulith-armv6m`, and the base of its assembler from `semulith-asm`; the unit `cortex-m4-lab-v0`. `semulith-board` puts one into the nRF52833 |
 | The AVR processor of eight bits (AVRe+, as in the ATmega328P): instructions, status register, stack, interrupts, sleep | `semulith-avr` | Asks the chip around it through its own trait `Bus`; depends on `semulith-asm` only; the unit `avre-plus-lab-v0`. `semulith-board` puts it into the ATmega328P |
 | Programs as text: statements, labels, values, directives, pools | `semulith-asm` | A processor's crate adds its instructions as a `Language`; depends on nothing of the project |
+| RISC-V programs as text | `semulith-core` (`asm`) | Reads the definition of a processor of 32 bits, and has no encodings of its own; the only part of the crate that uses `semulith-asm` |
 | Execution control, progress and stop types | `semulith-core` | Guest time and event ordering are explicit |
 | Controlled memory and event fixtures | `semulith-verify` | Implements core boundary for tests |
 | Source/evidence graph, adapters, comparators, reducer | `semulith-verify` | Does not supply production instruction semantics |

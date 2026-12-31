@@ -181,9 +181,18 @@ RP2040's, which have models.
   The data sheet says three things about PLATFORM of SYSINFO: that it always reads 1, that it is always ASIC, and that ASIC is bit 1. The model reads 1, as the RP2040's does.
 
 - ID: `MCU-RP2350.3` — **the chip, composed**
-  Status: `pending`
+  Status: `active` (`2026-12-31`)
   Goal: both processors and the devices on the chip's own address map, with its boot memory and its reset.
   Acceptance: programs run from the reset on, on one core and on two.
+  Slices: a programs as text, for the first program of the chip; b the chip; c that first program, with the table of functions of the boot ROM; d what the chip is made of as data.
+
+  Slice a (`2026-12-31`, `SEMULITH-PT-0019`; evidence target/hazard3/text): **RISC-V programs as text**. `crates/semulith-core/src/asm.rs` is an assembler for every RISC-V processor of 32 bits
+  that the project has, on the base that those for Arm and for the AVR share. It takes the instructions, their fields and the names of the registers from the definition of the
+  processor, so there is no second table of encodings, and it refuses what the processor does not have. It knows the short names of the manual, and `li`, `la`, `call` and `tail`.
+  The instructions of two bytes have no text.
+
+  Two others say whether it is right. LLVM's assembler made the same of 40,800 instructions and of a whole program. And the project's other assembler, in Python,
+  with which the test programs are made, gives the same words for all of them; a test reads their texts at every commit.
 
 - ID: `MCU-RP2350.4` — **the board**
   Status: `pending`
@@ -196,6 +205,7 @@ RP2040's, which have models.
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2350.1` | `active` | slice c: `h3.block` and `h3.unblock`, the breakpoints; done: a and b |
 | 2 | `MCU-RP2350.2` | `active` | slice q: the USB controller; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions, the processors' own block, the timers, the watchdog, the boot RAM, the power-on machine, the ring oscillator, the flash interface, the cache of the external memories, the identity and the settings |
+| 3 | `MCU-RP2350.3` | `active` | slice b: the chip; done: programs as text |
 
 ## Decisions
 
@@ -232,6 +242,7 @@ RP2040's, which have models.
 | `2026-12-31` | `MCU-RP2350.2` n | the tests, checks and planted faults of the flash interface | 1355 tests pass; 143 of 143 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` o | the tests, checks and planted faults of the cache of the external memories | 1368 tests pass; 122 of 122 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` p | the tests, checks and planted faults of the identity and the settings | 1376 tests pass; 51 of 51 faults caught |
+| `2026-12-31` | `MCU-RP2350.3` a | the assembler's tests; the text of the instructions to LLVM's assembler; every line of the assembler changed in turn | 292 tests pass; 40,800 instructions the same as LLVM's, 0 different; 188 of 188 changes noticed |
 
 ## Commit Log
 
@@ -255,6 +266,7 @@ RP2040's, which have models.
 | `MCU-RP2350.2` n | `SEMULITH-PT-0016` | the flash interface |
 | `MCU-RP2350.2` o | `SEMULITH-PT-0017` | the cache of the external memories |
 | `MCU-RP2350.2` p | `SEMULITH-PT-0018` | the identity and the settings |
+| `MCU-RP2350.3` a | `SEMULITH-PT-0019` | the assembler for RISC-V and its two comparisons |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -402,8 +414,17 @@ RP2040's, which have models.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1376 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2350.3` slice a (`2026-12-31`, `SEMULITH-PT-0019`):
+
+- [x] **ROOT CAUSE (the issue)** — no program for a RISC-V processor could be written within a crate, and the chip needs one of its own at its start: `git ls-files crates/semulith-core/src/asm.rs` named no file.
+- [x] **FIX** — `crates/semulith-core/src/asm.rs` with `asm/tests.rs` and `examples/riscv_text.rs`; `crates/semulith-verify/tests/riscv_text.rs`; `scripts/compare_riscv_text.py`, and in `scripts/compare_text.py` a text that stands for several instructions. The core crate now needs `semulith-asm`, so `scripts/probe_c_engine.py` and `scripts/probe_c_guest_image.py`, which copy the crate alone, take over all that it needs.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-core` → `test result: ok. 292 passed; 0 failed`; `cargo test -p semulith-verify --test riscv_text` → `test result: ok. 2 passed; 0 failed`; `RISCV-TEXT --self-test: 8 pass / 0 fail`; 40,800 instructions the same as LLVM's.
+- [x] **NO REGRESSION** — `python3 scripts/compare_avr_text.py`, `compare_thumb_text.py` and `compare_thumb2_text.py` → 67,034, 112,593 and 175,735 instructions the same as LLVM's, `0 different` in each. No rule of the engine changed, and its tests are among those above: `cargo test -p semulith-core` → `test result: ok. 292 passed; 0 failed`.
+- [x] **LOCKSTEP** — the tree and its row, the crate table, the tool table, the processor's book, the reference of the crates, live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.3` slice a (`SEMULITH-PT-0019`): RISC-V programs as text.
 - `2026-12-31`: `.2` slice p done (`SEMULITH-PT-0018`): the identity and the settings.
 - `2026-12-31`: `.2` slice o done (`SEMULITH-PT-0017`): the cache of the external memories.
 - `2026-12-31`: `.2` slice n done (`SEMULITH-PT-0016`): the flash interface.

@@ -14,7 +14,7 @@ next to these pages (`decision_rust-native-tooling.md`, tree `RUSTDOC`):
 - [`semulith_armv6m`](../api/semulith_armv6m/index.html) — the engine of Arm's smallest processors, the Cortex-M0 and M0+.
 - [`semulith_armv7m`](../api/semulith_armv7m/index.html) — the engine of Arm's Cortex-M3 and M4, with the floating-point unit of the M4.
 - [`semulith_avr`](../api/semulith_avr/index.html) — the engine of the AVR, the processor of eight bits in the Arduino UNO.
-- [`semulith_asm`](../api/semulith_asm/index.html) — what the assemblers for Arm and for the AVR share: labels, values and directives.
+- [`semulith_asm`](../api/semulith_asm/index.html) — what the assemblers for Arm, for the AVR and for RISC-V share: labels, values and directives.
 - [`semulith_board`](../api/semulith_board/index.html) — the devices, and the boards that hold them with a processor.
 - [`semulith`](../api/semulith/index.html) — the command-line front end.
 

@@ -23,6 +23,26 @@ semulith run hello.elf --profile hazard3-lab-v0 --steps 100
 The `-march` is the one that the data sheet gives. The command prints each step: the mode, the address, and the registers that changed. With `--trace-stores`
 it prints each store as well.
 
+## Without a compiler
+
+A short program needs no compiler. Put this into a file `add.s`:
+
+```text
+        la    a0, two           # the address, with two instructions
+        lw    a0, (a0)
+        addi  a0, a0, 40
+        ebreak
+two:    .word 2
+```
+
+```sh
+cargo run --release -p semulith-core --example riscv_text add.s
+```
+
+It prints the bytes of the program at address 0. In Rust, `semulith_core::asm::assemble(&hart, address, text)` gives them for any address, and the same call works
+for the E31. The text is that of the usual assemblers, with the short names of the manual such as `mv`, `ret`, `bnez` and `csrw`. It knows the instructions of the
+processor and no others, `h3.bextm` and its neighbours too. The instructions of two bytes have no text; `.half` writes one. LLVM's assembler makes the same bytes.
+
 ## Interrupts
 
 The core has an interrupt controller with 52 lines. To let line 46 in, a program enables it, gives it a priority, and opens the external interrupt:

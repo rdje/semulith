@@ -143,10 +143,11 @@ fn a_word_image_keeps_its_bytes_and_reads_two_parcels_when_c_binds() {
         shutil.copytree(REPO / 'crates/semulith-core/src', core / 'src')
         definition = G.load_inputs(unit / 'encoding.sexp', unit / 'state.sexp')
         (core / 'src/definition_rv64gc.rs').write_text(G.emit(definition, G.sha256(REPO / 'scripts/gen_definition.py')))
-        dep = tomllib.loads((REPO / 'crates/semulith-core/Cargo.toml').read_text())['dependencies']['rustc_apfloat']
-        assert isinstance(dep, str), 'probe must follow the core dependency declaration'
+        needs = tomllib.loads((REPO / 'crates/semulith-core/Cargo.toml').read_text())['dependencies']
+        assert isinstance(needs['rustc_apfloat'], str), 'probe must follow the core dependency declaration'
+        needs = ''.join(f'{name} = "{what}"\n' if isinstance(what, str) else f'{name} = {{ path = "{REPO / "crates/semulith-core" / what["path"]}" }}\n' for name, what in needs.items())
         (core / 'Cargo.toml').write_text('[package]\nname="semulith-core"\nversion="0.1.0"\nedition="2021"\n'
-                                       '[dependencies]\nrustc_apfloat="' + dep + '"\n')
+                                       '[dependencies]\n' + needs)
         (root / 'Cargo.toml').write_text('[package]\nname="c-guest-image-probe"\nversion="0.0.0"\nedition="2021"\n'
                                        '[workspace]\n[dependencies]\nsemulith-core={path="core"}\n')
         capture = artifact_cargo.capture('scripts/probe_c_guest_image.py', root / 'Cargo.toml')

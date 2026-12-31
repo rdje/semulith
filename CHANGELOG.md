@@ -1,5 +1,14 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0019 (leaf MCU-RP2350.3 slice a) — RISC-V programs as text
+
+A program for the Hazard3 or for the E31 can be written as text within Rust, without a compiler from outside. The assembler reads the same tables from which the
+engine is made, so it knows what the processor knows. It has labels, values, the short names of the manual, and `li`, `la`, `call` and `tail` for numbers and
+places of any size.
+
+LLVM's assembler made the same of 40,800 instructions and of a whole program, and the project's other assembler the same of every test program. The first
+program that the Raspberry Pi Pico 2's chip runs at its start will be written with it.
+
 ## SEMULITH-PT-0018 (leaf MCU-RP2350.2 slice p) — The identity and the settings of the RP2350
 
 A program for the Raspberry Pi Pico 2 can ask which revision and which package of the chip it runs on, and set the switches that belong to no other
@@ -262,15 +271,4 @@ The contract has 29 rules, and each of 52 changes to single lines was noticed by
 A serial line is how a micro:bit writes text to the computer that it is plugged into. Its chip sends and receives without the processor: a program names a place in memory and a length, and
 the port moves the bytes by itself. This port has a model now, with its speeds, its parity bit, its one or two stop bits, the two wires that say "wait", and what it reports when a line is
 broken or a byte comes too soon. The contract has 72 rules, and each of 373 changes to single lines was noticed by a test.
-
-## SEMULITH-ARM-0006 (leaf ARM-ALL.2 slice e) — The Cortex-M4 of the micro:bit V2 is a unit
-
-`cortex-m4-lab-v0` is Arm's Cortex-M4 as it stands in the nRF52833, the chip of the micro:bit V2. The engine was there; now it has a dossier and a book. 82 rules say what it does,
-and where: 21 of them answer something that Arm's manuals leave open.
-
-27 small programs hold it to that. What each of their 1,272 steps changes was worked out by hand before the program ran, with every register, flag, word of memory and
-cycle. Where engine and record differed, the record was wrong. All 385 encodings run, and all 293 names of instructions.
-
-39 mistakes were planted in these tests, and all are caught; three were not at first, and the tests became stricter. Of 2,311 changes in the engine, the 27 programs alone
-noticed 1,477; the other tests of the crate notice all of them. 2,000 new random programs, 10,197,745 steps, do the same on QEMU. The devices of the chip come next.
 
