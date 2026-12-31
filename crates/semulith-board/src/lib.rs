@@ -121,6 +121,7 @@ pub mod rp2040_watchdog;
 pub mod rp2040_xip;
 pub mod rp2040_xosc;
 pub mod rp2350_clocks;
+pub mod rp2350_pads;
 pub mod rp2350_pll;
 pub mod rp2350_resets;
 pub mod rp2350_ticks;
