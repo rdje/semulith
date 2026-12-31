@@ -34,6 +34,11 @@ wall-time measurements.
   about 22 minutes is reported interpreter time, not a wall-time claim. Do not
   use it to compare hosts' speed.
 - Keep isolation enabled for the existing verification; no test setting changes.
+- **A test that goes through very many inputs takes a sample under Miri** (added 2026-12-31, `CI-RECOVERY.7`):
+  `.step_by(if cfg!(miri) { 97 } else { 1 })`, an odd step, so that the sample comes from all over the range.
+  Miri is about a thousand times slower than a normal run. It looks for illegal uses of memory and for a
+  dependence on the byte order, which do not hang on one input among thousands. A test that takes 0.3 s in a
+  normal run takes minutes there, and GitHub ends a job after six hours. Every input is still taken in a normal run.
 
 Evidence: https://github.com/rdje/semulith/actions/runs/37800113741.
 Regenerable local artifacts: target/ci-recovery/hosted-miri-1/miri.log and cross.log.

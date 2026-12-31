@@ -565,7 +565,7 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   made 1,597,295 file events. **Impact:** macOS's `fseventsd` keeps them in memory: 33 GB after four days, and the user's computer was out of swap space.
   Result: `scripts/reused_folder.py`. The first test of a class builds its folder, and before each later one only what differs is put back, by comparison with what was built. All probes with such a
   setup use it, and a test refuses one that does not. `unit_books.py` moves the built API reference instead of copying it. `scripts/file_events.py` counts such events. No test, no planted mistake
-  and no expected line changed. One commit makes about 516,000 events now, a third of before.
+  and no expected line changed. The tests and the gate make about 516,000 events now, and a whole commit about 600,000, counted while it landed.
   Rule: `decision_tests-reuse-their-folder.md`.
 
 ## Current Frontier

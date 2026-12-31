@@ -53,6 +53,11 @@ fn held(fields: &[FieldDef], slot: &[&str], word: u32) -> u32 {
     value
 }
 
+/// How often a test draws for each instruction, and how many values it takes: few under Miri, which is about a thousand times
+/// slower (`CI-RECOVERY.7`).
+const DRAWS: usize = if cfg!(miri) { 2 } else { 200 };
+const VALUES: usize = if cfg!(miri) { 20 } else { 5_000 };
+
 /// Every instruction of four bytes of both tables, with random operands: the word is that instruction and no other one, and each field
 /// holds its operand.
 fn every_row<H: Hart>(hart: &H, count: usize) {
@@ -60,7 +65,7 @@ fn every_row<H: Hart>(hart: &H, count: usize) {
     let rows: Vec<_> = H::insns().iter().filter(|row| row.length == 4).collect();
     assert_eq!(rows.len(), count);
     for row in rows {
-        for _ in 0..200 {
+        for _ in 0..DRAWS {
             let mut texts = Vec::new();
             let mut wanted = Vec::new();
             for slot in slots(row) {
@@ -238,7 +243,7 @@ fn a_value_of_any_size() {
         0xFFFF_F7FF,
         0xFFFF_F800,
     ];
-    for n in 0..5_000 {
+    for n in 0..VALUES {
         let value = edges
             .get(n)
             .copied()

@@ -20,7 +20,7 @@ answers: Why may a test not build a folder of its own, what does it do instead, 
 4. **Nothing is tested less.** The number of tests, the planted mistakes and the expected lines are the same.
 5. **It stays that way.** The xtask test `no_probe_makes_a_folder_for_every_test` refuses a script whose `setUp` makes a folder without it.
 
-One commit makes about 516,000 events now.
+The tests and the complete gate make about 516,000 events now. A whole commit runs some checks twice and makes about 600,000 (counted while `713e0543` landed).
 
 ## How to apply
 

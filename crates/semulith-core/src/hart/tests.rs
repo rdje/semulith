@@ -199,9 +199,11 @@ fn arithmetic_is_that_of_32_bits() {
         0x1234_5678,
         0xDEAD_BEEF,
     ];
+    // Every pair of the values; under Miri, which is far slower (`CI-RECOVERY.7`), a quarter of them, with each value on both sides.
+    let one_in = if cfg!(miri) { 4 } else { 1 };
     for (word, name, rule) in table {
-        for a in values {
-            for b in values {
+        for (n, a) in values.into_iter().enumerate() {
+            for b in values.into_iter().skip(n % one_in).step_by(one_in) {
                 let expected = u64::from(rule(a, b));
                 assert_eq!(result(word, a, b), expected, "{name} {a:#x}, {b:#x}");
             }

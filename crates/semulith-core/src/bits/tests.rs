@@ -25,7 +25,8 @@ fn values() -> Vec<u64> {
 
 #[test]
 fn counts_are_those_of_the_single_bits_at_every_width() {
-    for w in 1..=64 {
+    // Under Miri, which is far slower (`CI-RECOVERY.7`), ten widths, 1 and 64 among them.
+    for w in (1..=64).step_by(if cfg!(miri) { 7 } else { 1 }) {
         for v in values() {
             let bits = bits(v, w);
             let above = bits.iter().rev().take_while(|bit| !**bit).count() as u64;

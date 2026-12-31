@@ -70,8 +70,10 @@ jobs:
       - name: Vendor the dependency store (on-volume — .cargo/config.toml routes cargo there)
         run: make vendor
       - name: The Miri leg
+        timeout-minutes: 150
         run: bash scripts/check_portability.sh --leg miri
       - name: The cross-endian leg
+        timeout-minutes: 150
         run: bash scripts/check_portability.sh --leg cross-endian
       - uses: actions/upload-artifact@v4
         if: always()

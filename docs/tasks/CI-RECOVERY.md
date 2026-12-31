@@ -31,7 +31,8 @@ verify their exact cold-run triggers and distinguish local evidence from hosted 
 - ID: `CI-RECOVERY`
   Status: `done`
   Goal: restore hosted CI and truthful validation claims
-  Children: `CI-RECOVERY.1`, `CI-RECOVERY.2`, `CI-RECOVERY.3`, `CI-RECOVERY.4`, `CI-RECOVERY.5`, `CI-RECOVERY.6`
+  Children: `CI-RECOVERY.1`, `CI-RECOVERY.2`, `CI-RECOVERY.3`, `CI-RECOVERY.4`, `CI-RECOVERY.5`, `CI-RECOVERY.6`,
+  `CI-RECOVERY.7`
 
 - ID: `CI-RECOVERY.1` — strict stable Clippy
   Status: `done`
@@ -137,12 +138,22 @@ verify their exact cold-run triggers and distinguish local evidence from hosted 
   Acceptance: a fresh clone with a bare Rust installation of its own fails as the hosted job did and passes the job's steps after the change, for
   both units; the check names the old workflow line and passes the new one.
   Verification: the job's six steps on such a clone; twelve frozen fixtures in the self-test of `TOOLCHAIN-PIN`, two of them new.
-  Hosted result: recorded here by the next commit of this tree, after the push that carries the repair.
+  Hosted result, on `d69fbe91`: `make sources` passes in every job. The rust and the doctrines workflow pass, and so do three of the four native
+  portability jobs; GitHub had no macOS machine for the fourth and cancelled it. The Miri job goes on until GitHub ends it: `.7`.
   Commit: SEMULITH-CI-0012
+
+- ID: `CI-RECOVERY.7` — Miri finishes again: samples, and a table that is built directly
+  Status: `done`
+  Goal: the Miri job of `ea5dd935` ran for six hours, GitHub's limit for a job, and was cancelled (2026-12-31, 18:44 UTC). No test had failed. Make the two
+  interpreted legs finish again, without testing less on a normal run.
+  Acceptance: both legs run to the end here, every test of `semulith-core` ok; on a normal run each test takes the same inputs as before.
+  Verification: the time of every test in a normal run, which shows the slow ones; both interpreted legs, whole, on this computer.
+  Hosted result: recorded here by the next commit of this tree, after the push that carries the repair.
+  Commit: SEMULITH-CI-0013
 
 ## Current Frontier
 
-None — all six leaves are complete. Stop at the recovered handoff checkpoint.
+None — all seven leaves are complete. Stop at the recovered handoff checkpoint.
 The next implementation action remains P4-SYSTEM.12 e1d C/count staging; it has
 not begun during this recovery.
 
@@ -202,6 +213,20 @@ not begun during this recovery.
   approval has expired; ordinary cadence applies.
 
 ## Acceptance Checklist
+
+`.7` Miri finishes again, 2026-12-31, SEMULITH-CI-0013:
+
+- [x] **ROOT CAUSE** — the log of job 163992862392 (`gh api …/logs`, rc=0) stops after 74 tests ok, in `every_16_bit_word_steps_as_by_the_plain_rules`: 49,152 words, six steps each. It takes 1.4 s in a
+  normal run, `cargo test` with the time of each test, and Miri is about a thousand times slower. Seven tests of 301 take 0.3 s or more there, all written since 2026-12-24; the eighth takes 0.08 s.
+- [x] **ADDRESSED** — both interpreted legs run to the end here, rc=0. The seven, and four more that take 0.02 to 0.08 s, take a sample under `cfg!(miri)`. The index of the instruction table is built directly: each row goes to the buckets that
+  its fixed bits leave open, where every row was tried against all 1,024, and only the set bits of an operand are looked at, not all 64. Under Miri it took 7 to 10 minutes in every run; with another
+  table it takes under one now. `cargo miri test -p semulith-core --lib` here → 302 passed, 0 failed, rc=0, 69 minutes added up over three groups side by side; for the big-endian
+  `powerpc64` → 302 passed, 0 failed, 68 minutes added up. Before, the first of them alone had not finished after five hours.
+- [x] **NO REGRESSION** — `cargo test --all` → `test result: ok` in the chain of this commit. On a normal run `ONE_IN` is 1, `DRAWS` is 200 and `VALUES` is 5,000, the numbers of before. The new test
+  `a_bucket_holds_the_rows_that_its_words_can_be_in_table_order` compares every bucket of the three RISC-V tables with the old rule; of 5 mistakes planted in the building that change the index, 5 were caught; two more change nothing with these tables.
+- [x] **THE CLASS** — each of the two steps in the workflow ends after two and a half hours now, by its own limit, so that a test that is too slow shows then and not after six hours. The rule for new tests
+  stands in the reference on Miri's clock. Miri's checks are all still on: leaving out those that only unsafe code can fail would make it 1.8 times faster (69 s and 39 s for two tests), and it would check less.
+- [x] **LOCKSTEP** — `reference_miri-reported-time-is-simulated.md`, the book's page on phase 2.
 
 `.6` every hosted job installs the Rust components that the project names, 2026-12-31, SEMULITH-CI-0012:
 
@@ -544,12 +569,15 @@ All three hosted runs started at 2026-10-08T15:21:39Z on that exact SHA; initial
 
 | Date | Leaf | Checks | Result |
 | --- | --- | --- | --- |
+| `2026-12-31` | `.7` | the time of each test of `semulith-core` in a normal run; both interpreted legs, whole | the slow tests found; 302 passed in each leg, 69 and 68 minutes added up |
 | `2026-12-31` | `.6` | the portability job's steps on a fresh clone with a bare Rust installation, before and after; the check on the old and the new workflow | fails before and passes after, both times |
 | `2026-12-31` | `.5` | the hosted jobs' steps on a fresh clone; `make refs` for four units; three rules taken away, one crash planted | the check passes, and fails for each of the four |
 | `2026-10-08` | `.4` b | remote SHA/runs, frontier, freeze, book, implementation diff | approval scope recorded; 215 logical rows authenticated; hosted run next |
 | `2026-10-08` | discovery | gh run list/view, current-path diff, toolchain versions | three failures remain; roots and priority owned above |
 
 ## Commit Log
+
+`SEMULITH-CI-0013 (leaf CI-RECOVERY.7): Miri finishes again: samples, and a table that is built directly` — both interpreted legs whole on this computer; hosted next.
 
 `SEMULITH-CI-0012 (leaf CI-RECOVERY.6): every hosted job installs the Rust components that the project names` — local proof on a fresh clone with its own Rust; hosted next.
 
@@ -581,6 +609,7 @@ All three hosted runs started at 2026-10-08T15:21:39Z on that exact SHA; initial
 
 ## Changelog
 
+- `2026-12-31`: `.7` opened and done: on `ea5dd935` GitHub ended the Miri job after six hours. The director, on such pushes: "ensuing git push to repair a GitHub CI are exceptional push, so please go ahead".
 - `2026-12-31`: `.6` opened and done: on `ea5dd935` the portability workflow failed in `make sources`. The director, asked whether the log may be read, the cause
   repaired and the repair pushed to `main`: "Go ahead".
 

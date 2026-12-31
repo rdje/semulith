@@ -233,7 +233,8 @@ fn word_ops_agree_with_a_u64_width_reference_over_a_sweep() {
     // reference computed in u64 (a different machine width from the u32 arithmetic inside
     // the primitives), on boundary-heavy generated inputs
     let mut rng = Splitmix(0x5eed_u64);
-    for _ in 0..100_000 {
+    // A sample under Miri, which is about a thousand times slower (`CI-RECOVERY.7`).
+    for _ in (0..100_000).step_by(if cfg!(miri) { 97 } else { 1 }) {
         let raw = rng.next();
         let x = match raw & 7 {
             0 => 0,

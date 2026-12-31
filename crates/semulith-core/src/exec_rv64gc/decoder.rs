@@ -108,12 +108,6 @@ fn bucket(word: u32) -> usize {
     (word & 0x7F | (word & 0x7000) >> 5) as usize
 }
 
-/// A word in the bucket, its other bits zero.
-fn key(bucket: usize) -> u32 {
-    let bucket = bucket as u32;
-    bucket & 0x7F | (bucket & 0x380) << 5
-}
-
 /// Which word bit each operand bit is, read from [`extract`]'s answers to the 32 one-bit words.
 fn wire(insn: &'static InsnDef, fields: &[FieldDef]) -> Vec<Operand> {
     let mut operands: Vec<Operand> = extract(insn, 0, fields)
@@ -126,8 +120,10 @@ fn wire(insn: &'static InsnDef, fields: &[FieldDef]) -> Vec<Operand> {
         .collect();
     for from in 0..u32::BITS {
         for (operand, (_, value, _)) in operands.iter_mut().zip(extract(insn, 1 << from, fields)) {
-            for to in (0..u64::BITS).filter(|to| value >> to & 1 == 1) {
-                let up = to as i32 - from as i32;
+            let mut left = value;
+            while left != 0 {
+                let up = left.trailing_zeros() as i32 - from as i32;
+                left &= left - 1;
                 match operand.wires.iter_mut().find(|wires| wires.up == up) {
                     Some(wires) => wires.mask |= 1 << from,
                     None => operand.wires.push(Wires {
@@ -167,6 +163,24 @@ macro_rules! decoding {
 }
 pub(crate) use decoding;
 
+/// Each bucket's rows, in table order. A row goes straight to the buckets that its fixed bits leave open.
+fn buckets(insns: &[InsnDef]) -> Vec<Vec<u16>> {
+    let mut buckets = vec![Vec::new(); BUCKETS];
+    for (row, insn) in (0..).zip(insns) {
+        let (fixed, open) = (insn.value & insn.mask & KEY, !insn.mask & KEY);
+        let mut choice = 0;
+        loop {
+            buckets[bucket(fixed | choice)].push(row);
+            // The next choice of the open bits; after the last one it is 0 again.
+            choice = choice.wrapping_sub(open) & open;
+            if choice == 0 {
+                break;
+            }
+        }
+    }
+    buckets
+}
+
 fn index<H: Hart>() -> &'static Index {
     let insns = H::insns();
     H::decoding().index.get_or_init(|| Index {
@@ -178,15 +192,7 @@ fn index<H: Hart>() -> &'static Index {
                 operands: wire(insn, H::fields()),
             })
             .collect(),
-        buckets: (0..BUCKETS)
-            .map(|bucket| {
-                (0..)
-                    .zip(insns)
-                    .filter(|(_, insn)| (key(bucket) ^ insn.value) & insn.mask & KEY == 0)
-                    .map(|(row, _)| row)
-                    .collect()
-            })
-            .collect(),
+        buckets: buckets(insns),
         parcels: insns.iter().any(|insn| insn.length == 2),
     })
 }
@@ -358,6 +364,7 @@ fn plain<'a>(insns: &'a [InsnDef], word: u32, fields: &[FieldDef]) -> Option<Dec
 mod tests {
     use super::*;
     use crate::definition_rv64gc::{FIELDS, INSNS};
+    use crate::exec_rv64gc::ready::ONE_IN;
 
     type Table<'a> = super::Table<'a, crate::state_rv64gc::ArchitecturalState>;
 
@@ -372,6 +379,31 @@ mod tests {
                 assert_eq!(indexed.operands.held, plain.operands.held, "{word:#010x}");
             }
             (indexed, _) => panic!("{word:#010x}: the index finds {}", indexed.is_some()),
+        }
+    }
+
+    /// A word in the bucket, its other bits zero.
+    fn key(bucket: usize) -> u32 {
+        let bucket = bucket as u32;
+        bucket & 0x7F | (bucket & 0x380) << 5
+    }
+
+    #[test]
+    fn a_bucket_holds_the_rows_that_its_words_can_be_in_table_order() {
+        for insns in [
+            INSNS,
+            crate::definition_e31::INSNS,
+            crate::definition_hazard3::INSNS,
+        ] {
+            let built = buckets(insns);
+            assert_eq!(built.len(), BUCKETS);
+            for (bucket, held) in built.iter().enumerate().step_by(ONE_IN) {
+                let can_be = (0..)
+                    .zip(insns)
+                    .filter(|(_, insn)| (key(bucket) ^ insn.value) & insn.mask & KEY == 0);
+                let rows: Vec<u16> = can_be.map(|(row, _)| row).collect();
+                assert_eq!(*held, rows, "bucket {bucket}");
+            }
         }
     }
 
@@ -437,7 +469,7 @@ mod tests {
 
     #[test]
     fn every_16_bit_word_reads_as_by_the_plain_rules() {
-        for word in 0..=0xFFFF {
+        for word in (0..=0xFFFF).step_by(ONE_IN) {
             same(word);
         }
     }
@@ -456,11 +488,11 @@ mod tests {
             for free in [0, u32::MAX] {
                 same(insn.value | free & !insn.mask);
             }
-            for _ in 0..200 {
+            for _ in (0..200).step_by(ONE_IN) {
                 same(insn.value | draw() & !insn.mask);
             }
         }
-        for _ in 0..200_000 {
+        for _ in (0..200_000).step_by(ONE_IN) {
             same(draw());
         }
     }

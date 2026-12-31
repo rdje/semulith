@@ -439,7 +439,8 @@ fn a_locked_region_binds_machine_mode_and_cannot_be_changed() {
 fn a_field_of_1_to_8_bits_is_cut_out_at_any_place() {
     for value in [0xFFFF_FFFF_u32, 0x8000_0001, 0x1234_5678, 0xDEAD_BEEF] {
         for size in 0..8 {
-            for shift in 0..32 {
+            // Every seventh place under Miri, which is far slower (`CI-RECOVERY.7`).
+            for shift in (0..32).step_by(if cfg!(miri) { 7 } else { 1 }) {
                 let expected = u64::from(value >> shift) & ((2 << size) - 1);
                 let by_word = word(
                     "h3.bextmi",

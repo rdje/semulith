@@ -17,7 +17,7 @@ merely discouraged:
 
 The checks work in scratch folders below `target/`, and they remove them. On a Mac every file made or removed is also an event that the system's
 `fseventsd` keeps in memory. A commit used to make 1.6 million of them, and after some days that program held 33 GB. The tests of a
-class share one folder now, which is put back between them, and a commit makes about 516,000. To see how many a command makes, and where:
+class share one folder now, which is put back between them, and a commit makes about 600,000. To see how many a command makes, and where:
 
 ```console
 $ python3 -B scripts/file_events.py -- bash scripts/check_unit_books.sh

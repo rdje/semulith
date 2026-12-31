@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-CI-0013 (leaf CI-RECOVERY.7) — GitHub's slowest check finishes again
+
+One of GitHub's checks runs our tests step by step in an interpreter, which finds faults that a normal run does not show. New tests that go through every
+short instruction made it take more than six hours, and GitHub ended it. Those tests take a sample there now. In a normal run they still go through everything.
+The table with which the RISC-V models find an instruction is also built in a direct way now, which had cost that check up to ten minutes each time.
+
+The entry on file events below says 516,000 for a commit. Counted while it landed, a whole commit makes about 600,000, where it was 1.6 million.
+
 ## SEMULITH-XTASK-0124 (leaf XTASK.36) — The checks no longer fill your Mac's memory
 
 macOS remembers every file that is made or removed, and one commit of this project made 1.6 million of them: the tests built the same folders over and over.
@@ -263,15 +271,4 @@ temperature and how the board is held. "Using Semulith" in the book says how to 
 What was missing was the part of the chip that measures a voltage, the analog-to-digital converter. It has a model now, and the chip has it: eight inputs and two supplies, one channel or eight in
 turn, the difference of two pins, averages, limits, and the results straight into the memory. The contract has 72 rules, and each of 277 changes to single lines was noticed by a test.
 Music, speech and the radio are not there yet: they need parts of the chip that have no model.
-
-## SEMULITH-NR-0021 (leaf MCU-NRF52833.2 slice r) — A micro:bit program can watch its memory
-
-A program that writes where it should not is hard to find. The micro:bit's chip can watch parts of its memory and of its devices, and interrupts the program as soon as the processor
-reads or writes there. Nordic's library for the radio protects itself in this way. The unit that does it has a model now, and the chip has the unit.
-The contract has 38 rules, and each of 113 changes to single lines was noticed by a test.
-
-## SEMULITH-LC-0059 (leaf LIVE-CONTAINMENT.7) — What a model needs stands beside the model
-
-For each model the project records which kinds of information it needs, and which document covers them. These rows stood in one table for all 79 models, and the table was nearly full. Each model has its own file for
-them now, `profiles/UNIT/category-needs.sexp`, and a new model no longer touches a shared one. The rows are the same.
 
