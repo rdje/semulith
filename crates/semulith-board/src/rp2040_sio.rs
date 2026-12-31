@@ -31,7 +31,7 @@ use semulith_core::env::{AccessWidth, Failure};
 use std::collections::VecDeque;
 
 mod divider;
-mod interpolator;
+pub(crate) mod interpolator;
 use divider::Divider;
 use interpolator::Interpolator;
 

@@ -36,12 +36,15 @@ pub struct Interpolator {
     accumulators: [u32; 2],
     bases: [u32; 3],
     ctrl: [u32; 2],
+    /// Whether the bits that leave a lane below come back above, as in the RP2350.
+    rotates: bool,
 }
 
 carried!(Interpolator {
     accumulators,
     bases,
     ctrl,
+    rotates,
 });
 
 /// The sign of the lowest `bits` bits, all the way up.
@@ -50,6 +53,14 @@ const fn extended(value: u32, bits: u32) -> u32 {
 }
 
 impl Interpolator {
+    /// One whose lanes turn their input instead of shifting it.
+    pub fn rotating() -> Self {
+        Self {
+            rotates: true,
+            ..Self::default()
+        }
+    }
+
     fn has(&self, lane: usize, flag: u32) -> bool {
         self.ctrl[lane] & flag != 0
     }
@@ -74,7 +85,12 @@ impl Interpolator {
         if last < first {
             return 0;
         }
-        let shifted = self.input(lane) >> (self.ctrl[lane] & 31);
+        let (input, by) = (self.input(lane), self.ctrl[lane] & 31);
+        let shifted = if self.rotates {
+            input.rotate_right(by)
+        } else {
+            input >> by
+        };
         let value = shifted & (u32::MAX >> (31 - last)) & (u32::MAX << first);
         if self.has(lane, SIGNED) {
             extended(value, last + 1)

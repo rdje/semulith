@@ -125,6 +125,7 @@ pub mod rp2350_io;
 pub mod rp2350_pads;
 pub mod rp2350_pll;
 pub mod rp2350_resets;
+pub mod rp2350_sio;
 pub mod rp2350_ticks;
 pub mod rp2350_xosc;
 pub mod serial_line;

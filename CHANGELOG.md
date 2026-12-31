@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0010 (leaf MCU-RP2350.2 slice h) — The block that both processors of the RP2350 share
+
+The block that the two processors of the Raspberry Pi Pico 2 share has a model. With it a program drives the pins, the processors send each other words
+and ring bells, and the timer that a RISC-V system expects runs. Its registers for the pins stand at other offsets than on the first Pico. A fault that
+the maker lists is in the model too: some writes release a lock by mistake. The contract has 72 rules, and 146 mistakes planted on purpose
+were all caught. The encoder for a video signal is left out, and no board uses the block yet.
+
 ## SEMULITH-PT-0009 (leaf MCU-RP2350.2 slice g) — The functions of the RP2350's pins
 
 The pin functions of the Raspberry Pi Pico 2 have a model. A program chooses with them which device has a pin. Most numbers are those of the first Pico,
@@ -260,9 +267,4 @@ changes to single lines was noticed by a test.
 A program that has nothing to do lets the chip sleep, and one of three slow counters wakes it. These real-time counters have a model. They follow a clock of 32,768 Hz, also while everything else
 rests, and each task takes effect at the edge of that clock which the product specification draws. The contract has 38 rules, and each of 105 changes to single lines was
 noticed by a test. In one place the specification's text and its drawing do not agree; the book names it.
-
-## SEMULITH-NR-0005 (leaf MCU-NRF52833.2 slice e) — A pin of the micro:bit that moves by itself
-
-Together with the interconnect, this device moves pins without the processor: a timer can switch a light at an exact moment, and an edge at a pin can start a measurement. Each of its eight
-channels is an event for an edge, or three tasks that set, clear or toggle a pin. The contract has 34 rules, and each of 93 changes to single lines was noticed by a test.
 

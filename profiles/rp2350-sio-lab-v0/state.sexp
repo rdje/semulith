@@ -1,0 +1,46 @@
+;; state.sexp — the state of `rp2350-sio-lab-v0` (MCU-RP2350.2, 2026-12-31).
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/rp2350-sio-lab-v0/state.sexp schema/state.sexp
+
+(state (profile_id "rp2350-sio-lab-v0")
+  (note "What the processors have written, for each side the locks, the bells and the words on their way, the time, and for each processor two interpolators.")
+  (register_family (id "pins") (count 4) (width_bits 32) (ids "GPIO_OUT, GPIO_HI_OUT, GPIO_OE, GPIO_HI_OE") (authority architecture) (source "RP2350 data sheet d126e9e Tables 21 to 36")
+    (comment "The levels that are asked for, and which pins are driven. The second word of a pair has 24 bits.")
+    (reset (value "0") (authority architecture) (source "RP2350 data sheet d126e9e Tables 21 to 36") (statement "No pin is driven (REQ-D-SIO2-RESET).")))
+  (register_family (id "locks") (count 64) (width_bits 1) (ids "SPINLOCK_ST") (authority architecture) (source "RP2350 data sheet d126e9e Tables 40 and 73")
+    (comment "Whether each lock is taken, for each side.")
+    (reset (value "0") (authority architecture) (source "RP2350 data sheet d126e9e Tables 40 and 73") (statement "All are free (REQ-D-SIO2-RESET).")))
+  (register_family (id "mailboxes") (count 16) (width_bits 32) (ids "FIFO_WR, FIFO_RD") (authority architecture) (source "RP2350 data sheet d126e9e §3.1.5; Tables 38 and 39")
+    (comment "Up to four words in each direction, for each side.")
+    (reset (value "empty") (authority architecture) (source "RP2350 data sheet d126e9e §3.1.5; Tables 38 and 39") (statement "All are empty (REQ-D-SIO2-RESET).")))
+  (register_family (id "flags") (count 8) (width_bits 1) (ids "FIFO_ST") (authority architecture) (source "RP2350 data sheet d126e9e Table 37")
+    (comment "WOF and ROE of each processor on each side.")
+    (reset (value "0") (authority architecture) (source "RP2350 data sheet d126e9e Table 37") (statement "None is set (REQ-D-SIO2-RESET).")))
+  (register_family (id "bells") (count 32) (width_bits 1) (ids "DOORBELL_IN_SET") (authority architecture) (source "RP2350 data sheet d126e9e Tables 74 to 77")
+    (comment "Whether each bell of each processor rings, for each side.")
+    (reset (value "0") (authority architecture) (source "RP2350 data sheet d126e9e Tables 74 to 77") (statement "None rings (REQ-D-SIO2-RESET).")))
+  (register_family (id "lent") (count 2) (width_bits 3) (ids "PERI_NONSEC") (authority architecture) (source "RP2350 data sheet d126e9e Table 78")
+    (comment "For each processor what the other side has.")
+    (reset (value "0") (authority architecture) (source "RP2350 data sheet d126e9e Table 78") (statement "Nothing (REQ-D-SIO2-RESET).")))
+  (register_family (id "software_interrupts") (count 2) (width_bits 2) (ids "RISCV_SOFTIRQ") (authority architecture) (source "RP2350 data sheet d126e9e Table 79")
+    (comment "Whether each processor is interrupted, and whether that was asked for in this cycle.")
+    (reset (value "0") (authority architecture) (source "RP2350 data sheet d126e9e Table 79") (statement "None is (REQ-D-SIO2-RESET).")))
+  (register_family (id "timer") (count 1) (width_bits 68) (ids "MTIME_CTRL, MTIME, MTIMEH") (authority architecture) (source "RP2350 data sheet d126e9e Tables 80 to 82")
+    (comment "The time, and what it counts.")
+    (reset (value "0, and 0xd in MTIME_CTRL") (authority architecture) (source "RP2350 data sheet d126e9e Tables 80 to 82") (statement "It counts ticks from 0 (REQ-D-SIO2-RESET).")))
+  (register_family (id "compare") (count 2) (width_bits 64) (ids "MTIMECMP, MTIMECMPH") (authority architecture) (source "RP2350 data sheet d126e9e Tables 83 and 84")
+    (comment "For each processor the time at which it is interrupted.")
+    (reset (value "all ones") (authority architecture) (source "RP2350 data sheet d126e9e Tables 83 and 84") (statement "Never, in practice (REQ-D-SIO2-RESET).")))
+  (register_family (id "interpolators") (count 4) (width_bits 203) (ids "INTERP0_ACCUM0 to INTERP1_BASE_1AND0") (authority architecture) (source "RP2350 data sheet d126e9e Tables 41 to 72")
+    (comment "For each processor two of them, with two accumulators, three bases and two control words.")
+    (reset (value "0") (authority architecture) (source "RP2350 data sheet d126e9e Tables 41 to 72") (statement "Every register is 0 (REQ-D-SIO2-RESET).")))
+  (hidden_state_census
+    (question "What must a model hold beside the registers to give every read of the block, and the pins and lines that it drives?")
+    (answer "The levels at the pins, the pins that are open for the other side, which processor asks and from which side, whether a debugger holds one, and how many cycles and ticks have passed.")
+    (candidates
+      (checked (candidate "which processor asks, and from which side") (present true) (why "Most registers answer each processor or each side in its own way (REQ-D-SIO2-CPUID, REQ-D-SIO2-FIFO-WAY, REQ-D-SIO2-TWO-BANKS). Whoever composes the chip says it with each access.")))
+    (candidates
+      (checked (candidate "which software interrupts were asked for in this cycle") (present true) (why "The other processor cannot end them in the same one (REQ-D-SIO2-SOFTIRQ-RACE).")))
+    (candidates
+      (checked (candidate "who has a lock") (present false) (why "Any processor can release it (REQ-D-SIO2-LOCK-RELEASE), so nobody can tell.")))
+    (consequence "The model's state is what the processors have written, what is on its way, the time, and the levels at the pins.")))

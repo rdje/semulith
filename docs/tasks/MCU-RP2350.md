@@ -116,6 +116,14 @@ RP2040's, which have models.
   agree with the maker's register description, which the text did not.
   Choice worth naming: every pin is on the secure side, as after a reset. Rejected: a guess how the interrupts are split once pins are handed over. The data sheet speaks of an array of
   enables for each of twelve lines, and its map has six.
+  Slice h (`2026-12-31`, `SEMULITH-PT-0010`; evidence target/hazard3/devices/sio): **`rp2350-sio-lab-v0`**, the processors' own block, dossier, book and model
+  (`crates/semulith-board/src/rp2350_sio.rs`). 72 rules, of which the data sheet leaves 16 open for a board, and 31 expected steps of which 22 were derived by hand from it and nine are programs that it prints with their results.
+  Two thirds are the RP2040's: pins, locks, mailboxes and interpolators. Gone is the divider. New are the bells, the software interrupts, the timer of the RISC-V standard, and the split
+  into a secure side and another. The interpolators of the first Pico's model serve both chips, with one switch for lanes that turn.
+  The data sheet contradicts itself three times. A mailbox has four words in the text and the figure and eight in the table: four. A lane shifts in the text and turns in the tables: an
+  open rule, and the model turns. Any write clears the flags of a mailbox in the text, and a 1 in the table: an open rule, as for the RP2040.
+  The erratum RP2350-E2 is in the revisions A3 and A4 too, so the model has it: a write above the locks releases one.
+  Not modelled is the encoder for a video signal. The data sheet leaves its method to the DVI standard, revision 1.0, which is not in the materials (REQ-D-SIO2-ENCODER).
 
 - ID: `MCU-RP2350.3` — **the chip, composed**
   Status: `pending`
@@ -132,7 +140,7 @@ RP2040's, which have models.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2350.1` | `active` | slice c: `h3.block` and `h3.unblock`, the breakpoints; done: a and b |
-| 2 | `MCU-RP2350.2` | `active` | slice h: the processors' own block; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions |
+| 2 | `MCU-RP2350.2` | `active` | slice i: the timers; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions, the processors' own block |
 
 ## Decisions
 
@@ -160,6 +168,7 @@ RP2040's, which have models.
 | `2026-12-31` | `MCU-RP2350.2` e | the tests, checks and planted faults of the clock generators | 1268 tests pass; 165 of 165 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` f | the tests, checks and planted faults of the pads | 1279 tests pass; 71 of 71 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` g | the tests, checks and planted faults of the pin functions | 1289 tests pass; 94 of 94 faults caught |
+| `2026-12-31` | `MCU-RP2350.2` h | the tests, checks and planted faults of the processors' own block | 1301 tests pass; 146 of 146 faults caught |
 
 ## Commit Log
 
@@ -174,6 +183,7 @@ RP2040's, which have models.
 | `MCU-RP2350.2` e | `SEMULITH-PT-0007` | the clock generators |
 | `MCU-RP2350.2` f | `SEMULITH-PT-0008` | the pads |
 | `MCU-RP2350.2` g | `SEMULITH-PT-0009` | the pin functions |
+| `MCU-RP2350.2` h | `SEMULITH-PT-0010` | the processors' own block |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -249,8 +259,17 @@ RP2040's, which have models.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1289 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2350.2` slice h (`2026-12-31`, `SEMULITH-PT-0010`):
+
+- [x] **ROOT CAUSE (the issue)** — the processors' own block of the RP2350 had no model: `git ls-files crates/semulith-board/src/rp2350_sio.rs` named no file.
+- [x] **FIX** — `profiles/rp2350-sio-lab-v0/`, `docs/models/rp2350-sio-lab-v0/`, `crates/semulith-board/src/rp2350_sio.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`; the interpolators are those of the RP2040 (`rp2040_sio/interpolator.rs`), whose lanes can turn now.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1301 passed; 0 failed`, with the 31 expected steps and 144 checks; `python3 -B target/hazard3/devices/mutate.py sio rp2350_sio` → 146 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1301 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.2` slice h done (`SEMULITH-PT-0010`): the processors' own block.
 - `2026-12-31`: `.2` slice g done (`SEMULITH-PT-0009`): the pin functions.
 - `2026-12-31`: `.2` slice f done (`SEMULITH-PT-0008`): the pads.
 - `2026-12-31`: `.2` slice e done (`SEMULITH-PT-0007`): the clock generators.
