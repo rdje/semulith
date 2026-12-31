@@ -4,10 +4,12 @@
 //! that feel a finger, a light beside the microphone, a sensor for movement and direction, and a second microcontroller that carries a serial line to USB. In place of
 //! that one the laboratory has a terminal.
 //!
-//! What the board has and this one has not yet: the loudspeaker, the microphone, and the radio's antenna.
+//! A second board can be in reach of its radio ([`air`]). What the board has and this one has not yet: the loudspeaker and the microphone.
 //!
 //! The names of the serial line on the diagram are those of the second microcontroller: the nRF52833 sends on `UART_INT_RX`, P0.06, and listens on
 //! `UART_INT_TX`, P1.08.
+
+pub mod air;
 
 use crate::light::Light;
 use crate::lsm303agr::{Lsm303agr, Surroundings};
@@ -16,7 +18,9 @@ use crate::nrf52833::pins::Levels;
 use crate::nrf52833::{Around, Made, Nrf52833};
 use crate::nrf52833_ficr::{Made as Factory, Package};
 use crate::nrf52833_power::Supply;
+use crate::nrf52833_radio::Signal;
 use crate::serial_line::{Line, Time};
+use air::Antenna;
 use semulith_armv7m::Step;
 use semulith_core::env::ContractViolation;
 
@@ -87,12 +91,17 @@ struct Outside {
     microphone: Light,
     sensor: Lsm303agr,
     time: Time,
+    /// There is another board in reach.
+    antenna: Option<Antenna>,
     /// What the chip did with its pins when the lights were looked at last.
     seen: Levels,
 }
 
 impl Around for Outside {
     fn passes(&mut self, ours: Levels) -> Levels {
+        if let Some(antenna) = &mut self.antenna {
+            antenna.passes();
+        }
         let before = self.time.now();
         self.time.passes(1, HZ);
         let now = self.time.now();
@@ -112,6 +121,10 @@ impl Around for Outside {
             high: (WIRES | BUTTONS | feelers | 1 << TO_TERMINAL) & !(self.pressed | sensor)
                 | u64::from(gives) << FROM_TERMINAL,
         }
+    }
+
+    fn air(&mut self, ours: Option<Signal>) -> Option<Signal> {
+        self.antenna.as_mut()?.has(ours)
     }
 }
 
@@ -163,18 +176,28 @@ impl Microbit {
     /// The board with an empty flash, before power is applied. The terminal sends `serial_input`, from when the chip listens.
     #[must_use]
     pub fn new(serial_input: &[u8]) -> Self {
+        Self::numbered(1, serial_input)
+    }
+
+    /// Another board of the same kind: what the maker wrote into its chip and its random numbers are other ones.
+    #[must_use]
+    pub fn another() -> Self {
+        Self::numbered(2, b"")
+    }
+
+    fn numbered(number: u32, serial_input: &[u8]) -> Self {
         let mut terminal = Line::new(RATE);
         terminal.sends(serial_input);
         Self {
             chip: Nrf52833::new(&Made {
-                factory: factory(),
+                factory: factory(number),
                 // The board's regulator gives 3.3 V.
                 supply: Supply {
                     vdd: 3300,
                     vddh: None,
                 },
                 power_up: 60,
-                seed: 1,
+                seed: u64::from(number),
                 quarters: 25 * 4,
             }),
             outside: Outside {
@@ -185,6 +208,7 @@ impl Microbit {
                 microphone: Light::default(),
                 sensor: Lsm303agr::new(STILL),
                 time: Time::default(),
+                antenna: None,
                 seen: Levels::default(),
             },
         }
@@ -226,6 +250,9 @@ impl Microbit {
     /// The model broke its contract. Never the program's doing.
     pub fn step(&mut self) -> Result<Option<Step>, ContractViolation> {
         self.outside.listens = self.listens();
+        if let Some(antenna) = &mut self.outside.antenna {
+            antenna.now = self.chip.ticks();
+        }
         self.chip.step(&mut self.outside)
     }
 
@@ -305,13 +332,15 @@ impl Microbit {
     }
 }
 
-/// What the maker wrote into the chip of this board. Every number that belongs to one chip alone is invented.
-fn factory() -> Factory {
+/// What the maker wrote into the chip of the board with this number. Every number that belongs to one chip alone is invented.
+fn factory(number: u32) -> Factory {
+    let more = number - 1;
+    let own = |first: u32| first ^ more;
     Factory {
-        identifier: 0x5EC0_17D0_0B17_2026,
-        encryption_root: [0x11, 0x22, 0x33, 0x44],
-        identity_root: [0x55, 0x66, 0x77, 0x88],
-        address: 0xC0DE_0052_0833,
+        identifier: 0x5EC0_17D0_0B17_2026 + u64::from(more),
+        encryption_root: [0x11, 0x22, 0x33, 0x44].map(own),
+        identity_root: [0x55, 0x66, 0x77, 0x88].map(own),
+        address: 0xC0DE_0052_0833 + u64::from(more),
         is_random: true,
         variant: *b"AAB0",
         package: Package::Qi,

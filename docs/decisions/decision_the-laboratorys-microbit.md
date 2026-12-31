@@ -36,3 +36,7 @@ serial line to USB. And a program for this board seldom ends by itself.
 ## What follows
 
 Options for fingers and for how the board is held, the loudspeaker and the microphone come with later slices of the leaf, and so does the kind of `.hex` file that has a part for each version of the board.
+
+**Two boards** (`2026-12-31`, `SEMULITH-NR-0026`). They are a metre apart, and nothing else is in the air: a signal loses 40 dB, and every bit arrives as it was sent. A signal is on its way for four microseconds. In the real air it would be
+a few nanoseconds. A step of a board can take four microseconds, and the other board must not be surprised by a signal from its own past. A protocol that needs an answer within less than that time would notice it. The second
+board has other numbers from the maker and other random numbers, or both would do the same at the same time. The run is that of the first board: its steps are counted, its terminal is the one that is shown, and its end is the end.

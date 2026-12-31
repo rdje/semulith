@@ -202,6 +202,8 @@ struct Request {
     restarts: u64,
     /// What the boot ROM of a microcontroller holds.
     boot_rom: Option<String>,
+    /// The program of a second micro:bit in reach of the first one's radio.
+    by_radio: Option<String>,
     /// The bits a second at which the terminal of the UNO sends and reads.
     serial_rate: Option<u64>,
     stop_at: Option<u64>,
@@ -227,6 +229,7 @@ impl Request {
             frames: None,
             disk: None,
             other_machine: None,
+            by_radio: None,
             network_replay: None,
             network_record: None,
             restarts: 0,
@@ -288,6 +291,8 @@ impl Request {
                 request.serial_live = Some(path.to_owned());
             } else if let Some(path) = arg.strip_prefix("--frames=") {
                 request.frames = Some(path.to_owned());
+            } else if let Some(path) = arg.strip_prefix("--by-radio=") {
+                request.by_radio = Some(path.to_owned());
             } else if let Some(command) = arg.strip_prefix("--other-machine=") {
                 request.other_machine = Some(command.to_owned());
             } else if let Some(path) = arg.strip_prefix("--network-replay=") {
@@ -370,6 +375,9 @@ impl Request {
         let board = self.board.as_str();
         if self.boot_rom.is_some() && board != pico::NAME {
             return Err(format!("--boot-rom: only {} takes one", pico::NAME));
+        }
+        if self.by_radio.is_some() && board != microbit::NAME {
+            return Err(format!("--by-radio: only {} has a radio", microbit::NAME));
         }
         if self.serial_rate.is_some() && board != uno::NAME {
             return Err(format!(

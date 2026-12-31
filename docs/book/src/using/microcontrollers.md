@@ -286,7 +286,7 @@ accesses to a device of the chip where it has no such register: 1
 
 The buttons, `temperature`, `accelerometer`, `pin0.read_analog`, `i2c` and files work. So do `music`, `speech`, `audio`, `neopixel`, `write_analog`, `spi` and `radio`, but nothing shows you yet what the loudspeaker plays or what a pin does, and no
 device answers at the pins of `spi`: it reads zeros.
-There is one board in a run, so nobody hears what `radio.send` sends, and `radio.receive` answers `None`.
+With one board in the run nobody hears what `radio.send` sends, and `radio.receive` answers `None`.
 `compass.heading` first wants you to tilt the board until all lights are on, and you cannot do that yet. The logo says that it is touched.
 
 ### What to know
@@ -298,6 +298,8 @@ There is one board in a run, so nobody hears what `radio.send` sends, and `radio
 - **The chip starts again by itself** when the watchdog bites, when the program asks for it, and when a fault comes in the handler for faults. The report says how often, and where the last such fault was. So there is no `--restarts`.
 - **What the command tells you:** the lights, how often the chip started, and what a real board would not show: characters at a rate that the terminal does not read, accesses to an address where nothing is, to a memory that was
   switched off, or to a block of the chip that has no model yet, and a pin that the chip and the board drove to different levels.
+- **Two boards that talk by radio:** `--by-radio OTHER.hex` puts a second board with that program a metre away. You see the terminal of the first board while it runs. At the end the command tells about the second one too: where its
+  program is, what its lights showed, and what it printed. You can type only at the first board, so what the second one does has to be in its program. The steps that you allow are those of the first board.
 - **The board lies still on a table,** its lights up, at 25 degrees, in the magnetic field of the middle of Europe. That is what the sensor measures.
 - **Blocks of the chip that have no model yet:** what encrypts for the radio; sound from a microphone or to another chip (PDM and I²S), and USB. A program that needs one of them gets a fault at its first access.
 - **Programs of MakeCode** have not been tried here yet, and a `.hex` file that is for both versions of the board at once is refused. The editors on the web give you such files.

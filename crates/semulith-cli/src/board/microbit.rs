@@ -9,6 +9,9 @@
 //! A program has ended when the processor stays where it is and nothing can come but a finger: no device of the chip is at work that could
 //! interrupt it. It has crashed when it then is in its handler for a fault. A processor that is locked up resets this chip, so such a program
 //! begins again and again, as on the real board, and the report says so.
+//!
+//! `--by-radio FILE` puts a second board with the program of that file in reach of the radio. The steps and the terminal are those of the first
+//! one, and the report has a part for the second.
 use super::live::Live;
 use super::script::Script;
 use super::{Console, Halt, Request, Typist, SHOW_EVERY, SPENT};
@@ -18,7 +21,7 @@ use semulith_armv7m::exceptions::{
 };
 use semulith_armv7m::Step;
 use semulith_board::light::Light;
-use semulith_board::microbit::Microbit;
+use semulith_board::microbit::{air::Together, Microbit};
 use semulith_board::nrf52833::bus::{FLASH, UICR};
 use semulith_verify::{elf, hex};
 use std::fmt::Display;
@@ -111,6 +114,34 @@ struct Picture {
     marks: [(u64, [u64; 25]); 2],
 }
 
+impl Progress {
+    /// A board that was at `pc` has made a step.
+    fn takes(&mut self, pc: u32, did: Option<Step>, board: &Microbit) {
+        match did {
+            Some(Step::Exception(number)) => {
+                let taken = Taken { number, at: pc };
+                self.last = Some(taken);
+                if (HARD_FAULT..=USAGE_FAULT).contains(&number) {
+                    self.fault = Some(taken);
+                }
+            }
+            Some(Step::LockedUp) => {
+                self.lockups += 1;
+                self.lockup = Some((pc, self.fault.take()));
+            }
+            _ => {}
+        }
+        self.picture.look(board.time(), board.lights());
+    }
+
+    /// The fault in whose handler the processor is.
+    fn crash(&self, board: &Microbit) -> Option<Taken> {
+        let runs = board.chip().processor().xpsr() & 0x1FF;
+        let is_fault = (HARD_FAULT.into()..=USAGE_FAULT.into()).contains(&runs);
+        self.fault.filter(|_| is_fault)
+    }
+}
+
 impl Picture {
     /// Long enough for every row, and for each brightness of a light.
     const WHILE: u64 = 50 * MILLISECOND;
@@ -139,9 +170,8 @@ fn rests(board: &Microbit, progress: &Progress, step: u64) -> Result<String, Hal
             "ended after {step} steps: the chip is in its deepest sleep"
         ));
     }
-    let (runs, pc) = (chip.processor().xpsr() & 0x1FF, chip.processor().pc());
-    let is_fault = (HARD_FAULT.into()..=USAGE_FAULT.into()).contains(&runs);
-    if let Some(fault) = progress.fault.filter(|_| is_fault) {
+    let pc = chip.processor().pc();
+    if let Some(fault) = progress.crash(board) {
         return Err(Halt::Failed(format!(
             "crashed after {step} steps: {fault}, and its handler stays at {pc:#x}"
         )));
@@ -151,14 +181,15 @@ fn rests(board: &Microbit, progress: &Progress, step: u64) -> Result<String, Hal
 
 /// Run until the program ends, crashes, or has spent its steps: how it ended, or why it did not.
 fn until_it_ends(
-    board: &mut Microbit,
-    progress: &mut Progress,
+    boards: &mut Together,
+    progress: &mut [Progress],
     request: &Request,
     typist: &mut Typist,
     console: &mut Console<std::io::Stdout>,
 ) -> Result<String, Halt> {
     let failed = |why| Err(Halt::Failed(why));
     for step in 1..=request.steps {
+        let board = boards.board_mut(0);
         if step % SHOW_EVERY == 0 {
             console.show(board.terminal().heard());
             if console.failed.is_some() {
@@ -172,32 +203,52 @@ fn until_it_ends(
             let steps = step - 1;
             return Ok(format!("stopped at {pc:#x}, after {steps} steps"));
         }
-        match board.step() {
-            Err(error) => return failed(format!("the model failed: {error:?}")),
-            Ok(Some(Step::Exception(number))) => {
-                let taken = Taken { number, at: pc };
-                progress.last = Some(taken);
-                if (HARD_FAULT..=USAGE_FAULT).contains(&number) {
-                    progress.fault = Some(taken);
-                }
-            }
-            Ok(Some(Step::LockedUp)) => {
-                progress.lockups += 1;
-                progress.lockup = Some((pc, progress.fault.take()));
-            }
-            Ok(_) => {}
-        }
-        progress.picture.look(board.time(), board.lights());
-        if board.rests() && !(typist.may_type() && board.answers_a_key()) {
-            return rests(board, progress, step);
+        go_on(boards, progress).map_err(Halt::Failed)?;
+        let board = &boards.boards()[0];
+        if boards.rests() && !(typist.may_type() && board.answers_a_key()) {
+            return rests(board, &progress[0], step);
         }
     }
-    let last = progress.last;
+    let last = progress[0].last;
     let last = last.map_or_else(String::new, |last| format!("; the last exception: {last}"));
     Err(Halt::Spent(format!(
         "still running after {} steps{last}",
         request.steps
     )))
+}
+
+/// The boards go on until the first one has made a step.
+fn go_on(boards: &mut Together, progress: &mut [Progress]) -> Result<(), String> {
+    loop {
+        let next = boards.next();
+        let pc = boards.boards()[next].chip().processor().pc();
+        let did = boards.step();
+        let did = did.map_err(|error| format!("the model failed: {error:?}"))?;
+        progress[next].takes(pc, did, &boards.boards()[next]);
+        if next == 0 {
+            return Ok(());
+        }
+    }
+}
+
+/// What there is to say about the other board: where it is, what the first one's report has too, and what it printed.
+fn the_other(file: &str, board: &Microbit, progress: &Progress) -> Vec<String> {
+    let cpu = board.chip().processor();
+    let mut said = vec![format!(
+        "the other board, with {file}: pc = {:#x}",
+        cpu.pc()
+    )];
+    if let Some(fault) = progress.crash(board) {
+        said.push(format!("  it crashed: {fault}"));
+    }
+    let all = remarks(board, progress);
+    said.extend(all.into_iter().map(|line| format!("  {line}")));
+    let printed = String::from_utf8_lossy(board.terminal().heard());
+    if !printed.is_empty() {
+        said.push("  what it printed:".to_owned());
+        said.extend(printed.lines().map(|line| format!("  | {line}")));
+    }
+    said
 }
 
 /// A time in seconds, with their thousandths.
@@ -277,10 +328,9 @@ fn remarks(board: &Microbit, progress: &Progress) -> Vec<String> {
     said
 }
 
-/// The board of `request`, with its program in the chip and the power on.
-fn made(request: &Request) -> Result<Microbit, String> {
-    let file = std::fs::read(&request.program).map_err(|why| why.to_string())?;
-    let mut board = Microbit::new(request.serial_input.as_bytes());
+/// The board with the program of the file at `path` in its chip and the power on.
+fn made(mut board: Microbit, path: &str) -> Result<Microbit, String> {
+    let file = std::fs::read(path).map_err(|why| why.to_string())?;
     load(&mut board, &file)?;
     let started = board.start();
     started.map_err(|error| format!("the model failed: {error:?}"))?;
@@ -304,9 +354,17 @@ pub fn run(request: &Request) -> ExitCode {
             Ok(script) => typist.script = script,
         }
     }
-    let mut board = match made(request) {
+    let board = Microbit::new(request.serial_input.as_bytes());
+    let board = match made(board, &request.program) {
         Err(why) => return refused(&request.program, &why),
         Ok(board) => board,
+    };
+    let mut boards = match &request.by_radio {
+        None => Together::alone(board),
+        Some(path) => match made(Microbit::another(), path) {
+            Err(why) => return refused(path, &why),
+            Ok(other) => Together::two([board, other]),
+        },
     };
     // Last, so that nothing is refused with the terminal prepared.
     if let Some(path) = &request.serial_live {
@@ -315,9 +373,10 @@ pub fn run(request: &Request) -> ExitCode {
             Ok(live) => typist.live = Some(live),
         }
     }
-    let mut progress = Progress::default();
+    let mut progress = [Progress::default(), Progress::default()];
     let mut shown = Console::new(std::io::stdout());
-    let end = until_it_ends(&mut board, &mut progress, request, &mut typist, &mut shown);
+    let end = until_it_ends(&mut boards, &mut progress, request, &mut typist, &mut shown);
+    let board = &boards.boards()[0];
     let console = board.terminal().heard();
     shown.show(console);
     if let Some(why) = shown.failed {
@@ -337,8 +396,13 @@ pub fn run(request: &Request) -> ExitCode {
     let cpu = board.chip().processor();
     let (pc, r0) = (cpu.pc(), cpu.r(0));
     eprintln!("board run: {how}; pc = {pc:#x}, r0 = {r0:#x}");
-    for line in remarks(&board, &progress) {
+    for line in remarks(board, &progress[0]) {
         eprintln!("{line}");
+    }
+    if let Some((file, other)) = request.by_radio.as_ref().zip(boards.boards().get(1)) {
+        for line in the_other(file, other, &progress[1]) {
+            eprintln!("{line}");
+        }
     }
     if let Some(left) = typist.script.left() {
         eprintln!("{left}");

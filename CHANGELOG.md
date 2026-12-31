@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0026 (leaf MCU-NRF52833.4 slice d) — Two micro:bits talk by radio
+
+`semulith board run ONE.hex --by-radio OTHER.hex --board microbit-v2-lab-v0` runs two boards, a metre apart, each with its own program. What one sends by radio arrives at the other. With the original
+MicroPython on both, one board sent "hello", and the other one had it and answered.
+
+You type at the first board and see its terminal. What the second one does has to be in its program. At the end the command tells about both. 35 changes to single lines and 15 mistakes planted on purpose were all caught.
+
 ## SEMULITH-NR-0025 (leaf MCU-NRF52833.2 slice v) — The micro:bit's chip has its radio, and MicroPython uses it
 
 A program for the micro:bit V2 can use the radio now: it sends packets and listens for them. In the original MicroPython `radio` works: no call of it ends in a fault.
@@ -246,12 +253,4 @@ interrupts in the order of the data sheet, and sleeps and wakes in all six ways.
 
 685 changes to single lines of the chip were made on purpose. A test noticed each of them but one, and that one showed a value that nobody needs; it is gone. The first such run left 241 unnoticed, and most of the tests were written for those. On the way four real
 mistakes came to light, among them a watchdog that kept a chip with the Arduino's fuses in an endless restart.
-
-## SEMULITH-AV-0017 (leaf MCU-AVR.2 slice o) — The Arduino UNO can write its own program
-
-The program memory of the ATmega328P has a model. A program at its end, the boot loader, can erase and write it page by page, which is how an Arduino gets a new sketch over its USB cable. The model has the buffer for a page, the four cycles in which the instruction
-has to follow its command, the time that a page takes, the section that cannot be read meanwhile, the lock bits, the fuses and the signature.
-
-The contract has 40 rules, and 11 of them are points that the data sheet leaves open. The tests run random boot loaders beside a separate list of all words. Each of 228 changes to single lines of the model was noticed by a test. All devices of the chip have a
-model now. Next they are put together with the processor.
 

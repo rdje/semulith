@@ -220,6 +220,14 @@ event can start a task of another device by itself, through an interconnect.
 
   Slices: a the motion sensor; b the board as a machine and its command; c its description, judged by rules, with a dossier and a book.
 
+  Slice d (`2026-12-31`, `SEMULITH-NR-0026`; evidence target/nrf/pair): **two boards talk by radio**: `semulith board run ONE --by-radio OTHER --board microbit-v2-lab-v0`.
+  The second board has its own chip, its own program and its own numbers from the maker. The one whose time is behind makes the next step. A signal is on its way for four microseconds, because a step can take as long,
+  and it loses 40 dB, as over a metre. The steps, the terminal and the exit code are those of the first board, and the report has a part for the second one.
+
+  The original MicroPython on both of them, each with somebody who types: one sends "hello", the other has it with a strength of -40 dBm and answers, and the first one prints the answer.
+
+  Not in it: more than two boards, somebody who types at the second one from the command, a distance to choose, and noise.
+
 - ID: `MCU-NRF52833.5` — **software on it**
   Status: `pending`
   Goal: programs that were made for the board.
@@ -232,7 +240,7 @@ event can start a task of another device by itself, through an interconnect.
 | 1 | `MCU-NRF52833.2` | `active` | slice w: the next device; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists, the factory registers, the older serial port, the two-wire master, the memory watch unit, the analog-to-digital converter, the pulse unit, the SPI master, the radio |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
 | 3 | `MCU-NRF52833.3` | `active` | slice b: more devices; done: the chip |
-| 4 | `MCU-NRF52833.4` | `active` | slice c: its description, judged by rules; done: the motion sensor, the board as a machine and its command |
+| 4 | `MCU-NRF52833.4` | `active` | slice c: its description, judged by rules; done: the motion sensor, the board as a machine and its command, two boards that talk by radio |
 
 ## Decisions
 
@@ -276,6 +284,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-31` | `MCU-NRF52833.2` t | the tests and checks of the pulse unit; every line of the model changed in turn | 1176 tests pass; 227 of 227 changes noticed |
 | `2026-12-31` | `MCU-NRF52833.2` u | the tests and checks of the SPI master; every line of the model changed in turn | 1194 tests pass; 358 of 358 changes noticed |
 | `2026-12-31` | `MCU-NRF52833.2` v | the tests and checks of the radio; every line of the model changed in turn | 1221 tests pass; 748 of 748 changes noticed |
+| `2026-12-31` | `MCU-NRF52833.4` d | the board's and the command's tests; MicroPython on both boards; changed lines and planted faults | 1227 and 129 tests pass; a packet of one MicroPython arrives in the other; 35 of 35 changed lines and 15 of 15 faults caught |
 
 ## Commit Log
 
@@ -306,6 +315,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.2` t | `SEMULITH-NR-0023` | the pulse unit |
 | `MCU-NRF52833.2` u | `SEMULITH-NR-0024` | the SPI master |
 | `MCU-NRF52833.2` v | `SEMULITH-NR-0025` | the radio |
+| `MCU-NRF52833.4` d | `SEMULITH-NR-0026` | `microbit/air.rs`: two boards in reach of each other's radio, and `--by-radio` |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -509,8 +519,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1221 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-NRF52833.4` slice d (`2026-12-31`, `SEMULITH-NR-0026`):
+
+- [x] **ROOT CAUSE (the issue)** — the chip's radio had nobody to talk to: `Around::air` had no other answer than `None` outside the tests, `git grep -c 'fn air' HEAD -- crates/semulith-board/src/microbit.rs` = 0.
+- [x] **FIX** — `crates/semulith-board/src/microbit/air.rs` with its tests; `--by-radio` in `crates/semulith-cli/src/board.rs` and `board/microbit.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-cli --test board` → `test result: ok. 129 passed; 0 failed`; `cargo test -p semulith-board --lib` → `1227 passed; 0 failed`; 35 changed lines and 15 planted faults, all caught.
+- [x] **NO REGRESSION** — the tests of one board alone are among these, and those of the chip and of the other boards: `test result: ok. 1227 passed; 0 failed`.
+- [x] **LOCKSTEP** — the book's pages "Boards with a microcontroller" and "Commands", the plan's chapter, the decision record, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.4` slice d (`SEMULITH-NR-0026`): two boards talk by radio.
 - `2026-12-31`: `.2` slice v done (`SEMULITH-NR-0025`): the radio.
 - `2026-12-31`: `.2` slice u done (`SEMULITH-NR-0024`): the SPI master.
 - `2026-12-31`: `.2` slice t done (`SEMULITH-NR-0023`): the pulse unit.

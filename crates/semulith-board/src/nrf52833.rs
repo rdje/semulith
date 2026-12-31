@@ -60,7 +60,7 @@ const CYCLES: u64 = 4;
 /// Cycles of the devices in a microsecond.
 const MICROSECOND: u32 = 16;
 /// So many cycles of the devices pass at once at most while the processor sleeps.
-const NAP: u32 = 64;
+pub(crate) const NAP: u32 = 64;
 
 /// The numbers of the devices (§4.2.4), which are those of their interrupts.
 pub mod number {

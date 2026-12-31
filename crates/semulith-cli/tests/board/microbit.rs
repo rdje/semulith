@@ -453,3 +453,139 @@ fn a_run_can_stop_in_several_ways() {
         );
     }
 }
+
+/// The radio in r0, with the settings of the original MicroPython and a buffer at 0x20000200. A packet goes out or comes in as soon as the radio
+/// is ready, and then it turns itself off.
+const RADIO: &str = "
+        ldr r0, =0x40001000; ldr r5, =0x20000200; str.w r5, [r0, #0x504]; movs r1, #7; str.w r1, [r0, #0x508]
+        movs r1, #8; str.w r1, [r0, #0x514]; ldr r1, =0x02040020; str.w r1, [r0, #0x518]; ldr r1, =0x75626974; str.w r1, [r0, #0x51c]
+        movs r1, #1; str.w r1, [r0, #0x530]; movs r1, #2; str.w r1, [r0, #0x534]; ldr r1, =0x11021; str.w r1, [r0, #0x538]
+        ldr r1, =0xffff; str.w r1, [r0, #0x53c]; movs r1, #0x18; str.w r1, [r0, #0x554]; movs r1, #3; str.w r1, [r0, #0x200]
+";
+
+/// Half a millisecond after the power has come on, `Hi!` and the end of the line go out.
+const CALLS: &str = "
+        ldr r1, =0x21694804; str r1, [r5]; movs r1, #10; str r1, [r5, #4]
+        ldr r3, =10000; waits: subs r3, #1; bne waits
+        movs r1, #1; str r1, [r0]
+calls:  ldr.w r1, [r0, #0x110]; cmp r1, #0; beq calls
+done:   b done";
+
+/// The bytes of a packet that comes go to the terminal.
+const TELLS: &str = "
+        movs r1, #1; str r1, [r0, #4]
+hears:  ldr.w r1, [r0, #0x110]; cmp r1, #0; beq hears
+        adds r5, #1; str.w r5, [r2, #0x544]; movs r1, #4; str.w r1, [r2, #0x548]; movs r1, #1; str r1, [r2, #8]
+tells:  ldr.w r1, [r2, #0x120]; cmp r1, #0; beq tells
+done:   b done";
+
+#[test]
+fn two_boards_talk_by_radio() {
+    let made = |name: &str, body: &str| {
+        let body = format!("main: {BEGIN} {RADIO} {body}");
+        file(name, &[(0, &program(&body).bytes)])
+    };
+    let [calls, tells] = [made("microbit-calls", CALLS), made("microbit-tells", TELLS)];
+    let with = |other: &Path| format!("--by-radio={}", other.to_str().unwrap());
+    let (code, out, err) = run(&calls, &[&with(&tells)]);
+    assert_eq!((code, out.as_str()), (0, ""), "{err}");
+    let (first, other) = err
+        .split_once("the other board, with ")
+        .expect("its part of the report");
+    assert!(
+        first.contains("ended after ") && first.contains("the board was on for 0.00"),
+        "{err}"
+    );
+    assert!(other.contains("microbit-tells: pc = 0x"), "{err}");
+    assert!(other.contains("\n  the board was on for 0.00"), "{err}");
+    assert!(other.ends_with("\n  what it printed:\n  | Hi!\n"), "{err}");
+    let (code, out, err) = run(&tells, &[&with(&calls)]);
+    assert_eq!((code, out.as_str()), (0, "Hi!\n"), "{err}");
+    assert!(
+        !err.contains("what it printed") && !err.contains("crashed"),
+        "{err}"
+    );
+    // Alone it waits for ever, and nothing can wake it.
+    let (code, out, err) = run(&tells, &["--steps=20000"]);
+    assert_eq!((code, out.as_str()), (3, ""), "{err}");
+    assert!(!err.contains("the other board"), "{err}");
+}
+
+#[test]
+fn what_happens_to_the_other_board_is_said() {
+    let fails = file(
+        "microbit-other-fails",
+        &[(0, &program("main: udf #0").bytes)],
+    );
+    let quiet = file(
+        "microbit-other-quiet",
+        &[(0, &program("main: b main").bytes)],
+    );
+    let with = |other: &Path| format!("--by-radio={}", other.to_str().unwrap());
+    let (code, _, err) = run(&quiet, &[&with(&fails)]);
+    assert_eq!(code, 0, "{err}");
+    assert!(err.contains("\n  it crashed: HardFault at 0x"), "{err}");
+    let (code, _, err) = run(&fails, &[&with(&quiet)]);
+    assert_eq!(code, 1, "{err}");
+    assert!(!err.contains("it crashed"), "{err}");
+    let (code, _, err) = run(&quiet, &["--by-radio=no-program"]);
+    assert_eq!(code, 2, "{err}");
+    assert!(err.contains("no-program: "), "{err}");
+    let (code, _, err) = semulith(&["board", "run", "x", "--by-radio=y", "--board=uno-r3-lab-v0"]);
+    assert_eq!(code, 2, "{err}");
+    assert!(
+        err.contains("--by-radio: only microbit-v2-lab-v0 has a radio"),
+        "{err}"
+    );
+}
+
+/// The steps are those of the first board alone, and each board has its own lights.
+#[test]
+fn each_board_has_its_own_steps_and_lights() {
+    let counts = program("main: movs r0, #0; counts: adds r0, #1; b counts");
+    let counts = file("microbit-counts", &[(0, &counts.bytes)]);
+    let shines = "main: ldr r0, =0x50000000; ldr r1, =0x10200000; str.w r1, [r0, #0x518]; ldr r1, =1<<21; str.w r1, [r0, #0x508]; done: b done";
+    let shines = file("microbit-shines", &[(0, &program(shines).bytes)]);
+    let end = |err: &str| {
+        let line = err.lines().find(|line| line.starts_with("board run: "));
+        line.expect("how it ended").to_owned()
+    };
+    let steps = "--steps=5000";
+    let (code, _, alone) = run(&counts, &[steps]);
+    assert_eq!(code, 3, "{alone}");
+    let with = |other: &Path| format!("--by-radio={}", other.to_str().unwrap());
+    let (code, _, err) = run(&counts, &[steps, &with(&shines)]);
+    assert_eq!(code, 3, "{err}");
+    assert_eq!(end(&err), end(&alone));
+    let lights = "what the lights showed last:\n   # . . . .\n";
+    let (first, other) = err.split_once("the other board, with ").expect("its part");
+    assert!(!first.contains("lights") && other.contains(lights), "{err}");
+    let (_, _, err) = run(&shines, &[steps, &with(&counts)]);
+    let (first, other) = err.split_once("the other board, with ").expect("its part");
+    assert!(
+        first.contains("what the lights showed last:\n # . . . .\n") && !other.contains("lights"),
+        "{err}"
+    );
+}
+
+/// The first board sleeps for a tenth of a second. So long ago the other one had a light on, and that is not in its picture any more.
+#[test]
+fn an_old_light_of_the_other_board_is_gone() {
+    let sleeps = "main: ldr r0, =0x40008000; movs r1, #1; ldr r2, =3200; str.w r2, [r0, #0x540]; movs r2, #3; str.w r2, [r0, #0x508]; movs r2, #9; str.w r2, [r0, #0x510]
+        str.w r1, [r0, #0x200]; ldr r2, =1<<16; str.w r2, [r0, #0x304]; ldr r2, =0xe000e100; ldr r3, =1<<8; str r3, [r2]; str r1, [r0]
+        asleep: wfi; b asleep
+        irq: movs r2, #0; str.w r2, [r0, #0x140]; str r1, [r0, #4]; bx lr";
+    let blinks = "main: ldr r0, =0x50000000; ldr r1, =0x10200000; str.w r1, [r0, #0x518]; ldr r1, =1<<21; str.w r1, [r0, #0x508]
+        nop; nop; nop; nop; str.w r1, [r0, #0x50c]; asleep: wfi; b asleep";
+    let blinks = file("microbit-blinks", &[(0, &program(blinks).bytes)]);
+    let other = format!("--by-radio={}", blinks.to_str().unwrap());
+    let (code, _, err) = run_of("microbit-long-sleep", sleeps, &[&other]);
+    assert_eq!(code, 0, "{err}");
+    let dark = "   . . . . .\n".repeat(5);
+    assert!(
+        err.ends_with(&format!(
+            "  the board was on for 0.102 s\n  what the lights showed last:\n{dark}"
+        )),
+        "{err}"
+    );
+}
