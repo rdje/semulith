@@ -93,3 +93,10 @@ Entry shape (one `## SEMULITH-PUSH-NNNN — <timestamp>` block per act):
 - **Reason:** director 2026-12-23: 'Yes of course until GitHub CI turns green pushes are exceptional, so go ahead' - the same approval as SEMULITH-PUSH-0010, whose push the second suite run refused, so nothing went out; the repair (XTASK.26) goes with it; 5 commits since the last push
 - **Range:** origin/main..569b05c99df097334c505f2fe7e2ef417b96ea36 — 5 commit(s) since the last push, plus this record commit
 - **Suite:** `make ci` green at 569b05c99df097334c505f2fe7e2ef417b96ea36 before this record was written
+
+## SEMULITH-PUSH-0012 — 2026-12-31T11:49:09+0100
+
+- **Approved by:** the director
+- **Reason:** director 2026-12-31: 'Can you try to do an exceptional git push now, I mean at the next handoff-ready checkpoint ?' - one push of main at the clean checkpoint after SEMULITH-PT-0014; 213 commits since the last push
+- **Range:** origin/main..7b22ceb68188c3e5cc5390bfdf76adcc36f42299 — 213 commit(s) since the last push, plus this record commit
+- **Suite:** `make ci` green at 7b22ceb68188c3e5cc5390bfdf76adcc36f42299 before this record was written
