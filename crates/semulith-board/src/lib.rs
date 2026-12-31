@@ -127,6 +127,7 @@ pub mod rp2350_pads;
 pub mod rp2350_pll;
 pub mod rp2350_psm;
 pub mod rp2350_resets;
+pub mod rp2350_rosc;
 pub mod rp2350_sio;
 pub mod rp2350_ticks;
 pub mod rp2350_timer;

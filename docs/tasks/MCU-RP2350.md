@@ -151,6 +151,14 @@ RP2040's, which have models.
   A finding about the maker's library: for the watchdog it selects all parts but the two oscillators, as for the first Pico, and its comment says that these go on. The first part of the sequence is
   new and is selected, and table 490 says that this bit alone runs the full sequence, so both oscillators start again as well. The model follows the data sheet.
   Whether a part that a program forces into reset leaves it by itself is an open rule; in the model it stays until the bit is cleared.
+  Slice m (`2026-12-31`, `SEMULITH-PT-0015`; evidence target/hazard3/devices/rosc): **`rp2350-rosc-lab-v0`**, the ring oscillator, dossier, book and model
+  (`crates/semulith-board/src/rp2350_rosc.rs`). 48 rules, of which the data sheet leaves 23 open for a board, and 16 expected steps that were derived by hand from it.
+  Made from the RP2040's. New are random drives for the first two stages, a register that gives them a beginning, a divider of seven bits with another password, and a counter of sixteen bits.
+  The data sheet contradicts itself twice. Table 604 lets the shorter ranges keep the last stages of the ring, as in the RP2040, and the register lets them keep the first ones; section 8.3.6 says that
+  the first two are always in the ring, so the contract follows the register. And after a reset the divider is 8 by the section and by what it tells of the ROM, but 32 by the register: an open rule, and 8 in the model.
+  The maker's register description has 256 for the largest divider where the data sheet has 128. The contract follows the data sheet.
+  The laboratory's curve for the drive is another one than for the RP2040: a stage of the quadruple drive has a quarter of the delay. Two such stages of eight make the clock 23 percent faster, and the
+  data sheet says up to 22 for the random drives. In the model a random drive has the mean of its settings, so that the clock is steady.
 
 - ID: `MCU-RP2350.3` — **the chip, composed**
   Status: `pending`
@@ -167,7 +175,7 @@ RP2040's, which have models.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2350.1` | `active` | slice c: `h3.block` and `h3.unblock`, the breakpoints; done: a and b |
-| 2 | `MCU-RP2350.2` | `active` | slice m: the ring oscillator; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions, the processors' own block, the timers, the watchdog, the boot RAM, the power-on machine |
+| 2 | `MCU-RP2350.2` | `active` | slice n: the flash interface; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions, the processors' own block, the timers, the watchdog, the boot RAM, the power-on machine, the ring oscillator |
 
 ## Decisions
 
@@ -200,6 +208,7 @@ RP2040's, which have models.
 | `2026-12-31` | `MCU-RP2350.2` j | the tests, checks and planted faults of the watchdog | 1323 tests pass; 48 of 48 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` k | the tests, checks and planted faults of the boot RAM | 1342 tests pass; 30 of 30 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` l | the tests, checks and planted faults of the power-on machine | 1349 tests pass; 61 of 61 faults caught |
+| `2026-12-31` | `MCU-RP2350.2` m | the tests, checks and planted faults of the ring oscillator | 1358 tests pass; 114 of 114 faults caught |
 
 ## Commit Log
 
@@ -219,6 +228,7 @@ RP2040's, which have models.
 | `MCU-RP2350.2` j | `SEMULITH-PT-0012` | the watchdog |
 | `MCU-RP2350.2` k | `SEMULITH-PT-0013` | the boot RAM |
 | `MCU-RP2350.2` l | `SEMULITH-PT-0014` | the power-on machine |
+| `MCU-RP2350.2` m | `SEMULITH-PT-0015` | the ring oscillator |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -334,8 +344,17 @@ RP2040's, which have models.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1349 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2350.2` slice m (`2026-12-31`, `SEMULITH-PT-0015`):
+
+- [x] **ROOT CAUSE (the issue)** — the ring oscillator of the RP2350 had no model: `git ls-files crates/semulith-board/src/rp2350_rosc.rs` named no file.
+- [x] **FIX** — `profiles/rp2350-rosc-lab-v0/`, `docs/models/rp2350-rosc-lab-v0/`, `crates/semulith-board/src/rp2350_rosc.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1358 passed; 0 failed`, with the 16 expected steps and 96 checks; `python3 -B target/hazard3/devices/mutate.py rosc rp2350_rosc` → 114 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1358 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.2` slice m done (`SEMULITH-PT-0015`): the ring oscillator.
 - `2026-12-31`: `.2` slice l done (`SEMULITH-PT-0014`): the power-on machine.
 - `2026-12-31`: `.2` slice k done (`SEMULITH-PT-0013`): the boot RAM.
 - `2026-12-31`: `.2` slice j done (`SEMULITH-PT-0012`): the watchdog.

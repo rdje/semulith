@@ -117,6 +117,8 @@ Registered units:
   of the RP2350: 1024 bytes for the program in the ROM, and the locks with which programs share what it uses. No board composes it yet.
 - **`rp2350-psm-lab-v0`** (kind: device) — `docs/models/rp2350-psm-lab-v0/`. The power-on state machine
   of the RP2350: the order in which 25 parts of the chip come out of reset, and which of them the watchdog restarts. No board composes it yet.
+- **`rp2350-rosc-lab-v0`** (kind: device) — `docs/models/rp2350-rosc-lab-v0/`. The ring
+  oscillator of the RP2350, its first clock after a power-up. No board composes it yet.
 - **`rp2040-psm-lab-v0`** (kind: device) — `docs/models/rp2040-psm-lab-v0/`. The power-on state machine
   of the RP2040: the order in which 17 parts of the chip come out of reset, and which of them the watchdog restarts. No board composes it yet.
 - **`rp2040-vreg-lab-v0`** (kind: device) — `docs/models/rp2040-vreg-lab-v0/`. The supply of the core and the

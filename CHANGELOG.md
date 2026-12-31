@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0015 (leaf MCU-RP2350.2 slice m) — The ring oscillator of the RP2350
+
+The chip of the Raspberry Pi Pico 2 starts with a clock that needs no crystal. It has a model now. Against the first Pico the speed of this clock can
+change at random, so that nobody reads secrets from the supply current; in the model it is steady, at the mean. The data sheet gives two values for the
+divider after a reset, 8 and 32, and the contract leaves that open. It has 48 rules, and 114 mistakes planted on purpose were all caught. No
+board uses it yet.
+
 ## SEMULITH-PT-0014 (leaf MCU-RP2350.2 slice l) — The power-on state machine of the RP2350
 
 The sequence that wakes the chip of the Raspberry Pi Pico 2 has a model: 25 parts come out of reset one after another, and the processors last. A program
@@ -263,10 +270,4 @@ The contract has 49 rules, and each of 142 changes to single lines was noticed b
 The chip of the micro:bit has two clocks, and the part that controls them has a model now. A program starts a crystal before it uses the radio, and the slow clock of 32,768 Hz before it counts
 seconds. The model gives that clock edge by edge, without a rounding error. It also has the calibration of the oscillator inside the chip and the timer for the next one.
 The contract has 61 rules, and each of 160 changes to single lines was noticed by a test.
-
-## SEMULITH-NR-0010 (leaf MCU-NRF52833.2 slice j) — A program for the micro:bit can ask why the chip was reset
-
-The chip of the micro:bit has a power control, and it has a model now. It warns a program before the battery is empty, turns sections of the memory off, and puts the chip into its deepest sleep.
-After a reset it says why it came, and two bytes outlive the reset: with them a program leaves a message for the next start. The contract has 54 rules, and each of 202 changes to single
-lines was noticed by a test.
 
