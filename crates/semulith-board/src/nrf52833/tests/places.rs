@@ -87,6 +87,18 @@ pub(super) fn deeds() -> Vec<Deed> {
         (0x000, 1),
     ];
     add(7, &before, [4, 0x104, 1], 80, true);
+    // A sequence with one value and periods of a hundred cycles. A shortcut stops the unit at the end of the first one.
+    for number in [28, 33, 34, 45] {
+        let before = [
+            (0x500, 1),
+            (0x508, 100),
+            (0x520, 0x2000_0100),
+            (0x524, 1),
+            (0x560, 13),
+            (0x200, 1),
+        ];
+        add(number, &before, [8, 0x118, 6], 100, true);
+    }
     // A hundred cycles, and the timer stops there. The last two have six registers for it.
     for number in [8, 9, 10, 26, 27] {
         let before = [(0x540, 100), (0x510, 0), (0x200, 1 << 8)];
@@ -231,6 +243,7 @@ fn stops(number: u32) -> &'static [u64] {
         0 | 2 | 40 => &[0x04, 0x0C],
         3 | 4 => &[0x14],
         7 => &[0x08],
+        28 | 33 | 34 | 45 => &[0x04, 0x10],
         8..=10 | 26 | 27 => &[0x04, 0x10],
         11..=13 | 17 | 36 => &[0x04],
         _ => &[],
@@ -322,7 +335,7 @@ fn a_device_at_work_is_no_rest() {
 }
 
 /// What the devices have, but for the memories and the random numbers.
-fn state(bench: &Bench) -> [String; 15] {
+fn state(bench: &Bench) -> [String; 16] {
     let rest = &bench.chip.rest;
     [
         format!("{:?}", rest.lists),
@@ -339,6 +352,7 @@ fn state(bench: &Bench) -> [String; 15] {
         format!("{:?}", rest.serials),
         format!("{:?}", rest.older),
         format!("{:?}", rest.masters),
+        format!("{:?}", rest.pulses),
         format!(
             "{:?}",
             (
@@ -394,7 +408,7 @@ fn a_reset_reaches_every_device() {
         case.extend([(base + 0x304, 1 << deed.bit), (base + deed.task, 1)]);
         cases.push(case);
     }
-    let mut changed = [false; 15];
+    let mut changed = [false; 16];
     for case in &cases {
         let mut bench = Bench::new("main: b main");
         for (addr, data) in case {
@@ -410,7 +424,7 @@ fn a_reset_reaches_every_device() {
         assert!(!bench.chip.rest.random.is_running() && !bench.chip.rests());
     }
     assert_eq!(
-        changed, [true; 15],
+        changed, [true; 16],
         "each of them was something else before"
     );
 }

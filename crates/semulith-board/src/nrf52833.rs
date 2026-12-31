@@ -9,7 +9,7 @@
 //! happens whole at its beginning; then its cycles pass for everything else, those among them that a memory makes it wait.
 //!
 //! What has no model yet: the radio and what encrypts for it, the NFC tag, the serial interface SPI, the
-//! comparators, the decoder, the pulse and sound units, and USB. An access to one of them is a fault, and counted.
+//! comparators, the decoder, the sound units, and USB. An access to one of them is a fault, and counted.
 
 pub mod bus;
 pub mod pins;
@@ -24,6 +24,7 @@ use crate::nrf52833_mwu::Watch;
 use crate::nrf52833_nvmc::Flash;
 use crate::nrf52833_power::{Part, Power, Reset, Section, Supply, Waker};
 use crate::nrf52833_ppi::Interconnect;
+use crate::nrf52833_pwm::Pulses;
 use crate::nrf52833_rng::RandomNumbers;
 use crate::nrf52833_rtc::Counter;
 use crate::nrf52833_saadc::Converter;
@@ -89,22 +90,30 @@ pub mod number {
     pub const EGU0: u32 = 20;
     /// The last two timers, one after the other.
     pub const TIMER3: u32 = 26;
+    /// The first pulse unit.
+    pub const PWM0: u32 = 28;
     /// The controller of the flash, and the access lists beside it.
     pub const NVMC_ACL: u32 = 30;
     /// The interconnect.
     pub const PPI: u32 = 31;
     /// The watcher of the memory.
     pub const MWU: u32 = 32;
+    /// The second pulse unit.
+    pub const PWM1: u32 = 33;
+    /// The third one.
+    pub const PWM2: u32 = 34;
     /// The third counter.
     pub const RTC2: u32 = 36;
     /// The floating-point unit of the processor.
     pub const FPU: u32 = 38;
     /// The second serial port.
     pub const UARTE1: u32 = 40;
+    /// The fourth pulse unit.
+    pub const PWM3: u32 = 45;
 }
 use number::{
-    CLOCK_POWER, EGU0, FPU, GPIOTE, MWU, NVMC_ACL, PPI, RNG, RTC0, RTC1, RTC2, SAADC, TEMP, TIMER0,
-    TIMER3, TWIM0, TWIM1, UARTE0, UARTE1, WDT,
+    CLOCK_POWER, EGU0, FPU, GPIOTE, MWU, NVMC_ACL, PPI, PWM0, PWM1, PWM2, PWM3, RNG, RTC0, RTC1,
+    RTC2, SAADC, TEMP, TIMER0, TIMER3, TWIM0, TWIM1, UARTE0, UARTE1, WDT,
 };
 
 /// What the chip's owner knows and the specification leaves open.
@@ -194,6 +203,7 @@ struct Rest {
     /// The port at the address of the first one. The two share their registers, and one of them is on.
     older: OlderSerial,
     masters: [Master; 2],
+    pulses: [Pulses; 4],
     wiring: Wiring,
     /// The interrupts that the devices request, but for that of the processor's own unit.
     lines: u64,
@@ -473,6 +483,7 @@ impl Rest {
             serials: [Serial::new(), Serial::new()],
             older: OlderSerial::new(),
             masters: [Master::new(), Master::new()],
+            pulses: std::array::from_fn(|_| Pulses::new()),
             wiring: Wiring::new(),
             lines: 0,
             lost: 0,
@@ -502,6 +513,7 @@ impl Rest {
         self.notes.resets += u64::from(why != Reset::PowerOn);
         self.older = OlderSerial::new();
         self.masters.fill_with(Master::new);
+        self.pulses.fill_with(Pulses::new);
         if why.reaches(Part::Pins) {
             self.ports = ports();
         }
@@ -539,6 +551,10 @@ impl Rest {
             WDT => &mut self.watchdog,
             EGU0..=25 => &mut self.egus[at(EGU0)],
             PPI => &mut self.interconnect,
+            PWM0 => &mut self.pulses[0],
+            PWM1 => &mut self.pulses[1],
+            PWM2 => &mut self.pulses[2],
+            PWM3 => &mut self.pulses[3],
             MWU => &mut self.watch,
             _ => return None,
         };
@@ -597,7 +613,9 @@ impl Rest {
                     self.clock.turn_off();
                 }
             }
-            GPIOTE | UARTE0 | UARTE1 | TWIM0 | TWIM1 => self.wiring.retake(),
+            GPIOTE | UARTE0 | UARTE1 | TWIM0 | TWIM1 | PWM0 | PWM1 | PWM2 | PWM3 => {
+                self.wiring.retake();
+            }
             RTC0 | RTC1 | RTC2 | WDT => self.need_slow_clock(),
             _ => {}
         }
@@ -612,6 +630,7 @@ impl Rest {
             || self.serials.iter().any(Serial::is_working)
             || self.older.is_working()
             || self.masters.iter().any(Master::is_working)
+            || self.pulses.iter().any(Pulses::is_working)
             || self.flash.is_busy()
     }
 
@@ -700,6 +719,7 @@ impl Rest {
         }
         self.serial_lines();
         self.two_wires();
+        self.pulses();
         self.converts(around);
         self.pins_move(around)
     }
@@ -780,6 +800,23 @@ impl Rest {
         }
     }
 
+    /// The pulse units work for a cycle.
+    fn pulses(&mut self) {
+        for (n, place) in [PWM0, PWM1, PWM2, PWM3].into_iter().enumerate() {
+            let unit = &mut self.pulses[n];
+            if !unit.is_working() {
+                continue;
+            }
+            let before = unit.outputs();
+            let (ram, lost) = (&mut self.ram, self.lost);
+            unit.advance(1, &mut Memory { ram, lost });
+            if unit.outputs() != before {
+                self.wiring.retake();
+            }
+            self.hear(place);
+        }
+    }
+
     /// The converter works for a cycle. A pin has the voltage that the outside makes there. If it makes none, the pin is at one of the two
     /// levels, or nothing drives it.
     fn converts<A: Around>(&mut self, around: &mut A) {
@@ -815,6 +852,7 @@ impl Rest {
             &self.pin_events,
             &[outputs[0], outputs[1], self.older.outputs()],
             &self.masters.each_ref().map(Master::lines),
+            self.pulses.iter().map(Pulses::outputs),
             around,
         );
         self.notes.fights += u64::from(self.wiring.fights());

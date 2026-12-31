@@ -12,6 +12,7 @@ mod memory;
 mod outside;
 mod places;
 mod power;
+mod pulses;
 mod signals;
 mod watch;
 

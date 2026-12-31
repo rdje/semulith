@@ -150,6 +150,13 @@ event can start a task of another device by itself, through an interconnect.
   Sounds, analog output and strips of lights need the pulse unit, `spi` needs that interface, and `radio` the radio: a program that uses one of them gets a fault.
   Two things it does are not in the product specification. It turns the converter off and on by a register at 0xFFC and restores three words from 0x640 on, as the maker's list of errors of the chip asks. The model has no such registers, and counts these accesses.
   Left for the board: the logo and the rings feel a finger by the time in which their line rises. Here a line rises at once, and `pin_logo.is_touched()` answers `True`. The microphone gives no voltage yet.
+  Slice t (`2026-12-31`, `SEMULITH-NR-0023`; evidence target/nrf/devices/pwm): **`nrf52833-pwm-lab-v0`**, the pulse unit, dossier, book and model
+  (`crates/semulith-board/src/nrf52833_pwm.rs`). 64 rules, of which the product specification leaves 23 open for a board, and 30 expected steps that were derived by hand from it.
+  The chip has all four units at once, with their interrupts 28, 33, 34 and 45. While one makes pulses its pins are its own, and afterwards they go back to their registers.
+  With them MicroPython on the micro:bit V2 plays notes, speaks, drives a strip of lights and dims a pin. It plays from two buffers in turn, with a value for each of 44,199 periods in a second. The pin of the loudspeaker was
+  looked at: `music.pitch(440, 200)` has a wave of 2,266 microseconds, which is 441 Hz, and the notes C4 and E4 have 262 and 330 Hz. The program believes in 44,100 values a second, so every note is a little high, as on a real board.
+  Left for the board: nobody listens to the loudspeaker yet.
+  Left open and worth a measurement on a board: how long a start takes, and what a unit that is turned off does with its period.
 
 - ID: `MCU-NRF52833.3` — **the chip, composed**
   Status: `active` (`2026-12-31`)
@@ -207,7 +214,7 @@ event can start a task of another device by itself, through an interconnect.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-NRF52833.2` | `active` | slice t: the pulse unit; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists, the factory registers, the older serial port, the two-wire master, the memory watch unit, the analog-to-digital converter |
+| 1 | `MCU-NRF52833.2` | `active` | slice u: the SPI master; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists, the factory registers, the older serial port, the two-wire master, the memory watch unit, the analog-to-digital converter, the pulse unit |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
 | 3 | `MCU-NRF52833.3` | `active` | slice b: more devices; done: the chip |
 | 4 | `MCU-NRF52833.4` | `active` | slice c: its description, judged by rules; done: the motion sensor, the board as a machine and its command |
@@ -251,6 +258,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-31` | `MCU-NRF52833.4` b | the board's and the command's tests; the book's example and a program of Zephyr; changed lines and planted faults | 1127 and 125 tests pass; the C program of the book greets, draws, answers and ends; 182 of 182 changed lines and 50 of 50 faults caught |
 | `2026-12-31` | `MCU-NRF52833.2` r | the tests and checks of the memory watch unit; every line of the model changed in turn | 1142 tests pass; 113 of 113 changes noticed |
 | `2026-12-31` | `MCU-NRF52833.2` s | the tests and checks of the analog-to-digital converter; every line of the model changed in turn | 1163 tests pass; 277 of 277 changes noticed |
+| `2026-12-31` | `MCU-NRF52833.2` t | the tests and checks of the pulse unit; every line of the model changed in turn | 1176 tests pass; 227 of 227 changes noticed |
 
 ## Commit Log
 
@@ -278,6 +286,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.4` b | `SEMULITH-NR-0020` | `microbit-v2-lab-v0`: `microbit.rs`, and `semulith board run --board microbit-v2-lab-v0` |
 | `MCU-NRF52833.2` r | `SEMULITH-NR-0021` | the memory watch unit |
 | `MCU-NRF52833.2` s | `SEMULITH-NR-0022` | the analog-to-digital converter |
+| `MCU-NRF52833.2` t | `SEMULITH-NR-0023` | the pulse unit |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -457,8 +466,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1163 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-NRF52833.2` slice t (`2026-12-31`, `SEMULITH-NR-0023`):
+
+- [x] **ROOT CAUSE (the issue)** — the pulse unit of the nRF52833 had no model: `git ls-files crates/semulith-board/src/nrf52833_pwm.rs` named no file.
+- [x] **FIX** — `profiles/nrf52833-pwm-lab-v0/`, `docs/models/nrf52833-pwm-lab-v0/`, `crates/semulith-board/src/nrf52833_pwm.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`, and the places of the four in the chip: `nrf52833.rs`, `nrf52833/pins.rs`, `nrf52833/tests/pulses.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1176 passed; 0 failed`, with the 30 expected steps and 128 checks; `python3 -B target/avr/allmut.py 4 nrf52833_pwm.rs` → 227 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1176 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.2` slice t done (`SEMULITH-NR-0023`): the pulse unit.
 - `2026-12-31`: `.2` slice s done (`SEMULITH-NR-0022`): the analog-to-digital converter.
 - `2026-12-31`: `.2` slice r done (`SEMULITH-NR-0021`): the memory watch unit.
 - `2026-12-31`: `.4` slice b (`SEMULITH-NR-0020`): the micro:bit V2 runs programs from the command.

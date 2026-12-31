@@ -168,6 +168,8 @@ Registered units:
   unit of the nRF52833, the chip of the micro:bit: events when the processor touches a watched address. The chip has it.
 - **`nrf52833-saadc-lab-v0`** (kind: device) — `docs/models/nrf52833-saadc-lab-v0/`. The analog-to-digital
   converter of the nRF52833, the chip of the micro:bit: voltages at eight pins become numbers in the memory. The chip has it.
+- **`nrf52833-pwm-lab-v0`** (kind: device) — `docs/models/nrf52833-pwm-lab-v0/`. A pulse unit of the
+  nRF52833, the chip of the micro:bit: four pins that are high for a part of each period, from values in the memory. The chip has four.
 - **`lsm303agr-lab-v0`** (kind: device) — `docs/models/lsm303agr-lab-v0/`. A sensor for
   acceleration and for the magnetic field, which the micro:bit V2 has on two wires. No board composes it yet.
 - **`virtio-net-lab-v0`** (kind: device) — `docs/models/virtio-net-lab-v0/`. A network card: the network

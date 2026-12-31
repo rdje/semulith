@@ -26,6 +26,8 @@ pub struct Levels {
 
 /// The two pins that a device drives, with their levels: RTS and TXD of a serial port, SCL and SDA of a two-wire master.
 pub(super) type Outputs = [Option<(u32, bool)>; 2];
+/// The same for a device with four pins.
+pub(super) type Four = [Option<(u32, bool)>; 4];
 
 /// What the wires had when they were looked at last.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -124,10 +126,11 @@ impl Wiring {
         events: &PinEvents,
         serials: &[Outputs; 3],
         masters: &[Outputs; 2],
+        fours: impl Iterator<Item = Four>,
         around: &mut A,
     ) -> bool {
         if std::mem::take(&mut self.is_retaken) {
-            take(ports, events, serials, masters);
+            take(ports, events, serials, masters, fours);
             self.is_rewired = true;
         }
         let is_rewired = std::mem::take(&mut self.is_rewired);
@@ -175,13 +178,20 @@ impl Wiring {
     }
 }
 
-/// The serial ports, the two-wire masters and the channels for events take their pins, and every other pin goes back to its registers.
-fn take(ports: &mut [Port; 2], events: &PinEvents, serials: &[Outputs; 3], masters: &[Outputs; 2]) {
+/// The serial ports, the two-wire masters, the pulse units and the channels for events take their pins, and every other pin goes back to its registers.
+fn take(
+    ports: &mut [Port; 2],
+    events: &PinEvents,
+    serials: &[Outputs; 3],
+    masters: &[Outputs; 2],
+    fours: impl Iterator<Item = Four>,
+) {
     let mut taken = [Taken::default(); PINS as usize];
     for (pin, taken) in (0..).zip(&mut taken) {
         *taken = events.taken(pin as usize / 32, pin % 32);
     }
-    for (pin, level) in serials.iter().flatten().flatten().copied() {
+    let pushed = serials.iter().flatten().copied().chain(fours.flatten());
+    for (pin, level) in pushed.flatten() {
         if let Some(taken) = taken.get_mut(pin as usize) {
             (taken.is_output, taken.level) = (Some(true), Some(level));
         }

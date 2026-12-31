@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0023 (leaf MCU-NRF52833.2 slice t) — The micro:bit's chip makes pulses, and MicroPython plays music
+
+A program for the micro:bit V2 can use pulses now: a pin that is high for a part of each period. A light is dimmed that way, a servo turns, a strip of lights gets its colours, and the loudspeaker plays.
+In the original MicroPython `music`, `speech`, `audio`, `neopixel` and `write_analog` run. The notes have the right pitch at the pin of the loudspeaker. You cannot hear them yet, because nothing listens to that pin.
+
+The chip has four such units with four pins each. A unit takes its values from the memory by itself, one after the other, and can play two rows of them in turn. The contract has 64 rules, and each of
+227 changes to single lines was noticed by a test. The interface SPI and the radio are still missing.
+
 ## SEMULITH-NR-0022 (leaf MCU-NRF52833.2 slice s) — MicroPython runs on the micro:bit
 
 The original MicroPython of the micro:bit V2 runs, unchanged, from its `.hex` file. It greets, and answers what you type: it calculates, shows a heart on the display, and tells the
@@ -251,12 +259,4 @@ slave, waits for a chip that holds the clock, and gives way when another master 
 
 The contract has 54 rules, and 14 of them are points that the data sheet leaves open. In the tests a program reads and writes a memory that knows nothing of the model, another master does the same with the model, and four chips on one bus send each other 240 messages, of
 which every one arrives whole. Each of 235 changes to single lines of the model was noticed by a test.
-
-## SEMULITH-AV-0013 (leaf MCU-AVR.2 slice k) — The Arduino UNO can reach a memory card
-
-The SPI port of the ATmega328P has a model. Memory cards, displays and many sensors are connected this way: one chip gives a clock, and with each period of it a bit goes in each direction. The model is a master or a slave, has the four modes of the clock and
-both orders of the bits, and becomes a slave by itself when another master wants to speak.
-
-The contract has 35 rules, and 13 of them are points that the data sheet leaves open. The tests compare each cycle of a byte with the two figures of the data sheet in all 64 settings, and two models exchange bytes with each other at every rate that a slave can follow.
-Each of 153 changes to single lines of the model was noticed by a test.
 

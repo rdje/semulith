@@ -53,7 +53,7 @@ any other one. So is what the processor saves and loads by itself around an inte
 **Rest.** The chip rests when its processor sleeps, or jumps to where it is, and no device runs that could wake it. A board ends a run then.
 
 **What has no model.** The radio and what encrypts for it, the NFC tag, the serial interface SPI, the comparators, the decoder of a
-turning knob, the pulse and sound units, and USB. An access is a fault, and counted, so that a program does not go on
+turning knob, the sound units, and USB. An access is a fault, and counted, so that a program does not go on
 with zeros that look like an answer.
 
 ## What follows
