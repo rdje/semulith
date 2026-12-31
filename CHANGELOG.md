@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0006 (leaf MCU-RP2350.2 slice d) — The PLL of the RP2350
+
+The PLL of the Raspberry Pi Pico 2 has a model. It makes 150 MHz out of the crystal's 12, and unlike the one of the first Pico it notes when it loses
+its lock and can interrupt then. The contract has 30 rules and a book that shows how a program starts it. 94 mistakes planted on purpose were
+all caught. No board uses it yet.
+
 ## SEMULITH-PT-0005 (leaf MCU-RP2350.2 slice c) — The crystal oscillator of the RP2350
 
 The crystal oscillator of the Raspberry Pi Pico 2 has a model. It looks like that of the first Pico and behaves otherwise: a wrong code leaves it as
@@ -256,11 +262,5 @@ lines was noticed by a test. One of my own checks had been too weak to tell two 
 
 A special part of the micro:bit's microcontroller lets one device start another while the processor sleeps: a button can start a timer, and the timer a measurement. This interconnect has a
 model. It has 32 channels, twelve of which are wired for good, and six groups that a task switches on and off together. The contract has 21 rules, and each of 65 changes to
-single lines was noticed by a test.
-
-## SEMULITH-NR-0002 (leaf MCU-NRF52833.2 slice b) — A timer for the micro:bit
-
-The timers of the micro:bit's microcontroller have a model. One counts the periods of a clock of 16 MHz or the calls of a task, in 8, 16, 24 or 32 bits. It tells when it has reached one of
-up to six values, can stop or start again by itself then, and keeps its value for a program on request. The contract has 37 rules, and each of 120 changes to
 single lines was noticed by a test.
 

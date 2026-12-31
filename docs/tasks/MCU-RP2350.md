@@ -90,6 +90,12 @@ RP2040's, which have models.
   runs. So it has a model of its own.
   Choice worth naming: the two fields of `CTRL` read what was written, valid or not. The data sheet does not say it. The maker's library, which the data sheet prints, writes 0 to the switch
   and then sets the bits of the code in it. It would fail if the field still held the code before. Rejected: to read what is in effect.
+  Slice d (`2026-12-31`, `SEMULITH-PT-0006`; evidence target/hazard3/devices/pll): **`rp2350-pll-lab-v0`**, the PLL, dossier, book and model
+  (`crates/semulith-board/src/rp2350_pll.rs`). 30 rules, of which the data sheet leaves 14 open for a board, and 23 expected steps that were derived by hand from it.
+  Made from the RP2040's, whose four registers it has. New is the interrupt for a lost lock. The data sheet gives it one sentence, so four of the rules about it are open.
+  Choice worth naming: only the moment counts in which a lock is lost, so a PLL that has not locked yet has set no flag. Rejected: a flag that is set as long as there is no lock. It would
+  stand after every power-up, where the table has 0.
+  The section, its figure and the maker's program give 750 MHz as the lowest frequency of the oscillator, and the text above the register 400. The model takes 750.
 
 - ID: `MCU-RP2350.3` — **the chip, composed**
   Status: `pending`
@@ -106,7 +112,7 @@ RP2040's, which have models.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2350.1` | `active` | slice c: `h3.block` and `h3.unblock`, the breakpoints; done: a and b |
-| 2 | `MCU-RP2350.2` | `active` | slice d: the PLL; done: the reset controller, the tick generators, the crystal oscillator |
+| 2 | `MCU-RP2350.2` | `active` | slice e: the clock generators; done: the reset controller, the tick generators, the crystal oscillator, the PLL |
 
 ## Decisions
 
@@ -130,6 +136,7 @@ RP2040's, which have models.
 | `2026-12-31` | `MCU-RP2350.2` a | the tests, checks and planted faults of the reset controller | 1234 tests pass; 30 of 30 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` b | the tests, checks and planted faults of the tick generators | 1242 tests pass; 37 of 37 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` c | the tests, checks and planted faults of the crystal oscillator | 1249 tests pass; 84 of 84 faults caught |
+| `2026-12-31` | `MCU-RP2350.2` d | the tests, checks and planted faults of the PLL | 1257 tests pass; 94 of 94 faults caught |
 
 ## Commit Log
 
@@ -140,6 +147,7 @@ RP2040's, which have models.
 | `MCU-RP2350.2` a | `SEMULITH-PT-0003` | the reset controller |
 | `MCU-RP2350.2` b | `SEMULITH-PT-0004` | the tick generators |
 | `MCU-RP2350.2` c | `SEMULITH-PT-0005` | the crystal oscillator |
+| `MCU-RP2350.2` d | `SEMULITH-PT-0006` | the PLL |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -183,8 +191,17 @@ RP2040's, which have models.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1249 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2350.2` slice d (`2026-12-31`, `SEMULITH-PT-0006`):
+
+- [x] **ROOT CAUSE (the issue)** — the PLL of the RP2350 had no model: `git ls-files crates/semulith-board/src/rp2350_pll.rs` named no file.
+- [x] **FIX** — `profiles/rp2350-pll-lab-v0/`, `docs/models/rp2350-pll-lab-v0/`, `crates/semulith-board/src/rp2350_pll.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1257 passed; 0 failed`, with the 23 expected steps and 60 checks; `python3 -B target/hazard3/devices/mutate.py pll rp2350_pll` → 94 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1257 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.2` slice d done (`SEMULITH-PT-0006`): the PLL.
 - `2026-12-31`: `.2` slice c done (`SEMULITH-PT-0005`): the crystal oscillator.
 - `2026-12-31`: `.2` slice b done (`SEMULITH-PT-0004`): the tick generators.
 - `2026-12-31`: `.2` slice a done (`SEMULITH-PT-0003`): the reset controller.
