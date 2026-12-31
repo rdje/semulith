@@ -18,6 +18,7 @@ import matched_gpr_artifacts as F
 import matched_gpr_receipt as M
 import probe_matched_gpr_artifacts as P
 import probe_matched_gpr_identity as I
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -45,6 +46,7 @@ def fixture():
 
 
 class ReceiptTests(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         parent = ROOT / "target/p4-system-14/a31/receipt-fixtures"
         parent.mkdir(parents=True, exist_ok=True)

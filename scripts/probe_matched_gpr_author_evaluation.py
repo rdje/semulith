@@ -16,11 +16,13 @@ import matched_gpr_evaluation as E
 import probe_matched_gpr_evaluation as P
 import probe_matched_gpr_image_evaluation as PI
 import probe_matched_gpr_impact as PH
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 class AuthorEvaluationTests(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         base = ROOT / "target/p4-system-14/a42s/fixtures"
         base.mkdir(parents=True, exist_ok=True)

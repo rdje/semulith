@@ -117,3 +117,4 @@ up, to the records beside the index.
 | [A chip's known faults are part of its model (2026-12-31)](../decision_a-chips-known-faults-are-its-model.md) | `decision` | Does a model follow the architecture or the chip where a published erratum says that they differ? |
 | [What the RP2350's data sheet leaves open (2026-12-31)](../decision_what-the-rp2350-leaves-open.md) | `decision` | What does the model of the RP2350 do where the data sheet says nothing, and which parts of the chip does it not have? |
 | [The computer at the USB cable is the project's own (2026-12-31)](../decision_the-computer-at-the-usb-cable.md) | `decision` | Who is at the other end of a board's USB cable, and what does the user see of it? |
+| [The tests of a class share one folder (2026-12-31)](../decision_tests-reuse-their-folder.md) | `decision` | Why may a test not build a folder of its own, what does it do instead, and how are file events counted? |

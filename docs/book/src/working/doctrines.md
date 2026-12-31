@@ -13,6 +13,18 @@ merely discouraged:
 
 `make gate` is that command. Thirteen checks run today.
 
+## What the gate leaves on your computer
+
+The checks work in scratch folders below `target/`, and they remove them. On a Mac every file made or removed is also an event that the system's
+`fseventsd` keeps in memory. A commit used to make 1.6 million of them, and after some days that program held 33 GB. The tests of a
+class share one folder now, which is put back between them, and a commit makes about 516,000. To see how many a command makes, and where:
+
+```console
+$ python3 -B scripts/file_events.py -- bash scripts/check_unit_books.sh
+```
+
+If `fseventsd` has grown large anyway (Activity Monitor shows it), a restart of the computer empties it.
+
 ## When the gate answers a check from an earlier run
 
 Six of the project's checks take about twenty minutes together. On a commit that only records work, they are answered from their last green run, and the gate takes about two minutes.

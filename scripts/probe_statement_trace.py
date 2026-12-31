@@ -15,6 +15,7 @@ import tempfile
 import unittest
 
 import dispositions as DS
+from reused_folder import reused_folder
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -62,14 +63,16 @@ def load_module(workdir: Path):
 
 class Trace(unittest.TestCase):
     def setUp(self):
+        self.folder()
+        self.M = load_module(self.root)
+
+    @reused_folder
+    def folder(self):
         (ROOT / "target" / "tmp").mkdir(parents=True, exist_ok=True)
         self.dir = tempfile.TemporaryDirectory(dir=ROOT / "target" / "tmp")
+        self.addCleanup(self.dir.cleanup)
         self.root = Path(self.dir.name)
-        self.M = load_module(self.root)
         self.profile = self.root / "profiles" / "fx"; self.profile.mkdir(parents=True)
-
-    def tearDown(self):
-        self.dir.cleanup()
 
     def holds(self, clauses, properties=("p0", "p1"), limitation="l"):
         return self.M.measure(STATEMENT, clauses, list(properties), limitation)

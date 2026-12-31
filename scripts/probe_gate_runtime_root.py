@@ -15,6 +15,7 @@ import unittest
 from hang_guard import HANG
 import gate_report as G
 import record_catalog as C
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 PROFILE = ROOT / "profiles/rv64gc-lab-v0"
@@ -75,6 +76,7 @@ class RuntimeRootTests(unittest.TestCase):
         cls.expected = G.contract_measure(
             PROFILE, G.R.load(PROFILE / "contract-obligations.sexp"))
 
+    @reused_folder
     def setUp(self):
         base = ROOT / "target/gate-runtime-root-controls"
         base.mkdir(parents=True, exist_ok=True)

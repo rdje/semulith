@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from reused_folder import reused_folder
 sys.dont_write_bytecode = True
 
 import argparse
@@ -88,6 +89,22 @@ else:raise SystemExit(9)
 
 class CohortTests(unittest.TestCase):
     def setUp(self):
+        self.folder()
+        module_name = "cleanup_fixture_" + hashlib.sha256(str(self.root).encode()).hexdigest()
+        spec = importlib.util.spec_from_file_location(module_name, self.source)
+        self.m = importlib.util.module_from_spec(spec)
+        sys.modules[module_name] = self.m
+        self.addCleanup(sys.modules.pop, module_name)
+        spec.loader.exec_module(self.m)
+        self.real_inventory = self.m.tracked_paths
+        self.tracked = set()
+        self.inventory_patch = patch.object(self.m, "tracked_paths", side_effect=lambda root: frozenset(self.tracked))
+        self.inventory_patch.start()
+        self.addCleanup(self.inventory_patch.stop)
+        self.work = "target/artifact-cleanup/review"
+
+    @reused_folder
+    def folder(self):
         base = ROOT / "target/artifact-cleanup-controls"
         base.mkdir(parents=True, exist_ok=True)
         self.temporary = TemporaryDirectory(dir=base)
@@ -103,18 +120,6 @@ class CohortTests(unittest.TestCase):
                 raise RuntimeError("singular guard target required: " + MUTATION)
             text = text.replace(before, after, 1)
         self.source.write_text(text)
-        module_name = "cleanup_fixture_" + hashlib.sha256(str(self.root).encode()).hexdigest()
-        spec = importlib.util.spec_from_file_location(module_name, self.source)
-        self.m = importlib.util.module_from_spec(spec)
-        sys.modules[module_name] = self.m
-        self.addCleanup(sys.modules.pop, module_name)
-        spec.loader.exec_module(self.m)
-        self.real_inventory = self.m.tracked_paths
-        self.tracked = set()
-        self.inventory_patch = patch.object(self.m, "tracked_paths", side_effect=lambda root: frozenset(self.tracked))
-        self.inventory_patch.start()
-        self.addCleanup(self.inventory_patch.stop)
-        self.work = "target/artifact-cleanup/review"
 
     def file(self, path, data=b"fixture"):
         target = self.root / path

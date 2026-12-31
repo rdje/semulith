@@ -15,6 +15,7 @@ from unittest import mock
 
 import history_predecessor as P
 import shard_history as SH
+from reused_folder import reused_folder
 
 CEILINGS = {'CHANGELOG.md': 65536, 'DEV_NOTES.md': 49152}
 
@@ -24,6 +25,7 @@ def digest(blob):
 
 
 class PredecessorTests(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         self.previous = {
             'CHANGELOG.md': b'# CHANGELOG.md\n\n## C-new\nfirst\n\n## C-old\nFocused11\n\n',

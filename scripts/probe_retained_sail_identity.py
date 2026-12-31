@@ -14,6 +14,7 @@ import check_sexp_schema as K
 import dossier_sexp as D
 import matched_gpr_identity as I
 import sexp as S
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 # XTASK.13 slice l: the published descriptor, its parent dossier and their schema, frozen from 96b97664 in their own layout.
@@ -75,6 +76,7 @@ def identity_input(path=IDENTITY, digest=IDENTITY_SHA256):
 
 
 class RetainedIdentityTests(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         # The owner reads its schema from its own root: point it at the frozen tree, and drop the cached live one.
         I._schema.cache_clear()

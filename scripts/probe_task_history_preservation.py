@@ -14,6 +14,7 @@ import unittest
 from unittest import mock
 
 import task_history_preservation as G
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 NAME = 'docs/tasks/archive/P4-SYSTEM-18.md'
@@ -92,6 +93,15 @@ class Preservation(unittest.TestCase):
     guard = G
 
     def setUp(self):
+        self.folder()
+        self.backend = Backend(self.previous)
+        self.original_read = self.guard.git_read
+        patch = mock.patch.object(self.guard, 'git_read', self.backend)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    @reused_folder
+    def folder(self):
         self.fixture = tempfile.TemporaryDirectory(prefix='case-', dir=self.work)
         self.addCleanup(self.fixture.cleanup)
         self.root = Path(self.fixture.name)
@@ -101,11 +111,6 @@ class Preservation(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(body)
             path.chmod(0o644)
-        self.backend = Backend(self.previous)
-        self.original_read = self.guard.git_read
-        patch = mock.patch.object(self.guard, 'git_read', self.backend)
-        patch.start()
-        self.addCleanup(patch.stop)
 
     def check(self):
         return self.guard.check(self.root)

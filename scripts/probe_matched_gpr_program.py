@@ -18,6 +18,7 @@ import matched_gpr_evaluation as E
 import probe_matched_gpr_comparison as PC
 import probe_matched_gpr_evaluation as PE
 import sexp as S
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -97,6 +98,7 @@ class ComparisonTests(unittest.TestCase):
 
 
 class EvaluationTests(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         parent = ROOT / "target/p4-system-14/a42a/program-fixtures"
         parent.mkdir(parents=True, exist_ok=True)

@@ -15,6 +15,7 @@ import unittest
 
 from hang_guard import HANG
 import book_navigation as N
+from reused_folder import reused_folder
 
 
 def chapter(path, content, children=None):
@@ -27,6 +28,7 @@ TOOL = ('book_navigation.py', 'unit_books.py', 'book_paths.py', 'records_sexp.py
 
 
 class NavigationTests(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         parent = N.ROOT / 'target/book-navigation-probe'
         parent.mkdir(parents=True, exist_ok=True)

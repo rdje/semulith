@@ -18,7 +18,6 @@ import os
 from pathlib import Path
 import re
 import shlex
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -112,7 +111,8 @@ def api_reference(root: Path, scratch: Path, output: Path) -> tuple[list[str], l
         last = (result.stderr or result.stdout).strip().splitlines() or ['no output']
         return ['API REFERENCE DOES NOT BUILD: ' + last[-1]], []
     reference = output / API_REFERENCE
-    shutil.copytree(target / 'doc', reference)
+    # Moved and not copied: the bundle is thrown away, and a second copy of 6,000 pages costs file events (XTASK.36).
+    (target / 'doc').rename(reference)
     return [], [reference]
 
 

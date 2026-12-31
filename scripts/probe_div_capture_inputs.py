@@ -31,6 +31,7 @@ import matched_gpr_source_image as B
 import prepare_div_inputs as Prep
 import records_sexp as R
 import sexp as S
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 GUESTS = "profiles/rv64gc-lab-v0/guests"
@@ -649,6 +650,7 @@ class CaseInputTests(unittest.TestCase):
         if cls.CASE_ID is None:
             raise unittest.SkipTest("abstract per-case test class")
 
+    @reused_folder
     def setUp(self):
         absent = absent_prepared(self.CASE_ID)
         if absent:  # the case's prepared inputs are every arm's subject here (GEN-UNTRACK.3 c4)
@@ -842,6 +844,7 @@ class SstcCaseInputTests(CaseInputTests):
 
 
 class FamilyTests(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         base = ROOT / "target/prepared-div-input-controls"
         base.mkdir(parents=True, exist_ok=True)

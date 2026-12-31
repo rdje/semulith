@@ -25,6 +25,7 @@ import unittest
 import case_outcome as Outcome
 import check_sexp_schema as K
 import measure_config_effect as M
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 CASE = "rv64gc-csr-set-v6"
@@ -105,10 +106,12 @@ def recorded_effects() -> dict[str, dict[str, str]]:
 
 
 class EffectTests(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         scratch = ROOT / "target" / "tmp"
         scratch.mkdir(parents=True, exist_ok=True)
         self.td = tempfile.TemporaryDirectory(dir=scratch)
+        self.addCleanup(self.td.cleanup)
         self.root = Path(self.td.name)
         case = self.root / "evidence" / CASE
         case.mkdir(parents=True)
@@ -125,9 +128,6 @@ class EffectTests(unittest.TestCase):
         self.case = case
         self.seen = self.root / "seen-config"
         self.ran = self.root / "ran"
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def binary(self, *, writes_trace=True, exit_code=0, oversized=False) -> Path:
         """A stand-in reference: it records its configuration, then writes the rendered trace, or none.

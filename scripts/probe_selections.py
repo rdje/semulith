@@ -24,6 +24,7 @@ import records_sexp as R
 import requirement_status as RS
 import selections as M
 import statement_trace as ST
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 FROZEN = ROOT / "scripts/fixtures/selections"
@@ -89,10 +90,12 @@ def table(root: Path) -> dict:
 
 
 class Tree(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         base = ROOT / "target/selections-probe"
         base.mkdir(parents=True, exist_ok=True)
         self.scratch = tempfile.TemporaryDirectory(dir=base)
+        self.addCleanup(self.scratch.cleanup)
         self.root = Path(self.scratch.name)
         (self.root / "schema").mkdir()
         for name in ("dispositions", "statement-trace", "credits"):
@@ -106,9 +109,6 @@ class Tree(unittest.TestCase):
         (self.root / "fact.txt").write_text("one\n")
         (self.root / "held.txt").write_text("held\n")
         self.table = table(self.root)
-
-    def tearDown(self):
-        self.scratch.cleanup()
 
     def take(self):
         text = M.build_record(self.root, self.unit, self.table[REQ], "2026-11-07")
@@ -571,6 +571,7 @@ class RegenerateTests(unittest.TestCase):
     """GEN-UNTRACK.8 b: `--regenerate` keeps a pinned object, rebuilds the rest with the pinned toolchain, and installs
     them only when each equals SEL-ABI's pin. A fake toolchain and synthetic pins: nothing here needs a compiler."""
 
+    @reused_folder
     def setUp(self):
         base = ROOT / "target/selections-probe"
         base.mkdir(parents=True, exist_ok=True)

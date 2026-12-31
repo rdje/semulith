@@ -18,11 +18,13 @@ import experiment_verification as V
 import matched_gpr_leaf as L
 import matched_gpr_manifest as M
 import probe_matched_gpr_execution as P
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 class LeafTests(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         base = ROOT / "target/p4-system-14/a37/leaf-fixtures"
         base.mkdir(parents=True, exist_ok=True)

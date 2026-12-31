@@ -20,6 +20,7 @@ import matched_gpr_identity as Identity
 import matched_gpr_unit_collector as U
 import probe_matched_gpr_property_evaluation as PropertyFixture
 import records_sexp as R
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 CHILD = '''import json,pathlib,sys
@@ -66,6 +67,7 @@ class Fixture(PropertyFixture.Fixture):
 
 
 class CombinedTests(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         base = ROOT / "target/p4-system-14/a42ad/controls"
         base.mkdir(parents=True, exist_ok=True)

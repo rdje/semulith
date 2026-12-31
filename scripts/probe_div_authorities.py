@@ -18,6 +18,7 @@ from unittest.mock import patch
 import capture_div as A
 from hang_guard import HANG
 import probe_div_command as Command  # a43b-2b: a planned copy declares its control
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 MUTATION = None
@@ -104,6 +105,7 @@ class AuthorityTests(unittest.TestCase):
                      | set(A.Review.declaration_paths(case)))
         cls.authority = asdict(case.authority)
 
+    @reused_folder
     def setUp(self):
         base = ROOT / "target/div-authority-controls"
         base.mkdir(parents=True, exist_ok=True)

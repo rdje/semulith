@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-XTASK-0124 (leaf XTASK.36) — The checks no longer fill your Mac's memory
+
+macOS remembers every file that is made or removed, and one commit of this project made 1.6 million of them: the tests built the same folders over and over.
+After four days the system program that remembers them held 33 GB. The tests share their folders now, and only what a test changed is put back before
+the next. A commit makes about 516,000. Every test and every planted mistake is still there. `scripts/file_events.py` counts these events for any command.
+
 ## SEMULITH-RP-0025 (leaf MCU-RP2040.4 slice c) — A program for the Raspberry Pi Pico prints over USB
 
 `semulith board run program.uf2 --board pico-lab-v0 --console=usb` puts a computer at the board's USB cable. It does what a real one does: it resets the device, gives it an address, reads what

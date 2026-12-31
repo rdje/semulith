@@ -12,9 +12,11 @@ import unittest
 from unittest import mock
 
 import unit_books as B
+from reused_folder import reused_folder
 
 
 class BookTests(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         parent = B.PROJECT / 'target/unit-books-probe'
         parent.mkdir(parents=True, exist_ok=True)

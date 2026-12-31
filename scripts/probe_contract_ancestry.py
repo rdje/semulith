@@ -18,6 +18,7 @@ from hang_guard import HANG, processor_time, used_it_up
 import record_catalog as C
 import records_sexp as R
 import sexp as S
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 PROFILE = ROOT / "scripts/fixtures/contract-freeze/profiles/u"
@@ -119,6 +120,7 @@ class AncestryTests(unittest.TestCase):
                                     if record["id"] not in removed
                                     for check in record["required_checks"])
 
+    @reused_folder
     def setUp(self):
         base = ROOT / "target/contract-ancestry-controls"
         base.mkdir(parents=True, exist_ok=True)

@@ -20,6 +20,7 @@ import shutil
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from reused_folder import reused_folder
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
@@ -104,6 +105,13 @@ class DossierQualificationTests(unittest.TestCase):
     """A scratch root mirrors the real unit's credits and the case's records; the real tree is read, never written."""
 
     def setUp(self):
+        self.mirror()
+        self.cr = load_module(ROOT / "scripts" / "credit_records.py", "credit_records_under_test")
+        self.measured = [f for f in S.read_file(self.case / "measured-experiment.sexp")
+                         if isinstance(f, list) and f and str(f[0]) == "experiment"][0]
+
+    @reused_folder
+    def mirror(self):
         base = ROOT / "target" / "doctrine-selftest"
         base.mkdir(parents=True, exist_ok=True)
         self.temporary = TemporaryDirectory(dir=base)
@@ -132,10 +140,6 @@ class DossierQualificationTests(unittest.TestCase):
         # The frozen record's pins follow the mirror's own bytes of their paths, as its policy pin has since a49-1: its capture pins
         # name the capture the mirror built, so a capture absent here is no reason for it to lapse. Its other fields are judged frozen.
         (self.profile / "credits.sexp").write_text(PIN.sub(lambda m: pin(self.root, m[1]), FROZEN_CREDITS.read_text()))
-        self.cr = load_module(ROOT / "scripts" / "credit_records.py", "credit_records_under_test")
-        self.measured = [f for f in S.read_file(self.case / "measured-experiment.sexp")
-                         if isinstance(f, list) and f and str(f[0]) == "experiment"][0]
-
     def qualification(self, form, root=None):
         return self.cr.dossier_qualification(root or self.root, (root or self.root) / "profiles" / UNIT, form)
 

@@ -16,6 +16,7 @@ from unittest import mock
 import dossier_sexp as D
 import matched_gpr_identity as M
 import records_sexp as R
+from reused_folder import reused_folder
 
 
 def candidate():
@@ -35,6 +36,7 @@ def encode(doc):
 
 
 class IdentityTests(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         base = M.ROOT / "target/p4-system-14/a30/identity-fixtures"
         base.mkdir(parents=True, exist_ok=True)

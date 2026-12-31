@@ -12,6 +12,7 @@ import shutil
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from reused_folder import reused_folder
 
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
@@ -187,12 +188,14 @@ def graph(root, requirements, obligations=("OB-A", "OB-B"), *, policy=True, prof
 
 class StatusTests(unittest.TestCase):
     def setUp(self):
-        base = ROOT / "target" / "tmp"; base.mkdir(parents=True, exist_ok=True)
-        self._tmp = TemporaryDirectory(dir=str(base)); self.root = Path(self._tmp.name)
+        self.folder()
         self.M = load_module(self.root)
 
-    def tearDown(self):
-        self._tmp.cleanup()
+    @reused_folder
+    def folder(self):
+        base = ROOT / "target" / "tmp"; base.mkdir(parents=True, exist_ok=True)
+        self._tmp = TemporaryDirectory(dir=str(base)); self.root = Path(self._tmp.name)
+        self.addCleanup(self._tmp.cleanup)
 
     def run_root(self, root=None):
         return self.M.derive(root or self.root)

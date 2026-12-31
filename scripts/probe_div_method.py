@@ -12,6 +12,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from reused_folder import reused_folder
 
 sys.dont_write_bytecode = True
 
@@ -363,6 +364,7 @@ class MethodTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.template_directory.cleanup()
 
+    @reused_folder
     def setUp(self):
         base = ROOT / "target/div-method-controls"
         self.temporary = TemporaryDirectory(dir=base)

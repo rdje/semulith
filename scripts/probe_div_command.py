@@ -29,6 +29,7 @@ import unittest
 from hang_guard import HANG
 import capture_div as A
 import case_outcome as Outcome
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 MUTATION = None
@@ -417,6 +418,7 @@ class CommandTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.scratch.cleanup()
 
+    @reused_folder
     def setUp(self):
         temporary = TemporaryDirectory(dir=ROOT / "target/div-command-controls")
         self.addCleanup(temporary.cleanup)

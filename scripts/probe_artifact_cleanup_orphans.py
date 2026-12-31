@@ -12,6 +12,7 @@ import types
 import unittest
 
 import artifact_cleanup_orphans as O
+from reused_folder import reused_folder
 
 REPO = Path(__file__).resolve().parent.parent
 MUTATIONS = {
@@ -43,6 +44,7 @@ def stopped(_root):
 
 
 class OrphanTests(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         parent = REPO / "target/tmp"
         parent.mkdir(parents=True, exist_ok=True)

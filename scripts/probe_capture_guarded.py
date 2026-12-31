@@ -17,6 +17,7 @@ import types
 import unittest
 
 import capture_guarded as M
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 COMMIT_MESSAGE = ["-c", "user.name=scratch", "-c", "user.email=scratch@invalid", "-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "scratch"]
@@ -58,10 +59,12 @@ class Clock:
 
 
 class GuardTests(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         scratch = ROOT / "target" / "tmp"
         scratch.mkdir(parents=True, exist_ok=True)
         self.td = tempfile.TemporaryDirectory(dir=scratch)
+        self.addCleanup(self.td.cleanup)
         self.root = Path(self.td.name).resolve()
         self.git("init", "-q")
         (self.root / "src").mkdir()
@@ -73,9 +76,6 @@ class GuardTests(unittest.TestCase):
         self.commit()
         self.declared = self.git("rev-parse", "HEAD").stdout.strip()
         self.ran, self.lines = [], []
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def git(self, *args):
         return subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, text=True, check=True)

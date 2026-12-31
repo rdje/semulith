@@ -13,9 +13,11 @@ import unittest
 from unittest import mock
 
 import book_includes as I
+from reused_folder import reused_folder
 
 
 class IncludeTests(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         parent = I.PROJECT / 'target/book-includes-probe'
         parent.mkdir(parents=True, exist_ok=True)

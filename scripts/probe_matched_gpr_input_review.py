@@ -16,6 +16,7 @@ import matched_gpr_input_review as T
 import matched_gpr_evaluation as E
 import matched_gpr_artifacts as F
 import probe_matched_gpr_evaluation as P
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -137,6 +138,7 @@ class ReviewTests(unittest.TestCase):
 
 
 class EvaluationReviewTests(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         base = ROOT / "target/p4-system-14/a42m/review-fixtures"; base.mkdir(parents=True, exist_ok=True)
         temporary = tempfile.TemporaryDirectory(dir=base); self.addCleanup(temporary.cleanup)

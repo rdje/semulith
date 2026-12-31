@@ -16,6 +16,7 @@ import types
 import unittest
 
 import measure_walk_trace as M
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 CASE = "rv64gc-csr-set-v6"
@@ -96,10 +97,12 @@ class CompareTests(unittest.TestCase):
 
 
 class MeasureTests(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         scratch = ROOT / "target" / "tmp"
         scratch.mkdir(parents=True, exist_ok=True)
         self.td = tempfile.TemporaryDirectory(dir=scratch)
+        self.addCleanup(self.td.cleanup)
         self.root = Path(self.td.name)
         case = self.root / "evidence" / CASE
         case.mkdir(parents=True)
@@ -107,9 +110,6 @@ class MeasureTests(unittest.TestCase):
             shutil.copy(CASE_DIR / name, case / name)
         for path in M.walk_paths(self.root, CASE):
             path.parent.mkdir(parents=True, exist_ok=True)
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def script(self, name, body):
         path = self.root / name

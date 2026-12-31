@@ -14,6 +14,7 @@ import types
 import unittest
 
 import prepare_div_inputs as Prep
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 CASE = "rv64gc-csr-set-v6"
@@ -66,7 +67,18 @@ OVERLAY_TEXT = """(overlay (case_id "{case}") (reason "synthetic")
 
 
 class OverlayTests(unittest.TestCase):
+    @reused_folder
+    def setUp(self):
+        self.unused = [self.new_root()]
+
     def temporary_root(self, overlay_text=None):
+        # A test's first root is the one all tests share, restored; any further one is its own.
+        root = self.unused.pop() if self.unused else self.new_root()
+        if overlay_text is not None:
+            (root / Prep.overlay_path(CASE)).write_text(overlay_text)
+        return root
+
+    def new_root(self):
         base = ROOT / "target/reference-overlay-controls"
         base.mkdir(parents=True, exist_ok=True)
         temporary = tempfile.TemporaryDirectory(dir=base)
@@ -78,8 +90,6 @@ class OverlayTests(unittest.TestCase):
         override = root / Prep.OVERRIDE
         override.parent.mkdir(parents=True)
         shutil.copy(ROOT / Prep.OVERRIDE, override)
-        if overlay_text is not None:
-            (root / Prep.overlay_path(CASE)).write_text(overlay_text)
         return root
 
     def declared(self, switches, case=CASE, overlay=None):

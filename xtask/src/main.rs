@@ -226,6 +226,8 @@ mod index_readers;
 #[cfg(test)]
 mod probe_seams;
 mod records;
+#[cfg(test)]
+mod reused_folder;
 mod schema;
 mod sexp;
 #[cfg(test)]

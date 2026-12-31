@@ -29,6 +29,7 @@ import case_outcome as Live
 import dossier_sexp as D
 import probe_walk_trace as WalkControls
 import retain_div_capture as T
+from reused_folder import reused_folder
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOL = ROOT / "scripts/case_outcome.py"
@@ -109,19 +110,18 @@ def receipt(case: str, *, legacy: bool = False, verdicts=("AGREE", "AGREE", "DIV
 
 
 class OutcomeTests(unittest.TestCase):
+    @reused_folder
     def setUp(self):
         scratch = ROOT / "target" / "tmp"
         scratch.mkdir(parents=True, exist_ok=True)
         self.td = tempfile.TemporaryDirectory(dir=scratch)
+        self.addCleanup(self.td.cleanup)
         self.root = Path(self.td.name).resolve()
         (self.root / "schema").mkdir()
         shutil.copy(ROOT / Live.SCHEMA, self.root / Live.SCHEMA)
         self.case = self.root / "evidence" / CASE
         self.reference = self.root / "profiles" / PROFILE / "reference"
         self.reference.mkdir(parents=True)
-
-    def tearDown(self):
-        self.td.cleanup()
 
     def build(self, *, effect=False, walk=False, captured=True, legacy=False, pins=False):
         """A stand-in case: its declaration, the four prepared inputs, the three declarations and, when captured, the rest.

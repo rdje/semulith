@@ -559,6 +559,15 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
   Result: the bound is 1024. It keeps a listing finite and judges no size: only a dossier with an evidence policy is read, two today, and all others are passed over. The probe makes 1023 of
   those beside its fixture and expects no refusal, and one more is refused. `scripts/change_impact.py` has a bound of 64 of its own for the dossiers that one projection names; those are never all, so it stays.
 
+- ID: `XTASK.36` — **our checks leave few file events**
+  Status: `done` (`2026-12-31`, `SEMULITH-XTASK-0124`; evidence target/fsev; maintenance, asked for by the user)
+  Defect: about 50 probes built a folder of files for every single test and removed it again. `PROFILE-CONSISTENCY` starts them some 1,600 times, once for each planted mistake. One commit
+  made 1,597,295 file events. **Impact:** macOS's `fseventsd` keeps them in memory: 33 GB after four days, and the user's computer was out of swap space.
+  Result: `scripts/reused_folder.py`. The first test of a class builds its folder, and before each later one only what differs is put back, by comparison with what was built. All probes with such a
+  setup use it, and a test refuses one that does not. `unit_books.py` moves the built API reference instead of copying it. `scripts/file_events.py` counts such events. No test, no planted mistake
+  and no expected line changed. One commit makes about 516,000 events now, a third of before.
+  Rule: `decision_tests-reuse-their-folder.md`.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
@@ -614,6 +623,13 @@ moves behind it one shimmed, measured leaf at a time; nothing breaks on the way.
 - [x] **ROOT CAUSE** — an assertion decided whether a planted change fits: `grep -c '^before .*rc=0' target/xtask/xt0118/spoil.log` = 5, and `probe_statement_trace.py` prints `STATEMENT-TRACE-PROBE: 1 tests / 1 failures / 0 errors` for a change that was never applied.
 - [x] **ADDRESSED** — `grep -c '^after .*RuntimeError' target/xtask/xt0118/spoil.log` = 26: 13 probes, plain and `-O`; `cargo test -p xtask probe_seams` → `test result: ok. 2 passed; 0 failed`.
 - [x] **NO REGRESSION** — `python3 -B target/xtask/xt0118/s/census.py` → every counted target occurs once; the policy probe gains one test and one seam, `DIV-POLICY-PROBE: 1 tests / 1 failures / 0 errors` with `walk-case` planted, plain and `-O`.
+
+## Acceptance Checklist (leaf XTASK.36)
+
+- [x] **ROOT CAUSE** — `target/fsev/listen` during the landing of `4d441b28` → `total 1597295`, rc=0; the 20 greatest places, 88 % of them, are the folders of these probes. A copy of 20 folders with 120 files each: `copytree` and `rmtree` → 4,494 events.
+- [x] **ADDRESSED** — the same count over all tests and the complete gate of this unit → `515962`, `rc=0` both; `check_profile_consistency.sh --self-test` alone → `418,499`. The 35 probes changed first, once each: 42,442 before, 15,569 after.
+- [x] **NO REGRESSION** — `PROFILE-CONSISTENCY --self-test: 1654 pass / 0 fail`, the count of before; every changed probe prints the same last line, plain and `-O`. `python3 -B scripts/reused_folder.py --self-test` → `8 tests / 0 failures / 0 errors`; of 14 mistakes planted in the helper, 14 were caught. No capture pins a changed file (`grep -rl` of each name over `profiles` and `evidence` prints 0).
+- [x] **LOCKSTEP** — `decision_tests-reuse-their-folder.md`, the toolbox's page on artifacts, the book's page on doctrines.
 
 ## Acceptance Checklist (leaf XTASK.35)
 
@@ -745,6 +761,7 @@ Slice q: [retained verbatim](archive/XTASK-15.md#acceptance-rows-13q).
 ## Changelog
 
 - `2026-12-24`: XTASK.20 done — a planted change that does not fit is an error in every probe, never the failure the gate expects; XTASK.22 to .24 moved to the archive, part 16.
+- `2026-12-31`: XTASK.36 done — the tests of a class share one folder that is put back between them, so that a commit leaves a third of the file events. The user: "try to make sure this fseventsd does not show up again".
 - `2026-12-30`: XTASK.35 done — the derivation of requirement statuses has room for 1024 dossiers.
 - `2026-12-29`: XTASK.34 done — a check waits long for a program that may hang, and finds an endless loop by its processor time.
 - `2026-12-24`: XTASK.31 done — the focused checks that only read the project run side by side.
