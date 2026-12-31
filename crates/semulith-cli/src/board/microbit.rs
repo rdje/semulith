@@ -51,7 +51,7 @@ fn load(board: &mut Microbit, file: &[u8]) -> Result<(), String> {
         })
     };
     if hex::is_hex(file) {
-        for (at, part) in hex::parse(file).map_err(|why| why.to_string())? {
+        for (at, part) in hex::parse_for(VERSION_2, file).map_err(|why| why.to_string())? {
             put(at.into(), &part)?;
         }
     } else {
@@ -250,6 +250,9 @@ fn the_other(file: &str, board: &Microbit, progress: &Progress) -> Vec<String> {
     }
     said
 }
+
+/// The number of the micro:bit V2 in a file with sections for several boards.
+const VERSION_2: u16 = 0x9903;
 
 /// A time in seconds, with their thousandths.
 fn seconds(picoseconds: u64) -> String {

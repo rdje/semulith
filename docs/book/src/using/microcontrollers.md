@@ -289,6 +289,83 @@ device answers at the pins of `spi`: it reads zeros.
 With one board in the run nobody hears what `radio.send` sends, and `radio.receive` answers `None`.
 `compass.heading` first wants you to tilt the board until all lights are on, and you cannot do that yet. The logo says that it is touched.
 
+### Let two boards talk
+
+Two programs in Python, for two boards. The first one asks:
+
+```python
+from microbit import *
+import radio
+
+radio.on()
+sleep(500)
+radio.send("Are you there?")
+while True:
+    answer = radio.receive()
+    if answer:
+        print(answer)
+        display.show(Image.HAPPY)
+        break
+```
+
+The second one answers:
+
+```python
+from microbit import *
+import radio
+
+radio.on()
+while True:
+    question = radio.receive()
+    if question:
+        print("I was asked:", question)
+        radio.send("Yes, I am here.")
+        display.show(Image.HEART)
+        break
+```
+
+Write each of them in the [Python editor](https://python.microbit.org) and save it as a `.hex` file. Then put both boards within reach of each other:
+
+```sh
+semulith board run ask.hex --by-radio answer.hex --board microbit-v2-lab-v0 --steps 9000000
+```
+
+```text
+Yes, I am here.
+MicroPython v1.18 on 2023-10-30; micro:bit v2.1.2 with nRF52833
+Type "help()" for more information.
+>>> 
+board run: still running after 9000000 steps; the last exception: interrupt 26 at 0x4d938; pc = 0x295e4, r0 = 0x20002dbc
+the board was on for 1.360 s
+the chip started 3 times
+what the lights showed last:
+ . . . . .
+ . # . # .
+ . . . . .
+ # . . . #
+ . # # # .
+accesses to a device of the chip where it has no such register: 1
+the other board, with answer.hex: pc = 0x4d938
+  the board was on for 1.360 s
+  the chip started 3 times
+  what the lights showed last:
+   . # . # .
+   # # # # #
+   # # # # #
+   . # # # .
+   . . # . .
+  accesses to a device of the chip where it has no such register: 1
+  what it printed:
+  | I was asked: Are you there?
+  | MicroPython v1.18 on 2023-10-30; micro:bit v2.1.2 with nRF52833
+  | Type "help()" for more information.
+  | >>> 
+```
+
+Behind a program MicroPython waits for somebody who types, so the run ends when its steps are spent. The files of this example were made from the same MicroPython by a script, in the form in which the editor saves them.
+
+One thing does not work yet: a program that opens `main.py` for writing waits for ever.
+
 ### What to know
 
 - **The file is written into the flash memory,** from address 0, where the chip begins, and into the settings beside it that a user can make. A file with nothing for address 0 is refused: it was built to stand behind another
@@ -302,7 +379,7 @@ With one board in the run nobody hears what `radio.send` sends, and `radio.recei
   program is, what its lights showed, and what it printed. You can type only at the first board, so what the second one does has to be in its program. The steps that you allow are those of the first board.
 - **The board lies still on a table,** its lights up, at 25 degrees, in the magnetic field of the middle of Europe. That is what the sensor measures.
 - **Blocks of the chip that have no model yet:** what encrypts for the radio; sound from a microphone or to another chip (PDM and I²S), and USB. A program that needs one of them gets a fault at its first access.
-- **Programs of MakeCode** have not been tried here yet, and a `.hex` file that is for both versions of the board at once is refused. The editors on the web give you such files.
+- **A file for both versions of the board,** as the editors on the web save it, runs: the command takes the part for the V2. A file with a part for the V1 only is refused. Programs of MakeCode have not been tried here yet.
 - **Not there yet:** options for the buttons, the logo, and how the board is held; the loudspeaker and the microphone; `--save`, snapshots, `semulith board hardware` and `semulith board probe`.
 
 ## Trying single instructions

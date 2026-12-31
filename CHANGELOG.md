@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0027 (leaf MCU-NRF52833.4 slice e) — The `.hex` files of the editors for the micro:bit run
+
+The editors on the web save one `.hex` file for both versions of the micro:bit. `semulith board run` takes such a file now and runs the part for the V2.
+
+Two files of the maker give exactly the bytes that they should. The book shows two small programs in Python, one for each of two boards, that ask and answer by radio. 23 changes to single lines were all caught.
+
+A program that opens `main.py` for writing waits for ever: it wants something from the board's second microcontroller, which has no model yet. Programs of MakeCode have not been tried.
+
 ## SEMULITH-NR-0026 (leaf MCU-NRF52833.4 slice d) — Two micro:bits talk by radio
 
 `semulith board run ONE.hex --by-radio OTHER.hex --board microbit-v2-lab-v0` runs two boards, a metre apart, each with its own program. What one sends by radio arrives at the other. With the original

@@ -589,3 +589,33 @@ fn an_old_light_of_the_other_board_is_gone() {
         "{err}"
     );
 }
+
+/// A file as the editors for the micro:bit write it, with a section for each version of the board.
+#[test]
+fn a_file_for_both_versions_of_the_board() {
+    let one = program(&format!("main: {BEGIN} {SAYS} said: b said"));
+    let one = hex(&[(0, &one.bytes)]);
+    let digits = one.lines().filter(|line| line.get(7..9) == Some("00"));
+    // The same bytes in lines of type 0D: their sum is 13 more, and so the checksum is 13 less.
+    let ours: String = digits
+        .map(|line| {
+            let (rest, sum) = line.split_at(line.len() - 2);
+            let sum = u8::from_str_radix(sum, 16).unwrap().wrapping_sub(0x0D);
+            format!("{}0D{}{sum:02X}\n", &rest[..7], &rest[9..])
+        })
+        .collect();
+    let other = ":020000040000FA\n:0400000A9900C0DEBB\n:0400000001020304F2\n:0000000BF5\n";
+    let begins = ":020000040000FA\n:0400000A9903C0DEB8\n";
+    let last = ":00000001FF\n";
+    let path = scratch("microbit-both");
+    std::fs::write(&path, format!("{other}{begins}{ours}:0000000BF5\n{last}")).unwrap();
+    let (code, out, err) = run(&path, &[]);
+    assert_eq!((code, out.as_str()), (0, "Hi!\n"), "{err}");
+    std::fs::write(&path, format!("{other}{last}")).unwrap();
+    let (code, _, err) = run(&path, &[]);
+    assert_eq!(code, 2, "{err}");
+    assert!(
+        err.contains("line 5: the file has sections for other boards only"),
+        "{err}"
+    );
+}
