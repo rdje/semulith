@@ -5,6 +5,7 @@ use crate::nrf52833_twim::tests::other::Other;
 use semulith_armv7m::asm::{assemble, Program};
 use semulith_core::env::{BoundaryError, Environment, Failure, Request, Response};
 
+mod converter;
 mod edges;
 mod links;
 mod memory;
@@ -46,6 +47,8 @@ struct Outside {
     wires: Vec<(u32, u32)>,
     /// A device on two wires, with its pins for SCL and SDA.
     other: Option<(Other, [u32; 2])>,
+    /// Voltages that are neither high nor low: from a time on, at a pin, in microvolts.
+    volts: Vec<(u64, u32, Option<i32>)>,
 }
 
 impl Around for Outside {
@@ -71,6 +74,11 @@ impl Around for Outside {
             other.sees(scl, sda);
         }
         levels
+    }
+
+    fn microvolts(&mut self, pin: u32) -> Option<i32> {
+        let due = |(at, there, _): &&(u64, u32, _)| *there == pin && *at <= self.time;
+        self.volts.iter().rev().find(due)?.2
     }
 }
 

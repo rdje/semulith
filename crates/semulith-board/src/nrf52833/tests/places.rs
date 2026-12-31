@@ -77,6 +77,16 @@ pub(super) fn deeds() -> Vec<Deed> {
         ];
         add(number, &before, [8, 0x124, 9], 24 + 10 * 160, true);
     }
+    // A channel that listens for 3 microseconds: 80 cycles.
+    let before = [
+        (0x500, 1),
+        (0x510, 1),
+        (0x518, 0),
+        (0x62C, 0x2000_0100),
+        (0x630, 1),
+        (0x000, 1),
+    ];
+    add(7, &before, [4, 0x104, 1], 80, true);
     // A hundred cycles, and the timer stops there. The last two have six registers for it.
     for number in [8, 9, 10, 26, 27] {
         let before = [(0x540, 100), (0x510, 0), (0x200, 1 << 8)];
@@ -220,6 +230,7 @@ fn stops(number: u32) -> &'static [u64] {
     match number {
         0 | 2 | 40 => &[0x04, 0x0C],
         3 | 4 => &[0x14],
+        7 => &[0x08],
         8..=10 | 26 | 27 => &[0x04, 0x10],
         11..=13 | 17 | 36 => &[0x04],
         _ => &[],

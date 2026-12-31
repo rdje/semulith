@@ -8,6 +8,8 @@ use crate::nrf52833_gpiote::PinEvents;
 
 /// How many pins there are.
 pub const PINS: u32 = 42;
+/// The pins that the converter can listen to, from `AIN0` on (§7.1).
+pub const ANALOG: [u32; 8] = [2, 3, 4, 5, 28, 29, 30, 31];
 /// The two pins that can be the antenna of the NFC tag.
 const ANTENNA: u64 = 1 << 9 | 1 << 10;
 
@@ -64,6 +66,13 @@ impl Wiring {
     /// The levels of the wires.
     pub(super) fn inputs(&self) -> u64 {
         self.levels
+    }
+
+    /// The level of a pin that somebody drives or pulls, if there is one.
+    pub(super) fn level(&self, pin: u32) -> Option<bool> {
+        let [ours, outside] = [&self.ours, &self.outside];
+        let held = ours.driven | ours.pulled | outside.driven | outside.pulled;
+        (held >> pin & 1 != 0).then_some(self.levels >> pin & 1 != 0)
     }
 
     /// Whether both sides drive a pin, to different levels.

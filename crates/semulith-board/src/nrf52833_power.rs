@@ -240,6 +240,12 @@ impl Power {
         *self = fresh;
     }
 
+    /// The supply.
+    #[must_use]
+    pub const fn supplied(&self) -> Supply {
+        self.supply
+    }
+
     /// The supply is another one now. The answer is whether the chip has to be reset.
     pub fn supply(&mut self, supply: Supply) -> Option<Reset> {
         let was_enough = self.supply.vdd >= BROWNOUT;

@@ -232,6 +232,61 @@ the board was on for 2.639 s
 Zephyr goes on for ever after its greeting, so the run ends when its steps are spent, with exit status 3. That is no mistake. A step is what the processor does next, or a while in which it sleeps: four microseconds at most.
 With `--serial-script FILE` or `--serial-live FILE` you can talk to a program. Zephyr's shell answers `kernel version` and the like.
 
+### Talk to MicroPython
+
+The original MicroPython of the micro:bit V2 runs. Take the file `micropython-microbit-v2.1.2.hex` from [its releases](https://github.com/microbit-foundation/micropython-microbit-v2/releases) and type yourself:
+
+```sh
+semulith board run micropython-microbit-v2.1.2.hex --board microbit-v2-lab-v0 \
+  --steps 100000000000 --serial-live my.script
+```
+
+It asks for a line with `>>>`. `Ctrl-]` ends the run, and then the report shows the lights. A script can type too. With this file, `python.script`,
+
+```text
+wait >>> 
+type from microbit import *
+wait >>> 
+type display.show(Image.HEART)
+wait >>> 
+type print(temperature(), accelerometer.get_values())
+wait >>> 
+type print([n * n for n in range(8)])
+wait >>> 
+```
+
+the run gives:
+
+```sh
+semulith board run micropython-microbit-v2.1.2.hex --board microbit-v2-lab-v0 \
+  --steps 40000000 --serial-script python.script
+```
+
+```text
+MicroPython v1.18 on 2023-10-30; micro:bit v2.1.2 with nRF52833
+Type "help()" for more information.
+>>> from microbit import *
+>>> display.show(Image.HEART)
+>>> print(temperature(), accelerometer.get_values())
+25 (0, 0, -1024)
+>>> print([n * n for n in range(8)])
+[0, 1, 4, 9, 16, 25, 36, 49]
+>>> 
+board run: still running after 40000000 steps; the last exception: interrupt 9 at 0x4d938; pc = 0x200021ba, r0 = 0xa6
+the board was on for 6.148 s
+the chip started 3 times
+what the lights showed last:
+ . # . # .
+ # # # # #
+ # # # # #
+ . # # # .
+ . . # . .
+accesses to a device of the chip where it has no such register: 1
+```
+
+The buttons, `temperature`, `accelerometer`, `pin0.read_analog`, `i2c` and files work. A program that uses `music`, `speech`, `audio`, `neopixel`, `write_analog`, `spi` or `radio` gets a fault, because the chip's parts for them have no model yet.
+`compass.heading` first wants you to tilt the board until all lights are on, and you cannot do that yet. The logo says that it is touched.
+
 ### What to know
 
 - **The file is written into the flash memory,** from address 0, where the chip begins, and into the settings beside it that a user can make. A file with nothing for address 0 is refused: it was built to stand behind another
@@ -242,8 +297,8 @@ With `--serial-script FILE` or `--serial-live FILE` you can talk to a program. Z
 - **What the command tells you:** the lights, how often the chip started, and what a real board would not show: characters at a rate that the terminal does not read, accesses to an address where nothing is, to a memory that was
   switched off, or to a block of the chip that has no model yet, and a pin that the chip and the board drove to different levels.
 - **The board lies still on a table,** its lights up, at 25 degrees, in the magnetic field of the middle of Europe. That is what the sensor measures.
-- **Blocks of the chip that have no model yet:** the radio with what encrypts for it; SPI, the analog converter, PWM, sound and USB. A program that needs one of them gets a fault at its first access.
-- **Programs of MakeCode and MicroPython** have not been tried here yet, and a `.hex` file that is for both versions of the board at once is refused.
+- **Blocks of the chip that have no model yet:** the radio with what encrypts for it; SPI, PWM, sound and USB. A program that needs one of them gets a fault at its first access.
+- **Programs of MakeCode** have not been tried here yet, and a `.hex` file that is for both versions of the board at once is refused. The editors on the web give you such files.
 - **Not there yet:** options for the buttons, the logo, and how the board is held; the loudspeaker and the microphone; `--save`, snapshots, `semulith board hardware` and `semulith board probe`.
 
 ## Trying single instructions

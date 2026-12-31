@@ -41,6 +41,10 @@ The random numbers go on where they were, and the temperature is the world's.
 **A low supply.** The comparator that warns of it, and locks the flash, works only while the fast clock runs (§5.3.1.5). Here that is while the processor runs, a device works that counts with this clock, a
 serial port listens, the crystal runs, or the program asked for constant answers. This is looked at when the supply changes and when the processor falls asleep or wakes. So a sleeping chip is warned when it wakes.
 
+**The converter** (`2026-12-31`). It asks for the voltages in the last cycle of the time in which a channel listens. A pin has the voltage that the board gives it. If the board gives none, a pin that is
+driven or pulled, by whom ever and however weakly, has the voltage of VDD or 0 by its level, and any other pin has none: then the resistors of the converter decide. A pull of 10 MOhm would not hold a
+real pin at the supply while the converter listens. VDDH is VDD unless it has a supply of its own.
+
 **The memory watch unit** (`2026-12-31`). It is told of an access before the access is made, so the settings from before count, also for a store that changes them. An access that ends in a fault is seen like
 any other one. So is what the processor saves and loads by itself around an interrupt.
 
@@ -48,7 +52,7 @@ any other one. So is what the processor saves and loads by itself around an inte
 
 **Rest.** The chip rests when its processor sleeps, or jumps to where it is, and no device runs that could wake it. A board ends a run then.
 
-**What has no model.** The radio and what encrypts for it, the NFC tag, the serial interface SPI, the converter, the comparators, the decoder of a
+**What has no model.** The radio and what encrypts for it, the NFC tag, the serial interface SPI, the comparators, the decoder of a
 turning knob, the pulse and sound units, and USB. An access is a fault, and counted, so that a program does not go on
 with zeros that look like an answer.
 

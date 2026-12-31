@@ -1,5 +1,14 @@
 # CHANGELOG.md
 
+## SEMULITH-NR-0022 (leaf MCU-NRF52833.2 slice s) — MicroPython runs on the micro:bit
+
+The original MicroPython of the micro:bit V2 runs, unchanged, from its `.hex` file. It greets, and answers what you type: it calculates, shows a heart on the display, and tells the
+temperature and how the board is held. "Using Semulith" in the book says how to start it.
+
+What was missing was the part of the chip that measures a voltage, the analog-to-digital converter. It has a model now, and the chip has it: eight inputs and two supplies, one channel or eight in
+turn, the difference of two pins, averages, limits, and the results straight into the memory. The contract has 72 rules, and each of 277 changes to single lines was noticed by a test.
+Music, speech and the radio are not there yet: they need parts of the chip that have no model.
+
 ## SEMULITH-NR-0021 (leaf MCU-NRF52833.2 slice r) — A micro:bit program can watch its memory
 
 A program that writes where it should not is hard to find. The micro:bit's chip can watch parts of its memory and of its devices, and interrupts the program as soon as the processor
@@ -250,12 +259,4 @@ both orders of the bits, and becomes a slave by itself when another master wants
 
 The contract has 35 rules, and 13 of them are points that the data sheet leaves open. The tests compare each cycle of a byte with the two figures of the data sheet in all 64 settings, and two models exchange bytes with each other at every rate that a slave can follow.
 Each of 153 changes to single lines of the model was noticed by a test.
-
-## SEMULITH-AV-0012 (leaf MCU-AVR.2 slice j) — The Arduino UNO remembers without a supply
-
-The EEPROM of the ATmega328P has a model: 1024 bytes that stay when the supply goes, where a program keeps its settings. To read a byte stops the processor for four cycles. To write one takes 3.3 milliseconds, in which the program goes on, and a sequence of
-two stores within four cycles protects the bytes from a program that has lost its way.
-
-The contract has 37 rules, and 14 of them are points that the data sheet leaves open. In the tests random programs with 120,000 steps in all read, write and reset beside a list of bytes that is kept apart.
-Each of 104 changes to single lines of the model was noticed by a test.
 

@@ -9,8 +9,7 @@
 //! happens whole at its beginning; then its cycles pass for everything else, those among them that a memory makes it wait.
 //!
 //! What has no model yet: the radio and what encrypts for it, the NFC tag, the serial interface SPI, the
-//! converter, the comparators, the decoder, the pulse and sound units, and USB. An access to one of them is a
-//! fault, and counted.
+//! comparators, the decoder, the pulse and sound units, and USB. An access to one of them is a fault, and counted.
 
 pub mod bus;
 pub mod pins;
@@ -27,6 +26,7 @@ use crate::nrf52833_power::{Part, Power, Reset, Section, Supply, Waker};
 use crate::nrf52833_ppi::Interconnect;
 use crate::nrf52833_rng::RandomNumbers;
 use crate::nrf52833_rtc::Counter;
+use crate::nrf52833_saadc::Converter;
 use crate::nrf52833_temp::Thermometer;
 use crate::nrf52833_timer::Timer;
 use crate::nrf52833_twim::Master;
@@ -71,6 +71,8 @@ pub mod number {
     pub const TWIM1: u32 = 4;
     /// The events of pins.
     pub const GPIOTE: u32 = 6;
+    /// The converter.
+    pub const SAADC: u32 = 7;
     /// The first three timers, one after the other.
     pub const TIMER0: u32 = 8;
     /// The first counter.
@@ -101,7 +103,7 @@ pub mod number {
     pub const UARTE1: u32 = 40;
 }
 use number::{
-    CLOCK_POWER, EGU0, FPU, GPIOTE, MWU, NVMC_ACL, PPI, RNG, RTC0, RTC1, RTC2, TEMP, TIMER0,
+    CLOCK_POWER, EGU0, FPU, GPIOTE, MWU, NVMC_ACL, PPI, RNG, RTC0, RTC1, RTC2, SAADC, TEMP, TIMER0,
     TIMER3, TWIM0, TWIM1, UARTE0, UARTE1, WDT,
 };
 
@@ -124,6 +126,12 @@ pub struct Made {
 pub trait Around {
     /// A cycle of 16 MHz goes by, and the chip does this with its pins. The answer is what the outside does with them.
     fn passes(&mut self, ours: Levels) -> Levels;
+
+    /// The voltage that the outside makes at a pin, in microvolts, if it is another one than those of the two levels. The converter asks.
+    fn microvolts(&mut self, pin: u32) -> Option<i32> {
+        let _ = pin;
+        None
+    }
 }
 
 /// What a program did that no register tells it, by how often.
@@ -178,6 +186,7 @@ struct Rest {
     watchdog: Watchdog,
     random: RandomNumbers,
     thermometer: Thermometer,
+    converter: Converter,
     interconnect: Interconnect,
     pin_events: PinEvents,
     ports: [gpio::Port; 2],
@@ -457,6 +466,7 @@ impl Rest {
             watchdog: Watchdog::new(),
             random: RandomNumbers::new(made.seed),
             thermometer: Thermometer::new(made.quarters),
+            converter: Converter::new(),
             interconnect: Interconnect::new(),
             pin_events: PinEvents::new(),
             ports: ports(),
@@ -484,6 +494,7 @@ impl Rest {
         self.counters = counters();
         self.random = self.random.after_a_reset();
         self.thermometer = Thermometer::new(self.thermometer.quarters());
+        self.converter.reset();
         self.interconnect = Interconnect::new();
         self.pin_events = PinEvents::new();
         self.serials.fill_with(Serial::new);
@@ -517,6 +528,7 @@ impl Rest {
             UARTE1 => &mut self.serials[1],
             TWIM0..=4 => &mut self.masters[at(TWIM0)],
             GPIOTE => &mut self.pin_events,
+            SAADC => &mut self.converter,
             TIMER0..=10 => &mut self.timers[at(TIMER0)],
             TIMER3..=27 => &mut self.timers[3 + at(TIMER3)],
             RTC0 => &mut self.counters[0],
@@ -596,6 +608,7 @@ impl Rest {
         self.timers.iter().any(Timer::is_running)
             || self.random.is_running()
             || self.thermometer.is_measuring()
+            || self.converter.is_working()
             || self.serials.iter().any(Serial::is_working)
             || self.older.is_working()
             || self.masters.iter().any(Master::is_working)
@@ -687,6 +700,7 @@ impl Rest {
         }
         self.serial_lines();
         self.two_wires();
+        self.converts(around);
         self.pins_move(around)
     }
 
@@ -764,6 +778,32 @@ impl Rest {
             }
             self.hear(place);
         }
+    }
+
+    /// The converter works for a cycle. A pin has the voltage that the outside makes there. If it makes none, the pin is at one of the two
+    /// levels, or nothing drives it.
+    fn converts<A: Around>(&mut self, around: &mut A) {
+        if !self.converter.is_working() {
+            return;
+        }
+        if self.converter.is_about_to_look() {
+            let Supply { vdd, vddh } = self.power.supplied();
+            let microvolts = |millivolts: u32| 1000 * millivolts as i32;
+            // Without a supply of its own, VDDH is wired to VDD (§5.2).
+            let [vdd, vddh] = [vdd, vddh.unwrap_or(vdd)].map(microvolts);
+            self.converter.set_supply(vdd, vddh);
+            for (input, pin) in pins::ANALOG.into_iter().enumerate() {
+                let level = self
+                    .wiring
+                    .level(pin)
+                    .map(|is_high| if is_high { vdd } else { 0 });
+                self.converter
+                    .set_pin(input, around.microvolts(pin).or(level));
+            }
+        }
+        let (ram, lost) = (&mut self.ram, self.lost);
+        self.converter.advance(1, &mut Memory { ram, lost });
+        self.hear(SAADC);
     }
 
     /// The outside and the chip agree on the levels of the pins. The answer is whether the chip is to be reset.

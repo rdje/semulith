@@ -143,6 +143,13 @@ event can start a task of another device by itself, through an interconnect.
   The chip has the unit at once. Its processor gets a second line, the interrupt that no program can mask. The chip tells the unit of each access before it is made, whatever becomes of it.
   A program that jumps to where it is counts as at rest, unless the instruction itself is watched: then each time makes an event.
   Why now: the original MicroPython of the micro:bit V2 has Nordic's library for the radio, which watches its own memory with this unit, and stopped here. It stops at the converter now.
+  Slice s (`2026-12-31`, `SEMULITH-NR-0022`; evidence target/nrf/devices/saadc): **`nrf52833-saadc-lab-v0`**, the analog-to-digital converter, dossier, book and model
+  (`crates/semulith-board/src/nrf52833_saadc.rs`). 72 rules, of which the product specification leaves 35 open for a board, and 16 expected steps that were derived by hand from it.
+  The chip has the converter at once. A pin that somebody drives or pulls has the voltage of the supply, or none. A board can say another voltage for each pin (`Around::microvolts`), and it is asked only in the cycle in which the converter looks.
+  Why now: the original MicroPython of the micro:bit V2 stopped here. It runs now. It greets, answers what is typed, lights the display, and reads the temperature, the sensor for movement and the voltages of the pins. It keeps files in the flash memory.
+  Sounds, analog output and strips of lights need the pulse unit, `spi` needs that interface, and `radio` the radio: a program that uses one of them gets a fault.
+  Two things it does are not in the product specification. It turns the converter off and on by a register at 0xFFC and restores three words from 0x640 on, as the maker's list of errors of the chip asks. The model has no such registers, and counts these accesses.
+  Left for the board: the logo and the rings feel a finger by the time in which their line rises. Here a line rises at once, and `pin_logo.is_touched()` answers `True`. The microphone gives no voltage yet.
 
 - ID: `MCU-NRF52833.3` — **the chip, composed**
   Status: `active` (`2026-12-31`)
@@ -200,7 +207,7 @@ event can start a task of another device by itself, through an interconnect.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-NRF52833.2` | `active` | slice s: the analog-to-digital converter; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists, the factory registers, the older serial port, the two-wire master, the memory watch unit |
+| 1 | `MCU-NRF52833.2` | `active` | slice t: the pulse unit; done: the event generator, the timer, the interconnect, the pins, the events of pins, the real-time counter, the watchdog, the random number generator, the temperature sensor, the power control, the clock control, the flash controller, the serial port, the access lists, the factory registers, the older serial port, the two-wire master, the memory watch unit, the analog-to-digital converter |
 | 2 | `MCU-NRF52833.1` | `pending` | after the engine's unit, `ARM-ALL.2` d |
 | 3 | `MCU-NRF52833.3` | `active` | slice b: more devices; done: the chip |
 | 4 | `MCU-NRF52833.4` | `active` | slice c: its description, judged by rules; done: the motion sensor, the board as a machine and its command |
@@ -243,6 +250,7 @@ event can start a task of another device by itself, through an interconnect.
 | `2026-12-31` | `MCU-NRF52833.3` a | programs on the chip, written with the assembler; every line of the chip changed in turn | 1114 tests pass, 71 of them the chip's own; 537 of 537 changes noticed |
 | `2026-12-31` | `MCU-NRF52833.4` b | the board's and the command's tests; the book's example and a program of Zephyr; changed lines and planted faults | 1127 and 125 tests pass; the C program of the book greets, draws, answers and ends; 182 of 182 changed lines and 50 of 50 faults caught |
 | `2026-12-31` | `MCU-NRF52833.2` r | the tests and checks of the memory watch unit; every line of the model changed in turn | 1142 tests pass; 113 of 113 changes noticed |
+| `2026-12-31` | `MCU-NRF52833.2` s | the tests and checks of the analog-to-digital converter; every line of the model changed in turn | 1163 tests pass; 277 of 277 changes noticed |
 
 ## Commit Log
 
@@ -269,6 +277,7 @@ event can start a task of another device by itself, through an interconnect.
 | `MCU-NRF52833.3` a | `SEMULITH-NR-0019` | `nrf52833.rs`: the chip |
 | `MCU-NRF52833.4` b | `SEMULITH-NR-0020` | `microbit-v2-lab-v0`: `microbit.rs`, and `semulith board run --board microbit-v2-lab-v0` |
 | `MCU-NRF52833.2` r | `SEMULITH-NR-0021` | the memory watch unit |
+| `MCU-NRF52833.2` s | `SEMULITH-NR-0022` | the analog-to-digital converter |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -440,8 +449,17 @@ event can start a task of another device by itself, through an interconnect.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1142 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-NRF52833.2` slice s (`2026-12-31`, `SEMULITH-NR-0022`):
+
+- [x] **ROOT CAUSE (the issue)** — the analog-to-digital converter of the nRF52833 had no model: `git ls-files crates/semulith-board/src/nrf52833_saadc.rs` named no file.
+- [x] **FIX** — `profiles/nrf52833-saadc-lab-v0/`, `docs/models/nrf52833-saadc-lab-v0/`, `crates/semulith-board/src/nrf52833_saadc.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`, and its place in the chip: `nrf52833.rs`, `nrf52833/pins.rs`, `nrf52833/tests/converter.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1163 passed; 0 failed`, with the 16 expected steps and 144 checks; `python3 -B target/avr/allmut.py 4 nrf52833_saadc.rs` → 277 changes of single lines, all noticed, rc=0.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1163 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.2` slice s done (`SEMULITH-NR-0022`): the analog-to-digital converter.
 - `2026-12-31`: `.2` slice r done (`SEMULITH-NR-0021`): the memory watch unit.
 - `2026-12-31`: `.4` slice b (`SEMULITH-NR-0020`): the micro:bit V2 runs programs from the command.
 - `2026-12-31`: `.3` slice a (`SEMULITH-NR-0019`): the nRF52833 as a machine.

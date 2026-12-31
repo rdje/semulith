@@ -77,6 +77,7 @@ pub mod nrf52833_power;
 pub mod nrf52833_ppi;
 pub mod nrf52833_rng;
 pub mod nrf52833_rtc;
+pub mod nrf52833_saadc;
 pub mod nrf52833_temp;
 pub mod nrf52833_timer;
 pub mod nrf52833_twim;
