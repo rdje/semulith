@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## SEMULITH-LC-0059 (leaf LIVE-CONTAINMENT.7) — What a model needs stands beside the model
+
+For each model the project records which kinds of information it needs, and which document covers them. These rows stood in one table for all 79 models, and the table was nearly full. Each model has its own file for
+them now, `profiles/UNIT/category-needs.sexp`, and a new model no longer touches a shared one. The rows are the same.
+
 ## SEMULITH-NR-0020 (leaf MCU-NRF52833.4 slice b) — A program for the micro:bit V2 runs
 
 A program that was built for the micro:bit V2 runs with `semulith board run program.hex --board microbit-v2-lab-v0`. At the end the command shows the 25 lights, and what the program printed came over
@@ -247,12 +252,4 @@ two stores within four cycles protects the bytes from a program that has lost it
 
 The contract has 37 rules, and 14 of them are points that the data sheet leaves open. In the tests random programs with 120,000 steps in all read, write and reset beside a list of bytes that is kept apart.
 Each of 104 changes to single lines of the model was noticed by a test.
-
-## SEMULITH-AV-0011 (leaf MCU-AVR.2 slice i) — The Arduino UNO starts anew when a program hangs
-
-What resets the ATmega328P has a model: the supply when it comes, a supply that falls too low, the button at the pin RESET, and the watchdog. Each leaves a flag, so that a program can see why it starts. The watchdog is a timer with a clock of its own that a
-program has to restart now and then. If it does not, the watchdog warns it with an interrupt, or resets the chip, or does both in turn, after 16 milliseconds at the earliest and 8 seconds at the latest.
-
-The contract has 36 rules, and 10 of them are points that the data sheet leaves open. In the tests 400 random programs run beside a list of the times at which each restarted its watchdog, and 200 chips get random supplies and levels at the pin.
-Each of 161 changes to single lines of the model was noticed by a test.
 

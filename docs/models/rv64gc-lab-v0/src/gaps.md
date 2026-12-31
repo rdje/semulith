@@ -1,7 +1,7 @@
 # Gaps and laboratory choices
 
 The specifications deliberately leave choices; the model also has uncompleted
-evidence. Those are different facts. `materials/category-needs.sexp` enumerates
+evidence. Those are different facts. `profiles/rv64gc-lab-v0/category-needs.sexp` enumerates
 C01–C24 for this unit. The required subset contains C01–C07, C09–C17 and C22–C24.
 Required `partial` rows name a bounded choice or outstanding evidence; registration
 never turns partial collection into accepted semantics. V is out of scope;

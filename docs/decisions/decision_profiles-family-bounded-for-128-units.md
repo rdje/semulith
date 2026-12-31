@@ -30,7 +30,7 @@ The purpose of the folder has grown: the user's word of 2026-12-25 is to model a
 | `health_lines`, `health_bytes` | 1,344 and 9,175,040 | **2,240** and **16,515,072** | seven eighths, as before |
 | `ceiling_part_bytes` | 81,920 | unchanged | |
 
-The one file more is the unit's rows of `materials/category-needs.sexp`. The earlier decision moves them here at the next crossing in `materials/`, which is about nine units away.
+The one file more is the unit's rows of `materials/category-needs.sexp`. The earlier decision moves them here at the next crossing in `materials/`, which is about nine units away. (Done on `2026-12-31`, `SEMULITH-LC-0059`.)
 
 ## Rejected
 

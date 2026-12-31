@@ -43,7 +43,7 @@ answer once ceilings fire.
 - ID: `LIVE-CONTAINMENT`
   Status: `active`
   Goal: true and bounded live surfaces
-  Children: `LIVE-CONTAINMENT.1`, `LIVE-CONTAINMENT.2`, `LIVE-CONTAINMENT.3`, `LIVE-CONTAINMENT.4`, `LIVE-CONTAINMENT.5`, `LIVE-CONTAINMENT.6`
+  Children: `LIVE-CONTAINMENT.1`, `LIVE-CONTAINMENT.2`, `LIVE-CONTAINMENT.3`, `LIVE-CONTAINMENT.4`, `LIVE-CONTAINMENT.5`, `LIVE-CONTAINMENT.6`, `LIVE-CONTAINMENT.7`
 
 - ID: `LIVE-CONTAINMENT.1` — **the closed-tree register: completed trees leave the index**
   Status: `done` (`2026-10-06`, `SEMULITH-LC-0001`)
@@ -132,6 +132,15 @@ answer once ceilings fire.
   Verification: `2026-11-14` — the acceptance rows below.
   Commit: `SEMULITH-LC-0057`
   `promotion: declined (the decision record carries the rule and its why; no lesson beyond it).`
+
+- ID: `LIVE-CONTAINMENT.7` — **what a unit needs stands in the unit's own folder**
+  Status: `done` (`2026-12-31`, `SEMULITH-LC-0059`; evidence target/needs)
+  Goal: one table, `materials/category-needs.sexp`, had 24 rows for each modelled unit and grew with every one of them. At 79 units it was near its bound, with room for about four more.
+  Acceptance: every row is in its unit's folder, byte for byte; the two checks that read the table read the new files and refuse a missing one and a row of another unit; the bounds of `materials/` go down again; no checksum of a unit moves.
+  Result: `profiles/UNIT/category-needs.sexp`, 79 files with 1896 rows. The bounds of `materials/` are for 128 units, and half of what they were.
+  A unit's checksum, which boards and release decisions pin, leaves the new file out: a document that is acquired later changes nothing that the unit promises. All checksums are as before.
+  Owed: `profiles/rv64gc-lab-v0/DOSSIER.md` still names the old table. Its text belongs to a released version, so it is corrected with the next one. The registry, which the same sentence names, has the way to the new files.
+  Commit: `SEMULITH-LC-0059`
 
 ## Current Frontier
 
@@ -1157,6 +1166,15 @@ Closed rows: [retained verbatim](archive/LIVE-CONTAINMENT-rows.md#acceptance-lc0
 
 Closed rows: [retained verbatim](archive/LIVE-CONTAINMENT-rows.md#acceptance-rows).
 
+Leaf `LIVE-CONTAINMENT.7` (`SEMULITH-LC-0059`, evidence target/needs):
+
+- [x] **REPRODUCE / ISSUE** — `wc -c materials/category-needs.sexp` = 371471 of 393,216 B with 79 units, at about 4,700 B each; `materials/` had 573,700 B, over its warning line of 573,440 B (`cargo xtask check-readme-routes`).
+- [x] **ROOT CAUSE (WHY + WHERE)** — one file held a part of every unit, and `xtask/src/check_scope_coverage.rs` and `check_requirements.rs` read it at that place alone: `git show HEAD:xtask/src/check_scope_coverage.rs | grep -c 'join("category-needs.sexp")'` = 1.
+- [x] **FIX** — `code.py` moves the rows with their comments; SCOPE-COVERAGE reads `profiles/UNIT/category-needs.sexp`; RECORD-SCHEMA finds the registry and the catalogue in `materials/` for a file in a unit's folder; `scripts/gate_report.py`'s `dossier_digest` leaves these files out; `doctrine/readme_routes.tsv`: 327,680 B and 196,608 B a file.
+- [x] **ADDRESSED (verified)** — 1896 of 1896 rows are the same bytes; `cargo xtask check-scope-coverage` → `ok (79 unit(s) may code`; `cargo xtask check-requirements` → `RECORD-SCHEMA: ok`; `make sources` accepts the checksums in all five boards.
+- [x] **NO REGRESSION** — `check-scope-coverage --self-test` 11 pass / 0 fail, one new: a row of another unit; `check-requirements --self-test` 94 pass / 0 fail, two new: the rows in a unit's folder, with the registry and without it; `python3 -B scripts/gate_report.py --self-test` 62 pass / 0 fail, one new: the checksum has every other file.
+- [x] **LOCKSTEP** — the tree, docs/TASK_TREE.md, both decision records, the schema's words, the toolbox row, two units' books, CHANGELOG, MEMORY.
+
 Leaf `LIVE-CONTAINMENT.6` (`SEMULITH-LC-0057`, evidence target/live-containment/lc0057):
 
 - [x] **REPRODUCE / ISSUE** — `wc -c docs/decisions/INDEX.md` = 32745 at `34fe03a0` against the family's per-part 32,768 (`doctrine/readme_routes.tsv`); the brief's row had refused at 32,817 B (`OVER CEILING docs/decisions/: part docs/decisions/INDEX.md`).
@@ -1185,6 +1203,7 @@ Closed rows: [retained verbatim](archive/LIVE-CONTAINMENT-rows.md#commit-log).
 
 ## Changelog
 
+- `2026-12-31`: `.7` done (`SEMULITH-LC-0059`) — the 24 rows of each unit stand in its own folder, and the bounds of `materials/` went down.
 - `2026-11-16`: `.5` done (`SEMULITH-LC-0058`) — every toolbox row states its question and invocation with no printed count or port history; the family's bounds re-derived from the measured rows (aggregate 128 KiB, health 96 KiB).
 - `2026-11-14`: `.6` done (`SEMULITH-LC-0057`) — the decisions index continues in parts under `docs/decisions/index/`, named by `INDEX.md`; MEMORY-ARCH lists every record exactly once across them.
 - `2026-10-06`: `.3` done (`SEMULITH-LC-0003`) — TOOLBOX and DOCTRINE_ENFORCEMENT partitioned

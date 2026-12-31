@@ -44,6 +44,7 @@ The lines that warn are at seven eighths of each bound.
 ## How to apply
 
 - `doctrine/readme_routes.tsv` has the four rows.
-- At the next crossing in `materials/`, the 24 rows of each unit move to that unit's own folder. The bound is not raised again.
+- The 24 rows of each unit are in that unit's own folder since `2026-12-31` (`SEMULITH-LC-0059`), just before `materials/` crossed again. With 79 units 202,363 B are left there. The registry and the catalogue grow with the
+  units, so for 128 of them the bounds are 327,680 B, and 196,608 B for one file.
 - `profiles/` crossed its bound with the 74th unit: [its bounds are for 128 units now](decision_profiles-family-bounded-for-128-units.md).
 - A crossing in `profiles/` before the 64th unit means a unit far larger than a device: read it before raising anything.

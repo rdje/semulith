@@ -4,6 +4,7 @@
 ;; what the corpus holds today. The `book` field is the unit's OWN mdBook
 ;; (`decision_one-definition-one-book`; `docs/models/<unit-id>/` since MODEL-BOOKS.1 —
 ;; it earlier pointed at a project-book page that was never created).
+;; What each unit needs of the categories of docs/INFORMATION_CATALOG.md stands in its own folder: profiles/UNIT/category-needs.sexp.
 
 (unit (id "rv64i-lab-v0") (kind processor) (layer processor) (book "docs/models/rv64i-lab-v0/") (requires "C01") (requires "C02") (requires "C03") (requires "C04") (requires "C05") (requires "C06") (requires "C09") (requires "C10") (requires "C11") (requires "C13") (requires "C14") (requires "C22") (requires "C23") (requires "C24"))
 ;; dsp56300-lab-v0 registered by P3-BREADTH.6 slice 2 (2026-10-01) — the second unit and the

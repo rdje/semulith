@@ -17,7 +17,7 @@ Three questions must be answered separately:
 
 | Question | Where to review the answer |
 | --- | --- |
-| Have the defining facts been acquired? | [Materials](materials.md), generated pin tables and `materials/category-needs.sexp`. `covered` means collection coverage. |
+| Have the defining facts been acquired? | [Materials](materials.md), generated pin tables and `profiles/rv64gc-lab-v0/category-needs.sexp`. `covered` means collection coverage. |
 | What does the selected machine do? | Canonical profile, composed definitions, state and environment contract; [choices](gaps.md) and [method](methodology.md). |
 | Is the complete processor accepted? | [Generated gate](evidence.md), structured evidence and [prospective policy](policy.md). Open axes remain open. |
 

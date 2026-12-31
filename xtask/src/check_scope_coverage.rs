@@ -3,7 +3,7 @@
 //!
 //! The director's rule, mechanized (`MODEL-METHOD.6`): no model implementation for a profile while a category its
 //! DECLARED SCOPE requires is `missing`. The unit registry (`materials/units.sexp`) declares, per unit, the categories
-//! its scope REQUIRES; the census (`materials/category-needs.sexp`) declares what each category's disposition is. This
+//! its scope REQUIRES; the census in the unit's own folder (`profiles/UNIT/category-needs.sexp`) declares what each category's disposition is. This
 //! gate refuses the day a required category is `missing` — or has no census row at all — because model code built on
 //! a category whose facts are not extractable is code built on an intention. It composes with `EXTRACTION`
 //! (`MODEL-METHOD.10`) and does not duplicate it: coverage says the category's facts are OWNED, extraction says they
@@ -85,13 +85,42 @@ fn file_name(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// A census row's key, `(unit, category)` as the mapping read them — absent fields stay absent, as Python's `None`.
-type NeedKey = (Option<Value>, Option<Value>);
-
 /// The dispositions the gate can judge besides `missing`.
 const JUDGED: [&str; 4] = ["covered", "partial", "out-of-scope", "deferred-to-board"];
 
-/// The inline Python, line for line: every unit's declared scope against the census beside its registry.
+/// The census of one unit: the rows of its own file. A file that is not there, that does not map, or that speaks of another unit is a
+/// finding.
+fn census(root: &Path, unit: Option<&Value>, findings: &mut Vec<String>) -> Vec<Value> {
+    let path = root
+        .join("profiles")
+        .join(shown(unit))
+        .join("category-needs.sexp");
+    let name = relative(&path, root);
+    if !path.is_file() {
+        findings.push(format!(
+            "NO CENSUS {name}: the unit has no such file — required categories cannot be checked without it"
+        ));
+        return Vec::new();
+    }
+    let Ok(rows) = records::load(&path, root) else {
+        findings.push(format!(
+            "UNREADABLE {name}: the unit's census does not map — coverage against a census nobody can read proves nothing"
+        ));
+        return Vec::new();
+    };
+    let (own, foreign): (Vec<Value>, Vec<Value>) =
+        rows.into_iter().partition(|row| row.get("unit") == unit);
+    for row in foreign {
+        findings.push(format!(
+            "FOREIGN ROW {name} [{} for {}]: the row speaks of another unit than its folder",
+            shown(row.get("category")),
+            shown(row.get("unit"))
+        ));
+    }
+    own
+}
+
+/// Every unit's declared scope against its census.
 fn check_coverage(root: &Path, mode: Mode) -> Verdict {
     let regs = registries(root, mode);
     if regs.is_empty() {
@@ -114,29 +143,6 @@ fn check_coverage(root: &Path, mode: Mode) -> Verdict {
                 continue;
             }
         };
-        let needs_path = reg.parent().unwrap_or(root).join("category-needs.sexp");
-        // (unit, category) → the row; a later row replaces an earlier one, as the dict comprehension did.
-        let mut needs: Vec<(NeedKey, Value)> = Vec::new();
-        if needs_path.is_file() {
-            match records::load(&needs_path, root) {
-                Ok(rows) => {
-                    for n in rows {
-                        let key = (n.get("unit").cloned(), n.get("category").cloned());
-                        needs.retain(|(k, _)| k != &key);
-                        needs.push((key, n));
-                    }
-                }
-                Err(_) => findings.push(format!(
-                    "UNREADABLE {}: the census beside the registry does not map — coverage against a census nobody can read proves nothing",
-                    relative(&needs_path, root)
-                )),
-            }
-        } else {
-            findings.push(format!(
-                "NO CENSUS {}: no category-needs.sexp beside the registry — required categories cannot be checked without it",
-                relative(reg, root)
-            ));
-        }
         let name = file_name(reg);
         for u in &units {
             checked += 1;
@@ -152,9 +158,10 @@ fn check_coverage(root: &Path, mode: Mode) -> Verdict {
                 ));
                 continue;
             }
+            let needs = census(root, uid, &mut findings);
             for cat in required {
-                let key = (uid.cloned(), Some(cat.clone()));
-                let Some((_, row)) = needs.iter().find(|(k, _)| k == &key) else {
+                let of_this = |row: &&Value| row.get("category") == Some(cat);
+                let Some(row) = needs.iter().rev().find(of_this) else {
                     findings.push(format!(
                         "UNCOVERED REQUIRED {name} [{} requires {}]: no census row at all — the declared scope is uncovered",
                         shown(uid),
@@ -236,7 +243,8 @@ fn self_test(root: &Path, verbose: bool) -> bool {
     };
     let _ = fs::create_dir_all(t.join("materials"));
     let units_path = t.join("materials/units.sexp");
-    let needs_path = t.join("materials/category-needs.sexp");
+    let _ = fs::create_dir_all(t.join("profiles/p"));
+    let needs_path = t.join("profiles/p/category-needs.sexp");
     let units = |text: &str| write(&units_path, text);
     let needs = |text: &str| write(&needs_path, text);
     let mut tally = Tally {
@@ -251,7 +259,7 @@ fn self_test(root: &Path, verbose: bool) -> bool {
     tally.arm("REFUSE no unit registry at all", 2, "cannot judge");
     units("(unit (id \"p\") (kind processor) (layer processor) (book \"b\") (requires \"C01\"))");
     let _ = fs::remove_file(&needs_path);
-    tally.arm("REFUSE a registry with no census beside it", 1, "NO CENSUS");
+    tally.arm("REFUSE a unit without a census", 1, "NO CENSUS");
     needs("(category-need (category \"C01\") (layer processor) (kind k) (unit \"p\") (disposition covered) (material \"M\"))");
     tally.arm("GREEN a required category covered", 0, "__CHECKED__ 1");
     needs("(category-need (category \"C01\") (layer processor) (kind k) (unit \"p\") (disposition missing) (reason \"owed\"))");
@@ -265,6 +273,12 @@ fn self_test(root: &Path, verbose: bool) -> bool {
         "RED   a required category with no census row",
         1,
         "UNCOVERED REQUIRED",
+    );
+    needs("(category-need (category \"C01\") (layer processor) (kind k) (unit \"q\") (disposition covered) (material \"M\"))");
+    tally.arm(
+        "RED   a row for another unit in this unit's folder",
+        1,
+        "FOREIGN ROW",
     );
     units("(unit (id \"p\") (kind processor) (layer processor) (book \"b\"))");
     tally.arm("RED   a unit that declares no scope", 1, "UNDECLARED SCOPE");

@@ -544,14 +544,16 @@ def release_identity(d: Path, profile: str) -> dict[str, str]:
 def dossier_digest(d: Path) -> str:
     """The versioned artifact's identity: the dossier's content digest over its SOURCE
     files — the generated reports are excluded: they are derived from this digest's
-    inputs, and including them would make the digest a fixed point of itself.
+    inputs, and including them would make the digest a fixed point of itself. What the
+    unit needs of documents (`category-needs.sexp`) is no part of it either: a document
+    that is acquired later changes nothing that the unit promises.
 
     The ONE computation (`P5-BOARD.6`): the GC report records it, a board definition
     pins it (`dossier-sha256`), and `scripts/gen_platform.py` refuses a stale pin by
     re-deriving it here — imported, never re-implemented."""
     files = [f for f in subprocess.run(["git", "ls-files", str(d.relative_to(ROOT))],
                            capture_output=True, text=True, cwd=ROOT, check=True)
-             .stdout.split() if not f.endswith("-REPORT.md")]
+             .stdout.split() if not f.endswith(("-REPORT.md", "/category-needs.sexp"))]
     h = hashlib.sha256()
     for f in files:
         h.update(hashlib.sha256((ROOT / f).read_bytes()).hexdigest().encode())
@@ -2129,6 +2131,19 @@ def _selftest() -> int:
 
         arm("GREEN --covers-at agrees with --covers at HEAD, and names nothing for an untracked path", covers_at_agrees)
 
+        def needs_are_no_contract():
+            """The dossier digest has every tracked file of the unit's folder but the reports and the rows of its needs."""
+            d = ROOT / "profiles" / "rv64gc-lab-v0"
+            listed = subprocess.run(["git", "ls-files", str(d.relative_to(ROOT))], capture_output=True, text=True, cwd=ROOT,
+                                    check=True).stdout.split()
+            of = lambda files: hashlib.sha256("".join(hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in files).encode()).hexdigest()
+            contract = [f for f in listed if Path(f).name != "category-needs.sexp" and not f.endswith("-REPORT.md")]
+            assert len(contract) < len(listed), "the unit has no rows of its needs"
+            assert_eq(dossier_digest(d), of(contract))
+            assert dossier_digest(d) != of(listed) and dossier_digest(d) != of(contract[1:])
+
+        arm("GREEN a unit's digest leaves out what it needs of documents, and no other source", needs_are_no_contract)
+
         def covers_at_generated():
             try:
                 _covered_digest_at("HEAD", "definitions")
@@ -2172,7 +2187,7 @@ def _selftest() -> int:
         shutil.rmtree(tmp, ignore_errors=True)
     for m in missed:
         print(f"gate_report --self-test MISS: {m}", file=sys.stderr)
-    want = 61
+    want = 62
     if ran != want:
         print(f"gate_report --self-test HARNESS: {ran} arm(s) ran, {want} declared", file=sys.stderr)
     print(f"gate_report --self-test: {passed} pass / {len(missed) + (ran != want)} fail")

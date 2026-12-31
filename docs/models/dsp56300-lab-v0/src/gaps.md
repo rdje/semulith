@@ -8,7 +8,7 @@ overclaim.
 ## The exclusions of subset v0
 
 These are declared in the subset decision, each with its reason; the census
-(`materials/category-needs.sexp`) carries their dispositions as data.
+(`profiles/dsp56300-lab-v0/category-needs.sexp`) carries their dispositions as data.
 
 - **Parallel moves — the dual operand feed.** The DSP56300's signature form: two data
   moves issued with one ALU operation. Excluded as the **named first extension

@@ -56,6 +56,11 @@ SEXP_SCHEMA_FOR = {
 }
 ARCH_AUTHORITY = "architecture"
 
+def register_for(cat, name):
+    """The register `name` that a unit's needs are judged against: beside them, or in materials/ for a file in the unit's own folder."""
+    beside = cat.parent / name
+    return beside if beside.is_file() or cat.parent.parent != root / "profiles" else root / "materials" / name
+
 def superseded_obligations(directory):
     """Every obligation a contract version in this unit supersedes; a unit with no contract document supersedes none."""
     document = directory / "contract.sexp"
@@ -584,7 +589,7 @@ for cat in catalogues:
         # for a processor unit is a lie about what was required — the unit never owed
         # board-layer information, and the honest word is `out-of-scope`.
         unit_kinds: dict[str, str] = {}
-        units_path = cat.parent / "units.sexp"
+        units_path = register_for(cat, "units.sexp")
         if units_path.is_file():
             try:
                 unit_kinds = {u.get("id"): u.get("kind") for u in R.load(units_path, root=root)}
@@ -597,7 +602,7 @@ for cat in catalogues:
                 f"NO REGISTRY {cat.relative_to(root)}: no units.sexp beside {cat.name} — "
                 f"layer dispositions cannot be checked without the registry they describe")
         material_ids: set[str] = set()
-        catalog_path = cat.parent / "catalog.sexp"
+        catalog_path = register_for(cat, "catalog.sexp")
         if catalog_path.is_file():
             try:
                 cat_root = S.read_file(catalog_path)[0]
@@ -1634,6 +1639,36 @@ fn self_test(repo: &Path, verbose: bool) -> bool {
         0,
         "__CHECKED__ 3",
     );
+    // The same rows in the unit's own folder: the registers stand in `materials/` then.
+    let (own, registers) = (t.join("profiles/p"), t.join("materials"));
+    for dir in [&own, &registers] {
+        let _ = fs::create_dir_all(dir);
+    }
+    for (name, to) in [
+        ("category-needs.sexp", &own),
+        ("units.sexp", &registers),
+        ("catalog.sexp", &registers),
+    ] {
+        let _ = fs::copy(p.join(name), to.join(name));
+        if name != "catalog.sexp" {
+            let _ = fs::remove_file(p.join(name));
+        }
+    }
+    tally.arm(
+        "GREEN an honest census in the unit's own folder",
+        fx.judge(),
+        0,
+        "__CHECKED__ 3",
+    );
+    let _ = fs::remove_file(registers.join("units.sexp"));
+    tally.arm(
+        "RED   a census in the unit's own folder without the registry",
+        fx.judge(),
+        1,
+        "NO REGISTRY",
+    );
+    let _ = fs::remove_dir_all(&own);
+    let _ = fs::remove_dir_all(&registers);
     let _ = fs::write(p.join("units.sexp"), "");
     fx.records("category-needs.sexp", BOARD_MISSING);
     tally.arm(

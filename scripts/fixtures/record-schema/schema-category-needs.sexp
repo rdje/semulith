@@ -1,4 +1,4 @@
-;; category-needs.sexp — the schema for the category-needs catalogue (materials/category-needs.sexp).
+;; category-needs.sexp — the schema for what a unit needs (profiles/UNIT/category-needs.sexp).
 ;;
 ;; A CATEGORY-NEED binds one docs/INFORMATION_CATALOG.md category to the material kind that
 ;; supplies it, for one modelled unit, with the layer at which that category lives and an
@@ -16,6 +16,9 @@
 ;; (MODEL-METHOD.2). Nothing is pre-built for units that have never been exercised.
 ;; `P5-BOARD.11` (`2026-10-02`): `layer` gains `device` — the shared taxonomy edit that
 ;; registration day needs (case sifive-uart-lab-v0 / lan9118-lab-v0).
+;;
+;; `covered` names a material that is held. A `missing` row closes with a revision of the profile, seldom with new material: the
+;; facts are mostly in a document that is held already, and the profile leaves their subject out.
 ;;
 ;; Records move only behind the schema layer: an undeclared construct, an unknown field,
 ;; a wrong arity or a wrong value type is refused by name, never ignored.
