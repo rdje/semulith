@@ -100,3 +100,10 @@ Entry shape (one `## SEMULITH-PUSH-NNNN — <timestamp>` block per act):
 - **Reason:** director 2026-12-31: 'Can you try to do an exceptional git push now, I mean at the next handoff-ready checkpoint ?' - one push of main at the clean checkpoint after SEMULITH-PT-0014; 213 commits since the last push
 - **Range:** origin/main..7b22ceb68188c3e5cc5390bfdf76adcc36f42299 — 213 commit(s) since the last push, plus this record commit
 - **Suite:** `make ci` green at 7b22ceb68188c3e5cc5390bfdf76adcc36f42299 before this record was written
+
+## SEMULITH-PUSH-0013 — 2026-12-31T13:18:25+0100
+
+- **Approved by:** the director
+- **Reason:** director 2026-12-31: 'ensuing git push to repair a GitHub CI are exceptional push, so please go ahead' - one push of main with the CI repair SEMULITH-CI-0011 and the commit below it, SEMULITH-PT-0015; all three hosted workflows had failed on 1f7349f4 in make refs
+- **Range:** origin/main..e5a2cf900892793791a224f8fe65277929c2ce1c — 2 commit(s) since the last push, plus this record commit
+- **Suite:** `make ci` green at e5a2cf900892793791a224f8fe65277929c2ce1c before this record was written
