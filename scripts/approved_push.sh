@@ -137,7 +137,7 @@ ROOT="$(git rev-parse --show-toplevel)"; cd "$ROOT"
 [ -f "$LEDGER" ] || die "$LEDGER is absent — the ledger this act appends to is gone." 2
 
 # 1. the suite, green FIRST — nothing is written over a red tree.
-echo "approved-push: running the full local suite first: make ci (check + gate + bench + smoke-bench + book)"
+echo "approved-push: running the full local suite first: make ci (refs + check + gate + bench + smoke-bench + book)"
 if ! make ci; then
   die "the full local suite is red — nothing was written, no record committed, no push attempted. Fix it and re-run."
 fi

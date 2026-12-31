@@ -231,6 +231,7 @@ PY
 import sys, pathlib, re
 sys.path.insert(0, "scripts")
 import dossier_sexp as D
+import sexp
 enc, prof, ledger = (pathlib.Path(a) for a in sys.argv[1:])
 profile = D.load_profile(prof)
 scope = profile["scope"]
@@ -271,7 +272,8 @@ if not any(m in ("flw", "fsw") for m in declared):
 if not any(m in ("fld", "fsd") for m in declared):
     extra = [n for n in extra if n not in ("rv_d", "rv64_d")]
 names = set()
-for f in ["rv_i", own + "i", *extra]:
+here = ["rv_i", own + "i", *extra]
+for f in here:
     lines = (enc / f).read_text().splitlines()
     real = [l.split("#", 1)[0].strip() for l in lines]
     real = [l for l in real if l and not l.startswith("$")]
@@ -282,8 +284,22 @@ for f in ["rv_i", own + "i", *extra]:
     if not real or f.startswith("rv32_"):
         for raw in lines:
             line = raw.split("#", 1)[0].strip()
-            if line.startswith("$pseudo_op") and not line.split()[2].endswith("_rv32"):
-                names.add(line.split()[2])
+            if not line.startswith("$pseudo_op") or line.split()[2].endswith("_rv32"):
+                continue
+            (table, _, row), name = line.split()[1].partition("::"), line.split()[2]
+            # A second name for a row that this unit has anyway is no instruction more, as zext.h.rv32 is PACK with x0.
+            if f.startswith("rv32_") and table in here and row != name:
+                continue
+            names.add(name)
+# The tables write the 32-bit form of a row as bclri.rv32; the manuals have one name for both widths.
+names = {n.removesuffix(".rv32") for n in names}
+# An extension of one maker is not in the upstream tables. Its rows are in the hand-written fragment that the unit composes.
+for form in sexp.read_file(prof.parent / "encoding.sexp"):
+    for composed in sexp.children(form, "compose"):
+        for entry in sexp.children(composed, "extensions"):
+            if len(entry) > 1 and not entry[1].startswith("riscv/"):
+                for fragment in sexp.read_file(pathlib.Path("definitions") / f"{entry[1]}.sexp"):
+                    names |= {str(sexp.field(insn, "name")) for insn in sexp.children(fragment, "insn")}
 diff = sorted(names ^ declared)
 print(f"{len(names)}\t{len(declared)}\t{','.join(diff) if diff else 'NONE'}")
 PY
@@ -297,6 +313,8 @@ PY
            tables enumerate $n_enc, profile declares $n_prof
            symmetric difference: $diff"
     fi
+  else
+    bad "FAILED   encoding tables vs profile scope: the comparison did not finish"
   fi
 fi
 

@@ -14,7 +14,7 @@ help:
 	@echo "make sources         - write the generated files builds, tests and books read, when missing or stale (scripts/regenerate_sources.py)"
 	@echo "make generated       - write every generated file: the sources (crates, boards), then the pages (index, materials, reports, map)"
 	@echo "make book            - build the mdBook (the project book and every model book), after make generated"
-	@echo "make ci              - the NAMED full local suite (runs at the pre-push boundary): check + gate + bench + smoke-bench + book"
+	@echo "make ci              - the NAMED full local suite (runs at the pre-push boundary): refs + check + gate + bench + smoke-bench + book"
 	@echo "make bench           - build the browser bench's wasm module (scripts/build_bench.sh)"
 	@echo "make smoke-bench     - verify the bench engine headlessly (scripts/smoke_bench.js)"
 	@echo "make hooks           - install the git hooks (core.hooksPath=.githooks)"
@@ -91,17 +91,18 @@ book: generated
 
 # make ci — the NAMED full local suite (PUSH-DISCIPLINE.2), run by the pre-push hook before
 # any push. Membership, named not implied:
+#   refs         the opcode tables against their pins and each RISC-V unit (the first step of every hosted job)
 #   check        cargo fmt --check + clippy -D warnings + all tests     (CI's rust.yml)
 #   gate         every doctrine, incl. the wasm build and all self-tests (CI's doctrines.yml)
 #   bench        build the browser bench's wasm module
 #   smoke-bench  run the bench engine headlessly over the pinned guests
 #   book         build the project book and every model book
-# This MATCHES the server-side workflows (check + gate) and consciously EXCEEDS them (bench,
+# This MATCHES the server-side workflows (refs + check + gate) and consciously EXCEEDS them (bench,
 # smoke-bench, book). The live three-way smoke (scripts/run_semulith_smoke.py) is NOT in it:
 # it needs the untracked, network-acquired reference binaries under target/refs/ — the same
 # not-a-commit-gate standing it already has.
-ci: check gate bench smoke-bench book
-	@echo "ci: all legs green (check, gate, bench, smoke-bench, book)"
+ci: refs check gate bench smoke-bench book
+	@echo "ci: all legs green (refs, check, gate, bench, smoke-bench, book)"
 
 bench: vendor sources
 	scripts/build_bench.sh

@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-CI-0011 (leaf CI-RECOVERY.5) — A fresh copy of the project can be built again
+
+Since the processor of the Raspberry Pi Pico 2 was added, a fresh copy of the project stopped at its first step, and GitHub's three checks with it. A check
+compares each RISC-V processor with the public tables of instructions, and it did not know the two instructions that only this processor has. It
+does now. The suite that runs before every push now begins with this check, and a comparison that crashes no longer counts as passed.
+
 ## SEMULITH-PT-0015 (leaf MCU-RP2350.2 slice m) — The ring oscillator of the RP2350
 
 The chip of the Raspberry Pi Pico 2 starts with a clock that needs no crystal. It has a model now. Against the first Pico the speed of this clock can
@@ -264,10 +270,4 @@ noticed each one that changes what the processor does. No board has the processo
 The micro:bit keeps its program in flash memory, and a program can change that memory itself: to keep a setting without power, or to load a new program. The flash and its controller have a
 model now. A write can only turn ones into zeros, an erase sets a whole page of 4 KiB to ones, and both take the time that they take in the chip, while a program in the flash stands still.
 The contract has 49 rules, and each of 142 changes to single lines was noticed by a test.
-
-## SEMULITH-NR-0011 (leaf MCU-NRF52833.2 slice k) — The micro:bit's slow clock keeps exact time
-
-The chip of the micro:bit has two clocks, and the part that controls them has a model now. A program starts a crystal before it uses the radio, and the slow clock of 32,768 Hz before it counts
-seconds. The model gives that clock edge by edge, without a rounding error. It also has the calibration of the oscillator inside the chip and the timer for the next one.
-The contract has 61 rules, and each of 160 changes to single lines was noticed by a test.
 

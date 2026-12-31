@@ -104,7 +104,7 @@ index them regardless of what happens here afterwards. So the two acts are gover
   adds at a declared-generated path into `target/push/range-generated.tsv`, and a range that carries any
   is refused unless `SEMULITH_PUSH_GENERATED_ACCEPTED` equals that record's sha256, on the director's
   word alone. Then the
-  **named full local suite**, `make ci` = `check` (fmt + clippy `-D warnings` + all tests) +
+  **named full local suite**, `make ci` = `refs` (the opcode tables) + `check` (fmt + clippy `-D warnings` + all tests) +
   `gate` (every doctrine, incl. the wasm build and all self-tests) + `bench` + `smoke-bench` +
   `book` (project and unit books) — the server workflows' content plus the bench and the books, on BOTH
   paths (cadence push and approved exceptional push alike). The live three-way smoke is

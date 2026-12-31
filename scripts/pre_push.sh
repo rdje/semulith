@@ -12,7 +12,7 @@
 #      A range that carries any is REFUSED unless SEMULITH_PUSH_GENERATED_ACCEPTED equals that
 #      record's sha256: the director's acceptance of exactly that list (never an agent's own call).
 #   2. THE NAMED SUITE — `make ci` (membership named in the Makefile, in this script's
-#      output, and in the green record): check + gate + bench + smoke-bench + book. It runs
+#      output, and in the green record): refs + check + gate + bench + smoke-bench + book. It runs
 #      on BOTH paths — a cadence push and a director-approved exceptional push alike; an
 #      approved push is not an unverified one.
 #   2b. ON THE APPROVAL PATH, the record check (PUSH-DISCIPLINE.3): the ledger
@@ -73,7 +73,7 @@ run_boundary() { # $1 = repo root
   local record_dir="$root/target/push"
   local log="$record_dir/last-green.log"
   mkdir -p "$record_dir"
-  echo "pre-push: running the full local suite: make ci (check + gate + bench + smoke-bench + book)"
+  echo "pre-push: running the full local suite: make ci (refs + check + gate + bench + smoke-bench + book)"
   if ! (cd "$root" && make ci) >"$log" 2>&1; then
     local leg
     leg="$(grep -oE '\*\*\* \[[^]]*\]' "$log" | head -1 || true)"

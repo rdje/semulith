@@ -712,7 +712,10 @@ Since `GEN-UNTRACK.7` c the fragments are no longer tracked. They stay at their 
 writes them on a checkout after `make refs`. The matched cases' assembler reads the GC profile's encoding, which
 composes them, so a fresh clone runs `make sources` before `case_outcome.py --regenerate`; on a scratch clone that
 step refused at its first case while the fragments were not yet written. `make refs` checks only the fragments present:
-one absent is pending, since `make sources` writes it from the same checked tables, and one with other bytes fails. The Rust tests' corpus still holds them, because it reads every `.sexp` file
+one absent is pending, since `make sources` writes it from the same checked tables, and one with other bytes fails. It also compares the
+instructions that each RISC-V unit declares with the tables. An instruction of one maker only, as Hazard3 has two, comes from the unit's own
+hand-written fragment. `make ci` begins with `make refs`, since a push of 2026-12-31 failed there on GitHub and nothing here had run it
+(`CI-RECOVERY.5`). The Rust tests' corpus still holds them, because it reads every `.sexp` file
 the step names besides the index's (`harness::sexp_corpus`): 714 files before the slice and after. The fragments are the
 only documents of `schema/fragment.sexp`, so that keeps the schema layer's parity test judging one. SOURCE-FORMAT reads
 the index and now counts 392 files instead of 402; the reader parity test still reads all ten with both readers.

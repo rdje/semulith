@@ -31,7 +31,7 @@ verify their exact cold-run triggers and distinguish local evidence from hosted 
 - ID: `CI-RECOVERY`
   Status: `done`
   Goal: restore hosted CI and truthful validation claims
-  Children: `CI-RECOVERY.1`, `CI-RECOVERY.2`, `CI-RECOVERY.3`, `CI-RECOVERY.4`
+  Children: `CI-RECOVERY.1`, `CI-RECOVERY.2`, `CI-RECOVERY.3`, `CI-RECOVERY.4`, `CI-RECOVERY.5`
 
 - ID: `CI-RECOVERY.1` — strict stable Clippy
   Status: `done`
@@ -119,9 +119,19 @@ verify their exact cold-run triggers and distinguish local evidence from hosted 
   actual unsandboxed `handoff: OK`, rc=0
   Commit: SEMULITH-CI-0010
 
+- ID: `CI-RECOVERY.5` — a fresh clone acquires its opcode tables again
+  Status: `done`
+  Goal: the push of `1f7349f4` (2026-12-31, `SEMULITH-PUSH-0012`) failed in all three workflows after half a minute, in their
+  step `make refs`. Repair that check, let the local suite run it, and go through the hosted jobs on a fresh clone.
+  Acceptance: `make refs` passes on a fresh clone and in this one; each new rule of the check is noticed when it is taken away; `make ci`
+  runs it; a fresh clone passes the steps of the rust and doctrines jobs and the portability job's native leg here.
+  Verification: the four RISC-V units match, 52, 200, 95 and 147 instructions; three controls and one for a comparison that crashes.
+  Hosted result: recorded in the log below by the next commit of this tree, after the push that carries the repair.
+  Commit: SEMULITH-CI-0011
+
 ## Current Frontier
 
-None — all four leaves are complete. Stop at the recovered handoff checkpoint.
+None — all five leaves are complete. Stop at the recovered handoff checkpoint.
 The next implementation action remains P4-SYSTEM.12 e1d C/count staging; it has
 not begun during this recovery.
 
@@ -181,6 +191,23 @@ not begun during this recovery.
   approval has expired; ordinary cadence applies.
 
 ## Acceptance Checklist
+
+`.5` a fresh clone acquires its opcode tables again, 2026-12-31, SEMULITH-CI-0011:
+
+- [x] **ROOT CAUSE** — `make refs` compares the instructions that a unit declares with those of the upstream tables. For `hazard3-lab-v0`, a unit
+  since `SEMULITH-PT-0001`, it counted 146 against 147 (`bash scripts/fetch_references.sh --encoding-only hazard3-lab-v0` → rc=1, here as on a
+  fresh clone). Three causes: the tables write the 32-bit form of a row as `bclri.rv32`, they give PACK a second name (`zext.h.rv32`), and they do not
+  have the two instructions that are the maker's own. Nobody saw it, because no local suite ran `make refs`: `make -n ci` named it nowhere.
+- [x] **ADDRESSED** — `bash scripts/fetch_references.sh --encoding-only hazard3-lab-v0` → 147 against 147, rc=0. The script reads both forms of a
+  name, counts a second name only once, and takes the maker's own instructions from the hand-written fragment that the unit composes. With each of the three rules taken away it fails again (148, 147 with
+  12 names apart, 145). `make ci` begins with `make refs`.
+- [x] **ALSO FOUND** — a comparison that crashed counted as passed, because the script had no branch for it. It fails now: with a planted exit, rc=1 and
+  `the comparison did not finish`.
+- [x] **NO REGRESSION** — `make refs` → rc=0: `rv64i-lab-v0` 52, `rv64gc-lab-v0` 200 and `e31-lab-v0` 95 match as before. On a fresh clone the rust job's steps run:
+  format, strict lint and `cargo test --all`, whose one failure was the first form of this repair: its comments had an apostrophe that the
+  Mac's bash 3.2 cannot read in that place. After the correction `cargo test -p xtask` → `test result: ok`. The doctrines job's steps up to `make gate` and the
+  native leg of the portability job pass there too.
+- [x] **LOCKSTEP** — `COMMIT.md`, `docs/toolbox/governance.md`, the book's page on generated artifacts, the messages of the two push scripts.
 
 `.4` monitoring/recovery slice (f), 2026-10-08–2026-10-09, SEMULITH-CI-0010:
 
@@ -491,10 +518,13 @@ All three hosted runs started at 2026-10-08T15:21:39Z on that exact SHA; initial
 
 | Date | Leaf | Checks | Result |
 | --- | --- | --- | --- |
+| `2026-12-31` | `.5` | the hosted jobs' steps on a fresh clone; `make refs` for four units; three rules taken away, one crash planted | the check passes, and fails for each of the four |
 | `2026-10-08` | `.4` b | remote SHA/runs, frontier, freeze, book, implementation diff | approval scope recorded; 215 logical rows authenticated; hosted run next |
 | `2026-10-08` | discovery | gh run list/view, current-path diff, toolchain versions | three failures remain; roots and priority owned above |
 
 ## Commit Log
+
+`SEMULITH-CI-0011 (leaf CI-RECOVERY.5): a fresh clone acquires its opcode tables again` — local proof on a fresh clone; hosted next.
 
 `SEMULITH-CI-0010 (leaf CI-RECOVERY.4): recover interrupted session and close hosted CI recovery` — all-three-green verified; scoped push approval retired; actual handoff census clear.
 
@@ -521,6 +551,9 @@ All three hosted runs started at 2026-10-08T15:21:39Z on that exact SHA; initial
 | discovery | included in LIVE-CONTAINMENT.4 slice (a) | owned before any CI code changes |
 
 ## Changelog
+
+- `2026-12-31`: `.5` opened and done: the push of `1f7349f4` failed in all three workflows, in `make refs`. The director the same day: "ensuing git push to repair
+  a GitHub CI are exceptional push, so please go ahead".
 
 - `2026-10-08`: Created from the director's hosted-CI status question; four repairs scheduled.
 
