@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0017 (leaf MCU-RP2350.2 slice o) — The cache of the RP2350
+
+The cache in front of the program memory of the Raspberry Pi Pico 2 has a model. New against the first Pico: it holds what a program writes, and writes
+it back later; single lines can be pinned and used as memory of the chip; and a program cares for the lines through a window of addresses. A known fault
+of the chip is part of the model: one way to write lines back leaves them at a wrong address. The cache was run with the flash interface and the model of
+a flash memory behind it. The contract has 68 rules, and 122 mistakes planted on purpose were all caught. No board uses it yet.
+
 ## SEMULITH-CI-0012 (leaf CI-RECOVERY.6) — GitHub's portability check has the tools it needs
 
 One of GitHub's three checks installed Rust without its formatter, and a step that writes part of the Arm processors needs it. The check installs it now.
@@ -260,12 +267,4 @@ cycle. Where engine and record differed, the record was wrong. All 385 encodings
 
 39 mistakes were planted in these tests, and all are caught; three were not at first, and the tests became stricter. Of 2,311 changes in the engine, the 27 programs alone
 noticed 1,477; the other tests of the crate notice all of them. 2,000 new random programs, 10,197,745 steps, do the same on QEMU. The devices of the chip come next.
-
-## SEMULITH-ARM-0005 (leaf ARM-ALL.2 slice d) — Programs for the Cortex-M4 as text
-
-The crate `semulith-armv7m` has an assembler, and its inverse. Both read the instruction table from which the engine is made, so they know what the processor
-knows. It has labels, values, pools and IT blocks, and takes the short form of an instruction where there is one.
-
-LLVM's assembler made the same instruction of 175,735 texts, and none is different. 877 changes were made to the assembler one at a time, and the tests noticed
-all that change what it does. The other two assemblers use the same base, and their comparisons gave what they gave before. The unit of the Cortex-M4 comes next.
 

@@ -167,6 +167,14 @@ RP2040's, which have models.
   Left open by the data sheet: how many pieces the two queues take (the model has four), how long the bus waits beside the clocks of a transfer, whether the addresses of the window or those of the
   memory have to follow each other, and what the direct mode does with a transfer that waits. The table has 0 for both flags of an empty queue after a reset, though both queues are empty then.
   The times of the pins within a transfer are held and do nothing, because the lines of the model have no length.
+  Slice o (`2026-12-31`, `SEMULITH-PT-0017`; evidence target/hazard3/devices/xip): **`rp2350-xip-lab-v0`**, the cache of the external memories, dossier, book and model
+  (`crates/semulith-board/src/rp2350_xip.rs`). 68 rules, of which the data sheet leaves 19 open for a board, and 20 expected steps that were derived by hand from it.
+  Written anew: the RP2040's cache holds only what was read. Here a line can be written and goes to its memory later, a program cares for the lines through a window of its own, and a pinned line is
+  a memory of the chip.
+  The model has the chip's fault RP2350-E11, because every revision has it: a clean by set and way gives a changed line the address of the maintenance access.
+  Left open by the data sheet: by which sequence a line gives way, whether a hit waits while another access is at the memory, whether maintenance works while the cache is off, and what a stream
+  without an answer does.
+  A line that such a clean has moved behind both memories, and that is written there, has no memory to go to. The model refuses the access that would write it back.
 
 - ID: `MCU-RP2350.3` — **the chip, composed**
   Status: `pending`
@@ -183,7 +191,7 @@ RP2040's, which have models.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2350.1` | `active` | slice c: `h3.block` and `h3.unblock`, the breakpoints; done: a and b |
-| 2 | `MCU-RP2350.2` | `active` | slice o: the cache of the external memories; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions, the processors' own block, the timers, the watchdog, the boot RAM, the power-on machine, the ring oscillator, the flash interface |
+| 2 | `MCU-RP2350.2` | `active` | slice p: the identity and the settings; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions, the processors' own block, the timers, the watchdog, the boot RAM, the power-on machine, the ring oscillator, the flash interface, the cache of the external memories |
 
 ## Decisions
 
@@ -218,6 +226,7 @@ RP2040's, which have models.
 | `2026-12-31` | `MCU-RP2350.2` l | the tests, checks and planted faults of the power-on machine | 1349 tests pass; 61 of 61 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` m | the tests, checks and planted faults of the ring oscillator | 1358 tests pass; 114 of 114 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` n | the tests, checks and planted faults of the flash interface | 1355 tests pass; 143 of 143 faults caught |
+| `2026-12-31` | `MCU-RP2350.2` o | the tests, checks and planted faults of the cache of the external memories | 1368 tests pass; 122 of 122 faults caught |
 
 ## Commit Log
 
@@ -239,6 +248,7 @@ RP2040's, which have models.
 | `MCU-RP2350.2` l | `SEMULITH-PT-0014` | the power-on machine |
 | `MCU-RP2350.2` m | `SEMULITH-PT-0015` | the ring oscillator |
 | `MCU-RP2350.2` n | `SEMULITH-PT-0016` | the flash interface |
+| `MCU-RP2350.2` o | `SEMULITH-PT-0017` | the cache of the external memories |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -370,8 +380,17 @@ RP2040's, which have models.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1355 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2350.2` slice o (`2026-12-31`, `SEMULITH-PT-0017`):
+
+- [x] **ROOT CAUSE (the issue)** — the cache of the external memories of the RP2350 had no model: `git ls-files crates/semulith-board/src/rp2350_xip.rs` named no file.
+- [x] **FIX** — `profiles/rp2350-xip-lab-v0/`, `docs/models/rp2350-xip-lab-v0/`, `crates/semulith-board/src/rp2350_xip.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1368 passed; 0 failed`, with the 20 expected steps and 136 checks; `python3 -B target/hazard3/devices/mutate.py xip rp2350_xip` → 122 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1368 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.2` slice o done (`SEMULITH-PT-0017`): the cache of the external memories.
 - `2026-12-31`: `.2` slice n done (`SEMULITH-PT-0016`): the flash interface.
 - `2026-12-31`: `.2` slice m done (`SEMULITH-PT-0015`): the ring oscillator.
 - `2026-12-31`: `.2` slice l done (`SEMULITH-PT-0014`): the power-on machine.
