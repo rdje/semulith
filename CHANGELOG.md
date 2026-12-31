@@ -1,5 +1,11 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0003 (leaf MCU-RP2350.2 slice a) — The first device of the RP2350: its reset controller
+
+The microcontroller of the Raspberry Pi Pico 2 gets its first device. The reset controller holds 29 parts of the chip after a power-up, and a program
+lets go what it needs. The parts have other bits than in the first Pico's chip, so a program for the one lets go the wrong parts on the other. The
+contract has 17 rules, a book and a model, and 30 mistakes planted on purpose were all caught. No board uses it yet.
+
 ## SEMULITH-PT-0002 (leaf MCU-RP2350.1 slice b) — The RISC-V processor of the Pico 2 has its interrupt controller
 
 The Hazard3 has an interrupt controller of its own, with 52 lines and 16 priorities, and programs for the Pico 2 use it for every device. `hazard3-lab-v0`
@@ -251,12 +257,4 @@ single lines was noticed by a test.
 The micro:bit V2 is the next board, and its microcontroller, Nordic's nRF52833, gets its devices one by one. All of them work alike: a program starts a task, and the
 device answers with an event, which can interrupt. This is now one module that every device of the chip will use, and the smallest device is there with it: the event generator,
 with which programs interrupt themselves. The contract has 17 rules, and each of 74 changes to single lines of the two modules was noticed by a test.
-
-## SEMULITH-ARM-0003 (leaf ARM-ALL.2 slice b) — The Cortex-M4 learns signal processing
-
-A Cortex-M4 can add two pairs of halves or four pairs of bytes at once, multiply halves and add the products up, and stop a sum at the largest number.
-Compilers and Arm's own library for signals use these instructions. The engine now has all 69 of them. On a Cortex-M3 they are undefined, as they should be.
-
-A second reading of the manual, written on its own, agrees on every one. Random programs gave the same registers and flags as QEMU's Cortex-M4 at each of
-10,380,639 states. 2,731 changes were made to the new lines one at a time, and the tests noticed each one that changes what the processor does.
 

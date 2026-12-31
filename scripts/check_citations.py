@@ -140,7 +140,7 @@ def published(sources_sexp: Path, work_dir: Path) -> dict[str, set[str]]:
             continue
         p = verified_source(s, work_dir)
         out[s["id"]] = headings(p.read_text())
-    if not out:
+    if not out and not skipped:  # a device's dossier can have a data sheet as its only source (MCU-RP2350.2)
         raise CitationError(f"{_rel(sources_sexp)} declares no (source …) form")
     if skipped:
         print(f"           declared non-snapshot pins skipped (http_status 0): "
@@ -468,6 +468,18 @@ def _selftest() -> int:
         lambda: _eq(corpus(with_pdf(corpus_fixture(), "DS")), 0))
     arm("RED   --corpus: a document of another name does not carry it",
         lambda: _eq(corpus(with_pdf(corpus_fixture(), "DT")), 1))
+    def beside(root, rows):
+        """A further profile with these sources, beside one that declares DS and a sem file that cites it."""
+        p = with_pdf(root, "DS") / "profiles/p3/sources.sexp"
+        p.parent.mkdir()
+        p.write_text(f'(sources (work_dir "profiles/p1/w"){rows})\n')
+        return root, p
+
+    only = f' (source (id "DS") (file "ds.pdf") (http_status 0) (sha256 "{"0" * 64}") (bytes 1))'
+    arm("GREEN --corpus: a profile with nothing but such a document stands beside it",
+        lambda: _eq(corpus(beside(corpus_fixture(), only)[0]), 0))
+    arm("RED   a ledger without a source is refused", lambda: _raises(
+        lambda: (lambda d, p: published(p, d / "profiles/p1/w"))(*beside(corpus_fixture(), "")), "declares no (source"))
     def guest_fixture(source, record):
         """A profile pinning `RVP-X` (one page with §3.1), one guest and its record, in a scratch tree."""
         d = corpus_fixture()

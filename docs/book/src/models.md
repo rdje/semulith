@@ -93,6 +93,8 @@ Registered units:
   of the RP2040 to its flash memory: frames over one, two or four lines, by a program or by a read of the window. No board composes it yet.
 - **`rp2040-xip-lab-v0`** (kind: device) — `docs/models/rp2040-xip-lab-v0/`. The cache of the
   RP2040's flash memory: four windows with and without it, its use as a memory, two counters, and a stream in the background. No board composes it yet.
+- **`rp2350-resets-lab-v0`** (kind: device) — `docs/models/rp2350-resets-lab-v0/`. The reset
+  controller of the RP2350: 29 parts of the chip that a program lets go. No board composes it yet.
 - **`rp2040-psm-lab-v0`** (kind: device) — `docs/models/rp2040-psm-lab-v0/`. The power-on state machine
   of the RP2040: the order in which 17 parts of the chip come out of reset, and which of them the watchdog restarts. No board composes it yet.
 - **`rp2040-vreg-lab-v0`** (kind: device) — `docs/models/rp2040-vreg-lab-v0/`. The supply of the core and the

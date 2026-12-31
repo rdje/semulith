@@ -65,9 +65,20 @@ RP2040's, which have models.
   The data sheet leaves two points open: which window a clear means, and which priority an update without an interrupt sets (`D-IRQ-WINDOW`, `D-IRQ-NONE`).
 
 - ID: `MCU-RP2350.2` — **the devices**
-  Status: `pending`
+  Status: `active` (`2026-12-31`)
   Goal: the devices of the chip. Those that the RP2040 has too are compared register by register first, and share the model where they are the same.
   Acceptance: as for the devices of the RP2040.
+  Slice a (`2026-12-31`, `SEMULITH-PT-0003`; evidence target/hazard3/devices/resets): **`rp2350-resets-lab-v0`**, the reset controller, dossier, book and model
+  (`crates/semulith-board/src/rp2350_resets.rs`). 17 rules, of which the data sheet leaves 7 open for a board, and 13 expected steps that were derived by hand from it.
+  A census against the RP2040 came first: most devices of this chip are larger versions of the other one's, and the data sheet names the changes of each. The rules of the bus are
+  the same, so `rp2040_bus` and its examinations serve both chips. This block has four parts more than the RP2040's and gives the others new bits, so it is a table of its own.
+  The census (data sheet of 2025-07-29). **Larger versions of a device that has a model**: both oscillators (8.2, 8.3), the PLL (8.6), the clock generators (8.1), the resets and the
+  power-on state machine (7.4, 7.5), the timers, of which there are two (12.8), the watchdog (12.9), the pads and the pin functions (9.2, with an isolation latch), the serial port, and
+  the USB controller (12.7). **Larger versions of one that is open for both chips**: SPI, I2C, the converter, PWM, the DMA and the programmable pins. **New**: the tick generators (8.5),
+  the two processors' own block with the RISC-V timer (3.1), the always-on timer and the power manager (12.10, 6.4), the flash interface and its cache (12.14, 4.4), the access control,
+  the fuses, the random numbers, SHA-256 and the fast serial output. **The order**, by what a first program for the board needs: resets, clocks and ticks; pads, pin functions and the
+  processors' block; timer 0, the serial port and the watchdog's registers; the flash as memory; then a boot program of the project for an image with the RISC-V start block (5.9.5).
+  One sentence of the data sheet can be read as if the watchdog let a part go that it has reset. The register's own text says only that it resets it. The point stays open, as for the RP2040.
 
 - ID: `MCU-RP2350.3` — **the chip, composed**
   Status: `pending`
@@ -84,7 +95,7 @@ RP2040's, which have models.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2350.1` | `active` | slice c: `h3.block` and `h3.unblock`, the breakpoints; done: a and b |
-| 2 | `MCU-RP2350.2` | `pending` | the devices: first a census against the RP2040's, which have models |
+| 2 | `MCU-RP2350.2` | `active` | slice b: the tick generators; done: the reset controller |
 
 ## Decisions
 
@@ -105,6 +116,7 @@ RP2040's, which have models.
 | --- | --- | --- | --- |
 | `2026-12-31` | `MCU-RP2350.1` a | the guests on the engine, on Sail and on Spike; the crate's tests; changed lines | 38 guests, 2,966 steps, 0 findings; 2,454 tests pass |
 | `2026-12-31` | `MCU-RP2350.1` b | the guests on the engine; the crate's tests; changed lines | 44 guests, 3,418 steps, 0 findings; 2,475 tests pass |
+| `2026-12-31` | `MCU-RP2350.2` a | the tests, checks and planted faults of the reset controller | 1234 tests pass; 30 of 30 faults caught |
 
 ## Commit Log
 
@@ -112,6 +124,7 @@ RP2040's, which have models.
 | --- | --- | --- |
 | `MCU-RP2350.1` a | `SEMULITH-PT-0001` | the unit `hazard3-lab-v0`, its definition, dossier, book, guests and second reading |
 | `MCU-RP2350.1` b | `SEMULITH-PT-0002` | `xh3irq.rs`, the form `interrupt_controller` of `csr-others.sexp`, six guests, the second reading's controller, the unit's records and book |
+| `MCU-RP2350.2` a | `SEMULITH-PT-0003` | the reset controller |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -131,8 +144,17 @@ RP2040's, which have models.
 - [x] **NO REGRESSION** — `python3 -B scripts/run_e31_smoke.py` → `30 guest(s), 0 finding(s)`; `python3 -B scripts/derive_e31_expectations.py --check` rc=0.
 - [x] **LOCKSTEP** — the tree and its row, the models' list, the plan's chapter, the unit's dossier and book, live documents.
 
+`MCU-RP2350.2` slice a (`2026-12-31`, `SEMULITH-PT-0003`):
+
+- [x] **ROOT CAUSE (the issue)** — the reset controller of the RP2350 had no model: `git ls-files crates/semulith-board/src/rp2350_resets.rs` named no file.
+- [x] **FIX** — `profiles/rp2350-resets-lab-v0/`, `docs/models/rp2350-resets-lab-v0/`, `crates/semulith-board/src/rp2350_resets.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`; `scripts/check_citations.py` accepts a unit whose only source is a data sheet, which it had called an empty list (two self-tests).
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1234 passed; 0 failed`, with the 13 expected steps and 34 checks; `python3 -B target/hazard3/devices/mutate.py resets rp2350_resets` → 30 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1234 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.2` slice a done (`SEMULITH-PT-0003`): the reset controller.
 - `2026-12-31`: `.1` slice b (`SEMULITH-PT-0002`): the core's own interrupt controller.
 - `2026-12-31`: `.1` slice a (`SEMULITH-PT-0001`): the Hazard3 as a registered unit.
 - `2026-12-31`: opened, from the user's word of `2026-12-25`.

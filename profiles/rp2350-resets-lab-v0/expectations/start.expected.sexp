@@ -1,0 +1,35 @@
+;; expectations/start.expected.sexp — reads of `rp2350-resets-lab-v0`, derived from the data sheet by hand (MCU-RP2350.2,
+;; 2026-12-31). A step's insn is the stimulus and its writes are the reads that follow. Each step stores one word, or one byte where it says so.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/rp2350-resets-lab-v0/expectations/start.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "from a power-up to the first program")
+  (step (n 1) (insn "a power-up")
+    (writes (write (reg "reset") (value "0x1fffffff")) (write (reg "wdsel") (value "0x00000000")) (write (reg "reset_done") (value "0x00000000")))
+    (derivation "29 parts, bits 0 to 28, all held; none is out of reset; the watchdog resets none.")
+    (source "§7.5.1; Tables 535, 536 and 537"))
+  (step (n 2) (insn "0x00000040 is written to RESET at + 0x3000")
+    (writes (write (reg "reset") (value "0x1fffffbf")) (write (reg "reset_done") (value "0x00000040")))
+    (derivation "Bit 6 is cleared: IO_BANK0 is let go, and nothing else.")
+    (source "§2.1.3; Table 535 and 537"))
+  (step (n 3) (insn "0x04000200 is written to RESET at + 0x3000")
+    (writes (write (reg "reset") (value "0x1bfffdbf")) (write (reg "reset_done") (value "0x04000240")))
+    (derivation "Bits 26 and 9, UART0 and PADS_BANK0: 0x1fffffbf without 0x04000200.")
+    (source "§2.1.3; Table 535 and 537"))
+  (step (n 4) (insn "0x04000000 is written to RESET at + 0x2000")
+    (writes (write (reg "reset") (value "0x1ffffdbf")) (write (reg "reset_done") (value "0x00000240")))
+    (derivation "UART0 is held again.")
+    (source "§2.1.3; Table 535 and 537"))
+  (step (n 5) (insn "0x04000001 is written to RESET at + 0x1000")
+    (writes (write (reg "reset") (value "0x1bfffdbe")) (write (reg "reset_done") (value "0x04000241")))
+    (derivation "Bits 26 and 0 change: UART0 and ADC are let go.")
+    (source "§2.1.3; Table 535 and 537"))
+  (step (n 6) (insn "the byte 0xF0 is written to RESET")
+    (writes (write (reg "reset") (value "0x10f0f0f0")) (write (reg "reset_done") (value "0x0f0f0f0f")))
+    (derivation "The byte stands on all four lanes, 0xF0F0F0F0, and bits 29 to 31 keep nothing. The rest of the 29 bits is out of reset: 0x1fffffff without 0x10f0f0f0.")
+    (source "§2.1.5; Tables 535 and 537"))
+  (step (n 7) (insn "the power-on state machine resets the block")
+    (writes (write (reg "reset") (value "0x1fffffff")) (write (reg "wdsel") (value "0x00000000")) (write (reg "reset_done") (value "0x00000000")))
+    (derivation "As after the power-up.")
+    (source "§7.5.2; Tables 535, 536 and 537")))

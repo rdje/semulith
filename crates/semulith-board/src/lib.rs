@@ -16,7 +16,7 @@
 //! `computer-lab-v0`: the second with those three. [`prci`] is the clock generator, [`gpio`] the pins, [`aon`] the always-on domain, [`pwm`] a modulator, [`spi`] a serial interface and [`otp`] the memory that is programmed once, all of the FE310-G002, and [`flash`] is a memory that hangs on such an interface. [`fe310`] is that chip, composed, and [`hifive1`] the board that carries both, `hifive1b-lab-v0`. [`carry`] takes the whole state of the last two out of them, and puts it back.
 //! [`beside`] is a block that stands beside a board, and whose inside can be in another simulator.
 //! [`hardware`] has what each board says of itself. [`rp2040_bus`] is what the devices of the RP2040 share, and
-//! the modules `rp2040_…` are those devices, which no board has yet.
+//! the modules `rp2040_…` are those devices. The RP2350 shares the bus, and its devices are `rp2350_…`.
 #![forbid(unsafe_code)]
 
 #[macro_use]
@@ -120,6 +120,7 @@ pub mod rp2040_vreg;
 pub mod rp2040_watchdog;
 pub mod rp2040_xip;
 pub mod rp2040_xosc;
+pub mod rp2350_resets;
 pub mod serial_line;
 pub mod spi;
 pub mod tl16c550c;
