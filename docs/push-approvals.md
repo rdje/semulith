@@ -107,3 +107,10 @@ Entry shape (one `## SEMULITH-PUSH-NNNN — <timestamp>` block per act):
 - **Reason:** director 2026-12-31: 'ensuing git push to repair a GitHub CI are exceptional push, so please go ahead' - one push of main with the CI repair SEMULITH-CI-0011 and the commit below it, SEMULITH-PT-0015; all three hosted workflows had failed on 1f7349f4 in make refs
 - **Range:** origin/main..e5a2cf900892793791a224f8fe65277929c2ce1c — 2 commit(s) since the last push, plus this record commit
 - **Suite:** `make ci` green at e5a2cf900892793791a224f8fe65277929c2ce1c before this record was written
+
+## SEMULITH-PUSH-0014 — 2026-12-31T14:40:48+0100
+
+- **Approved by:** the director
+- **Reason:** director 2026-12-31: 'Go ahead', to the question whether I may read the failed GitHub job's log, fix the cause and push the fix to main - one push of main with the CI repair SEMULITH-CI-0012 and the commit below it, SEMULITH-PT-0016; the portability workflow had failed on ea5dd935 in make sources
+- **Range:** origin/main..72758fe4cde998c09902ccef24ffe3fc64128d2e — 2 commit(s) since the last push, plus this record commit
+- **Suite:** `make ci` green at 72758fe4cde998c09902ccef24ffe3fc64128d2e before this record was written
