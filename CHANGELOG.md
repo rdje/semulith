@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0012 (leaf MCU-RP2350.2 slice j) — The watchdog of the RP2350
+
+The watchdog of the Raspberry Pi Pico 2 has a model: it resets the chip, or parts of it, unless a program comes back in time. It counts one for each
+microsecond, where the first Pico's counts two because of a fault, so a program written for that one gives itself twice the time here. A reset of the
+whole chip also clears the words that a program had put aside. The contract has 27 rules, and 48 mistakes planted on purpose were all
+caught. No board uses it yet.
+
 ## SEMULITH-PT-0011 (leaf MCU-RP2350.2 slice i) — The timers of the RP2350
 
 The two timers of the Raspberry Pi Pico 2 have a model. A timer counts microseconds, or the cycles of the processor if a program wants that, and has four
@@ -261,10 +268,4 @@ of 47 changes to single lines was noticed by a test.
 
 The chip of the micro:bit makes random numbers from thermal noise. The model of this device takes them from a seed, so the same run can be repeated exactly. **They are not secret**: a key
 that a program makes from them can be computed by anybody who knows the seed. The contract has 29 rules, and each of 41 changes to single lines was noticed by a test.
-
-## SEMULITH-NR-0007 (leaf MCU-NRF52833.2 slice g) — A program for the micro:bit that hangs is ended by the watchdog
-
-The chip of the micro:bit has a watchdog: a counter that resets the chip at its end. A program that works asks for more time again and again, and up to eight parts of it can be watched at once.
-This device has a model now. It can rest while the processor sleeps, and it can give the program a last interrupt just before the reset. The contract has 39 rules, and each of 67
-changes to single lines was noticed by a test.
 

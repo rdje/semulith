@@ -128,6 +128,7 @@ pub mod rp2350_resets;
 pub mod rp2350_sio;
 pub mod rp2350_ticks;
 pub mod rp2350_timer;
+pub mod rp2350_watchdog;
 pub mod rp2350_xosc;
 pub mod serial_line;
 pub mod spi;

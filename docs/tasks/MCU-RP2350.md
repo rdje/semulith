@@ -130,6 +130,13 @@ RP2040's, which have models.
   reset opens. The data sheet has one sentence about the lock: two open rules. Choice worth naming: it holds for every register, so an alarm that fires in a locked timer interrupts for
   ever. Rejected: a lock for the time alone, which the words "write access to timer" do not carry.
   A trap for programs of the first Pico: the four registers of the interrupts stand 8 bytes further, and what cleared an interrupt there locks the timer here.
+  Slice j (`2026-12-31`, `SEMULITH-PT-0012`; evidence target/hazard3/devices/watchdog): **`rp2350-watchdog-lab-v0`**, the watchdog, dossier, book and model
+  (`crates/semulith-board/src/rp2350_watchdog.rs`). 27 rules, of which the data sheet leaves 9 open for a board, and 9 expected steps that were derived by hand from it.
+  Made from the RP2040's. Gone is the tick generator, which is a block of its own here, and the erratum by which a tick takes two from the counter. New is how far a reset reaches: parts of
+  the chip as before, or all of it, and then the scratch registers are lost too. A debugger that resets a processor clears the reason.
+  Two rules about the block after its own reset are open. Choices worth naming: after a smaller reset `CTRL` is as after a power-up, as for the RP2040, because a watchdog that stays
+  enabled with a counter of 0 would reset for ever; after a reset of the whole chip the reason is 0, as section 7.3.2 says by the word.
+  A trap for programs of the first Pico: they load twice the time.
 
 - ID: `MCU-RP2350.3` — **the chip, composed**
   Status: `pending`
@@ -146,7 +153,7 @@ RP2040's, which have models.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2350.1` | `active` | slice c: `h3.block` and `h3.unblock`, the breakpoints; done: a and b |
-| 2 | `MCU-RP2350.2` | `active` | slice j: the watchdog; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions, the processors' own block, the timers |
+| 2 | `MCU-RP2350.2` | `active` | slice k: the boot RAM; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions, the processors' own block, the timers, the watchdog |
 
 ## Decisions
 
@@ -176,6 +183,7 @@ RP2040's, which have models.
 | `2026-12-31` | `MCU-RP2350.2` g | the tests, checks and planted faults of the pin functions | 1289 tests pass; 94 of 94 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` h | the tests, checks and planted faults of the processors' own block | 1301 tests pass; 146 of 146 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` i | the tests, checks and planted faults of the timers | 1315 tests pass; 97 of 97 faults caught |
+| `2026-12-31` | `MCU-RP2350.2` j | the tests, checks and planted faults of the watchdog | 1323 tests pass; 48 of 48 faults caught |
 
 ## Commit Log
 
@@ -192,6 +200,7 @@ RP2040's, which have models.
 | `MCU-RP2350.2` g | `SEMULITH-PT-0009` | the pin functions |
 | `MCU-RP2350.2` h | `SEMULITH-PT-0010` | the processors' own block |
 | `MCU-RP2350.2` i | `SEMULITH-PT-0011` | the timers |
+| `MCU-RP2350.2` j | `SEMULITH-PT-0012` | the watchdog |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -283,8 +292,17 @@ RP2040's, which have models.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1315 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2350.2` slice j (`2026-12-31`, `SEMULITH-PT-0012`):
+
+- [x] **ROOT CAUSE (the issue)** — the watchdog of the RP2350 had no model: `git ls-files crates/semulith-board/src/rp2350_watchdog.rs` named no file.
+- [x] **FIX** — `profiles/rp2350-watchdog-lab-v0/`, `docs/models/rp2350-watchdog-lab-v0/`, `crates/semulith-board/src/rp2350_watchdog.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1323 passed; 0 failed`, with the 9 expected steps and 54 checks; `python3 -B target/hazard3/devices/mutate.py watchdog rp2350_watchdog` → 48 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1323 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.2` slice j done (`SEMULITH-PT-0012`): the watchdog.
 - `2026-12-31`: `.2` slice i done (`SEMULITH-PT-0011`): the timers.
 - `2026-12-31`: `.2` slice h done (`SEMULITH-PT-0010`): the processors' own block.
 - `2026-12-31`: `.2` slice g done (`SEMULITH-PT-0009`): the pin functions.
