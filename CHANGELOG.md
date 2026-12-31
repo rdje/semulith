@@ -1,5 +1,13 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0022 (leaf MCU-RP2350.3 slice c) — The Raspberry Pi Pico 2's chip starts programs from its flash memory
+
+The RP2350 has a boot program, written from its data sheet. It looks for a program in the flash memory by the header that every program for this chip has, starts it, and serves it
+afterwards: it starts the second processor, which sleeps until then, looks at the BOOTSEL button, finds functions by their codes, and begins again with a program in the memories. 24 tests have it do all this, and 524 changes to its
+lines were noticed.
+
+It does not check signatures, knows no partitions, and shows no drive on USB. A program for the Arm processors of the chip is recognised and not started.
+
 ## SEMULITH-PT-0021 (leaf MCU-RP2350.3 slice b) — The Raspberry Pi Pico 2's chip runs programs
 
 The RP2350 runs as a whole with its two RISC-V processors, their shared block, clocks, resets, timers, watchdog, pins, serial ports, and the flash memory behind its cache. It
@@ -267,10 +275,4 @@ can call the chip when something moves. The contract has 85 rules, and each of 6
 Sensors on a board often share two wires with the chip, the bus that is called I2C. The master of that bus has a model now, line by line: it sends an address, a device answers or does
 not, and bytes go one way or the other between the wires and the memory. A device may hold the clock back while it thinks. The contract has 76 rules, and each of 251 changes
 to single lines was noticed by a test.
-
-## SEMULITH-NR-0016 (leaf MCU-NRF52833.2 slice p) — The serial port that most programs for the micro:bit print through
-
-The micro:bit's chip has two serial ports at one address. The newer one takes its bytes from the memory. The older one takes them from the program, one at a time, and a great many
-programs use it for their messages. It has a model now too: a byte is sent when the program writes it, an event says when the next one can follow, and up to six bytes wait until the
-program reads them. The contract has 73 rules, and each of 177 changes to single lines was noticed by a test.
 

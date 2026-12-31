@@ -15,6 +15,7 @@
 
 pub mod bus;
 pub mod pins;
+pub mod rom;
 
 use crate::ram::Ram;
 use crate::rp2040_bus::Block;
@@ -94,7 +95,7 @@ const HELD: [Part; 13] = [
 /// What the chip's owner knows and the data sheet leaves open.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Made {
-    /// What the boot ROM holds: up to 32 KiB from address 0 on. The processors begin at [`ENTRY`].
+    /// What the boot ROM holds: up to 32 KiB from address 0 on. The processors begin at [`ENTRY`]. [`rom::own`] is a boot program for it.
     pub rom: Vec<u8>,
     /// The package, which says how many pins there are.
     pub package: Package,

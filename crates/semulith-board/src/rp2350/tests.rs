@@ -9,6 +9,8 @@ use semulith_core::asm::{assemble, Program};
 use semulith_core::env::{AccessWidth, Failure};
 use semulith_core::exec_rv64gc::NoHartObserver;
 
+mod rom;
+
 mod devices;
 mod wires;
 

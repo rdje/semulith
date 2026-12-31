@@ -213,6 +213,17 @@ RP2040's, which have models.
   What the data sheet leaves open for the whole, and what the chip does not have yet, is in
   [`decision_what-the-rp2350-leaves-open.md`](../decisions/decision_what-the-rp2350-leaves-open.md). The Cortex-M33 processors, which can take the same places, are not modelled.
 
+  Slice c (`2026-12-31`, `SEMULITH-PT-0022`; evidence target/hazard3/rom): **the boot program** (`crates/semulith-board/src/rp2350/rom.s`), written from the data sheet
+  as text for the project's own assembler. The one in the real chip is not copied into the project; who has one can give it to the chip instead.
+
+  It goes on where a program told it to through the watchdog, and otherwise looks for a program in the first 4 KiB of the flash memory, in the sixteen ways to read that the data sheet
+  lists. It follows the headers of a program with their items and their loop, and enters at the first address or where the header says. It takes the second processor to
+  where the first one sends it, and until then lets it sleep. A button that pulls the line which selects the flash memory, BOOTSEL on a board, ends the search before it begins. A program finds seven functions through the table for RISC-V: `SR`, `FC`, `RA`, `XM`, `IF`, `CX` and `RB`, and with `XF` what sets the way
+  to read the flash memory again. Of several programs in one file it takes the last one for these processors, as the data sheet has it.
+
+  Not here: signatures, partitions, load maps, the memory that is written once, the power manager's words, the drive on USB, and the functions that write the flash
+  memory. Without a program it stops at a place with the name `usb`, and with one for the Arm processors at `arm`.
+
 - ID: `MCU-RP2350.4` — **the board**
   Status: `pending`
   Goal: the Raspberry Pi Pico 2: the chip, its flash memory, its crystal, its light and its button.
@@ -224,7 +235,7 @@ RP2040's, which have models.
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2350.1` | `active` | slice d: `h3.block` and `h3.unblock`, the breakpoints; done: a to c |
 | 2 | `MCU-RP2350.2` | `active` | slice q: the USB controller; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions, the processors' own block, the timers, the watchdog, the boot RAM, the power-on machine, the ring oscillator, the flash interface, the cache of the external memories, the identity and the settings |
-| 3 | `MCU-RP2350.3` | `active` | slice c: the boot program; done: programs as text, the chip |
+| 3 | `MCU-RP2350.3` | `active` | slice d: what the chip is made of as data; done: programs as text, the chip, the boot program |
 
 ## Decisions
 
@@ -264,6 +275,7 @@ RP2040's, which have models.
 | `2026-12-31` | `MCU-RP2350.3` a | the assembler's tests; the text of the instructions to LLVM's assembler; every line of the assembler changed in turn | 292 tests pass; 40,800 instructions the same as LLVM's, 0 different; 188 of 188 changes noticed |
 | `2026-12-31` | `MCU-RP2350.1` c | the examples and the table of the data sheet; every line changed in turn | 311 tests pass, 8 of them for the times; 121 of 121 changes noticed |
 | `2026-12-31` | `MCU-RP2350.3` b | programs on the chip, written as text; every line of the chip changed in turn | 1440 tests pass, 50 of them the chip's own; 589 of 589 changes noticed |
+| `2026-12-31` | `MCU-RP2350.3` c | programs that the boot program finds, enters and serves; each of its lines left out or changed in turn | 1464 tests pass, 24 of them the boot program's own; 524 of 524 changes noticed |
 
 ## Commit Log
 
@@ -290,6 +302,7 @@ RP2040's, which have models.
 | `MCU-RP2350.3` a | `SEMULITH-PT-0019` | the assembler for RISC-V and its two comparisons |
 | `MCU-RP2350.1` c | `SEMULITH-PT-0020` | `pace_hazard3.rs`: the times |
 | `MCU-RP2350.3` b | `SEMULITH-PT-0021` | `rp2350.rs`: the chip |
+| `MCU-RP2350.3` c | `SEMULITH-PT-0022` | `rp2350/rom.s`: the boot program |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -461,8 +474,17 @@ RP2040's, which have models.
 - [x] **NO REGRESSION** — the tests of the boards and of the other chips are among these: `cargo test -p semulith-board --lib` → `1440 passed; 0 failed`. No device that another chip has was changed.
 - [x] **LOCKSTEP** — a decision record on what the data sheet leaves open, the plan's chapter, the live documents. The chip has no dossier yet: that is slice d.
 
+`MCU-RP2350.3` slice c (`2026-12-31`, `SEMULITH-PT-0022`):
+
+- [x] **ROOT CAUSE (the issue)** — the chip began at an address in its ROM and the project had nothing to put there: `git ls-files crates/semulith-board/src/rp2350/rom.s` named no file.
+- [x] **FIX** — `crates/semulith-board/src/rp2350/rom.s` with `rom.rs` and its tests in `tests/rom.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board --lib` → `test result: ok. 1464 passed; 0 failed`; each instruction left out, each number changed and each branch turned once: 540 changes, 0 refused by the assembler, 16 that change nothing, and 524 of the other 524 noticed by a test.
+- [x] **NO REGRESSION** — the tests of the chip are among these, with their own ROMs: `cargo test -p semulith-board --lib` → `1464 passed; 0 failed`.
+- [x] **LOCKSTEP** — the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.3` slice c (`SEMULITH-PT-0022`): the boot program of the RP2350.
 - `2026-12-31`: `.3` slice b (`SEMULITH-PT-0021`): the RP2350 as a machine.
 - `2026-12-31`: `.1` slice c (`SEMULITH-PT-0020`): the times of the Hazard3.
 - `2026-12-31`: `.3` slice a (`SEMULITH-PT-0019`): RISC-V programs as text.
