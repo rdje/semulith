@@ -11,8 +11,9 @@ The chip has these parts and the model does not (`D-NOT-YET`).
 
 `msleep` keeps what is written. It says how deeply the core sleeps, which changes its power and its time to wake, and the model has neither.
 
-One step is one cycle. On the chip an instruction takes the time that the pipeline and the memories need, so a program that measures time in cycles gets
-another answer here.
+The processor by itself counts one cycle for each step, and so does `mcycle`. A board can ask how many cycles an instruction takes on the chip (`semulith_core::pace_hazard3`),
+after the table of the data sheet with its branch predictor, and lets so much time pass for everything around the processor. Two things are open there: a signed
+division takes 18 cycles, although it may be 19, and `fence` and the processor's own instructions take one, because the table does not have them.
 
 ## Where the data sheet does not agree with itself
 

@@ -47,6 +47,7 @@ pub mod inputs;
 pub mod interrupts;
 pub mod muldiv;
 pub mod outcome;
+pub mod pace_hazard3;
 pub mod pmp;
 pub mod privilege;
 pub mod reservation;

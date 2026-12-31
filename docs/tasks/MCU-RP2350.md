@@ -39,7 +39,7 @@ RP2040's, which have models.
   Goal: the Hazard3 as the chip has it: its instructions, control registers, memory protection, interrupts, and its known faults.
   Acceptance: the core has a dossier, a book and an engine, and is compared with a second model on programs of its own.
   Slices: a the processor as a registered unit; b its interrupt controller Xh3irq with priorities, `msleep`, block and unblock, `pmpcfgm0`, and the
-  breakpoints; c the public architecture tests as a recorded campaign; d the gate's report.
+  breakpoints; c its times; d block and unblock, and the breakpoints; e the public architecture tests as a recorded campaign; f the gate's report.
 
   Slice a (`2026-12-31`, `SEMULITH-PT-0001`; evidence target/hazard3): **the processor as a registered unit**, `hazard3-lab-v0`: 147 instructions, 44 of them of 16 bits, the
   control registers of the data sheet, eight free and three fixed regions of protected memory, and the chip's errata E6 and E7.
@@ -63,6 +63,14 @@ RP2040's, which have models.
   agreed at every step at the first run. 266 changes were made to the engine's new lines, one at a time: 253 are noticed by its tests, 4 change nothing, each with its reason in a list, and 9 do not compile.
 
   The data sheet leaves two points open: which window a clear means, and which priority an update without an interrupt sets (`D-IRQ-WINDOW`, `D-IRQ-NONE`).
+
+  Slice c (`2026-12-31`, `SEMULITH-PT-0020`; evidence target/hazard3/pace): **how many cycles the processor takes** (`crates/semulith-core/src/pace_hazard3.rs`), after the table of the data
+  sheet (§3.8.7): jumps, divisions, the instructions for several registers, the cycle that an instruction waits for a value from the load before it, and the branch
+  predictor, which remembers one branch. The data sheet works two examples out. A copy of ten bytes takes 52 cycles, and a loop of one short instruction takes three for each turn
+  because the predictor overlooks it; the model gives the same.
+
+  The table gives two numbers for a signed division, 18 or 19, "depending on sign correction"; the model takes 18. It has no number for `fence` and for the processor's own
+  instructions; the model takes one cycle.
 
 - ID: `MCU-RP2350.2` — **the devices**
   Status: `active` (`2026-12-31`)
@@ -203,7 +211,7 @@ RP2040's, which have models.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `MCU-RP2350.1` | `active` | slice c: `h3.block` and `h3.unblock`, the breakpoints; done: a and b |
+| 1 | `MCU-RP2350.1` | `active` | slice d: `h3.block` and `h3.unblock`, the breakpoints; done: a to c |
 | 2 | `MCU-RP2350.2` | `active` | slice q: the USB controller; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions, the processors' own block, the timers, the watchdog, the boot RAM, the power-on machine, the ring oscillator, the flash interface, the cache of the external memories, the identity and the settings |
 | 3 | `MCU-RP2350.3` | `active` | slice b: the chip; done: programs as text |
 
@@ -243,6 +251,7 @@ RP2040's, which have models.
 | `2026-12-31` | `MCU-RP2350.2` o | the tests, checks and planted faults of the cache of the external memories | 1368 tests pass; 122 of 122 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` p | the tests, checks and planted faults of the identity and the settings | 1376 tests pass; 51 of 51 faults caught |
 | `2026-12-31` | `MCU-RP2350.3` a | the assembler's tests; the text of the instructions to LLVM's assembler; every line of the assembler changed in turn | 292 tests pass; 40,800 instructions the same as LLVM's, 0 different; 188 of 188 changes noticed |
+| `2026-12-31` | `MCU-RP2350.1` c | the examples and the table of the data sheet; every line changed in turn | 311 tests pass, 8 of them for the times; 121 of 121 changes noticed |
 
 ## Commit Log
 
@@ -267,6 +276,7 @@ RP2040's, which have models.
 | `MCU-RP2350.2` o | `SEMULITH-PT-0017` | the cache of the external memories |
 | `MCU-RP2350.2` p | `SEMULITH-PT-0018` | the identity and the settings |
 | `MCU-RP2350.3` a | `SEMULITH-PT-0019` | the assembler for RISC-V and its two comparisons |
+| `MCU-RP2350.1` c | `SEMULITH-PT-0020` | `pace_hazard3.rs`: the times |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -422,8 +432,17 @@ RP2040's, which have models.
 - [x] **NO REGRESSION** — `python3 scripts/compare_avr_text.py`, `compare_thumb_text.py` and `compare_thumb2_text.py` → 67,034, 112,593 and 175,735 instructions the same as LLVM's, `0 different` in each. No rule of the engine changed, and its tests are among those above: `cargo test -p semulith-core` → `test result: ok. 292 passed; 0 failed`.
 - [x] **LOCKSTEP** — the tree and its row, the crate table, the tool table, the processor's book, the reference of the crates, live documents.
 
+`MCU-RP2350.1` slice c (`2026-12-31`, `SEMULITH-PT-0020`):
+
+- [x] **ROOT CAUSE (the issue)** — one step was one cycle for this processor, although its data sheet has a table: `git ls-files crates/semulith-core/src/pace_hazard3.rs` named no file.
+- [x] **FIX** — `crates/semulith-core/src/pace_hazard3.rs` with its tests. A board asks it after each instruction and adds what its bus makes the processor wait.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-core --lib` → `test result: ok. 311 passed; 0 failed`; the 52 cycles of the data sheet's example among them; 159 changes to single lines, 31 refused by the compiler, 7 that change nothing, and 121 of the other 121 noticed.
+- [x] **NO REGRESSION** — nothing uses the times yet, and no rule of the engine changed: `cargo test -p semulith-core --lib` → `311 passed; 0 failed`.
+- [x] **LOCKSTEP** — the tree, the processor's book, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.1` slice c (`SEMULITH-PT-0020`): the times of the Hazard3.
 - `2026-12-31`: `.3` slice a (`SEMULITH-PT-0019`): RISC-V programs as text.
 - `2026-12-31`: `.2` slice p done (`SEMULITH-PT-0018`): the identity and the settings.
 - `2026-12-31`: `.2` slice o done (`SEMULITH-PT-0017`): the cache of the external memories.

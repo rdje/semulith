@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0020 (leaf MCU-RP2350.1 slice c) — How long the Hazard3 takes
+
+The RISC-V processor of the Raspberry Pi Pico 2 has its times, after the table of its data sheet. A division takes 18 cycles, a jump two, and a branch that is taken again and again only
+one, because the processor remembers the last one. The data sheet says that a certain copy of ten bytes takes 52 cycles, and the model says so too.
+
+The chip's model will use them for everything that goes on beside the processor. The processor's own counter `mcycle` still counts steps.
+
 ## SEMULITH-PT-0019 (leaf MCU-RP2350.3 slice a) — RISC-V programs as text
 
 A program for the Hazard3 or for the E31 can be written as text within Rust, without a compiler from outside. The assembler reads the same tables from which the
@@ -265,10 +272,4 @@ there. The contract has 21 rules, and each of 50 changes to single lines was not
 A small program that starts first, a loader, must not be damaged by the programs that run after it. The micro:bit's chip lets it name up to eight regions of the flash memory that nobody
 can write, or read, until the next reset. These lists have a model now: a processor that touches a locked page gets a bus fault, and a debugger reads zeros there.
 The contract has 29 rules, and each of 52 changes to single lines was noticed by a test.
-
-## SEMULITH-NR-0013 (leaf MCU-NRF52833.2 slice m) — The micro:bit's chip can talk over a serial line
-
-A serial line is how a micro:bit writes text to the computer that it is plugged into. Its chip sends and receives without the processor: a program names a place in memory and a length, and
-the port moves the bytes by itself. This port has a model now, with its speeds, its parity bit, its one or two stop bits, the two wires that say "wait", and what it reports when a line is
-broken or a byte comes too soon. The contract has 72 rules, and each of 373 changes to single lines was noticed by a test.
 
