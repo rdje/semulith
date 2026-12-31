@@ -225,9 +225,16 @@ RP2040's, which have models.
   memory. Without a program it stops at a place with the name `usb`, and with one for the Arm processors at `arm`.
 
 - ID: `MCU-RP2350.4` — **the board**
-  Status: `pending`
+  Status: `active` (`2026-12-31`)
   Goal: the Raspberry Pi Pico 2: the chip, its flash memory, its crystal, its light and its button.
   Acceptance: the board's schematics give every connection, and its definition keeps the rules.
+
+  Slices: a one run for all boards with a microcontroller; b the board as a machine and its command; c its description, judged by rules, with a dossier and a book.
+
+  Slice a (`2026-12-31`, `SEMULITH-PT-0023`; evidence target/hazard3/shared): **one run for all boards with a microcontroller**. The command for each of the four boards had its own copy of the same
+  things: who types and what the console shows, the count of the steps, the address at which a run stops, and the order of the report. They are in `crates/semulith-cli/src/board/micro.rs` now, once, and
+  a board only says what is its own: how a file gets into it, what a step is, when a program has ended or crashed, and what there is to say about it. The four files went from 1,437 lines to 1,181,
+  and 188 are shared. What the command does and says is the same: none of its tests was changed.
 
 ## Current Frontier
 
@@ -236,6 +243,7 @@ RP2040's, which have models.
 | 1 | `MCU-RP2350.1` | `active` | slice d: `h3.block` and `h3.unblock`, the breakpoints; done: a to c |
 | 2 | `MCU-RP2350.2` | `active` | slice q: the USB controller; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions, the processors' own block, the timers, the watchdog, the boot RAM, the power-on machine, the ring oscillator, the flash interface, the cache of the external memories, the identity and the settings |
 | 3 | `MCU-RP2350.3` | `active` | slice d: what the chip is made of as data; done: programs as text, the chip, the boot program |
+| 4 | `MCU-RP2350.4` | `active` | slice b: the board as a machine, and its command; done: one run for all boards with a microcontroller |
 
 ## Decisions
 
@@ -276,6 +284,7 @@ RP2040's, which have models.
 | `2026-12-31` | `MCU-RP2350.1` c | the examples and the table of the data sheet; every line changed in turn | 311 tests pass, 8 of them for the times; 121 of 121 changes noticed |
 | `2026-12-31` | `MCU-RP2350.3` b | programs on the chip, written as text; every line of the chip changed in turn | 1440 tests pass, 50 of them the chip's own; 589 of 589 changes noticed |
 | `2026-12-31` | `MCU-RP2350.3` c | programs that the boot program finds, enters and serves; each of its lines left out or changed in turn | 1464 tests pass, 24 of them the boot program's own; 524 of 524 changes noticed |
+| `2026-12-31` | `MCU-RP2350.4` a | the command's tests, unchanged; planted faults in the shared part | 134 and 32 tests pass; 18 of 18 faults caught |
 
 ## Commit Log
 
@@ -303,6 +312,7 @@ RP2040's, which have models.
 | `MCU-RP2350.1` c | `SEMULITH-PT-0020` | `pace_hazard3.rs`: the times |
 | `MCU-RP2350.3` b | `SEMULITH-PT-0021` | `rp2350.rs`: the chip |
 | `MCU-RP2350.3` c | `SEMULITH-PT-0022` | `rp2350/rom.s`: the boot program |
+| `MCU-RP2350.4` a | `SEMULITH-PT-0023` | `board/micro.rs`: one run for four boards |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -482,8 +492,17 @@ RP2040's, which have models.
 - [x] **NO REGRESSION** — the tests of the chip are among these, with their own ROMs: `cargo test -p semulith-board --lib` → `1464 passed; 0 failed`.
 - [x] **LOCKSTEP** — the plan's chapter, the live documents.
 
+`MCU-RP2350.4` slice a (`2026-12-31`, `SEMULITH-PT-0023`):
+
+- [x] **ROOT CAUSE (the issue)** — a fifth board would have been a fifth copy of the same run: `git grep -c "still running after" -- crates/semulith-cli/src/board` counted one in each of the four files.
+- [x] **FIX** — `crates/semulith-cli/src/board/micro.rs`, and `hifive1.rs`, `pico.rs`, `uno.rs` and `microbit.rs` on it.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-cli --test board` → `test result: ok. 134 passed; 0 failed`, with the tests as they were; 18 faults planted in the shared part, all caught.
+- [x] **NO REGRESSION** — `cargo test -p semulith-cli --bin semulith` → `test result: ok. 32 passed; 0 failed`. No test of another board or command was changed.
+- [x] **LOCKSTEP** — nothing changes for a person who uses the command, so the book stays as it is; the live documents name the step.
+
 ## Changelog
 
+- `2026-12-31`: `.4` slice a (`SEMULITH-PT-0023`): one run for all boards with a microcontroller.
 - `2026-12-31`: `.3` slice c (`SEMULITH-PT-0022`): the boot program of the RP2350.
 - `2026-12-31`: `.3` slice b (`SEMULITH-PT-0021`): the RP2350 as a machine.
 - `2026-12-31`: `.1` slice c (`SEMULITH-PT-0020`): the times of the Hazard3.

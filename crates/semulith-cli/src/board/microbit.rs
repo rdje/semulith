@@ -18,9 +18,11 @@
 //! `--save-data FILE` saves the file that a computer sees on the board after the run, if the program shows it one: its log.
 mod hands;
 
-use super::live::Live;
+use super::micro::{
+    counted, file, light, run as run_board, script, seconds, Refusal, Runs, MILLISECOND,
+};
 use super::script::Script;
-use super::{Console, Halt, Request, Typist, SHOW_EVERY, SPENT};
+use super::{Halt, Request, Typist};
 use hands::Hands;
 use semulith_armv7m::exceptions::{
     BUS_FAULT, DEBUG_MONITOR, EXTERNAL, HARD_FAULT, MEM_MANAGE, NMI, PEND_SV, SV_CALL, SYS_TICK,
@@ -39,9 +41,6 @@ pub const NAME: &str = "microbit-v2-lab-v0";
 
 /// So many steps after another the hand of the script may do something: four milliseconds at most.
 const HAND_EVERY: u64 = 1 << 10;
-
-/// Picoseconds in a millisecond.
-const MILLISECOND: u64 = 1_000_000_000;
 
 /// Write what `file` has into the board's chip.
 fn load(board: &mut Microbit, file: &[u8]) -> Result<(), String> {
@@ -189,60 +188,88 @@ fn rests(board: &Microbit, progress: &Progress, step: u64) -> Result<String, Hal
     Ok(format!("ended after {step} steps"))
 }
 
-/// Run until the program ends, crashes, or has spent its steps: how it ended, or why it did not.
-fn until_it_ends(
-    boards: &mut Together,
-    progress: &mut [Progress],
-    request: &Request,
-    typist: &mut Typist,
-    hands: &mut Hands,
-    console: &mut Console<std::io::Stdout>,
-) -> Result<String, Halt> {
-    let failed = |why| Err(Halt::Failed(why));
-    for step in 1..=request.steps {
-        let board = boards.board_mut(0);
-        if step % SHOW_EVERY == 0 {
-            console.show(board.terminal().heard());
-            if console.failed.is_some() {
-                return failed(format!("stopped after {step} steps"));
-            }
-            let keys = typist.look(step, board.terminal().heard());
-            board.type_in(&keys.map_err(Halt::Failed)?);
-        }
-        if step % HAND_EVERY == 0 {
-            hands.look(&mut typist.script, board);
-        }
-        let pc = board.chip().processor().pc();
-        if request.stop_at == Some(pc.into()) {
-            let steps = step - 1;
-            return Ok(format!("stopped at {pc:#x}, after {steps} steps"));
-        }
-        go_on(boards, progress).map_err(Halt::Failed)?;
-        let board = &boards.boards()[0];
-        let is_alone = hands.is_done() && !(typist.may_type() && board.answers_a_key());
-        if is_alone && boards.rests() {
-            return rests(board, &progress[0], step);
-        }
-    }
-    let last = progress[0].last;
-    let last = last.map_or_else(String::new, |last| format!("; the last exception: {last}"));
-    Err(Halt::Spent(format!(
-        "still running after {} steps{last}",
-        request.steps
-    )))
+/// The board while a program runs on it, and the one in reach of its radio, if there is one.
+struct Running {
+    boards: Together,
+    progress: [Progress; 2],
+    hands: Hands,
 }
 
-/// The boards go on until the first one has made a step.
-fn go_on(boards: &mut Together, progress: &mut [Progress]) -> Result<(), String> {
-    loop {
-        let next = boards.next();
-        let pc = boards.boards()[next].chip().processor().pc();
-        let did = boards.step();
-        let did = did.map_err(|error| format!("the model failed: {error:?}"))?;
-        progress[next].takes(pc, did, &boards.boards()[next]);
-        if next == 0 {
-            return Ok(());
+impl Running {
+    fn board(&self) -> &Microbit {
+        &self.boards.boards()[0]
+    }
+
+    /// The boards go on until the first one has made a step.
+    fn go_on(&mut self) -> Result<(), String> {
+        loop {
+            let next = self.boards.next();
+            let pc = self.boards.boards()[next].chip().processor().pc();
+            let did = self.boards.step();
+            let did = did.map_err(|error| format!("the model failed: {error:?}"))?;
+            self.progress[next].takes(pc, did, &self.boards.boards()[next]);
+            if next == 0 {
+                return Ok(());
+            }
         }
+    }
+}
+
+impl Runs for Running {
+    fn heard(&self) -> &[u8] {
+        self.board().terminal().heard()
+    }
+
+    fn type_in(&mut self, keys: &[u8]) {
+        self.boards.board_mut(0).type_in(keys);
+    }
+
+    fn pc(&self) -> Option<u64> {
+        Some(self.board().chip().processor().pc().into())
+    }
+
+    fn step(&mut self, step: u64, typist: &mut Typist) -> Result<Option<String>, Halt> {
+        if step.is_multiple_of(HAND_EVERY) {
+            let board = self.boards.board_mut(0);
+            self.hands.look(&mut typist.script, board);
+        }
+        self.go_on().map_err(Halt::Failed)?;
+        let board = self.board();
+        let is_alone = self.hands.is_done() && !(typist.may_type() && board.answers_a_key());
+        if is_alone && self.boards.rests() {
+            return rests(board, &self.progress[0], step).map(Some);
+        }
+        Ok(None)
+    }
+
+    fn last(&self) -> Option<String> {
+        let last = self.progress[0].last;
+        last.map(|last| format!("the last exception: {last}"))
+    }
+
+    fn registers(&self) -> String {
+        let cpu = self.board().chip().processor();
+        format!("pc = {:#x}, r0 = {:#x}", cpu.pc(), cpu.r(0))
+    }
+
+    fn remarks(&self) -> Vec<String> {
+        remarks(self.board(), &self.progress[0])
+    }
+
+    fn finish(&self, request: &Request) -> Result<Vec<String>, Refusal> {
+        let mut said = Vec::new();
+        if let Some(path) = &request.save_data {
+            let saved = save(self.board(), path);
+            said.push(saved.map_err(|why| (path.clone(), why.to_string()))?);
+        }
+        if let Some((file, other)) = request.by_radio.as_ref().zip(self.boards.boards().get(1)) {
+            said.extend(the_other(file, other, &self.progress[1]));
+        }
+        Ok(said)
+    }
+
+    fn left(&self, script: &Script) -> Option<String> {
+        self.hands.left(script)
     }
 }
 
@@ -269,15 +296,9 @@ fn the_other(file: &str, board: &Microbit, progress: &Progress) -> Vec<String> {
 /// The number of the micro:bit V2 in a file with sections for several boards.
 const VERSION_2: u16 = 0x9903;
 
-/// A time in seconds, with their thousandths.
-fn seconds(picoseconds: u64) -> String {
-    let all = picoseconds / MILLISECOND;
-    format!("{}.{:03} s", all / 1000, all % 1000)
-}
-
 /// What there is to say about the board, a line each.
 fn remarks(board: &Microbit, progress: &Progress) -> Vec<String> {
-    let mut said = vec![format!("the board was on for {}", seconds(board.time()))];
+    let mut said = vec![format!("the board was on for {} s", seconds(board.time()))];
     let notes = board.chip().notes();
     if notes.resets > 0 {
         said.push(format!("the chip started {} times", notes.resets + 1));
@@ -291,14 +312,7 @@ fn remarks(board: &Microbit, progress: &Progress) -> Vec<String> {
         said.push("what the lights showed last:".to_owned());
         said.extend(rows);
     }
-    let microphone = board.microphone();
-    if microphone.times > 0 {
-        let now = if microphone.is_on { "on" } else { "off" };
-        let times = microphone.times;
-        said.push(format!(
-            "the light of the microphone went on {times} times, and is {now}"
-        ));
-    }
+    said.extend(light("light of the microphone", board.microphone()));
     if let Some((name, bytes)) = board.interface().shown() {
         let size = bytes.len();
         said.push(format!(
@@ -307,7 +321,7 @@ fn remarks(board: &Microbit, progress: &Progress) -> Vec<String> {
     }
     let terminal = board.terminal();
     let (broken, rate) = terminal.broken();
-    for (count, what) in [
+    said.extend(counted([
         (
             broken,
             format!("characters that the terminal could not read (the shortest level was a bit at {rate} bits a second)"),
@@ -344,11 +358,7 @@ fn remarks(board: &Microbit, progress: &Progress) -> Vec<String> {
             notes.fights,
             "cycles in which the chip and the board drove a pin to different levels".to_owned(),
         ),
-    ] {
-        if count > 0 {
-            said.push(format!("{what}: {count}"));
-        }
-    }
+    ]));
     said
 }
 
@@ -361,99 +371,34 @@ fn save(board: &Microbit, path: &str) -> std::io::Result<String> {
 }
 
 /// The board with the program of the file at `path` in its chip and the power on.
-fn made(mut board: Microbit, path: &str) -> Result<Microbit, String> {
-    let file = std::fs::read(path).map_err(|why| why.to_string())?;
-    load(&mut board, &file)?;
+fn started(mut board: Microbit, path: &str) -> Result<Microbit, Refusal> {
+    let refused = |why| (path.to_owned(), why);
+    load(&mut board, &file(path)?).map_err(refused)?;
     let started = board.start();
-    started.map_err(|error| format!("the model failed: {error:?}"))?;
+    started.map_err(|error| refused(format!("the model failed: {error:?}")))?;
     Ok(board)
+}
+
+/// The board of `request`, and the other one that it names.
+fn made(request: &Request, typist: &mut Typist) -> Result<Running, Refusal> {
+    let hands;
+    (typist.script, hands) = script(request, Hands::read)?;
+    let board = Microbit::new(request.serial_input.as_bytes());
+    let board = started(board, &request.program)?;
+    let boards = match &request.by_radio {
+        None => Together::alone(board),
+        Some(path) => Together::two([board, started(Microbit::another(), path)?]),
+    };
+    Ok(Running {
+        boards,
+        progress: Default::default(),
+        hands,
+    })
 }
 
 /// Run the program that `request` names on the board.
 pub fn run(request: &Request) -> ExitCode {
-    let refused = |what: &str, why: &dyn Display| {
-        eprintln!("board run: {what}: {why}");
-        ExitCode::from(2)
-    };
-    let mut typist = Typist {
-        script: Script::default(),
-        live: None,
-    };
-    let mut hands = Hands::default();
-    if let Some(path) = &request.serial_script {
-        let text = std::fs::read_to_string(path).map_err(|why| why.to_string());
-        match text.and_then(|text| Hands::read(&text)) {
-            Err(why) => return refused(path, &why),
-            Ok(all) => (typist.script, hands) = all,
-        }
-    }
-    let board = Microbit::new(request.serial_input.as_bytes());
-    let board = match made(board, &request.program) {
-        Err(why) => return refused(&request.program, &why),
-        Ok(board) => board,
-    };
-    let mut boards = match &request.by_radio {
-        None => Together::alone(board),
-        Some(path) => match made(Microbit::another(), path) {
-            Err(why) => return refused(path, &why),
-            Ok(other) => Together::two([board, other]),
-        },
-    };
-    // Last, so that nothing is refused with the terminal prepared.
-    if let Some(path) = &request.serial_live {
-        match Live::open(path) {
-            Err(why) => return refused(path, &why),
-            Ok(live) => typist.live = Some(live),
-        }
-    }
-    let mut progress = [Progress::default(), Progress::default()];
-    let mut shown = Console::new(std::io::stdout());
-    let end = until_it_ends(
-        &mut boards,
-        &mut progress,
-        request,
-        &mut typist,
-        &mut hands,
-        &mut shown,
-    );
-    let board = &boards.boards()[0];
-    let console = board.terminal().heard();
-    shown.show(console);
-    if let Some(why) = shown.failed {
-        return refused("standard output", &why);
-    }
-    if console.last().is_some_and(|&byte| byte != b'\n') {
-        eprintln!(); // the report gets a line of its own on a terminal that shows both
-    }
-    // The terminal is put back before the report.
-    drop(typist.live);
-    let (how, code) = match end {
-        Ok(how) => (how, 0),
-        Err(Halt::Spent(how)) => (how, SPENT),
-        Err(Halt::Failed(how)) => (how, 1),
-        Err(Halt::Reset(_) | Halt::Snapshot) => unreachable!("this board has neither"),
-    };
-    let cpu = board.chip().processor();
-    let (pc, r0) = (cpu.pc(), cpu.r(0));
-    eprintln!("board run: {how}; pc = {pc:#x}, r0 = {r0:#x}");
-    for line in remarks(board, &progress[0]) {
-        eprintln!("{line}");
-    }
-    if let Some(path) = &request.save_data {
-        match save(board, path) {
-            Err(why) => return refused(path, &why),
-            Ok(said) => eprintln!("{said}"),
-        }
-    }
-    if let Some((file, other)) = request.by_radio.as_ref().zip(boards.boards().get(1)) {
-        for line in the_other(file, other, &progress[1]) {
-            eprintln!("{line}");
-        }
-    }
-    if let Some(left) = hands.left(&typist.script) {
-        eprintln!("{left}");
-    }
-    ExitCode::from(code)
+    run_board(request, |typist| made(request, typist))
 }
 
 #[cfg(test)]
@@ -488,18 +433,6 @@ mod tests {
         assert_eq!(picture.rows(&lights), Some(dark.clone()));
         lights[24].shows(2 * long + 5, true);
         assert_eq!(picture.rows(&lights), Some(with(24)));
-    }
-
-    #[test]
-    fn a_time_has_thousandths() {
-        for (time, said) in [
-            (999_999_999, "0.000 s"),
-            (7_000_000_000, "0.007 s"),
-            (1_023_999_999_999, "1.023 s"),
-            (61_050_000_000_000, "61.050 s"),
-        ] {
-            assert_eq!(seconds(time), said);
-        }
     }
 
     #[test]

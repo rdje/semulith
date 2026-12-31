@@ -9,13 +9,12 @@
 //!
 //! A program has ended when nothing but the button can move the chip any more: its interrupts are off and it jumps to where it is, as after
 //! `exit()`, or sleeps. Most programs for this board never end, and use up their steps.
-use super::live::Live;
+use super::micro::{counted, file, light, run as run_board, script, seconds, Refusal, Runs};
 use super::script::Script;
-use super::{Console, Halt, Request, Typist, SHOW_EVERY, SPENT};
+use super::{Halt, Request, Typist};
 use semulith_avr::Step;
 use semulith_board::uno::{Uno, EEPROM, PROGRAM};
 use semulith_verify::{elf, hex};
-use std::fmt::Display;
 use std::process::ExitCode;
 
 /// The board's name.
@@ -89,82 +88,75 @@ impl Contents {
     }
 }
 
-/// The address of the next instruction in bytes.
-fn pc(board: &Uno) -> u32 {
-    u32::from(board.chip().processor().pc()) * 2
+/// The board while a program runs on it.
+struct Running {
+    board: Uno,
+    has_fuses: bool,
+    rate: u64,
 }
 
-/// Run until the program ends, crashes, or has spent its steps: how it ended, or why it did not.
-fn until_it_ends(
-    board: &mut Uno,
-    request: &Request,
-    typist: &mut Typist,
-    console: &mut Console<std::io::Stdout>,
-) -> Result<String, Halt> {
-    let failed = |why| Err(Halt::Failed(why));
-    for step in 1..=request.steps {
-        if step % SHOW_EVERY == 0 {
-            console.show(board.terminal().heard());
-            if console.failed.is_some() {
-                return failed(format!("stopped after {step} steps"));
-            }
-            let keys = typist.look(step, board.terminal().heard());
-            board.type_in(&keys.map_err(Halt::Failed)?);
-        }
-        if board.chip().is_out() && request.stop_at == Some(pc(board).into()) {
-            return Ok(format!(
-                "stopped at {:#x}, after {} steps",
-                pc(board),
-                step - 1
-            ));
-        }
-        if let Some(Step::Reserved(word)) = board.step() {
+impl Running {
+    /// The address of the next instruction in bytes.
+    fn at(&self) -> u32 {
+        u32::from(self.board.chip().processor().pc()) * 2
+    }
+}
+
+impl Runs for Running {
+    fn heard(&self) -> &[u8] {
+        self.board.terminal().heard()
+    }
+
+    fn type_in(&mut self, keys: &[u8]) {
+        self.board.type_in(keys);
+    }
+
+    fn pc(&self) -> Option<u64> {
+        self.board.chip().is_out().then(|| self.at().into())
+    }
+
+    fn step(&mut self, step: u64, _: &mut Typist) -> Result<Option<String>, Halt> {
+        if let Some(Step::Reserved(word)) = self.board.step() {
             let what = if word == 0xFFFF {
                 "nothing has been written there"
             } else {
                 "the manual has no instruction for it"
             };
-            return failed(format!(
-                "crashed after {step} steps: {word:#06x} at {:#x}: {what}",
-                pc(board)
-            ));
+            let at = self.at();
+            return Err(Halt::Failed(format!(
+                "crashed after {step} steps: {word:#06x} at {at:#x}: {what}"
+            )));
         }
-        if board.rests() {
-            return Ok(format!("ended after {step} steps"));
+        let rests = self.board.rests();
+        Ok(rests.then(|| format!("ended after {step} steps")))
+    }
+
+    fn registers(&self) -> String {
+        let r24 = self.board.chip().processor().registers()[24];
+        format!("pc = {:#x}, r24 = {r24:#x}", self.at())
+    }
+
+    fn remarks(&self) -> Vec<String> {
+        let Self {
+            board,
+            has_fuses,
+            rate,
+        } = self;
+        let mut said = vec![format!("the board was on for {} s", seconds(board.time()))];
+        let notes = board.chip().notes();
+        if notes.resets > 0 {
+            said.push(format!("the chip started {} times", notes.resets + 1));
         }
-    }
-    let steps = request.steps;
-    Err(Halt::Spent(format!("still running after {steps} steps")))
-}
-
-/// A time in picoseconds, in seconds with three digits behind the point.
-fn seconds(time: u64) -> String {
-    let time = time / 1_000_000_000;
-    format!("{}.{:03}", time / 1000, time % 1000)
-}
-
-/// What there is to say about the board, a line each.
-fn remarks(board: &Uno, has_fuses: bool, rate: u64) -> Vec<String> {
-    let mut said = vec![format!("the board was on for {} s", seconds(board.time()))];
-    let notes = board.chip().notes();
-    if notes.resets > 0 {
-        said.push(format!("the chip started {} times", notes.resets + 1));
-    }
-    let light = board.light();
-    if light.times > 0 {
-        let now = if light.is_on { "on" } else { "off" };
-        let times = light.times;
-        said.push(format!("the light went on {times} times, and is {now}"));
-    }
-    if board.has_boot_loader() {
-        said.push("the file has a boot loader of its own, and the chip began there".to_owned());
-    }
-    if has_fuses {
-        said.push("the fuses in the file are not used: the board has its own".to_owned());
-    }
-    let terminal = board.terminal();
-    let (broken, shortest) = terminal.broken();
-    for (count, what) in [
+        said.extend(light("light", board.light()));
+        if board.has_boot_loader() {
+            said.push("the file has a boot loader of its own, and the chip began there".to_owned());
+        }
+        if *has_fuses {
+            said.push("the fuses in the file are not used: the board has its own".to_owned());
+        }
+        let terminal = board.terminal();
+        let (broken, shortest) = terminal.broken();
+        said.extend(counted([
         (
             broken,
             format!("characters that the terminal could not read at {rate} bits a second (the shortest level was a bit at {shortest}): --serial-rate sets another rate"),
@@ -185,87 +177,30 @@ fn remarks(board: &Uno, has_fuses: bool, rate: u64) -> Vec<String> {
             board.chip().processor().undefined_results(),
             "results for which the manual has no value".to_owned(),
         ),
-    ] {
-        if count > 0 {
-            said.push(format!("{what}: {count}"));
-        }
+    ]));
+        said
     }
-    said
+}
+
+/// The board with what the file of `request` has in its memories.
+fn made(request: &Request, typist: &mut Typist) -> Result<Running, Refusal> {
+    typist.script = script(request, Script::read)?;
+    let contents = Contents::read(&file(&request.program)?);
+    let contents = contents.map_err(|why| (request.program.clone(), why))?;
+    let rate = request.serial_rate.unwrap_or(RATE);
+    Ok(Running {
+        has_fuses: contents.has_fuses,
+        rate,
+        board: Uno::new(
+            contents.program,
+            contents.eeprom,
+            rate,
+            request.serial_input.as_bytes(),
+        ),
+    })
 }
 
 /// Run the program that `request` names on the board.
 pub fn run(request: &Request) -> ExitCode {
-    let refused = |what: &str, why: &dyn Display| {
-        eprintln!("board run: {what}: {why}");
-        ExitCode::from(2)
-    };
-    let mut typist = Typist {
-        script: Script::default(),
-        live: None,
-    };
-    if let Some(path) = &request.serial_script {
-        let text = std::fs::read_to_string(path).map_err(|why| why.to_string());
-        match text.and_then(|text| Script::read(&text)) {
-            Err(why) => return refused(path, &why),
-            Ok(script) => typist.script = script,
-        }
-    }
-    let file = std::fs::read(&request.program).map_err(|why| why.to_string());
-    let contents = match file.and_then(|file| Contents::read(&file)) {
-        Err(why) => return refused(&request.program, &why),
-        Ok(contents) => contents,
-    };
-    let rate = request.serial_rate.unwrap_or(RATE);
-    let has_fuses = contents.has_fuses;
-    let mut board = Uno::new(
-        contents.program,
-        contents.eeprom,
-        rate,
-        request.serial_input.as_bytes(),
-    );
-    // Last, so that nothing is refused with the terminal prepared.
-    if let Some(path) = &request.serial_live {
-        match Live::open(path) {
-            Err(why) => return refused(path, &why),
-            Ok(live) => typist.live = Some(live),
-        }
-    }
-    let mut shown = Console::new(std::io::stdout());
-    let end = until_it_ends(&mut board, request, &mut typist, &mut shown);
-    let console = board.terminal().heard();
-    shown.show(console);
-    if let Some(why) = shown.failed {
-        return refused("standard output", &why);
-    }
-    if console.last().is_some_and(|&byte| byte != b'\n') {
-        eprintln!(); // the report gets a line of its own on a terminal that shows both
-    }
-    // The terminal is put back before the report.
-    drop(typist.live);
-    let (how, code) = match end {
-        Ok(how) => (how, 0),
-        Err(Halt::Spent(how)) => (how, SPENT),
-        Err(Halt::Failed(how)) => (how, 1),
-        Err(Halt::Reset(_) | Halt::Snapshot) => unreachable!("this board has neither"),
-    };
-    let r24 = board.chip().processor().registers()[24];
-    eprintln!("board run: {how}; pc = {:#x}, r24 = {r24:#x}", pc(&board));
-    for line in remarks(&board, has_fuses, rate) {
-        eprintln!("{line}");
-    }
-    if let Some(left) = typist.script.left() {
-        eprintln!("{left}");
-    }
-    ExitCode::from(code)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::seconds;
-
-    #[test]
-    fn a_time_in_seconds() {
-        let all = [0, 65_999_999_999, 1_024_000_000_000, 61_005_000_000_000].map(seconds);
-        assert_eq!(all, ["0.000", "0.065", "1.024", "61.005"]);
-    }
+    run_board(request, |typist| made(request, typist))
 }

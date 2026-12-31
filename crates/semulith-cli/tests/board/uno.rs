@@ -128,6 +128,8 @@ fn what_is_typed() {
     let (code, out, err) = run_of("uno-typed", echo, &["--serial-input=HAL."]);
     assert_eq!((code, out.as_str()), (0, "IBM"), "{err}");
     assert!(!err.contains("light"), "{err}");
+    // The program has not ended its line, and the report has one of its own.
+    assert!(err.starts_with("\nboard run: "), "{err}");
     let script = scratch("uno-script.txt");
     std::fs::write(&script, "at 1100000\nkeys 41\nwait B\nkeys 2E\n").unwrap();
     let option = format!("--serial-script={}", script.to_str().unwrap());

@@ -81,6 +81,7 @@ mod design;
 mod disk;
 mod hifive1;
 mod live;
+mod micro;
 mod microbit;
 mod network;
 mod pico;

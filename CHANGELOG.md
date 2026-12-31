@@ -1,5 +1,10 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0023 (leaf MCU-RP2350.4 slice a) — The boards with a microcontroller share one run
+
+The HiFive1, the Raspberry Pi Pico, the Arduino UNO and the micro:bit each had a copy of the code that lets a program run, shows what it says, and reports at the end. That code
+is there once now, and the Raspberry Pi Pico 2 will use it too. The four boards do and say what they did before; their 134 tests are the same and pass.
+
 ## SEMULITH-PT-0022 (leaf MCU-RP2350.3 slice c) — The Raspberry Pi Pico 2's chip starts programs from its flash memory
 
 The RP2350 has a boot program, written from its data sheet. It looks for a program in the flash memory by the header that every program for this chip has, starts it, and serves it
@@ -269,10 +274,4 @@ An access to a device that has no model yet is a fault and is counted. The decis
 A micro:bit knows how it is held and where north is. A sensor of its own on the board measures that, and the chip asks it over two wires. This sensor has a model now. It takes what the
 world does to the board, a push or a turn or a magnet, and answers with the numbers that the real one would give at the chosen range and rate. It can keep up to 32 measurements, and
 can call the chip when something moves. The contract has 85 rules, and each of 675 changes to single lines was noticed by a test.
-
-## SEMULITH-NR-0017 (leaf MCU-NRF52833.2 slice q) — The micro:bit's chip talks to sensors over two wires
-
-Sensors on a board often share two wires with the chip, the bus that is called I2C. The master of that bus has a model now, line by line: it sends an address, a device answers or does
-not, and bytes go one way or the other between the wires and the memory. A device may hold the clock back while it thinks. The contract has 76 rules, and each of 251 changes
-to single lines was noticed by a test.
 
