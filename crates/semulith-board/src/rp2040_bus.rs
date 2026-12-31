@@ -54,6 +54,12 @@ pub trait Block {
     /// The count of accesses that reached no register, which a guest cannot see.
     fn strays(&mut self) -> &mut u64;
 
+    /// Whether a narrow store at `offset` changes only the bytes that it names. A register does not do that; a
+    /// memory that stands among them may.
+    fn keeps_the_rest(&self, _offset: u64) -> bool {
+        false
+    }
+
     /// A guest load of `width` at `offset`, in raw bits.
     ///
     /// # Errors
@@ -75,14 +81,22 @@ pub trait Block {
     /// As [`Block::load`]; a refused store changes nothing.
     fn store(&mut self, offset: u64, width: AccessWidth, data: u64) -> Result<(), Failure> {
         up_to_a_word(offset, width)?;
-        let word = whole(data, width);
+        let register = (offset % PLACE) & !3;
+        let mut word = whole(data, width);
         let change = match offset / PLACE % 4 {
             0 => Change::Write,
             1 => Change::Toggle,
             2 => Change::Set,
             _ => Change::Clear,
         };
-        if self.write((offset % PLACE) & !3, change, word).is_none() {
+        if self.keeps_the_rest(register) {
+            let named = (part(u32::MAX, 0, width) as u32) << (8 * (offset % 4));
+            word &= named;
+            if change == Change::Write {
+                word |= self.read(register).unwrap_or(0) & !named;
+            }
+        }
+        if self.write(register, change, word).is_none() {
             *self.strays() += 1;
         }
         Ok(())

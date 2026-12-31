@@ -137,6 +137,13 @@ RP2040's, which have models.
   Two rules about the block after its own reset are open. Choices worth naming: after a smaller reset `CTRL` is as after a power-up, as for the RP2040, because a watchdog that stays
   enabled with a counter of 0 would reset for ever; after a reset of the whole chip the reason is 0, as section 7.3.2 says by the word.
   A trap for programs of the first Pico: they load twice the time.
+  Slice k (`2026-12-31`, `SEMULITH-PT-0013`; evidence target/hazard3/devices/bootram): **`rp2350-bootram-lab-v0`**, the boot RAM, dossier, book and model
+  (`crates/semulith-board/src/rp2350_bootram.rs`). 20 rules, of which the data sheet leaves 8 open for a board, and 11 expected steps that were derived by hand from it.
+  New in this chip. The start code of the maker's library frees its locks before `main`, so no program starts without it.
+  Choice worth naming: a narrow write to the memory changes only its own bytes. The data sheet says of most registers that they take every write as a whole one, and nothing of this memory;
+  the ROM has its first stack there, which such a memory could not hold. It is an open rule.
+  A trap: the status of these locks has a 1 for a free one, and that of the other 32 locks of the chip has a 1 for a taken one.
+  That only the secure side reaches the block, and that no program runs from it, the chip has to see to.
 
 - ID: `MCU-RP2350.3` — **the chip, composed**
   Status: `pending`
@@ -153,7 +160,7 @@ RP2040's, which have models.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2350.1` | `active` | slice c: `h3.block` and `h3.unblock`, the breakpoints; done: a and b |
-| 2 | `MCU-RP2350.2` | `active` | slice k: the boot RAM; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions, the processors' own block, the timers, the watchdog |
+| 2 | `MCU-RP2350.2` | `active` | slice l: the power-on machine; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions, the processors' own block, the timers, the watchdog, the boot RAM |
 
 ## Decisions
 
@@ -184,6 +191,7 @@ RP2040's, which have models.
 | `2026-12-31` | `MCU-RP2350.2` h | the tests, checks and planted faults of the processors' own block | 1301 tests pass; 146 of 146 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` i | the tests, checks and planted faults of the timers | 1315 tests pass; 97 of 97 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` j | the tests, checks and planted faults of the watchdog | 1323 tests pass; 48 of 48 faults caught |
+| `2026-12-31` | `MCU-RP2350.2` k | the tests, checks and planted faults of the boot RAM | 1342 tests pass; 30 of 30 faults caught |
 
 ## Commit Log
 
@@ -201,6 +209,7 @@ RP2040's, which have models.
 | `MCU-RP2350.2` h | `SEMULITH-PT-0010` | the processors' own block |
 | `MCU-RP2350.2` i | `SEMULITH-PT-0011` | the timers |
 | `MCU-RP2350.2` j | `SEMULITH-PT-0012` | the watchdog |
+| `MCU-RP2350.2` k | `SEMULITH-PT-0013` | the boot RAM |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -300,8 +309,17 @@ RP2040's, which have models.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1323 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2350.2` slice k (`2026-12-31`, `SEMULITH-PT-0013`):
+
+- [x] **ROOT CAUSE (the issue)** — the boot RAM of the RP2350 had no model: `git ls-files crates/semulith-board/src/rp2350_bootram.rs` named no file.
+- [x] **FIX** — `profiles/rp2350-bootram-lab-v0/`, `docs/models/rp2350-bootram-lab-v0/`, `crates/semulith-board/src/rp2350_bootram.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`; the bus of the chip (`rp2040_bus.rs`), on which a memory can now take a narrow write by itself.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1342 passed; 0 failed`, with the 11 expected steps and 40 checks; `python3 -B target/hazard3/devices/mutate.py bootram rp2350_bootram` → 30 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1342 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.2` slice k done (`SEMULITH-PT-0013`): the boot RAM.
 - `2026-12-31`: `.2` slice j done (`SEMULITH-PT-0012`): the watchdog.
 - `2026-12-31`: `.2` slice i done (`SEMULITH-PT-0011`): the timers.
 - `2026-12-31`: `.2` slice h done (`SEMULITH-PT-0010`): the processors' own block.

@@ -1,0 +1,38 @@
+;; profile.sexp — the decisions of `rp2350-bootram-lab-v0` (MCU-RP2350.2, 2026-12-31), a memory of 1024 bytes for the program in the ROM, eight locks, and bits that stay set.
+;; Each statement is its requirement's and its obligation's, word for word (RECORD-SCHEMA rules 4 and 9).
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/rp2350-bootram-lab-v0/profile.sexp schema/profile.sexp
+
+(profile (id "rp2350-bootram-lab-v0") (chapter_version "RP2350 data sheet, build d126e9e of 2025-07-29") (spec_revision "d126e9e")
+  (comment "No architecture, harts or fetch width: the block belongs to a chip, not to a processor. EXPERIMENTAL."
+           "No board composes it yet.")
+  (sources "RP2350-DS")
+  (state (authority architecture) (source "RP2350 data sheet d126e9e §4.3.1, Table 435")
+         (comment "The memory, the bits that stay set, and which locks are free."))
+  (vehicle (route device-model) (comparison register-expectations) (authority laboratory)
+           (source "docs/tasks/MCU-RP2350.md, leaf MCU-RP2350.2; decision_device-applicability-by-declared-vehicle: the evidence is register reads derived from the data sheet (expectations/), not a trace of instructions"))
+  (scope (count_base 3) (count_total 3) (authority architecture) (source "RP2350 data sheet d126e9e §4.3.1, Table 435")
+    (comment "The memory and the eleven registers of Table 435. Out of scope: that only the secure side, or a RISC-V processor in machine mode, reaches the block, and that no program runs from it. The chip has to see to both.")
+    (mmio_registers "WRITE_ONCE")
+    (mmio_registers "BOOTLOCK_STAT")
+    (mmio_registers "BOOTLOCK"))
+  (decision (id "D-BOOTRAM-MAP") (authority architecture) (statement "Every register is 32 bits wide. There are eleven, behind the memory: WRITE_ONCE0 at 0x800, WRITE_ONCE1 at 0x804, BOOTLOCK_STAT at 0x808, and BOOTLOCK0 to BOOTLOCK7 from 0x80C to 0x828.") (source "RP2350 data sheet d126e9e §4.3.1, Table 435"))
+  (decision (id "D-BOOTRAM-ALIAS") (authority architecture) (statement "Each register is there four times. A write at its offset + 0x1000 toggles the bits that the data has set, one at + 0x2000 sets them, and one at + 0x3000 clears them; the other bits stay.") (source "RP2350 data sheet d126e9e §2.1.3"))
+  (decision (id "D-BOOTRAM-ALIAS-READ") (authority architecture) (statement "What a read at one of the three other places gives is not specified.") (source "RP2350 data sheet d126e9e §2.1.3"))
+  (decision (id "D-BOOTRAM-NARROW-WRITE") (authority architecture) (statement "A write of 8 or 16 bits writes the whole register, with the data repeated over the 32 bits.") (source "RP2350 data sheet d126e9e §2.1.5"))
+  (decision (id "D-BOOTRAM-NARROW-READ") (authority architecture) (statement "A read of 8 or 16 bits gives that part of the register.") (source "RP2350 data sheet d126e9e §2.1.5"))
+  (decision (id "D-BOOTRAM-ACCESS-OTHER") (authority architecture) (statement "What a misaligned access does, or one of more than 32 bits, is not specified.") (source "RP2350 data sheet d126e9e §2.1.5"))
+  (decision (id "D-BOOTRAM-RESERVED") (authority architecture) (statement "What an access to an offset that the map does not name does is not specified.") (source "RP2350 data sheet d126e9e §4.3.1, Table 435"))
+  (decision (id "D-BOOTRAM-RESERVED-BITS") (authority architecture) (statement "Bits 8 to 31 of BOOTLOCK_STAT are marked reserved. What they read, and what a write to them does, is not specified.") (source "RP2350 data sheet d126e9e Table 437"))
+  (decision (id "D-BOOTRAM-MEMORY") (authority architecture) (statement "From 0x000 to 0x3FF the block has 256 words of memory. They hold what is written, and the three other places change single bits of them.") (source "RP2350 data sheet d126e9e §4.3"))
+  (decision (id "D-BOOTRAM-MEMORY-NARROW") (authority architecture) (statement "Whether a write of 8 or 16 bits to the memory changes only the bytes that it names is not specified.") (source "RP2350 data sheet d126e9e §4.3; §2.1.5"))
+  (decision (id "D-BOOTRAM-MEMORY-START") (authority architecture) (statement "What the memory holds after a power-up, and whether a reset changes it, is not specified.") (source "RP2350 data sheet d126e9e §4.3"))
+  (decision (id "D-BOOTRAM-WRITE-ONCE") (authority architecture) (statement "A write to WRITE_ONCE0 or WRITE_ONCE1 sets the bits that the data has set. Nothing but a reset clears one.") (source "RP2350 data sheet d126e9e §4.3.1; Table 436"))
+  (decision (id "D-BOOTRAM-ONCE-PLACE") (authority architecture) (statement "Whether a write to one of these two at the place that clears bits, or at the one that toggles them, sets bits is not specified.") (source "RP2350 data sheet d126e9e §2.1.3; Table 436"))
+  (decision (id "D-BOOTRAM-LOCK") (authority architecture) (statement "A read of a free lock takes it. A read of one that is taken gives 0, to any processor.") (source "RP2350 data sheet d126e9e §4.3.1; Table 438; §3.1.4"))
+  (decision (id "D-BOOTRAM-LOCK-VALUE") (authority architecture) (statement "The read that takes the lock n gives 1 << n.") (source "RP2350 data sheet d126e9e Table 438"))
+  (decision (id "D-BOOTRAM-LOCK-RELEASE") (authority architecture) (statement "A write to a lock releases it, whatever the data is and whichever processor has taken it.") (source "RP2350 data sheet d126e9e Table 438; §3.1.4"))
+  (decision (id "D-BOOTRAM-LOCK-PLACE") (authority architecture) (statement "What an access to a lock at one of the three other places does is not specified.") (source "RP2350 data sheet d126e9e §2.1.3; Table 438"))
+  (decision (id "D-BOOTRAM-STATUS") (authority architecture) (statement "BOOTLOCK_STAT reads a 1 for each lock that is free, and takes none.") (source "RP2350 data sheet d126e9e Table 437"))
+  (decision (id "D-BOOTRAM-STATUS-WRITE") (authority architecture) (statement "A write to BOOTLOCK_STAT says for each lock whether it is free.") (source "RP2350 data sheet d126e9e Table 437; Appendix A"))
+  (decision (id "D-BOOTRAM-RESET") (authority architecture) (statement "After a reset no bit of WRITE_ONCE0 and WRITE_ONCE1 is set, and all locks are free.") (source "RP2350 data sheet d126e9e §4.3.1; Tables 436 and 437")))
