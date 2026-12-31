@@ -1,0 +1,35 @@
+;; expectations/direct.expected.sexp — reads of `rp2350-qmi-lab-v0`, derived from the data sheet by hand (MCU-RP2350.2,
+;; 2026-12-31). A step's insn is the stimulus and its writes are the reads that follow. `selected` is 1 while the select pin of the first memory is low. A clock of the line takes 6 cycles.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/rp2350-qmi-lab-v0/expectations/direct.expected.sexp schema/expectations.sexp
+
+(expectations
+  (program "a program asks the memory for its status, byte by byte")
+  (step (n 1) (insn "a reset")
+    (writes (write (reg "selected") (value "0")) (write (reg "direct_csr") (value "0x01810800")) (write (reg "m0_timing") (value "0x40000004")) (write (reg "m0_rfmt") (value "0x00001000")) (write (reg "m0_rcmd") (value "0x0000a003")) (write (reg "m1_wcmd") (value "0x0000a002")) (write (reg "atrans3") (value "0x04000c00")))
+    (derivation "The values of the tables. That the flags say that both queues are empty is the choice of the laboratory (REQ-D-QMI-FLAGS-RESET).")
+    (source "Tables 1294 to 1305"))
+  (step (n 2) (insn "0x1800041 is written to DIRECT_CSR")
+    (writes (write (reg "selected") (value "0")) (write (reg "direct_csr") (value "0x01810841")))
+    (derivation "The direct mode is on, with a divider of 6. The first select pin follows BUSY, which is not set.")
+    (source "Table 1294"))
+  (step (n 3) (insn "0x100006 is written to DIRECT_TX")
+    (writes (write (reg "selected") (value "1")) (write (reg "direct_csr") (value "0x01810843")))
+    (derivation "The command 06h, which allows the memory to be written; the answer is not wanted. It is on its way, so the queue is empty again, the block is busy, and the pin is low.")
+    (source "Table 1295; §12.14.5"))
+  (step (n 4) (insn "48 cycles")
+    (writes (write (reg "selected") (value "1")) (write (reg "direct_csr") (value "0x01810843")))
+    (derivation "Eight clocks. The byte is out, and the block is busy for half a clock more.")
+    (source "§12.14.5"))
+  (step (n 5) (insn "3 cycles")
+    (writes (write (reg "selected") (value "0")) (write (reg "direct_csr") (value "0x01810841")))
+    (derivation "The pin rises, and the memory takes the command.")
+    (source "§12.14.5; §12.14.5.2"))
+  (step (n 6) (insn "0x100005 and 0 are written to DIRECT_TX, and 99 cycles")
+    (writes (write (reg "selected") (value "0")) (write (reg "direct_csr") (value "0x01840841")))
+    (derivation "The command 05h, and a byte for the answer. 16 clocks and a half later one byte is in the receive queue.")
+    (source "Table 1294; Table 1295"))
+  (step (n 7) (insn "nothing")
+    (writes (write (reg "direct_rx") (value "0x00000002")) (write (reg "direct_csr") (value "0x01810841")))
+    (derivation "Bit 1 of the status: it may be written. The read has emptied the queue.")
+    (source "Table 1296")))

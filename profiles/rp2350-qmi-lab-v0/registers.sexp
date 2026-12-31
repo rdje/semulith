@@ -1,0 +1,27 @@
+;; registers.sexp — where the registers of `rp2350-qmi-lab-v0` (MCU-RP2350.2, 2026-12-31) are. A test compares them with the model.
+;; Validate:
+;;   python3 scripts/check_sexp_schema.py profiles/rp2350-qmi-lab-v0/registers.sexp schema/registers.sexp
+
+(registers (profile_id "rp2350-qmi-lab-v0")
+  (note "The 21 words that Table 1293 names. Each is there four times (REQ-D-QMI-ALIAS), and is reached by 8, 16 and 32 bits (REQ-D-QMI-NARROW-WRITE, REQ-D-QMI-NARROW-READ).")
+  (register (id "direct_csr") (at 0x0) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "direct_tx") (at 0x4) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "direct_rx") (at 0x8) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read) (requirement "REQ-D-QMI-MAP"))
+  (register (id "m0_timing") (at 0xc) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "m0_rfmt") (at 0x10) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "m0_rcmd") (at 0x14) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "m0_wfmt") (at 0x18) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "m0_wcmd") (at 0x1c) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "m1_timing") (at 0x20) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "m1_rfmt") (at 0x24) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "m1_rcmd") (at 0x28) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "m1_wfmt") (at 0x2c) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "m1_wcmd") (at 0x30) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "atrans0") (at 0x34) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "atrans1") (at 0x38) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "atrans2") (at 0x3c) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "atrans3") (at 0x40) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "atrans4") (at 0x44) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "atrans5") (at 0x48) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "atrans6") (at 0x4c) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP"))
+  (register (id "atrans7") (at 0x50) (width_bits 32) (access_bits 8) (access_bits 16) (access_bits 32) (access read-write) (requirement "REQ-D-QMI-MAP")))

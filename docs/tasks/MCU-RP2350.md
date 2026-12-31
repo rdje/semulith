@@ -159,6 +159,14 @@ RP2040's, which have models.
   The maker's register description has 256 for the largest divider where the data sheet has 128. The contract follows the data sheet.
   The laboratory's curve for the drive is another one than for the RP2040: a stage of the quadruple drive has a quarter of the delay. Two such stages of eight make the clock 23 percent faster, and the
   data sheet says up to 22 for the random drives. In the model a random drive has the mean of its settings, so that the clock is steady.
+  Slice n (`2026-12-31`, `SEMULITH-PT-0016`; evidence target/hazard3/devices/qmi): **`rp2350-qmi-lab-v0`**, the flash interface, dossier, book and model
+  (`crates/semulith-board/src/rp2350_qmi.rs`). 56 rules, of which the data sheet leaves 15 open for a board, and 18 expected steps that were derived by hand from it.
+  Written anew: the RP2040 has a part of Synopsys in this place, and nothing of it is left. A read of a window is a transfer of five parts, each over one, two or four lines; the next read may go on
+  without a command; eight registers translate addresses; and a program can send commands itself, byte by byte.
+  The first reading of the double rate was wrong: address and data take the time that they take without it, but the command and the pause take twice as long, because they use one edge alone.
+  Left open by the data sheet: how many pieces the two queues take (the model has four), how long the bus waits beside the clocks of a transfer, whether the addresses of the window or those of the
+  memory have to follow each other, and what the direct mode does with a transfer that waits. The table has 0 for both flags of an empty queue after a reset, though both queues are empty then.
+  The times of the pins within a transfer are held and do nothing, because the lines of the model have no length.
 
 - ID: `MCU-RP2350.3` — **the chip, composed**
   Status: `pending`
@@ -175,7 +183,7 @@ RP2040's, which have models.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `MCU-RP2350.1` | `active` | slice c: `h3.block` and `h3.unblock`, the breakpoints; done: a and b |
-| 2 | `MCU-RP2350.2` | `active` | slice n: the flash interface; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions, the processors' own block, the timers, the watchdog, the boot RAM, the power-on machine, the ring oscillator |
+| 2 | `MCU-RP2350.2` | `active` | slice o: the cache of the external memories; done: the reset controller, the tick generators, the crystal oscillator, the PLL, the clock generators, the pads, the pin functions, the processors' own block, the timers, the watchdog, the boot RAM, the power-on machine, the ring oscillator, the flash interface |
 
 ## Decisions
 
@@ -209,6 +217,7 @@ RP2040's, which have models.
 | `2026-12-31` | `MCU-RP2350.2` k | the tests, checks and planted faults of the boot RAM | 1342 tests pass; 30 of 30 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` l | the tests, checks and planted faults of the power-on machine | 1349 tests pass; 61 of 61 faults caught |
 | `2026-12-31` | `MCU-RP2350.2` m | the tests, checks and planted faults of the ring oscillator | 1358 tests pass; 114 of 114 faults caught |
+| `2026-12-31` | `MCU-RP2350.2` n | the tests, checks and planted faults of the flash interface | 1355 tests pass; 143 of 143 faults caught |
 
 ## Commit Log
 
@@ -229,6 +238,7 @@ RP2040's, which have models.
 | `MCU-RP2350.2` k | `SEMULITH-PT-0013` | the boot RAM |
 | `MCU-RP2350.2` l | `SEMULITH-PT-0014` | the power-on machine |
 | `MCU-RP2350.2` m | `SEMULITH-PT-0015` | the ring oscillator |
+| `MCU-RP2350.2` n | `SEMULITH-PT-0016` | the flash interface |
 
 ## Acceptance Checklist (filled per leaf at execution time)
 
@@ -352,8 +362,17 @@ RP2040's, which have models.
 - [x] **NO REGRESSION** — the board crate's other tests are among these 1358 (`cargo test -p semulith-board`); no file of a board changed.
 - [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
 
+`MCU-RP2350.2` slice n (`2026-12-31`, `SEMULITH-PT-0016`):
+
+- [x] **ROOT CAUSE (the issue)** — the flash interface of the RP2350 had no model: `git ls-files crates/semulith-board/src/rp2350_qmi.rs` named no file.
+- [x] **FIX** — `profiles/rp2350-qmi-lab-v0/`, `docs/models/rp2350-qmi-lab-v0/`, `crates/semulith-board/src/rp2350_qmi.rs` with `tests.rs`, `checks.rs` and `checks/wrong.rs`.
+- [x] **ADDRESSED (verified)** — `cargo test -p semulith-board` → `test result: ok. 1355 passed; 0 failed`, with the 18 expected steps and 112 checks; `python3 -B target/hazard3/devices/mutate.py qmi rp2350_qmi` → 143 planted faults, all caught.
+- [x] **NO REGRESSION** — the board crate's other tests are among these 1355 (`cargo test -p semulith-board`); no file of a board changed.
+- [x] **LOCKSTEP** — the unit's dossier and book, the project book's list of units, the plan's chapter, the live documents.
+
 ## Changelog
 
+- `2026-12-31`: `.2` slice n done (`SEMULITH-PT-0016`): the flash interface.
 - `2026-12-31`: `.2` slice m done (`SEMULITH-PT-0015`): the ring oscillator.
 - `2026-12-31`: `.2` slice l done (`SEMULITH-PT-0014`): the power-on machine.
 - `2026-12-31`: `.2` slice k done (`SEMULITH-PT-0013`): the boot RAM.

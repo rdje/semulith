@@ -1,5 +1,12 @@
 # CHANGELOG.md
 
+## SEMULITH-PT-0016 (leaf MCU-RP2350.2 slice n) — The flash interface of the RP2350
+
+The way to the program memory of the Raspberry Pi Pico 2 has a model. A read of the memory's window becomes a transfer over one, two or four lines, the
+next one goes on where it ended, and a program can send commands of its own to erase or write the memory. New against the first Pico are a second
+memory, writes through the window, and a translation of addresses. The model of a flash memory was read in six ways through it, erased and written. The
+contract has 56 rules, and 143 mistakes planted on purpose were all caught. No board uses it yet.
+
 ## SEMULITH-CI-0011 (leaf CI-RECOVERY.5) — A fresh copy of the project can be built again
 
 Since the processor of the Raspberry Pi Pico 2 was added, a fresh copy of the project stopped at its first step, and GitHub's three checks with it. A check
@@ -264,10 +271,4 @@ processor are there. An interrupt saves the unit's registers at once, or only wh
 The arithmetic was held against the Arm processor of the computer this was written on: 25 million cases gave the same results and flags. Random programs with the
 unit gave the same 50 registers as QEMU's Cortex-M4 at each of 14,446,244 states. 3,074 changes were made to the new lines one at a time, and the tests
 noticed each one that changes what the processor does. No board has the processor yet; the devices of the micro:bit's chip come next.
-
-## SEMULITH-NR-0012 (leaf MCU-NRF52833.2 slice l) — A program can write into the micro:bit's flash memory
-
-The micro:bit keeps its program in flash memory, and a program can change that memory itself: to keep a setting without power, or to load a new program. The flash and its controller have a
-model now. A write can only turn ones into zeros, an erase sets a whole page of 4 KiB to ones, and both take the time that they take in the chip, while a program in the flash stands still.
-The contract has 49 rules, and each of 142 changes to single lines was noticed by a test.
 
